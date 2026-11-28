@@ -275,6 +275,8 @@ def _reference_matches(
         and (
             state.component_basis in reported.component_bases
             or state.component_basis == state.endmember.formula
+            or state.component_basis
+            == ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER.value
         )
     )
     if not structural:
@@ -439,7 +441,9 @@ def melt_activity_requests(
     """Activity and activity-coefficient requests for engines that report activities.
 
     Required: a normalized composition, a point temperature, and a reference
-    state whose endmember formula is the activity that engine reports. When
+    state whose endmember formula is the activity that engine reports. An
+    unknown reference convention uses the registered liquid target with a
+    typed assumption route. When
     the composition or measured species holds a multivalent element, every
     engine receives the same fO2 from the row ladder, or the same oxygen gap
     when no tier resolves. A printed fO2 is attached for every engine even
@@ -455,14 +459,65 @@ def melt_activity_requests(
         return tuple(_not_applicable(provenance, engine, (gap,)) for engine in MELT_ACTIVITY_ENGINES)
     if not inputs.melt_activity:
         return tuple(_not_applicable(provenance, engine) for engine in MELT_ACTIVITY_ENGINES)
-    if not inputs.reference_state_known or not isinstance(inputs.reference_state, StandardState):
-        # A vapour-referenced or untyped standard state is not a(oxide).
-        # Excluded, not run with a guessed convention.
+    defaulted_reference_route = None
+    from simulator.battery import waypoints
+
+    reference_default = waypoints._registered_melt_activity_reference_default(
+        observation
+    )
+    if reference_default is not None:
+        if (
+            reference_default.standard_state is None
+            or reference_default.notice is None
+        ):
+            reason = (
+                reference_default.refusal_reason
+                or "registered target cannot serve as the activity reference"
+            )
+            gap = ReadinessGap(
+                "reference_state",
+                GapReason.MISSING_EVIDENCE,
+                (
+                    "identity.reference_state",
+                    waypoints._REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+                    reason,
+                ),
+            )
+            return tuple(
+                _not_applicable(provenance, engine, (gap,))
+                for engine in MELT_ACTIVITY_ENGINES
+            )
+        state = reference_default.standard_state
+        defaulted_reference_route = {
+            "authority": "assumed",
+            "flag_id": (
+                waypoints._REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+            ),
+            "notice_kind": reference_default.notice.kind.value,
+            "notice": reference_default.notice.reason,
+        }
+    elif not inputs.reference_state_known:
         gap = ReadinessGap(
-            "reference_state", GapReason.MISSING_EVIDENCE, ("identity.reference_state",),
+            "reference_state",
+            GapReason.MISSING_EVIDENCE,
+            ("identity.reference_state",),
         )
-        return tuple(_not_applicable(provenance, engine, (gap,)) for engine in MELT_ACTIVITY_ENGINES)
-    state = inputs.reference_state
+        return tuple(
+            _not_applicable(provenance, engine, (gap,))
+            for engine in MELT_ACTIVITY_ENGINES
+        )
+    else:
+        if not isinstance(inputs.reference_state, StandardState):
+            gap = ReadinessGap(
+                "reference_state",
+                GapReason.MISSING_EVIDENCE,
+                ("identity.reference_state",),
+            )
+            return tuple(
+                _not_applicable(provenance, engine, (gap,))
+                for engine in MELT_ACTIVITY_ENGINES
+            )
+        state = inputs.reference_state
     composition = _melt_composition(inputs)
     gaps: list[ReadinessGap] = []
     if composition.selected is not None and len(composition.selected.value) == 1:
@@ -663,6 +718,7 @@ def melt_activity_requests(
                 "reference_state": {
                     "waypoint": "identity.reference_state",
                     "engine_reports": reported,
+                    **(defaulted_reference_route or {}),
                 },
             }
             if shared is not None:

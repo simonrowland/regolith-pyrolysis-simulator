@@ -19,6 +19,7 @@ from simulator.battery.consumer_inputs import REQUIREMENTS, collect_consumer_inp
 from simulator.battery.enums import (
     AmountBasis,
     BenchIdentityBasis,
+    NoticeKind,
     Phase,
     Quantity,
     ReferenceStateConvention,
@@ -590,7 +591,7 @@ def test_other_quantities_are_not_applicable_and_do_not_loosen_engine_point():
     assert engine_point[0].status is not ReadinessStatus.READY
 
 
-def test_stolyarova_untyped_reference_state_is_not_consumed():
+def test_stolyarova_untyped_reference_state_uses_registered_liquid_default():
     experiment, bench, observation = _case(
         composition=_composition(("CaO", "0.6"), ("SiO2", "0.4")),
         known_reference=False,
@@ -600,10 +601,48 @@ def test_stolyarova_untyped_reference_state_is_not_consumed():
         observation, source_id="kems-053-stolyarova-1991"
     )
     results = _melt(experiment, bench, observation)
+    from simulator.battery.waypoints import (
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+        _registered_melt_activity_reference_default,
+    )
+
+    default = _registered_melt_activity_reference_default(observation)
+    internal = next(
+        item for item in results if item.readiness.engine == "internal-analytical"
+    )
+    assert internal.payload is not None
+    assert internal.readiness.status is ReadinessStatus.READY
+    route = internal.provenance["output_routes"]["reference_state"]
+    assert route["authority"] == "assumed"
+    assert route["flag_id"] == _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+    assert route["notice_kind"] == NoticeKind.FALLBACK.value
+    assert default is not None and default.notice is not None
+    assert route["notice"] == default.notice.reason
+
+
+def test_unknown_reference_without_registered_liquid_target_refuses_typed_gap():
+    experiment, bench, observation = _case(
+        composition=_composition(("CaO", "0.6"), ("SiO2", "0.4")),
+        known_reference=False,
+        formula="CaO",
+    )
+    results = _melt(experiment, bench, observation)
+    from simulator.battery.waypoints import (
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+        _registered_melt_activity_reference_default,
+    )
+
+    default = _registered_melt_activity_reference_default(observation)
+
     assert all(item.payload is None for item in results)
-    assert all(item.readiness.status is ReadinessStatus.NOT_APPLICABLE for item in results)
-    assert results[0].readiness.gaps[0].waypoint == "reference_state"
-    assert results[0].readiness.gaps[0].reason is GapReason.MISSING_EVIDENCE
+    assert all(
+        item.readiness.status is ReadinessStatus.NOT_APPLICABLE for item in results
+    )
+    gap = results[0].readiness.gaps[0]
+    assert gap.waypoint == "reference_state"
+    assert gap.reason is GapReason.MISSING_EVIDENCE
+    assert _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID in gap.missing
+    assert default is not None and default.refusal_reason == gap.missing[-1]
 
 
 @pytest.mark.parametrize("oxide", ["TiO2", "Cr2O3", "MnO", "V2O3", "Eu2O3", "CeO2", "SO3", "Ga2O3"])

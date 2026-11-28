@@ -47,7 +47,7 @@ class ConsumerInputs:
     # Per-row mole map from identity.composition. Absent when the identity has none.
     identity_composition: Waypoint | None = None
     pure_substance_reference: bool = False
-    # Unknown reference state is not a melt activity the engines can run.
+    # Unknown reference state is resolved later by the registered default owner.
     reference_state_known: bool = False
     # Printed standard state when it is a value. Engines still have to match it.
     reference_state: StandardState | None = None

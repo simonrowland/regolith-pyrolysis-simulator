@@ -441,14 +441,14 @@ def test_inoue_suito_table_cells_and_migration_are_pinned_to_printed_pages(tmp_p
                 name: float(value) for name, value in composition_map["components"].items()
             }
         else:
-            assert readiness["status"] == "not_applicable"
-            assert readiness["gaps"] == [
-                {
-                    "waypoint": "reference_state",
-                    "reason": "missing_evidence",
-                    "missing": ["identity.reference_state"],
-                }
-            ]
+            assert readiness["status"] == "ready"
+            assert request.payload["reference_state"] == "raoultian_pure_liquid_oxide_parent"
+            route = request.provenance["output_routes"]["reference_state"]
+            assert route["authority"] == "assumed"
+            assert route["flag_id"] == "registered_raoultian_pure_liquid_target"
+            assert route["notice_kind"] == "fallback"
+            assert "not printed" in route["notice"]
+            assert to_plain(migrated)["identity"]["reference_state"]["tag"] == "unknown"
     table1 = by_id["inoue_suito_1982_t1_sample_15_metal_S_metal_s_wt"]
     table2 = next(row for key, row in by_id.items() if key.startswith("inoue_suito_1982_t2_sample_98_metal_Si_observed"))
     table3 = next(row for key, row in by_id.items() if key.startswith("inoue_suito_1982_t3_sample_102_metal_S_metal_s_wt"))

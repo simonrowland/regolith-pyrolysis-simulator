@@ -9,7 +9,15 @@ from collections.abc import Iterator, Mapping
 
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.battery.decimal_tokens import decimal_token
-from simulator.battery.enums import AmountBasis, MethodToken, Quantity, ValueKind
+from simulator.battery.enums import (
+    AmountBasis,
+    MethodToken,
+    NoticeKind,
+    Phase,
+    Quantity,
+    ReferenceStateConvention,
+    ValueKind,
+)
 from simulator.battery.composition import (
     excluded_component_notice_reason,
     partition_engine_components,
@@ -36,7 +44,9 @@ from simulator.battery.records import (
     Experiment,
     Located,
     Locator,
+    Notice,
     Observation,
+    Species,
     StandardState,
     State,
     ThermalSchedule,
@@ -1354,7 +1364,7 @@ def normalized_composition(
 
 
 def reference_state_is_known(observation: Observation | None) -> bool:
-    """A value reference state. Unknown is not a convention the engines can match."""
+    """Return whether the source printed a reference-state value."""
     if observation is None:
         return False
     state = observation.identity.reference_state
@@ -1369,6 +1379,94 @@ def reference_state_value(observation: Observation | None) -> StandardState | No
     assert observation.identity.reference_state is not None
     value = observation.identity.reference_state.value
     return value if isinstance(value, StandardState) else None
+
+
+_REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID = (
+    "registered_raoultian_pure_liquid_target"
+)
+
+
+@dataclass(frozen=True)
+class _RegisteredActivityReferenceDefault:
+    standard_state: StandardState | None
+    notice: Notice | None
+    refusal_reason: str | None = None
+
+
+def _registered_melt_activity_reference_default(
+    observation: Observation | None,
+) -> _RegisteredActivityReferenceDefault | None:
+    """Resolve an unknown melt-activity reference from its registered target.
+
+    ``None`` means the observation is outside the melt-activity consumer or
+    already has a typed reference. A returned decision without a standard
+    state names why the registry target cannot serve as an activity reference.
+    """
+
+    if (
+        observation is None
+        or not is_melt_activity_observation(observation)
+        or is_pure_substance_engine_reference(observation)
+    ):
+        return None
+    from simulator.battery.identity import quantity_token
+
+    quantity = quantity_token(observation.identity)
+    if quantity is None:
+        return None
+    source_state = observation.identity.reference_state
+    if source_state is not None and not source_state.is_unknown:
+        return None
+    species = observation.identity.species
+    if species is None or not species.formula.strip():
+        return _RegisteredActivityReferenceDefault(
+            standard_state=None,
+            notice=None,
+            refusal_reason="activity reference default requires an identifiable species",
+        )
+
+    from simulator.vapour_rail.melt_activity_resolver import MeltActivityRegistry
+
+    target = MeltActivityRegistry.load().target_standard_state(species.formula)
+    if (
+        target.convention != ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER.value
+        or target.phase != "liquid"
+    ):
+        return _RegisteredActivityReferenceDefault(
+            standard_state=None,
+            notice=None,
+            refusal_reason=(
+                f"registered target {target.identity_id} is "
+                f"{target.convention}/{target.phase}, not a Raoultian pure-liquid target"
+            ),
+        )
+
+    standard_state = StandardState(
+        convention=ReferenceStateConvention(target.convention),
+        endmember=Species(target.component_id or species.formula, Phase.L),
+        component_basis=target.component_basis,
+        reference_pressure_bar=Decimal(str(target.reference_pressure_bar)),
+    )
+    source_reason = (
+        source_state.reason
+        if source_state is not None and source_state.is_unknown
+        else "reference_state field absent"
+    )
+    notice = Notice(
+        kind=NoticeKind.FALLBACK,
+        affected_quantities=(quantity,),
+        reason=(
+            f"{_REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID}: "
+            f"source reference-state evidence: {source_reason}; "
+            f"registry target {target.identity_id}"
+        ),
+        origin=observation.observation_id,
+        destination=_REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+    )
+    return _RegisteredActivityReferenceDefault(
+        standard_state=standard_state,
+        notice=notice,
+    )
 
 
 def is_melt_activity_observation(observation: Observation | None) -> bool:

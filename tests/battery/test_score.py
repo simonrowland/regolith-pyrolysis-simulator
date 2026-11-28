@@ -19662,8 +19662,40 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
         } == {
             RefusalReason.IDENTITY_INCOMPLETE,
         }
-        assert all(row.status is ResidualStatus.REFUSED for row in stolyarova_rows)
-        assert all(row.status is ResidualStatus.REFUSED for row in activity_rows)
+        from simulator.battery.waypoints import (
+            _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+        )
+
+        defaulted_numeric_activity_rows = [
+            row
+            for row in activity_rows
+            if row.numeric is not None
+            and any(
+                notice.destination
+                == _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+                for notice in row.notices
+            )
+        ]
+        defaulted_numeric_activity_refs = {
+            row.reference for row in defaulted_numeric_activity_rows
+        }
+        assert defaulted_numeric_activity_rows
+        assert all(
+            score_module._FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT
+            in score_module.flagged_strata(row.notices)
+            and not row.score_eligible
+            for row in defaulted_numeric_activity_rows
+        )
+        assert all(
+            row.status is ResidualStatus.REFUSED
+            for row in stolyarova_rows
+            if row.reference not in defaulted_numeric_activity_refs
+        )
+        assert all(
+            row.status is ResidualStatus.REFUSED
+            for row in activity_rows
+            if row.reference not in defaulted_numeric_activity_refs
+        )
         # t-1123a classifies the printed x(SiO2)=0.33/0.25 activity points as
         # two-phase bulk compositions. On a regenerated store their 12 rows
         # correctly refuse the single-liquid engine; the diagnostic headline
@@ -19695,6 +19727,7 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
                 }
             for row in activity_rows
             if row.reference not in class_s_activity_refs
+            and row.reference not in defaulted_numeric_activity_refs
         )
         assert any(
             score_module.FLAGGED_STRATUM_UNVERIFIED_APPARATUS
@@ -20567,13 +20600,21 @@ def test_inferred_nonmodelled_cell_predicts_with_reactive_notice() -> None:
     )
 
 
-def test_score_store_refuses_synthetic_unknown_reference_activity_point() -> None:
+def _unknown_reference_activity_case(*, formula: str = "SiO2"):
     work = F.work("unknown-activity-reference-fixture")
     experiment = F.tabulation_experiment(
         "unknown-activity-reference-experiment", work.work_id
     )
+    composition = Composition(
+        basis="ordered_complete_mole_inventory",
+        components=(
+            ("CaO", Decimal("0.5")),
+            ("SiO2", Decimal("0.5")),
+        ),
+        amount_basis=AmountBasis.MOLE_FRACTION,
+    )
     identity = replace(
-        F.activity_identity(formula="CaO"),
+        F.activity_identity(formula=formula, composition=composition),
         reference_state=State.unknown("source reference state not printed"),
     )
     observation = F.observation(
@@ -20590,26 +20631,144 @@ def test_score_store_refuses_synthetic_unknown_reference_activity_point() -> Non
             class_=State.unknown("method class not established"),
         ),
     )
-    context = _context(work, experiment, observation)
+    return _context(work, experiment, observation), observation
 
-    def no_prediction(*args, **kwargs):
-        pytest.fail("unknown activity reference state must refuse before prediction")
 
-    residuals, _ = score_store(
+def _score_unknown_reference_activity_point():
+    context, observation = _unknown_reference_activity_case()
+    source_reference_state = observation.identity.reference_state
+    residuals, _candidates = score_store(
         context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         include_diagnostics=True,
-        predict=no_prediction,
+    )
+    assert len(residuals) == 1
+    residual = residuals[0]
+    assert residual.reference == observation.observation_id
+    assert residual.numeric is not None, "registered reference default enables scoring"
+    return context, observation, residual, source_reference_state
+
+
+def test_score_store_flags_synthetic_unknown_reference_activity_point() -> None:
+    from simulator.battery.score import (
+        _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT,
+        _headline_payload_admits,
+        flagged_strata,
+        headline_rows,
+    )
+    from simulator.battery.waypoints import (
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+        _registered_melt_activity_reference_default,
+    )
+
+    context, observation, residual, source_reference_state = (
+        _score_unknown_reference_activity_point()
+    )
+
+    assert residual.refusal is None
+    assert residual.status is not ResidualStatus.REFUSED
+    default = _registered_melt_activity_reference_default(observation)
+    assert default is not None and default.notice is not None
+    assert default.standard_state is not None
+    assert default.notice in residual.notices
+    assert default.notice.destination == _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+    assert default.notice.reason.startswith(
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID + ":"
+    )
+    assert observation.identity.reference_state.reason in default.notice.reason
+    assert _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT in flagged_strata(
+        residual.notices
+    )
+    payload_row = {
+        "rail": residual.rail.value,
+        "notices": tuple(
+            {"kind": notice.kind.value, "reason": notice.reason}
+            for notice in residual.notices
+        ),
+    }
+    assert not _headline_payload_admits(payload_row, tier="all")
+    assert headline_rows(
+        (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
+    )[0]["n"] == 0
+    assert context.observations[observation.observation_id] is observation
+    assert context.observations[observation.observation_id].identity.reference_state == (
+        source_reference_state
+    )
+
+
+def test_comparison_identity_preserves_a_stored_known_reference_state() -> None:
+    from simulator.battery.score import EnginePrediction, _comparison_identity
+    from simulator.battery.waypoints import (
+        _registered_melt_activity_reference_default,
+    )
+
+    identity = F.activity_identity(formula="SiO2")
+    observation = F.observation(
+        "known-activity-reference-fixture::activity",
+        "known-activity-reference-experiment",
+        identity,
+        Decimal("0.42"),
+    )
+    stored_reference = observation.identity.reference_state
+    prediction = EnginePrediction(
+        engine=Engine.INTERNAL_ANALYTICAL,
+        channel="melt_activity",
+        execution=Execution(state=ExecutionState.NOT_PROBED),
+        identity=identity,
+    )
+
+    reference_default = _registered_melt_activity_reference_default(observation)
+    assert reference_default is None
+    compared = _comparison_identity(
+        identity,
+        observation,
+        prediction,
+        reference_default=reference_default,
+    )
+
+    assert compared.reference_state == stored_reference
+    assert observation.identity.reference_state == stored_reference
+
+
+def test_unknown_activity_numeric_residual_depends_on_registered_default(
+    monkeypatch,
+) -> None:
+    from simulator.battery import score as score_module
+
+    comparison_identity = score_module._comparison_identity
+
+    def drop_default(identity, reference, prediction, reference_default=None):
+        return comparison_identity(identity, reference, prediction)
+
+    monkeypatch.setattr(score_module, "_comparison_identity", drop_default)
+
+    with pytest.raises(AssertionError, match="registered reference default enables scoring"):
+        _score_unknown_reference_activity_point()
+
+
+def test_unknown_reference_without_registered_target_has_typed_refusal() -> None:
+    from simulator.battery.waypoints import (
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+    )
+
+    context, observation = _unknown_reference_activity_case(formula="CaO")
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        include_diagnostics=True,
     )
 
     assert len(residuals) == 1
     residual = residuals[0]
-    assert residual.reference == observation.observation_id
-    assert residual.status is ResidualStatus.REFUSED
+    assert residual.numeric is None
     assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.IDENTITY_UNKNOWN
-    assert residual.refusal.detail["reason"] == "activity_reference_state_unknown"
+    assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
     assert residual.refusal.detail["fields"] == ["reference_state"]
+    assert residual.refusal.detail["reason"].startswith(
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID + ":"
+    )
+    assert "not a Raoultian pure-liquid target" in residual.refusal.detail["reason"]
+    assert observation.identity.reference_state.is_unknown
 
 
 def _migrated_extract_context(*extract_names: str) -> ScoreContext:
@@ -20762,7 +20921,17 @@ def test_score_store_records_each_in_scope_observation_in_small_fixture() -> Non
         "score-drop-fixture-experiment", work.work_id
     )
     activity_identity = replace(
-        F.activity_identity(formula="CaO"),
+        F.activity_identity(
+            formula="SiO2",
+            composition=Composition(
+                basis="ordered_complete_mole_inventory",
+                components=(
+                    ("CaO", Decimal("0.5")),
+                    ("SiO2", Decimal("0.5")),
+                ),
+                amount_basis=AmountBasis.MOLE_FRACTION,
+            ),
+        ),
         reference_state=State.unknown("source reference state not printed"),
     )
     activity = F.observation(
@@ -20782,7 +20951,7 @@ def test_score_store_records_each_in_scope_observation_in_small_fixture() -> Non
     )
     figure_identity = replace(
         activity_identity,
-        quantity=State.unknown("unsupported quantity 'CaO_activity_figure_only'"),
+        quantity=State.unknown("unsupported quantity 'SiO2_activity_figure_only'"),
     )
     figure = F.observation(
         "score-drop-fixture::figure-only",
@@ -20802,19 +20971,25 @@ def test_score_store_records_each_in_scope_observation_in_small_fixture() -> Non
     )
     context = _context(work, experiment, activity, figure)
 
-    def no_prediction(*args, **kwargs):
-        pytest.fail("fixture observations must refuse before prediction")
-
     residuals, _ = score_store(
         context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         include_diagnostics=True,
-        predict=no_prediction,
     )
 
     records_by_reference = Counter(row.reference for row in residuals)
     assert records_by_reference.keys() == {activity.observation_id, figure.observation_id}
     assert all(records_by_reference[obs.observation_id] >= 1 for obs in (activity, figure))
+    activity_residual = next(
+        row for row in residuals if row.reference == activity.observation_id
+    )
+    assert activity_residual.numeric is not None
+    assert activity_residual.refusal is None
+    assert activity_residual.notices
+    assert (
+        score_mod._FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT
+        in score_mod.flagged_strata(activity_residual.notices)
+    )
 
 
 def test_transition_temperature_refuses_before_generic_engine_pot(

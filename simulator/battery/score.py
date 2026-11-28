@@ -164,6 +164,7 @@ from simulator.physical_constants import (
 
 if TYPE_CHECKING:
     from simulator.diagnostic_helpers.binary_pot_battery import Po2Request
+    from simulator.battery.waypoints import _RegisteredActivityReferenceDefault
 from simulator.battery.migrate import (
     REPO_ROOT,
     _COMPOSITION_COMPONENTS,
@@ -624,6 +625,9 @@ FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED = "liquidus-position-contested"
 FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
 FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
+_FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT = (
+    "registered_activity_reference_default"
+)
 
 
 @dataclass(frozen=True)
@@ -2480,8 +2484,21 @@ def flagged_strata(notices: Sequence[Notice]) -> tuple[str, ...]:
 def _classify_flagged_notice_facts(
     notices: Sequence[tuple[str, object]],
 ) -> tuple[str, ...]:
+    from simulator.battery.waypoints import (
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+    )
+
     strata: list[str] = []
     kinds = {kind for kind, _reason in notices}
+    if any(
+        kind == NoticeKind.FALLBACK.value
+        and isinstance(reason, str)
+        and reason.startswith(
+            _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID + ":"
+        )
+        for kind, reason in notices
+    ):
+        strata.append(_FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT)
     unverified_apparatus = tuple(
         reason
         for kind, reason in notices
@@ -8619,6 +8636,7 @@ def _comparison_identity(
     identity: Identity,
     reference: Observation,
     prediction: EnginePrediction,
+    reference_default: _RegisteredActivityReferenceDefault | None = None,
 ) -> Identity:
     """Comparison identity with conditions used by the numeric prediction.
 
@@ -8628,7 +8646,9 @@ def _comparison_identity(
     fO2 on the prediction identity and its route/tier notices; a measured
     source-link notice records the physical selection rung. Comparison uses
     that selection rather than resolving oxygen from the source again.
-    Oxygen selection never supplies total pressure.
+    An unknown activity reference is replaced only on this comparison identity
+    with the registered decision passed by the residual compiler. Oxygen
+    selection never supplies total pressure.
     """
 
     solved_oxygen_balance = has_own_engine_solved_oxygen_balance(
@@ -8662,6 +8682,10 @@ def _comparison_identity(
     knudsen_total_pressure = _knudsen_total_pressure_details(
         prediction.notices
     )
+    has_reference_default = (
+        reference_default is not None
+        and reference_default.standard_state is not None
+    )
     if (
         not resolved_oxygen
         and not shared_oxygen_condition
@@ -8671,9 +8695,14 @@ def _comparison_identity(
         and knudsen_total_pressure is None
         and melt_identity is identity
         and not fusion_polymorph_flag
+        and not has_reference_default
     ):
         return identity
     updates: dict[str, State] = {}
+    if has_reference_default:
+        assert reference_default is not None
+        assert reference_default.standard_state is not None
+        updates["reference_state"] = State.of(reference_default.standard_state)
     if melt_identity is not identity:
         updates["species"] = melt_identity.species
     if redox and isinstance(prediction.identity, Identity):
@@ -17692,7 +17721,16 @@ def _compile_residual_with_lineage(
         if experiment is None
         else _bench_for_score(experiment, context.benches)
     )
+    from simulator.battery import waypoints
+
+    reference_default = waypoints._registered_melt_activity_reference_default(
+        source_reference
+    )
     flagged_notices = _flagged_stratum_notices(reference, experiment, gates, bench)
+    if reference_default is not None and reference_default.notice is not None:
+        flagged_notices = union_notices(
+            flagged_notices, (reference_default.notice,)
+        )
     evidence_class_notices: tuple[Notice, ...] = ()
     evidence_class = source_reference.evidence.class_
     non_measured_comparison = (
@@ -17980,23 +18018,6 @@ def _compile_residual_with_lineage(
             bulk_detail,
             execution=Execution(state=ExecutionState.NOT_PROBED),
         )
-    if (
-        quantity is Quantity.ACTIVITY
-        and reference.evidence.class_.is_unknown
-        and isinstance(identity, Identity)
-        and identity.reference_state is not None
-        and identity.reference_state.is_unknown
-    ):
-        return _refused(
-            RefusalReason.IDENTITY_UNKNOWN,
-            {
-                "fields": ["reference_state"],
-                "reason": "activity_reference_state_unknown",
-                "detail": identity.reference_state.reason,
-            },
-            execution=Execution(state=ExecutionState.NOT_PROBED),
-            exclusions=("identity_equal", "status_match_or_mismatch"),
-        )
     if point_magnitude(reference.value) is None:
         reason_token = "value_unknown"
         if reference.value.kind is ValueKind.UNAVAILABLE:
@@ -18021,6 +18042,22 @@ def _compile_residual_with_lineage(
             {"reason": "species_formula_unparsed", "formula": formula},
             execution=Execution(state=ExecutionState.NOT_PROBED),
             exclusions=("identity_equal",),
+        )
+    if (
+        reference_default is not None
+        and reference_default.standard_state is None
+    ):
+        return _refused(
+            RefusalReason.IDENTITY_INCOMPLETE,
+            {
+                "fields": ["reference_state"],
+                "reason": (
+                    f"{waypoints._REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID}: "
+                    f"{reference_default.refusal_reason or 'no compatible registered target'}"
+                ),
+            },
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+            exclusions=("identity_equal", "status_match_or_mismatch"),
         )
     apparatus_flagged = any(
         notice.kind is NoticeKind.UNVERIFIED_APPARATUS for notice in flagged_notices
@@ -18636,10 +18673,16 @@ def _compile_residual_with_lineage(
     source_identity = source_reference.identity
     if isinstance(compared_reference, Identity) and isinstance(compared_candidate, Identity):
         compared_reference = _comparison_identity(
-            compared_reference, reference, prediction
+            compared_reference,
+            reference,
+            prediction,
+            reference_default=reference_default,
         )
         compared_candidate = _comparison_identity(
-            compared_candidate, reference, prediction
+            compared_candidate,
+            reference,
+            prediction,
+            reference_default=reference_default,
         )
         if (
             point_composition_notice is not None
