@@ -397,14 +397,26 @@ def _assert_staged_route_extent(sim, post_mg_c2a_hold_limit: dict) -> None:
         and c4_termination.get("species") == "Na"
     )
     if na_endpoint_met:
-        # Premise: feed Na is 654.554 mol-atoms and the endpoint is 0.0005
-        # of feed. Algebra: 0.0005 × 654.554 = 0.327277 mol-atoms, or
-        # 7.52 g Na (0.327277 mol × 22.98977 g/mol). Both sides of the
-        # threshold comparison are mol-atoms. C4 entered with 497.057 mol
-        # Na at 27115e7d52 (76% of feed); at 856c0cf09b, entry residual was
-        # 129.315 mol-atoms (19.8% of feed). The Na endpoint can be met in
-        # preheat before an Mg-window hour is recorded, so zero is valid only
-        # for this named outcome.
+        # Premise: external feedstock + reagent Na is 654.554 mol-atoms,
+        # including the initial Na shuttle charge. The C4 residual is all Na
+        # atoms in process.cleaned_melt, including recycled shuttle Na.
+        # Algebra: 0.0005 × 654.554 = 0.327277 mol-atoms, or 7.52 g Na
+        # (0.327277 mol × 22.98977 g/mol); numerator and threshold are both
+        # total mol-atoms, with recycled input counted once in the denominator.
+        # c7838958f5 fixes Na condensation's JANAF standard-state owner, so
+        # recovered Na feeds the staged C3_NA shuttle. L3 C2A_STAGED leaves
+        # 123.3 mol-atoms (132.5 → 123.3), versus green's 129.6 (132.5 →
+        # 129.6). C3_NA then doses about 375 mol-atoms into the L3 melt as
+        # Na2O (2 Na + FeO → Na2O + Fe), taking cleaned_melt Na through
+        # 123 → 300 → 418 → 497, so C4 enters near 497; green's C3_NA dose
+        # is zero and C4 enters near 129.3. In C4 preheat the added oxide
+        # activity drives Na recovery:
+        # for NaO0.5(l) ⇌ Na(g) + 1/4 O2(g), Kp = (pNa/p°)(pO2/p°)^1/4/a,
+        # hence pNa = p° Kp a (pO2/p°)^−1/4. The pressure ratios and activity
+        # are dimensionless, and p° keeps pNa in pressure units. Sanity check:
+        # reducing 497.1 to 0.327 mol-atoms requires about 496.8 mol-atoms
+        # evaporated before the 1580 °C Mg window; that is why this named
+        # endpoint may validly record a zero-hour completed window.
         assert 0 <= completed_window_hr <= campaign_mgr._max_hold_hr(
             CampaignPhase.C4
         )

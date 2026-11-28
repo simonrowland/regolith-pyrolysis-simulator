@@ -162,9 +162,12 @@ def test_batch_cli_web_mol_ledger_parity(monkeypatch):
     ]
 
     campaigns = _campaigns(batch.summaries)
-    # The Na endpoint can finish C4 during preheat before an Mg-window hour
-    # accrues, so the 20 h cross-surface drive reaches the post-C4 C2A stage.
-    # Pin that changed route prefix; the remaining budget controls its tail.
+    # c7838958f5 restores JANAF-owned Na condensation. L3 C2A_STAGED leaves
+    # 123.3 mol-atoms Na (132.5 → 123.3), versus green's 129.6 (132.5 →
+    # 129.6); recovered Na then returns through C3_NA as about 375 mol-atoms
+    # of Na2O, so C4 enters at 497 versus green's 129.3. C4 preheat re-evaporates
+    # the shuttle Na to the 0.327 mol-atom endpoint before an Mg-window hour,
+    # letting this 20 h drive reach post-C4 C2A. All three surfaces must share it.
     assert campaigns[:6] == [
         "C0",
         "C0B",
