@@ -45,7 +45,7 @@ _LEGACY_SELECT = """
                o.generic_activity_coefficients_json,
                {temperature_column} AS applicable_temperature_C,
                {scope_literal} AS execution_scope
-          FROM alphamelts_outputs o
+          FROM alphamelts_outputs_versioned o
           JOIN grid_keys g ON g.id = o.grid_key_id
          WHERE o.status = 'ok'
            AND o.status_kind = 'success'
@@ -221,9 +221,10 @@ def _create_schema(connection: sqlite3.Connection) -> None:
             pressure_bar REAL NOT NULL,
             fO2_log REAL NOT NULL,
             composition_mol_json TEXT NOT NULL,
-            artifact_kind TEXT NOT NULL
+            artifact_kind TEXT NOT NULL,
+            vapor_pressure_provider_selection TEXT NOT NULL DEFAULT 'activity-antoine'
         );
-        CREATE TABLE alphamelts_outputs (
+        CREATE TABLE alphamelts_outputs_versioned (
             id INTEGER PRIMARY KEY,
             grid_key_id INTEGER NOT NULL,
             engine_epoch INTEGER NOT NULL,
@@ -237,7 +238,9 @@ def _create_schema(connection: sqlite3.Connection) -> None:
             generic_temperature_C REAL,
             generic_liquidus_T_C REAL,
             alpha_liquidus_T_C REAL,
-            producer_chemistry_versions_json TEXT
+            producer_chemistry_versions_json TEXT,
+            engine_mode TEXT NOT NULL DEFAULT 'subprocess',
+            generic_vapor_pressures_source_json TEXT
         );
         """
     )
@@ -260,7 +263,8 @@ def _insert_row(
     artifact_kind: str = "equilibrium",
 ) -> None:
     connection.execute(
-        "INSERT INTO grid_keys VALUES (?, ?, ?, ?, ?)",
+        "INSERT INTO grid_keys (id, pressure_bar, fO2_log, "
+        "composition_mol_json, artifact_kind) VALUES (?, ?, ?, ?, ?)",
         (
             row_id,
             pressure_bar,
@@ -270,8 +274,8 @@ def _insert_row(
         ),
     )
     connection.execute(
-        "INSERT INTO alphamelts_outputs VALUES "
-        "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+        "INSERT INTO alphamelts_outputs_versioned VALUES "
+        "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
         (
             row_id,
             row_id,
@@ -289,6 +293,8 @@ def _insert_row(
             _producer_chemistry_versions_json(
                 "subprocess", "activity-antoine"
             ),
+            "subprocess",
+            json.dumps({"SiO2": "antoine"}),
         ),
     )
 
@@ -437,8 +443,8 @@ def _write_identity_fixture(
         if with_indexes:
             connection.execute(
                 """
-                CREATE INDEX idx_alphamelts_outputs_phase_context_liquidus
-                ON alphamelts_outputs(
+                CREATE INDEX idx_alphamelts_outputs_versioned_phase_context_liquidus
+                ON alphamelts_outputs_versioned(
                     status,
                     status_kind,
                     engine_epoch,
@@ -449,8 +455,8 @@ def _write_identity_fixture(
             )
             connection.execute(
                 """
-                CREATE INDEX idx_alphamelts_outputs_phase_context_isothermal
-                ON alphamelts_outputs(
+                CREATE INDEX idx_alphamelts_outputs_versioned_phase_context_isothermal
+                ON alphamelts_outputs_versioned(
                     status,
                     status_kind,
                     generic_phase_assemblage_available,
@@ -526,7 +532,7 @@ def _compare_selected_ids(path: Path, cases: list[dict]) -> int:
         connection.row_factory = sqlite3.Row
         max_epoch = int(
             connection.execute(
-                "SELECT MAX(engine_epoch) FROM alphamelts_outputs"
+                "SELECT MAX(engine_epoch) FROM alphamelts_outputs_versioned"
             ).fetchone()[0]
             or 0
         )
@@ -781,7 +787,7 @@ def test_boundary_matrix_epoch_1_only_isothermal_unavailable(tmp_path):
     with sqlite3.connect(uri, uri=True) as connection:
         max_epoch = int(
             connection.execute(
-                "SELECT MAX(engine_epoch) FROM alphamelts_outputs"
+                "SELECT MAX(engine_epoch) FROM alphamelts_outputs_versioned"
             ).fetchone()[0]
             or 0
         )
@@ -982,12 +988,12 @@ def test_phase_context_lookup_indexes_created_on_fresh_and_existing_db(tmp_path)
             "SELECT name FROM sqlite_master WHERE type = 'index'"
         )
     }
-    assert "idx_alphamelts_outputs_phase_context_liquidus" in names
-    assert "idx_alphamelts_outputs_phase_context_isothermal" in names
+    assert "idx_alphamelts_outputs_versioned_phase_context_liquidus" in names
+    assert "idx_alphamelts_outputs_versioned_phase_context_isothermal" in names
 
     with sqlite3.connect(database) as connection:
         connection.execute(
-            "DROP INDEX idx_alphamelts_outputs_phase_context_liquidus"
+            "DROP INDEX idx_alphamelts_outputs_versioned_phase_context_liquidus"
         )
     with GridCacheWriter(database, existing_only=True):
         pass
@@ -997,7 +1003,7 @@ def test_phase_context_lookup_indexes_created_on_fresh_and_existing_db(tmp_path)
             "SELECT name FROM sqlite_master WHERE type = 'index'"
         )
     }
-    assert "idx_alphamelts_outputs_phase_context_liquidus" in names
+    assert "idx_alphamelts_outputs_versioned_phase_context_liquidus" in names
 
 
 def test_install_phase_context_lookup_indexes_on_schema_without_v2_provenance(
@@ -1018,8 +1024,8 @@ def test_install_phase_context_lookup_indexes_on_schema_without_v2_provenance(
             "SELECT name FROM sqlite_master WHERE type = 'index'"
         )
     }
-    assert "idx_alphamelts_outputs_phase_context_liquidus" in names
-    assert "idx_alphamelts_outputs_phase_context_isothermal" in names
+    assert "idx_alphamelts_outputs_versioned_phase_context_liquidus" in names
+    assert "idx_alphamelts_outputs_versioned_phase_context_isothermal" in names
     with sqlite3.connect(source) as connection:
         install_phase_context_lookup_indexes(connection)
         connection.commit()
@@ -1029,7 +1035,7 @@ def test_install_phase_context_lookup_indexes_on_schema_without_v2_provenance(
             "SELECT name FROM sqlite_master WHERE type = 'index'"
         )
     }
-    assert "idx_alphamelts_outputs_phase_context_liquidus" in source_names
+    assert "idx_alphamelts_outputs_versioned_phase_context_liquidus" in source_names
 
 
 def test_cached_miss_is_invalidated_by_a_commit_into_a_still_live_wal(tmp_path):
@@ -1133,7 +1139,7 @@ def test_readonly_connection_cache_is_deliberately_not_wal_keyed(tmp_path):
         writer.commit()
 
         reader = pc._grind_cache_readonly_connection(cache)
-        assert reader.execute("SELECT count(*) FROM alphamelts_outputs").fetchone()[0] == 0
+        assert reader.execute("SELECT count(*) FROM alphamelts_outputs_versioned").fetchone()[0] == 0
 
         _insert_row(
             writer,
@@ -1151,7 +1157,7 @@ def test_readonly_connection_cache_is_deliberately_not_wal_keyed(tmp_path):
         # Same cached connection object, and it sees the commit unaided.
         again = pc._grind_cache_readonly_connection(cache)
         assert again is reader
-        assert again.execute("SELECT count(*) FROM alphamelts_outputs").fetchone()[0] == 1
+        assert again.execute("SELECT count(*) FROM alphamelts_outputs_versioned").fetchone()[0] == 1
     finally:
         writer.close()
         _reset_lookup_caches()

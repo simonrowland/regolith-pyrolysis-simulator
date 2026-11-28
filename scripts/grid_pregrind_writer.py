@@ -26,13 +26,17 @@ import yaml
 from simulator.accounting.formulas import load_species_formulas
 from simulator.config import ENGINE_MODEL_UNAVAILABLE, resolve_grid_engine_model
 from simulator.battery.enums import refuse_proprietary_engine_use
-from simulator.engine_cache import chemistry_versions_json
+from simulator.engine_cache import (
+    chemistry_versions_json,
+    _grid_output_chemistry_versions,
+)
 from simulator.fidelity_vocabulary import EvidenceClass
 from simulator.melt_regime import MeltRegime, melt_regime
 from simulator.yaml_cache import load_cached_safe_yaml
 
 
 SCHEMA_VARIANT = "alphamelts-expedited-v1"
+VERSIONED_OUTPUT_TABLE = "alphamelts_outputs_versioned"
 GRID_REALIZATION_REVISION = "v2-kress-composition-space"
 CACHE_V2_SCHEMA_VERSION = "cache-v2-grind-source-v1"
 CACHE_V2_FAILURE_MESSAGE_MAX_LENGTH = 512
@@ -960,20 +964,17 @@ def _engine_result_namespace(
 
 
 def _producer_chemistry_versions_json(
-    backend_name: str, vapor_provider_selection: str
+    backend_name: str,
+    vapor_provider_selection: str,
+    vapor_pressure_sources: Mapping[str, Any] | None = None,
 ) -> str:
-    namespace = _engine_result_namespace({}, backend_name)
-    backend_producer = namespace.removesuffix("-equilibrium-grid")
-    vapor_producer = {
-        "activity-antoine": "internal-analytical",
-        "vaporock": "vaporock",
-    }.get(vapor_provider_selection)
-    if vapor_producer is None:
-        raise ValueError(
-            "unknown vapor-pressure provider selection: "
-            f"{vapor_provider_selection!r}"
+    return chemistry_versions_json(
+        _grid_output_chemistry_versions(
+            backend_name,
+            vapor_provider_selection,
+            vapor_pressure_sources,
         )
-    return chemistry_versions_json((backend_producer, vapor_producer))
+    )
 
 
 def _cache_v2_quantized_values(
@@ -1194,14 +1195,21 @@ def _json(value: Any) -> str | None:
 def _execute_sql_script_in_transaction(
     connection: sqlite3.Connection, script: str
 ) -> None:
+    for statement in _sql_statements(script):
+        connection.execute(statement)
+
+
+def _sql_statements(script: str) -> tuple[str, ...]:
     statement = ""
+    statements: list[str] = []
     for line in script.splitlines(keepends=True):
         statement += line
         if sqlite3.complete_statement(statement):
-            connection.execute(statement)
+            statements.append(statement)
             statement = ""
     if statement.strip():
         raise ValueError("incomplete SQLite schema statement")
+    return tuple(statements)
 
 
 SCHEMA_SQL = """
@@ -1475,7 +1483,7 @@ CREATE TABLE IF NOT EXISTS alphamelts_outputs (
     curve_path_temperature_C_json TEXT,
     curve_path_liquid_fraction_json TEXT,
 
-    UNIQUE(expedited_key, engine_epoch, producer_chemistry_versions_json)
+    UNIQUE(expedited_key)
 );
 
 CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_input
@@ -1507,10 +1515,37 @@ CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_phase_context_isothermal
 """
 
 
+VERSIONED_OUTPUT_SCHEMA_STATEMENTS = tuple(
+    re.sub(
+        r"\bUNIQUE\s*\(\s*expedited_key\s*\)",
+        "UNIQUE(expedited_key, engine_epoch, producer_chemistry_versions_json)",
+        re.sub(
+            r"\balphamelts_outputs\b",
+            VERSIONED_OUTPUT_TABLE,
+            statement,
+            flags=re.IGNORECASE,
+        ),
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    for statement in _sql_statements(SCHEMA_SQL)
+    if re.match(r"\s*CREATE\s+(?:TABLE|INDEX)", statement, re.IGNORECASE)
+    and re.search(r"\balphamelts_outputs\b", statement, re.IGNORECASE)
+    and not re.search(
+        r"\bidx_alphamelts_outputs_phase_context_(?:liquidus|isothermal)\b",
+        statement,
+        re.IGNORECASE,
+    )
+) + (
+    "CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_versioned_failure_reason "
+    "ON alphamelts_outputs_versioned(failure_reason_code, engine_epoch)",
+)
+
+
 PHASE_CONTEXT_LOOKUP_INDEX_STATEMENTS: tuple[str, ...] = (
     """
-    CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_phase_context_liquidus
-    ON alphamelts_outputs(
+    CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_versioned_phase_context_liquidus
+    ON alphamelts_outputs_versioned(
         status,
         status_kind,
         engine_epoch,
@@ -1519,8 +1554,8 @@ PHASE_CONTEXT_LOOKUP_INDEX_STATEMENTS: tuple[str, ...] = (
     )
     """,
     """
-    CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_phase_context_isothermal
-    ON alphamelts_outputs(
+    CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_versioned_phase_context_isothermal
+    ON alphamelts_outputs_versioned(
         status,
         status_kind,
         generic_phase_assemblage_available,
@@ -1534,12 +1569,8 @@ PHASE_CONTEXT_LOOKUP_INDEX_STATEMENTS: tuple[str, ...] = (
 def install_phase_context_lookup_indexes(connection: sqlite3.Connection) -> None:
     """CREATE INDEX the PhaseContext lookup indexes. Additive; no schema check.
 
-    ``GridCacheWriter`` cannot open a pre-v2 accumulator: validation
-    requires ``grid_keys.input_payload_json`` (and siblings) before
-    ``_ensure_phase_context_lookup_indexes`` runs. The live
-    ``grind-accumulator.db`` predates those columns. Call this on a raw
-    ``sqlite3`` connection for that file; ``CREATE INDEX IF NOT EXISTS``
-    is valid on both legacy and v2 caches.
+    The legacy output table is history only. These indexes belong only to
+    the versioned output table used by production selection.
     """
     for statement in PHASE_CONTEXT_LOOKUP_INDEX_STATEMENTS:
         connection.execute(statement)
@@ -1610,7 +1641,7 @@ class GridCacheWriter:
             # Additive migrations happen only after the same-connection guard.
             self._ensure_v2_provenance_columns()
             self._ensure_runmode_output_columns()
-            self._ensure_output_chemistry_version_identity()
+            self._ensure_versioned_output_table()
             self._ensure_claim_table()
             self._ensure_phase_context_lookup_indexes()
             if self.backend_name is not None:
@@ -1658,11 +1689,29 @@ class GridCacheWriter:
 
     @staticmethod
     def _current_output_chemistry_versions_json() -> tuple[str, ...]:
-        return tuple(
-            _producer_chemistry_versions_json(backend.value, provider)
+        return tuple(sorted({
+            chemistry_versions_json(
+                _grid_output_chemistry_versions(
+                    backend.value,
+                    provider,
+                    sources,
+                )
+            )
             for backend in CacheV2GridBackend
             for provider in ("activity-antoine", "vaporock")
-        )
+            for sources in (
+                (
+                    None,
+                    {"fallback": "antoine_fallback_from_vaporock"},
+                    {
+                        "fallback": "antoine_fallback_from_vaporock",
+                        "direct": "vaporock",
+                    },
+                )
+                if provider == "vaporock"
+                else (None,)
+            )
+        }))
 
     def _current_output_eligibility_clause(
         self, alias: str = "o"
@@ -1681,7 +1730,7 @@ class GridCacheWriter:
         existing_modes = {
             str(row[0])
             for row in self.connection.execute(
-                "SELECT DISTINCT engine_mode FROM alphamelts_outputs"
+                "SELECT DISTINCT engine_mode FROM alphamelts_outputs_versioned"
             )
         }
         if existing_modes and existing_modes != {expected_mode}:
@@ -1901,175 +1950,15 @@ class GridCacheWriter:
         )
 
     def _ensure_runmode_output_columns(self) -> None:
-        additions = {
-            "grid_keys": {
-                "subprocess_run_mode": "TEXT",
-            },
-            "alphamelts_outputs": {
-                "producer_chemistry_versions_json": "TEXT",
-                "failure_reason_code": "TEXT",
-                "failure_message": "TEXT",
-                "generic_requested_temperature_C": "REAL",
-                "generic_requested_temperature_C_repr": "TEXT",
-                "generic_liquid_density_kg_m3": "REAL",
-                "generic_liquid_density_kg_m3_repr": "TEXT",
-                "generic_system_enthalpy": "REAL",
-                "generic_system_enthalpy_repr": "TEXT",
-                "generic_system_entropy": "REAL",
-                "generic_system_entropy_repr": "TEXT",
-                "generic_system_volume": "REAL",
-                "generic_system_volume_repr": "TEXT",
-                "generic_system_heat_capacity_Cp": "REAL",
-                "generic_system_heat_capacity_Cp_repr": "TEXT",
-                "generic_system_dVdP": "REAL",
-                "generic_system_dVdP_repr": "TEXT",
-                "generic_system_dVdT": "REAL",
-                "generic_system_dVdT_repr": "TEXT",
-                "generic_system_fO2_delta_QFM": "REAL",
-                "generic_system_fO2_delta_QFM_repr": "TEXT",
-                "generic_system_solid_density_rhos": "REAL",
-                "generic_system_solid_density_rhos_repr": "TEXT",
-                "generic_system_phi": "REAL",
-                "generic_system_phi_repr": "TEXT",
-                "generic_system_chisqr": "REAL",
-                "generic_system_chisqr_repr": "TEXT",
-                "generic_phase_thermo_json": "TEXT",
-                "generic_chem_potentials_json": "TEXT",
-                "generic_phase_affinities_json": "TEXT",
-                "generic_phase_instances_json": "TEXT",
-                "generic_solid_composition_wt_pct_json": "TEXT",
-                "generic_bulk_composition_wt_pct_json": "TEXT",
-                "te_liquid_activities_json": "TEXT",
-                "te_system_dVdP_m3_bar": "REAL",
-                "te_system_dVdP_m3_bar_repr": "TEXT",
-                "te_system_dVdT_m3_K": "REAL",
-                "te_system_dVdT_m3_K_repr": "TEXT",
-                "te_solver_status": "TEXT",
-                "te_solver_converged": "INTEGER",
-                "te_solver_iterations": "INTEGER",
-                "te_solver_iterations_available": "INTEGER",
-                "te_fO2_solve_count": "INTEGER",
-                "te_phase_universe_size": "INTEGER",
-                "run_mode": "TEXT",
-                "applied_timeout_s": "REAL",
-                "applied_timeout_s_repr": "TEXT",
-            },
-        }
-        for table, columns_to_add in additions.items():
-            columns = set(table_columns(self.connection, table))
-            for name, column_type in columns_to_add.items():
-                if name not in columns:
-                    self.connection.execute(
-                        f'ALTER TABLE "{table}" ADD COLUMN '
-                        f'"{name}" {column_type}'
-                    )
-        self.connection.execute(
-            "CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_failure_reason "
-            "ON alphamelts_outputs(failure_reason_code, engine_epoch)"
-        )
-
-    def _ensure_output_chemistry_version_identity(self) -> None:
-        identity = OUTPUT_IDENTITY_COLUMNS
-        unique_indexes: list[tuple[str, tuple[str, ...], str]] = []
-        for index in self.connection.execute(
-            'PRAGMA index_list("alphamelts_outputs")'
-        ):
-            if not int(index[2]):
-                continue
-            name = str(index[1])
-            quoted_name = name.replace('"', '""')
-            columns = tuple(
-                str(column[2])
-                for column in self.connection.execute(
-                    f'PRAGMA index_info("{quoted_name}")'
-                )
-            )
-            unique_indexes.append((name, columns, str(index[3])))
-
-        legacy_autoindex = any(
-            columns == ("expedited_key",) and origin == "u"
-            for _name, columns, origin in unique_indexes
-        )
-        has_identity = any(columns == identity for _, columns, _ in unique_indexes)
-        if has_identity and not legacy_autoindex:
-            return
-
-        if legacy_autoindex:
-            schema_row = self.connection.execute(
-                "SELECT sql FROM sqlite_master "
-                "WHERE type = 'table' AND name = 'alphamelts_outputs'"
-            ).fetchone()
-            if schema_row is None or not schema_row[0]:
-                raise ValueError(
-                    "cannot migrate alphamelts_outputs chemistry identity: "
-                    "table definition is missing"
-                )
-            updated_schema, replacements = re.subn(
-                r"\bUNIQUE\s*\(\s*expedited_key\s*\)",
-                "UNIQUE(expedited_key, engine_epoch, "
-                "producer_chemistry_versions_json)",
-                str(schema_row[0]),
-                count=1,
-                flags=re.IGNORECASE,
-            )
-            if replacements != 1:
-                raise ValueError(
-                    "cannot migrate alphamelts_outputs chemistry identity: "
-                    "legacy unique constraint was not found"
-                )
-            legacy_table = "alphamelts_outputs_chemistry_identity_legacy"
-            if self.connection.execute(
-                "SELECT 1 FROM sqlite_master "
-                "WHERE type = 'table' AND name = ?",
-                (legacy_table,),
-            ).fetchone():
-                raise ValueError(
-                    "cannot migrate alphamelts_outputs chemistry identity: "
-                    "temporary legacy table already exists"
-                )
-
-            columns = table_columns(self.connection, "alphamelts_outputs")
-            quoted_columns = ", ".join(f'"{column}"' for column in columns)
-            before = int(
-                self.connection.execute(
-                    "SELECT COUNT(*) FROM alphamelts_outputs"
-                ).fetchone()[0]
-            )
+        columns = set(table_columns(self.connection, "grid_keys"))
+        if "subprocess_run_mode" not in columns:
             self.connection.execute(
-                "ALTER TABLE alphamelts_outputs "
-                f'RENAME TO "{legacy_table}"'
+                'ALTER TABLE grid_keys ADD COLUMN "subprocess_run_mode" TEXT'
             )
-            self.connection.execute(updated_schema)
-            if table_columns(self.connection, "alphamelts_outputs") != columns:
-                raise RuntimeError(
-                    "chemistry identity migration changed output columns"
-                )
-            self.connection.execute(
-                "INSERT INTO alphamelts_outputs ("
-                f"{quoted_columns}) SELECT {quoted_columns} "
-                f'FROM "{legacy_table}"'
-            )
-            after = int(
-                self.connection.execute(
-                    "SELECT COUNT(*) FROM alphamelts_outputs"
-                ).fetchone()[0]
-            )
-            if after != before:
-                raise RuntimeError(
-                    "chemistry identity migration did not preserve output rows"
-                )
-            self.connection.execute(f'DROP TABLE "{legacy_table}"')
-            _execute_sql_script_in_transaction(self.connection, SCHEMA_SQL)
-            self._ensure_runmode_output_columns()
-            return
 
-        if not has_identity:
-            self.connection.execute(
-                "CREATE UNIQUE INDEX IF NOT EXISTS "
-                "idx_alphamelts_outputs_chemistry_identity "
-                "ON alphamelts_outputs("
-                "expedited_key, engine_epoch, producer_chemistry_versions_json)"
-            )
+    def _ensure_versioned_output_table(self) -> None:
+        for statement in VERSIONED_OUTPUT_SCHEMA_STATEMENTS:
+            self.connection.execute(statement)
 
     def _ensure_claim_table(self) -> None:
         self.connection.execute(
@@ -2176,7 +2065,7 @@ class GridCacheWriter:
     def seed_id_block(self, shard: int) -> None:
         if shard not in {0, 1, 2}:
             raise ValueError("shard must be 0, 1, or 2")
-        for table in ("grid_keys", "alphamelts_outputs"):
+        for table in ("grid_keys", "alphamelts_outputs_versioned"):
             count = int(
                 self.connection.execute(f'SELECT COUNT(*) FROM "{table}"').fetchone()[0]
             )
@@ -2343,6 +2232,7 @@ class GridCacheWriter:
                 self._current_output_eligibility_clause("o")
             )
             parameters: list[Any] = [
+                self.engine_epoch,
                 *chemistry_parameters,
                 self.engine_epoch,
                 int(batch_id),
@@ -2363,8 +2253,8 @@ class GridCacheWriter:
                 "g.kress91_partition_provenance_json, "
                 "g.kress91_fixed_ferric_fraction, g.intended_fO2_log, "
                 "g.shuffle_rank, g.shard, g.timeout_s FROM grid_keys g "
-                "LEFT JOIN alphamelts_outputs o ON "
-                "o.expedited_key = g.expedited_key AND "
+                "LEFT JOIN alphamelts_outputs_versioned o ON "
+                "o.expedited_key = g.expedited_key AND o.engine_epoch = ? AND "
                 + chemistry_clause
                 + " "
                 "LEFT JOIN grid_key_claims c ON c.grid_key_id = g.id "
@@ -2443,7 +2333,7 @@ class GridCacheWriter:
             self._current_output_eligibility_clause("o")
         )
         clauses = ["o.id IS NULL"]
-        parameters: list[Any] = list(chemistry_parameters)
+        parameters: list[Any] = [self.engine_epoch, *chemistry_parameters]
         if shard is not None:
             clauses.append("g.shard = ?")
             parameters.append(int(shard))
@@ -2452,8 +2342,8 @@ class GridCacheWriter:
             parameters.append(int(rank_limit))
         rows = self.connection.execute(
             "SELECT g.id, g.input_payload_json FROM grid_keys g "
-            "LEFT JOIN alphamelts_outputs o "
-            "ON o.expedited_key = g.expedited_key AND "
+            "LEFT JOIN alphamelts_outputs_versioned o "
+            "ON o.expedited_key = g.expedited_key AND o.engine_epoch = ? AND "
             + chemistry_clause
             + " WHERE "
             + " AND ".join(clauses),
@@ -2513,7 +2403,11 @@ class GridCacheWriter:
             self._current_output_eligibility_clause("o")
         )
         extra = "" if shard is None else " AND g.shard = ?"
-        parameters: list[Any] = [*chemistry_parameters, int(batch_id)]
+        parameters: list[Any] = [
+            self.engine_epoch,
+            *chemistry_parameters,
+            int(batch_id),
+        ]
         if shard is not None:
             parameters.append(int(shard))
         if rank_limit is not None:
@@ -2526,9 +2420,10 @@ class GridCacheWriter:
             extra += f" AND g.id IN ({placeholders})"
             parameters.extend(int(value) for value in grid_key_ids)
         row = self.connection.execute(
-            "SELECT COUNT(*) AS total, COUNT(o.id) AS done "
-            "FROM grid_keys g LEFT JOIN alphamelts_outputs o "
-            "ON o.expedited_key = g.expedited_key AND "
+            "SELECT COUNT(DISTINCT g.id) AS total, "
+            "COUNT(DISTINCT CASE WHEN o.id IS NOT NULL THEN g.id END) AS done "
+            "FROM grid_keys g LEFT JOIN alphamelts_outputs_versioned o "
+            "ON o.expedited_key = g.expedited_key AND o.engine_epoch = ? AND "
             + chemistry_clause
             + " "
             "WHERE g.batch_id = ?" + extra,
@@ -2582,7 +2477,7 @@ class GridCacheWriter:
                 self._current_output_eligibility_clause("source_output")
             )
             joins = (
-                " JOIN alphamelts_outputs source_output "
+                " JOIN alphamelts_outputs_versioned source_output "
                 "ON source_output.expedited_key = g.expedited_key"
             )
             clauses.extend(
@@ -2619,7 +2514,7 @@ class GridCacheWriter:
                 "failure_reason_code": {},
             }
         chemistry_clause, chemistry_parameters = (
-            self._current_output_eligibility_clause("alphamelts_outputs")
+            self._current_output_eligibility_clause("alphamelts_outputs_versioned")
         )
         placeholders = ",".join("?" for _ in grid_key_ids)
         parameters = (
@@ -2628,7 +2523,7 @@ class GridCacheWriter:
             *chemistry_parameters,
         )
         status_rows = self.connection.execute(
-            "SELECT status, COUNT(*) FROM alphamelts_outputs "
+            "SELECT status, COUNT(*) FROM alphamelts_outputs_versioned "
             f"WHERE engine_epoch = ? AND grid_key_id IN ({placeholders}) "
             f"AND {chemistry_clause} "
             "GROUP BY status ORDER BY status",
@@ -2636,7 +2531,7 @@ class GridCacheWriter:
         )
         reason_rows = self.connection.execute(
             "SELECT COALESCE(refusal_reason, '<none>'), COUNT(*) "
-            "FROM alphamelts_outputs "
+            "FROM alphamelts_outputs_versioned "
             f"WHERE engine_epoch = ? AND grid_key_id IN ({placeholders}) "
             f"AND {chemistry_clause} "
             "GROUP BY refusal_reason ORDER BY COUNT(*) DESC",
@@ -2644,7 +2539,7 @@ class GridCacheWriter:
         )
         failure_reason_rows = self.connection.execute(
             "SELECT COALESCE(failure_reason_code, '<none>'), COUNT(*) "
-            "FROM alphamelts_outputs "
+            "FROM alphamelts_outputs_versioned "
             f"WHERE engine_epoch = ? AND grid_key_id IN ({placeholders}) "
             f"AND {chemistry_clause} "
             "GROUP BY failure_reason_code ORDER BY COUNT(*) DESC",
@@ -2745,7 +2640,7 @@ class GridCacheWriter:
                     "id-block/shard sanity failed: "
                     f"shard {shard} grid-key ids must be in [{lower}, {upper})"
                 )
-            for table in ("grid_keys", "alphamelts_outputs"):
+            for table in ("grid_keys", "alphamelts_outputs_versioned"):
                 row = self.connection.execute(
                     "SELECT seq FROM sqlite_sequence WHERE name = ?", (table,)
                 ).fetchone()
@@ -2827,13 +2722,14 @@ class GridCacheWriter:
 
     def _existing_key_batch(self, keys: Sequence[str]) -> set[str]:
         chemistry_clause, chemistry_parameters = (
-            self._current_output_eligibility_clause("alphamelts_outputs")
+            self._current_output_eligibility_clause("alphamelts_outputs_versioned")
         )
         placeholders = ",".join("?" for _ in keys)
         rows = self.connection.execute(
-            f"SELECT expedited_key FROM alphamelts_outputs "
-            f"WHERE expedited_key IN ({placeholders}) AND {chemistry_clause}",
-            (*keys, *chemistry_parameters),
+            f"SELECT expedited_key FROM alphamelts_outputs_versioned "
+            f"WHERE engine_epoch = ? AND expedited_key IN ({placeholders}) "
+            f"AND {chemistry_clause}",
+            (self.engine_epoch, *keys, *chemistry_parameters),
         )
         return {str(row[0]) for row in rows}
 
@@ -3021,6 +2917,9 @@ class GridCacheWriter:
                 )
 
         output_values = self._output_values(output)
+        generic = output.get("generic")
+        if not isinstance(generic, Mapping):
+            generic = {}
         output_values.update(
             {
                 "grid_key_id": int(row["id"]),
@@ -3028,8 +2927,9 @@ class GridCacheWriter:
                 "engine_epoch": self.engine_epoch,
                 "producer_chemistry_versions_json": (
                     _producer_chemistry_versions_json(
-                        output_backend_name,
+                        output_mode,
                         str(row["vapor_pressure_provider_selection"]),
+                        generic.get("vapor_pressures_source"),
                     )
                 ),
             }
@@ -3041,7 +2941,7 @@ class GridCacheWriter:
             self._assert_backend_not_blended(output_backend_name)
             existing = self.connection.execute(
                 "SELECT id, producer_chemistry_versions_json "
-                "FROM alphamelts_outputs WHERE "
+                "FROM alphamelts_outputs_versioned WHERE "
                 f"{OUTPUT_IDENTITY_PREDICATE}",
                 output_identity_parameters(output_values),
             ).fetchone()
@@ -3066,7 +2966,7 @@ class GridCacheWriter:
                 raise RuntimeError(
                     f"grid key {grid_key_id} is not claimed by this writer"
                 )
-            cursor = self._insert_or_ignore("alphamelts_outputs", output_values)
+            cursor = self._insert_or_ignore("alphamelts_outputs_versioned", output_values)
             self.connection.execute(
                 "DELETE FROM grid_key_claims "
                 "WHERE grid_key_id = ? AND engine_epoch = ? AND claim_owner = ?",
@@ -3493,10 +3393,10 @@ class GridCacheWriter:
 
     def counts(self) -> dict[str, int]:
         chemistry_clause, chemistry_parameters = (
-            self._current_output_eligibility_clause("alphamelts_outputs")
+            self._current_output_eligibility_clause("alphamelts_outputs_versioned")
         )
         rows = self.connection.execute(
-            "SELECT status_kind, COUNT(*) FROM alphamelts_outputs "
+            "SELECT status_kind, COUNT(*) FROM alphamelts_outputs_versioned "
             f"WHERE engine_epoch = ? AND {chemistry_clause} "
             "GROUP BY status_kind",
             (self.engine_epoch, *chemistry_parameters),
@@ -3519,7 +3419,7 @@ class GridCacheWriter:
             "o.generic_fO2_log AS solved_fO2_log, "
             "o.status, o.status_kind, o.engine_version, "
             "o.timing_s, o.generic_phases_present_json "
-            "FROM alphamelts_outputs o JOIN grid_keys h ON h.id = o.grid_key_id "
+            "FROM alphamelts_outputs_versioned o JOIN grid_keys h ON h.id = o.grid_key_id "
             f"WHERE o.engine_epoch = ? AND {chemistry_clause} "
             "ORDER BY o.id DESC LIMIT 1",
             (self.engine_epoch, *chemistry_parameters),

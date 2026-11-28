@@ -25,6 +25,7 @@ from scripts.grid_pregrind_writer import (  # noqa: E402
     GridCacheWriter,
     OUTPUT_IDENTITY_PREDICATE,
     SCHEMA_VARIANT,
+    VERSIONED_OUTPUT_TABLE,
     output_identity_parameters,
     output_request_parameters,
     table_columns,
@@ -36,7 +37,7 @@ from simulator.battery.enums import refuse_proprietary_engine_use  # noqa: E402
 DEFAULT_ACCUMULATOR = (
     REPO_ROOT / "docs-private/recipe-db/grind-alphamelts-accumulator.db"
 )
-ALLOWED_TABLE = "alphamelts_outputs"
+ALLOWED_TABLE = VERSIONED_OUTPUT_TABLE
 # Identity / provenance columns rewritten on insert (not copied as-is).
 _REWRITE_OUTPUT_COLUMNS = frozenset(
     {"id", "grid_key_id", "source_host", "source_row_id"}
@@ -424,7 +425,7 @@ def _mapped_batch_id(
         if source_input is None or int(source_input["batch_id"]) != source_batch_id:
             continue
         target_input = connection.execute(
-            "SELECT g.batch_id FROM alphamelts_outputs o "
+            "SELECT g.batch_id FROM alphamelts_outputs_versioned o "
             "JOIN grid_keys g ON g.id = o.grid_key_id "
             "WHERE o.expedited_key = ? AND o.engine_epoch = ?",
             (str(receipt["expedited_key"]), int(receipt["engine_epoch"])),
@@ -521,6 +522,28 @@ def harvest_snapshot(
     source = sqlite3.connect(source_uri, uri=True)
     source.row_factory = sqlite3.Row
     try:
+        source_tables = {
+            str(row[0])
+            for row in source.execute(
+                "SELECT name FROM sqlite_master WHERE type = 'table'"
+            )
+        }
+        if table not in source_tables:
+            if "alphamelts_outputs" in source_tables:
+                raise ValueError(
+                    "producer_chemistry_version_unstamped: source has only "
+                    "legacy alphamelts_outputs history"
+                )
+            raise ValueError(
+                f"source output table is missing: {table}"
+            )
+        if "producer_chemistry_versions_json" not in set(
+            table_columns(source, table)
+        ):
+            raise ValueError(
+                "producer_chemistry_version_unstamped: source output table "
+                "has no chemistry-version column"
+            )
         variant = _metadata(source, "schema_variant")
         if variant != SCHEMA_VARIANT:
             raise ValueError(

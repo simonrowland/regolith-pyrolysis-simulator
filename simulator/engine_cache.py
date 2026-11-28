@@ -725,6 +725,10 @@ ENGINE_CHEMISTRY_VERSION_IDENTITY_AT = {
         "identity": "version:1.2.0;record-sha256:462a81b3fda92acf74a1e9e38f260dac65232d855340f72307e05a65219c1b27",
         "date": "2026-11-18",
     },
+    "sulfsat": {
+        "identity": "commit:ed7c4a03e2e03b327e962d83f7f07ebf418c7bb7",
+        "date": "2026-11-28",
+    },
 }
 
 OPENIMCC_CANONICAL_OUTPUT_SHA256 = "2eafdcb2139bb1cce9309ceff1aa0b981b609f305406dff8b1d7c3e3002fa69d"
@@ -786,7 +790,7 @@ _SYNC_WATERMARKS_TABLE = "sync_watermarks"
 _ENGINE_NUMBERS = {
     name: number for number, name in enumerate((
         "openimcc", "internal-analytical", "vaporock", "magemin",
-        "alphamelts", "thermoengine",
+        "alphamelts", "thermoengine", "sulfsat",
     ), start=1)
 }
 _NATURAL_KEY_LIMIT = 128
@@ -1006,6 +1010,52 @@ def engine_cache_key(engine_id: str, chem_version: str | int, request: Any) -> b
     if len(payload) + _ENGINE_CACHE_KEY_PREFIX_BYTES > _NATURAL_KEY_LIMIT:
         return header + b"\xff" + hashlib.blake2b(payload, digest_size=16).digest()
     return header + b"\x00" + payload
+
+
+def _grid_output_chemistry_versions(
+    engine_mode: str,
+    vapor_provider_selection: str,
+    vapor_pressure_sources: Mapping[str, Any] | None = None,
+) -> dict[str, int]:
+    """Resolve the chemistry versions of producers that made a grind output."""
+    if vapor_pressure_sources is not None and not isinstance(
+        vapor_pressure_sources, Mapping
+    ):
+        raise ValueError("vapor-pressure source provenance must be a mapping")
+    backend_producer = {
+        "subprocess": "alphamelts",
+        "thermoengine": "thermoengine",
+    }.get(str(engine_mode))
+    if backend_producer is None:
+        raise EngineCacheChemistryVersionError((engine_mode,))
+
+    if vapor_provider_selection == "activity-antoine":
+        vapor_producers = {"internal-analytical"}
+    elif vapor_provider_selection == "vaporock":
+        sources = tuple(
+            str(source)
+            for source in (vapor_pressure_sources or {}).values()
+        )
+        if not sources:
+            vapor_producers = {"vaporock"}
+        else:
+            vapor_producers = set()
+            if any(
+                source.startswith("antoine_fallback_from_vaporock")
+                for source in sources
+            ):
+                vapor_producers.add("internal-analytical")
+            if any(
+                not source.startswith("antoine_fallback_from_vaporock")
+                for source in sources
+            ):
+                vapor_producers.add("vaporock")
+    else:
+        raise ValueError(
+            "unknown vapor-pressure provider selection: "
+            f"{vapor_provider_selection!r}"
+        )
+    return chemistry_versions((backend_producer, *vapor_producers))
 
 
 def _tuple_to_list_if_needed(value: Any) -> Any:
@@ -1624,16 +1674,19 @@ def _native_binary_identity(engine_id: str) -> str:
     return f"sha256:{digest}"
 
 
-def _openimcc_dist_identity() -> str | RuntimeIdentityUnknown:
+def _vcs_distribution_identity(
+    engine_id: str,
+    distribution_name: str,
+) -> str | RuntimeIdentityUnknown:
     try:
-        distribution = importlib.metadata.distribution("openimcc")
+        distribution = importlib.metadata.distribution(distribution_name)
     except importlib.metadata.PackageNotFoundError:
         return "unavailable"
     try:
         direct_url = distribution.read_text("direct_url.json")
     except (OSError, UnicodeDecodeError) as exc:
         return RuntimeIdentityUnknown(
-            "openimcc",
+            engine_id,
             "distribution_metadata_unreadable",
             f"direct_url.json: {exc}",
         )
@@ -1642,20 +1695,20 @@ def _openimcc_dist_identity() -> str | RuntimeIdentityUnknown:
             payload = json.loads(direct_url)
         except (TypeError, json.JSONDecodeError) as exc:
             return RuntimeIdentityUnknown(
-                "openimcc",
+                engine_id,
                 "distribution_metadata_invalid",
                 f"direct_url.json: {exc}",
             )
         if not isinstance(payload, Mapping):
             return RuntimeIdentityUnknown(
-                "openimcc",
+                engine_id,
                 "distribution_metadata_invalid",
                 "direct_url.json must contain an object",
             )
         vcs_info = payload.get("vcs_info", {})
         if not isinstance(vcs_info, Mapping):
             return RuntimeIdentityUnknown(
-                "openimcc",
+                engine_id,
                 "distribution_metadata_invalid",
                 "direct_url.json vcs_info must contain an object",
             )
@@ -1666,7 +1719,7 @@ def _openimcc_dist_identity() -> str | RuntimeIdentityUnknown:
         return f"version:{distribution.version}"
     except (OSError, UnicodeDecodeError) as exc:
         return RuntimeIdentityUnknown(
-            "openimcc",
+            engine_id,
             "distribution_metadata_unreadable",
             f"version: {exc}",
         )
@@ -1694,7 +1747,7 @@ def _compute_runtime_identity(engine_id: str) -> str | RuntimeIdentityUnknown:
     if engine_id in {"alphamelts", "magemin"}:
         return _native_binary_identity(engine_id)
     if engine_id == "openimcc":
-        return _openimcc_dist_identity()
+        return _vcs_distribution_identity(engine_id, "openimcc")
     if engine_id == "internal-analytical":
         return _internal_analytical_identity()
     if engine_id == "thermoengine":
@@ -1703,6 +1756,8 @@ def _compute_runtime_identity(engine_id: str) -> str | RuntimeIdentityUnknown:
         )
     if engine_id == "vaporock":
         return _distribution_identity(engine_id, ("VapoRock", "vaporock"))
+    if engine_id == "sulfsat":
+        return _vcs_distribution_identity(engine_id, "PySulfSat")
     raise ValueError(f"unknown engine {engine_id!r}")
 
 

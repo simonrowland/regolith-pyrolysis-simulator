@@ -1390,7 +1390,7 @@ def test_blank_config_model_is_resolved_for_success_and_worker_failure(
         grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
         assert writer.write_result(grid_key_id, output)
         row = writer.connection.execute(
-            "SELECT engine_model, status_kind FROM alphamelts_outputs"
+            "SELECT engine_model, status_kind FROM alphamelts_outputs_versioned"
         ).fetchone()
 
     assert row["engine_model"] == "MELTSv1.0.2"
@@ -1413,7 +1413,7 @@ def test_queued_job_timeout_must_be_positive_and_finite(timeout_s):
 
 
 @pytest.mark.parametrize("existing_only", [False, True])
-def test_existing_grid_database_adds_nullable_runmode_output_columns(
+def test_existing_grid_database_keeps_legacy_outputs_untouched(
     tmp_path,
     existing_only,
 ):
@@ -1428,73 +1428,58 @@ def test_existing_grid_database_adds_nullable_runmode_output_columns(
         )
         grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
         writer.write_result(grid_key_id, _output())
+
     connection = sqlite3.connect(database)
-    connection.execute("DROP INDEX idx_alphamelts_outputs_failure_reason")
-    for table, column in (
-        ("grid_keys", "kress91_fixed_ferric_fraction"),
-        ("grid_keys", "kress91_fixed_ferric_fraction_repr"),
-        ("grid_keys", "subprocess_run_mode"),
-        ("alphamelts_outputs", "producer_chemistry_versions_json"),
-        ("alphamelts_outputs", "failure_reason_code"),
-        ("alphamelts_outputs", "failure_message"),
-        ("alphamelts_outputs", "generic_requested_temperature_C"),
-        ("alphamelts_outputs", "generic_requested_temperature_C_repr"),
-        ("alphamelts_outputs", "generic_liquid_density_kg_m3"),
-        ("alphamelts_outputs", "generic_liquid_density_kg_m3_repr"),
-        ("alphamelts_outputs", "generic_system_enthalpy"),
-        ("alphamelts_outputs", "generic_system_enthalpy_repr"),
-        ("alphamelts_outputs", "generic_phase_thermo_json"),
-        ("alphamelts_outputs", "generic_chem_potentials_json"),
-        ("alphamelts_outputs", "generic_phase_affinities_json"),
-        ("alphamelts_outputs", "generic_phase_instances_json"),
-        ("alphamelts_outputs", "generic_solid_composition_wt_pct_json"),
-            ("alphamelts_outputs", "generic_bulk_composition_wt_pct_json"),
-            ("alphamelts_outputs", "te_liquid_activities_json"),
-            ("alphamelts_outputs", "te_system_dVdP_m3_bar"),
-            ("alphamelts_outputs", "te_system_dVdP_m3_bar_repr"),
-            ("alphamelts_outputs", "te_system_dVdT_m3_K"),
-            ("alphamelts_outputs", "te_system_dVdT_m3_K_repr"),
-            ("alphamelts_outputs", "te_solver_status"),
-            ("alphamelts_outputs", "te_solver_converged"),
-            ("alphamelts_outputs", "te_solver_iterations"),
-            ("alphamelts_outputs", "te_solver_iterations_available"),
-            ("alphamelts_outputs", "te_fO2_solve_count"),
-            ("alphamelts_outputs", "te_phase_universe_size"),
-            ("alphamelts_outputs", "run_mode"),
-        ("alphamelts_outputs", "applied_timeout_s"),
-        ("alphamelts_outputs", "applied_timeout_s_repr"),
+    connection.execute(
+        "DROP INDEX idx_alphamelts_outputs_versioned_failure_reason"
+    )
+    for column in (
+        "kress91_fixed_ferric_fraction",
+        "kress91_fixed_ferric_fraction_repr",
+        "subprocess_run_mode",
     ):
-        connection.execute(f'ALTER TABLE "{table}" DROP COLUMN "{column}"')
+        connection.execute(f'ALTER TABLE grid_keys DROP COLUMN "{column}"')
     connection.execute(
         "UPDATE metadata SET value = '72' "
         "WHERE key = 'schema_output_field_count'"
     )
+    legacy_sql_before = connection.execute(
+        "SELECT sql FROM sqlite_master WHERE type = 'table' "
+        "AND name = 'alphamelts_outputs'"
+    ).fetchone()[0]
+    legacy_rows_before = connection.execute(
+        "SELECT * FROM alphamelts_outputs ORDER BY id"
+    ).fetchall()
     connection.commit()
     connection.close()
 
     with GridCacheWriter(database, existing_only=existing_only) as writer:
         grid_columns = {
-            row[1]
-            for row in writer.connection.execute('PRAGMA table_info("grid_keys")')
+            row[1] for row in writer.connection.execute('PRAGMA table_info("grid_keys")')
         }
         output_columns = {
             row[1]
             for row in writer.connection.execute(
-                'PRAGMA table_info("alphamelts_outputs")'
+                'PRAGMA table_info("alphamelts_outputs_versioned")'
             )
         }
         output_field_count = writer.connection.execute(
             "SELECT value FROM metadata WHERE key = 'schema_output_field_count'"
         ).fetchone()[0]
-        legacy_stamp = writer.connection.execute(
-            "SELECT producer_chemistry_versions_json FROM alphamelts_outputs"
+        legacy_sql_after = writer.connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'alphamelts_outputs'"
         ).fetchone()[0]
+        legacy_rows_after = writer.connection.execute(
+            "SELECT * FROM alphamelts_outputs ORDER BY id"
+        ).fetchall()
+        failure_index = writer.connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'index' "
+            "AND name = 'idx_alphamelts_outputs_versioned_failure_reason'"
+        ).fetchone()
 
     assert "subprocess_run_mode" in grid_columns
-    assert {
-        "kress91_fixed_ferric_fraction",
-        "kress91_fixed_ferric_fraction_repr",
-    } <= grid_columns
+    assert {"kress91_fixed_ferric_fraction", "kress91_fixed_ferric_fraction_repr"} <= grid_columns
     assert {
         "producer_chemistry_versions_json",
         "failure_reason_code",
@@ -1510,24 +1495,172 @@ def test_existing_grid_database_adds_nullable_runmode_output_columns(
         "generic_phase_affinities_json",
         "generic_phase_instances_json",
         "generic_solid_composition_wt_pct_json",
-            "generic_bulk_composition_wt_pct_json",
-            "te_liquid_activities_json",
-            "te_system_dVdP_m3_bar",
-            "te_system_dVdP_m3_bar_repr",
-            "te_system_dVdT_m3_K",
-            "te_system_dVdT_m3_K_repr",
-            "te_solver_status",
-            "te_solver_converged",
-            "te_solver_iterations",
-            "te_solver_iterations_available",
-            "te_fO2_solve_count",
-            "te_phase_universe_size",
-            "run_mode",
+        "generic_bulk_composition_wt_pct_json",
+        "te_liquid_activities_json",
+        "te_system_dVdP_m3_bar",
+        "te_system_dVdP_m3_bar_repr",
+        "te_system_dVdT_m3_K",
+        "te_system_dVdT_m3_K_repr",
+        "te_solver_status",
+        "te_solver_converged",
+        "te_solver_iterations",
+        "te_solver_iterations_available",
+        "te_fO2_solve_count",
+        "te_phase_universe_size",
+        "run_mode",
         "applied_timeout_s",
         "applied_timeout_s_repr",
     } <= output_columns
     assert output_field_count == "85"
-    assert legacy_stamp is None
+    assert legacy_sql_after == legacy_sql_before
+    assert legacy_rows_after == legacy_rows_before
+    assert failure_index is not None
+
+
+def test_versioned_output_table_is_additive_and_idempotent(tmp_path):
+    database = tmp_path / "legacy-output-identity.db"
+    inputs = _inputs(1200.0)
+    with GridCacheWriter(database, backend_name="subprocess") as writer:
+        batch_id = writer.ensure_batch(
+            label="legacy-output-identity", kind="fixed", seed=1, params={}
+        )
+        writer.materialize_key(inputs, batch_id=batch_id, shuffle_rank=0, shard=0)
+        grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
+        legacy_values = writer._output_values(_output())
+        legacy_values.update(
+            {
+                "grid_key_id": grid_key_id,
+                "expedited_key": writer.connection.execute(
+                    "SELECT expedited_key FROM grid_keys WHERE id = ?",
+                    (grid_key_id,),
+                ).fetchone()[0],
+                "engine_epoch": 1,
+                "producer_chemistry_versions_json": None,
+            }
+        )
+        writer._insert_or_ignore("alphamelts_outputs", legacy_values)
+        writer.connection.execute("DROP TABLE alphamelts_outputs_versioned")
+        legacy_sql = writer.connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'alphamelts_outputs'"
+        ).fetchone()[0]
+        legacy_rows = writer.connection.execute(
+            "SELECT * FROM alphamelts_outputs ORDER BY id"
+        ).fetchall()
+
+    versioned_schemas = []
+    for _ in range(2):
+        with GridCacheWriter(database, existing_only=True) as writer:
+            assert writer.connection.execute(
+                "SELECT sql FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'alphamelts_outputs'"
+            ).fetchone()[0] == legacy_sql
+            assert writer.connection.execute(
+                "SELECT * FROM alphamelts_outputs ORDER BY id"
+            ).fetchall() == legacy_rows
+            versioned_schemas.append(
+                writer.connection.execute(
+                    "SELECT sql FROM sqlite_master WHERE type = 'table' "
+                    "AND name = 'alphamelts_outputs_versioned'"
+                ).fetchone()[0]
+            )
+            indexes = []
+            for index in writer.connection.execute(
+                'PRAGMA index_list("alphamelts_outputs_versioned")'
+            ):
+                if int(index[2]):
+                    indexes.append(
+                        tuple(
+                            str(column[2])
+                            for column in writer.connection.execute(
+                                f'PRAGMA index_info("{index[1]}")'
+                            )
+                        )
+                    )
+            assert (
+                "expedited_key",
+                "engine_epoch",
+                "producer_chemistry_versions_json",
+            ) in indexes
+    assert versioned_schemas[0] == versioned_schemas[1]
+
+
+def test_writer_stamps_the_actual_vapor_fallback_producer(tmp_path, monkeypatch):
+    from simulator import engine_cache
+
+    database = tmp_path / "actual-vapor-producer.db"
+    inputs = _inputs(1200.0)
+    inputs["vapor_pressure_provider_selection"] = "vaporock"
+    output = _output()
+    output["generic"]["vapor_pressures_source"] = {
+        "SiO": "antoine_fallback_from_vaporock:equation"
+    }
+    with GridCacheWriter(database, backend_name="subprocess") as writer:
+        batch_id = writer.ensure_batch(
+            label="actual-vapor-producer", kind="fixed", seed=1, params={}
+        )
+        writer.materialize_key(inputs, batch_id=batch_id, shuffle_rank=0, shard=0)
+        grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
+        assert writer.write_result(grid_key_id, output)
+        first_stamp = writer.connection.execute(
+            "SELECT producer_chemistry_versions_json "
+            "FROM alphamelts_outputs_versioned"
+        ).fetchone()[0]
+        assert json.loads(first_stamp) == engine_cache.chemistry_versions(
+            ("alphamelts", "internal-analytical")
+        )
+
+        old_version = engine_cache.ENGINE_CHEMISTRY_VERSION[
+            "internal-analytical"
+        ]
+        monkeypatch.setitem(
+            engine_cache.ENGINE_CHEMISTRY_VERSION,
+            "internal-analytical",
+            old_version + 1,
+        )
+        assert writer.queue_counts(batch_id=batch_id)["done"] == 0
+        assert writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"] == grid_key_id
+        assert writer.write_result(grid_key_id, output)
+        rows = writer.connection.execute(
+            "SELECT producer_chemistry_versions_json "
+            "FROM alphamelts_outputs_versioned ORDER BY id"
+        ).fetchall()
+
+    assert len(rows) == 2
+    assert json.loads(rows[-1][0])["internal-analytical"] == old_version + 1
+
+
+def test_drain_and_queue_counts_are_scoped_to_the_output_epoch(tmp_path):
+    database = tmp_path / "output-epoch.db"
+    inputs = _inputs(1200.0)
+    with GridCacheWriter(database, engine_epoch=1, backend_name="subprocess") as writer:
+        batch_id = writer.ensure_batch(
+            label="output-epoch", kind="fixed", seed=1, params={}
+        )
+        writer.materialize_key(inputs, batch_id=batch_id, shuffle_rank=0, shard=0)
+        grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
+        assert writer.write_result(grid_key_id, _output())
+
+    with GridCacheWriter(
+        database,
+        engine_epoch=2,
+        existing_only=True,
+        backend_name="subprocess",
+    ) as writer:
+        assert writer.queue_counts(batch_id=batch_id) == {
+            "total": 1,
+            "done": 0,
+            "remaining": 1,
+        }
+        pending = writer.pending_rows(batch_id=batch_id)
+        assert [row["grid_key_id"] for row in pending] == [grid_key_id]
+        assert writer.write_result(grid_key_id, _output())
+        assert writer.queue_counts(batch_id=batch_id) == {
+            "total": 1,
+            "done": 1,
+            "remaining": 0,
+        }
+        assert writer.pending_rows(batch_id=batch_id) == []
 
 
 def test_cache_v2_immutable_metadata_written_checked_and_refuses_drift(tmp_path):
@@ -1795,7 +1928,7 @@ def test_cache_v2_h2o_species_and_liquid_endmember_write_successfully(tmp_path):
         grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
         assert writer.write_result(grid_key_id, output)
         row = writer.connection.execute(
-            "SELECT * FROM alphamelts_outputs"
+            "SELECT * FROM alphamelts_outputs_versioned"
         ).fetchone()
 
     assert row["status"] == "ok"
@@ -2072,7 +2205,7 @@ def _drain_once_with_fake_native(database, *, model, monkeypatch):
         )
         row = writer.connection.execute(
             "SELECT g.model, g.expedited_key, o.engine_model, o.status "
-            "FROM grid_keys g JOIN alphamelts_outputs o "
+            "FROM grid_keys g JOIN alphamelts_outputs_versioned o "
             "ON o.expedited_key = g.expedited_key"
         ).fetchone()
     return result, row, calls
@@ -2106,7 +2239,7 @@ def test_drain_refuses_when_queued_model_differs_from_drain_model(
 
     assert native_calls == []
     with sqlite3.connect(database) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM alphamelts_outputs").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM alphamelts_outputs_versioned").fetchone()[0] == 0
 
 
 @pytest.mark.parametrize(
@@ -2217,7 +2350,7 @@ def test_resolved_queued_model_drains_and_stores_through_run_cycle(
         )
         row = writer.connection.execute(
             "SELECT g.model, g.expedited_key, o.engine_model, o.status "
-            "FROM grid_keys g JOIN alphamelts_outputs o "
+            "FROM grid_keys g JOIN alphamelts_outputs_versioned o "
             "ON o.expedited_key = g.expedited_key"
         ).fetchone()
 
@@ -2274,7 +2407,7 @@ def test_run_cycle_rechecks_each_claimed_job_before_submission(tmp_path, monkeyp
             "SELECT COUNT(*) FROM grid_key_claims"
         ).fetchone()[0] == 0
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2331,7 +2464,7 @@ def test_pmelts_drain_refuses_at_adapter_resolver_before_native_call(
     assert resolver_calls == ["pMELTS"]
     assert native_calls == []
     with sqlite3.connect(database) as connection:
-        assert connection.execute("SELECT COUNT(*) FROM alphamelts_outputs").fetchone()[0] == 0
+        assert connection.execute("SELECT COUNT(*) FROM alphamelts_outputs_versioned").fetchone()[0] == 0
 
 
 def test_write_result_refuses_model_mismatch(tmp_path):
@@ -2355,7 +2488,7 @@ def test_write_result_refuses_model_mismatch(tmp_path):
             writer.write_result(grid_key_id, output)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2403,7 +2536,7 @@ def test_write_result_refuses_blank_reported_model_for_every_status(
             writer.write_result(key_id, output)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
         assert writer.queue_counts(batch_id=batch_id) == {
             "total": 1,
@@ -2438,7 +2571,7 @@ def test_write_result_refuses_unavailable_model_for_nonfailure_even_if_queued(
         with pytest.raises(ValueError, match="grid result model differs from queued key"):
             writer.write_result(key_id, output)
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2466,7 +2599,7 @@ def test_write_result_refuses_refusal_with_unavailable_model_under_default_key(
         with pytest.raises(ValueError, match="grid result model differs from queued key"):
             writer.write_result(key_id, output)
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2497,7 +2630,7 @@ def test_write_result_refuses_backend_failure_model_mismatch(tmp_path):
             writer.write_result(grid_key_id, output)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2536,7 +2669,7 @@ def test_write_result_refuses_wrong_model_failure_regardless_of_engine_invoked(
             writer.write_result(grid_key_id, output)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2565,7 +2698,7 @@ def test_write_result_model_check_does_not_parse_malformed_raw_payload(tmp_path)
             writer.write_result(grid_key_id, output)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2593,7 +2726,7 @@ def test_cache_v2_contained_failure_still_checks_original_model(tmp_path):
             writer.write_result(grid_key_id, output)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2627,7 +2760,7 @@ def test_write_result_refuses_ok_without_backend_model(tmp_path):
             writer.write_result(grid_key_id, failure)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2660,7 +2793,7 @@ def test_write_result_refuses_failure_record_with_ok_status(tmp_path):
             writer.write_result(grid_key_id, failure)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2696,7 +2829,7 @@ def test_write_result_refuses_transport_mismatch(tmp_path):
             writer.write_result(grid_key_id, output)
 
         assert writer.connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 0
 
 
@@ -2745,7 +2878,7 @@ def test_thermoengine_drain_accepts_queued_nondefault_model(tmp_path, monkeypatc
 
     with sqlite3.connect(database) as connection:
         row = connection.execute(
-            "SELECT engine_mode, engine_model, status FROM alphamelts_outputs"
+            "SELECT engine_mode, engine_model, status FROM alphamelts_outputs_versioned"
         ).fetchone()
     assert row == ("thermoengine", "pMELTS", "ok")
 
@@ -2801,7 +2934,7 @@ def test_unknown_phase_is_per_point_failure_and_pool_continues(
         )
         rows = writer.connection.execute(
             "SELECT status, status_kind, failure_reason_code, failure_message, "
-            "generic_phases_present_json FROM alphamelts_outputs "
+            "generic_phases_present_json FROM alphamelts_outputs_versioned "
             "ORDER BY grid_key_id"
         ).fetchall()
 
@@ -2923,7 +3056,7 @@ def test_unknown_nonphase_dictionary_is_per_point_failure_and_pool_continues(
         rows = writer.connection.execute(
             "SELECT status, engine_mode, failure_reason_code, failure_message, "
             "generic_phases_present_json, te_liquid_activities_json "
-            "FROM alphamelts_outputs ORDER BY grid_key_id"
+            "FROM alphamelts_outputs_versioned ORDER BY grid_key_id"
         ).fetchall()
 
     assert context.pool.submissions == 3
@@ -3025,11 +3158,11 @@ def test_drain_only_uses_prepared_queue_without_importing_fe_redox(
         assert connection.execute("SELECT COUNT(*) FROM batches").fetchone()[0] == 1
         assert connection.execute("SELECT COUNT(*) FROM grid_keys").fetchone()[0] == 1
         assert (
-            connection.execute("SELECT COUNT(*) FROM alphamelts_outputs").fetchone()[0]
+            connection.execute("SELECT COUNT(*) FROM alphamelts_outputs_versioned").fetchone()[0]
             == 1
         )
         run_mode, applied_timeout_s = connection.execute(
-            "SELECT run_mode, applied_timeout_s FROM alphamelts_outputs"
+            "SELECT run_mode, applied_timeout_s FROM alphamelts_outputs_versioned"
         ).fetchone()
         metadata = json.loads(
             connection.execute(
@@ -3120,7 +3253,7 @@ def test_writer_round_trip_and_resume_skip(tmp_path):
             "o.generic_bulk_composition_wt_pct_json, "
             "o.te_liquid_activities_json, o.te_solver_status, "
             "o.alpha_intrinsic_fO2_log "
-            "FROM grid_keys h JOIN alphamelts_outputs o ON o.grid_key_id = h.id"
+            "FROM grid_keys h JOIN alphamelts_outputs_versioned o ON o.grid_key_id = h.id"
         ).fetchone()
         assert row["temperature_C"] == inputs["temperature_C"]
         assert float(row["temperature_C_repr"]) == inputs["temperature_C"]
@@ -3177,7 +3310,7 @@ def test_grid_output_version_bump_requeues_and_preserves_stale_row(
         assert writer.write_result(grid_key_id, _output())
         existing = writer.connection.execute(
             "SELECT id, producer_chemistry_versions_json "
-            "FROM alphamelts_outputs"
+            "FROM alphamelts_outputs_versioned"
         ).fetchone()
         assert json.loads(existing["producer_chemistry_versions_json"]) == (
             engine_cache.chemistry_versions(
@@ -3201,7 +3334,7 @@ def test_grid_output_version_bump_requeues_and_preserves_stale_row(
         assert writer.write_result(grid_key_id, _output())
         after_backend_bump = writer.connection.execute(
             "SELECT id, producer_chemistry_versions_json "
-            "FROM alphamelts_outputs ORDER BY id"
+            "FROM alphamelts_outputs_versioned ORDER BY id"
         ).fetchall()
         assert len(after_backend_bump) == 2
         assert int(after_backend_bump[0]["id"]) == int(existing["id"])
@@ -3226,7 +3359,7 @@ def test_grid_output_version_bump_requeues_and_preserves_stale_row(
         assert writer.queue_counts(batch_id=batch_id)["done"] == 0
         assert writer.write_result(grid_key_id, _output())
         after_provider_bump = writer.connection.execute(
-            "SELECT producer_chemistry_versions_json FROM alphamelts_outputs "
+            "SELECT producer_chemistry_versions_json FROM alphamelts_outputs_versioned "
             "ORDER BY id"
         ).fetchall()
         assert len(after_provider_bump) == 3
@@ -3235,81 +3368,6 @@ def test_grid_output_version_bump_requeues_and_preserves_stale_row(
                 ("alphamelts", "internal-analytical")
             )
         )
-
-
-def test_output_chemistry_identity_migration_preserves_rows_and_is_idempotent(
-    tmp_path, monkeypatch
-):
-    database = tmp_path / "legacy-output-identity.db"
-    inputs = _inputs(1200.0)
-    legacy_schema = grid_pregrind_writer.SCHEMA_SQL.replace(
-        "UNIQUE(expedited_key, engine_epoch, producer_chemistry_versions_json)",
-        "UNIQUE(expedited_key)",
-    )
-    assert legacy_schema != grid_pregrind_writer.SCHEMA_SQL
-
-    with monkeypatch.context() as legacy:
-        legacy.setattr(grid_pregrind_writer, "SCHEMA_SQL", legacy_schema)
-        legacy.setattr(
-            GridCacheWriter,
-            "_ensure_output_chemistry_version_identity",
-            lambda _writer: None,
-        )
-        with GridCacheWriter(database, backend_name="subprocess") as writer:
-            batch_id = writer.ensure_batch(
-                label="legacy-output-identity", kind="fixed", seed=1, params={}
-            )
-            writer.materialize_key(
-                inputs, batch_id=batch_id, shuffle_rank=0, shard=0
-            )
-            grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
-            assert writer.write_result(grid_key_id, _output())
-            original = writer.connection.execute(
-                "SELECT id, raw_payload, producer_chemistry_versions_json "
-                "FROM alphamelts_outputs"
-            ).fetchone()
-            original_row = tuple(original)
-
-    readonly_uri = f"file:{database.as_posix()}?mode=ro"
-    with sqlite3.connect(readonly_uri, uri=True) as readonly:
-        assert tuple(
-            readonly.execute(
-                "SELECT id, raw_payload, producer_chemistry_versions_json "
-                "FROM alphamelts_outputs"
-            ).fetchone()
-        ) == original_row
-        readonly_table_sql = readonly.execute(
-            "SELECT sql FROM sqlite_master "
-            "WHERE type = 'table' AND name = 'alphamelts_outputs'"
-        ).fetchone()[0]
-        assert "UNIQUE(expedited_key)" in readonly_table_sql
-
-    for _ in range(2):
-        with GridCacheWriter(database, existing_only=True) as writer:
-            row = writer.connection.execute(
-                "SELECT id, raw_payload, producer_chemistry_versions_json "
-                "FROM alphamelts_outputs"
-            ).fetchone()
-            assert tuple(row) == original_row
-            unique_indexes = []
-            for index in writer.connection.execute(
-                'PRAGMA index_list("alphamelts_outputs")'
-            ):
-                if not int(index[2]):
-                    continue
-                columns = tuple(
-                    str(column[2])
-                    for column in writer.connection.execute(
-                        f'PRAGMA index_info("{index[1]}")'
-                    )
-                )
-                unique_indexes.append(columns)
-            assert (
-                "expedited_key",
-                "engine_epoch",
-                "producer_chemistry_versions_json",
-            ) in unique_indexes
-            assert ("expedited_key",) not in unique_indexes
 
 
 def test_harvest_copy_and_fingerprint_include_producer_chemistry_versions(
@@ -3415,13 +3473,13 @@ def test_writer_populates_thermoengine_only_json_without_scalar_padding(tmp_path
             "te_solver_converged, te_solver_iterations, "
             "te_solver_iterations_available, te_fO2_solve_count, "
             "te_phase_universe_size, failure_reason_code, "
-            "failure_message FROM alphamelts_outputs"
+            "failure_message FROM alphamelts_outputs_versioned"
         ).fetchone()
         sample = writer.sample_row()
         columns = {
             item[1]
             for item in writer.connection.execute(
-                'PRAGMA table_info("alphamelts_outputs")'
+                'PRAGMA table_info("alphamelts_outputs_versioned")'
             )
         }
 
@@ -3494,7 +3552,7 @@ def test_writer_surfaces_bounded_failure_diagnostics(tmp_path):
         assert writer.write_result(grid_key_id, output)
         row = writer.connection.execute(
             "SELECT failure_reason_code, failure_message, raw_payload "
-            "FROM alphamelts_outputs"
+            "FROM alphamelts_outputs_versioned"
         ).fetchone()
         histogram = writer.selected_result_histogram([grid_key_id])
 
@@ -3573,7 +3631,7 @@ def test_parent_worker_failure_future_is_persisted(
         )
         row = writer.connection.execute(
             "SELECT status, status_kind, engine_model, failure_message, raw_payload "
-            "FROM alphamelts_outputs"
+            "FROM alphamelts_outputs_versioned"
         ).fetchone()
         remaining = writer.queue_counts(batch_id=batch_id, shard=0)["remaining"]
 
@@ -3627,7 +3685,7 @@ def test_child_no_backend_initialization_failure_is_persisted(tmp_path, monkeypa
             args, writer, batch_id=batch_id, grid_total=1, shard=0
         )
         row = writer.connection.execute(
-            "SELECT status, status_kind, engine_model FROM alphamelts_outputs"
+            "SELECT status, status_kind, engine_model FROM alphamelts_outputs_versioned"
         ).fetchone()
         remaining = writer.queue_counts(batch_id=batch_id, shard=0)["remaining"]
 
@@ -3712,10 +3770,10 @@ def test_incremental_harvest_tracks_source_id_and_skips_replay(tmp_path):
     with sqlite3.connect(accumulator) as connection:
         assert connection.execute(
             "SELECT last_seen_id FROM harvest_state "
-            "WHERE source_host='studio-1' AND source_table='alphamelts_outputs'"
+            "WHERE source_host='studio-1' AND source_table='alphamelts_outputs_versioned'"
         ).fetchone()[0] == 1_000_000_001
         assert connection.execute(
-            "SELECT MIN(id) FROM alphamelts_outputs"
+            "SELECT MIN(id) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 1_000_000_000
 
 
@@ -3754,7 +3812,7 @@ def test_harvest_keeps_version_history_and_phase_context_selects_fresh_row(
     )
     with sqlite3.connect(source) as connection:
         connection.execute(
-            "UPDATE alphamelts_outputs SET id = 1 WHERE status = 'ok'"
+            "UPDATE alphamelts_outputs_versioned SET id = 1 WHERE status = 'ok'"
         )
 
     legacy_output = _output()
@@ -3773,7 +3831,7 @@ def test_harvest_keeps_version_history_and_phase_context_selects_fresh_row(
         grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
         assert writer.write_result(grid_key_id, legacy_output)
         legacy_row = writer.connection.execute(
-            "SELECT * FROM alphamelts_outputs"
+            "SELECT * FROM alphamelts_outputs_versioned"
         ).fetchone()
         legacy_id = int(legacy_row["id"])
         legacy_stamp = legacy_row["producer_chemistry_versions_json"]
@@ -3783,7 +3841,7 @@ def test_harvest_keeps_version_history_and_phase_context_selects_fresh_row(
             legacy_row["generic_liquidus_T_C"],
         )
         writer.connection.execute(
-            "UPDATE alphamelts_outputs "
+            "UPDATE alphamelts_outputs_versioned "
             "SET producer_chemistry_versions_json = NULL WHERE id = ?",
             (legacy_id,),
         )
@@ -3805,7 +3863,7 @@ def test_harvest_keeps_version_history_and_phase_context_selects_fresh_row(
         stale_columns = tuple(
             column
             for column in grid_pregrind_writer.table_columns(
-                writer.connection, "alphamelts_outputs"
+                writer.connection, "alphamelts_outputs_versioned"
             )
             if column != "id"
         )
@@ -3815,7 +3873,7 @@ def test_harvest_keeps_version_history_and_phase_context_selects_fresh_row(
         stamp_index = stale_columns.index("producer_chemistry_versions_json")
         stale_values[stamp_index] = stale_stamp
         writer.connection.execute(
-            "INSERT INTO alphamelts_outputs ("
+            "INSERT INTO alphamelts_outputs_versioned ("
             f"{quoted_columns}) VALUES ({placeholders})",
             tuple(stale_values),
         )
@@ -3824,7 +3882,7 @@ def test_harvest_keeps_version_history_and_phase_context_selects_fresh_row(
     with sqlite3.connect(accumulator) as connection:
         before_harvest = connection.execute(
             "SELECT id, raw_payload, generic_liquidus_T_C, "
-            "producer_chemistry_versions_json FROM alphamelts_outputs "
+            "producer_chemistry_versions_json FROM alphamelts_outputs_versioned "
             "WHERE expedited_key = ? AND engine_epoch = ? ORDER BY id",
             (str(legacy_row["expedited_key"]), int(legacy_row["engine_epoch"])),
         ).fetchall()
@@ -3839,7 +3897,7 @@ def test_harvest_keeps_version_history_and_phase_context_selects_fresh_row(
         connection.row_factory = sqlite3.Row
         rows = connection.execute(
             "SELECT id, raw_payload, generic_liquidus_T_C, "
-            "producer_chemistry_versions_json FROM alphamelts_outputs "
+            "producer_chemistry_versions_json FROM alphamelts_outputs_versioned "
             "WHERE expedited_key = ? AND engine_epoch = ? ORDER BY id",
             (str(legacy_row["expedited_key"]), int(legacy_row["engine_epoch"])),
         ).fetchall()
@@ -3888,7 +3946,7 @@ def test_harvest_reconciles_lower_ids_from_a_later_database(tmp_path):
     assert low_summary["inserted"] == 1
     with sqlite3.connect(accumulator) as connection:
         assert connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 2
         assert connection.execute(
             "SELECT COUNT(DISTINCT source_database) FROM harvest_pulled_rows"
@@ -3946,7 +4004,7 @@ def test_harvest_migrates_legacy_cursor_without_trusting_it(tmp_path):
         )
         writer.connection.execute(
             "INSERT INTO harvest_state VALUES (?, ?, ?, ?)",
-            ("studio-1", "alphamelts_outputs", 3_000_000_000, "legacy"),
+            ("studio-1", "alphamelts_outputs_versioned", 3_000_000_000, "legacy"),
         )
         writer.commit()
 
@@ -3999,10 +4057,10 @@ def test_harvest_restored_id_reuse_re_reconciles_by_fingerprint(tmp_path):
             "SELECT value FROM metadata WHERE key='database_id'"
         ).fetchone()[0]
         original_id = connection.execute(
-            "SELECT id FROM alphamelts_outputs"
+            "SELECT id FROM alphamelts_outputs_versioned"
         ).fetchone()[0]
         original_fp_status = connection.execute(
-            "SELECT status FROM alphamelts_outputs WHERE id = ?",
+            "SELECT status FROM alphamelts_outputs_versioned WHERE id = ?",
             (original_id,),
         ).fetchone()[0]
 
@@ -4015,7 +4073,7 @@ def test_harvest_restored_id_reuse_re_reconciles_by_fingerprint(tmp_path):
     # (content-blind receipts would skip; fingerprint forces re-reconcile).
     with sqlite3.connect(source) as connection:
         connection.execute(
-            "UPDATE alphamelts_outputs SET status = ?, status_kind = ?, "
+            "UPDATE alphamelts_outputs_versioned SET status = ?, status_kind = ?, "
             "refusal_reason = ? WHERE id = ?",
             ("refused", "refusal", "restored_payload", original_id),
         )
@@ -4039,7 +4097,7 @@ def test_harvest_restored_id_reuse_re_reconciles_by_fingerprint(tmp_path):
         assert json.loads(conflict["incoming_row_json"])["status"] == "refused"
         # First-wins accumulator retained; conflict is loud, not silent loss.
         assert connection.execute(
-            "SELECT status FROM alphamelts_outputs WHERE id = ?",
+            "SELECT status FROM alphamelts_outputs_versioned WHERE id = ?",
             (original_id,),
         ).fetchone()[0] == "ok"
         receipt = connection.execute(
@@ -4063,7 +4121,7 @@ def _rewrite_source_key_preserving_ids(
             "SELECT id, batch_id, shuffle_rank, shard FROM grid_keys"
         ).fetchone()
         out_id = int(
-            connection.execute("SELECT id FROM alphamelts_outputs").fetchone()[0]
+            connection.execute("SELECT id FROM alphamelts_outputs_versioned").fetchone()[0]
         )
         values = writer._grid_key_values(
             _inputs(temperature_C),
@@ -4078,7 +4136,7 @@ def _rewrite_source_key_preserving_ids(
             (*values.values(), int(grid["id"])),
         )
         connection.execute(
-            "UPDATE alphamelts_outputs SET expedited_key = ?, status = ?, "
+            "UPDATE alphamelts_outputs_versioned SET expedited_key = ?, status = ?, "
             "status_kind = ?, refusal_reason = ? WHERE id = ?",
             (
                 values["expedited_key"],
@@ -4110,10 +4168,10 @@ def test_harvest_restore_reconciles_by_canonical_key_not_raw_id(tmp_path):
     _write_harvest_source(source, shard=0, temperature_C=1100.0, output=_output())
     with sqlite3.connect(source) as connection:
         original_id = int(
-            connection.execute("SELECT id FROM alphamelts_outputs").fetchone()[0]
+            connection.execute("SELECT id FROM alphamelts_outputs_versioned").fetchone()[0]
         )
         original_key = connection.execute(
-            "SELECT expedited_key FROM alphamelts_outputs"
+            "SELECT expedited_key FROM alphamelts_outputs_versioned"
         ).fetchone()[0]
         generation = connection.execute(
             "SELECT value FROM metadata WHERE key='database_id'"
@@ -4127,7 +4185,7 @@ def test_harvest_restore_reconciles_by_canonical_key_not_raw_id(tmp_path):
     # Fingerprint matches → nothing pending; must not abort or double-insert.
     with sqlite3.connect(source) as connection:
         connection.execute(
-            "UPDATE alphamelts_outputs SET host = ? WHERE id = ?",
+            "UPDATE alphamelts_outputs_versioned SET host = ? WHERE id = ?",
             ("restored-host", original_id),
         )
         assert (
@@ -4144,7 +4202,7 @@ def test_harvest_restore_reconciles_by_canonical_key_not_raw_id(tmp_path):
     assert case_a["canonical_conflicts_recorded"] == 0
     with sqlite3.connect(accumulator) as connection:
         assert (
-            connection.execute("SELECT COUNT(*) FROM alphamelts_outputs").fetchone()[0]
+            connection.execute("SELECT COUNT(*) FROM alphamelts_outputs_versioned").fetchone()[0]
             == 1
         )
 
@@ -4154,7 +4212,7 @@ def test_harvest_restore_reconciles_by_canonical_key_not_raw_id(tmp_path):
     assert new_key_b != original_key
     with sqlite3.connect(source) as connection:
         reused_id = int(
-            connection.execute("SELECT id FROM alphamelts_outputs").fetchone()[0]
+            connection.execute("SELECT id FROM alphamelts_outputs_versioned").fetchone()[0]
         )
         assert reused_id == original_id
         assert (
@@ -4174,19 +4232,19 @@ def test_harvest_restore_reconciles_by_canonical_key_not_raw_id(tmp_path):
     with sqlite3.connect(accumulator) as connection:
         connection.row_factory = sqlite3.Row
         assert (
-            connection.execute("SELECT COUNT(*) FROM alphamelts_outputs").fetchone()[0]
+            connection.execute("SELECT COUNT(*) FROM alphamelts_outputs_versioned").fetchone()[0]
             == 2
         )
         keys = {
             row[0]
             for row in connection.execute(
-                "SELECT expedited_key FROM alphamelts_outputs"
+                "SELECT expedited_key FROM alphamelts_outputs_versioned"
             )
         }
         assert original_key in keys
         assert new_key_b in keys
         remapped = connection.execute(
-            "SELECT id, source_row_id, expedited_key FROM alphamelts_outputs "
+            "SELECT id, source_row_id, expedited_key FROM alphamelts_outputs_versioned "
             "WHERE expedited_key = ?",
             (new_key_b,),
         ).fetchone()
@@ -4249,12 +4307,12 @@ def test_harvest_restore_reconciles_by_canonical_key_not_raw_id(tmp_path):
     assert case_c["canonical_conflicts_recorded"] == 0
     with sqlite3.connect(accumulator) as connection:
         assert (
-            connection.execute("SELECT COUNT(*) FROM alphamelts_outputs").fetchone()[0]
+            connection.execute("SELECT COUNT(*) FROM alphamelts_outputs_versioned").fetchone()[0]
             == 3
         )
         assert (
             connection.execute(
-                "SELECT COUNT(*) FROM alphamelts_outputs WHERE expedited_key = ?",
+                "SELECT COUNT(*) FROM alphamelts_outputs_versioned WHERE expedited_key = ?",
                 (new_key_c,),
             ).fetchone()[0]
             == 1
@@ -4329,7 +4387,7 @@ def test_harvest_conflict_limit_does_not_starve_later_rows(tmp_path):
 
     with sqlite3.connect(accumulator) as connection:
         assert connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 2
         assert connection.execute(
             "SELECT COUNT(*) FROM harvest_conflicts"

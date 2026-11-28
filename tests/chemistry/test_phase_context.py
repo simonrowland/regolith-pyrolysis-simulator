@@ -25,7 +25,7 @@ def _phase_context(*args, **kwargs):
 
 
 def _producer_chemistry_stamp() -> str:
-    return chemistry_versions_json(("alphamelts",))
+    return chemistry_versions_json(("alphamelts", "internal-analytical"))
 
 
 def _write_epoch_1_cache(
@@ -50,9 +50,10 @@ def _write_epoch_1_cache(
                 pressure_bar REAL NOT NULL,
                 fO2_log REAL NOT NULL,
                 composition_mol_json TEXT NOT NULL,
-                artifact_kind TEXT NOT NULL
+                artifact_kind TEXT NOT NULL,
+                vapor_pressure_provider_selection TEXT NOT NULL DEFAULT 'activity-antoine'
             );
-            CREATE TABLE alphamelts_outputs (
+            CREATE TABLE alphamelts_outputs_versioned (
                 id INTEGER PRIMARY KEY,
                 grid_key_id INTEGER NOT NULL,
                 engine_epoch INTEGER NOT NULL,
@@ -66,17 +67,20 @@ def _write_epoch_1_cache(
                 generic_temperature_C REAL,
                 generic_liquidus_T_C REAL,
                 alpha_liquidus_T_C REAL,
-                producer_chemistry_versions_json TEXT
+                producer_chemistry_versions_json TEXT,
+                engine_mode TEXT NOT NULL DEFAULT 'subprocess',
+                generic_vapor_pressures_source_json TEXT
             );
             """
         )
         connection.execute(
-            "INSERT INTO grid_keys VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO grid_keys (id, pressure_bar, fO2_log, "
+            "composition_mol_json, artifact_kind) VALUES (?, ?, ?, ?, ?)",
             (1, 1.0, -9.0, json.dumps(composition), "equilibrium"),
         )
         connection.execute(
-            "INSERT INTO alphamelts_outputs VALUES "
-            "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO alphamelts_outputs_versioned VALUES "
+            "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 7,
                 1,
@@ -92,6 +96,8 @@ def _write_epoch_1_cache(
                 1299.0,
                 1300.0,
                 _producer_chemistry_stamp(),
+                "subprocess",
+                json.dumps({"SiO2": "antoine"}),
             ),
         )
     return composition
@@ -124,6 +130,65 @@ def test_phase_context_selects_epoch_1_only_on_liquidus_surface(tmp_path):
     assert provenance["grind_cache"]["executed_temperature_C"] == 1300.0
 
 
+def test_never_migrated_readonly_legacy_cache_has_typed_unstamped_reason(
+    tmp_path,
+):
+    cache = tmp_path / "never-migrated-grind-cache.db"
+    composition = _write_epoch_1_cache(cache)
+    with sqlite3.connect(cache) as connection:
+        connection.execute(
+            "ALTER TABLE alphamelts_outputs_versioned "
+            "RENAME TO alphamelts_outputs"
+        )
+        connection.execute(
+            "ALTER TABLE alphamelts_outputs "
+            "DROP COLUMN producer_chemistry_versions_json"
+        )
+
+    context = _phase_context(
+        1300.0,
+        1.0,
+        composition,
+        -9.0,
+        scalar_liquid_fraction=0.2,
+        grind_cache_path=cache,
+    )
+
+    provenance = context["SiO2"]["provenance"]["grind_cache"]
+    assert provenance["status"] == "refused"
+    assert provenance["reason"] == "producer_chemistry_version_unstamped"
+
+
+def test_empty_versioned_cache_reports_matching_legacy_history_as_unstamped(
+    tmp_path,
+):
+    cache = tmp_path / "migrated-grind-cache.db"
+    composition = _write_epoch_1_cache(cache)
+    with sqlite3.connect(cache) as connection:
+        connection.execute(
+            "CREATE TABLE alphamelts_outputs AS "
+            "SELECT * FROM alphamelts_outputs_versioned"
+        )
+        connection.execute(
+            "UPDATE alphamelts_outputs SET "
+            "producer_chemistry_versions_json = NULL"
+        )
+        connection.execute("DELETE FROM alphamelts_outputs_versioned")
+
+    context = _phase_context(
+        1300.0,
+        1.0,
+        composition,
+        -9.0,
+        scalar_liquid_fraction=0.2,
+        grind_cache_path=cache,
+    )
+
+    provenance = context["SiO2"]["provenance"]["grind_cache"]
+    assert provenance["status"] == "refused"
+    assert provenance["reason"] == "producer_chemistry_version_unstamped"
+
+
 def test_phase_context_rejects_row_with_older_producer_chemistry_version(
     tmp_path, monkeypatch
 ):
@@ -140,9 +205,22 @@ def test_phase_context_rejects_row_with_older_producer_chemistry_version(
     assert initial["SiO2"]["provenance"]["selected_tier"] == (
         "grind_cache_assemblage"
     )
-    old_version = ENGINE_CHEMISTRY_VERSION["alphamelts"]
+    with sqlite3.connect(cache) as connection:
+        connection.execute(
+            "UPDATE grid_keys SET vapor_pressure_provider_selection = 'vaporock'"
+        )
+        connection.execute(
+            "UPDATE alphamelts_outputs_versioned SET "
+            "producer_chemistry_versions_json = ?, "
+            "generic_vapor_pressures_source_json = ?",
+            (
+                chemistry_versions_json(("alphamelts",)),
+                json.dumps({"SiO2": "vaporock"}),
+            ),
+        )
+    old_version = ENGINE_CHEMISTRY_VERSION["vaporock"]
     monkeypatch.setitem(
-        ENGINE_CHEMISTRY_VERSION, "alphamelts", old_version + 1
+        ENGINE_CHEMISTRY_VERSION, "vaporock", old_version + 1
     )
 
     context = _phase_context(
@@ -168,7 +246,7 @@ def test_phase_context_reports_unstamped_cache_row(tmp_path):
     composition = _write_epoch_1_cache(cache)
     with sqlite3.connect(cache) as connection:
         connection.execute(
-            "UPDATE alphamelts_outputs "
+            "UPDATE alphamelts_outputs_versioned "
             "SET producer_chemistry_versions_json = NULL"
         )
 
@@ -225,18 +303,19 @@ def test_epoch_2_presence_does_not_unlock_epoch_1_liquidus_surface(tmp_path):
     composition = _write_epoch_1_cache(cache)
     with sqlite3.connect(cache) as connection:
         connection.execute(
-            "UPDATE alphamelts_outputs "
+            "UPDATE alphamelts_outputs_versioned "
             "SET generic_temperature_C = 1500.0, "
             "generic_liquidus_T_C = 900.0, alpha_liquidus_T_C = 900.0 "
             "WHERE id = 7"
         )
         connection.execute(
-            "INSERT INTO grid_keys VALUES (?, ?, ?, ?, ?)",
+            "INSERT INTO grid_keys (id, pressure_bar, fO2_log, "
+            "composition_mol_json, artifact_kind) VALUES (?, ?, ?, ?, ?)",
             (2, 1.0, -9.0, json.dumps({"Other": 1.0}), "equilibrium"),
         )
         connection.execute(
-            "INSERT INTO alphamelts_outputs VALUES "
-            "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
+            "INSERT INTO alphamelts_outputs_versioned VALUES "
+            "(?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)",
             (
                 8,
                 2,
@@ -252,6 +331,8 @@ def test_epoch_2_presence_does_not_unlock_epoch_1_liquidus_surface(tmp_path):
                 1300.0,
                 1300.0,
                 _producer_chemistry_stamp(),
+                "subprocess",
+                json.dumps({"SiO2": "antoine"}),
             ),
         )
 
@@ -438,12 +519,12 @@ def test_cache_tier_accepts_liquid_prefixed_phase_names(tmp_path):
     with sqlite3.connect(cache) as connection:
         phase_masses = json.loads(
             connection.execute(
-                "SELECT generic_phase_masses_kg_json FROM alphamelts_outputs"
+                "SELECT generic_phase_masses_kg_json FROM alphamelts_outputs_versioned"
             ).fetchone()[0]
         )
         phase_masses["liquid_0"] = phase_masses.pop("liquid")
         connection.execute(
-            "UPDATE alphamelts_outputs "
+            "UPDATE alphamelts_outputs_versioned "
             "SET generic_phase_masses_kg_json = ?",
             (json.dumps(phase_masses),),
         )
@@ -501,7 +582,7 @@ def test_cache_tier_honors_all_liquid_source_row_1000000009(tmp_path):
             (1000000009, json.dumps(composition)),
         )
         connection.execute(
-            "UPDATE alphamelts_outputs SET "
+            "UPDATE alphamelts_outputs_versioned SET "
             "id = ?, grid_key_id = ?, generic_temperature_C = ?, "
             "generic_liquidus_T_C = ?, alpha_liquidus_T_C = ?, "
             "generic_liquid_fraction = ?, generic_phase_masses_kg_json = ?, "

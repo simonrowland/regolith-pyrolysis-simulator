@@ -20,7 +20,9 @@ from scripts.cache_convert import (  # noqa: E402
     execute_cache_identity_migration_fixture,
 )
 from scripts.grid_pregrind_writer import (  # noqa: E402
+    PHASE_CONTEXT_LOOKUP_INDEX_STATEMENTS,
     SCHEMA_SQL,
+    VERSIONED_OUTPUT_SCHEMA_STATEMENTS,
     cache_v2_identity_manifest,
 )
 
@@ -68,9 +70,10 @@ def _logical_parity(
     manifest_text = json.dumps(manifest, sort_keys=True)
     return {
         "grid_result_unique_with_epoch_and_chemistry_version": (
-            "UNIQUE(expedited_key, engine_epoch, "
+            "CREATE TABLE alphamelts_outputs_versioned" in grid_sql
+            and "UNIQUE(expedited_key, engine_epoch, "
             "producer_chemistry_versions_json)" in grid_sql
-            and "UNIQUE(expedited_key)" not in grid_sql
+            and "UNIQUE(expedited_key)" in grid_sql
         ),
         "converter_result_unique_without_epoch_or_version": (
             "UNIQUE (\n        state_id, artifact_kind, consumer_id\n    )"
@@ -91,7 +94,16 @@ def _logical_parity(
 
 
 def build_payload() -> dict[str, Any]:
-    grid_schema = _normalized_schema(SCHEMA_SQL)
+    versioned_schema = "\n".join(
+        f"{statement.rstrip().rstrip(';')};"
+        for statement in (
+            *VERSIONED_OUTPUT_SCHEMA_STATEMENTS,
+            *PHASE_CONTEXT_LOOKUP_INDEX_STATEMENTS,
+        )
+    )
+    grid_schema = _normalized_schema(
+        f"{SCHEMA_SQL}\n{versioned_schema}"
+    )
     converter_schema = _normalized_schema(DDL)
     manifest = cache_v2_identity_manifest()
     return {

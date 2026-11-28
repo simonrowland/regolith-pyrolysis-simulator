@@ -53,15 +53,52 @@ def _stored_hot(path: Path):
 
 
 def test_chemistry_versions_returns_sorted_versions_for_known_producers() -> None:
-    requested = ("thermoengine", "alphamelts", "alphamelts")
+    requested = ("thermoengine", "sulfsat", "alphamelts", "alphamelts")
 
     versions = engine_cache.chemistry_versions(requested)
 
-    assert tuple(versions) == ("alphamelts", "thermoengine")
+    assert tuple(versions) == ("alphamelts", "sulfsat", "thermoengine")
     assert versions == {
         engine: engine_cache.ENGINE_CHEMISTRY_VERSION[engine]
         for engine in sorted(set(requested))
     }
+
+
+def test_grid_output_versions_follow_the_vapor_source_that_produced_the_row(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selected = engine_cache._grid_output_chemistry_versions(
+        "thermoengine", "vaporock", {"SiO2": "antoine_fallback_from_vaporock"}
+    )
+    actual_provider = engine_cache._grid_output_chemistry_versions(
+        "thermoengine", "vaporock", {"SiO2": "vaporock"}
+    )
+    mixed_sources = engine_cache._grid_output_chemistry_versions(
+        "thermoengine",
+        "vaporock",
+        {
+            "SiO2": "antoine_fallback_from_vaporock",
+            "MgO": "vaporock",
+        },
+    )
+    bumped = dict(engine_cache.ENGINE_CHEMISTRY_VERSION)
+    monkeypatch.setitem(
+        engine_cache.ENGINE_CHEMISTRY_VERSION,
+        "internal-analytical",
+        engine_cache.ENGINE_CHEMISTRY_VERSION["internal-analytical"] + 1,
+    )
+
+    assert set(selected) == {"thermoengine", "internal-analytical"}
+    assert set(actual_provider) == {"thermoengine", "vaporock"}
+    assert set(mixed_sources) == {
+        "thermoengine",
+        "internal-analytical",
+        "vaporock",
+    }
+    assert selected["internal-analytical"] == bumped["internal-analytical"]
+    assert engine_cache._grid_output_chemistry_versions(
+        "thermoengine", "vaporock", {"SiO2": "antoine_fallback_from_vaporock"}
+    )["internal-analytical"] == bumped["internal-analytical"] + 1
 
 
 def test_chemistry_versions_rejects_unknown_producers_with_typed_error() -> None:
@@ -1133,6 +1170,41 @@ def test_every_chemistry_version_has_changelog_and_runtime_identity() -> None:
         "stat" not in identity
         for identity in engine_cache.ENGINE_CHEMISTRY_VERSION_IDENTITY_AT.values()
     )
+
+
+@pytest.mark.parametrize(
+    ("engine_id", "distribution_name"),
+    (("openimcc", "openimcc"), ("sulfsat", "PySulfSat")),
+)
+def test_vcs_runtime_identity_uses_the_pinned_editable_distribution(
+    monkeypatch: pytest.MonkeyPatch,
+    engine_id: str,
+    distribution_name: str,
+) -> None:
+    expected = engine_cache.ENGINE_CHEMISTRY_VERSION_IDENTITY_AT[engine_id][
+        "identity"
+    ]
+
+    class Distribution:
+        def read_text(self, filename: str) -> str:
+            assert filename == "direct_url.json"
+            return json.dumps(
+                {"vcs_info": {"commit_id": expected.removeprefix("commit:")}}
+            )
+
+        @property
+        def version(self) -> str:
+            return "1.0.12"
+
+    monkeypatch.setattr(
+        engine_cache.importlib.metadata,
+        "distribution",
+        lambda name: Distribution()
+        if name == distribution_name
+        else pytest.fail(f"unexpected distribution: {name}"),
+    )
+
+    assert engine_cache._compute_runtime_identity(engine_id) == expected
 
 
 def test_stale_runtime_warns_once_without_changing_hits_or_results(

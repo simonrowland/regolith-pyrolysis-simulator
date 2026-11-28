@@ -24,6 +24,7 @@ from ..engine_cache import (
     ENGINE_CHEMISTRY_VERSION,
     chemistry_versions,
     chemistry_versions_json,
+    _grid_output_chemistry_versions,
 )
 from ..scalar_boundary import is_declared_real_scalar, require_finite_float
 
@@ -34,8 +35,8 @@ CONTROL_MATCH_TOLERANCE = 0.05
 DEFAULT_GRIND_CACHE = Path("docs-private/recipe-db/grind-accumulator.db")
 
 # Read-only lookup cannot CREATE INDEX (mode=ro). GridCacheWriter emits
-# idx_alphamelts_outputs_phase_context_liquidus and
-# idx_alphamelts_outputs_phase_context_isothermal; queries remain correct
+# idx_alphamelts_outputs_versioned_phase_context_liquidus and
+# idx_alphamelts_outputs_versioned_phase_context_isothermal; queries remain correct
 # if those indexes are absent.
 # Keyed by (resolved path, thread ident): sqlite3 defaults to
 # check_same_thread=True, and the web runtime starts each run on a new
@@ -256,24 +257,32 @@ def _current_producer_chemistry_version_stamps(
 ) -> tuple[str, ...]:
     try:
         rows = connection.execute(
-            "SELECT DISTINCT producer_chemistry_versions_json "
-            "FROM alphamelts_outputs "
-            "WHERE producer_chemistry_versions_json IS NOT NULL"
+            "SELECT DISTINCT o.engine_mode, "
+            "g.vapor_pressure_provider_selection, "
+            "o.generic_vapor_pressures_source_json "
+            "FROM alphamelts_outputs_versioned o "
+            "JOIN grid_keys g ON g.id = o.grid_key_id"
         ).fetchall()
     except sqlite3.OperationalError as exc:
-        if "producer_chemistry_versions_json" in str(exc):
+        if "no such table" in str(exc) or "no such column" in str(exc):
             return ()
         raise
     stamps: set[str] = set()
     for row in rows:
         try:
-            recorded = json.loads(str(row[0]))
+            sources = json.loads(row[2]) if row[2] else None
+            required_versions = _grid_output_chemistry_versions(
+                str(row[0]), str(row[1]), sources
+            )
         except (TypeError, ValueError):
             continue
-        if not isinstance(recorded, dict) or not recorded:
+        producers = tuple(sorted(required_versions))
+        if not producers or any(producer not in current_versions for producer in producers):
             continue
-        producers = tuple(sorted(recorded))
-        if any(producer not in current_versions for producer in producers):
+        if any(
+            int(current_versions[producer]) != int(required_versions[producer])
+            for producer in producers
+        ):
             continue
         stamps.add(chemistry_versions_json(producers))
     return tuple(sorted(stamps))
@@ -355,9 +364,13 @@ def _uncached_grind_cache_lookup(
 
     diagnostic_candidates: list[sqlite3.Row] = []
     try:
+        connection = _grind_cache_readonly_connection(path)
+        versioned_output_exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+            "AND name = 'alphamelts_outputs_versioned'"
+        ).fetchone() is not None
         max_epoch = _max_engine_epoch(
-            str(path.resolve()),
-            _grind_cache_data_version(path),
+            str(path.resolve()), _grind_cache_data_version(path)
         )
         liquidus_hint = (
             None
@@ -371,25 +384,31 @@ def _uncached_grind_cache_lookup(
             and abs(temperature_C - liquidus_hint)
             > LIQUIDUS_MATCH_TOLERANCE_C
         )
-        connection = _grind_cache_readonly_connection(path)
-        if producer_chemistry_version_stamps is None:
-            producer_chemistry_version_stamps = (
-                _current_producer_chemistry_version_stamps(
-                    connection, producer_chemistry_versions or {}
+        if versioned_output_exists:
+            if producer_chemistry_version_stamps is None:
+                producer_chemistry_version_stamps = (
+                    _current_producer_chemistry_version_stamps(
+                        connection, producer_chemistry_versions or {}
+                    )
                 )
-            )
+        else:
+            producer_chemistry_version_stamps = ()
         database_id = _metadata_value(connection, "database_id")
         if database_id:
             provenance["database_id"] = database_id
         if max_epoch >= 2:
             provenance["isothermal_status"] = "available_epoch_2"
-        candidates = _candidate_rows(
-            connection,
-            temperature_C=temperature_C,
-            pressure_bar=pressure_bar,
-            fO2_log=fO2_log,
-            include_isothermal=max_epoch >= 2,
-            producer_chemistry_version_stamps=producer_chemistry_version_stamps,
+        candidates = (
+            _candidate_rows(
+                connection,
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                fO2_log=fO2_log,
+                include_isothermal=max_epoch >= 2,
+                producer_chemistry_version_stamps=producer_chemistry_version_stamps,
+            )
+            if versioned_output_exists
+            else []
         )
         if off_liquidus_request:
             refused_epoch_1 = sum(
@@ -406,13 +425,33 @@ def _uncached_grind_cache_lookup(
                 liquidus_temperature_C=liquidus_hint,
             )
         if not candidates:
-            diagnostic_candidates = _candidate_rows(
-                connection,
-                temperature_C=temperature_C,
-                pressure_bar=pressure_bar,
-                fO2_log=fO2_log,
-                include_isothermal=max_epoch >= 2,
-                producer_chemistry_version_stamps=None,
+            legacy_exists = connection.execute(
+                "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+                "AND name = 'alphamelts_outputs'"
+            ).fetchone() is not None
+            if legacy_exists:
+                diagnostic_candidates.extend(
+                    _candidate_rows(
+                        connection,
+                        temperature_C=temperature_C,
+                        pressure_bar=pressure_bar,
+                        fO2_log=fO2_log,
+                        include_isothermal=True,
+                        producer_chemistry_version_stamps=None,
+                        output_table="alphamelts_outputs",
+                        include_producer_stamp=False,
+                    )
+                )
+        if not candidates and versioned_output_exists:
+            diagnostic_candidates.extend(
+                _candidate_rows(
+                    connection,
+                    temperature_C=temperature_C,
+                    pressure_bar=pressure_bar,
+                    fO2_log=fO2_log,
+                    include_isothermal=max_epoch >= 2,
+                    producer_chemistry_version_stamps=None,
+                )
             )
             if off_liquidus_request:
                 diagnostic_candidates = [
@@ -506,8 +545,13 @@ def _is_chemistry_version_stamp(value: Any) -> bool:
 @lru_cache(maxsize=8)
 def _max_engine_epoch(path: str, _data_version: tuple[int, int, int]) -> int:
     connection = _grind_cache_readonly_connection(Path(path))
+    if connection.execute(
+        "SELECT 1 FROM sqlite_master WHERE type = 'table' "
+        "AND name = 'alphamelts_outputs_versioned'"
+    ).fetchone() is None:
+        return 0
     row = connection.execute(
-        "SELECT MAX(engine_epoch) FROM alphamelts_outputs"
+        "SELECT MAX(engine_epoch) FROM alphamelts_outputs_versioned"
     ).fetchone()
     return int(row[0] or 0)
 
@@ -622,6 +666,8 @@ def _candidate_rows(
     fO2_log: float,
     include_isothermal: bool,
     producer_chemistry_version_stamps: tuple[str, ...] | None = (),
+    output_table: str = "alphamelts_outputs_versioned",
+    include_producer_stamp: bool = True,
 ) -> list[sqlite3.Row]:
     if producer_chemistry_version_stamps == ():
         return []
@@ -631,8 +677,8 @@ def _candidate_rows(
     # is not sargable. BETWEEN on the raw column (epoch-2:
     # o.generic_temperature_C) or the epoch-1 applicable temperature
     # COALESCE(alpha_liquidus_T_C, generic_liquidus_T_C) can use
-    # idx_alphamelts_outputs_phase_context_liquidus /
-    # idx_alphamelts_outputs_phase_context_isothermal when present.
+    # idx_alphamelts_outputs_versioned_phase_context_liquidus /
+    # idx_alphamelts_outputs_versioned_phase_context_isothermal when present.
     # IEEE-754: abs(x - t) <= tol is not bit-identical to x BETWEEN t-tol AND
     # t+tol (e.g. abs(-9.0 - (-9.05)) = 0.05000000000000071 > 0.05). BETWEEN
     # is therefore applied to the over-approx from _sargable_bounds (ulp(τ)
@@ -651,15 +697,20 @@ def _candidate_rows(
         pressure_bar, CONTROL_MATCH_TOLERANCE
     )
     fo2_lo, fo2_hi = _sargable_bounds(fO2_log, CONTROL_MATCH_TOLERANCE)
+    producer_stamp_column = (
+        "o.producer_chemistry_versions_json"
+        if include_producer_stamp
+        else "NULL"
+    )
     common_select = """
         SELECT o.id, o.engine_epoch, g.composition_mol_json,
-               o.producer_chemistry_versions_json,
+               {producer_stamp_column} AS producer_chemistry_versions_json,
                o.generic_liquid_fraction, o.generic_phase_masses_kg_json,
                o.generic_liquid_composition_wt_pct_json,
                o.generic_activity_coefficients_json,
                {temperature_column} AS applicable_temperature_C,
                {scope_literal} AS execution_scope
-          FROM alphamelts_outputs o
+          FROM {output_table} o
           JOIN grid_keys g ON g.id = o.grid_key_id
          WHERE o.status = 'ok'
            AND o.status_kind = 'success'
@@ -712,6 +763,8 @@ def _candidate_rows(
                     scope_literal="'isothermal_epoch_2'",
                     epoch_predicate=">= 2",
                     producer_version_filter=producer_version_filter,
+                    output_table=output_table,
+                    producer_stamp_column=producer_stamp_column,
                 ),
                 params,
             ).fetchall()
@@ -726,6 +779,8 @@ def _candidate_rows(
                 scope_literal="'liquidus_surface_epoch_1'",
                 epoch_predicate="= 1",
                 producer_version_filter=producer_version_filter,
+                output_table=output_table,
+                producer_stamp_column=producer_stamp_column,
             ),
             params,
         ).fetchall()

@@ -53,7 +53,7 @@ from simulator.engine_cache import ENGINE_CHEMISTRY_VERSION, chemistry_versions
 
 _LEGACY_SELECT = """
         SELECT o.id
-          FROM alphamelts_outputs o
+          FROM alphamelts_outputs_versioned o
           JOIN grid_keys g ON g.id = o.grid_key_id
          WHERE o.status = 'ok'
            AND o.status_kind = 'success'
@@ -69,7 +69,7 @@ _LEGACY_SELECT = """
 
 _NEW_SELECT = """
         SELECT o.id
-          FROM alphamelts_outputs o
+          FROM alphamelts_outputs_versioned o
           JOIN grid_keys g ON g.id = o.grid_key_id
          WHERE o.status = 'ok'
            AND o.status_kind = 'success'
@@ -193,7 +193,7 @@ def _identity(path: Path) -> int:
     with sqlite3.connect(uri, uri=True) as connection:
         max_epoch = int(
             connection.execute(
-                "SELECT MAX(engine_epoch) FROM alphamelts_outputs"
+                "SELECT MAX(engine_epoch) FROM alphamelts_outputs_versioned"
             ).fetchone()[0]
             or 0
         )
@@ -205,7 +205,7 @@ def _identity(path: Path) -> int:
         )
         row_count = int(
             connection.execute(
-                "SELECT COUNT(*) FROM alphamelts_outputs"
+                "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
             ).fetchone()[0]
         )
         centers = connection.execute(
@@ -214,7 +214,7 @@ def _identity(path: Path) -> int:
                    COALESCE(o.alpha_liquidus_T_C, o.generic_liquidus_T_C),
                    g.pressure_bar,
                    g.fO2_log
-              FROM alphamelts_outputs o
+              FROM alphamelts_outputs_versioned o
               JOIN grid_keys g ON g.id = o.grid_key_id
              WHERE o.status = 'ok'
                AND o.status_kind = 'success'

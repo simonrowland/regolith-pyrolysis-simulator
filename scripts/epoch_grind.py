@@ -63,7 +63,6 @@ from scripts.seed_reduced_real_cache import payload_count, seed_cache
 from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
 from simulator.engine_cache import (
     EngineCacheChemistryVersionError,
-    chemistry_versions,
 )
 from simulator.optimize.evalspec import current_code_version
 from simulator.optimize.recipe import RecipeSchema
@@ -78,6 +77,7 @@ from simulator.reduced_real_determinism import (
     ControlQuantization,
     PT1_EQUILIBRIUM_TABLE,
     PT1PersistentEquilibriumStore,
+    _pt1_engine_chemistry_versions,
 )
 from simulator.interpolation_uncertainty import (
     DEFAULT_RANK_LIMIT as DEFAULT_INTERPOLATION_RANK_LIMIT,
@@ -1208,8 +1208,67 @@ def _seed_epoch_rejection(
             "rejected": "stale_seed_epoch",
             "reason": "engine_chemistry_versions_invalid",
         }
+    artifact = key_payload.get("artifact")
+    namespace_id = key_payload.get("namespace_id")
+    if not isinstance(artifact, str) or not isinstance(namespace_id, str):
+        return {
+            "rejected": "stale_seed_epoch",
+            "reason": "engine_chemistry_versions_request_missing",
+        }
+    vapor_provider_id = key_payload.get("vapor_pressure_provider_selection")
+    sulfur_side = key_payload.get("sulfur_side", {})
+    if not isinstance(sulfur_side, Mapping):
+        return {
+            "rejected": "stale_seed_epoch",
+            "reason": "engine_chemistry_versions_request_invalid",
+        }
+    non_backend_producers: list[str] = []
+    if artifact == "equilibrium_post_record":
+        try:
+            sulfur_input_ppm = float(sulfur_side.get("S_input_ppm", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return {
+                "rejected": "stale_seed_epoch",
+                "reason": "engine_chemistry_versions_request_invalid",
+            }
+        if sulfur_input_ppm > 0.0 and sulfur_side.get("sulfsat_available") is True:
+            non_backend_producers.append("sulfsat")
+        if vapor_provider_id == "builtin-vapor-pressure":
+            controls = key_payload.get("controls")
+            if not isinstance(controls, Mapping) or controls.get("T_K") is None:
+                return {
+                    "rejected": "stale_seed_epoch",
+                    "reason": "engine_chemistry_versions_request_missing",
+                }
+            try:
+                temperature_K = float(controls["T_K"])
+            except (TypeError, ValueError):
+                return {
+                    "rejected": "stale_seed_epoch",
+                    "reason": "engine_chemistry_versions_request_invalid",
+                }
+            if not math.isfinite(temperature_K):
+                return {
+                    "rejected": "stale_seed_epoch",
+                    "reason": "engine_chemistry_versions_request_invalid",
+                }
+            from engines.builtin.vapor_pressure import (
+                openimcc_binding_selected_by_inputs,
+            )
+
+            if openimcc_binding_selected_by_inputs(
+                temperature_K=temperature_K,
+                controls={},
+                quantity_class="activity",
+            ):
+                non_backend_producers.append("openimcc")
     try:
-        current_versions = chemistry_versions(recorded_versions.keys())
+        current_versions = _pt1_engine_chemistry_versions(
+            namespace_id,
+            artifact=artifact,
+            vapor_provider_id=vapor_provider_id,
+            non_backend_producers=non_backend_producers,
+        )
     except EngineCacheChemistryVersionError:
         return {
             "rejected": "stale_seed_epoch",

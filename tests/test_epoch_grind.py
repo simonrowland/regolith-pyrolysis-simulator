@@ -135,6 +135,7 @@ def _pt1_cache_key(
         "artifact": "freeze_gate_curve",
         "corpus_version": current_corpus_version(),
         "data_digests": {"fixture": "v1"},
+        "namespace_id": "magemin:freeze-gate-curve",
         **(
             {
                 "engine_chemistry_versions": (
@@ -1585,6 +1586,56 @@ def test_seed_job_cache_rejects_stale_and_unstamped_chemistry_versions(
         stale_id: "engine_chemistry_version_mismatch",
         unstamped_id: "engine_chemistry_versions_missing",
     }
+
+
+def test_seed_job_cache_rejects_sulfur_key_that_omits_sulfsat(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "sulfur-base.sqlite"
+    shard = tmp_path / "sulfur-epoch" / "shards" / "job-a.sqlite"
+    key = _pt1_cache_key("sulfur-omits-sulfsat")
+    key.update(
+        {
+            "artifact": "equilibrium_post_record",
+            "namespace_id": "alphamelts:equilibrium-composite",
+            "vapor_pressure_provider_selection": "vaporock",
+            "sulfur_side": {
+                "S_input_ppm": 25.0,
+                "sulfsat_available": True,
+                "sulfsat_provider_selection": "SulfSatGate",
+            },
+            "engine_chemistry_versions": chemistry_versions(
+                ("alphamelts", "vaporock")
+            ),
+        }
+    )
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    payload = {"equilibrium": {"status": "success"}}
+    payload_bytes = canonical_json_bytes(payload)
+    PT1PersistentEquilibriumStore(base).put(
+        artifact=str(key["artifact"]),
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+    )
+
+    summary = epoch_grind.seed_job_cache(
+        shard,
+        base,
+        point_sources=[{"point_id": key_hash, "source": "ladder_polish"}],
+        job_id="job-a",
+        expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+    )
+
+    assert summary["seed_rows"] == 0
+    assert summary["rejected_seed_rows"] == 1
+    assert summary["rejected_seed_point_sources"][0]["reason"] == (
+        "engine_chemistry_version_mismatch"
+    )
 
 
 def test_schema_gate_passthrough_from_merge(tmp_path: Path) -> None:

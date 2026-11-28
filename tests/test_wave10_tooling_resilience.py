@@ -165,7 +165,7 @@ def test_pending_claim_and_result_do_not_commit_caller_transaction(tmp_path) -> 
         with sqlite3.connect(database) as observer:
             assert observer.execute("SELECT COUNT(*) FROM grid_keys").fetchone()[0] == 0
             assert (
-                observer.execute("SELECT COUNT(*) FROM alphamelts_outputs").fetchone()[0]
+                observer.execute("SELECT COUNT(*) FROM alphamelts_outputs_versioned").fetchone()[0]
                 == 0
             )
 
@@ -193,7 +193,7 @@ def test_harvest_namespaces_source_local_batch_identity(tmp_path) -> None:
             "SELECT COUNT(*) FROM grid_keys"
         ).fetchone()[0] == 2
         assert connection.execute(
-            "SELECT COUNT(*) FROM alphamelts_outputs"
+            "SELECT COUNT(*) FROM alphamelts_outputs_versioned"
         ).fetchone()[0] == 2
 
 
