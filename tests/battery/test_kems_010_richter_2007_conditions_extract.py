@@ -98,7 +98,7 @@ def test_richter_2007_conditions_row_counts_and_render_pins():
         for source_row in source_rows
         if "composition_role" in source_row.get("values", {})
     ]
-    assert len(composition_links) == 50
+    assert len(composition_links) == 51
     assert all(
         locator["page"] == 6
         and locator["published_page"] == 5549
