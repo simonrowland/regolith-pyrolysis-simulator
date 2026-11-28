@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import copy
 import hashlib
+import json
 import math
 import sqlite3
 from pathlib import Path
@@ -356,6 +357,42 @@ def test_pt1_put_writes_missing_authority_shape_then_reader_misses(
     ) is None
 
 
+def test_pt1_invalid_stored_authority_schema_is_corruption(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "invalid-authority-schema.sqlite"
+    key = _interpolation_key(
+        "invalid-authority-schema",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        payload = json.loads(bytes(stored_payload_bytes))
+        payload["authority"]["schema"] = "invalid-schema"
+        payload_bytes = canonical_json_bytes(payload)
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (payload_bytes, hashlib.sha256(payload_bytes).hexdigest(), key_hash),
+        )
+
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        PT1PersistentEquilibriumStore(db_path).get(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        )
+
+
 def test_bucket_lookup_rejects_unindexable_bucket_key_before_connect(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -441,6 +478,57 @@ def test_ladder_lookup_hits_with_projected_optional_none_controls(
     rung_bytes = canonical_json_bytes(rung_key)
 
     assert PT1PersistentEquilibriumStore(db_path).get_by_physics_ladder_bucket(
+        artifact="equilibrium_post_record",
+        rung_tag=rung_tag,
+        rung_key=rung_key,
+        rung_hash=hashlib.sha256(rung_bytes).hexdigest(),
+        query_key=key,
+    ) is not None
+
+
+@pytest.mark.parametrize(
+    "omitted_control",
+    ("T_K", "pressure_bar", "log_fO2", "pO2_bar"),
+)
+def test_each_absent_optional_control_hits_bucket_and_ladder_projection(
+    tmp_path: Path,
+    omitted_control: str,
+) -> None:
+    key = _interpolation_key(
+        f"projected-optional-control-{omitted_control}",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["controls"].pop(omitted_control, None)
+    db_path = tmp_path / f"projected-optional-control-{omitted_control}.sqlite"
+    _put_interpolation_row(
+        db_path,
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    bucket_controls = bucket_key["physics_bucket"]["controls"]
+    assert bucket_controls[omitted_control] is None
+    store = PT1PersistentEquilibriumStore(db_path)
+    assert store.get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=bucket_key,
+        physics_bucket_bytes=bucket_bytes,
+        physics_bucket_hash=hashlib.sha256(bucket_bytes).hexdigest(),
+        query_key=key,
+    ) is not None
+
+    rung_tag = rrd.PHYSICS_BUCKET_CONTROL_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_bytes = canonical_json_bytes(rung_key)
+    assert rung_key["physics_bucket"]["controls"][omitted_control] is None
+    assert store.get_by_physics_ladder_bucket(
         artifact="equilibrium_post_record",
         rung_tag=rung_tag,
         rung_key=rung_key,

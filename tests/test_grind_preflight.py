@@ -967,6 +967,26 @@ def test_strict_vapor_pt1_preflight_uses_table_layout_when_row_stamp_is_damaged(
         )
 
 
+def test_checksum_aware_pt1_preflight_ignores_unrelated_created_at(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-pt1-unrelated-created-at.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET created_at = ?",
+            ("",),
+        )
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary["rows"] == 1
+
+
 def test_strict_vapor_pt1_preflight_passes_caller_approved_sources(
     tmp_path: Path,
 ) -> None:

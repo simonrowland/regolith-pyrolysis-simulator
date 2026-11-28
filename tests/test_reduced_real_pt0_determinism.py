@@ -3565,6 +3565,32 @@ def test_pt0_bucket_lookup_skips_corruption_from_another_bucket(
     assert hit[0]["key_hash"] == key_hash_b
 
 
+def test_pt0_bucket_admission_hashes_the_stored_key_bytes() -> None:
+    store = PT0DeterminismStore("capture")
+    key = _freeze_gate_key()
+    store._store(
+        "freeze_gate_curve",
+        key,
+        _valid_test_gate_payload(),
+        law_disclosures=[],
+    )
+    original_hash = _key_hash(key)
+    forged_hash = "f" * 64
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_hash = _key_hash(bucket_key)
+    entry = store._entries.pop(original_hash)
+    entry["key_hash"] = forged_hash
+    store._entries[forged_hash] = entry
+    store.physics_bucket_entries[bucket_hash] = forged_hash
+
+    with pytest.raises(rrd.PT0CacheCollision, match="key bytes hash mismatch"):
+        store._entry_for_physics_bucket(
+            "freeze_gate_curve",
+            bucket_key,
+            query_key=key,
+        )
+
+
 def test_pt2_persistent_physics_bucket_hit_is_not_cached_exact(tmp_path: Path) -> None:
     class AlphaMELTSBackend(RealBackendAuthority):
         real_backend_family = RealBackendFamily.ALPHAMELTS
@@ -5972,6 +5998,54 @@ def test_pt1_row_copy_rechecks_strict_source_validation_before_first_insert(
             f"SELECT COUNT(*) FROM {PT1_EQUILIBRIUM_TABLE}"
         ).fetchone()
     assert target_rows == 0
+
+
+def test_pt1_strict_shard_copy_preserves_stale_codec_as_stale_row(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "stale-codec-source.sqlite"
+    target = tmp_path / "stale-codec-target.sqlite"
+    key = _put_strict_pt1_equilibrium_row(
+        source,
+        source="builtin_authoritative",
+    )
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    stale_payload_bytes = canonical_json_bytes([])
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ?, "
+            "payload_codec_version = 0 WHERE key_hash = ?",
+            (
+                sqlite3.Binary(stale_payload_bytes),
+                hashlib.sha256(stale_payload_bytes).hexdigest(),
+                key_hash,
+            ),
+        )
+
+    copied = rrd._copy_pt1_equilibrium_rows(
+        (source,),
+        target,
+        require_capture_epoch_match=False,
+        strict_source_validation=True,
+    )
+
+    assert copied["inserted_rows"] == 1
+    with sqlite3.connect(target) as conn:
+        copied_codec, copied_payload = conn.execute(
+            f"SELECT payload_codec_version, payload_bytes "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert copied_codec == 0
+    assert bytes(copied_payload) == stale_payload_bytes
+    assert PT1PersistentEquilibriumStore(target).get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
 
 
 def test_pt1_legacy_null_repair_notices_emit_typed_unavailable_notice(
@@ -12519,6 +12593,34 @@ def test_strict_pt1_put_rejects_builtin_fallback_vapor_source(
     assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 0
 
 
+def test_strict_pt1_put_rejects_bad_checksum_before_fallback_policy(
+    tmp_path: Path,
+) -> None:
+    key = _strict_vapor_key()
+    payload = {
+        "authority": _alphamelts_record_authority(),
+        "equilibrium_result": {"status": "ok"},
+        "last_vapor_pressures_source": {"Na": "builtin_fallback"},
+    }
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    db_path = tmp_path / "strict-pt1-bad-checksum-fallback.sqlite"
+    store = rrd.PT1PersistentEquilibriumStore(db_path, strict_vapor_gate=True)
+
+    with pytest.raises(rrd.UncacheablePayload):
+        store.put(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=hashlib.sha256(key_bytes).hexdigest(),
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash="0" * 64,
+        )
+
+    assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 0
+
+
 def test_strict_pt1_put_gates_the_payload_bytes_it_writes(
     tmp_path: Path,
 ) -> None:
@@ -12681,6 +12783,100 @@ def test_attached_pt1_exact_reader_hits_without_optional_indexes(
         == expected_payload
     )
     assert replay.hits == 1
+
+
+def test_attached_pt1_recapture_rejects_corrupt_stored_ladder_index(
+    tmp_path: Path,
+) -> None:
+    base_db = tmp_path / "attached-corrupt-ladder-source.sqlite"
+    local_db = tmp_path / "attached-corrupt-ladder-local.sqlite"
+    capture, _sim, _fO2, _curve = _capture_pt0_gate_curve(
+        base_db,
+        solidus_T_C=1100.0,
+    )
+    key_hash = str(capture.capture_sequence[-1]["hash"])
+    with sqlite3.connect(base_db) as conn:
+        key_bytes, payload_bytes, payload_hash = conn.execute(
+            f"SELECT key_bytes, payload_bytes, payload_sha256 "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET physics_bucket_h40_sha256 = ? WHERE key_hash = ?",
+            ("0" * 64, key_hash),
+        )
+    key = json.loads(bytes(key_bytes))
+    payload = json.loads(bytes(payload_bytes))
+    store = PT1PersistentEquilibriumStore(
+        local_db,
+        read_only_base_db_path=base_db,
+    )
+
+    with pytest.raises(PT1PersistentStoreCorrupt, match="h40 hash"):
+        store.put(
+            artifact="freeze_gate_curve",
+            key=key,
+            key_bytes=bytes(key_bytes),
+            key_hash=key_hash,
+            payload=payload,
+            payload_bytes=bytes(payload_bytes),
+            payload_hash=str(payload_hash),
+            law_disclosures=[],
+        )
+
+    assert _persistent_artifact_count(local_db, "freeze_gate_curve") == 0
+
+
+def test_attached_pt1_recapture_write_gates_copied_source_fields(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base_db = tmp_path / "attached-copy-source.sqlite"
+    local_db = tmp_path / "attached-copy-local.sqlite"
+    capture, _sim, _fO2, _curve = _capture_pt0_gate_curve(
+        base_db,
+        solidus_T_C=1100.0,
+    )
+    key_hash = str(capture.capture_sequence[-1]["hash"])
+    with sqlite3.connect(base_db) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET law_disclosures_json = NULL WHERE key_hash = ?",
+            (key_hash,),
+        )
+        key_bytes, payload_bytes, payload_hash = conn.execute(
+            f"SELECT key_bytes, payload_bytes, payload_sha256 "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    key = json.loads(bytes(key_bytes))
+    payload = json.loads(bytes(payload_bytes))
+    gate_calls = 0
+    original_gate = rrd._gate_row_for_write
+
+    def record_gate(row):
+        nonlocal gate_calls
+        gate_calls += 1
+        return original_gate(row)
+
+    monkeypatch.setattr(rrd, "_gate_row_for_write", record_gate)
+    PT1PersistentEquilibriumStore(
+        local_db,
+        read_only_base_db_path=base_db,
+    ).put(
+        artifact="freeze_gate_curve",
+        key=key,
+        key_bytes=bytes(key_bytes),
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=bytes(payload_bytes),
+        payload_hash=str(payload_hash),
+        law_disclosures=[],
+    )
+
+    assert gate_calls == 2
+    assert _persistent_artifact_count(local_db, "freeze_gate_curve") == 1
 
 
 def test_attached_full_legacy_pt1_stamp_remains_corrupt_for_exact_reader(

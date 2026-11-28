@@ -546,13 +546,20 @@ def _strict_vapor_pt1_store_summary(
     }
     checksum_columns = {"key_sha256", "payload_sha256"}
     has_checksums = bool(checksum_columns & table_columns)
-    selected_columns = (
-        "*"
-        if has_checksums
-        else "key_hash, artifact, key_bytes, payload_bytes"
-    )
+    selected_columns = [
+        "key_hash",
+        "artifact",
+        "key_bytes",
+        "payload_bytes",
+    ]
+    if "store_schema_version" in table_columns:
+        selected_columns.append("store_schema_version")
+    selected_columns.extend(sorted(checksum_columns & table_columns))
+    if "payload_codec_version" in table_columns:
+        selected_columns.append("payload_codec_version")
     rows = conn.execute(
-        f"SELECT {selected_columns} FROM {_PT1_EQUILIBRIUM_TABLE}"
+        f"SELECT {', '.join(selected_columns)} "
+        f"FROM {_PT1_EQUILIBRIUM_TABLE}"
     ).fetchall()
     if not strict_vapor_gate and not has_checksums:
         return {
@@ -573,6 +580,9 @@ def _strict_vapor_pt1_store_summary(
                     admitted = _admit_stored_row(
                         row,
                         store_kind="pt1",
+                        validate_store_schema_version=(
+                            "store_schema_version" in table_columns
+                        ),
                         validate_physics_bucket_index=False,
                         validate_unselected_ladder_indexes=False,
                     )

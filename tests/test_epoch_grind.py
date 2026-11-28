@@ -1838,8 +1838,18 @@ def test_epoch_child_cache_gate_receives_profile_strict_vapor_flag(
         lambda *args, **kwargs: epoch_grind.ChildOutcome(kind="completed", returncode=0),
     )
 
-    def record_cache_gate(db_path: Path, **kwargs: object) -> dict[str, int]:
-        calls.append({"db_path": db_path, **kwargs})
+    def record_cache_gate(
+        db_path: Path,
+        decode_result_payload: object,
+        **kwargs: object,
+    ) -> dict[str, int]:
+        calls.append(
+            {
+                "db_path": db_path,
+                "decode_result_payload": decode_result_payload,
+                **kwargs,
+            }
+        )
         return {"rows": 0, "vapor_active_rows": 0, "source_reports": 0}
 
     monkeypatch.setattr(
@@ -1853,6 +1863,7 @@ def test_epoch_child_cache_gate_receives_profile_strict_vapor_flag(
     assert calls == [
         {
             "db_path": manifest.jobs[0].out / "epoch-0001" / "cache.sqlite",
+            "decode_result_payload": epoch_grind._decode_result_payload,
             "context": "job-a:cache.sqlite",
             "strict_vapor_gate": True,
         }

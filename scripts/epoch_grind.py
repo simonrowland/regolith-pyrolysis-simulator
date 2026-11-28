@@ -48,7 +48,6 @@ import threading
 import time
 from concurrent.futures import Future, ThreadPoolExecutor, as_completed
 from dataclasses import dataclass
-from functools import partial
 from pathlib import Path
 from typing import Any, Callable, Iterable, Mapping, Sequence
 
@@ -70,7 +69,7 @@ from simulator.grind_preflight import (
     assert_grind_feedstock_stage0_route_coverage,
     assert_strict_vapor_config,
     assert_strict_vapor_pt1_row,
-    assert_strict_vapor_result_store as _assert_strict_vapor_result_store,
+    assert_strict_vapor_result_store,
 )
 from simulator.reduced_real_determinism import (
     ControlQuantization,
@@ -85,12 +84,6 @@ from simulator.interpolation_uncertainty import (
     RANKED_TABLE_SCHEMA_VERSION,
     ranked_table_drain,
 )
-
-assert_strict_vapor_result_store = partial(
-    _assert_strict_vapor_result_store,
-    decode_result_payload=_decode_result_payload,
-)
-
 
 _LOGGER = logging.getLogger(__name__)
 _ACTIVE_CHILDREN: set[subprocess.Popen[Any]] = set()
@@ -1986,6 +1979,7 @@ def _run_prepared_job(
         try:
             assert_strict_vapor_result_store(
                 prepared.out_dir / "cache.sqlite",
+                _decode_result_payload,
                 context=f"{prepared.job.id}:cache.sqlite",
                 strict_vapor_gate=prepared.strict_vapor_gate,
             )
