@@ -681,7 +681,10 @@ def test_strict_vapor_pt1_strict_off_still_verifies_available_checksums(
             ("0" * 64, key_hash),
         )
 
-    with pytest.raises(GrindSourceGateError, match="stored row is corrupt"):
+    with pytest.raises(
+        GrindSourceGateError,
+        match="vapor provider selection/authority mismatch",
+    ):
         assert_strict_vapor_result_store(
             db_path,
             _decode_result_payload,
@@ -1017,6 +1020,10 @@ def test_checksum_aware_pt1_preflight_ignores_unrelated_created_at(
     db_path = tmp_path / "strict-pt1-unrelated-created-at.sqlite"
     _write_pt1_store(db_path, source="builtin_authoritative")
     with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN created_at TEXT"
+        )
         conn.execute(
             f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET created_at = ?",
             ("",),

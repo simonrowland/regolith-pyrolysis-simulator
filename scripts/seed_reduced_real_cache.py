@@ -21,6 +21,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
     PT1PersistentStoreCorrupt,
     _PT1CacheMergeCollision,
+    _PT1SourcePayloadInvalid,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
 )
@@ -33,7 +34,7 @@ class CacheSourceSchemaMismatch(ValueError):
     """Source DB is not a PT-1 reduced-real cache with the expected schema."""
 
 
-class CacheSourceRowInvalid(PT1PersistentStoreCorrupt):
+class CacheSourceRowInvalid(ValueError):
     """Source row bytes, hashes, or provenance do not match its canonical key."""
 
 
@@ -152,7 +153,12 @@ def validate_cache_source_rows(source: Path) -> list[dict[str, Any]]:
                 store_kind="pt1",
                 strict_source_validation=True,
                 validate_source_provenance=True,
+                require_mapping_payload=True,
             )
+        except _PT1SourcePayloadInvalid as exc:
+            raise CacheSourceRowInvalid(
+                f"PT-1 cache source payload invalid: {source}: {exc}"
+            ) from exc
         except PT1PersistentStoreCorrupt as exc:
             raise CacheSourceRowInvalid(
                 "PT-1 cache source row invalid stored fields: "
@@ -163,8 +169,6 @@ def validate_cache_source_rows(source: Path) -> list[dict[str, Any]]:
         row.setdefault("corpus_version", None)
         row.setdefault("repair_notices_json", None)
         row.setdefault("payload_codec_version", None)
-        if admitted.stale_payload_codec:
-            continue
         key = admitted.entry["key"]
         payload = admitted.entry["payload"]
         row["store_schema_version"] = PT1_STORE_SCHEMA_VERSION

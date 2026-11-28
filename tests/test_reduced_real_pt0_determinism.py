@@ -5625,17 +5625,26 @@ def test_pt1_ladder_rejects_out_of_domain_controls_before_rederivation(
     original_key_hash = _key_hash(key)
     corrupt_key = copy.deepcopy(rrd._json_ready(key))
     corrupt_key["controls"][control_name] = invalid_value
-    _corrupt_key_bytes, corrupt_key_hash, bucket_key, bucket_bytes = (
-        _rewrite_pt1_key_and_derived_indexes(
-            db_path,
-            original_key_hash,
-            corrupt_key,
+    corrupt_key_bytes = canonical_json_bytes(corrupt_key)
+    corrupt_key_hash = rrd._sha256(corrupt_key_bytes)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET key_bytes = ?, key_hash = ?, key_sha256 = ? "
+            "WHERE key_hash = ?",
+            (
+                sqlite3.Binary(corrupt_key_bytes),
+                corrupt_key_hash,
+                corrupt_key_hash,
+                original_key_hash,
+            ),
         )
-    )
 
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
     rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
     rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-        corrupt_key,
+        key,
         rung_tag,
     )
     persistent = PT1PersistentEquilibriumStore(db_path)
@@ -5678,8 +5687,7 @@ def test_pt1_ladder_rejects_out_of_domain_controls_before_rederivation(
                 query_key=key,
             )
 
-    # A bad query is rejected before any SQLite read, even when the selector
-    # points at the stored row whose key was corrupted above.
+    # An unindexable query is rejected before any SQLite read.
     def fail_if_read() -> Any:
         pytest.fail("unindexable query reached the PT1 store")
 
@@ -5687,6 +5695,12 @@ def test_pt1_ladder_rejects_out_of_domain_controls_before_rederivation(
     bad_query = copy.deepcopy(key)
     bad_query["controls"][control_name] = invalid_value
     bad_query_bytes = canonical_json_bytes(bad_query)
+    bad_bucket_key = canonical_physics_bucket_key_from_replay_key(bad_query)
+    bad_bucket_bytes = canonical_json_bytes(bad_bucket_key)
+    bad_rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        bad_query,
+        rung_tag,
+    )
     if reader == "exact":
         assert persistent._get_with_decoded(
             artifact="equilibrium_post_record",
@@ -5697,23 +5711,23 @@ def test_pt1_ladder_rejects_out_of_domain_controls_before_rederivation(
     elif reader == "bucket":
         assert persistent._get_by_physics_bucket(
             artifact="equilibrium_post_record",
-            physics_bucket_key=bucket_key,
-            physics_bucket_bytes=bucket_bytes,
-            physics_bucket_hash=rrd._sha256(bucket_bytes),
+            physics_bucket_key=bad_bucket_key,
+            physics_bucket_bytes=bad_bucket_bytes,
+            physics_bucket_hash=rrd._sha256(bad_bucket_bytes),
             query_key=bad_query,
         ) is None
     elif reader == "ladder":
         assert persistent._get_by_physics_ladder_bucket(
             artifact="equilibrium_post_record",
             rung_tag=rung_tag,
-            rung_key=rung_key,
-            rung_hash=rrd._sha256(canonical_json_bytes(rung_key)),
+            rung_key=bad_rung_key,
+            rung_hash=rrd._sha256(canonical_json_bytes(bad_rung_key)),
             query_key=bad_query,
         ) is None
     else:
         assert persistent._list_interpolation_candidates(
             artifact="equilibrium_post_record",
-            replay_scope_sha256=rrd._replay_scope_hash(bucket_key),
+            replay_scope_sha256=rrd._replay_scope_hash(bad_bucket_key),
             query_key=bad_query,
         ) == []
 
@@ -6024,12 +6038,83 @@ def test_pt1_strict_shard_copy_skips_stale_codec_row(
         strict_source_validation=True,
     )
 
-    assert copied["inserted_rows"] == 0
-    with sqlite3.connect(target) as conn:
-        (target_rows,) = conn.execute(
-            f"SELECT COUNT(*) FROM {PT1_EQUILIBRIUM_TABLE}"
+    # Copy the row, but skip admission until recapture replaces its stale codec.
+    assert copied["inserted_rows"] == 1
+    with sqlite3.connect(source) as conn:
+        key_bytes, payload_bytes, payload_hash = conn.execute(
+            f"SELECT key_bytes, payload_bytes, payload_sha256 "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
         ).fetchone()
-    assert target_rows == 0
+    key_bytes = bytes(key_bytes)
+    payload_bytes = bytes(payload_bytes)
+    payload = json.loads(payload_bytes)
+    store = PT1PersistentEquilibriumStore(target)
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
+    with sqlite3.connect(target) as conn:
+        (copied_codec,) = conn.execute(
+            f"SELECT payload_codec_version FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert copied_codec == 0
+
+    store.put(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=str(payload_hash),
+        law_disclosures=[],
+    )
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
+
+
+def test_pt1_shard_copy_rejects_embedded_artifact_mismatch_before_stale_codec(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "artifact-mismatch-source.sqlite"
+    target = tmp_path / "artifact-mismatch-target.sqlite"
+    key = _put_strict_pt1_equilibrium_row(
+        source,
+        source="builtin_authoritative",
+    )
+    original_hash = _key_hash(key)
+    mismatched_key = copy.deepcopy(key)
+    mismatched_key["artifact"] = "freeze_gate_curve"
+    mismatched_bytes = canonical_json_bytes(mismatched_key)
+    mismatched_hash = rrd._sha256(mismatched_bytes)
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET key_bytes = ?, key_hash = ?, key_sha256 = ?, "
+            "payload_codec_version = 0 WHERE key_hash = ?",
+            (
+                sqlite3.Binary(mismatched_bytes),
+                mismatched_hash,
+                mismatched_hash,
+                original_hash,
+            ),
+        )
+
+    with pytest.raises(PT1PersistentStoreCorrupt, match="fields=artifact"):
+        rrd._copy_pt1_equilibrium_rows(
+            (source,),
+            target,
+            require_capture_epoch_match=False,
+        )
 
 
 def test_pt1_strict_shard_copy_applies_policy_before_stale_codec_skip(
@@ -8913,6 +8998,40 @@ def test_nested_equilibrium_vapor_provenance_must_be_a_mapping(
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
+def test_nested_equilibrium_payload_shape_precedes_authority_identity(
+    tmp_path: Path,
+    persistent: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = (
+        tmp_path / "nested-shape-before-authority.sqlite" if persistent else None
+    )
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    key = capture._equilibrium_key(sim)
+    current_payload = rrd.canonical_replay_output_projection(
+        "equilibrium_post_record", sim, result
+    )
+    corrupt_payload = copy.deepcopy(current_payload)
+    corrupt_payload["last_vapor_pressure_diagnostic"][
+        "vapor_pressure_numerator_provenance"
+    ] = 7
+    corrupt_payload["authority"]["schema"] = "invalid-authority-schema"
+
+    _assert_corrupt_cache_row_misses_and_replaces(
+        capture,
+        artifact="equilibrium_post_record",
+        key=key,
+        corrupt_payload=corrupt_payload,
+        current_payload=current_payload,
+        persistent=persistent,
+        db_path=db_path,
+        monkeypatch=monkeypatch,
+        sim=sim,
+    )
+
+
+@pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
 @pytest.mark.parametrize(
     ("field", "bad_value"),
     (
@@ -10737,44 +10856,44 @@ def test_pt1_readers_type_check_blob_columns_before_conversion(
     persistent = PT1PersistentEquilibriumStore(db_path)
     bucket_key = canonical_physics_bucket_key_from_replay_key(key)
     bucket_bytes = canonical_json_bytes(bucket_key)
-    with pytest.raises(PT1PersistentStoreCorrupt):
+    def read() -> Any:
         if reader == "exact":
-            persistent._get_with_decoded(
+            return persistent._get_with_decoded(
                 artifact=artifact,
                 key=key,
                 key_bytes=canonical_json_bytes(key),
                 key_hash=key_hash,
             )
-        elif reader == "bucket":
-            persistent._get_by_physics_bucket(
+        if reader == "bucket":
+            return persistent._get_by_physics_bucket(
                 artifact=artifact,
                 physics_bucket_key=bucket_key,
                 physics_bucket_bytes=bucket_bytes,
                 physics_bucket_hash=rrd._sha256(bucket_bytes),
                 query_key=key,
             )
-        elif reader == "ladder":
+        if reader == "ladder":
             rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
             rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
                 key,
                 rung_tag,
             )
-            persistent._get_by_physics_ladder_bucket(
+            return persistent._get_by_physics_ladder_bucket(
                 artifact=artifact,
                 rung_tag=rung_tag,
                 rung_key=rung_key,
                 rung_hash=rrd._sha256(canonical_json_bytes(rung_key)),
                 query_key=key,
             )
-        elif reader == "interpolation":
-            persistent._list_interpolation_candidates(
+        if reader == "interpolation":
+            return persistent._list_interpolation_candidates(
                 artifact=artifact,
                 replay_scope_sha256=rrd._replay_scope_hash(bucket_key),
                 query_key=key,
             )
         else:
             payload_bytes = canonical_json_bytes(payload)
-            persistent.put(
+            return persistent.put(
                 artifact=artifact,
                 key=key,
                 key_bytes=canonical_json_bytes(key),
@@ -10784,6 +10903,16 @@ def test_pt1_readers_type_check_blob_columns_before_conversion(
                 payload_hash=rrd._sha256(payload_bytes),
                 law_disclosures=[],
             )
+
+    if column == "physics_key_bytes" and reader in {
+        "exact",
+        "ladder",
+        "interpolation",
+    }:
+        assert read() is not None
+    else:
+        with pytest.raises(PT1PersistentStoreCorrupt):
+            read()
 
 
 @pytest.mark.parametrize("reader", ("exact", "ladder"))
@@ -10817,18 +10946,18 @@ def test_pt1_unconvertible_ladder_distance_is_typed_corruption(
         )
 
     persistent = PT1PersistentEquilibriumStore(db_path)
-    with pytest.raises(
-        PT1PersistentStoreCorrupt,
-        match="distance is invalid",
-    ):
-        if reader == "exact":
-            persistent._get_with_decoded(
-                artifact="freeze_gate_curve",
-                key=key,
-                key_bytes=canonical_json_bytes(key),
-                key_hash=key_hash,
-            )
-        else:
+    if reader == "exact":
+        assert persistent._get_with_decoded(
+            artifact="freeze_gate_curve",
+            key=key,
+            key_bytes=canonical_json_bytes(key),
+            key_hash=key_hash,
+        ) is not None
+    else:
+        with pytest.raises(
+            PT1PersistentStoreCorrupt,
+            match="distance is invalid",
+        ):
             rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
                 key,
                 rung_tag,
@@ -12776,7 +12905,13 @@ def test_attached_pt1_exact_reader_hits_without_optional_indexes(
         solidus_T_C=1100.0,
     )
     key_hash = str(capture.capture_sequence[-1]["hash"])
-    expected_payload = capture._entries[key_hash]["payload"]
+    with sqlite3.connect(base_db) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    expected_payload = json.loads(bytes(stored_payload_bytes))
     exact_columns = (
         "key_hash",
         "artifact",

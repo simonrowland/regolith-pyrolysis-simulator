@@ -232,8 +232,7 @@ class _PT1KeyIndexValidation:
     bucket_bytes: bytes
     bucket_hash: str
     ladder_values: dict[str, dict[str, float | str]]
-    selected_indexed_distance: float | None
-    nonfinite_requested_rung: bool
+    selected_indexed_distance: Any
 
 
 @dataclasses.dataclass(frozen=True)
@@ -632,12 +631,6 @@ def _admission_rejection(
             decoded = _decode_equilibrium_replay_payload(payload)
         except Exception as exc:
             return f"equilibrium.decode:{type(exc).__name__}"
-        if not interpolation_synthesized and keys:
-            validate_reduced_real_equilibrium_record_key(
-                artifact,
-                keys[0],
-                payload,
-            )
         diagnostics = equilibrium_result.get("diagnostics")
         feo_activity = (
             diagnostics.get("a_FeO_calphad")
@@ -819,6 +812,12 @@ def _admission_rejection(
                         )
                     ):
                         return "diagnostic.provenance.openimcc_refusal"
+        if not interpolation_synthesized and keys:
+            validate_reduced_real_equilibrium_record_key(
+                artifact,
+                keys[0],
+                payload,
+            )
         return None
     return "payload.artifact"
 
@@ -983,6 +982,10 @@ class PT0CacheCollision(RuntimeError):
 
 class PT1PersistentStoreCorrupt(PT0CacheCollision):
     """Persistent PT-1 row failed verify-on-hit integrity checks."""
+
+
+class _PT1SourcePayloadInvalid(ValueError):
+    """A strict seed source has a checksum-valid non-mapping payload."""
 
 
 class _PT1CacheMergeCollision(RuntimeError):
@@ -2733,14 +2736,13 @@ def _validate_pt1_key_indexes(
         )
 
     stored_bucket_bytes = None
-    if row.get("physics_key_bytes") is not None:
+    if validate_physics_bucket_index and row.get("physics_key_bytes") is not None:
         normalized_bucket_bytes = _pt1_row_bytes(
             row["physics_key_bytes"],
             field="physics bucket key",
             key_hash=row_hash,
         )
-        if validate_physics_bucket_index:
-            stored_bucket_bytes = normalized_bucket_bytes
+        stored_bucket_bytes = normalized_bucket_bytes
 
     # Query index checks run before decoding either JSON blob, preserving the
     # loud integrity result for compound key/index corruption.
@@ -2779,25 +2781,9 @@ def _validate_pt1_key_indexes(
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row {rung_tag} replay scope hash mismatch: {rung_hash}"
             )
-        selected_distance = row.get(_physics_ladder_distance_column(rung_tag))
-        if selected_distance is None:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance is missing: {rung_hash}"
-            )
-        if isinstance(selected_distance, bool):
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance is invalid: {rung_hash}"
-            )
-        try:
-            selected_indexed_distance = float(selected_distance)
-        except (TypeError, ValueError, OverflowError) as exc:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance is invalid: {rung_hash}"
-            ) from exc
-        if math.isnan(selected_indexed_distance):
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance is invalid: {rung_hash}"
-            )
+        selected_indexed_distance = row.get(
+            _physics_ladder_distance_column(rung_tag)
+        )
     else:
         selected_indexed_distance = None
     if expected_replay_scope_sha256 is not None and (
@@ -2954,7 +2940,6 @@ def _validate_pt1_key_indexes(
         )
 
     ladder_values = derived_indexes.ladder_values
-    nonfinite_requested_rung = False
     if rung_tag is not None:
         assert rung_key is not None and rung_hash is not None
         derived_rung_key = canonical_physics_ladder_bucket_key_from_replay_key(
@@ -2968,13 +2953,6 @@ def _validate_pt1_key_indexes(
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row exact key does not reproduce {rung_tag} index: {rung_hash}"
             )
-        derived_selected_distance = float(ladder_values[rung_tag]["distance"])
-        if selected_indexed_distance != derived_selected_distance:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row {rung_tag} distance mismatch: {rung_hash}"
-            )
-        if not math.isfinite(derived_selected_distance):
-            nonfinite_requested_rung = True
 
     for stored_rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
         if stored_rung_tag == rung_tag:
@@ -3040,7 +3018,6 @@ def _validate_pt1_key_indexes(
         bucket_hash=bucket_hash,
         ladder_values=ladder_values,
         selected_indexed_distance=selected_indexed_distance,
-        nonfinite_requested_rung=nonfinite_requested_rung,
     )
 
 
@@ -3096,12 +3073,13 @@ def _admit_stored_row(
     validate_physics_bucket_index: bool = True,
     validate_unselected_ladder_indexes: bool = True,
     strict_vapor_gate: bool = False,
+    require_mapping_payload: bool = False,
 ) -> _AdmittedStoredRow | None:
     """Admit one stored row after integrity, policy, and codec checks.
 
     Strict source checks validate key/payload bytes, checksums, and the
     request-key artifact first, then enforce source policy even for stale
-    codecs. Stale source rows are skipped before current-codec content checks.
+    codecs. Stale source rows remain unadmitted and available for opaque copy.
     Ordinary reads validate the selected indexes, decode the current payload,
     and then apply query-specific misses.
     """
@@ -3298,17 +3276,12 @@ def _admit_stored_row(
         derived_bucket_hash = index_validation.bucket_hash
         stored_bucket_schema = index_validation.stored_bucket_schema
         ladder_values = index_validation.ladder_values
-        nonfinite_requested_rung = index_validation.nonfinite_requested_rung
+        nonfinite_requested_rung = False
         row_payload_bytes, row_payload = _pt1_row_payload_integrity(
             row,
             key_hash=row_hash,
         )
-        if (
-            strict_source_validation
-            and validate_source_provenance
-            and "artifact" in row_key
-            and row_key["artifact"] != row_artifact
-        ):
+        if "artifact" in row_key and row_key["artifact"] != row_artifact:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 cache source row canonical/provenance mismatch: "
                 "fields=artifact"
@@ -3318,6 +3291,37 @@ def _admit_stored_row(
         law_disclosures = _law_disclosures_from_json(
             row.get("law_disclosures_json")
         )
+        if require_mapping_payload and not isinstance(row_payload, Mapping):
+            raise _PT1SourcePayloadInvalid(
+                f"PT-1 cache source payload must be a mapping: {row_hash}"
+            )
+        if rung_tag is not None:
+            selected_distance = index_validation.selected_indexed_distance
+            if selected_distance is None or isinstance(selected_distance, bool):
+                raise PT1PersistentStoreCorrupt(
+                    f"PT-1 row {rung_tag} distance is invalid: {row_hash}"
+                )
+            try:
+                selected_indexed_distance = float(selected_distance)
+            except (TypeError, ValueError, OverflowError) as exc:
+                raise PT1PersistentStoreCorrupt(
+                    f"PT-1 row {rung_tag} distance is invalid: {row_hash}"
+                ) from exc
+            derived_selected_distance = float(ladder_values[rung_tag]["distance"])
+            nonfinite_requested_rung = not math.isfinite(
+                derived_selected_distance
+            )
+            if not nonfinite_requested_rung:
+                # A non-finite derived distance is not a neighbour, so never
+                # compare its stored distance with the derived value.
+                if not math.isfinite(selected_indexed_distance):
+                    raise PT1PersistentStoreCorrupt(
+                        f"PT-1 row {rung_tag} distance is invalid: {row_hash}"
+                    )
+                if selected_indexed_distance != derived_selected_distance:
+                    raise PT1PersistentStoreCorrupt(
+                        f"PT-1 row {rung_tag} distance mismatch: {rung_hash}"
+                    )
         invalid_types = []
         for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS:
             if current_layout and not isinstance(row.get(field), str):
@@ -3408,19 +3412,21 @@ def _admit_stored_row(
         strict_vapor_summary = None
         if strict_source_validation:
             if isinstance(row_payload, Mapping):
-                validate_reduced_real_equilibrium_record_key(
+                payload_shape_rejection = _admission_rejection(
                     row_artifact,
-                    row_key,
                     row_payload,
+                    payload_codec_version=row.get("payload_codec_version"),
+                    keys=(row_key,),
                 )
-                strict_vapor_summary = assert_strict_vapor_pt1_row(
-                    artifact=row_artifact,
-                    key=row_key,
-                    key_hash=row_hash,
-                    payload=row_payload,
-                    context=f"PT-1 cache shard {row_artifact}:{row_hash}",
-                    approved_sources=approved_sources,
-                )
+                if payload_shape_rejection is None:
+                    strict_vapor_summary = assert_strict_vapor_pt1_row(
+                        artifact=row_artifact,
+                        key=row_key,
+                        key_hash=row_hash,
+                        payload=row_payload,
+                        context=f"PT-1 cache shard {row_artifact}:{row_hash}",
+                        approved_sources=approved_sources,
+                    )
 
         payload_codec_version = row.get("payload_codec_version")
         expected_codec_version = _payload_codec_version(row_artifact)
@@ -3464,17 +3470,7 @@ def _admit_stored_row(
                     f"{section} ({domain_violation}): {row_hash}"
                 )
 
-        if strict_source_validation:
-            if not isinstance(row_payload, Mapping):
-                payload_label = (
-                    "gate curve payload"
-                    if row_artifact == "freeze_gate_curve"
-                    else "cache source payload"
-                )
-                raise PT1PersistentStoreCorrupt(
-                    f"PT-1 cache source {payload_label} must be a mapping: "
-                    f"{row_hash}"
-                )
+        if strict_source_validation and isinstance(row_payload, Mapping):
             if current_layout:
                 _validate_pt1_equilibrium_key_dependency_fields(
                     row_artifact,
@@ -3501,6 +3497,11 @@ def _admit_stored_row(
             "physics_bucket_hash": derived_bucket_hash,
         }
         if not isinstance(row_payload, Mapping):
+            if strict_vapor_gate:
+                raise GrindSourceGateError(
+                    "PT-1 strict vapor policy cannot be evaluated for an "
+                    f"unreplayable current-codec row: {row_artifact}:{row_hash}"
+                )
             return _AdmittedStoredRow(
                 entry,
                 None,
@@ -3524,6 +3525,11 @@ def _admit_stored_row(
         )
         if nonfinite_requested_rung:
             decoded = None
+        if strict_vapor_gate and decoded is None:
+            raise GrindSourceGateError(
+                "PT-1 strict vapor policy cannot be evaluated for an "
+                f"unreplayable current-codec row: {row_artifact}:{row_hash}"
+            )
         if strict_vapor_gate and decoded is not None:
             assert_strict_vapor_pt1_row(
                 artifact=row_artifact,
@@ -3538,7 +3544,12 @@ def _admit_stored_row(
             ladder_values,
             strict_vapor_summary=strict_vapor_summary,
         )
-    except (sqlite3.Error, PT1PersistentStoreCorrupt, GrindSourceGateError):
+    except (
+        sqlite3.Error,
+        PT1PersistentStoreCorrupt,
+        GrindSourceGateError,
+        _PT1SourcePayloadInvalid,
+    ):
         raise
     except Exception as exc:
         row_hash = key_hash
@@ -3562,11 +3573,9 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
             "write_candidate_index",
         ) from exc
     expected_key = row.pop("_write_key", None)
-    replace_key = row.pop("_write_replace_key", False)
     input_bucket_key = row.pop("_write_physics_bucket_key", None)
     input_bucket_bytes = row.pop("_write_physics_bucket_bytes", None)
     input_bucket_hash = row.pop("_write_physics_bucket_hash", None)
-    input_derived_indexes = row.pop("_write_derived_indexes", None)
     rebuild_indexes = row.pop("_write_rebuild_indexes", False)
     artifact = row.get("artifact")
     artifact_name = artifact if isinstance(artifact, str) else "unknown"
@@ -3587,7 +3596,7 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
         ) from exc
 
     try:
-        if type(replace_key) is not bool or type(rebuild_indexes) is not bool:
+        if type(rebuild_indexes) is not bool:
             raise TypeError("invalid PT1 write-gate options")
         if not legacy_layout and not isinstance(artifact, str):
             raise TypeError("PT1 write row artifact must be a string")
@@ -3611,27 +3620,13 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
             if not isinstance(expected_key, Mapping):
                 raise TypeError("caller key must be a mapping")
             stored_key = _json_ready(expected_key)
-            if replace_key:
-                canonical_key_bytes = canonical_json_bytes(expected_key)
-                key_hash = _sha256(canonical_key_bytes)
-                row["key_hash"] = key_hash
-                if "key_sha256" in row_columns:
-                    row["key_sha256"] = key_hash
-                row["key_bytes"] = sqlite3.Binary(canonical_key_bytes)
-                if not legacy_layout:
-                    row["store_schema_version"] = PT1_STORE_SCHEMA_VERSION
         else:
             stored_key_bytes = _pt1_row_bytes(
                 row.get("key_bytes"), field="key", key_hash=key_hash
             )
             stored_key = _pt1_row_key(stored_key_bytes, key_hash=key_hash)
 
-        if input_derived_indexes is None:
-            derived_indexes = _derive_pt1_key_indexes(stored_key)
-        elif isinstance(input_derived_indexes, _PT1DerivedKeyIndexes):
-            derived_indexes = input_derived_indexes
-        else:
-            raise TypeError("invalid PT1 precomputed key indexes")
+        derived_indexes = _derive_pt1_key_indexes(stored_key)
         if any(
             value is not None
             for value in (
@@ -4052,6 +4047,8 @@ class PT1PersistentEquilibriumStore:
             candidate_row["law_disclosures_json"] = _law_disclosures_json(
                 write_disclosures
             )
+            if source is not None:
+                candidate_row = _gate_row_for_write(candidate_row)
             insert_values = tuple(candidate_row[column] for column in insert_columns)
             columns_sql = ", ".join(insert_columns)
             values_sql = ", ".join("?" for _ in insert_columns)
@@ -4785,7 +4782,7 @@ class PT1PersistentEquilibriumStore:
             validate_store_schema_version=True,
             validate_interpolation_domain=True,
             validate_physics_bucket_index=False,
-            validate_unselected_ladder_indexes=True,
+            validate_unselected_ladder_indexes=False,
             strict_vapor_gate=strict_vapor_gate,
         )
         assert admitted is not None
@@ -4982,8 +4979,6 @@ def _copy_pt1_equilibrium_rows(
                 )
                 incoming_row = incoming_admission.stored_columns
                 key_hash = str(incoming_admission.entry["key_hash"])
-                if incoming_admission.stale_payload_codec:
-                    continue
                 incoming_admitted = incoming_admission.decoded_payload is not None
                 existing_row = planned_rows.get(key_hash)
                 if existing_row is None:
@@ -6377,9 +6372,6 @@ def physics_control_rung_error_budget(
     source_pO2 = _control_float(source_key, "pO2_bar")
     result["query_pO2_bar"] = query_pO2
     result["source_pO2_bar"] = source_pO2
-    if query_pO2 is None and source_pO2 is None:
-        result["relative_error"] = 0.0
-        return result
     if query_pO2 is None or source_pO2 is None or query_pO2 <= 0.0 or source_pO2 <= 0.0:
         result["accepted"] = False
         result["refusal_reason"] = "pO2_missing_or_nonpositive"

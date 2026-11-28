@@ -564,13 +564,21 @@ def test_each_absent_optional_control_hits_bucket_and_ladder_projection(
     )
     rung_bytes = canonical_json_bytes(rung_key)
     assert rung_key["physics_bucket"]["controls"][omitted_control] is None
-    assert store.get_by_physics_ladder_bucket(
+    ladder_hit = store.get_by_physics_ladder_bucket(
         artifact="equilibrium_post_record",
         rung_tag=rung_tag,
         rung_key=rung_key,
         rung_hash=hashlib.sha256(rung_bytes).hexdigest(),
         query_key=key,
-    ) is not None
+    )
+    if omitted_control == "pO2_bar":
+        assert ladder_hit is None
+        budget = rrd.physics_control_rung_error_budget(key, key, rung_tag)
+        assert budget["accepted"] is False
+        assert budget["refusal_reason"] == "pO2_missing_or_nonpositive"
+        assert budget["relative_error"] == float("inf")
+    else:
+        assert ladder_hit is not None
 
 
 def test_ladder_lookup_rejects_unindexable_rung_before_connect(
