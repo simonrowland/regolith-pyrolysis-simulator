@@ -1611,7 +1611,26 @@ def test_seed_job_cache_rejects_sulfur_key_that_omits_sulfsat(
     )
     key_bytes = canonical_json_bytes(key)
     key_hash = hashlib.sha256(key_bytes).hexdigest()
-    payload = {"equilibrium": {"status": "success"}}
+    payload = {
+        "authority": {
+            "schema": "reduced-real-authority-v1",
+            "evidence_class": "melts",
+            "backend_family": "alphamelts",
+            "backend": {
+                "backend_name": "AlphaMELTSBackend",
+                "backend_class": (
+                    "simulator.melt_backend.alphamelts.AlphaMELTSBackend"
+                ),
+            },
+            "provider": {
+                "resolved_provider_id": "alphamelts-diagnostic",
+                "resolved_role": "authoritative",
+                "authoritative_provider_id": "alphamelts-diagnostic",
+                "fallback_provider_id": None,
+            },
+        },
+        "equilibrium": {"status": "success"},
+    }
     payload_bytes = canonical_json_bytes(payload)
     PT1PersistentEquilibriumStore(base).put(
         artifact=str(key["artifact"]),

@@ -3357,6 +3357,8 @@ def test_grid_output_version_bump_requeues_and_preserves_stale_row(
             old_vapor_version + 1,
         )
         assert writer.queue_counts(batch_id=batch_id)["done"] == 0
+        pending = writer.pending_rows(batch_id=batch_id)
+        assert [row["grid_key_id"] for row in pending] == [grid_key_id]
         assert writer.write_result(grid_key_id, _output())
         after_provider_bump = writer.connection.execute(
             "SELECT producer_chemistry_versions_json FROM alphamelts_outputs_versioned "
