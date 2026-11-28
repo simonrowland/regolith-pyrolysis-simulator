@@ -58,6 +58,7 @@ from simulator.chemistry.melt_activity import (
     melt_oxide_activity_coefficient,
 )
 from simulator.physical_constants import (
+    CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT_10SIG,
     PA_PER_BAR,
     STANDARD_ATMOSPHERE_PA,
@@ -1301,6 +1302,16 @@ def _literature_rate_points(
 
     values = obs.values
     drops: list[dict[str, Any]] = []
+
+    def _temperature_kelvin(point: Mapping[str, Any]) -> float | None:
+        for key in ("T_K", "temperature_K"):
+            if point.get(key) is not None:
+                return float(point[key])
+        temperature_C = point.get("T_C")
+        if temperature_C is None:
+            return None
+        return float(temperature_C) + CELSIUS_TO_KELVIN_OFFSET
+
     figure_points = values.get("figure_2_log10_J_approx")
     if isinstance(figure_points, list) and figure_points:
         out: list[dict[str, Any]] = []
@@ -1313,11 +1324,9 @@ def _literature_rate_points(
                 None,
             )
             try:
-                T_K = (
-                    float(point["T_K"])
-                    if point.get("T_K") is not None
-                    else float(point["T_C"]) + 273.15
-                )
+                T_K = _temperature_kelvin(point)
+                if T_K is None:
+                    raise ValueError("missing rate-point temperature")
                 log10_rate = float(point[log_key]) if log_key is not None else None
                 if log10_rate is None:
                     raise ValueError("missing log10 rate")
@@ -1351,38 +1360,42 @@ def _literature_rate_points(
         for idx, point in enumerate(series):
             if not isinstance(point, Mapping):
                 continue
-            T = point.get("T_K") or point.get("temperature_K")
             raw = None
             scale = 1.0
-            for key, key_scale in (
-                ("rate_mol_m2_s", 1.0),
-                ("flux_mol_m2_s", 1.0),
-                ("rate_mol_cm2_s", 1.0e4),
-                ("flux_mol_cm2_s", 1.0e4),
-                ("J_mol_m2_s", 1.0),
-                ("J_mol_cm2_s", 1.0e4),
+            source_units = "mol m^-2 s^-1"
+            for key, key_scale, key_units in (
+                ("rate_mol_m2_s", 1.0, "mol m^-2 s^-1"),
+                ("flux_mol_m2_s", 1.0, "mol m^-2 s^-1"),
+                ("rate_mol_cm2_s", 1.0e4, "mol cm^-2 s^-1"),
+                ("flux_mol_cm2_s", 1.0e4, "mol cm^-2 s^-1"),
+                ("J_mol_m2_s", 1.0, "mol m^-2 s^-1"),
+                ("J_mol_cm2_s", 1.0e4, "mol cm^-2 s^-1"),
             ):
                 if point.get(key) is not None:
                     raw = point[key]
                     scale = key_scale
+                    source_units = key_units
                     break
             if raw is None and point.get("log10_J_mol_cm2_s") is not None:
                 try:
                     # Published log10(J) in mol cm^-2 s^-1.  1 m2 = 1e4 cm2.
                     raw = (10.0 ** float(point["log10_J_mol_cm2_s"])) * 1.0e4
                     scale = 1.0
-                    T = T if T is not None else point.get("T_K")
+                    source_units = "mol cm^-2 s^-1"
                 except (TypeError, ValueError, OverflowError):
                     raw = None
-            if T is None or raw is None:
+            if raw is None:
                 continue
             try:
+                T_K = _temperature_kelvin(point)
+                if T_K is None:
+                    continue
                 out.append(
                     {
-                        "T_K": float(T),
+                        "T_K": T_K,
                         "rate_mol_m2_s": float(raw) * scale,
                         "point_index": idx,
-                        "source_units": str(obs.units or "mol m^-2 s^-1"),
+                        "source_units": source_units,
                     }
                 )
             except (TypeError, ValueError):

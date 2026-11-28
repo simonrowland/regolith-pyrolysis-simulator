@@ -8525,6 +8525,7 @@ def _composition_located_from_values(
     note-free derivation green produced.
     """
 
+    locator = _printed_oxide_map_locator(values) or locator
     source_note = values.get("composition_derivation") if isinstance(values, Mapping) else None
     role, _refusal = _declared_composition_role(values)
     if _refusal is not None and role_refusal is not None:

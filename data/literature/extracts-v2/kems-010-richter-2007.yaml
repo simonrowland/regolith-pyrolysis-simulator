@@ -503,31 +503,31 @@ observations:
     kind: none
   evidence:
     class:
-      tag: unknown
-      reason: unmapped regime 'langmuir_free_evaporation'
-    original_method_class: langmuir_free_evaporation
+      tag: value
+      value: figure_only
+    original_method_class: figure_only
   admission:
     status: superseded
     reason: superseded by a later observation in the same extract
     superseded_by: kems-010-richter-2007::richter_2007_mg_table1_quoted_series_r3-5::T=1873.15:row=r3-5:h=d57828e21948
     decided_by:
-      worker: extract-supersedes
-      date: unspecified
+      worker: ocr-phase2b-gk
+      date: '2026-08-03'
       evidence:
-        figure: '2'
-        line_range: '191'
         page: 9
         published_page: 5552
         pdf_page_index: 8
+        figure: '2'
+        line_range: '191'
         source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
   notices: []
   source_id: kems-010-richter-2007
   locator:
-    figure: '2'
-    line_range: '191'
     page: 9
     published_page: 5552
     pdf_page_index: 8
+    figure: '2'
+    line_range: '191'
     source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
   read_from: pdftotext:kems-010-richter-2007
   point_conditions:
@@ -611,12 +611,12 @@ observations:
             - '0.2494336382287350615602106598'
           amount_basis: mole_fraction
       locator:
-        table: '1'
-        paragraph: Starting material
-        line_range: '109-112'
         page: 6
         published_page: 5549
         pdf_page_index: 5
+        table: '1'
+        paragraph: Starting material
+        line_range: 109-112
         source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
       inference:
         relation: wt_pct_to_mole_fraction
@@ -629,96 +629,96 @@ observations:
               tag: value
               value: '11.48'
             locator:
-              table: '1'
-              paragraph: Starting material
-              line_range: '109-112'
               page: 6
               published_page: 5549
               pdf_page_index: 5
+              table: '1'
+              paragraph: Starting material
+              line_range: 109-112
               source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
         - - M_MgO_g_mol
           - state:
               tag: value
               value: '40.304'
             locator:
-              table: '1'
-              paragraph: Starting material
-              line_range: '109-112'
               page: 6
               published_page: 5549
               pdf_page_index: 5
+              table: '1'
+              paragraph: Starting material
+              line_range: 109-112
               source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
         - - original_SiO2_wt_pct
           - state:
               tag: value
               value: '46'
             locator:
-              table: '1'
-              paragraph: Starting material
-              line_range: '109-112'
               page: 6
               published_page: 5549
               pdf_page_index: 5
+              table: '1'
+              paragraph: Starting material
+              line_range: 109-112
               source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
         - - M_SiO2_g_mol
           - state:
               tag: value
               value: '60.083'
             locator:
-              table: '1'
-              paragraph: Starting material
-              line_range: '109-112'
               page: 6
               published_page: 5549
               pdf_page_index: 5
+              table: '1'
+              paragraph: Starting material
+              line_range: 109-112
               source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
         - - original_Al2O3_wt_pct
           - state:
               tag: value
               value: '19.39'
             locator:
-              table: '1'
-              paragraph: Starting material
-              line_range: '109-112'
               page: 6
               published_page: 5549
               pdf_page_index: 5
+              table: '1'
+              paragraph: Starting material
+              line_range: 109-112
               source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
         - - M_Al2O3_g_mol
           - state:
               tag: value
               value: '101.960077'
             locator:
-              table: '1'
-              paragraph: Starting material
-              line_range: '109-112'
               page: 6
               published_page: 5549
               pdf_page_index: 5
+              table: '1'
+              paragraph: Starting material
+              line_range: 109-112
               source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
         - - original_CaO_wt_pct
           - state:
               tag: value
               value: '23.12'
             locator:
-              table: '1'
-              paragraph: Starting material
-              line_range: '109-112'
               page: 6
               published_page: 5549
               pdf_page_index: 5
+              table: '1'
+              paragraph: Starting material
+              line_range: 109-112
               source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
         - - M_CaO_g_mol
           - state:
               tag: value
               value: '56.077000000000005'
             locator:
-              table: '1'
-              paragraph: Starting material
-              line_range: '109-112'
               page: 6
               published_page: 5549
               pdf_page_index: 5
+              table: '1'
+              paragraph: Starting material
+              line_range: 109-112
               source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
         output_unit: mole_fraction
         references: []
@@ -12026,7 +12026,7 @@ observations:
     references: []
   provenance:
     printed_phase: l
-- observation_id: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-10::T=2173.15:row=r3-10:h=bb991fa3b924
+- observation_id: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-10::T=2173.15:row=r3-10:h=2e4524c7c323
   experiment_id: 10.1016/j.gca.2007.09.005::experiment::cai-r3-10
   identity:
     quantity:
@@ -12120,7 +12120,7 @@ observations:
     affected_quantities:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-10::T=2173.15:row=r3-10:h=bb991fa3b924
+    origin: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-10::T=2173.15:row=r3-10:h=2e4524c7c323
   source_id: kems-010-richter-2007
   locator:
     page: 6
@@ -12362,7 +12362,7 @@ observations:
     references: []
   provenance:
     printed_phase: l
-- observation_id: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-11::T=2173.15:row=r3-11:h=a82e079ee9c1
+- observation_id: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-11::T=2173.15:row=r3-11:h=d06caed19cf9
   experiment_id: 10.1016/j.gca.2007.09.005::experiment::cai-r3-11
   identity:
     quantity:
@@ -12456,7 +12456,7 @@ observations:
     affected_quantities:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-11::T=2173.15:row=r3-11:h=a82e079ee9c1
+    origin: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-11::T=2173.15:row=r3-11:h=d06caed19cf9
   source_id: kems-010-richter-2007
   locator:
     page: 6
@@ -13047,7 +13047,7 @@ observations:
     references: []
   provenance:
     printed_phase: l
-- observation_id: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-13::T=2173.15:row=r3-13:h=fa304cc4996e
+- observation_id: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-13::T=2173.15:row=r3-13:h=7e0c747c5ffc
   experiment_id: 10.1016/j.gca.2007.09.005::experiment::cai-r3-13
   identity:
     quantity:
@@ -13141,7 +13141,7 @@ observations:
     affected_quantities:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-13::T=2173.15:row=r3-13:h=fa304cc4996e
+    origin: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-13::T=2173.15:row=r3-13:h=7e0c747c5ffc
   source_id: kems-010-richter-2007
   locator:
     page: 6
@@ -13719,7 +13719,7 @@ observations:
     references: []
   provenance:
     printed_phase: l
-- observation_id: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-15::T=2173.15:row=r3-15:h=8bd45984d9bf
+- observation_id: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-15::T=2173.15:row=r3-15:h=0d7543226473
   experiment_id: 10.1016/j.gca.2007.09.005::experiment::cai-r3-15
   identity:
     quantity:
@@ -13813,7 +13813,7 @@ observations:
     affected_quantities:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
-    origin: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-15::T=2173.15:row=r3-15:h=8bd45984d9bf
+    origin: kems-010-richter-2007::richter_2007_mg_table1_mass_loss_fraction_R3-15::T=2173.15:row=r3-15:h=0d7543226473
   source_id: kems-010-richter-2007
   locator:
     page: 6

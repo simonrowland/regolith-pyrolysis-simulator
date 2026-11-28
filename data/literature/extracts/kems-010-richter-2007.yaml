@@ -11593,7 +11593,7 @@ species:
       - 2173.0
       phase: l
       regime: langmuir_free_evaporation
-      units: mol cm^-2 s^-1 (log10 scale in Fig. 2 OCR scatter)
+      units: mol cm^-2 s^-1 (log10 scale in printed Fig. 2)
       point_conditions:
         atmosphere:
           state:
@@ -11624,8 +11624,18 @@ species:
         composition_basis: starting_material
         composition_source: Richter et al. 2007 Table 1 row "Starting material" (wt%). Residues evolve along the evaporation
           trajectory; this is the bulk recipe of the Type B CAI-like starting glass, not a per-point residue composition.
+        composition_role:
+          value: datum_state
+          locator:
+            page: 6
+            published_page: 5549
+            table: '1'
+            row: Starting material
         composition_locator:
           source_path: text/kems-010-richter-2007/mineru/kems-010-richter-2007.md
+          page: 6
+          published_page: 5549
+          pdf_page_index: 5
           table: '1'
           paragraph: Starting material
           line_range: 109-112
@@ -11638,16 +11648,7 @@ species:
         unavailable_reason: figure_not_digitized
         admission_status: figure_only
         reason: figure_not_digitized
-        inadmissible_figure_2_log10_J_approx:
-        - T_C: 1900
-          log10_J_Mg: -6.6
-        - T_C: 1800
-          log10_J_Mg: -7.2
-        - T_C: 1700
-          log10_J_Mg: -7.9
-        - T_C: 1600
-          log10_J_Mg: -8.8
-        note: Approximate OCR scatter estimates are unread pending a rendered figure read and an independent check; use the printed Arrhenius fit for quantitative work.
+        note: Figure 2 prints the fit and geometry but no point ordinates; quantitative inputs remain unavailable.
       equipment:
         sample_surface_area:
           value:
@@ -59887,6 +59888,7 @@ species:
           T_C: 1900.0
           time_min: 15.0
           mass_loss_pct: 32.0
+          J_mol_cm2_s: 1.92e-07
     - observation_id: richter_2007_mg_table1_mass_loss_fraction_R3-11
       supersedes: richter_2007_mg_table1_quoted_series_r3-11
       type: rate_series
@@ -59942,6 +59944,7 @@ species:
           T_C: 1900.0
           time_min: 20.0
           mass_loss_pct: 43.8
+          J_mol_cm2_s: 2.44e-07
     - observation_id: richter_2007_mg_table1_mass_loss_fraction_R3-13
       supersedes: richter_2007_mg_table1_quoted_series_r3-13
       type: rate_series
@@ -59997,6 +60000,7 @@ species:
           T_C: 1900.0
           time_min: 25.0
           mass_loss_pct: 50.6
+          J_mol_cm2_s: 2.40e-07
     - observation_id: richter_2007_mg_table1_mass_loss_fraction_R3-15
       supersedes: richter_2007_mg_table1_quoted_series_r3-15
       type: rate_series
@@ -60052,6 +60056,7 @@ species:
           T_C: 1900.0
           time_min: 25.0
           mass_loss_pct: 47.3
+          J_mol_cm2_s: 2.35e-07
     - observation_id: richter_2007_mg_table1_mass_loss_fraction_R3-9
       supersedes: richter_2007_mg_table1_quoted_series_r3-9
       type: rate_series

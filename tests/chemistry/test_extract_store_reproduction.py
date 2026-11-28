@@ -1434,13 +1434,40 @@ def test_pinned_residuals_cover_all_live_comparable_points(
         assert_residual_coverage(mutated_evaluations)
 
 
+_RICHTER_TABLE1_HKL_ROW_IDS = (
+    "richter_2007_mg_table1_mass_loss_fraction_R3-10",
+    "richter_2007_mg_table1_mass_loss_fraction_R3-11",
+    "richter_2007_mg_table1_mass_loss_fraction_R3-13",
+    "richter_2007_mg_table1_mass_loss_fraction_R3-15",
+)
+
+
+def _richter_table1_hkl_rows(
+    adopted_observations: tuple[AdoptedObservation, ...],
+) -> tuple[AdoptedObservation, ...]:
+    by_id = {row.observation_id: row for row in adopted_observations}
+    rows = tuple(
+        by_id[observation_id] for observation_id in _RICHTER_TABLE1_HKL_ROW_IDS
+    )
+    assert all(row.locator.get("table") == "1" for row in rows)
+    assert tuple(row.locator.get("paragraph") for row in rows) == (
+        "R3-10",
+        "R3-11",
+        "R3-13",
+        "R3-15",
+    )
+    return rows
+
+
 def test_measured_rate_series_executes_hkl(
     monkeypatch, adopted_observations: tuple[AdoptedObservation, ...]
 ) -> None:
     import simulator.diagnostic_helpers.extract_reproduction as er
 
     real_hkl = er.langmuir_molar_flux
+    real_compare = er.compare_values
     calls: list[tuple[float, float]] = []
+    captured_runtime: list[dict] = []
 
     def _spy(T_K, p_eq_pa, p_bulk_pa, alpha, *, molar_mass_kg_mol):
         calls.append((float(T_K), float(p_eq_pa)))
@@ -1452,23 +1479,85 @@ def test_measured_rate_series_executes_hkl(
             molar_mass_kg_mol=molar_mass_kg_mol,
         )
 
+    def _capture_compare_values(**kwargs):
+        captured_runtime.append(dict(kwargs["runtime"]))
+        return real_compare(**kwargs)
+
     monkeypatch.setattr(er, "langmuir_molar_flux", _spy)
+    monkeypatch.setattr(er, "compare_values", _capture_compare_values)
+    vapor_pressure_data = load_vapor_pressure_data()
+    evaluations = [
+        evaluate_observation(row, vapor_pressure_data=vapor_pressure_data)
+        for row in _richter_table1_hkl_rows(adopted_observations)
+    ]
+    records = [record for evaluation in evaluations for record in evaluation.records]
+    comparable = [r for r in records if r.status in {"match", "mismatch"}]
+    assert len(calls) == 4
+    assert not comparable
+    assert {record.status for record in records} == {"assumed-input"}
+    assert all(
+        evaluation.skip_reason == "typed-refusal:missing_condition:pO2_boundary"
+        for evaluation in evaluations
+    )
+    assert all(
+        "typed-refusal:missing_condition:pO2_boundary" in evaluation.skip_reasons
+        for evaluation in evaluations
+    )
+    assert all(record.observable_id.endswith(":rate") for record in records)
+    assert [runtime["source_units"] for runtime in captured_runtime] == [
+        "mol cm^-2 s^-1"
+    ] * 4
+
+
+def _assert_richter_figure_only_refused(
+    observation: AdoptedObservation, vapor_pressure_data
+) -> None:
+    evaluation = evaluate_observation(
+        observation, vapor_pressure_data=vapor_pressure_data
+    )
+    expected = "typed-refusal:unsupported_observable:figure_only_not_digitized"
+    assert evaluation.skip_reason == expected
+    assert evaluation.skip_reasons == [expected]
+    assert [record.observable_id for record in evaluation.records] == [
+        f"{observation.observation_id}:admission"
+    ]
+
+
+def test_richter_undigitized_figure_is_typed_refusal_at_evaluator(
+    monkeypatch, adopted_observations: tuple[AdoptedObservation, ...]
+) -> None:
+    import simulator.diagnostic_helpers.extract_reproduction as er
+
+    calls = []
+    monkeypatch.setattr(
+        er,
+        "langmuir_molar_flux",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
     obs = next(
         row
         for row in adopted_observations
         if row.observation_id == "richter_2007_mg_rate_series_geometry"
     )
-    evaluation = evaluate_observation(obs, vapor_pressure_data=load_vapor_pressure_data())
-    comparable = [r for r in evaluation.records if r.status in {"match", "mismatch"}]
-    assert len(calls) == 4
-    assert not comparable
-    assert {r.status for r in evaluation.records} == {"assumed-input"}
-    # 2026-08-26: metadata completion supplied this row's melt composition, so
-    # the refusal ladder progressed to the NEXT missing condition — the same
-    # pO2 gap that blocks the DeMaria psat series. Still correctly refused.
-    assert evaluation.skip_reason == "typed-refusal:missing_condition:pO2_boundary"
-    assert "typed-refusal:missing_condition:pO2_boundary" in evaluation.skip_reasons
-    assert all(r.observable_id.endswith(":rate") for r in evaluation.records)
+
+    _assert_richter_figure_only_refused(obs, load_vapor_pressure_data())
+    assert not calls
+
+
+def test_richter_figure_refusal_mutation_is_caught(
+    monkeypatch, adopted_observations: tuple[AdoptedObservation, ...]
+) -> None:
+    import simulator.diagnostic_helpers.extract_reproduction as er
+
+    obs = next(
+        row
+        for row in adopted_observations
+        if row.observation_id == "richter_2007_mg_rate_series_geometry"
+    )
+    monkeypatch.setattr(er, "observation_admission_reason", lambda _observation: None)
+
+    with pytest.raises(AssertionError):
+        _assert_richter_figure_only_refused(obs, load_vapor_pressure_data())
 
 
 def test_numeric_activity_executes_melt_activity_model(
@@ -1649,16 +1738,17 @@ def test_hkl_assumption_diagnostic_is_not_promoted_or_pinned(
 
     real_hkl = er.langmuir_molar_flux
 
+    calls = 0
+
     def _ten_x(*args, **kwargs):
+        nonlocal calls
+        calls += 1
         return 10.0 * real_hkl(*args, **kwargs)
 
     monkeypatch.setattr(er, "langmuir_molar_flux", _ten_x)
-    obs = next(
-        row
-        for row in adopted_observations
-        if row.observation_id == "richter_2007_mg_rate_series_geometry"
-    )
+    obs = _richter_table1_hkl_rows(adopted_observations)[0]
     evaluation = evaluate_observation(obs, vapor_pressure_data=load_vapor_pressure_data())
+    assert calls == 1
     assert {record.status for record in evaluation.records} == {"assumed-input"}
     assert all(
         _record_pin_key(record) not in residual_baselines["by_key"]
@@ -2004,8 +2094,9 @@ def test_coverage_ledger_is_observation_first_and_exact(
     assert coverage["comparable_points"] == 25
     # Gap records follow the same +16: Ichise Table 4 adds 17 gap points and
     # the Markova VI row leaves one, then the residue refusal replaces its
-    # scored point with one gap record.
-    assert coverage["gap_points"] == 2029
+    # scored point with one gap record. Richter Fig. 2 has no printed point
+    # ordinates; the typed figure-only refusal removes three generated gaps.
+    assert coverage["gap_points"] == 2026
     assert all(reason.startswith("typed-refusal:") for reason in coverage["skip_reasons"])
     assert any(
         reason.startswith("typed-refusal:not_comparable_system_class:")

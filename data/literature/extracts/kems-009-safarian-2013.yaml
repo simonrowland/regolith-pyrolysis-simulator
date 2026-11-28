@@ -23,7 +23,6 @@ species:
         section: Hertz-Knudsen / Schrage / vapor velocity / flux (theory review)
         page: '3-4'
         published_page: '749-750'
-        pdf_page_index: '2-3'
         line_range: '118-124, 223-229'
         note: Printed weak-evaporation coefficient and flux ratios at lines 118-124; S_cr and p_eff at lines 223-229.
       phase: pure_liquid_metal_theory
@@ -49,9 +48,7 @@ species:
           vs surface size; no Knudsen-cell Motzfeldt geometry package.
         S_cr_provenance: 'line 229: S_cr=0.913 gives effective sonic condition with η=1'
         p_eff_over_p_sat_at_eta_1_provenance: 'line 229: η=1 → p_eff=0.193 p°'
-        literature_flux_ratios_vs_max_provenance: Fig.4 / literature free-evaporation flux ratios vs max
-          for pure metals (Zn/Fe/Ag/Si context); values 0.92, 0.82, 0.85 as tabulated in extract from
-          theory-comparison discussion around lines 241-245
+        literature_flux_ratios_vs_max_provenance: 'line 124 on physical page 3 (folio 749): printed literature flux ratios 0.92, 0.82 and 0.85'
         weak_evaporation_eta_provenance: Safarian and Engh p. 747, printed value 1.66; repaired source-pixel table.
       uncertainty:
         note: theoretical coefficients; pure-metal literature scatter on flux ratios
