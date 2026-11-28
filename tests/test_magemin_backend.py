@@ -504,7 +504,11 @@ def test_magemin_unfinished_pool_future_is_timed_out_and_aborted(
         assert len(outcomes) == 1
         assert isinstance(outcomes[0], EngineWorkerTimeout)
         assert outcomes[0].phase == 'job'
-        assert outcomes[0].timeout_s == pytest.approx(2.5)
+        assert outcomes[0].timeout_s == pytest.approx(
+            engine_pool.WarmEngineWorker._caller_future_timeout_s(
+                0.05, 0.05
+            )
+        )
         assert pending.cancel_attempted
         assert pending.running()
         assert pool.abort_calls == 1
@@ -882,7 +886,11 @@ def test_magemin_blocked_send_timeout_reaps_and_restarts_worker_slot(
         assert caller_elapsed[0] < 7.0
         assert len(caller_outcomes) == 1
         assert isinstance(caller_outcomes[0], EngineWorkerTimeout)
-        assert caller_outcomes[0].timeout_s == pytest.approx(4.45)
+        assert caller_outcomes[0].timeout_s == pytest.approx(
+            engine_pool.WarmEngineWorker._caller_future_timeout_s(
+                0.05, 2.0
+            )
+        )
         # The consumer publishes the send failure after the caller's abort
         # returns; this is a hang guard, not a latency assertion.
         with pytest.raises(EngineWorkerDied) as send_failure:
@@ -1299,6 +1307,160 @@ def test_magemin_slot_queue_preserves_result_past_legacy_and_warm_limits(
     assert len(submissions) == baseline_submission_count + 1
 
 
+@pytest.mark.timeout(10)
+def test_magemin_wedged_slot_wait_fails_with_terminal_typed_error(
+    monkeypatch, tmp_path,
+):
+    _use_test_magemin_slot_lock(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        magemin_module, '_magemin_subprocess_slot_count', lambda: 1
+    )
+    holder_started = threading.Event()
+    release_holder = threading.Event()
+
+    def hold_slot():
+        with _magemin_subprocess_slot() as mark_engine_started:
+            mark_engine_started(0.03)
+            holder_started.set()
+            release_holder.wait(timeout=5.0)
+
+    holder = threading.Thread(target=hold_slot, daemon=True)
+    holder.start()
+    assert holder_started.wait(timeout=2.0)
+    try:
+        with pytest.raises(
+            magemin_module._MAGEMinSubprocessSlotWaitExceeded
+        ) as caught:
+            with _magemin_subprocess_slot():
+                pytest.fail('wedged MAGEMin slot unexpectedly became free')
+        assert caught.value.exception_type == (
+            'MAGEMinSubprocessSlotWaitExceeded'
+        )
+        assert caught.value.failure_disposition == 'environment'
+    finally:
+        release_holder.set()
+        holder.join(timeout=2.0)
+    assert not holder.is_alive()
+
+
+@pytest.mark.timeout(10)
+def test_magemin_many_legitimate_holders_do_not_bound_total_wait(
+    monkeypatch, tmp_path,
+):
+    _use_test_magemin_slot_lock(monkeypatch, tmp_path)
+    monkeypatch.setattr(
+        magemin_module, '_magemin_subprocess_slot_count', lambda: 1
+    )
+    baseline = {'phases': {'liq': {'mass_kg': 1.0}}}
+    baseline_bytes = pickle.dumps(
+        baseline, protocol=pickle.HIGHEST_PROTOCOL
+    )
+    first_release = threading.Event()
+    first_acquired = threading.Event()
+    release_a = threading.Event()
+    acquired_a = threading.Event()
+    contention = {
+        name: threading.Event() for name in ('waiter-a', 'waiter-b', 'waiter-c')
+    }
+    results = []
+    failures = []
+    waited_seconds = {}
+    real_flock = magemin_module.fcntl.flock
+
+    def observe_contention(fd, operation):
+        try:
+            return real_flock(fd, operation)
+        except BlockingIOError:
+            event = contention.get(threading.current_thread().name)
+            if event is not None:
+                event.set()
+            raise
+
+    monkeypatch.setattr(magemin_module.fcntl, 'flock', observe_contention)
+
+    def first_holder():
+        try:
+            with _magemin_subprocess_slot() as mark_engine_started:
+                mark_engine_started(0.3)
+                first_acquired.set()
+                first_release.wait(timeout=5.0)
+        except BaseException as exc:
+            failures.append(exc)
+
+    def waiter(name, release=None):
+        started_at = time.monotonic()
+        try:
+            with _magemin_subprocess_slot() as mark_engine_started:
+                waited_seconds[name] = time.monotonic() - started_at
+                mark_engine_started(0.3)
+                if name == 'waiter-a':
+                    acquired_a.set()
+                    assert release is not None
+                    release.wait(timeout=5.0)
+                else:
+                    time.sleep(0.2)
+                results.append(pickle.dumps(
+                    baseline, protocol=pickle.HIGHEST_PROTOCOL
+                ))
+        except BaseException as exc:
+            failures.append(exc)
+
+    holder = threading.Thread(target=first_holder, daemon=True)
+    holder.start()
+    assert first_acquired.wait(timeout=2.0)
+    waiter_a = threading.Thread(
+        target=waiter, args=('waiter-a', release_a), name='waiter-a', daemon=True
+    )
+    waiter_a.start()
+    assert contention['waiter-a'].wait(timeout=2.0)
+    first_release.set()
+    assert acquired_a.wait(timeout=2.0)
+    waiter_b = threading.Thread(
+        target=waiter, args=('waiter-b',), name='waiter-b', daemon=True
+    )
+    waiter_c = threading.Thread(
+        target=waiter, args=('waiter-c',), name='waiter-c', daemon=True
+    )
+    waiter_b.start()
+    waiter_c.start()
+    try:
+        assert contention['waiter-b'].wait(timeout=2.0)
+        assert contention['waiter-c'].wait(timeout=2.0)
+        time.sleep(0.15)
+        release_a.set()
+        for thread in (holder, waiter_a, waiter_b, waiter_c):
+            thread.join(timeout=3.0)
+    finally:
+        first_release.set()
+        release_a.set()
+        for thread in (holder, waiter_a, waiter_b, waiter_c):
+            thread.join(timeout=2.0)
+
+    assert not any(thread.is_alive() for thread in (
+        holder, waiter_a, waiter_b, waiter_c
+    ))
+    assert failures == []
+    assert len(results) == 3
+    assert all(result == baseline_bytes for result in results)
+    assert max(waited_seconds.values()) > 0.3
+
+
+def test_magemin_slot_holder_pid_reuse_is_detected_by_start_time(monkeypatch):
+    metadata = {
+        'pid': 4242,
+        'process_start_time': 1000.0,
+        'engine_started_monotonic': None,
+        'legitimate_envelope_s': None,
+    }
+    monkeypatch.setattr(
+        engine_pool,
+        '_process_create_time',
+        lambda pid: 1000.25 if pid == 4242 else None,
+    )
+
+    assert magemin_module._magemin_slot_holder_is_dead(metadata)
+
+
 @pytest.mark.parametrize(
     ('startup_and_solve_s', 'should_timeout'),
     [
@@ -1355,9 +1517,10 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
 
         def result(self, timeout=None):
             self.timeout_s = timeout
+            started_at = clock.monotonic()
             for duration_s in startup_and_solve_s:
                 clock.sleep(duration_s)
-            if clock.monotonic() > timeout:
+            if clock.monotonic() - started_at > timeout:
                 raise FutureTimeoutError()
             return {'phases': {'liq': {'mass_kg': 1.0}}}
 
@@ -1713,6 +1876,7 @@ def test_magemin_liquidus_budget_uses_worker_compute_time(monkeypatch):
         lambda index: engine_pool.WarmEngineWorker(
             name=f'liquidus timing worker {index}',
             bootstrap=_bootstrap_sleeping_magemin_worker,
+            bootstrap_args=(str(backend._binary_path), 'ig', backend._config),
             handler=_handle_fast_magemin_request,
             startup_timeout_s=30.0,
             call_timeout_s=1.0,

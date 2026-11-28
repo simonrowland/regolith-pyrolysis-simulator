@@ -882,6 +882,84 @@ def test_optimizer_slot_wait_pin_fails_if_deadline_charges_plain_wall_time(
         _assert_magemin_slot_wait_stays_feasible(result)
 
 
+def test_requeued_optimizer_task_resets_accounted_wait_at_task_start(
+    tmp_path: Path,
+) -> None:
+    task = replace(
+        _pool_task(
+            0,
+            feedstock_id='lunar_mare_low_ti',
+            stage0_subprocess_required=False,
+        ),
+        output_dir=str(tmp_path / 'requeued-task'),
+    )
+    counter_path = engine_pool_module._engine_wait_counter_path(task.output_dir)
+    observed_at_entry = []
+    observed_after_wait = []
+
+    def evaluate_with_accounted_wait(
+        patch,
+        feedstock_id,
+        fidelity,
+        *,
+        profile,
+        candidate_id,
+        output_dir,
+        **kwargs,
+    ):
+        path = engine_pool_module._engine_wait_counter_path(output_dir)
+        observed_at_entry.append(
+            engine_pool_module._accounted_engine_wait_seconds(path)
+        )
+        if len(observed_at_entry) == 1:
+            with engine_pool_module._account_engine_wait():
+                time.sleep(0.02)
+        observed_after_wait.append(
+            engine_pool_module._accounted_engine_wait_seconds(path)
+        )
+        return _fake_evaluate(
+            patch,
+            feedstock_id,
+            fidelity,
+            profile=profile,
+            candidate_id=candidate_id,
+            output_dir=output_dir,
+            **kwargs,
+        )
+
+    for _attempt in range(2):
+        outcome = pool_module._evaluate_pool_task(task, evaluate_with_accounted_wait)
+        assert outcome['kind'] == 'result'
+
+    assert observed_at_entry == pytest.approx([0.0, 0.0])
+    assert observed_after_wait[0] >= 0.015
+    assert observed_after_wait[1] == pytest.approx(0.0)
+    assert counter_path.exists()
+
+
+def test_optimizer_timeout_record_keeps_wall_and_excluded_wait() -> None:
+    task = _pool_task(
+        0,
+        feedstock_id='lunar_mare_low_ti',
+        stage0_subprocess_required=False,
+    )
+    result = pool_module._timeout_result(
+        task,
+        timeout_seconds=0.1,
+        elapsed_seconds=0.1,
+        wall_seconds=0.7,
+        excluded_wait_seconds=0.6,
+    )
+
+    margin = result.feasibility_margins['optimizer_eval_wall_timeout']
+    assert margin.status_payload['wall_seconds'] == pytest.approx(0.7)
+    assert margin.status_payload['excluded_wait_seconds'] == pytest.approx(0.6)
+    assert result.run_reference is not None
+    assert result.run_reference.trace['wall_seconds'] == pytest.approx(0.7)
+    assert result.run_reference.trace['excluded_wait_seconds'] == pytest.approx(0.6)
+    assert result.run_reference.trace['elapsed_seconds'] == pytest.approx(0.1)
+
+
 def test_engine_worker_pool_timeout_evicts_only_hung_slot(tmp_path: Path) -> None:
     slow = replace(
         _pool_task(
