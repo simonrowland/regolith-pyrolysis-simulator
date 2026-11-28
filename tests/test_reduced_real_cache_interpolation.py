@@ -232,6 +232,63 @@ def test_pt1_replacement_rejects_corrupt_retained_indexes(
     assert bytes(stored_payload_bytes) == bytes(original_payload_bytes)
 
 
+@pytest.mark.parametrize(
+    ("column", "corrupt_value"),
+    (
+        ("replay_scope_sha256", "0" * 64),
+        ("physics_key_bytes", sqlite3.Binary(b"{}")),
+    ),
+    ids=("replay-scope", "physics-bucket-bytes"),
+)
+def test_pt1_replacement_checks_nonnull_partial_indexes_without_schema_stamp(
+    tmp_path: Path,
+    column: str,
+    corrupt_value: object,
+) -> None:
+    db_path = tmp_path / f"partial-retained-index-{column}.sqlite"
+    key = _interpolation_key(
+        "partial-retained-index-corruption",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (original_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            f"SET physics_bucket_schema_version = NULL, {column} = ?, "
+            "payload_codec_version = 0 WHERE key_hash = ?",
+            (corrupt_value, key_hash),
+        )
+
+    replacement_payload = _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0)
+    replacement_bytes = canonical_json_bytes(replacement_payload)
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        PT1PersistentEquilibriumStore(db_path).put(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+            payload=replacement_payload,
+            payload_bytes=replacement_bytes,
+            payload_hash=hashlib.sha256(replacement_bytes).hexdigest(),
+        )
+
+    with sqlite3.connect(db_path) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert bytes(stored_payload_bytes) == bytes(original_payload_bytes)
+
+
 def test_pt1_source_copy_rejects_wrong_bucket_hash_without_schema_stamp(
     tmp_path: Path,
 ) -> None:
@@ -296,6 +353,32 @@ def test_pt1_put_writes_missing_authority_shape_then_reader_misses(
         key=key,
         key_bytes=key_bytes,
         key_hash=key_hash,
+    ) is None
+
+
+def test_bucket_lookup_rejects_unindexable_bucket_key_before_connect(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = _interpolation_key(
+        "unindexable-bucket-key",
+        feo_fraction=0.20,
+        temperature_K=5e-324,
+    )
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    bucket_hash = hashlib.sha256(bucket_bytes).hexdigest()
+    store = PT1PersistentEquilibriumStore(tmp_path / "no-bucket-read.sqlite")
+
+    def unexpected_connect():
+        pytest.fail("unindexable physics bucket key must miss before SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    assert store.get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=bucket_key,
+        physics_bucket_bytes=bucket_bytes,
+        physics_bucket_hash=bucket_hash,
     ) is None
 
 

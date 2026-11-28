@@ -536,6 +536,7 @@ def _strict_vapor_pt1_store_summary(
     from simulator.reduced_real_determinism import (
         PT1PersistentStoreCorrupt,
         _admit_stored_row,
+        _pt1_has_current_layout,
     )
 
     table_columns = {
@@ -573,8 +574,8 @@ def _strict_vapor_pt1_store_summary(
                     admitted = _admit_stored_row(
                         row,
                         store_kind="pt1",
-                        validate_store_schema_version=(
-                            "physics_bucket_schema_version" in table_columns
+                        validate_store_schema_version=_pt1_has_current_layout(
+                            table_columns
                         ),
                         validate_unselected_ladder_indexes=False,
                     )

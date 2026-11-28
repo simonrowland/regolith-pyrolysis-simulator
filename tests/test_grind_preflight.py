@@ -702,6 +702,27 @@ def test_strict_vapor_pt1_compact_layout_accepts_legacy_stamp_with_checksums(
     assert summary["rows"] == 1
 
 
+def test_strict_vapor_pt1_preflight_ignores_extra_nullable_bucket_stamp(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-compact-extra-bucket-stamp.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    _add_pt1_row_checksums(db_path, store_stamp="pt1")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN physics_bucket_schema_version TEXT"
+        )
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary["pt1_noop_rows"] == 1
+
+
 def test_strict_vapor_result_store_rejects_unrecognized_schema(
     tmp_path: Path,
 ) -> None:

@@ -2892,13 +2892,22 @@ def _validate_pt1_key_indexes(
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row exact key does not reproduce physics bucket: {row_hash}"
         )
+    if (
+        validate_physics_bucket_index
+        and "physics_key_bytes" in row
+        and stored_bucket_bytes is None
+        and stored_bucket_schema is not None
+    ):
+        _pt1_row_bytes(
+            row["physics_key_bytes"],
+            field="physics bucket key",
+            key_hash=row_hash,
+        )
+    if stored_bucket_bytes is not None and stored_bucket_bytes != bucket_bytes:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row exact key does not reproduce physics bucket: {row_hash}"
+        )
     if stored_bucket_schema is not None:
-        if "physics_key_bytes" in row and stored_bucket_bytes is None:
-            _pt1_row_bytes(
-                row["physics_key_bytes"],
-                field="physics bucket key",
-                key_hash=row_hash,
-            )
         if stored_bucket_schema != PHYSICS_BUCKET_SCHEMA_VERSION:
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row exact key does not reproduce physics bucket: {row_hash}"
@@ -2913,19 +2922,22 @@ def _validate_pt1_key_indexes(
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row exact key does not reproduce physics bucket: {row_hash}"
             )
-    if expected_replay_scope_sha256 is not None and (
-        expected_replay_scope_sha256 != replay_scope_sha256
-        or row.get("replay_scope_sha256") != expected_replay_scope_sha256
+    if (
+        validate_physics_bucket_index
+        and rung_tag is None
+        and "replay_scope_sha256" in row
+        and (
+            stored_bucket_schema is not None
+            or row.get("replay_scope_sha256") is not None
+        )
+        and row.get("replay_scope_sha256") != replay_scope_sha256
     ):
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row exact key replay scope mismatch: {row_hash}"
         )
-    elif (
-        validate_physics_bucket_index
-        and rung_tag is None
-        and stored_bucket_schema is not None
-        and "replay_scope_sha256" in row
-        and row.get("replay_scope_sha256") != replay_scope_sha256
+    if expected_replay_scope_sha256 is not None and (
+        expected_replay_scope_sha256 != replay_scope_sha256
+        or row.get("replay_scope_sha256") != expected_replay_scope_sha256
     ):
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row exact key replay scope mismatch: {row_hash}"
@@ -3513,20 +3525,6 @@ def _admit_stored_row(
         )
     except (sqlite3.Error, PT1PersistentStoreCorrupt, GrindSourceGateError):
         raise
-    except RuntimeError as exc:
-        if strict_source_validation:
-            # Strict source import keeps the writer's authority refusal typed
-            # as its established RuntimeError; ordinary readers still wrap
-            # invalid row fields as PT1PersistentStoreCorrupt below.
-            raise
-        row_hash = key_hash
-        try:
-            row_hash = str(raw_row.get("key_hash", row_hash))
-        except Exception:
-            pass
-        raise PT1PersistentStoreCorrupt(
-            f"PT-1 row contains invalid stored fields: {row_hash}: {exc}"
-        ) from exc
     except Exception as exc:
         row_hash = key_hash
         try:
@@ -3666,20 +3664,7 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
 
         derive_indexes = False
         if legacy_layout:
-            index_columns = {
-                "physics_bucket_schema_version",
-                "physics_bucket_sha256",
-                "replay_scope_sha256",
-                "physics_key_bytes",
-                *(
-                    column
-                    for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS
-                    for column in (
-                        _physics_ladder_hash_column(rung_tag),
-                        _physics_ladder_distance_column(rung_tag),
-                    )
-                ),
-            }
+            index_columns = set(_pt1_physics_index_column_names())
             if rebuild_indexes and index_columns.intersection(row_columns):
                 derive_indexes = True
                 legacy_indexes = _pt1_physics_index_columns(derived_indexes)
@@ -4153,6 +4138,11 @@ class PT1PersistentEquilibriumStore:
         return_decoded: bool = False,
     ) -> Any | None:
         if query_key is not None and _ladder_indexability(query_key) is not None:
+            return None
+        bucket_fields = physics_bucket_key.get("physics_bucket")
+        if not isinstance(bucket_fields, Mapping) or _ladder_indexability(
+            bucket_fields
+        ) is not None:
             return None
         query = f"""
             SELECT *

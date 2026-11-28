@@ -929,6 +929,47 @@ def test_merge_cache_shard_rejects_internal_analytical_equilibrium_post_record(t
     assert driver._cache_row_summary(target_db)["rows"] == 0
 
 
+@pytest.mark.parametrize("corrupt_authority", ("internal", "missing"))
+def test_strict_source_import_types_stored_authority_failure_as_corruption(
+    tmp_path,
+    corrupt_authority,
+):
+    shard_db = tmp_path / f"authority-{corrupt_authority}.db"
+    _write_equilibrium_post_record_row_raw(
+        shard_db,
+        backend_name="InternalAnalyticalBackend",
+        provider_id="builtin-backend-equilibrium",
+    )
+    if corrupt_authority == "missing":
+        with sqlite3.connect(shard_db) as conn:
+            (key_hash, payload_bytes) = conn.execute(
+                f"SELECT key_hash, payload_bytes "
+                f"FROM {driver.PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+            payload = json.loads(payload_bytes)
+            payload.pop("authority")
+            payload_bytes = _canonical_bytes(payload)
+            conn.execute(
+                f"UPDATE {driver.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+                (
+                    sqlite3.Binary(payload_bytes),
+                    hashlib.sha256(payload_bytes).hexdigest(),
+                    key_hash,
+                ),
+            )
+
+    row = driver._cache_payload_rows(shard_db)[0]
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt) as raised:
+        driver._admit_cache_payload_row(
+            row,
+            strict_source_validation=True,
+            validate_store_schema_version=True,
+        )
+
+    assert isinstance(raised.value.__cause__, RuntimeError)
+
+
 def test_merge_cache_shard_rejects_builtin_fallback_vapor_source(tmp_path):
     shard_db = tmp_path / "shard.db"
     target_db = tmp_path / "target.db"
