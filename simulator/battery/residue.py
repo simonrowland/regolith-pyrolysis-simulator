@@ -35,6 +35,7 @@ from simulator.vacuum_oxygen_balance import (
 from simulator.battery.records import nominal_pressure_pa
 from simulator.metal_saturation_floor import (
     activities_for_metal_saturation_floor,
+    melt_stoichiometric_feo_activity,
     melt_metal_saturation_floor_log10_fO2_bar,
 )
 from simulator.source_ids import (
@@ -1007,9 +1008,13 @@ def _residue_oxygen_balance(
 ):
     """The shared channel stoichiometry and pressure-root call for both paths."""
     try:
+        total_pressure_Pa = float(
+            getattr(pressure_at, "total_pressure_Pa", 0.0) or 0.0
+        )
         bracket, metal_floor = _residue_oxygen_balance_bracket(
             inventory,
             temperature,
+            total_pressure_Pa=total_pressure_Pa,
         )
         root_kwargs = {
             "bracket_log10_pO2_bar": bracket,
@@ -1034,6 +1039,8 @@ def _residue_oxygen_balance(
 def _residue_oxygen_balance_bracket(
     inventory: Mapping[str, float],
     temperature_K: float,
+    *,
+    total_pressure_Pa: float = 0.0,
 ) -> tuple[tuple[float, float], float | None]:
     """Use the metal-floor owner as the oxygen-root lower endpoint.
 
@@ -1041,7 +1048,17 @@ def _residue_oxygen_balance_bracket(
     endpoint remains a coordinate guard only; it cannot bind a metal floor.
     """
 
-    activities = activities_for_metal_saturation_floor(inventory, temperature_K)
+    composition_wt_pct = _hashimoto_project_oxide_wt_pct(inventory)
+    a_feo_stoich = melt_stoichiometric_feo_activity(
+        composition_wt_pct,
+        temperature_K,
+        float(total_pressure_Pa) / PA_PER_BAR,
+    )
+    activities = activities_for_metal_saturation_floor(
+        inventory,
+        temperature_K,
+        a_feo_stoich=a_feo_stoich,
+    )
     floor_log10_pO2_bar, _binding_metal = (
         melt_metal_saturation_floor_log10_fO2_bar(temperature_K, activities)
     )
@@ -1159,6 +1176,8 @@ def integrate_residue_inventory(
             _inherit_residue_pressure_contract(pressure_at, pressure_model)
             return pressures
 
+        _inherit_residue_pressure_contract(pressure_at, pressure_model)
+
         def accepted_pressure_evaluation(log10_pO2_bar: float) -> None:
             accepted_callback = getattr(
                 pressure_model, "_on_accepted_evaluation", None
@@ -1185,6 +1204,9 @@ def integrate_residue_inventory(
                 bracket, _metal_floor = _residue_oxygen_balance_bracket(
                     inventory,
                     temperature,
+                    total_pressure_Pa=float(
+                        getattr(pressure_model, "total_pressure_Pa", 0.0) or 0.0
+                    ),
                 )
                 low_pressure = pressure_at(max(bracket[0], -15.0))
                 if not any(
@@ -1489,6 +1511,7 @@ def integrate_knudsen_residue_inventory(
 
             if logp is None:
                 try:
+                    _inherit_residue_pressure_contract(pressure_at, pressure_model)
                     balance = _residue_oxygen_balance(terms, current, pressure_at, current_temperature)
                 except ResidueInventoryRefusal:
                     raise
@@ -1778,6 +1801,7 @@ def _inherit_residue_pressure_contract(target: object, source: object) -> None:
         "declares_fixed_activities",
         "declares_redox_active",
         "engine_flags",
+        "total_pressure_Pa",
     ):
         if hasattr(source, name):
             setattr(target, name, getattr(source, name))
@@ -1901,6 +1925,7 @@ def _make_residue_pressure_model(
 
         pressure_model.declares_fixed_activities = True
         pressure_model.engine_flags = engine_flags
+        pressure_model.total_pressure_Pa = float(total_pressure_Pa)
         return pressure_model
 
     if engine == "internal-analytical":
@@ -2070,6 +2095,7 @@ def _make_residue_pressure_model(
             pressure_model._on_accepted_evaluation = accept_pressure_diagnostics
         pressure_model.declares_redox_active = True
         pressure_model.engine_flags = engine_flags
+        pressure_model.total_pressure_Pa = float(total_pressure_Pa)
         pressure_model.below_threshold_omission_notices = omission_notices
         pressure_model.below_threshold_omission_records = omission_records
         return pressure_model
@@ -2400,6 +2426,9 @@ def _mass_loss_corner_bounds(
         bracket, metal_floor = _residue_oxygen_balance_bracket(
             inventory,
             temperature_K,
+            total_pressure_Pa=float(
+                getattr(pressure_model, "total_pressure_Pa", 0.0) or 0.0
+            ),
         )
         root_kwargs = {
             "bracket_log10_pO2_bar": bracket,
@@ -2878,6 +2907,10 @@ def predict_knudsen_residue_composition(
             _inherit_residue_pressure_contract(pressure_model, callback)
             return pressures
 
+        pressure_model.total_pressure_Pa = (
+            _located_point(environment.total_pressure_Pa) or 0.0
+        )
+
         # OpenIMCC freezes parent activities and applies the stoichiometric
         # power. Internal-analytical pressures are the engine's own law.
         kwargs = dict(temperature_path=path, measured_mass_loss_fraction=target,
@@ -3190,6 +3223,8 @@ def predict_langmuir_residue_composition(
 
         def pressure_model(inventory, logp, _temperature_K):
             return base_pressure_model(inventory, logp)
+
+        _inherit_residue_pressure_contract(pressure_model, base_pressure_model)
 
         result = integrate_knudsen_residue_inventory(
             initial,
@@ -5220,6 +5255,8 @@ def _predict_sossi_residue_cohort(
                     include_diagnostic_shadows=False,
                 )
                 return response.vapor_pressures_Pa
+
+        pressure_model.total_pressure_Pa = float(total_pressure_Pa)
 
         try:
             initial_pressures = pressure_model(inventory, buffered_logp)

@@ -352,19 +352,18 @@ def _boundary_test_pressure_model(root_logp: float):
 
 
 def test_metal_floor_bracket_preserves_an_above_floor_result_bit_for_bit() -> None:
-    from simulator.metal_saturation_floor import (
-        activities_for_metal_saturation_floor,
-        melt_metal_saturation_floor_log10_fO2_bar,
-    )
+    from simulator.battery.residue import _residue_oxygen_balance_bracket
 
     temperature_K = 1800.0
-    activities = activities_for_metal_saturation_floor(
-        {"SiO2": 1.0}, temperature_K
+    inventory = {"FeO": 1.0}
+    total_pressure_Pa = PA_PER_BAR
+    bracket, floor_logp = _residue_oxygen_balance_bracket(
+        inventory,
+        temperature_K,
+        total_pressure_Pa=total_pressure_Pa,
     )
-    floor_logp, _metal = melt_metal_saturation_floor_log10_fO2_bar(
-        temperature_K, activities
-    )
-    assert floor_logp is not None and floor_logp < 0.0
+    assert floor_logp is not None and -30.0 < floor_logp < 0.0
+    assert bracket == (floor_logp, 0.0)
 
     pressure_model = _boundary_test_pressure_model(0.0)
     old_bracket = _solve_vacuum_oxygen_balance(
@@ -378,41 +377,61 @@ def test_metal_floor_bracket_preserves_an_above_floor_result_bit_for_bit() -> No
         pressure_model,
         _boundary_test_channels(),
         temperature_K=temperature_K,
-        bracket_log10_pO2_bar=(floor_logp, 0.0),
+        bracket_log10_pO2_bar=bracket,
         metal_saturation_floor_log10_pO2_bar=floor_logp,
     )
 
+    assert old_bracket.pO2_bar > 10.0**floor_logp
     assert metal_floor_bracket == old_bracket
 
 
 def test_metal_floor_binding_returns_floor_and_never_evaluates_below_it() -> None:
-    from simulator.metal_saturation_floor import (
-        activities_for_metal_saturation_floor,
-        melt_metal_saturation_floor_log10_fO2_bar,
+    from simulator.battery.residue import (
+        _channel_terms,
+        _residue_oxygen_balance,
+        _residue_oxygen_balance_bracket,
     )
 
     temperature_K = 1800.0
-    activities = activities_for_metal_saturation_floor(
-        {"SiO2": 1.0}, temperature_K
-    )
-    floor_logp, _metal = melt_metal_saturation_floor_log10_fO2_bar(
-        temperature_K, activities
+    inventory = {"FeO": 1.0}
+    total_pressure_Pa = PA_PER_BAR
+    terms = _channel_terms((_residue_channels()[0], _residue_channels()[2]))
+    bracket, floor_logp = _residue_oxygen_balance_bracket(
+        inventory,
+        temperature_K,
+        total_pressure_Pa=total_pressure_Pa,
     )
     assert floor_logp is not None
+    assert bracket == (floor_logp, 0.0)
 
     requested_logp: list[float] = []
-    unbracketed = _boundary_test_pressure_model(floor_logp - 10.0)
+    root_logp = floor_logp - 10.0
+    fe_mass = parse_formula("Fe").molar_mass_kg_per_mol()
+    oxygen_mass = parse_formula("O2").molar_mass_kg_per_mol()
+    alpha_by_species = {term.source.species: term.source.alpha for term in terms}
+    oxygen_to_iron_pressure_ratio = (
+        alpha_by_species["Fe"]
+        / (2.0 * alpha_by_species["O2"])
+        * math.sqrt(oxygen_mass / fe_mass)
+    )
 
-    def pressure_model(logp: float) -> dict[str, float]:
+    def pressure_model(_inventory: dict[str, float], logp: float) -> dict[str, float]:
         requested_logp.append(logp)
-        return unbracketed(logp)
+        displacement = logp - root_logp
+        return {
+            "Fe": 10.0 ** (-0.5 * displacement),
+            "O2": oxygen_to_iron_pressure_ratio * 10.0**displacement,
+        }
 
-    result = _solve_vacuum_oxygen_balance(
-        pressure_model,
-        _boundary_test_channels(),
-        temperature_K=temperature_K,
-        bracket_log10_pO2_bar=(floor_logp, 0.0),
-        metal_saturation_floor_log10_pO2_bar=floor_logp,
+    def pressure_at(logp: float) -> dict[str, float]:
+        return pressure_model(inventory, logp)
+
+    pressure_at.total_pressure_Pa = total_pressure_Pa
+    result = _residue_oxygen_balance(
+        terms,
+        inventory,
+        pressure_at,
+        temperature_K,
     )
 
     assert result.pO2_bar == 10.0**floor_logp
@@ -735,6 +754,7 @@ def test_residue_integrator_retains_floor_steps_and_time_fraction() -> None:
             "O2": 1.0e50 * pO2_bar,
         }
 
+    pressure_model.total_pressure_Pa = 0.0
     result = residue.integrate_residue_inventory(
         {"FeO": 1.0e-3},
         (_residue_channels()[0], _residue_channels()[2]),
@@ -744,12 +764,18 @@ def test_residue_integrator_retains_floor_steps_and_time_fraction() -> None:
         area_evolution_m2=(1.0e-4, 1.0e-4, 1.0e-4),
     )
 
-    assert result.pO2_balance_bracket_boundary_by_step == ("lower", None, None)
+    _bracket, floor_logp = residue._residue_oxygen_balance_bracket(
+        {"FeO": 1.0e-3}, 2073.0, total_pressure_Pa=0.0
+    )
+    assert floor_logp is not None
+    assert result.pO2_balance_bracket_boundary_by_step == (
+        "metal_saturation_floor_binding", None, None
+    )
     assert result.pO2_balance_floor_steps == 1
     assert result.pO2_balance_floor_first_step == 1
     assert result.pO2_balance_floor_time_fraction == pytest.approx(1.0 / 3.0)
     assert result.pO2_balance_floor_time_s == pytest.approx(30.0)
-    assert result.pO2_balance_floor_pO2_bar == pytest.approx(1.0e-30)
+    assert result.pO2_balance_floor_pO2_bar == pytest.approx(10.0**floor_logp)
 
 
 def test_buffered_residue_keeps_printed_fo2_and_accounts_reservoir_exchange() -> None:
