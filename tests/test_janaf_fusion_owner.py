@@ -4,7 +4,9 @@ from decimal import Decimal
 
 import pytest
 
+from simulator.battery.generators import janaf as janaf_generator
 from simulator.battery.generators.janaf import janaf_fusion_energy
+from simulator.reference_data import janaf as janaf_reference
 
 
 @pytest.mark.parametrize(
@@ -35,3 +37,64 @@ def test_fusion_correction_vanishes_at_its_table_crossing(oxide):
     fusion = janaf_fusion_energy(oxide, Decimal("1773.15"))
     at_crossing = janaf_fusion_energy(oxide, fusion.melting_temperature_K)
     assert abs(at_crossing.delta_g_fus_kJ_per_mol) < Decimal("1e-20")
+
+
+@pytest.mark.parametrize(
+    "table_id",
+    sorted(
+        {
+            table_id
+            for pair in janaf_reference._FUSION_TABLES.values()
+            for table_id in pair
+        }
+    ),
+)
+def test_fusion_property_reader_preserves_cells_and_missing_enthalpy(
+    table_id: str,
+) -> None:
+    rows, digest = janaf_reference._checked_fusion_table_rows(table_id)
+    for property_name in ("formation_enthalpy", "entropy"):
+        points, actual_digest, missing = janaf_generator._fusion_property_points(
+            table_id, property_name
+        )
+        expected_points = []
+        expected_missing = []
+        for row in rows:
+            temperature = row.get("temperature")
+            cell = row.get(property_name)
+            temperature_value = (
+                temperature.get("value")
+                if isinstance(temperature, dict)
+                else None
+            )
+            value = cell.get("value") if isinstance(cell, dict) else None
+            if temperature_value is None:
+                continue
+            t = Decimal(str(temperature_value))
+            if value is None:
+                expected_missing.append(t)
+            else:
+                expected_points.append((t, Decimal(str(value))))
+        assert points == tuple(sorted(expected_points))
+        assert actual_digest == digest
+        assert missing == tuple(sorted(expected_missing))
+
+    missing_enthalpy = []
+    for row in rows:
+        temperature = row.get("temperature")
+        enthalpy = row.get("formation_enthalpy")
+        if not isinstance(temperature, dict) or not isinstance(enthalpy, dict):
+            continue
+        if (
+            enthalpy.get("value") is None
+            and (enthalpy.get("locator") or {}).get("parse_repair")
+            == "nist_tail_dfh_sign_undetermined"
+        ):
+            missing_enthalpy.append(Decimal(str(temperature["value"])))
+    if missing_enthalpy:
+        enthalpy_points, _digest, missing = (
+            janaf_generator._fusion_property_points(table_id, "formation_enthalpy")
+        )
+        for temperature in missing_enthalpy:
+            assert temperature in missing
+            assert all(t != temperature for t, _value in enthalpy_points)
