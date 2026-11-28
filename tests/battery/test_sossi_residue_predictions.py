@@ -91,6 +91,10 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     source = yaml.safe_load(SOURCE.read_text())
     experiment = source["experiments"][0]
     experiment_id = experiment["experiment_id"]
+    flagged_experiment = deepcopy(experiment)
+    flagged_experiment["thermal_schedule"]["setpoints_and_holds"][0][
+        "temperature_K"
+    ]["state"]["value"]["point"] = "2156.15"
     starting_trace = {
         element: source["species"][element]["observations"][0]["values"][
             "starting_measured_ppm"
@@ -101,7 +105,9 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
         experiment, starting_trace
     )
     temperature_K = residue._hashimoto_point_value(
-        experiment["thermal_schedule"]["setpoints_and_holds"][0]["temperature_K"]
+        flagged_experiment["thermal_schedule"]["setpoints_and_holds"][0][
+            "temperature_K"
+        ]
     )
     expected_mno_activity = melt_oxide_activity(
         "MnO", initial_inventory, temperature_K=temperature_K
@@ -129,7 +135,7 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     monkeypatch.setattr(openimcc, "evaluate_gas", capture_gas_evaluate)
     catalog = yaml.safe_load((ROOT / "data/vapor_pressures.yaml").read_text())
     prediction = residue._predict_sossi_residue_cohort(
-        [experiment],
+        [flagged_experiment],
         catalog,
         starting_trace_ppm_by_experiment={experiment_id: starting_trace},
         buffered_fO2_log_by_experiment={experiment_id: -10.0},
@@ -199,12 +205,8 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     assert paper_window_notices[0].authority is Authority.EXTRAPOLATED
     assert paper_window_notices[0].band == "[2500, 3500] K"
 
-    high_t_experiment = deepcopy(experiment)
-    high_t_experiment["thermal_schedule"]["setpoints_and_holds"][0][
-        "temperature_K"
-    ]["state"]["value"]["point"] = "2156.15"
     internal_prediction = residue._predict_sossi_residue_cohort(
-        [high_t_experiment],
+        [flagged_experiment],
         catalog,
         starting_trace_ppm_by_experiment={experiment_id: starting_trace},
         buffered_fO2_log_by_experiment={experiment_id: -10.0},

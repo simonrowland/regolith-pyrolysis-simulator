@@ -102,6 +102,7 @@ ENGINE_CACHE_NOTICE_CODE_TABLE = (
     ('internal-analytical', 1, 'out_of_certified_band', 'Analytical pressure is outside a certified band.'),
     ('internal-analytical', 2, 'floor_inversion', 'Analytical pressure used a floor inversion.'),
     ('internal-analytical', 3, 'fo2_oxygen_balance_effusion_solved', 'Analytical input used the solved effusion oxygen condition.'),
+    ('internal-analytical', 4, 'openimcc_flag', 'OpenIMCC emitted a melt activity flag through the analytical engine.'),
     ('internal-analytical', 90, 'warning_text', 'Analytical warning used by cell classification.'),
 )
 _ENGINE_NOTICE_BY_CODE = {

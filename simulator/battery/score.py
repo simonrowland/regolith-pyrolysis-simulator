@@ -8199,18 +8199,22 @@ def cell_notices(
         and row.get("kind") == "openimcc_flag"
         and isinstance(row.get("flag"), str)
     )
-    notices.extend(
-        _residue_engine_flag_notices(
-            openimcc_flags,
-            quantity=quantity,
-            origin=f"engine:{engine.value}",
-        )
+    residue_flag_notices = _residue_engine_flag_notices(
+        openimcc_flags,
+        quantity=quantity,
+        origin=f"engine:{engine.value}",
     )
+    notices.extend(residue_flag_notices)
+    scored_flag_reasons = {notice.reason for notice in residue_flag_notices}
     for row in raw_notices:
         if not isinstance(row, Mapping):
             continue
         kind = str(row.get("kind") or "")
-        if kind == "openimcc_flag":
+        if (
+            kind == "openimcc_flag"
+            and isinstance(row.get("flag"), str)
+            and row["flag"] in scored_flag_reasons
+        ):
             continue
         elif _row_out_of_certified_band(kind, row):
             raw_band = row.get("certified_band") or row.get("band")

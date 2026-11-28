@@ -2034,6 +2034,18 @@ def test_engine_notice_codes_round_trip_with_typed_values() -> None:
     assert codes == tuple(sorted(codes))
     assert all(type(code) is int and 0 < code < 256 for code in codes)
     assert decode_engine_notice_codes("openimcc", codes, values) == notices
+    internal_analytical_notice = {
+        "kind": "openimcc_flag",
+        "flag": "paper-demonstrated-window: T=2156.15 K is outside the paper-demonstrated domain for rows: SiO2",
+        "reason": "paper-demonstrated-window: T=2156.15 K is outside the paper-demonstrated domain for rows: SiO2",
+        "authority": "extrapolated",
+    }
+    internal_codes, internal_values = encode_engine_notice_codes(
+        "internal-analytical", [internal_analytical_notice]
+    )
+    assert decode_engine_notice_codes(
+        "internal-analytical", internal_codes, internal_values
+    ) == [internal_analytical_notice]
     commissioning = {
         "kind": "out_of_certified_band",
         "authority": "extrapolated",

@@ -1064,16 +1064,25 @@ def _paper_demonstrated_temperature_domain_K(
     }
     if not flagged_rows:
         return None
-    paper_domains = getattr(
-        _load_pack(DEFAULT_BACKEND_PACK_NAME), "paper_domains", None
-    )
-    if not isinstance(paper_domains, Mapping):
+    pack = _load_pack(DEFAULT_BACKEND_PACK_NAME)
+    paper_domains = getattr(pack, "paper_domains", None)
+    kernel_datapack = getattr(pack, "kernel_datapack", None)
+    association_rows = getattr(kernel_datapack, "reactions", None)
+    if (
+        not isinstance(paper_domains, Sequence)
+        or isinstance(paper_domains, (str, bytes))
+        or not isinstance(association_rows, Sequence)
+        or isinstance(association_rows, (str, bytes))
+        or len(paper_domains) != len(association_rows)
+    ):
         return None
     intervals: list[tuple[float, float]] = []
     for row in flagged_rows:
-        if row not in paper_domains:
+        try:
+            domain_index = association_rows.index(row)
+        except ValueError:
             return None
-        domain = paper_domains[row]
+        domain = paper_domains[domain_index]
         if not isinstance(domain, Sequence) or isinstance(domain, (str, bytes)):
             return None
         if len(domain) != 2:

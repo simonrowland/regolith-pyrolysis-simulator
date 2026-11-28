@@ -2289,7 +2289,8 @@ def test_paper_demonstrated_temperature_domain_uses_loaded_pack_metadata() -> No
     pack = openimcc_bridge_module._load_pack(
         openimcc_bridge_module.DEFAULT_BACKEND_PACK_NAME
     )
-    row, expected_domain = next(iter(pack.paper_domains.items()))
+    row = pack.kernel_datapack.reactions[0]
+    expected_domain = pack.paper_domains[0]
 
     domain = openimcc_bridge_module._paper_demonstrated_temperature_domain_K(
         (f"paper-demonstrated-window: T=2156.15 K; rows: {row}",)
@@ -2301,14 +2302,15 @@ def test_paper_demonstrated_temperature_domain_uses_loaded_pack_metadata() -> No
 def test_paper_demonstrated_temperature_domain_uses_only_flagged_rows(
     monkeypatch,
 ) -> None:
-    paper_domains = {
-        "SiO2": (2500.0, 3500.0),
-        "Al2O3": (2200.0, 3800.0),
-    }
+    association_rows = ("SiO2", "Al2O3")
+    paper_domains = ((2500.0, 3500.0), (2200.0, 3800.0))
     monkeypatch.setattr(
         openimcc_bridge_module,
         "_load_pack",
-        lambda _pack_name: SimpleNamespace(paper_domains=paper_domains),
+        lambda _pack_name: SimpleNamespace(
+            paper_domains=paper_domains,
+            kernel_datapack=SimpleNamespace(reactions=association_rows),
+        ),
     )
 
     domain = openimcc_bridge_module._paper_demonstrated_temperature_domain_K(
@@ -2321,7 +2323,7 @@ def test_paper_demonstrated_temperature_domain_uses_only_flagged_rows(
         )
     )
 
-    assert domain == paper_domains["SiO2"]
+    assert domain == paper_domains[0]
     assert combined_domain == (2200.0, 3800.0)
 
 

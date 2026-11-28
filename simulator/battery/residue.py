@@ -1912,8 +1912,11 @@ def _make_residue_pressure_model(
                 )
             except _InternalAnalyticalInputRefusal as exc:
                 raise ResidueInventoryRefusal(exc.code, str(exc)) from exc
-            vapor_diagnostic = response.diagnostics.get(
-                "vapor_pressure_diagnostic"
+            response_diagnostics = getattr(response, "diagnostics", None)
+            vapor_diagnostic = (
+                response_diagnostics.get("vapor_pressure_diagnostic")
+                if isinstance(response_diagnostics, Mapping)
+                else None
             )
             _, openimcc_flags = (
                 _vapor_diagnostic_high_t_activity_and_openimcc_flags(
@@ -5179,8 +5182,11 @@ def _predict_sossi_residue_cohort(
                     ),
                     include_diagnostic_shadows=False,
                 )
-                vapor_diagnostic = response.diagnostics.get(
-                    "vapor_pressure_diagnostic"
+                response_diagnostics = getattr(response, "diagnostics", None)
+                vapor_diagnostic = (
+                    response_diagnostics.get("vapor_pressure_diagnostic")
+                    if isinstance(response_diagnostics, Mapping)
+                    else None
                 )
                 _, openimcc_flags = (
                     _vapor_diagnostic_high_t_activity_and_openimcc_flags(

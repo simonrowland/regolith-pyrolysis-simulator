@@ -473,12 +473,33 @@ def test_internal_analytical_observation_oxygen_reaches_transport_unchanged(monk
     assert request.control_inputs['vacuum_floor_bar'] == 1e-9
 
 
-def test_internal_analytical_core_out_of_band_flag_reaches_cell_notices() -> None:
+def test_internal_analytical_core_out_of_band_flag_reaches_cell_notices(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from engines.builtin.vapor_pressure import BuiltinVaporPressureProvider
+    from engines.vaporock.provider import VapoRockProvider
+
+    monkeypatch.setattr(VapoRockProvider, "_ensure_backend", lambda self: None)
+    receipts = []
+    dispatch = BuiltinVaporPressureProvider.dispatch
+
+    def capture(provider, request):
+        result = dispatch(provider, request)
+        receipts.append((request, result))
+        return result
+
+    monkeypatch.setattr(BuiltinVaporPressureProvider, "dispatch", capture)
     pot = BinaryPot(
-        pot_id="sio2_na2o_60_40",
+        pot_id="markova_vi",
         kato_1993_table4_system=None,
-        why="core out-of-band notice probe",
-        composition_wt_pct={"SiO2": 60.0, "Na2O": 40.0},
+        why="Markova VI composition above the paper-demonstrated temperature window",
+        composition_wt_pct={
+            "SiO2": 44.02,
+            "Al2O3": 4.56,
+            "FeO": 8.04,
+            "MgO": 36.44,
+            "CaO": 6.95,
+        },
     )
     handle = open_battery_engine("internal-analytical")
     po2 = Po2Request(mode="commanded", po2_bar=1e-10)
@@ -486,11 +507,23 @@ def test_internal_analytical_core_out_of_band_flag_reaches_cell_notices() -> Non
     extrapolated = equilibrate_cell(
         handle,
         pot,
-        temperature_K=4500.0,
+        temperature_K=2156.15,
         po2=po2,
         timeout_s=30.0,
         isolated=False,
     )
+    _request, provider_result = receipts[-1]
+    provider_diagnostic = provider_result.diagnostic
+    provider_high_t = provider_diagnostic["high_t_melt_activity"]
+    assert any(
+        "paper-demonstrated-window" in flag
+        for flag in provider_high_t["openimcc_flags"]
+    ), provider_high_t
+    core_activities = provider_diagnostic["activities"]
+    assert core_activities
+    assert {
+        name: extrapolated.melt_activities[name] for name in core_activities
+    } == core_activities
     assert extrapolated.authority == AUTHORITY_EXTRAPOLATED, (
         extrapolated.status,
         extrapolated.refusal_reason,
