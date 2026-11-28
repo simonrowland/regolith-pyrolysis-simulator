@@ -11,7 +11,11 @@ from collections.abc import Callable, Mapping, Sequence
 from dataclasses import dataclass, field
 from typing import Literal
 
-OxygenBalanceBracketBoundary = Literal["lower", "upper"]
+OxygenBalanceBracketBoundary = Literal[
+    "lower",
+    "upper",
+    "metal_saturation_floor_binding",
+]
 RESIDUE_PRESSURE_LAW_REDOX_ACTIVE = "residue_pressure_law_redox_active"
 RESIDUE_FE_SPECIATION_KRESS91_FALLBACK = "residue_fe_speciation_kress91_fallback"
 RESIDUE_FE_SPECIATION_UNAVAILABLE_STOICHIOMETRIC_FEO = (

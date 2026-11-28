@@ -33,13 +33,17 @@ from simulator.vacuum_oxygen_balance import (
     iron_mean_oxygen_per_atom,
 )
 from simulator.battery.records import nominal_pressure_pa
+from simulator.metal_saturation_floor import (
+    activities_for_metal_saturation_floor,
+    melt_metal_saturation_floor_log10_fO2_bar,
+)
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
     SOSSI_SOURCE_ID as _SOSSI_SOURCE_ID,
 )
 from simulator.chemistry.kernel.capabilities import ChemistryIntent
 from simulator.fe_redox import _engine_fe_speciation
-from simulator.physical_constants import PA_PER_BAR
+from simulator.physical_constants import MELT_DISSOCIATION_PO2_MIN_BAR, PA_PER_BAR
 from simulator.chemistry.kernel.dto import IntentRequest, ProviderAccountView
 
 
@@ -1003,7 +1007,14 @@ def _residue_oxygen_balance(
 ):
     """The shared channel stoichiometry and pressure-root call for both paths."""
     try:
-        root_kwargs = {}
+        bracket, metal_floor = _residue_oxygen_balance_bracket(
+            inventory,
+            temperature,
+        )
+        root_kwargs = {
+            "bracket_log10_pO2_bar": bracket,
+            "metal_saturation_floor_log10_pO2_bar": metal_floor,
+        }
         if background_pressure_Pa:
             root_kwargs["background_pressure_Pa"] = background_pressure_Pa
         if on_accepted_evaluation is not None:
@@ -1018,6 +1029,31 @@ def _residue_oxygen_balance(
         raise
     except PressureLawExponentMismatch as exc:
         raise _residue_oxygen_balance_failure(exc) from exc
+
+
+def _residue_oxygen_balance_bracket(
+    inventory: Mapping[str, float],
+    temperature_K: float,
+) -> tuple[tuple[float, float], float | None]:
+    """Use the metal-floor owner as the oxygen-root lower endpoint.
+
+    If no condensed couple in the melt defines a floor, the float-range
+    endpoint remains a coordinate guard only; it cannot bind a metal floor.
+    """
+
+    activities = activities_for_metal_saturation_floor(inventory, temperature_K)
+    floor_log10_pO2_bar, _binding_metal = (
+        melt_metal_saturation_floor_log10_fO2_bar(temperature_K, activities)
+    )
+    lower = (
+        float(floor_log10_pO2_bar)
+        if floor_log10_pO2_bar is not None
+        else math.log10(MELT_DISSOCIATION_PO2_MIN_BAR)
+    )
+    metal_floor = (
+        None if floor_log10_pO2_bar is None else float(floor_log10_pO2_bar)
+    )
+    return (lower, 0.0), metal_floor
 
 
 def integrate_residue_inventory(
@@ -1146,7 +1182,11 @@ def integrate_residue_inventory(
             except ValueError as exc:
                 # No positive parent pressure is the zero-flux limit, not a
                 # fabricated zero oxygen root. Other missing roots remain typed.
-                low_pressure = pressure_at(-15.0)
+                bracket, _metal_floor = _residue_oxygen_balance_bracket(
+                    inventory,
+                    temperature,
+                )
+                low_pressure = pressure_at(max(bracket[0], -15.0))
                 if not any(
                     float(low_pressure.get(term.source.species, 0.0) or 0.0) > 0.0
                     for term in active_parent_terms
@@ -1273,7 +1313,7 @@ def integrate_residue_inventory(
     floor_step_indices = [
         index
         for index, boundary in enumerate(bracket_boundary_steps, start=1)
-        if boundary == "lower"
+        if boundary in {"lower", "metal_saturation_floor_binding"}
     ]
     floor_steps = len(floor_step_indices)
     floor_time_s = duration * floor_steps / len(areas)
@@ -2357,21 +2397,33 @@ def _mass_loss_corner_bounds(
             ) if channel.species in variable_species else channel
             for channel in oxygen_channels
         )
+        bracket, metal_floor = _residue_oxygen_balance_bracket(
+            inventory,
+            temperature_K,
+        )
+        root_kwargs = {
+            "bracket_log10_pO2_bar": bracket,
+            "metal_saturation_floor_log10_pO2_bar": metal_floor,
+        }
         sign_probe = _solve_vacuum_oxygen_balance(
-            pressure_at, all_on, temperature_K=temperature_K,
+            pressure_at, all_on, temperature_K=temperature_K, **root_kwargs,
         )
     except ValueError as exc:
         raise _residue_oxygen_balance_failure(exc) from exc
     pressure_roots.append(sign_probe.pO2_bar)
 
-    low_pressures = pressure_at(-30.0)
-    high_pressures = pressure_at(0.0)
+    low_pressures = pressure_at(bracket[0])
+    high_pressures = pressure_at(bracket[1])
     chromium_in_inventory = any(
         float(amount) > 0.0 and "Cr" in _formula_terms(oxide)[0]
         for oxide, amount in inventory.items()
     )
     root_pressures = (
-        pressure_at(math.log10(sign_probe.pO2_bar) if sign_probe.pO2_bar > 0.0 else -30.0)
+        pressure_at(
+            math.log10(sign_probe.pO2_bar)
+            if sign_probe.pO2_bar > 0.0
+            else bracket[0]
+        )
         if chromium_in_inventory
         and any(channel.species == "CrO2" for channel in variable_alpha_channels)
         else {}
@@ -2477,14 +2529,14 @@ def _mass_loss_corner_bounds(
         )
         try:
             balance = _solve_vacuum_oxygen_balance(
-                pressure_at, selected, temperature_K=temperature_K,
+                pressure_at, selected, temperature_K=temperature_K, **root_kwargs,
             )
         except ValueError as exc:
             raise _residue_oxygen_balance_failure(exc) from exc
         root = balance.pO2_bar
         corner_count += 1
         pressure_roots.append(root)
-        root_logp = math.log10(root) if root > 0.0 else -30.0
+        root_logp = math.log10(root) if root > 0.0 else bracket[0]
         corner_pressures = dict(pressure_at(root_logp if root > 0.0 else 0.0))
         if root == 0.0:
             for channel in selected:

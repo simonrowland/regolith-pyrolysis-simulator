@@ -157,7 +157,8 @@ def _solve_vacuum_oxygen_balance(
     *,
     temperature_K: float,
     background_pressure_Pa: float = 0.0,
-    bracket_log10_pO2_bar: tuple[float, float] = (-30.0, 0.0),
+    bracket_log10_pO2_bar: tuple[float, float],
+    metal_saturation_floor_log10_pO2_bar: float | None,
     on_accepted_evaluation: Callable[[float], None] | None = None,
 ) -> _VacuumOxygenBalance:
     """Solve an alpha-weighted, engine-supplied vacuum pressure model.
@@ -191,6 +192,12 @@ def _solve_vacuum_oxygen_balance(
     low, high = bracket_log10_pO2_bar
     if not (math.isfinite(low) and math.isfinite(high) and low < high <= 0.0):
         raise ValueError("pO2 bracket must be finite, increasing, and at most 1 bar")
+    if metal_saturation_floor_log10_pO2_bar is not None:
+        metal_floor = float(metal_saturation_floor_log10_pO2_bar)
+        if not math.isfinite(metal_floor) or low != metal_floor:
+            raise ValueError(
+                "pO2 bracket lower endpoint must equal the declared metal-saturation floor"
+            )
 
     active_channels: list[_VacuumOxygenChannel] = []
     seen: set[str] = set()
@@ -309,17 +316,22 @@ def _solve_vacuum_oxygen_balance(
     low_demands = low_evaluation[5]
     bracket_boundary: OxygenBalanceBracketBoundary | None = None
     parent_channels = [channel for channel in active_channels if channel.parent_oxygen_demand > 0.0]
-    zero_oxygen_boundary = background_pressure_Pa == 0.0 and all(
-        channel.oxygen_atoms >= low_demands[channel.species]
-        and channel.pO2_exponent >= 0.0
-        and (
-            channel.oxygen_atoms == low_demands[channel.species]
-            or channel.pO2_exponent > 0.0
+    zero_oxygen_boundary = (
+        metal_saturation_floor_log10_pO2_bar is None
+        and background_pressure_Pa == 0.0
+        and all(
+            channel.oxygen_atoms >= low_demands[channel.species]
+            and channel.pO2_exponent >= 0.0
+            and (
+                channel.oxygen_atoms == low_demands[channel.species]
+                or channel.pO2_exponent > 0.0
+            )
+            for channel in parent_channels
         )
-        for channel in parent_channels
-    ) and all(
-        channel.pO2_exponent > 0.0
-        for channel in active_channels if channel.parent_oxygen_demand == 0.0
+        and all(
+            channel.pO2_exponent > 0.0
+            for channel in active_channels if channel.parent_oxygen_demand == 0.0
+        )
     )
     if zero_oxygen_boundary:
         # Without an oxygen supplier the root is pO2=0. Neutral oxide gases
@@ -333,12 +345,22 @@ def _solve_vacuum_oxygen_balance(
         root = high
         bracket_boundary = "upper"
     elif f_low > 0.0 and f_high > 0.0:
-        # The residual is oxygen flux minus parent-oxygen demand and increases
-        # with pO2. Positive values at both endpoints put the root below the
-        # bracket (for example, a root at -40 gives positive residuals at -30
-        # and 0), so only this same-sign case holds the lower floor.
+        # Premise: the saturation-floor owner returns log10(fO2/bar) for this
+        # melt and temperature. In this ideal-gas pressure law, that is the
+        # same log10(bar) coordinate used for pO2. Below the floor, a condensed
+        # metal would be supersaturated and require activity above one, so the
+        # root search starts there. If the monotone oxygen-flux residual stays
+        # positive through 1 bar, its unconstrained root is below the floor:
+        # the floor binds and is reported as a typed result boundary. The input
+        # endpoints are log10(bar); the returned pO2 is in bar. Sanity: the
+        # floor owner gives log10(fO2/bar) = -17.105144 for pure SiO2 at
+        # 1800 K, far above the former float-range endpoint.
         root = low
-        bracket_boundary = "lower"
+        bracket_boundary = (
+            "metal_saturation_floor_binding"
+            if metal_saturation_floor_log10_pO2_bar is not None
+            else "lower"
+        )
     elif f_low < 0.0 and f_high < 0.0:
         raise ValueError("vacuum oxygen balance has no root in the declared pO2 bracket")
     else:
@@ -363,7 +385,7 @@ def _solve_vacuum_oxygen_balance(
     pressure_law_diagnostics: list[PressureLawChannelDiagnostic] = []
     fixed_activities = bool(getattr(pressure_model, "declares_fixed_activities", False))
     redox_active = bool(getattr(pressure_model, "declares_redox_active", False))
-    if bracket_boundary != "lower":
+    if bracket_boundary not in {"lower", "metal_saturation_floor_binding"}:
         probe_low = max(low, root - 0.1)
         probe_high = root + 0.1
         lower_model_pressures = pressure_model(probe_low)

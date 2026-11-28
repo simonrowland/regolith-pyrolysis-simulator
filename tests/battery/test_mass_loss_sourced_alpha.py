@@ -126,6 +126,8 @@ def test_vacuum_oxygen_root_pin_before_flux_refactor():
     result = _solve_vacuum_oxygen_balance(
         lambda logp: {"Mg": 0.001 / (10.0**logp)**0.5, "O2": 100000.0 * 10.0**logp},
         channels, temperature_K=2073.15,
+        bracket_log10_pO2_bar=(-30.0, 0.0),
+        metal_saturation_floor_log10_pO2_bar=None,
     )
     # Analytic oxygen stoichiometry: 2*J_O2=J_Mg. Independent 50-digit
     # evaluation gives this pO2 for the declared power-law pressures/masses.
@@ -376,8 +378,10 @@ def test_single_channel_corner_recovers_congruent_oxygen_root(
     production_solver = residue._solve_vacuum_oxygen_balance
     roots_by_corner = {}
 
-    def capture_root(model, selected, *, temperature_K):
-        result = production_solver(model, selected, temperature_K=temperature_K)
+    def capture_root(model, selected, *, temperature_K, **solver_kwargs):
+        result = production_solver(
+            model, selected, temperature_K=temperature_K, **solver_kwargs
+        )
         if all(
             channel.alpha_source == "alpha<=1 oxygen-corner bound"
             for channel in selected if channel.species == "Mg"
@@ -419,7 +423,11 @@ def test_single_channel_corner_recovers_congruent_oxygen_root(
 
     quarter_pressure.declares_fixed_activities = True
     quarter_root = _solve_vacuum_oxygen_balance(
-        quarter_pressure, quarter_alpha_channels, temperature_K=1800.0,
+        quarter_pressure,
+        quarter_alpha_channels,
+        temperature_K=1800.0,
+        bracket_log10_pO2_bar=(-30.0, 0.0),
+        metal_saturation_floor_log10_pO2_bar=None,
     ).pO2_bar
     assert quarter_root == pytest.approx(
         congruent_root * 0.25 ** (2.0 / 3.0), rel=1e-10,
@@ -453,7 +461,7 @@ def test_multi_releaser_per_step_caps_use_max_corner_without_path_neighbours(
     production_solver = residue._solve_vacuum_oxygen_balance
     primary_vectors = []
 
-    def capture_root(model, selected, *, temperature_K):
+    def capture_root(model, selected, *, temperature_K, **solver_kwargs):
         if all(
             channel.alpha_source == "alpha<=1 oxygen-corner bound"
             for channel in selected if channel.species in {"Ca", "Mg", "AlO2"}
@@ -462,7 +470,9 @@ def test_multi_releaser_per_step_caps_use_max_corner_without_path_neighbours(
                 channel.species: channel.alpha
                 for channel in selected if channel.species in {"Ca", "Mg", "AlO2"}
             })
-        return production_solver(model, selected, temperature_K=temperature_K)
+        return production_solver(
+            model, selected, temperature_K=temperature_K, **solver_kwargs
+        )
 
     monkeypatch.setattr(residue, "_solve_vacuum_oxygen_balance", capture_root)
     bounds, corners = _mass_loss_corner_bounds(
@@ -516,8 +526,10 @@ def test_reported_cr6_valence_is_shared_by_corner_sign_and_residual(
     primary_vectors = []
     sign_probe_demands = []
 
-    def capture_root(model, selected, *, temperature_K):
-        result = production_solver(model, selected, temperature_K=temperature_K)
+    def capture_root(model, selected, *, temperature_K, **solver_kwargs):
+        result = production_solver(
+            model, selected, temperature_K=temperature_K, **solver_kwargs
+        )
         if any(channel.alpha_source == "alpha<=1 oxygen-corner sign probe" for channel in selected):
             sign_probe_demands.append(result.parent_oxygen_demand_at_root["CrO2"])
         if all(
@@ -560,7 +572,7 @@ def test_unreported_cr_valence_flags_both_alpha_corners_and_unions_bounds(
     bound_alpha_vectors = []
     bound_roots = {}
 
-    def capture_solve(model, selected, *, temperature_K):
+    def capture_solve(model, selected, *, temperature_K, **solver_kwargs):
         if all(
             channel.alpha_source == "alpha<=1 oxygen-corner bound"
             for channel in selected if channel.species in {"CrO2", "AlO2", "Mg"}
@@ -570,10 +582,14 @@ def test_unreported_cr_valence_flags_both_alpha_corners_and_unions_bounds(
                 for channel in selected if channel.species in {"CrO2", "AlO2", "Mg"}
             )
             bound_alpha_vectors.append(vector)
-            result = production_solver(model, selected, temperature_K=temperature_K)
+            result = production_solver(
+                model, selected, temperature_K=temperature_K, **solver_kwargs
+            )
             bound_roots[vector] = result.pO2_bar
             return result
-        return production_solver(model, selected, temperature_K=temperature_K)
+        return production_solver(
+            model, selected, temperature_K=temperature_K, **solver_kwargs
+        )
 
     monkeypatch.setattr(residue, "_solve_vacuum_oxygen_balance", capture_solve)
     bound_rates = []
@@ -764,13 +780,15 @@ def test_ferric_feo_mass_loss_envelope_includes_mixed_iron_alpha_arm(
     current_corner = [None]
     production_solver = residue._solve_vacuum_oxygen_balance
 
-    def capture_root(model, selected, *, temperature_K):
+    def capture_root(model, selected, *, temperature_K, **solver_kwargs):
         corner = tuple(
             (channel.species, channel.alpha)
             for channel in selected if channel.species in {"Fe", "FeO"}
         )
         current_corner[0] = corner
-        result = production_solver(model, selected, temperature_K=temperature_K)
+        result = production_solver(
+            model, selected, temperature_K=temperature_K, **solver_kwargs
+        )
         roots_by_corner[corner] = result.pO2_bar
         return result
 
@@ -860,12 +878,14 @@ def test_sourced_fe_mixed_alpha_corner_is_in_mass_loss_envelope(
     roots = {}
     production_solver = residue._solve_vacuum_oxygen_balance
 
-    def capture_root(model, selected, *, temperature_K):
+    def capture_root(model, selected, *, temperature_K, **solver_kwargs):
         key = tuple(
             (channel.species, channel.alpha)
             for channel in selected if channel.species in {"FeO", "Mg"}
         )
-        result = production_solver(model, selected, temperature_K=temperature_K)
+        result = production_solver(
+            model, selected, temperature_K=temperature_K, **solver_kwargs
+        )
         roots[key] = result.pO2_bar
         return result
 
@@ -1309,6 +1329,8 @@ def test_pressure_ceiling_uses_net_flux_and_preserves_equilibrium_guard(fig3_sou
     result = _solve_vacuum_oxygen_balance(
         lambda logp: {"Mg": 0.001 / (10.0**logp)**0.5, "O2": 100000.0 * 10.0**logp},
         channels, temperature_K=2073.15, background_pressure_Pa=0.00013332236842105263,
+        bracket_log10_pO2_bar=(-30.0, 0.0),
+        metal_saturation_floor_log10_pO2_bar=None,
     )
     # Independent cubic obtained from 2*J_O2=J_Mg with the same finite
     # bulk-pressure ceiling on each channel; equilibrium Peq stays unmodified.
@@ -1321,6 +1343,8 @@ def test_pressure_ceiling_uses_net_flux_and_preserves_equilibrium_guard(fig3_sou
             lambda logp: {"Mg": 0.001 / (10.0**logp)**0.4, "O2": 100000.0 * 10.0**logp},
             channels, temperature_K=2073.15,
             background_pressure_Pa=0.00013332236842105263,
+            bracket_log10_pO2_bar=(-30.0, 0.0),
+            metal_saturation_floor_log10_pO2_bar=None,
         )
 
 

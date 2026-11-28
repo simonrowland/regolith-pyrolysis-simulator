@@ -351,12 +351,83 @@ def _boundary_test_pressure_model(root_logp: float):
     return pressure_model
 
 
+def test_metal_floor_bracket_preserves_an_above_floor_result_bit_for_bit() -> None:
+    from simulator.metal_saturation_floor import (
+        activities_for_metal_saturation_floor,
+        melt_metal_saturation_floor_log10_fO2_bar,
+    )
+
+    temperature_K = 1800.0
+    activities = activities_for_metal_saturation_floor(
+        {"SiO2": 1.0}, temperature_K
+    )
+    floor_logp, _metal = melt_metal_saturation_floor_log10_fO2_bar(
+        temperature_K, activities
+    )
+    assert floor_logp is not None and floor_logp < 0.0
+
+    pressure_model = _boundary_test_pressure_model(0.0)
+    old_bracket = _solve_vacuum_oxygen_balance(
+        pressure_model,
+        _boundary_test_channels(),
+        temperature_K=temperature_K,
+        bracket_log10_pO2_bar=(-30.0, 0.0),
+        metal_saturation_floor_log10_pO2_bar=None,
+    )
+    metal_floor_bracket = _solve_vacuum_oxygen_balance(
+        pressure_model,
+        _boundary_test_channels(),
+        temperature_K=temperature_K,
+        bracket_log10_pO2_bar=(floor_logp, 0.0),
+        metal_saturation_floor_log10_pO2_bar=floor_logp,
+    )
+
+    assert metal_floor_bracket == old_bracket
+
+
+def test_metal_floor_binding_returns_floor_and_never_evaluates_below_it() -> None:
+    from simulator.metal_saturation_floor import (
+        activities_for_metal_saturation_floor,
+        melt_metal_saturation_floor_log10_fO2_bar,
+    )
+
+    temperature_K = 1800.0
+    activities = activities_for_metal_saturation_floor(
+        {"SiO2": 1.0}, temperature_K
+    )
+    floor_logp, _metal = melt_metal_saturation_floor_log10_fO2_bar(
+        temperature_K, activities
+    )
+    assert floor_logp is not None
+
+    requested_logp: list[float] = []
+    unbracketed = _boundary_test_pressure_model(floor_logp - 10.0)
+
+    def pressure_model(logp: float) -> dict[str, float]:
+        requested_logp.append(logp)
+        return unbracketed(logp)
+
+    result = _solve_vacuum_oxygen_balance(
+        pressure_model,
+        _boundary_test_channels(),
+        temperature_K=temperature_K,
+        bracket_log10_pO2_bar=(floor_logp, 0.0),
+        metal_saturation_floor_log10_pO2_bar=floor_logp,
+    )
+
+    assert result.pO2_bar == 10.0**floor_logp
+    assert result.bracket_boundary == "metal_saturation_floor_binding"
+    assert requested_logp
+    assert min(requested_logp) >= floor_logp
+
+
 def test_vacuum_oxygen_balance_marks_a_root_on_the_lower_bracket() -> None:
     result = _solve_vacuum_oxygen_balance(
         _boundary_test_pressure_model(-20.0),
         _boundary_test_channels(),
         temperature_K=1500.0,
         bracket_log10_pO2_bar=(-20.0, -5.0),
+        metal_saturation_floor_log10_pO2_bar=None,
     )
 
     assert result.bracket_boundary == "lower"
@@ -368,6 +439,7 @@ def test_vacuum_oxygen_balance_holds_lower_bracket_when_root_is_below_it() -> No
         _boundary_test_channels(),
         temperature_K=1500.0,
         bracket_log10_pO2_bar=(-30.0, 0.0),
+        metal_saturation_floor_log10_pO2_bar=None,
     )
 
     assert result.bracket_boundary == "lower"
@@ -381,6 +453,7 @@ def test_vacuum_oxygen_balance_refuses_root_above_bracket() -> None:
             _boundary_test_channels(),
             temperature_K=1500.0,
             bracket_log10_pO2_bar=(-30.0, 0.0),
+            metal_saturation_floor_log10_pO2_bar=None,
         )
 
 
@@ -395,6 +468,7 @@ def test_vacuum_oxygen_balance_accepts_clamped_lower_pressure_model() -> None:
         _boundary_test_channels(),
         temperature_K=1500.0,
         bracket_log10_pO2_bar=(-30.0, 0.0),
+        metal_saturation_floor_log10_pO2_bar=None,
     )
 
     assert result.bracket_boundary == "lower"
@@ -412,6 +486,7 @@ def test_vacuum_oxygen_balance_accepts_clamped_root_near_lower_bracket() -> None
         _boundary_test_channels(),
         temperature_K=1500.0,
         bracket_log10_pO2_bar=(-30.0, 0.0),
+        metal_saturation_floor_log10_pO2_bar=None,
     )
 
     assert result.bracket_boundary is None
@@ -424,6 +499,7 @@ def test_vacuum_oxygen_balance_leaves_an_interior_root_unmarked() -> None:
         _boundary_test_channels(),
         temperature_K=1500.0,
         bracket_log10_pO2_bar=(-20.0, -5.0),
+        metal_saturation_floor_log10_pO2_bar=None,
     )
 
     assert result.bracket_boundary is None
@@ -442,6 +518,8 @@ def test_hashimoto_vacuum_oxygen_balance_is_engine_specific_and_alpha_weighted()
                 pressure_model,
                 channels,
                 temperature_K=temperature_K,
+                bracket_log10_pO2_bar=(-30.0, 0.0),
+                metal_saturation_floor_log10_pO2_bar=None,
             )
             assert result.relative_residual < 1.0e-9
             assert set(result.alpha_sources) == {
@@ -479,6 +557,8 @@ def test_hashimoto_vacuum_oxygen_balance_is_engine_specific_and_alpha_weighted()
             pressure_model,
             uniformly_halved,
             temperature_K=temperature_K,
+            bracket_log10_pO2_bar=(-30.0, 0.0),
+            metal_saturation_floor_log10_pO2_bar=None,
         )
         assert common_factor_result.pO2_bar == pytest.approx(
             unity.pO2_bar, rel=1.0e-9
