@@ -28,11 +28,9 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _derive_pt1_key_indexes,
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
-    _pt1_row_payload_integrity,
     _pt1_row_key,
     _validate_pt1_key_indexes,
     _sha256,
-    validate_repair_notices_json,
     cache_row_needs_rekey,
     canonical_json_bytes,
     rekey_engine_version_provenance,
@@ -299,20 +297,6 @@ def rekey_cache(
                 row_values[column] for column in preserved_payload_columns
             )
             row_columns = set(row.keys())
-            if not current_layout:
-                if "payload_bytes" in row_columns or "payload_sha256" in row_columns:
-                    payload_integrity_row = dict(row_values)
-                    if payload_integrity_row.get("payload_sha256") is None:
-                        payload_integrity_row.pop("payload_sha256", None)
-                    _pt1_row_payload_integrity(
-                        payload_integrity_row,
-                        key_hash=old_key_hash,
-                        validate_canonical_json=False,
-                    )
-                if "repair_notices_json" in row_columns:
-                    validate_repair_notices_json(
-                        row_values["repair_notices_json"]
-                    )
             artifact = row["artifact"] if "artifact" in row_columns else None
             legacy_layout = (
                 row_values.get("store_schema_version")

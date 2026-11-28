@@ -2276,9 +2276,9 @@ def test_rekey_legacy_bucket_columns_keeps_layout_without_ladder_columns(
         )
     assert result.rows_updated == 1
     assert not any(
-        rekey._physics_ladder_hash_column(rung_tag) in columns
-        or rekey._physics_ladder_distance_column(rung_tag) in columns
-        for rung_tag, _sig_figs in rekey.PHYSICS_BUCKET_ALL_LADDER_RUNGS
+        rrd._physics_ladder_hash_column(rung_tag) in columns
+        or rrd._physics_ladder_distance_column(rung_tag) in columns
+        for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS
     )
     assert json.loads(stored_key_bytes)["corpus_version"] == current_corpus_version()
     assert bucket_schema == rrd.PHYSICS_BUCKET_SCHEMA_VERSION

@@ -382,6 +382,68 @@ def test_bucket_lookup_rejects_unindexable_bucket_key_before_connect(
     ) is None
 
 
+def test_bucket_lookup_hits_with_projected_optional_none_controls(
+    tmp_path: Path,
+) -> None:
+    key = _interpolation_key(
+        "projected-optional-controls",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["controls"].pop("pressure_bar")
+    key["controls"].pop("log_fO2", None)
+    db_path = tmp_path / "projected-optional-controls.sqlite"
+    _put_interpolation_row(
+        db_path,
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_controls = bucket_key["physics_bucket"]["controls"]
+    assert bucket_controls["pressure_bar"] is None
+    assert bucket_controls["log_fO2"] is None
+    bucket_bytes = canonical_json_bytes(bucket_key)
+
+    assert PT1PersistentEquilibriumStore(db_path).get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=bucket_key,
+        physics_bucket_bytes=bucket_bytes,
+        physics_bucket_hash=hashlib.sha256(bucket_bytes).hexdigest(),
+        query_key=key,
+    ) is not None
+
+
+def test_ladder_lookup_rejects_unindexable_rung_before_connect(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key = _interpolation_key(
+        "unindexable-ladder-rung",
+        feo_fraction=0.20,
+        temperature_K=5e-324,
+    )
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_bytes = canonical_json_bytes(rung_key)
+    store = PT1PersistentEquilibriumStore(tmp_path / "no-ladder-read.sqlite")
+
+    def unexpected_connect():
+        pytest.fail("unindexable ladder rung must miss before SQLite")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    assert store.get_by_physics_ladder_bucket(
+        artifact="equilibrium_post_record",
+        rung_tag=rung_tag,
+        rung_key=rung_key,
+        rung_hash=hashlib.sha256(rung_bytes).hexdigest(),
+    ) is None
+
+
 def test_partial_pt1_layout_validates_only_the_indexes_each_reader_uses(
     tmp_path: Path,
 ) -> None:

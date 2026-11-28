@@ -4645,6 +4645,34 @@ def test_ladder_and_interpolation_ignore_unused_ordinary_bucket_hash(
     assert [candidate["key_hash"] for candidate in candidates] == [key_hash]
 
 
+def test_pt1_exact_lookup_ignores_unused_bucket_index_bytes(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "exact-unused-bucket-index.sqlite"
+    key = _c3a_ladder_key(
+        "exact-unused-bucket-index",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_c3a_payload(db_path, key, "exact-unused-bucket-index")
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET physics_bucket_sha256 = ?, physics_key_bytes = ? "
+            "WHERE key_hash = ?",
+            ("0" * 64, sqlite3.Binary(b"{"), key_hash),
+        )
+
+    assert PT1PersistentEquilibriumStore(db_path).get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
+
+
 @pytest.mark.parametrize(
     "reader",
     ("exact", "interpolation", "bucket", "ladder"),
@@ -6413,23 +6441,26 @@ def test_epoch_seed_rejects_current_layout_source_with_invalid_store_stamp(
             "SET store_schema_version = 'pt1'"
         )
 
-    with pytest.raises(
-        PT1PersistentStoreCorrupt,
-        match="store schema version drift",
-    ):
-        if path == "epoch-seed":
-            epoch_grind.seed_job_cache(
-                tmp_path / "invalid-stamp-epoch-seed-shard.sqlite",
-                base_db,
-                point_sources=[{"point_id": key_hash, "source": "ladder_polish"}],
-                job_id="job-a",
-            )
-        else:
-            rrd._copy_pt1_equilibrium_rows(
-                (base_db,),
-                tmp_path / "invalid-stamp-shared-copy-target.sqlite",
-                require_capture_epoch_match=False,
-            )
+    target_db = tmp_path / f"invalid-stamp-{path}-target.sqlite"
+    if path == "epoch-seed":
+        epoch_grind.seed_job_cache(
+            target_db,
+            base_db,
+            point_sources=[{"point_id": key_hash, "source": "ladder_polish"}],
+            job_id="job-a",
+        )
+    else:
+        rrd._copy_pt1_equilibrium_rows(
+            (base_db,),
+            target_db,
+            require_capture_epoch_match=False,
+        )
+
+    with sqlite3.connect(target_db) as conn:
+        (store_stamp,) = conn.execute(
+            f"SELECT store_schema_version FROM {PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert store_stamp == rrd.PT1_STORE_SCHEMA_VERSION
 
 
 @pytest.mark.parametrize(

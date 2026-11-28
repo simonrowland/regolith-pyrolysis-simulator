@@ -92,15 +92,6 @@ _PT1_SOURCE_REQUIRED_TEXT_FIELDS = (
     "data_digests_json",
     "created_at",
 )
-_PT1_CURRENT_LAYOUT_REQUIRED_COLUMNS = frozenset(
-    (*_PT1_SOURCE_REQUIRED_TEXT_FIELDS, "key_bytes", "payload_bytes", "git_dirty")
-)
-
-
-def _pt1_has_current_layout(columns: Iterable[str]) -> bool:
-    return _PT1_CURRENT_LAYOUT_REQUIRED_COLUMNS <= set(columns)
-
-
 REPAIR_NOTICE_COLLECTOR_ATTRIBUTE = "_reduced_real_repair_notices"
 REPAIR_NOTICES_UNAVAILABLE_NOTICE = {
     "kind": "repair_notices_unavailable_for_legacy_row"
@@ -117,6 +108,7 @@ PHYSICS_BUCKET_CONTROL_LADDER_RUNGS = (
 PHYSICS_BUCKET_ALL_LADDER_RUNGS = (
     PHYSICS_BUCKET_LADDER_RUNGS + PHYSICS_BUCKET_CONTROL_LADDER_RUNGS
 )
+_PROJECTED_OPTIONAL_BUCKET_CONTROLS = frozenset({"pressure_bar", "log_fO2"})
 CONTROL_RUNG_SIO_ERROR_BUDGET_TERM = (
     "po2_control_coarsening_sio_vapor_relative_error"
 )
@@ -842,7 +834,7 @@ def _admission_rejection(
     return "payload.artifact"
 
 
-def _decode_payload_for_admission(
+def _decode_payload_for_admission_with_reader_context(
     artifact: str,
     payload: Any,
     *,
@@ -868,6 +860,24 @@ def _decode_payload_for_admission(
     if artifact == "equilibrium_post_record":
         return _decode_equilibrium_replay_payload(payload)
     return None
+
+
+def _decode_payload_for_admission(
+    artifact: str,
+    payload: Any,
+    *,
+    payload_codec_version: int | None = None,
+    keys: Sequence[Mapping[str, Any]] = (),
+    interpolation_synthesized: bool = False,
+) -> Any | None:
+    return _decode_payload_for_admission_with_reader_context(
+        artifact,
+        payload,
+        payload_codec_version=payload_codec_version,
+        keys=keys,
+        interpolation_synthesized=interpolation_synthesized,
+        reader_context_policy=True,
+    )
 
 
 _ALPHAMELTS_AUTHORIZED_NAME = "alphamelts"
@@ -3202,7 +3212,7 @@ def _admit_stored_row(
                 return _AdmittedStoredRow(
                     dict(raw_row), None, stale_payload_codec=True
                 )
-            decoded = _decode_payload_for_admission(
+            decoded = _decode_payload_for_admission_with_reader_context(
                 str(stored_artifact),
                 payload,
                 payload_codec_version=raw_row.get("payload_codec_version"),
@@ -3500,7 +3510,7 @@ def _admit_stored_row(
             normalized_key = _json_ready(admission_key)
             if normalized_key not in decode_keys:
                 decode_keys.append(normalized_key)
-        decoded = _decode_payload_for_admission(
+        decoded = _decode_payload_for_admission_with_reader_context(
             row_artifact,
             row_payload,
             payload_codec_version=payload_codec_version,
@@ -4141,7 +4151,8 @@ class PT1PersistentEquilibriumStore:
             return None
         bucket_fields = physics_bucket_key.get("physics_bucket")
         if not isinstance(bucket_fields, Mapping) or _ladder_indexability(
-            bucket_fields
+            bucket_fields,
+            absent_none_controls=_PROJECTED_OPTIONAL_BUCKET_CONTROLS,
         ) is not None:
             return None
         query = f"""
@@ -4297,6 +4308,13 @@ class PT1PersistentEquilibriumStore:
         return_decoded: bool = False,
     ) -> Any | None:
         if query_key is not None and _ladder_indexability(query_key) is not None:
+            return None
+        rung_fields = rung_key.get("physics_bucket")
+        if not isinstance(rung_fields, Mapping) or _ladder_indexability(
+            rung_fields,
+            rung_tag=rung_tag,
+            absent_none_controls=_PROJECTED_OPTIONAL_BUCKET_CONTROLS,
+        ) is not None:
             return None
         hash_column = _physics_ladder_hash_column(rung_tag)
         distance_column = _physics_ladder_distance_column(rung_tag)
@@ -4747,6 +4765,7 @@ class PT1PersistentEquilibriumStore:
             expected_replay_scope_sha256=expected_replay_scope_sha256,
             validate_store_schema_version=True,
             validate_interpolation_domain=True,
+            validate_physics_bucket_index=False,
             validate_unselected_ladder_indexes=False,
             strict_vapor_gate=strict_vapor_gate,
         )
@@ -4864,12 +4883,17 @@ def _copy_pt1_equilibrium_rows(
         for row in target_conn.execute(
             f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
         ):
-            admitted = _admit_stored_row(
-                row,
-                store_kind="pt1",
-                validate_interpolation_domain=True,
+            admitted = _pt1_row_admission(
+                _PT1RowAdmissionRequest(
+                    row,
+                    admission_options={"validate_interpolation_domain": True},
+                    return_admission=True,
+                )
             )
-            assert admitted is not None and admitted.stored_columns is not None
+            assert (
+                isinstance(admitted, _AdmittedStoredRow)
+                and admitted.stored_columns is not None
+            )
             key_hash = str(admitted.entry["key_hash"])
             original_target_rows[key_hash] = admitted.stored_columns
             original_target_admission[key_hash] = admitted
@@ -4911,15 +4935,23 @@ def _copy_pt1_equilibrium_rows(
             inserted = 0
             replaced = 0
             for source_row in source_rows:
+                source_row_for_copy = dict(source_row)
+                source_store_stamp = source_row_for_copy.get(
+                    "store_schema_version"
+                )
+                if source_store_stamp == "pt1":
+                    source_row_for_copy["store_schema_version"] = (
+                        PT1_STORE_SCHEMA_VERSION
+                    )
                 incoming_admission = _pt1_row_admission(
                     _PT1RowAdmissionRequest(
-                        source_row,
+                        source_row_for_copy,
                         admission_options={
                             "output_columns": target_columns,
                             "strict_source_validation": strict_source_validation,
                             "validate_interpolation_domain": True,
-                            "validate_store_schema_version": _pt1_has_current_layout(
-                                source_row.keys()
+                            "validate_store_schema_version": (
+                                source_store_stamp is not None
                             ),
                         },
                         return_admission=True,
@@ -6886,21 +6918,23 @@ def decode_repair_notices_json(raw: str | None) -> list[dict[str, Any]] | None:
         )
     try:
         notices = json.loads(raw)
-    except ValueError as exc:
+        if not isinstance(notices, list) or not all(
+            isinstance(notice, Mapping) for notice in notices
+        ):
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 repair_notices_json must contain a list of typed mappings"
+            )
+        if encode_repair_notices_json(notices) != raw:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 repair_notices_json is not canonical"
+            )
+        return [copy.deepcopy(dict(notice)) for notice in notices]
+    except PT1PersistentStoreCorrupt:
+        raise
+    except (ValueError, RecursionError) as exc:
         raise PT1PersistentStoreCorrupt(
             "PT-1 repair_notices_json is invalid JSON"
         ) from exc
-    if not isinstance(notices, list) or not all(
-        isinstance(notice, Mapping) for notice in notices
-    ):
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 repair_notices_json must contain a list of typed mappings"
-        )
-    if encode_repair_notices_json(notices) != raw:
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 repair_notices_json is not canonical"
-        )
-    return [copy.deepcopy(dict(notice)) for notice in notices]
 
 
 def validate_repair_notices_json(raw: str | None) -> str | None:
@@ -7831,6 +7865,8 @@ def _replay_key_composition_shape(
 
 def _replay_key_control_shape(
     key: Mapping[str, Any],
+    *,
+    absent_none_controls: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, float] | None, str | None]:
     """Return finite numeric controls with string names, or the bad field."""
 
@@ -7841,6 +7877,8 @@ def _replay_key_control_shape(
     for name, value in raw_controls.items():
         if not isinstance(name, str):
             return None, "controls"
+        if value is None and name in absent_none_controls:
+            continue
         if not is_declared_real_scalar(value):
             return None, f"controls.{name}"
         try:
@@ -7858,6 +7896,7 @@ def _ladder_indexability(
     *,
     rung_tag: str | None = None,
     ladder_values: Mapping[str, Mapping[str, Any]] | None = None,
+    absent_none_controls: frozenset[str] = frozenset(),
 ) -> UncacheableKey | None:
     composition, composition_error = _replay_key_composition_shape(key)
     first_rung = rung_tag or PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0]
@@ -7867,7 +7906,10 @@ def _ladder_indexability(
             composition_error or "composition_mol_fraction",
         )
 
-    controls, controls_error = _replay_key_control_shape(key)
+    controls, controls_error = _replay_key_control_shape(
+        key,
+        absent_none_controls=absent_none_controls,
+    )
     if controls_error is not None or controls is None:
         return UncacheableKey(first_rung, controls_error or "controls")
 
