@@ -1379,8 +1379,9 @@ def _match_reported_species_with_notices(
     hit in the first pass wins over the suffixed key for non-oxide quantities.
     Oxide activity uses the shared canonical projection so the first reported
     oxide alias wins, including when it has ``_Liq``. Phase-composition
-    amounts use ``phase_composition`` for exact-formula matching, preserving
-    explicit zero values for the caller's domain refusal.
+    amounts use ``phase_composition`` for an exact-formula pass, preserving
+    explicit zero values for the caller's domain refusal, before the raw
+    element guard and oxide-alias fallback.
     """
 
     target = parse_species_formula(formula, species=species)
@@ -1394,7 +1395,6 @@ def _match_reported_species_with_notices(
         for name, value in reported.items():
             if parse_species_formula(str(name), species=species) == target:
                 return (str(name), float(value)), ()
-        return None, ()
     if oxide_activity and _is_raw_element_label(formula, species=species):
         return None, ()
     oxide_activities: Mapping[str, float] = {}
@@ -1408,7 +1408,10 @@ def _match_reported_species_with_notices(
         # Components outside the parent-oxide basis (for example OpenIMCC's
         # KO0.5 endmember) retain exact formula matching. Canonical oxide
         # labels still go through the shared first-reported alias projection.
-        if canonical_melt_oxide_activity_name(formula) is None:
+        if (
+            not phase_composition
+            and canonical_melt_oxide_activity_name(formula) is None
+        ):
             for name, value in reported.items():
                 if (
                     canonical_melt_oxide_activity_name(name) is None
@@ -1423,12 +1426,12 @@ def _match_reported_species_with_notices(
                 phase=notice_phase,
             )
         )
-    if not oxide_activity:
+    if not oxide_activity and not phase_composition:
         for name, value in reported.items():
             parsed = parse_species_formula(str(name), species=species)
             if parsed == target:
                 return (str(name), float(value)), repair_notices
-    if not oxide_activity:
+    if not oxide_activity and not phase_composition:
         suffix = _GAS_PHASE_SUFFIX
         for name, value in reported.items():
             text = str(name)

@@ -12141,9 +12141,13 @@ def test_equilibrium_phase_composition_is_retained_but_not_predicted() -> None:
 
 @pytest.mark.parametrize(
     ("phase_components", "expected_result"),
-    (({"FeO": 0.0}, "nonpositive"), ({"FeO(l)": 1.0}, "matched")),
+    (
+        pytest.param({"FeO": 0.0}, "nonpositive", id="explicit-zero"),
+        pytest.param({"FeO(l)": 1.0}, "matched", id="liquid-formula"),
+        pytest.param({"FeO_Liq": 1.0}, "matched", id="oxide-alias-fallback"),
+    ),
 )
-def test_phase_composition_uses_exact_formula_before_activity_alias_rules(
+def test_phase_composition_uses_exact_formula_then_oxide_alias_fallback(
     monkeypatch: pytest.MonkeyPatch,
     phase_components: dict[str, float],
     expected_result: str,

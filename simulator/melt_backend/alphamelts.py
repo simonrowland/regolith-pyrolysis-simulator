@@ -51,8 +51,10 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from engines.alphamelts.domain import (
+    _activity_alias_conflict_notice,
     _canonical_oxide_activity_projection,
     _canonical_oxide_activity_map_with_notices,
+    canonical_melt_activity_species_name,
     canonical_melt_oxide_activity_name,
 )
 from engines.alphamelts.petthermo import (
@@ -2668,16 +2670,22 @@ class _MELTSBackendSupport(MeltBackend):
             )
         )
         if self.backend_name == 'alphamelts':
-            # Resolve native AlphaMELTS aliases here, in report order, before
-            # compact or PT-1 serialization can sort keys and change the winner.
+            # Use the same species identity as the scorer, including liquid
+            # endmembers outside the 14-oxide bulk basis such as H2O. Resolve
+            # aliases here in report order before serialization can sort them.
+            identity_activities, _conflicts, _invalid = (
+                _canonical_oxide_activity_projection(
+                    activity_source_values,
+                    positive_only=False,
+                    include_liquid_endmembers=True,
+                )
+            )
             reported_activities = {
                 str(label): float(value)
                 for label, value in activity_source_values.items()
-                if canonical_melt_oxide_activity_name(str(label)) is None
+                if canonical_melt_activity_species_name(str(label)) is None
             }
-            reported_activities.update(
-                activity_diagnostics.get('diagnostic_oxide_activities', {})
-            )
+            reported_activities.update(identity_activities)
         result_diagnostics.update(activity_diagnostics)
         result_warnings = list(warnings or [])
         result_warnings.extend(
@@ -3290,8 +3298,27 @@ class _MELTSBackendSupport(MeltBackend):
         self,
         values: Mapping[str, object],
     ) -> tuple[dict[str, object], tuple[str, ...]]:
-        oxide_activities, repair_notices = (
+        oxide_activities, basis_notices = (
             _canonical_oxide_activity_map_with_notices(values)
+        )
+        _, basis_conflicts, _ = _canonical_oxide_activity_projection(values)
+        _, all_species_conflicts, _ = _canonical_oxide_activity_projection(
+            values,
+            positive_only=False,
+            include_liquid_endmembers=True,
+        )
+        extra_conflicts = tuple(
+            conflict
+            for conflict in all_species_conflicts
+            if conflict not in basis_conflicts
+        )
+        repair_notices = basis_notices + tuple(
+            _activity_alias_conflict_notice(
+                *conflict,
+                producer='reported',
+                field='diagnostic_oxide_activities',
+            )
+            for conflict in extra_conflicts
         )
         reported: Dict[str, float] = {}
         label_map: Dict[str, dict[str, object]] = {}

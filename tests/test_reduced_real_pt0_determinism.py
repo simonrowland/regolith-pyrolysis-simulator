@@ -745,6 +745,35 @@ def _pt0_equilibrium_capture_context(
     return sim, result
 
 
+def _consumer_activity_alias_groups() -> tuple[tuple[str, str, str], ...]:
+    from engines.alphamelts.domain import (
+        MELTS_LIQUID_OXIDE_ENDMEMBERS,
+        _OXIDE_ALIASES,
+        canonical_melt_activity_species_name,
+    )
+
+    bases = set(_OXIDE_ALIASES) | set(_OXIDE_ALIASES.values())
+    bases.update(MELTS_LIQUID_OXIDE_ENDMEMBERS)
+    groups: dict[str, set[str]] = {}
+    for base in bases:
+        for label in (base, f"{base}_Liq"):
+            identity = canonical_melt_activity_species_name(label)
+            if identity is not None:
+                groups.setdefault(identity, set()).add(label)
+
+    cases = []
+    for identity, labels in sorted(groups.items()):
+        suffixed = sorted(label for label in labels if label.endswith("_Liq"))
+        plain = sorted(label for label in labels if not label.endswith("_Liq"))
+        if suffixed and plain:
+            cases.append((
+                identity,
+                f"{identity}_Liq" if f"{identity}_Liq" in suffixed else suffixed[0],
+                identity if identity in plain else plain[0],
+            ))
+    return tuple(cases)
+
+
 @pytest.mark.parametrize(
     "producer_path",
     (
@@ -757,9 +786,17 @@ def _pt0_equilibrium_capture_context(
         "subprocess_activity_table",
     ),
 )
+@pytest.mark.parametrize(
+    ("canonical_name", "suffixed_alias", "plain_alias"),
+    _consumer_activity_alias_groups(),
+    ids=[case[0] for case in _consumer_activity_alias_groups()],
+)
 def test_activity_alias_precedence_survives_all_producers_and_replays(
     tmp_path: Path,
     producer_path: str,
+    canonical_name: str,
+    suffixed_alias: str,
+    plain_alias: str,
 ) -> None:
     import math
 
@@ -774,17 +811,23 @@ def test_activity_alias_precedence_survives_all_producers_and_replays(
         GAS_CONSTANT,
     )
 
-    db_path = tmp_path / f"activity-alias-replay-{producer_path}.sqlite"
+    if producer_path == "gamma_times_x" and canonical_name == "H2O":
+        pytest.skip("gamma-times-x uses the 14-oxide composition basis")
+
+    db_path = tmp_path / (
+        f"activity-alias-replay-{producer_path}-{canonical_name}.sqlite"
+    )
     capture = PT0DeterminismStore("capture", db_path=db_path)
     sim, result = _pt0_equilibrium_capture_context(capture)
     backend = AlphaMELTSBackend()
     temperature_C = float(sim.melt.temperature_C)
     pressure_bar = float(sim.melt.p_total_mbar) / 1000.0
     fO2_log = sim._compute_intrinsic_melt_fO2()
-    raw_activities = {"SiO2_Liq": 0.6, "SiO2": 0.4}
+    raw_activities = {suffixed_alias: 0.6, plain_alias: 0.4}
+    liquid_composition = {canonical_name: 100.0}
     run_result: dict[str, object] = {
         "Conditions": {"mass": 100.0},
-        "liquid1": {"SiO2": 100.0},
+        "liquid1": liquid_composition,
         "liquid1_prop": {"mass": 100.0},
     }
     if producer_path == "melt_oxide_activities":
@@ -798,8 +841,8 @@ def test_activity_alias_precedence_survives_all_producers_and_replays(
     elif producer_path == "phase_activity_fields":
         run_result["liquid1_prop"] = {
             "mass": 100.0,
-            "SiO2_Liq_activity": 0.6,
-            "SiO2_activity": 0.4,
+            f"{suffixed_alias}_activity": 0.6,
+            f"{plain_alias}_activity": 0.4,
         }
     elif producer_path == "chemical_potentials":
         temperature_K = temperature_C + CELSIUS_TO_KELVIN_OFFSET
@@ -822,7 +865,7 @@ liquid: SiO2 Al2O3 FeO Na2O
 100.0 g 50.0 15.0 10.0 5.0
 Melt fraction = 1.0
 Liquid activities:
-SiO2_Liq SiO2
+{suffixed_alias} {plain_alias}
 0.6 0.4
 """,
             temperature_C=temperature_C,
@@ -839,11 +882,11 @@ SiO2_Liq SiO2
             temperature_C=temperature_C,
             pressure_bar=pressure_bar,
             fO2_log=fO2_log,
-            comp_wt={"SiO2": 100.0},
+            comp_wt=liquid_composition,
             total_input_kg=1.0,
         )
 
-    assert live.activity_coefficients == {"SiO2": pytest.approx(0.6)}
+    assert live.activity_coefficients == {canonical_name: pytest.approx(0.6)}
     assert live.diagnostics["diagnostic_reported_activities"] == pytest.approx(
         raw_activities
     )

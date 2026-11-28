@@ -511,6 +511,14 @@ def canonical_melt_oxide_activity_name(name: object) -> str | None:
     return None
 
 
+def canonical_melt_activity_species_name(name: object) -> str | None:
+    """Return the activity species identity recognized by the MELTS scorer."""
+    return (
+        canonical_melt_oxide_activity_name(name)
+        or _liquid_oxide_endmember_label(name)
+    )
+
+
 def canonical_oxide_activity_map(values: Mapping[str, object] | None) -> dict[str, float]:
     """Parent-oxide activities from reported labels.
 
@@ -546,9 +554,11 @@ def _canonical_oxide_activity_projection(
     conflicts: list[tuple[str, str, float, str, float]] = []
     invalid: list[tuple[str, object, str]] = []
     for raw_name, raw_value in dict(values or {}).items():
-        oxide = canonical_melt_oxide_activity_name(raw_name)
-        if oxide is None and include_liquid_endmembers:
-            oxide = _liquid_oxide_endmember_label(raw_name)
+        oxide = (
+            canonical_melt_activity_species_name(raw_name)
+            if include_liquid_endmembers
+            else canonical_melt_oxide_activity_name(raw_name)
+        )
         if oxide is None:
             continue
         try:
@@ -698,9 +708,9 @@ def melts_endmember_to_parent_oxide_activity(
     same endmember, the shared activity projection keeps the first reported
     value. Typed refusal otherwise, naming the compound carriers.
     """
-    parent = canonical_melt_oxide_activity_name(parent_oxide)
+    parent = canonical_melt_activity_species_name(parent_oxide)
     if parent is None:
-        parent = _liquid_oxide_endmember_label(parent_oxide) or str(parent_oxide).strip()
+        parent = str(parent_oxide).strip()
     if not parent:
         return None, f'{MELTS_PARENT_OXIDE_NOT_ENDMEMBER}: empty parent oxide'
 
@@ -724,9 +734,7 @@ def _endmember_activity_repair_notices(
 ) -> tuple[str, ...]:
     notices: list[str] = []
     for label, raw in dict(values or {}).items():
-        parent = canonical_melt_oxide_activity_name(label)
-        if parent is None:
-            parent = _liquid_oxide_endmember_label(label)
+        parent = canonical_melt_activity_species_name(label)
         if parent not in MELTS_LIQUID_OXIDE_ENDMEMBERS:
             continue
         try:
@@ -841,6 +849,7 @@ __all__: Iterable[str] = (
     'MELTS_OXIDE_BASIS',
     'MELTS_PARENT_OXIDE_NOT_ENDMEMBER',
     'canonical_melt_oxide_activity_name',
+    'canonical_melt_activity_species_name',
     'canonical_oxide_activity_map',
     'melts_endmember_to_parent_oxide_activity',
 )
