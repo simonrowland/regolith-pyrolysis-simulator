@@ -305,13 +305,13 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         closure_publications = []
         closure_publications_by_host = {}
         booked_by_production_step = set()
-        case_should_refuse = not any(
+        case_capacity_should_refuse = not any(
             state in {"resolved", "catalog_proven_zero", "closure_proven_zero"}
             for state in state_by_species.values()
         )
         expected_refusal_reason = (
             "capacity_member_closure_failure"
-            if case_should_refuse
+            if case_capacity_should_refuse
             and "unavailable_parent" in state_by_species.values()
             and "provider_refusal" in state_by_species.values()
             else "vapour_batch_no_debiting_pressure_outcome"
@@ -611,10 +611,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             try:
                 step_sim.step()
             except EvaporationFluxRefusal as exc:
-                assert case_should_refuse, case_name
-                assert exc.reason == expected_refusal_reason, case_name
-            else:
-                assert not case_should_refuse, case_name
+                pytest.fail(
+                    f"live step refused species-local outcomes in "
+                    f"{case_name}: {exc.reason}"
+                )
             booked_by_production_step = {
                 species
                 for transition in step_sim.atom_ledger.transitions[transition_start:]
@@ -637,11 +637,9 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             for species, state in state_by_species.items()
             if state in {"catalog_proven_zero", "closure_proven_zero"}
         }
-        should_refuse = case_should_refuse
-        assert (live_refusal is not None) is should_refuse, case_name
-        assert (capacity_refusal is not None) is should_refuse, case_name
-        if should_refuse:
-            assert live_refusal.reason == expected_refusal_reason, case_name
+        assert live_refusal is None, case_name
+        assert (capacity_refusal is not None) is case_capacity_should_refuse, case_name
+        if case_capacity_should_refuse:
             assert capacity_refusal.reason == expected_refusal_reason, case_name
 
         excluded_booking_species = set(unavailable)
@@ -701,10 +699,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 ), (case_name, closure_publications)
                 assert capacity_surface.get("applied") is True, case_name
                 assert live_surface.get("applied") is True, case_name
-            elif should_refuse:
-                assert live_refusal is not None, case_name
+            elif case_capacity_should_refuse:
                 assert capacity_refusal is not None, case_name
-                assert live_refusal.reason == expected_refusal_reason, case_name
                 assert capacity_refusal.reason == expected_refusal_reason, case_name
             else:
                 assert live_flux is not None, case_name
@@ -733,8 +729,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 )
                 assert parent_species <= restarted, (case_name, restarted)
             if len(parent_species) == len(state_by_species):
-                assert should_refuse, case_name
-                assert live_refusal is not None, case_name
+                assert case_capacity_should_refuse, case_name
                 assert capacity_refusal is not None, case_name
             assert all(
                 parent_species.isdisjoint(membership)
@@ -744,25 +739,35 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 parent_species.isdisjoint(request_species)
                 for request_species in provider_request_maps
             ), (case_name, provider_request_maps)
-        if should_refuse:
-            for refusal in (live_refusal, capacity_refusal):
-                assert refusal.reason == expected_refusal_reason, case_name
-                refusal_overlay = refusal.diagnostic[
-                    "vapour_batch_flux_overlay"
-                ]
-                refused_species = {
-                    str(notice.get("species"))
-                    for notice in refusal_overlay.get("notices", ())
-                    if isinstance(notice, dict)
-                    and notice.get("kind") == "vapour_batch_unresolved"
-                }
-                assert unavailable == refused_species, (case_name, refusal_overlay)
-                assert not any(
-                    notice.get("kind")
-                    == "capacity_solve_excludes_unavailable_species"
-                    for notice in refusal_overlay.get("notices", ())
-                    if isinstance(notice, dict)
-                ), case_name
+        if case_capacity_should_refuse:
+            refusal_overlay = capacity_refusal.diagnostic[
+                "vapour_batch_flux_overlay"
+            ]
+            refused_species = {
+                str(notice.get("species"))
+                for notice in refusal_overlay.get("notices", ())
+                if isinstance(notice, dict)
+                and notice.get("kind") == "vapour_batch_unresolved"
+            }
+            assert unavailable == refused_species, (case_name, refusal_overlay)
+            assert not any(
+                notice.get("kind")
+                == "capacity_solve_excludes_unavailable_species"
+                for notice in refusal_overlay.get("notices", ())
+                if isinstance(notice, dict)
+            ), case_name
+            assert isinstance(live_flux, EvaporationFlux), case_name
+            assert live_flux.species_kg_hr == {}, case_name
+            live_noticed = {
+                str(notice.get("species"))
+                for notice in live_overlay.get("notices", ())
+                if isinstance(notice, dict)
+                and notice.get("kind") == "vapour_batch_unresolved"
+            }
+            assert unavailable == live_noticed, (case_name, live_overlay)
+            live_rates_by_case[case_name] = {}
+            capacity_rates_by_case[case_name] = {}
+            capacity_partials_by_case[case_name] = {}
             continue
 
         assert isinstance(live_flux, EvaporationFlux), case_name
@@ -1011,6 +1016,62 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
     assert seam_overlay["batch_channel_states"]["Fe"] == (
         TYPED_FAILURE_EFFECTIVE_PRESSURE_SPECIES_SET_MISMATCH
     )
+
+
+def test_live_overlay_keeps_second_late_aux_failure_after_restart(monkeypatch):
+    from engines.builtin.evaporation_flux import (
+        BuiltinEvaporationFluxProvider,
+    )
+
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    sim.vapor_pressures["metals"]["Fe"].update({
+        "critical_temperature_K": 6000.0,
+        "critical_pressure_atm": 500.0,
+    })
+    equilibrium = sim._get_equilibrium()
+    real_dispatch = BuiltinEvaporationFluxProvider.dispatch
+    mutated = []
+
+    def refuse_fe_then_remove_si_parent(provider, request):
+        controls = dict(request.control_inputs)
+        requested = set(
+            controls.get("vapour_batch_flux_pressures_Pa", {}) or {}
+        )
+        if not mutated and {"Fe", "Si"} <= requested:
+            masses = dict(controls.get("molar_mass_kg_mol", {}) or {})
+            assert masses.get("Fe") is not None
+            masses.pop("Fe")
+            controls["molar_mass_kg_mol"] = masses
+            result = real_dispatch(
+                provider,
+                replace(request, control_inputs=controls),
+            )
+            sim.vapor_pressures["metals"]["Si"].pop(
+                "parent_oxide", None
+            )
+            mutated.append(requested)
+            return result
+        return real_dispatch(provider, request)
+
+    monkeypatch.setattr(
+        BuiltinEvaporationFluxProvider,
+        "dispatch",
+        refuse_fe_then_remove_si_parent,
+    )
+    flux = sim._calculate_evaporation(equilibrium)
+
+    assert isinstance(flux, EvaporationFlux)
+    assert mutated and {"Fe", "Si"} <= mutated[0]
+    notices = {
+        notice["species"]: notice
+        for notice in sim._last_vapour_batch_flux_overlay["notices"]
+        if isinstance(notice, dict)
+        and notice.get("kind") == "vapour_batch_unresolved"
+    }
+    assert notices["Fe"]["reason"] == "missing_molar_mass"
+    assert notices["Si"]["reason"] == "missing_evaporation_stoichiometry"
 
 
 def test_langmuir_probe_uses_hkl_without_lj_at_free_molecular_pressure(
@@ -2347,9 +2408,12 @@ def test_lennard_jones_owner_uses_boiling_density_and_supported_le_bas():
     )
     assert bsl["method"] == "bsl_boiling_density"
     assert bsl["flag"] == "lj_estimated:bsl_boiling_density"
-    # Independent pin: 55.845/7=7.977857 cm^3/mol, cube-root≈1.998155,
-    # and 1.18*1.998155≈2.357823 Å; Tb=3135.15 K, 1.15*Tb=3605.4225 K.
-    assert bsl["sigma_angstrom"] == pytest.approx(2.357823)
+    # From the stated inputs: Vb=55.845/7 cm^3/mol, so
+    # sigma=1.18*(55.845/7)^(1/3)=2.3578206070596948 Å.
+    # Tb=3135.15 K and epsilon/k=1.15*Tb=3605.4225 K.
+    assert bsl["sigma_angstrom"] == pytest.approx(
+        2.3578206070596948, rel=1.0e-12
+    )
     assert bsl["epsilon_over_k_K"] == pytest.approx(3605.4225)
 
     le_bas = _resolve_lennard_jones_parameters(
@@ -4295,6 +4359,11 @@ def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
         ]
         assert "transport_eligibility_by_species" not in request["controls"]
         assert "hkl_upper_bound_transport_species" in request["controls"]
+        assert request["controls"]["hkl_upper_bound_transport_species"] == tuple(
+            sorted(_load_hkl_upper_bound_transport_species(
+                simulators[path].vapor_pressures
+            ))
+        )
         assert (
             "hkl_upper_bound_transport_species" not in request["sidecar"]
         )
@@ -4304,13 +4373,6 @@ def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
             for notice in overlay.get("notices", ())
             if isinstance(notice, dict)
         )
-    assert any(
-        notice.get("kind") == "transport_parameters_estimated"
-        and notice.get("species") == "Fe"
-        for notice in overlay.get("notices", ())
-        if isinstance(notice, dict)
-    )
-
     no_overlay_sim = _real_capacity_sim()
     no_overlay_sim.start_campaign(CampaignPhase.C0)
     no_overlay_sim.melt.temperature_C = 1600.0

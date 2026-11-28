@@ -8212,7 +8212,7 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
         )
 
 
-def test_interpolated_flux_replay_mutation_cannot_finish_campaign_hour(
+def test_interpolated_flux_replay_mutation_runs_live_equilibrium_before_flux(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -8254,24 +8254,15 @@ def test_interpolated_flux_replay_mutation_cannot_finish_campaign_hour(
         observe_interpolated_batch_build,
     )
 
-    with pytest.raises(EvaporationFluxRefusal) as refusal:
-        _run_interpolation_class_guard_hour(
-            warm_store,
-            interpolation_source=cold_row,
-            monkeypatch=monkeypatch,
-            replay_interpolation_into_flux=True,
-        )
+    _, snapshot, live_calls = _run_interpolation_class_guard_hour(
+        warm_store,
+        interpolation_source=cold_row,
+        monkeypatch=monkeypatch,
+        replay_interpolation_into_flux=True,
+    )
 
-    assert refusal.value.reason == (
-        "interpolated_equilibrium_not_flux_eligible"
-    )
-    notices = refusal.value.diagnostic["vapour_batch_flux_overlay"]["notices"]
-    assert notices
-    assert all(
-        notice["kind"] == "vapour_batch_unresolved"
-        and notice["reason"] == "interpolated_equilibrium_not_flux_eligible"
-        for notice in notices
-    )
+    assert live_calls > 0
+    assert snapshot.evap_flux.species_kg_hr
     assert interpolated_builder_inputs == []
 
 

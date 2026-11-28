@@ -1637,14 +1637,12 @@ def _record_unavailable_provider_flux_channels(
     """Record explicit species-local provider failures as unavailable."""
     missing_transport = diagnostic.get('missing_transport_parameters', {})
     missing_molar_mass = diagnostic.get('missing_molar_mass', {})
-    missing_alpha = diagnostic.get('missing_alpha', {})
     missing_transport = (
         missing_transport if isinstance(missing_transport, Mapping) else {}
     )
     missing_molar_mass = (
         missing_molar_mass if isinstance(missing_molar_mass, Mapping) else {}
     )
-    missing_alpha = missing_alpha if isinstance(missing_alpha, Mapping) else {}
     computed_species = _provider_resolved_flux_species(diagnostic, overlay)
     unavailable: dict[str, str] = {}
     candidates = {str(species) for species in expected_species}
@@ -1652,13 +1650,11 @@ def _record_unavailable_provider_flux_channels(
     refusal_species = diagnostic.get('species')
     candidates.update(str(species) for species in missing_transport)
     candidates.update(str(species) for species in missing_molar_mass)
-    candidates.update(str(species) for species in missing_alpha)
     if refusal_species is not None:
         candidates.add(str(refusal_species))
     for species_id in sorted(candidates - computed_species):
         refusal = missing_transport.get(species_id)
         mass_failure = missing_molar_mass.get(species_id)
-        alpha_failure = missing_alpha.get(species_id)
         if isinstance(refusal, Mapping) and refusal.get('status') == 'unavailable':
             reason = str(refusal.get('reason') or 'transport input unavailable')
             refusal_code = str(
@@ -1669,10 +1665,6 @@ def _record_unavailable_provider_flux_channels(
             reason = 'missing_molar_mass'
             refusal_code = reason
             extra = dict(mass_failure)
-        elif isinstance(alpha_failure, Mapping):
-            reason = str(alpha_failure.get('reason') or 'missing_alpha')
-            refusal_code = reason
-            extra = dict(alpha_failure)
         elif provider_status in {'refused', 'unavailable'}:
             if refusal_species is None or str(refusal_species) != species_id:
                 continue
@@ -1948,26 +1940,24 @@ def _capacity_provider_trial_decision(
 ) -> _CapacityProviderTrialDecision:
     """Own post-dispatch availability, resolved evidence, bound, and refusal."""
     expected_species = frozenset(str(species) for species in expected_species)
+    final_diagnostic = (
+        final_provider_diagnostic
+        if isinstance(final_provider_diagnostic, Mapping)
+        else diagnostic
+    )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
-        diagnostic,
+        final_diagnostic,
         overlay,
         expected_species=expected_species,
         provider_status=status,
     )
-    final_resolved = (
-        _provider_resolved_flux_species(final_provider_diagnostic, overlay)
-        if isinstance(final_provider_diagnostic, Mapping)
-        else _provider_resolved_flux_species(diagnostic, overlay)
-    )
+    final_resolved = _provider_resolved_flux_species(final_diagnostic, overlay)
     availability = _current_vapour_batch_hour_availability(host)
     frozen_members = {
         str(species)
         for species in (
-            availability.get(
-                'admitted_member_species',
-                availability.get('member_species', ()),
-            )
+            availability.get('admitted_member_species', ())
             if isinstance(availability, Mapping)
             else expected_species
         )
@@ -1980,37 +1970,12 @@ def _capacity_provider_trial_decision(
     refusal = _provider_flux_outcome_refusal(
         host,
         status,
-        diagnostic,
+        final_diagnostic,
         unavailable,
         overlay,
         selector_overlay=selector_overlay,
         capacity_solve=True,
     )
-    excluded_notice = any(
-        isinstance(notice, Mapping)
-        and notice.get('kind') == 'vapour_batch_unresolved'
-        and notice.get('species') is not None
-        for notice in overlay.get('notices', ()) or ()
-    )
-    if (
-        refusal is None
-        and not final_resolved
-        and excluded_notice
-    ):
-        outcome = EvaporationMixin._vapour_batch_resolution_outcome(
-            host,
-            {},
-            overlay,
-            selector_overlay=selector_overlay,
-            provider_diagnostic=(
-                final_provider_diagnostic
-                if isinstance(final_provider_diagnostic, Mapping)
-                else diagnostic
-            ),
-            include_unresolved_notices=True,
-            capacity_solve=True,
-        )
-        refusal = outcome.refusal
     exclusion_notice = None
     if refusal is None and not late_member_unavailable:
         exclusion_notice = _append_capacity_solve_exclusion_notice(
@@ -2712,20 +2677,24 @@ class EvaporationMixin:
                 return _VapourBatchResolutionOutcome(
                     resolved_species, None, evidence, None
                 )
-        if resolved_species:
+        if not error and resolved_species:
             return _VapourBatchResolutionOutcome(
                 resolved_species, 'resolved_species', evidence, None
             )
-        if not capacity_solve and (
-            not error
-            or error.get('reason')
-            == 'interpolated_equilibrium_not_flux_eligible'
+        driving_forces = overlay.get('net_driving_force_by_species', {})
+        positive_langmuir_drive = isinstance(driving_forces, Mapping) and any(
+            isinstance(drive, Mapping)
+            and drive.get('driving_force_sign') == 'positive'
+            for drive in driving_forces.values()
+        )
+        if (
+            not capacity_solve
+            and not error
+            and unavailable_species
+            and not positive_langmuir_drive
         ):
             return _VapourBatchResolutionOutcome(
-                resolved_species,
-                'unresolved_species' if unavailable_species else None,
-                evidence,
-                None,
+                resolved_species, 'unresolved_species', evidence, None
             )
         if capacity_solve and not error and not unavailable_species:
             return _VapourBatchResolutionOutcome(
@@ -3986,11 +3955,18 @@ class EvaporationMixin:
         members = set(
             str(species)
             for species in (
-                cache.get('member_species', flux_pressures)
+                cache.get('admitted_member_species', ())
                 if isinstance(cache, Mapping)
                 else flux_pressures
             )
         )
+        for species, reason in unavailable_by_species.items():
+            _append_vapour_batch_unresolved_notice(
+                self,
+                flux_overlay,
+                species=str(species),
+                reason=str(reason),
+            )
         fresh = {
             str(species): str(reason)
             for species, reason in unavailable_by_species.items()
@@ -4211,7 +4187,8 @@ class EvaporationMixin:
             else {},
         )
         liquid_fraction = getattr(equilibrium, 'liquid_fraction', None)
-        if _zero_liquid_precedes_interpolation(equilibrium):
+
+        def return_zero_liquid_flux() -> EvaporationFlux:
             self._last_vapour_batch = None
             self._last_vapour_batch_report = None
             self._last_vapour_batch_flux_overlay = {}
@@ -4223,6 +4200,28 @@ class EvaporationMixin:
                 host=self,
             )
             return flux
+
+        if _zero_liquid_precedes_interpolation(equilibrium):
+            return return_zero_liquid_flux()
+
+        if interpolated_provenance:
+            live_equilibrium = getattr(self, '_get_equilibrium', None)
+            if callable(live_equilibrium):
+                equilibrium = live_equilibrium()
+                vapor_pressure_diagnostic = getattr(
+                    self, '_last_vapor_pressure_diagnostic', {}
+                )
+                interpolated_provenance = _is_interpolated_vapour_equilibrium(
+                    equilibrium,
+                    vapor_pressure_diagnostic
+                    if isinstance(vapor_pressure_diagnostic, Mapping)
+                    else {},
+                )
+                liquid_fraction = getattr(
+                    equilibrium, 'liquid_fraction', None
+                )
+                if _zero_liquid_precedes_interpolation(equilibrium):
+                    return return_zero_liquid_flux()
 
         # VR-11: batch owns channel refusal, eligibility, and active membership.
         # Pre-RG effective values cross only the named typed seam below.
@@ -4538,16 +4537,13 @@ class EvaporationMixin:
                 'vapour_batch': batch_report,
             }
             return flux
-        if interpolated_provenance:
-            self._last_partial_melt_offgassing_diagnostic = {}
-        else:
-            self._last_partial_melt_offgassing_diagnostic = (
-                self._build_partial_melt_offgassing_diagnostic(
-                    equilibrium,
-                    vapor_pressures=vapor_pressures,
-                    vapor_pressure_diagnostic=vapor_pressure_diagnostic,
-                )
+        self._last_partial_melt_offgassing_diagnostic = (
+            self._build_partial_melt_offgassing_diagnostic(
+                equilibrium,
+                vapor_pressures=vapor_pressures,
+                vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             )
+        )
 
         # Overhead backpressure (Pa)                       [LOOP-1]
         # Uses the previous hour's upstream melt-headspace/duct partials as
@@ -4563,51 +4559,28 @@ class EvaporationMixin:
         # re-enters from the stored publication via
         # ``_reclose_langmuir_pressures``. equilibrium vapor pressures
         # stay the melt-supported law.
-        if interpolated_provenance:
-            overhead_partials_Pa = {}
-            overhead_pressure_Pa = 0.0
-        else:
-            overhead_partials_Pa, overhead_pressure_Pa = (
-                EvaporationMixin._evaporation_publisher_film(
-                    self,
-                    vapor_pressures,
-                    overhead_partials_override_Pa,
-                )
+        overhead_partials_Pa, overhead_pressure_Pa = (
+            EvaporationMixin._evaporation_publisher_film(
+                self,
+                vapor_pressures,
+                overhead_partials_override_Pa,
             )
+        )
 
         # F-B1: EVAPORATION_FLUX is read-only -- no commit_batch follows.
         # The dispatch-only helper centralises melt-derived T/P plumbing
         # so this call site stays in lock-step with the rest of the
         # simulator's kernel callers.
         pre_aux_vapor_pressures = dict(vapor_pressures)
-        if interpolated_provenance:
-            # Preserve the shared control shape without reopening any
-            # equilibrium or catalog vapour inputs after provenance refusal.
-            controls = EvaporationMixin._evaporation_provider_controls_for_state(
-                self,
-                {},
-                overhead_partials_Pa={},
-                overhead_pressure_pa=0.0,
-                flux_pressures={},
-                flux_overlay=flux_overlay_report,
-                surface_oxygen_bound=False,
-            )
-            control_result = _EvaporationFluxControlResult(
-                controls=controls,
-                molar_masses_kg_mol={},
-                unavailable_by_species={},
-                transport_sidecar={},
-            )
-        else:
-            control_result = EvaporationMixin._evaporation_flux_control_inputs(
-                self,
-                equilibrium,
-                overhead_partials_Pa=overhead_partials_Pa,
-                overhead_pressure_pa=overhead_pressure_Pa,
-                vapour_batch_flux_pressures_Pa=vapor_pressures,
-                vapour_batch_report=batch_report,
-                vapour_batch_flux_overlay=flux_overlay_report,
-            )
+        control_result = EvaporationMixin._evaporation_flux_control_inputs(
+            self,
+            equilibrium,
+            overhead_partials_Pa=overhead_partials_Pa,
+            overhead_pressure_pa=overhead_pressure_Pa,
+            vapour_batch_flux_pressures_Pa=vapor_pressures,
+            vapour_batch_report=batch_report,
+            vapour_batch_flux_overlay=flux_overlay_report,
+        )
         control_inputs, molar_masses_kg_mol = control_result
         control_vapor_pressures = dict(
             control_inputs[CONTROL_FLUX_PRESSURES_KEY] or {}
@@ -7883,12 +7856,8 @@ class EvaporationMixin:
             isinstance(closure_context, Mapping)
             and closure_context.get("root_closed")
         )
-        free_molecular_upper_bound = (
-            transport_cache.get('hkl_upper_bound_transport_species', ())
-            if isinstance(transport_cache, Mapping)
-            else _load_hkl_upper_bound_transport_species(
-                self.vapor_pressures
-            )
+        free_molecular_upper_bound = _load_hkl_upper_bound_transport_species(
+            self.vapor_pressures
         )
         controls: dict[str, Any] = {
             # Reporting / shadow projection only — kernel must NOT read this

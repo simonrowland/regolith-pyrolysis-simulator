@@ -10790,7 +10790,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if cache_write_through:
                 cached_result = store.cached_equilibrium(self)
                 if cached_result is not None:
-                    return cached_result
+                    from simulator.reduced_real_cache_interpolation import (
+                        is_interpolated_equilibrium,
+                    )
+
+                    vapor_pressure_diagnostic = getattr(
+                        self, '_last_vapor_pressure_diagnostic', {}
+                    )
+                    if not is_interpolated_equilibrium(
+                        cached_result,
+                        vapor_pressure_diagnostic=(
+                            vapor_pressure_diagnostic
+                            if isinstance(vapor_pressure_diagnostic, Mapping)
+                            else {}
+                        ),
+                    ):
+                        return cached_result
             # The live solve is one computation. Its cache row stores only the
             # laws this solve executes. A bound session receives those counts.
             # With no session, the simulator registry keeps them.
