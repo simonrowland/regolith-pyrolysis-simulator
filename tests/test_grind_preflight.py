@@ -31,6 +31,9 @@ from simulator.grind_preflight import (
 from simulator.optimize.results_store import _decode_result_payload
 from simulator import reduced_real_determinism as rrd
 from simulator import grind_preflight
+from tests.test_reduced_real_pt0_determinism import (
+    _put_strict_pt1_equilibrium_row,
+)
 
 
 def _eval_spec(**overrides: object) -> dict[str, object]:
@@ -745,6 +748,47 @@ def test_strict_vapor_pt1_compact_layout_accepts_legacy_stamp_with_checksums(
     )
 
     assert summary["rows"] == 1
+
+
+def test_strict_vapor_pt1_compact_layout_strict_off_accepts_checksums(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-pt1-compact-checksummed.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    _add_pt1_row_checksums(db_path, store_stamp="pt1")
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary == {
+        "rows": 1,
+        "vapor_active_rows": 0,
+        "source_reports": 0,
+        "pt1_noop_rows": 1,
+    }
+
+
+def test_strict_vapor_pt1_v3_layout_strict_off_accepts_checksums(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-pt1-v3-checksummed.sqlite"
+    _put_strict_pt1_equilibrium_row(db_path, source="builtin_authoritative")
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary == {
+        "rows": 1,
+        "vapor_active_rows": 0,
+        "source_reports": 0,
+        "pt1_noop_rows": 1,
+    }
 
 
 def test_strict_vapor_pt1_preflight_ignores_extra_nullable_bucket_stamp(

@@ -6000,7 +6000,7 @@ def test_pt1_row_copy_rechecks_strict_source_validation_before_first_insert(
     assert target_rows == 0
 
 
-def test_pt1_strict_shard_copy_preserves_stale_codec_as_stale_row(
+def test_pt1_strict_shard_copy_skips_stale_codec_row(
     tmp_path: Path,
 ) -> None:
     source = tmp_path / "stale-codec-source.sqlite"
@@ -6009,19 +6009,12 @@ def test_pt1_strict_shard_copy_preserves_stale_codec_as_stale_row(
         source,
         source="builtin_authoritative",
     )
-    key_bytes = canonical_json_bytes(key)
-    key_hash = hashlib.sha256(key_bytes).hexdigest()
-    stale_payload_bytes = canonical_json_bytes([])
+    key_hash = hashlib.sha256(canonical_json_bytes(key)).hexdigest()
     with sqlite3.connect(source) as conn:
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-            "SET payload_bytes = ?, payload_sha256 = ?, "
-            "payload_codec_version = 0 WHERE key_hash = ?",
-            (
-                sqlite3.Binary(stale_payload_bytes),
-                hashlib.sha256(stale_payload_bytes).hexdigest(),
-                key_hash,
-            ),
+            "SET payload_codec_version = 0 WHERE key_hash = ?",
+            (key_hash,),
         )
 
     copied = rrd._copy_pt1_equilibrium_rows(
@@ -6031,21 +6024,57 @@ def test_pt1_strict_shard_copy_preserves_stale_codec_as_stale_row(
         strict_source_validation=True,
     )
 
-    assert copied["inserted_rows"] == 1
+    assert copied["inserted_rows"] == 0
     with sqlite3.connect(target) as conn:
-        copied_codec, copied_payload = conn.execute(
-            f"SELECT payload_codec_version, payload_bytes "
-            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+        (target_rows,) = conn.execute(
+            f"SELECT COUNT(*) FROM {PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert target_rows == 0
+
+
+def test_pt1_strict_shard_copy_applies_policy_before_stale_codec_skip(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "stale-policy-source.sqlite"
+    target = tmp_path / "stale-policy-target.sqlite"
+    key = _put_strict_pt1_equilibrium_row(
+        source,
+        source="builtin_authoritative",
+    )
+    key_hash = hashlib.sha256(canonical_json_bytes(key)).hexdigest()
+    with sqlite3.connect(source) as conn:
+        (payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
             (key_hash,),
         ).fetchone()
-    assert copied_codec == 0
-    assert bytes(copied_payload) == stale_payload_bytes
-    assert PT1PersistentEquilibriumStore(target).get(
-        artifact="equilibrium_post_record",
-        key=key,
-        key_bytes=key_bytes,
-        key_hash=key_hash,
-    ) is None
+        payload = json.loads(bytes(payload_bytes))
+        payload["last_vapor_pressures_source"]["SiO"] = "builtin_fallback"
+        payload_bytes = canonical_json_bytes(payload)
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ?, "
+            "payload_codec_version = 0 WHERE key_hash = ?",
+            (
+                sqlite3.Binary(payload_bytes),
+                hashlib.sha256(payload_bytes).hexdigest(),
+                key_hash,
+            ),
+        )
+
+    with pytest.raises(GrindSourceGateError, match="builtin_fallback"):
+        rrd._copy_pt1_equilibrium_rows(
+            (source,),
+            target,
+            require_capture_epoch_match=False,
+            strict_source_validation=True,
+        )
+
+    with sqlite3.connect(target) as conn:
+        (target_rows,) = conn.execute(
+            f"SELECT COUNT(*) FROM {PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert target_rows == 0
 
 
 def test_pt1_legacy_null_repair_notices_emit_typed_unavailable_notice(

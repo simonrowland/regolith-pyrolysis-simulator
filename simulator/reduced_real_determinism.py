@@ -628,16 +628,16 @@ def _admission_rejection(
                 return "equilibrium.authority.provider_shape"
         elif "authority" in payload and not isinstance(authority, Mapping):
             return "equilibrium.authority.type"
+        try:
+            decoded = _decode_equilibrium_replay_payload(payload)
+        except Exception as exc:
+            return f"equilibrium.decode:{type(exc).__name__}"
         if not interpolation_synthesized and keys:
             validate_reduced_real_equilibrium_record_key(
                 artifact,
                 keys[0],
                 payload,
             )
-        try:
-            decoded = _decode_equilibrium_replay_payload(payload)
-        except Exception as exc:
-            return f"equilibrium.decode:{type(exc).__name__}"
         diagnostics = equilibrium_result.get("diagnostics")
         feo_activity = (
             diagnostics.get("a_FeO_calphad")
@@ -2644,9 +2644,15 @@ def _pt1_row_payload_bytes(
     return payload_bytes
 
 
-def _pt1_row_json(raw: bytes, *, field: str, key_hash: str) -> Any:
+def _pt1_row_json(
+    raw: bytes | bytearray | memoryview,
+    *,
+    field: str,
+    key_hash: str,
+) -> Any:
     try:
-        return json.loads(raw.decode("utf-8"))
+        raw_bytes = _pt1_row_bytes(raw, field=field, key_hash=key_hash)
+        return json.loads(raw_bytes.decode("utf-8"))
     except (ValueError, UnicodeDecodeError, RecursionError) as exc:
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row contains invalid {field} JSON bytes: {key_hash}"
@@ -2711,6 +2717,7 @@ def _validate_pt1_key_indexes(
     rung_hash: str | None = None,
     expected_replay_scope_sha256: str | None = None,
     check_key_dependencies: bool = True,
+    validate_interpolation_domain: bool = False,
     require_indexable: bool = False,
     validate_physics_bucket_index: bool = True,
     validate_unselected_ladder_indexes: bool = True,
@@ -2726,12 +2733,14 @@ def _validate_pt1_key_indexes(
         )
 
     stored_bucket_bytes = None
-    if validate_physics_bucket_index and row.get("physics_key_bytes") is not None:
-        stored_bucket_bytes = _pt1_row_bytes(
+    if row.get("physics_key_bytes") is not None:
+        normalized_bucket_bytes = _pt1_row_bytes(
             row["physics_key_bytes"],
             field="physics bucket key",
             key_hash=row_hash,
         )
+        if validate_physics_bucket_index:
+            stored_bucket_bytes = normalized_bucket_bytes
 
     # Query index checks run before decoding either JSON blob, preserving the
     # loud integrity result for compound key/index corruption.
@@ -2785,7 +2794,7 @@ def _validate_pt1_key_indexes(
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row {rung_tag} distance is invalid: {rung_hash}"
             ) from exc
-        if not math.isfinite(selected_indexed_distance):
+        if math.isnan(selected_indexed_distance):
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row {rung_tag} distance is invalid: {rung_hash}"
             )
@@ -2830,6 +2839,22 @@ def _validate_pt1_key_indexes(
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row canonical request mismatch: {row_hash}"
         )
+    if validate_interpolation_domain:
+        from simulator.reduced_real_cache_interpolation import (
+            interpolation_key_domain_violation,
+        )
+
+        domain_violation = interpolation_key_domain_violation(row_key)
+        if domain_violation is not None:
+            section = (
+                "composition"
+                if domain_violation == "composition_mol_fraction"
+                else "controls"
+            )
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 row invalid stored equilibrium replay key "
+                f"{section} ({domain_violation}): {row_hash}"
+            )
     if check_key_dependencies:
         _validate_pt1_equilibrium_key_dependency_fields(
             row_artifact,
@@ -2944,12 +2969,11 @@ def _validate_pt1_key_indexes(
                 f"PT-1 row exact key does not reproduce {rung_tag} index: {rung_hash}"
             )
         derived_selected_distance = float(ladder_values[rung_tag]["distance"])
-        if math.isfinite(derived_selected_distance):
-            if selected_indexed_distance != derived_selected_distance:
-                raise PT1PersistentStoreCorrupt(
-                    f"PT-1 row {rung_tag} distance mismatch: {rung_hash}"
-                )
-        else:
+        if selected_indexed_distance != derived_selected_distance:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row {rung_tag} distance mismatch: {rung_hash}"
+            )
+        if not math.isfinite(derived_selected_distance):
             nonfinite_requested_rung = True
 
     for stored_rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
@@ -3073,16 +3097,13 @@ def _admit_stored_row(
     validate_unselected_ladder_indexes: bool = True,
     strict_vapor_gate: bool = False,
 ) -> _AdmittedStoredRow | None:
-    """Admit one stored row using a single PT1 integrity-check sequence.
+    """Admit one stored row after integrity, policy, and codec checks.
 
-    PT1 checks schema and artifact; stored physics-bucket byte type; query
-    bucket/ladder identity and scope; requested rung distance shape; key-byte
-    type and hashes; canonical key decoding; derived bucket/ladder indexes
-    (all ladder fields unless the reader selects a subset); payload-byte type,
-    checksum, and canonical decoding;
-    interpolation domain; repair notices and provenance storage types; strict
-    source rules; codec and dependency shape; then a non-finite derived
-    requested-rung miss.
+    Strict source checks validate key/payload bytes, checksums, and the
+    request-key artifact first, then enforce source policy even for stale
+    codecs. Stale source rows are skipped before current-codec content checks.
+    Ordinary reads validate the selected indexes, decode the current payload,
+    and then apply query-specific misses.
     """
 
     if store_kind not in {"pt0", "pt1"}:
@@ -3228,8 +3249,12 @@ def _admit_stored_row(
     try:
         row = dict(raw_row)
         physical_row_columns = set(row)
-        raw_key_bytes_are_bytes = isinstance(row.get("key_bytes"), bytes)
-        raw_payload_bytes_are_bytes = isinstance(row.get("payload_bytes"), bytes)
+        raw_key_bytes_are_bytes = isinstance(
+            row.get("key_bytes"), (bytes, bytearray, memoryview)
+        )
+        raw_payload_bytes_are_bytes = isinstance(
+            row.get("payload_bytes"), (bytes, bytearray, memoryview)
+        )
         row_hash = str(row["key_hash"])
         row_artifact = str(row["artifact"])
         store_schema_version = row.get("store_schema_version")
@@ -3257,6 +3282,9 @@ def _admit_stored_row(
             rung_hash=rung_hash,
             expected_replay_scope_sha256=expected_replay_scope_sha256,
             check_key_dependencies=current_layout and not strict_source_validation,
+            validate_interpolation_domain=(
+                validate_interpolation_domain and not strict_source_validation
+            ),
             validate_physics_bucket_index=validate_physics_bucket_index,
             validate_unselected_ladder_indexes=validate_unselected_ladder_indexes,
         )
@@ -3275,24 +3303,16 @@ def _admit_stored_row(
             row,
             key_hash=row_hash,
         )
-        if validate_interpolation_domain:
-            from simulator.reduced_real_cache_interpolation import (
-                interpolation_key_domain_violation,
+        if (
+            strict_source_validation
+            and validate_source_provenance
+            and "artifact" in row_key
+            and row_key["artifact"] != row_artifact
+        ):
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 cache source row canonical/provenance mismatch: "
+                "fields=artifact"
             )
-
-            domain_violation = interpolation_key_domain_violation(
-                row_key,
-            )
-            if domain_violation is not None:
-                section = (
-                    "composition"
-                    if domain_violation == "composition_mol_fraction"
-                    else "controls"
-                )
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 row invalid stored equilibrium replay key "
-                    f"{section} ({domain_violation}): {row_hash}"
-                )
         repair_notices_json = _row_repair_notices(row)
         validate_repair_notices_json(repair_notices_json)
         law_disclosures = _law_disclosures_from_json(
@@ -3386,6 +3406,22 @@ def _admit_stored_row(
                     stored_columns[column] = value
 
         strict_vapor_summary = None
+        if strict_source_validation:
+            if isinstance(row_payload, Mapping):
+                validate_reduced_real_equilibrium_record_key(
+                    row_artifact,
+                    row_key,
+                    row_payload,
+                )
+                strict_vapor_summary = assert_strict_vapor_pt1_row(
+                    artifact=row_artifact,
+                    key=row_key,
+                    key_hash=row_hash,
+                    payload=row_payload,
+                    context=f"PT-1 cache shard {row_artifact}:{row_hash}",
+                    approved_sources=approved_sources,
+                )
+
         payload_codec_version = row.get("payload_codec_version")
         expected_codec_version = _payload_codec_version(row_artifact)
         if not _payload_codec_stamp_matches(
@@ -3411,6 +3447,23 @@ def _admit_stored_row(
                 strict_vapor_summary=strict_vapor_summary,
             )
 
+        if strict_source_validation and validate_interpolation_domain:
+            from simulator.reduced_real_cache_interpolation import (
+                interpolation_key_domain_violation,
+            )
+
+            domain_violation = interpolation_key_domain_violation(row_key)
+            if domain_violation is not None:
+                section = (
+                    "composition"
+                    if domain_violation == "composition_mol_fraction"
+                    else "controls"
+                )
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 row invalid stored equilibrium replay key "
+                    f"{section} ({domain_violation}): {row_hash}"
+                )
+
         if strict_source_validation:
             if not isinstance(row_payload, Mapping):
                 payload_label = (
@@ -3422,34 +3475,12 @@ def _admit_stored_row(
                     f"PT-1 cache source {payload_label} must be a mapping: "
                     f"{row_hash}"
                 )
-            if validate_source_provenance:
-                source_mismatches: list[str] = []
-                if "artifact" in row_key and row_key["artifact"] != row_artifact:
-                    source_mismatches.append("artifact")
-                if source_mismatches:
-                    raise PT1PersistentStoreCorrupt(
-                        "PT-1 cache source row canonical/provenance mismatch: "
-                        f"fields={','.join(source_mismatches)}"
-                    )
-            validate_reduced_real_equilibrium_record_key(
-                row_artifact,
-                row_key,
-                row_payload,
-            )
             if current_layout:
                 _validate_pt1_equilibrium_key_dependency_fields(
                     row_artifact,
                     row_key,
                     row_hash=row_hash,
                 )
-            strict_vapor_summary = assert_strict_vapor_pt1_row(
-                artifact=row_artifact,
-                key=row_key,
-                key_hash=row_hash,
-                payload=row_payload,
-                context=f"PT-1 cache shard {row_artifact}:{row_hash}",
-                approved_sources=approved_sources,
-            )
         entry = {
             "artifact": row_artifact,
             "key": copy.deepcopy(dict(row_key)),
@@ -3890,10 +3921,8 @@ class PT1PersistentEquilibriumStore:
                 (key_hash,),
             ).fetchone()
             local_row_exists = existing is not None
-            attached_source = False
             if existing is None:
                 existing = next(self._fetch_candidates(conn, key_hash), None)
-                attached_source = existing is not None
             insert_source = None
             effective_notices_json = repair_notices_json
             existing_admission = None
@@ -3906,8 +3935,6 @@ class PT1PersistentEquilibriumStore:
                     key_bytes=key_bytes,
                     key_hash=key_hash,
                     validate_store_schema_version=True,
-                    validate_physics_bucket_index=attached_source,
-                    validate_unselected_ladder_indexes=attached_source,
                 )
             if existing is not None:
                 assert existing_admission is not None
@@ -4025,7 +4052,6 @@ class PT1PersistentEquilibriumStore:
             candidate_row["law_disclosures_json"] = _law_disclosures_json(
                 write_disclosures
             )
-            candidate_row = _gate_row_for_write(candidate_row)
             insert_values = tuple(candidate_row[column] for column in insert_columns)
             columns_sql = ", ".join(insert_columns)
             values_sql = ", ".join("?" for _ in insert_columns)
@@ -4286,6 +4312,17 @@ class PT1PersistentEquilibriumStore:
         if query_key is not None and _ladder_indexability(query_key) is not None:
             return None
         rung_fields = rung_key.get("physics_bucket")
+        rung_controls = (
+            rung_fields.get("controls")
+            if isinstance(rung_fields, Mapping)
+            else None
+        )
+        if (
+            query_key is None
+            and isinstance(rung_controls, Mapping)
+            and rung_controls.get("T_K") is None
+        ):
+            return None
         if not isinstance(rung_fields, Mapping) or _ladder_indexability(
             rung_fields,
             rung_tag=rung_tag,
@@ -4748,7 +4785,7 @@ class PT1PersistentEquilibriumStore:
             validate_store_schema_version=True,
             validate_interpolation_domain=True,
             validate_physics_bucket_index=False,
-            validate_unselected_ladder_indexes=False,
+            validate_unselected_ladder_indexes=True,
             strict_vapor_gate=strict_vapor_gate,
         )
         assert admitted is not None
@@ -4945,6 +4982,8 @@ def _copy_pt1_equilibrium_rows(
                 )
                 incoming_row = incoming_admission.stored_columns
                 key_hash = str(incoming_admission.entry["key_hash"])
+                if incoming_admission.stale_payload_codec:
+                    continue
                 incoming_admitted = incoming_admission.decoded_payload is not None
                 existing_row = planned_rows.get(key_hash)
                 if existing_row is None:
@@ -6338,6 +6377,9 @@ def physics_control_rung_error_budget(
     source_pO2 = _control_float(source_key, "pO2_bar")
     result["query_pO2_bar"] = query_pO2
     result["source_pO2_bar"] = source_pO2
+    if query_pO2 is None and source_pO2 is None:
+        result["relative_error"] = 0.0
+        return result
     if query_pO2 is None or source_pO2 is None or query_pO2 <= 0.0 or source_pO2 <= 0.0:
         result["accepted"] = False
         result["refusal_reason"] = "pO2_missing_or_nonpositive"

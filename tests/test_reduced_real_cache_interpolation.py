@@ -393,6 +393,42 @@ def test_pt1_invalid_stored_authority_schema_is_corruption(
         )
 
 
+def test_pt1_invalid_authority_schema_waits_for_warnings_decode(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "invalid-authority-schema-after-warnings.sqlite"
+    key = _interpolation_key(
+        "invalid-authority-schema-after-warnings",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        payload = json.loads(bytes(stored_payload_bytes))
+        payload["equilibrium_result"]["warnings"] = 7
+        payload["authority"]["schema"] = "invalid-schema"
+        payload_bytes = canonical_json_bytes(payload)
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (payload_bytes, hashlib.sha256(payload_bytes).hexdigest(), key_hash),
+        )
+
+    assert PT1PersistentEquilibriumStore(db_path).get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
+
+
 def test_bucket_lookup_rejects_unindexable_bucket_key_before_connect(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

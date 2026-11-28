@@ -164,8 +164,6 @@ def validate_cache_source_rows(source: Path) -> list[dict[str, Any]]:
         row.setdefault("repair_notices_json", None)
         row.setdefault("payload_codec_version", None)
         if admitted.stale_payload_codec:
-            row["store_schema_version"] = PT1_STORE_SCHEMA_VERSION
-            validated_rows.append(row)
             continue
         key = admitted.entry["key"]
         payload = admitted.entry["payload"]

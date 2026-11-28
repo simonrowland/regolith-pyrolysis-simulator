@@ -85,6 +85,7 @@ from simulator.interpolation_uncertainty import (
     ranked_table_drain,
 )
 
+
 _LOGGER = logging.getLogger(__name__)
 _ACTIVE_CHILDREN: set[subprocess.Popen[Any]] = set()
 _ACTIVE_CHILDREN_LOCK = threading.Lock()

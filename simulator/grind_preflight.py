@@ -535,7 +535,9 @@ def _strict_vapor_pt1_store_summary(
 ) -> dict[str, int]:
     from simulator.reduced_real_determinism import (
         PT1PersistentStoreCorrupt,
-        _admit_stored_row,
+        _pt1_row_bytes,
+        _pt1_row_payload_bytes,
+        _sha256,
     )
 
     table_columns = {
@@ -552,11 +554,7 @@ def _strict_vapor_pt1_store_summary(
         "key_bytes",
         "payload_bytes",
     ]
-    if "store_schema_version" in table_columns:
-        selected_columns.append("store_schema_version")
     selected_columns.extend(sorted(checksum_columns & table_columns))
-    if "payload_codec_version" in table_columns:
-        selected_columns.append("payload_codec_version")
     rows = conn.execute(
         f"SELECT {', '.join(selected_columns)} "
         f"FROM {_PT1_EQUILIBRIUM_TABLE}"
@@ -577,30 +575,38 @@ def _strict_vapor_pt1_store_summary(
         try:
             if has_checksums:
                 try:
-                    admitted = _admit_stored_row(
-                        row,
-                        store_kind="pt1",
-                        validate_store_schema_version=(
-                            "store_schema_version" in table_columns
-                        ),
-                        validate_physics_bucket_index=False,
-                        validate_unselected_ladder_indexes=False,
+                    row_hash = row.get("key_hash")
+                    if not isinstance(row_hash, str):
+                        raise PT1PersistentStoreCorrupt(
+                            "PT-1 row has an invalid key hash"
+                        )
+                    key_bytes = _pt1_row_bytes(
+                        row.get("key_bytes"), field="key", key_hash=row_hash
                     )
+                    key_hash_from_bytes = _sha256(key_bytes)
+                    if key_hash_from_bytes != row_hash or (
+                        "key_sha256" in row
+                        and row["key_sha256"] != key_hash_from_bytes
+                    ):
+                        raise PT1PersistentStoreCorrupt(
+                            f"PT-1 row key hash mismatch: {row_hash}"
+                        )
+                    _pt1_row_payload_bytes(row, key_hash=row_hash)
                 except PT1PersistentStoreCorrupt as exc:
                     raise GrindSourceGateError(
                         f"{row_context}: PT-1 stored row is corrupt"
                     ) from exc
                 row_summary = None
                 if strict_vapor_gate:
-                    if admitted is None:
-                        raise GrindSourceGateError(
-                            f"{row_context}: PT-1 stored row was not admitted"
-                        )
+                    key = _json_mapping(key_bytes, f"{row_context}.key")
+                    payload = _json_mapping(
+                        row["payload_bytes"], f"{row_context}.payload"
+                    )
                     row_summary = assert_strict_vapor_pt1_row(
-                        artifact=str(admitted.entry["artifact"]),
-                        key=admitted.entry["key"],
-                        key_hash=str(admitted.entry["key_hash"]),
-                        payload=admitted.entry["payload"],
+                        artifact=str(row.get("artifact", "")),
+                        key=key,
+                        key_hash=row_hash,
+                        payload=payload,
                         context=row_context,
                         approved_sources=approved_sources,
                     )
