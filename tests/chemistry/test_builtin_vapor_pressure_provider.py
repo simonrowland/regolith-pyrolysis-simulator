@@ -3886,18 +3886,12 @@ def test_provider_matches_legacy_internal_analytical_for_known_lunar_composition
     # reaction. All unreviewed existing-species parity remains exact.
     legacy_species = set(legacy_result.vapor_pressures_Pa)
     kernel_species = set(kernel_vp)
-    # Common surface pO2 lowers SiO below the provider's reporting threshold
-    # in this run; its typed omission proves a computed channel, not a zero.
-    # Preserve the old path's tiny positive SiO prediction and record this
-    # physical pO2 movement explicitly.
+    # The shared surface pO2 owner determines SiO on both paths. At this
+    # campaign point the computed pressure remains above the provider's
+    # reporting threshold, so retain it and verify the existing parity check.
     omitted_legacy_species = legacy_species - kernel_species
-    assert omitted_legacy_species == {"SiO"}
-    siO_omission = kernel_result.diagnostic[
-        "below_reporting_threshold_omissions"
-    ]["SiO"]
-    assert 0.0 <= siO_omission["computed_pressure_Pa"] <= (
-        siO_omission["reporting_threshold_Pa"]
-    )
+    assert omitted_legacy_species == set()
+    assert kernel_vp["SiO"] > 0.0
     assert kernel_species - legacy_species <= _REVIEWED_ADDITIVE_CARRIERS
     phosphorus_carriers = {
         "PO",

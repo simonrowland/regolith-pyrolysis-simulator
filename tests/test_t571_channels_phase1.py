@@ -1257,7 +1257,12 @@ def test_provider_reaction_powers_match_every_compiled_channel():
 
 def test_provider_published_log_slopes_follow_compiled_reactions(monkeypatch):
     from engines.builtin import vapor_pressure as provider_module
-    from engines.builtin.vapor_pressure import BuiltinVaporPressureProvider
+    from engines.builtin.vapor_pressure import (
+        BuiltinVaporPressureProvider,
+        _compiled_source_reaction_basis,
+        _o2_channel_term_and_potential,
+        _standard_reaction_pressure_Pa,
+    )
 
     provider, request, melt_mol, _ = _provider_and_request(
         1600.0,
@@ -1391,10 +1396,9 @@ def test_ungrounded_binding_floor_caveat_reaches_every_published_channel():
     for row in provenance.values():
         caveat = row["engine_model_caveat"]
         assert caveat["kind"] == "engine_model_caveat"
-        floor_caveat = caveat.get(
-            "surface_metal_saturation_floor_caveat", caveat
-        )
-        assert floor_caveat["surface_floor_binding_metal"] == "Ni"
+        floor_caveat = row["surface_metal_saturation_floor_caveat"]
+        assert floor_caveat["kind"] == "engine_model_caveat"
+        assert floor_caveat["metal"] == "Ni"
 
 
 def test_legacy_oxide_pressure_keeps_full_parent_activity_power():
@@ -1493,7 +1497,6 @@ def test_provider_retains_prediction_with_typed_caveat_outside_janaf_range():
 def test_builtin_linear_rail_o2_bit_identity_differential():
     from engines.builtin.vapor_pressure import (
         BUILTIN_VAPOUR_CHANNEL_SWITCH_K,
-        physical_melt_dissociation_pO2_bar,
     )
     from simulator.chemistry.ellingham_thermo import (
         ellingham_delta_g_kj_per_mol_o2,
@@ -1549,18 +1552,10 @@ def test_builtin_linear_rail_o2_bit_identity_differential():
         legacy_view = vapor_pressure_legacy_view(payload)
         metals = legacy_view["metals"]
         oxides = legacy_view["oxide_vapors"]
-        # b274 53b1d191dc floors dissociation fO2 at the binding condensed-
-        # metal couple. Recompute the legacy scalar rails from that admitted
-        # floor so the differential keeps the intended melt state.
-        floor_notice = diag.get("melt_metal_saturation_floor_notice")
-        dissociation_fO2_log = (
-            float(floor_notice["floor_log10_fO2_bar"])
-            if floor_notice is not None
-            else fO2_log
-        )
-        melt_pO2, _clamped = physical_melt_dissociation_pO2_bar(
-            dissociation_fO2_log
-        )
+        # Use the exact common surface-pO2 owner result for the independent
+        # linear mass-action recomputation. Rebuilding it from log fO2 can
+        # differ by an ulp and would test a second numerical owner.
+        melt_pO2 = float(diag["surface_oxygen_potential_bar"])
 
         def record(species_id, recomputed, label):
             key = (species_id, T_C, fO2_log, transport_pO2)
