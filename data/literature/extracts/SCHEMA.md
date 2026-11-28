@@ -801,6 +801,7 @@ paths under the addressed observation; only those leaves may appear in render
 `verification.locators` and must be opened as text or a selected table cell.
 For a text locator with `line_range`, the whole span must lie on the locator's
 physical page, and that page's printed folio must match `published_page`.
+Figure-read certification refuses HTML cell and CSV/TSV table locators because their readers cannot independently bind the selected cell to a physical PDF page and printed folio; only page-bound text spans certify these leaves.
 
 When the source PDF is absent from the corpus, a locator whose physical page
 could not be verified because no corpus PDF exists at either the extract's `source_id`

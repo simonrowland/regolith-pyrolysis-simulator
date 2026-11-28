@@ -3373,6 +3373,110 @@ def test_legacy_table_label_shortcut_makes_page_bound_certification_pass(
         )
 
 
+_FIGURE_TABLE_LOCATOR_CASES = (
+    ("html", (1, 1), 2, 137),
+    ("html", (2, 2), 999, 999),
+    ("csv", "2", 2, 137),
+    ("csv", "3", 999, 999),
+    ("tsv", "2", 2, 137),
+    ("tsv", "3", 999, 999),
+)
+
+
+def _assert_figure_table_locator_refuses_unverifiable_page(
+    root, artifact_kind, cell_address, page, folio
+):
+    doc = _render_partition_extract_with_temperature()
+    relative = (
+        f"text/figure-leaf.{artifact_kind}"
+        if artifact_kind == "html"
+        else f"tables/figure-leaf.{artifact_kind}"
+    )
+    source = root / relative
+    source.parent.mkdir(parents=True, exist_ok=True)
+    artifact_text = {
+        "html": (
+            "<table><tr><td>1630</td><td>other</td></tr>"
+            "<tr><td>other</td><td>1630</td></tr></table>\n"
+        ),
+        "csv": "quantity,value\nT_C,1630\nbackup,1630\n",
+        "tsv": "quantity\tvalue\nT_C\t1630\nbackup\t1630\n",
+    }[artifact_kind]
+    source.write_text(artifact_text, encoding="utf-8")
+    path = "species.Fe.observations[fe_alpha_1].values.T_C"
+    locator = _render_leaf_locator(relative)
+    locator.update(page=page, published_page=folio)
+    if artifact_kind == "html":
+        locator.pop("line_range")
+        locator.update(table_row=cell_address[0], table_column=cell_address[1])
+    else:
+        locator["line_range"] = cell_address
+    sample = doc["fidelity_samples"][0]
+    verification = sample["verification"]
+    verification["locators"][path] = locator
+    render_audit = copy.deepcopy(
+        (
+            sample["locator"],
+            {
+                key: verification[key]
+                for key in ("method", "dpi", "page", "figure", "covers")
+            },
+        )
+    )
+    artifact_bytes = source.read_bytes()
+    stored_value = doc["species"]["Fe"]["observations"][0]["values"]["T_C"]
+
+    errors = vle.certify_extract_source_fidelity(
+        doc,
+        label=f"unverifiable-{artifact_kind}-figure-cell",
+        artifact_root=root,
+    )
+    joined = "\n".join(errors)
+
+    assert "source_blind_pin" in joined, joined
+    assert "figure_leaf_table_page_unverifiable" in joined, joined
+    assert source.read_bytes() == artifact_bytes
+    assert doc["species"]["Fe"]["observations"][0]["values"]["T_C"] == stored_value
+    assert (
+        sample["locator"],
+        {
+            key: verification[key]
+            for key in ("method", "dpi", "page", "figure", "covers")
+        },
+    ) == render_audit
+
+
+@pytest.mark.parametrize(
+    ("artifact_kind", "cell_address", "page", "folio"),
+    _FIGURE_TABLE_LOCATOR_CASES,
+)
+def test_figure_read_table_locator_cannot_certify_page_and_folio(
+    tmp_path, artifact_kind, cell_address, page, folio
+):
+    _assert_figure_table_locator_refuses_unverifiable_page(
+        tmp_path, artifact_kind, cell_address, page, folio
+    )
+
+
+def test_legacy_figure_table_admission_mutation_makes_page_regressions_pass(
+    tmp_path, monkeypatch
+):
+    original = vle._locator_source_blind_reason
+
+    def legacy_unbound_table_reader(sample, **kwargs):
+        kwargs["require_page_folio_binding"] = False
+        return original(sample, **kwargs)
+
+    monkeypatch.setattr(
+        vle, "_locator_source_blind_reason", legacy_unbound_table_reader
+    )
+    for index, case in enumerate(_FIGURE_TABLE_LOCATOR_CASES):
+        with pytest.raises(AssertionError):
+            _assert_figure_table_locator_refuses_unverifiable_page(
+                tmp_path / f"legacy-{index}", *case
+            )
+
+
 @pytest.mark.parametrize(
     ("field", "value"),
     (("page", 3), ("published_page", 138)),

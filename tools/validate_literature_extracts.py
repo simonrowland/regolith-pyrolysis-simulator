@@ -4454,15 +4454,14 @@ def _locator_source_blind_reason(
                 candidate_reason_codes.add("artifact_is_extract_document")
                 break
             delimiter = _tabular_delimiter(path)
-            if (
-                require_page_folio_binding
-                and delimiter is not None
-                and locator.get("line_range") is None
+            if require_page_folio_binding and (
+                delimiter is not None or _locator_has_html_cell_address(locator)
             ):
                 candidate_reasons.append(
-                    "figure-read table locator requires a line_range"
+                    "figure_leaf_table_page_unverifiable: table readers cannot "
+                    "establish a selected cell's physical page and printed folio"
                 )
-                candidate_reason_codes.add("cited_span_missing")
+                candidate_reason_codes.add("figure_leaf_table_page_unverifiable")
                 break
             if (
                 require_page_folio_binding
@@ -4684,7 +4683,7 @@ def _figure_render_locator_source_blind_reason(
     corpus_root: Path | None,
     corpus_mount: CorpusMountTally | None = None,
 ) -> _LocatorSourceBlindReason | None:
-    """Open every explicit text or table locator for its own source leaf."""
+    """Open every figure-read leaf locator and bind its text span to a page."""
     verification = sample.get("verification")
     locators = verification.get("locators") if isinstance(verification, Mapping) else None
     if not isinstance(verification, Mapping) or not isinstance(locators, Mapping):

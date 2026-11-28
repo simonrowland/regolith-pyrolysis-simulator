@@ -260,6 +260,12 @@ def test_rendered_figure_reads_standard_states_and_validator_coverage(
         elif figure == "5":
             _assert_omori_derivation(sample, mole_role="mole_percent")
 
+    assert sum(
+        len(sample["verification"]["locators"])
+        for sample in document["fidelity_samples"]
+        if str(sample["path"]).endswith(".values")
+    ) == 188
+
     for row_id, (activity, px, py, n_sio2, mgo_wt) in FIG5_READS.items():
         row = rows[row_id]
         values = row["values"]
