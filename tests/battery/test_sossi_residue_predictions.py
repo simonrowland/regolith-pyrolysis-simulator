@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from copy import deepcopy
 import math
 from pathlib import Path
 from types import SimpleNamespace
@@ -81,10 +82,6 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     from simulator.melt_backend import openimcc_bridge
     from simulator.chemistry.melt_activity import melt_oxide_activity
 
-    monkeypatch.setattr(
-        openimcc_bridge, "DEFAULT_BACKEND_PACK_NAME", "published-core"
-    )
-
     def no_evaporation(inventory, *_args, **_kwargs):
         return SimpleNamespace(
             residue_mol=dict(inventory), buffer_oxygen_exchange_mol=0.0
@@ -141,7 +138,8 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
 
     gas_pack = openimcc.load_gas_datapack()
     package_identity = openimcc.engine_binding_identity(
-        openimcc_bridge._load_pack("published-core"), gas_pack
+        openimcc_bridge._load_pack(openimcc_bridge.DEFAULT_BACKEND_PACK_NAME),
+        gas_pack,
     )
     expected_identity = {
         "engine_binding_digest": package_identity.digest,
@@ -163,6 +161,77 @@ def test_sossi_prediction_provenance_pins_engine_binding_identity(monkeypatch) -
     assert mno_extension["authority_level"] == expected_mno_activity.evidence_tier
     assert mno_extension["certified_band_K"] is None
     assert mno_extension["activity_provenance"] == expected_mno_activity.provenance()
+
+    assert any(
+        "paper-demonstrated-window" in flag
+        for flag in prediction.provenance["engine_flags"]
+    )
+    from simulator.battery.enums import Authority, Engine
+    from simulator.battery.score import (
+        _residue_prediction_cache_entry,
+        _sossi_residue_prediction,
+        load_score_context,
+    )
+
+    context = load_score_context(sources=(SOURCE.stem,))
+    reference = next(
+        row
+        for row in context.observations.values()
+        if row.experiment_id.endswith(experiment_id)
+        and row.identity.species.formula == "Mn"
+    )
+    score_cache = {}
+    _residue_prediction_cache_entry(
+        score_cache,
+        SOURCE.stem,
+        Engine.OPENIMCC,
+        value={prediction.experiment_id: prediction},
+    )
+    scored = _sossi_residue_prediction(
+        context, reference, Engine.OPENIMCC, score_cache
+    )
+    paper_window_notices = [
+        notice
+        for notice in scored.notices
+        if "paper-demonstrated-window" in notice.reason
+    ]
+    assert len(paper_window_notices) == 1
+    assert paper_window_notices[0].authority is Authority.EXTRAPOLATED
+    assert paper_window_notices[0].band == "[2500, 3500] K"
+
+    high_t_experiment = deepcopy(experiment)
+    high_t_experiment["thermal_schedule"]["setpoints_and_holds"][0][
+        "temperature_K"
+    ]["state"]["value"]["point"] = "2156.15"
+    internal_prediction = residue._predict_sossi_residue_cohort(
+        [high_t_experiment],
+        catalog,
+        starting_trace_ppm_by_experiment={experiment_id: starting_trace},
+        buffered_fO2_log_by_experiment={experiment_id: -10.0},
+        engine="internal-analytical",
+    )[0]
+    assert any(
+        "paper-demonstrated-window" in flag
+        for flag in internal_prediction.provenance["engine_flags"]
+    )
+    internal_cache = {}
+    _residue_prediction_cache_entry(
+        internal_cache,
+        SOURCE.stem,
+        Engine.INTERNAL_ANALYTICAL,
+        value={internal_prediction.experiment_id: internal_prediction},
+    )
+    internal_scored = _sossi_residue_prediction(
+        context, reference, Engine.INTERNAL_ANALYTICAL, internal_cache
+    )
+    internal_window_notices = [
+        notice
+        for notice in internal_scored.notices
+        if "paper-demonstrated-window" in notice.reason
+    ]
+    assert len(internal_window_notices) == 1
+    assert internal_window_notices[0].authority is Authority.EXTRAPOLATED
+    assert internal_window_notices[0].band == "[2500, 3500] K"
 
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.

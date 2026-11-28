@@ -2285,6 +2285,46 @@ def test_above_3000_k_uses_openimcc_extrapolation_and_flags_it() -> None:
     assert high_t["openimcc_flags"] or high_t["openimcc_notices"]
 
 
+def test_paper_demonstrated_temperature_domain_uses_loaded_pack_metadata() -> None:
+    pack = openimcc_bridge_module._load_pack(
+        openimcc_bridge_module.DEFAULT_BACKEND_PACK_NAME
+    )
+    row, expected_domain = next(iter(pack.paper_domains.items()))
+
+    domain = openimcc_bridge_module._paper_demonstrated_temperature_domain_K(
+        (f"paper-demonstrated-window: T=2156.15 K; rows: {row}",)
+    )
+
+    assert domain == expected_domain
+
+
+def test_paper_demonstrated_temperature_domain_uses_only_flagged_rows(
+    monkeypatch,
+) -> None:
+    paper_domains = {
+        "SiO2": (2500.0, 3500.0),
+        "Al2O3": (2200.0, 3800.0),
+    }
+    monkeypatch.setattr(
+        openimcc_bridge_module,
+        "_load_pack",
+        lambda _pack_name: SimpleNamespace(paper_domains=paper_domains),
+    )
+
+    domain = openimcc_bridge_module._paper_demonstrated_temperature_domain_K(
+        ("paper-demonstrated-window: T=2156.15 K; rows: SiO2",)
+    )
+    combined_domain = openimcc_bridge_module._paper_demonstrated_temperature_domain_K(
+        (
+            "paper-demonstrated-window: T=2156.15 K; rows: SiO2",
+            "paper-demonstrated-window: T=2156.15 K; rows: Al2O3",
+        )
+    )
+
+    assert domain == paper_domains["SiO2"]
+    assert combined_domain == (2200.0, 3800.0)
+
+
 def test_activity_seam_diagnostic_does_not_depend_on_temperature_history() -> None:
     result = _provider().dispatch(_request(
         BASE_MELT_MOL,

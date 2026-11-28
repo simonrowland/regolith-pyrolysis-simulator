@@ -1871,6 +1871,7 @@ def _make_residue_pressure_model(
             _OxygenBalanceRefusal,
             _gas_formula_for_oxygen_balance,
             internal_analytical_residue_vapor_pressure,
+            _vapor_diagnostic_high_t_activity_and_openimcc_flags,
             _new_internal_analytical_core,
         )
         from simulator.chemistry.offgas_fo2 import OffgasFO2Unavailable, _oxygen_atom_partial_pressure_bar
@@ -1914,24 +1915,12 @@ def _make_residue_pressure_model(
             vapor_diagnostic = response.diagnostics.get(
                 "vapor_pressure_diagnostic"
             )
-            high_t_activity = (
-                vapor_diagnostic.get("high_t_melt_activity")
-                if isinstance(vapor_diagnostic, Mapping)
-                else None
-            )
-            openimcc_flags = (
-                high_t_activity.get("openimcc_flags")
-                if isinstance(high_t_activity, Mapping)
-                else None
-            )
-            if isinstance(openimcc_flags, Sequence) and not isinstance(
-                openimcc_flags, (str, bytes)
-            ):
-                engine_flags.update(
-                    flag
-                    for flag in openimcc_flags
-                    if isinstance(flag, str) and flag
+            _, openimcc_flags = (
+                _vapor_diagnostic_high_t_activity_and_openimcc_flags(
+                    vapor_diagnostic
                 )
+            )
+            engine_flags.update(openimcc_flags)
             pressures: dict[str, float] = {}
             for channel, pressure in response.vapor_pressures_Pa.items():
                 try:
@@ -1962,9 +1951,6 @@ def _make_residue_pressure_model(
                 noticed_omissions,
             )
             if floor_inversion_diagnostics is not None:
-                vapor_diagnostic = response.diagnostics.get(
-                    "vapor_pressure_diagnostic"
-                )
                 floor_notices = (
                     vapor_diagnostic.get("pO2_floor_inversion_notices_by_species")
                     if isinstance(vapor_diagnostic, Mapping)
@@ -5049,6 +5035,7 @@ def _predict_sossi_residue_cohort(
         melt_pack_identity: dict[str, str] = {}
         melt_activity_input_policy: dict[str, Any] = {}
         melt_activity_extensions: dict[str, dict[str, Any]] = {}
+        engine_flags: set[str] = set()
         if engine == "openimcc":
             from simulator.diagnostic_helpers.binary_pot_battery import (
                 _ENGINE_OUTER_TIMEOUT_S,
@@ -5081,6 +5068,9 @@ def _predict_sossi_residue_cohort(
                             timeout_s=timeout_s,
                             allow_extrapolation=True,
                             allow_out_of_envelope=True,
+                        )
+                        engine_flags.update(
+                            str(flag) for flag in getattr(state, "flags", ())
                         )
                     except ImccNonconvergenceError as exc:
                         raise ResidueEngineNonconvergence("openimcc", str(exc)) from exc
@@ -5167,6 +5157,7 @@ def _predict_sossi_residue_cohort(
                 PO2_COMMANDED,
                 Po2Request,
                 internal_analytical_residue_vapor_pressure,
+                _vapor_diagnostic_high_t_activity_and_openimcc_flags,
                 _new_internal_analytical_core,
             )
 
@@ -5188,6 +5179,15 @@ def _predict_sossi_residue_cohort(
                     ),
                     include_diagnostic_shadows=False,
                 )
+                vapor_diagnostic = response.diagnostics.get(
+                    "vapor_pressure_diagnostic"
+                )
+                _, openimcc_flags = (
+                    _vapor_diagnostic_high_t_activity_and_openimcc_flags(
+                        vapor_diagnostic
+                    )
+                )
+                engine_flags.update(openimcc_flags)
                 return response.vapor_pressures_Pa
 
         try:
@@ -5423,6 +5423,7 @@ def _predict_sossi_residue_cohort(
                     "integration": geometry_refinement,
                     "gas_channel_omissions": omissions,
                     "channel_missing_elements": tuple(missing_elements),
+                    "engine_flags": tuple(sorted(engine_flags)),
                     **(
                         {"engine_binding_identity": engine_binding_identity}
                         if engine_binding_identity is not None

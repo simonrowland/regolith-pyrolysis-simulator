@@ -485,9 +485,9 @@ def test_markova_partial_residue_score_carries_redox_diagnostic(
     paper_window_notice = paper_window_notices[0]
     assert paper_window_notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
     assert paper_window_notice.authority is Authority.EXTRAPOLATED
-    assert paper_window_notice.band == paper_window_notice.reason
-    assert "paper-demonstrated domain" in paper_window_notice.band
-    assert "T=2156.15 K" in paper_window_notice.band
+    assert paper_window_notice.band == "[2500, 3500] K"
+    assert "paper-demonstrated domain" in paper_window_notice.reason
+    assert "T=2156.15 K" in paper_window_notice.reason
 
     with monkeypatch.context() as without_engine_flag_notices:
         without_engine_flag_notices.setattr(

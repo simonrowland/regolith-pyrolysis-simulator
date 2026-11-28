@@ -1768,6 +1768,29 @@ def engine_flags_from_result(
     return notices, authority, certified_band
 
 
+def _vapor_diagnostic_high_t_activity_and_openimcc_flags(
+    vapor_diagnostic: Any,
+) -> tuple[Mapping[str, Any] | None, tuple[str, ...]]:
+    """Read the high-T melt record and its OpenIMCC flags once."""
+
+    high_t_activity = (
+        vapor_diagnostic.get("high_t_melt_activity")
+        if isinstance(vapor_diagnostic, Mapping)
+        else None
+    )
+    raw_flags = (
+        high_t_activity.get("openimcc_flags")
+        if isinstance(high_t_activity, Mapping)
+        else None
+    )
+    flags = (
+        tuple(flag for flag in raw_flags if isinstance(flag, str) and flag)
+        if isinstance(raw_flags, Sequence) and not isinstance(raw_flags, (str, bytes))
+        else ()
+    )
+    return high_t_activity, flags
+
+
 def cell_score_authority(cell: Any, *, refused: bool) -> str:
     """Envelope authority from the cell. Bridge only when the engine set none."""
 
@@ -3882,6 +3905,9 @@ def _internal_analytical_vapor_pressure_adapter(
                         "band": str(detail),
                     }
                 )
+    high_t_activity, openimcc_flags = (
+        _vapor_diagnostic_high_t_activity_and_openimcc_flags(core_diagnostic)
+    )
     floor_notices = core_diagnostic.get("pO2_floor_inversion_notices_by_species")
     if isinstance(floor_notices, Mapping):
         for species, detail in floor_notices.items():
@@ -3895,6 +3921,21 @@ def _internal_analytical_vapor_pressure_adapter(
 
     imcc_notices = [*oxygen_notices]
     imcc_notices.extend(core_flags)
+    if openimcc_flags:
+        from simulator.melt_backend.openimcc_bridge import (
+            _is_paper_demonstrated_window_flag,
+        )
+
+        imcc_notices.extend(
+            {
+                "kind": "openimcc_flag",
+                "flag": flag,
+                "reason": flag,
+                "authority": AUTHORITY_EXTRAPOLATED,
+            }
+            for flag in openimcc_flags
+            if _is_paper_demonstrated_window_flag(flag)
+        )
     vapor_authority = core_diagnostic.get("vapor_pressure_authority")
     authority_status = (
         str(vapor_authority.get("status") or "unknown")
@@ -3927,7 +3968,6 @@ def _internal_analytical_vapor_pressure_adapter(
         "vapor_pressure_diagnostic": core_diagnostic,
         "imcc_notices": imcc_notices,
     }
-    high_t_activity = core_diagnostic.get("high_t_melt_activity")
     if isinstance(high_t_activity, Mapping) and high_t_activity.get("backend_failure_disposition"):
         # imcc_nonconvergence and backend absence are not request-deterministic.
         # equilibrium_to_hot leaves cacheable=False while this field is set.

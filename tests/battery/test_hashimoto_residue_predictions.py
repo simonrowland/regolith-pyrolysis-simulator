@@ -330,6 +330,43 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
         row for row in predictions if row.alpha_arm == _HASHIMOTO_PRIMARY_ALPHA_ARM
     )
 
+    from simulator.battery.enums import Authority, Engine, NoticeKind, Quantity
+    from simulator.battery.score import (
+        _hashimoto_residue_prediction,
+        _residue_prediction_cache_entry,
+        load_score_context,
+    )
+
+    context = load_score_context(sources=(SOURCE.stem,))
+    reference = next(
+        row
+        for row in context.observations.values()
+        if row.experiment_id == primary.experiment_id
+        and row.identity.species.formula == "SiO2"
+        and row.identity.quantity.value is Quantity.RESIDUE_COMPONENT_COMPOSITION
+    )
+    score_cache = {}
+    _residue_prediction_cache_entry(
+        score_cache,
+        SOURCE.stem,
+        Engine.OPENIMCC,
+        value={
+            row.experiment_id + "::" + row.alpha_arm: row for row in predictions
+        },
+    )
+    scored = _hashimoto_residue_prediction(
+        context, reference, Engine.OPENIMCC, score_cache
+    )
+    paper_window_notices = [
+        notice
+        for notice in scored.notices
+        if "paper-demonstrated-window" in notice.reason
+    ]
+    assert len(paper_window_notices) == 1
+    assert paper_window_notices[0].kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+    assert paper_window_notices[0].authority is Authority.EXTRAPOLATED
+    assert paper_window_notices[0].band == "[2500, 3500] K"
+
     assert primary.experiment_id == "hashimoto-1983-run-17c3-2"
     assert primary.primary_geometry_policy_id == "sphere_shrinking"
     assert {

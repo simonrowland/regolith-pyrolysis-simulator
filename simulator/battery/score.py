@@ -2641,12 +2641,19 @@ def _residue_engine_flag_notices(
     """Translate residue engine flags into scored notices once per flag."""
 
     notices: list[Notice] = []
-    seen: set[str] = set()
-    for flag in flags:
-        if flag in seen:
-            continue
-        seen.add(flag)
-        paper_window = "paper-demonstrated-window" in flag
+    distinct_flags = tuple(dict.fromkeys(flags))
+    from simulator.melt_backend.openimcc_bridge import (
+        _is_paper_demonstrated_window_flag,
+        _paper_demonstrated_temperature_domain_K,
+    )
+
+    for flag in distinct_flags:
+        paper_window = _is_paper_demonstrated_window_flag(flag)
+        paper_band = None
+        if paper_window:
+            domain = _paper_demonstrated_temperature_domain_K((flag,))
+            if domain is not None:
+                paper_band = f"[{domain[0]:g}, {domain[1]:g}] K"
         extrapolated = (
             paper_window
             or flag == "openimcc_extrapolated"
@@ -2665,7 +2672,7 @@ def _residue_engine_flag_notices(
                 affected_quantities=(quantity,),
                 reason=flag,
                 origin=origin,
-                band=flag if paper_window else None,
+                band=paper_band if paper_window else None,
                 authority=(Authority.EXTRAPOLATED if paper_window else None),
             )
         )
@@ -8185,11 +8192,27 @@ def cell_notices(
 
     notices: list[Notice] = []
     raw_notices = list(getattr(cell, "notices", None) or [])
+    openimcc_flags = tuple(
+        row["flag"]
+        for row in raw_notices
+        if isinstance(row, Mapping)
+        and row.get("kind") == "openimcc_flag"
+        and isinstance(row.get("flag"), str)
+    )
+    notices.extend(
+        _residue_engine_flag_notices(
+            openimcc_flags,
+            quantity=quantity,
+            origin=f"engine:{engine.value}",
+        )
+    )
     for row in raw_notices:
         if not isinstance(row, Mapping):
             continue
         kind = str(row.get("kind") or "")
-        if _row_out_of_certified_band(kind, row):
+        if kind == "openimcc_flag":
+            continue
+        elif _row_out_of_certified_band(kind, row):
             raw_band = row.get("certified_band") or row.get("band")
             band = (
                 json.dumps(
@@ -18222,6 +18245,13 @@ def _sossi_residue_prediction(
                 band=str(band) if band is not None else None,
             ),
         ]
+        notices.extend(
+            _residue_engine_flag_notices(
+                tuple(provenance.get("engine_flags") or ()),
+                quantity=reported_quantity,
+                origin=f"engine:{engine.value}",
+            )
+        )
         activity_extensions = provenance.get("melt_activity_extensions")
         mno_activity_extension = (
             activity_extensions.get("MnO")

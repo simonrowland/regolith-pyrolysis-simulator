@@ -7,6 +7,7 @@ from pathlib import Path
 import pytest
 
 from simulator.battery.enums import (
+    Authority,
     Engine,
     MetricOperation,
     MethodToken,
@@ -170,6 +171,25 @@ def test_mendybaev_residue_scores_are_flagged_by_bead_group(bead_group, mendybae
         prediction = _langmuir_residue_prediction(
             context, reference, Engine.INTERNAL_ANALYTICAL, cache
         )
+        if bead_group == MENDYBAEV_BEAD_GROUPS[0] and reference == residue_rows[0]:
+            openimcc_prediction = _langmuir_residue_prediction(
+                context, reference, Engine.OPENIMCC, {}
+            )
+            paper_window_notices = [
+                notice
+                for notice in openimcc_prediction.notices
+                if "paper-demonstrated-window" in notice.reason
+            ]
+            assert len(paper_window_notices) == 1
+            assert paper_window_notices[0].authority is Authority.EXTRAPOLATED
+            assert paper_window_notices[0].band == "[2500, 3500] K"
+            openimcc_residual, _ = compile_residual(
+                reference,
+                Engine.OPENIMCC,
+                context=context,
+                prediction=openimcc_prediction,
+            )
+            assert paper_window_notices[0] in openimcc_residual.notices
         residual, _ = compile_residual(
             reference,
             Engine.INTERNAL_ANALYTICAL,

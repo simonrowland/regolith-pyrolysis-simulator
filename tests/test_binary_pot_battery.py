@@ -507,6 +507,29 @@ def test_internal_analytical_core_out_of_band_flag_reaches_cell_notices() -> Non
     assert notice["reason"]
     assert notice["authority"] == AUTHORITY_EXTRAPOLATED
     assert notice["band"]
+    paper_flags = [
+        row
+        for row in extrapolated.notices
+        if row.get("kind") == "openimcc_flag"
+        and "paper-demonstrated-window" in row.get("flag", "")
+    ]
+    assert len(paper_flags) == 1
+
+    from simulator.battery.enums import Authority, Engine, NoticeKind, Quantity
+    from simulator.battery.score import cell_notices
+
+    scored_notices = cell_notices(
+        Quantity.ACTIVITY, Engine.INTERNAL_ANALYTICAL, extrapolated
+    )
+    paper_window_notices = [
+        row
+        for row in scored_notices
+        if "paper-demonstrated-window" in row.reason
+    ]
+    assert len(paper_window_notices) == 1
+    assert paper_window_notices[0].kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+    assert paper_window_notices[0].authority is Authority.EXTRAPOLATED
+    assert paper_window_notices[0].band == "[2500, 3500] K"
 
     in_band = equilibrate_cell(
         handle,

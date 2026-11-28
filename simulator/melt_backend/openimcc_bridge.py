@@ -1046,6 +1046,53 @@ def _temperature_domain_K() -> tuple[float, float]:
     return max(low for low, _ in domains), min(high for _, high in domains)
 
 
+def _is_paper_demonstrated_window_flag(flag: str) -> bool:
+    return "paper-demonstrated-window" in flag
+
+
+def _paper_demonstrated_temperature_domain_K(
+    flags: Sequence[str],
+) -> tuple[float, float] | None:
+    """Resolve the paper window carried by OpenIMCC paper-window flags."""
+
+    flagged_rows = {
+        row.strip()
+        for flag in flags
+        if _is_paper_demonstrated_window_flag(flag)
+        for row in flag.partition("rows:")[2].split(",")
+        if row.strip()
+    }
+    if not flagged_rows:
+        return None
+    paper_domains = getattr(
+        _load_pack(DEFAULT_BACKEND_PACK_NAME), "paper_domains", None
+    )
+    if not isinstance(paper_domains, Mapping):
+        return None
+    intervals: list[tuple[float, float]] = []
+    for row in flagged_rows:
+        if row not in paper_domains:
+            return None
+        domain = paper_domains[row]
+        if not isinstance(domain, Sequence) or isinstance(domain, (str, bytes)):
+            return None
+        if len(domain) != 2:
+            return None
+        try:
+            low, high = float(domain[0]), float(domain[1])
+        except (TypeError, ValueError, OverflowError):
+            return None
+        if not math.isfinite(low) or not math.isfinite(high) or low > high:
+            return None
+        intervals.append((low, high))
+    if not intervals:
+        return None
+    return (
+        min(low for low, _high in intervals),
+        max(high for _low, high in intervals),
+    )
+
+
 def _pack_digest(pack: Any) -> str:
     value = getattr(pack, "binding_digest", None)
     if not isinstance(value, str) or not value:
