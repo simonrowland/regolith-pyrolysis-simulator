@@ -27,6 +27,12 @@ from simulator.fidelity_vocabulary import (
 from simulator.scalar_boundary import is_declared_real_scalar
 
 
+INVALID_EVAPORATION_STOICHIOMETRY_REASON = (
+    "invalid_evaporation_stoichiometry"
+)
+INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC = "invalid_stoich_by_species"
+
+
 _LEGITIMATE_BOOLEAN_CONTROL_INPUTS = frozenset(
     {
         "accumulator_enabled",

@@ -1364,6 +1364,44 @@ def _w3_dispatch_with_stir(stir_control) -> dict:
     return result.diagnostic['evaporation_series_resistance']['Na']
 
 
+def test_invalid_stoich_gas_prepass_skips_each_bad_species_and_keeps_na():
+    result = _w3_result_with_controls(
+        1.0,
+        vapour_batch_flux_pressures_Pa={
+            "Fe": 100.0,
+            "Si": 100.0,
+            "Na": 100.0,
+        },
+        molar_mass_kg_mol={"Fe": 0.056, "Si": 0.028, "Na": 0.023},
+        stoich_by_species={
+            "Fe": {
+                "parent_oxide": "FeO",
+                "oxide_per_product_kg": "invalid",
+                "O2_per_product_kg": 0.0,
+            },
+            "Si": {
+                "parent_oxide": "SiO2",
+                "oxide_per_product_kg": "invalid",
+                "O2_per_product_kg": 0.0,
+            },
+            "Na": {
+                "parent_oxide": "Na2O",
+                "oxide_per_product_kg": 1.347,
+                "O2_per_product_kg": 0.347,
+            },
+        },
+        available_oxide_kg={"Fe": 10.0, "Si": 10.0, "Na": 10.0},
+        evaporation_series_resistance={"gas_resistance_enabled": True},
+    )
+
+    assert result.status == "ok"
+    assert result.diagnostic["evaporation_flux_kg_hr"]["Na"] > 0.0
+    assert result.diagnostic["invalid_stoich_by_species"] == {
+        "Fe": "invalid_evaporation_stoichiometry",
+        "Si": "invalid_evaporation_stoichiometry",
+    }
+
+
 @pytest.mark.parametrize("area", [-1.0, float("nan"), float("inf")])
 @pytest.mark.xdist_group("serial")
 def test_provider_refuses_invalid_melt_surface_area(area):
@@ -2166,12 +2204,9 @@ def test_request_wide_provider_refusal_keeps_original_reason():
     assert unavailable == {}
     assert overlay.get("notices", []) == []
     refusal = _provider_flux_outcome_refusal(
-        SimpleNamespace(),
         result.status,
         result.diagnostic,
         unavailable,
-        overlay,
-        selector_overlay={},
     )
     assert isinstance(refusal, EvaporationFluxRefusal)
     assert refusal.reason == "invalid_melt_surface_area_m2"

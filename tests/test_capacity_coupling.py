@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+from collections.abc import Mapping
 from dataclasses import asdict, replace
 from pathlib import Path
 from types import SimpleNamespace
@@ -18,7 +19,7 @@ from engines.builtin.overhead_bleed import (
     OXYGEN_SPECIES,
     compressible_pressure_capacity_fraction,
 )
-from simulator.accounting import resolve_species_formula
+from simulator.accounting import AccountingError, resolve_species_formula
 from simulator.alpha_kinetics import ANALYTICAL_UPPER_BOUND_ALPHA_STATUS
 from simulator.capacity_coupling import (
     CapacityCouplingRefusalError,
@@ -47,7 +48,6 @@ from simulator.vapour_rail.batch import (
     FluxEligible,
     PressureRefusal,
     PressureValue,
-    ZeroByPhysics,
 )
 from simulator.vapour_rail.catalog import OUT_OF_RANGE_STATUS
 from simulator.vapour_rail.instrumentation import (
@@ -88,7 +88,7 @@ def _real_capacity_sim():
 
 
 @pytest.mark.parametrize("path", ["live", "capacity"])
-def test_invalid_molar_mass_is_species_local(path, monkeypatch):
+def test_invalid_molar_mass_remains_fail_loud(path, monkeypatch):
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
@@ -120,42 +120,13 @@ def test_invalid_molar_mass_is_species_local(path, monkeypatch):
             "_cold_train_capacity_policy",
             lambda: (capacity, cold_train),
         )
-        result = PyrolysisSimulator._compute_capacity_coupling_shadow_impl(
-            sim, equilibrium
-        )
-        assert isinstance(result, CapacityShadowResult)
-        rates = result.evaporation_flux_kg_hr
+        with pytest.raises(AccountingError, match="Fe.*molar_mass_g_mol"):
+            PyrolysisSimulator._compute_capacity_coupling_shadow_impl(
+                sim, equilibrium
+            )
     else:
-        result = sim._calculate_evaporation(equilibrium)
-        rates = result.species_kg_hr
-
-    assert rates.get("Na", 0.0) > 0.0
-    assert "Fe" not in rates
-    overlay = sim._last_vapour_batch_flux_overlay
-    assert any(
-        notice.get("kind") == "vapour_batch_unresolved"
-        and notice.get("species") == "Fe"
-        and notice.get("reason") == "missing_molar_mass"
-        for notice in overlay.get("notices", ())
-        if isinstance(notice, dict)
-    )
-    assert any(
-        notice.get("kind") == "transport_parameters_estimated"
-        and notice.get("species") == "Fe"
-        for notice in overlay.get("notices", ())
-        if isinstance(notice, dict)
-    )
-    if path == "capacity":
-        bound = next(
-            notice
-            for notice in overlay["notices"]
-            if notice.get("kind")
-            == "capacity_solve_excludes_unavailable_species"
-        )
-        assert bound["excluded_species"] == [{
-            "species": "Fe",
-            "reason": "missing_molar_mass",
-        }]
+        with pytest.raises(AccountingError, match="Fe.*molar_mass_g_mol"):
+            sim._calculate_evaporation(equilibrium)
 
 
 @pytest.mark.xdist_group("serial")
@@ -170,7 +141,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
     species_ids = ("Fe", "Si")
     states = (
         "resolved",
-        "catalog_proven_zero",
         "closure_proven_zero",
         "unavailable_catalog",
         "unavailable_parent",
@@ -213,7 +183,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             dict(zip(species_ids, (left, right))),
         )
         for peer_state in (
-            "catalog_proven_zero",
             "closure_proven_zero",
             "unavailable_catalog",
             "unavailable_parent",
@@ -306,7 +275,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         closure_publications_by_host = {}
         booked_by_production_step = set()
         case_capacity_should_refuse = not any(
-            state in {"resolved", "catalog_proven_zero", "closure_proven_zero"}
+            state in {"resolved", "closure_proven_zero"}
             for state in state_by_species.values()
         )
         expected_refusal_reason = (
@@ -371,7 +340,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     # Peer-not-requested removes it from both the actual
                     # request and the real equilibrium source map.
                     case_equilibrium.vapor_pressures_Pa.pop(species, None)
-                elif state in {"unavailable_transport", "catalog_proven_zero"}:
+                elif state == "unavailable_transport":
                     from simulator.condensation import _LENNARD_JONES_PARAMS
 
                     local.delitem(
@@ -419,40 +388,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         target.vapor_pressures["metals"]["Fe"].pop(
                             "critical_pressure_atm", None
                         )
-                    elif state == "catalog_proven_zero":
-                        # Production has no input/configuration that constructs
-                        # ZeroByPhysics today. Keep the real catalog request,
-                        # then use this narrow typed-answer seam; the production
-                        # selector, closure, provider, and Picard loop still run.
-                        real_builder = target.build_vapour_batch
-
-                        def build_with_proven_zero(
-                            *,
-                            _species=species,
-                            _real_builder=real_builder,
-                            **kwargs,
-                        ):
-                            batch = _real_builder(**kwargs)
-                            channels = dict(batch.channels_by_species)
-                            answer = channels[_species]
-                            zero = ZeroByPhysics(
-                                "b1318_narrow_catalog_zero_test_seam"
-                            )
-                            channels[_species] = replace(
-                                answer,
-                                pressure=zero,
-                                selected_runtime_pressure=zero,
-                            )
-                            return replace(
-                                batch,
-                                channels_by_species=channels,
-                                flux_active_species_ids=(
-                                    batch.flux_active_species_ids - {_species}
-                                ),
-                            )
-
-                        target.build_vapour_batch = build_with_proven_zero
-
             if "unavailable_parent" in state_by_species.values():
                 missing_parent_species = {
                     species
@@ -495,7 +430,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 from engines.builtin.evaporation_flux import (
                     BuiltinEvaporationFluxProvider,
                 )
-                import simulator.state as state_module
 
                 real_dispatch = BuiltinEvaporationFluxProvider.dispatch
                 refused_species_ids = {
@@ -503,12 +437,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     for species, state in state_by_species.items()
                     if state == "provider_refusal"
                 }
-                for refused_species in refused_species_ids:
-                    local.delitem(
-                        state_module.MOLAR_MASS,
-                        refused_species,
-                        raising=False,
-                    )
 
                 def capture_and_refuse_provider_channel(provider, request):
                     controls = dict(request.control_inputs)
@@ -524,12 +452,14 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     )
                     if not refused_species_ids.intersection(requested):
                         return real_dispatch(provider, request)
-                    molar_masses = dict(
-                        controls.get("molar_mass_kg_mol", {}) or {}
+                    stoich_by_species = copy.deepcopy(
+                        controls.get("stoich_by_species", {}) or {}
                     )
                     for refused_species in refused_species_ids:
-                        molar_masses.pop(refused_species, None)
-                    controls["molar_mass_kg_mol"] = molar_masses
+                        stoich_by_species[refused_species][
+                            "oxide_per_product_kg"
+                        ] = "invalid"
+                    controls["stoich_by_species"] = stoich_by_species
                     result = real_dispatch(
                         provider,
                         replace(request, control_inputs=controls),
@@ -537,8 +467,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     diagnostic = dict(result.diagnostic or {})
                     provider_statuses.append({
                         "status": result.status,
-                        "missing_molar_mass": dict(
-                            diagnostic.get("missing_molar_mass", {}) or {}
+                        "invalid_stoich_by_species": dict(
+                            diagnostic.get("invalid_stoich_by_species", {}) or {}
                         ),
                     })
                     return result
@@ -608,13 +538,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             step_sim._get_equilibrium = lambda: case_equilibrium
             transition_start = len(step_sim.atom_ledger.transitions)
             active_provider_path[0] = "step"
+            step_refusal = None
             try:
                 step_sim.step()
             except EvaporationFluxRefusal as exc:
-                pytest.fail(
-                    f"live step refused species-local outcomes in "
-                    f"{case_name}: {exc.reason}"
-                )
+                step_refusal = exc
             booked_by_production_step = {
                 species
                 for transition in step_sim.atom_ledger.transitions[transition_start:]
@@ -635,12 +563,18 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         zero_by_physics = {
             species
             for species, state in state_by_species.items()
-            if state in {"catalog_proven_zero", "closure_proven_zero"}
+            if state == "closure_proven_zero"
         }
-        assert live_refusal is None, case_name
+        assert (live_refusal is not None) is case_capacity_should_refuse, case_name
         assert (capacity_refusal is not None) is case_capacity_should_refuse, case_name
+        assert (step_refusal is not None) is case_capacity_should_refuse, case_name
         if case_capacity_should_refuse:
+            assert (
+                live_refusal.reason
+                == "vapour_batch_no_debiting_pressure_outcome"
+            ), case_name
             assert capacity_refusal.reason == expected_refusal_reason, case_name
+            assert step_refusal.reason == live_refusal.reason, case_name
 
         excluded_booking_species = set(unavailable)
         if "Fe" in unavailable:
@@ -670,7 +604,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             }
             for refused_species in refused_species_ids:
                 assert any(
-                    refused.get("missing_molar_mass", {}).get(
+                    refused.get("invalid_stoich_by_species", {}).get(
                         refused_species
                     )
                     for refused in provider_statuses
@@ -727,7 +661,25 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         "restarted_unavailable_species", ()
                     )
                 )
-                assert parent_species <= restarted, (case_name, restarted)
+                if host is capacity_sim:
+                    assert parent_species <= restarted, (
+                        case_name,
+                        restarted,
+                    )
+                else:
+                    assert parent_species.isdisjoint(restarted), (
+                        case_name,
+                        restarted,
+                    )
+            if len(parent_species) < len(state_by_species):
+                assert len(provider_request_maps_by_path["live"]) == 1, (
+                    case_name,
+                    provider_request_maps_by_path,
+                )
+                assert len(provider_request_maps_by_path["step"]) == 1, (
+                    case_name,
+                    provider_request_maps_by_path,
+                )
             if len(parent_species) == len(state_by_species):
                 assert case_capacity_should_refuse, case_name
                 assert capacity_refusal is not None, case_name
@@ -756,15 +708,20 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 for notice in refusal_overlay.get("notices", ())
                 if isinstance(notice, dict)
             ), case_name
-            assert isinstance(live_flux, EvaporationFlux), case_name
-            assert live_flux.species_kg_hr == {}, case_name
+            assert live_refusal is not None, case_name
+            live_refusal_overlay = live_refusal.diagnostic[
+                "vapour_batch_flux_overlay"
+            ]
             live_noticed = {
                 str(notice.get("species"))
-                for notice in live_overlay.get("notices", ())
+                for notice in live_refusal_overlay.get("notices", ())
                 if isinstance(notice, dict)
                 and notice.get("kind") == "vapour_batch_unresolved"
             }
-            assert unavailable == live_noticed, (case_name, live_overlay)
+            assert unavailable == live_noticed, (
+                case_name,
+                live_refusal_overlay,
+            )
             live_rates_by_case[case_name] = {}
             capacity_rates_by_case[case_name] = {}
             capacity_partials_by_case[case_name] = {}
@@ -933,16 +890,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 assert batch is not None
                 assert species not in batch.requested_species_ids, case_name
 
-            if state == "catalog_proven_zero":
-                assert species not in sim._vapour_batch_hour_availability[
-                    "transport_eligibility_by_species"
-                ], case_name
-                authority = live_flux.carrier_authority_by_species[species]
-                assert authority["pressure"] == {
-                    "kind": "zero_by_physics",
-                    "evidence_ref": "b1318_narrow_catalog_zero_test_seam",
-                }, case_name
-
     for case_name, state_by_species in cases:
         unavailable = {
             species
@@ -1018,7 +965,45 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
     )
 
 
-def test_live_provider_missing_mass_keeps_peer_without_restart(monkeypatch):
+def test_catalog_zero_comes_from_ferric_only_feedstock_composition():
+    from simulator.state import resolve_species_formula
+    from simulator.vapour_rail.batch import ZeroByPhysics
+
+    feedstocks = _load_yaml("feedstocks.yaml")
+    composition = feedstocks["lunar_mare_low_ti"]["composition_wt_pct"]
+    feo_weight_pct = composition.pop("FeO")
+    formula_registry = _real_capacity_sim().species_formula_registry
+    feo_molar_mass = resolve_species_formula(
+        "FeO", formula_registry
+    ).molar_mass_g_per_mol()
+    fe2o3_molar_mass = resolve_species_formula(
+        "Fe2O3", formula_registry
+    ).molar_mass_g_per_mol()
+    composition["Fe2O3"] = (
+        feo_weight_pct * fe2o3_molar_mass / (2.0 * feo_molar_mass)
+    )
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        _load_yaml("vapor_pressures.yaml"),
+        feedstocks,
+        _load_yaml("setpoints.yaml"),
+    )
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = sim._get_equilibrium()
+    flux = sim._calculate_evaporation(equilibrium)
+
+    batch = sim._last_vapour_batch
+    assert batch is not None
+    assert "Fe" in batch.requested_species_ids
+    assert isinstance(batch.channels_by_species["Fe"].pressure, ZeroByPhysics)
+    assert "Fe" not in sim._vapour_batch_hour_availability[
+        "transport_eligibility_by_species"
+    ]
+    assert flux.species_kg_hr["Na"] > 0.0
+
+
+def test_live_provider_missing_mass_fails_whole_request(monkeypatch):
     from engines.builtin.evaporation_flux import (
         BuiltinEvaporationFluxProvider,
     )
@@ -1054,29 +1039,16 @@ def test_live_provider_missing_mass_keeps_peer_without_restart(monkeypatch):
         "dispatch",
         fail_fe_mass_inside_real_provider,
     )
-    flux = sim._calculate_evaporation(equilibrium)
+    with pytest.raises(EvaporationFluxRefusal) as refusal:
+        sim._calculate_evaporation(equilibrium)
 
-    assert isinstance(flux, EvaporationFlux)
     assert len(dispatch_species) == 1
     assert "Fe" in dispatch_species[0]
     assert "Si" in dispatch_species[0]
-    assert flux.species_kg_hr["Si"] > 0.0
-    assert "Fe" not in flux.species_kg_hr
-    assert sim._last_evaporation_flux_diagnostic["missing_molar_mass"]["Fe"]["policy"] == (
+    assert refusal.value.reason == "missing_molar_mass"
+    assert refusal.value.diagnostic["missing_molar_mass"]["Fe"]["policy"] == (
         "fail_loud_missing_molar_mass"
     )
-    notices = [
-        notice
-        for notice in sim._last_vapour_batch_flux_overlay["notices"]
-        if isinstance(notice, dict)
-        and notice.get("kind") == "vapour_batch_unresolved"
-    ]
-    assert notices == [{
-        "kind": "vapour_batch_unresolved",
-        "species": "Fe",
-        "hour": int(sim.melt.hour),
-        "reason": "missing_molar_mass",
-    }]
 
 
 def test_live_late_parent_failure_keeps_peer_without_restart(monkeypatch):
@@ -1086,6 +1058,14 @@ def test_live_late_parent_failure_keeps_peer_without_restart(monkeypatch):
     equilibrium = sim._get_equilibrium()
     real_resolve = sim._resolve_evaporation_batch_flux_state
     resolver_calls = []
+    real_dispatch = sim._dispatch_only
+    dispatch_calls = []
+
+    def count_dispatch(intent, **kwargs):
+        dispatch_calls.append(intent)
+        return real_dispatch(intent, **kwargs)
+
+    monkeypatch.setattr(sim, "_dispatch_only", count_dispatch)
 
     def count_resolve(*args, **kwargs):
         resolver_calls.append(None)
@@ -1111,6 +1091,7 @@ def test_live_late_parent_failure_keeps_peer_without_restart(monkeypatch):
     assert isinstance(flux, EvaporationFlux)
     assert len(resolver_calls) == 1
     assert len(aux_species) == 1
+    assert len(dispatch_calls) == 1
     assert "Fe" in aux_species[0]
     assert flux.species_kg_hr["Si"] > 0.0
     assert "Fe" not in flux.species_kg_hr
@@ -1120,9 +1101,14 @@ def test_live_late_parent_failure_keeps_peer_without_restart(monkeypatch):
         and notice.get("reason") == "missing_evaporation_stoichiometry"
         for notice in sim._last_vapour_batch_flux_overlay["notices"]
     )
+    assert not sim._vapour_batch_hour_availability.get(
+        "restarted_unavailable_species"
+    )
 
 
-def test_invalid_stoich_provider_refusal_keeps_resolved_peer(monkeypatch):
+def test_invalid_stoich_provider_records_all_bad_channels_and_keeps_peer(
+    monkeypatch,
+):
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
@@ -1139,9 +1125,13 @@ def test_invalid_stoich_provider_refusal_keeps_resolved_peer(monkeypatch):
             transport_sidecar=getattr(control_inputs, "transport_sidecar", {}),
         )
         stoich_by_species = copy.deepcopy(controls["stoich_by_species"])
-        assert "Fe" in stoich_by_species
-        stoich_by_species["Fe"]["oxide_per_product_kg"] = "invalid"
+        assert {"Fe", "Si", "Na"} <= set(stoich_by_species)
+        for species in ("Fe", "Si"):
+            stoich_by_species[species]["oxide_per_product_kg"] = "invalid"
         controls["stoich_by_species"] = stoich_by_species
+        series = dict(controls.get("evaporation_series_resistance", {}) or {})
+        series["gas_resistance_enabled"] = True
+        controls["evaporation_series_resistance"] = series
         return real_dispatch(
             intent, control_inputs=controls, **kwargs
         )
@@ -1153,18 +1143,98 @@ def test_invalid_stoich_provider_refusal_keeps_resolved_peer(monkeypatch):
 
     assert isinstance(flux, EvaporationFlux)
     assert dispatch_calls
-    assert flux.species_kg_hr["Si"] > 0.0
+    assert flux.species_kg_hr["Na"] > 0.0
     assert "Fe" not in flux.species_kg_hr
-    assert sim._last_evaporation_flux_diagnostic["reason"] == (
+    assert "Si" not in flux.species_kg_hr
+    assert sim._last_evaporation_flux_diagnostic[
         "invalid_stoich_by_species"
-    )
-    assert sim._last_evaporation_flux_diagnostic["species"] == "Fe"
-    assert any(
-        notice.get("kind") == "vapour_batch_unresolved"
-        and notice.get("species") == "Fe"
-        and notice.get("reason") == "invalid_stoich_by_species"
+    ] == {
+        "Fe": "invalid_evaporation_stoichiometry",
+        "Si": "invalid_evaporation_stoichiometry",
+    }
+    unresolved = {
+        notice.get("species"): notice.get("reason")
         for notice in sim._last_vapour_batch_flux_overlay["notices"]
+        if isinstance(notice, Mapping)
+        and notice.get("kind") == "vapour_batch_unresolved"
+    }
+    assert unresolved["Fe"] == "invalid_evaporation_stoichiometry"
+    assert unresolved["Si"] == "invalid_evaporation_stoichiometry"
+
+
+@pytest.mark.parametrize("path", ("live", "capacity"))
+def test_invalid_stoich_is_frozen_before_first_capacity_or_live_dispatch(
+    monkeypatch, path
+):
+    from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
+
+    sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
+    sim.melt.temperature_C = 1600.0
+    equilibrium = sim._get_equilibrium()
+    for species in ("Fe", "Si"):
+        row = sim.vapor_pressures["metals"][species]
+        row["stoich_oxide_per_vapor"] = "invalid"
+        row["stoich_O2_per_vapor"] = 0.0
+    kernel_config = dict(sim.setpoints.get("chemistry_kernel", {}) or {})
+    series_config = dict(
+        kernel_config.get("evaporation_series_resistance", {}) or {}
     )
+    series_config["gas_resistance_enabled"] = True
+    kernel_config["evaporation_series_resistance"] = series_config
+    sim.setpoints["chemistry_kernel"] = kernel_config
+
+    aux = sim._build_evaporation_aux_maps({"Fe": 1.0, "Si": 1.0, "Na": 1.0})
+    assert aux.unavailable_by_species == {
+        "Fe": "invalid_evaporation_stoichiometry",
+        "Si": "invalid_evaporation_stoichiometry",
+    }
+    assert "Na" in aux.stoich_by_species
+
+    dispatch_maps = []
+    real_dispatch = BuiltinEvaporationFluxProvider.dispatch
+
+    def capture_real_dispatch(provider, request):
+        dispatch_maps.append(dict(
+            request.control_inputs.get("vapour_batch_flux_pressures_Pa", {})
+            or {}
+        ))
+        return real_dispatch(provider, request)
+
+    monkeypatch.setattr(
+        BuiltinEvaporationFluxProvider, "dispatch", capture_real_dispatch
+    )
+    if path == "capacity":
+        result = sim._compute_capacity_coupling_shadow_impl(equilibrium)
+        assert isinstance(result, CapacityShadowResult)
+        assert result.evaporation_flux_kg_hr["Na"] > 0.0
+    else:
+        result = sim._calculate_evaporation(equilibrium)
+        assert isinstance(result, EvaporationFlux)
+        assert result.species_kg_hr["Na"] > 0.0
+
+    batch = sim._last_vapour_batch
+    assert batch is not None
+    assert {"Fe", "Si", "Na"} <= set(batch.requested_species_ids)
+    assert set(
+        sim._vapour_batch_hour_availability["requested_catalog_species"]
+    ) == set(batch.requested_species_ids)
+    assert dispatch_maps
+    assert {"Fe", "Si"}.isdisjoint(dispatch_maps[0])
+    assert "Na" in dispatch_maps[0]
+    assert all({"Fe", "Si"}.isdisjoint(request) for request in dispatch_maps)
+    notices = {
+        notice.get("species"): notice.get("reason")
+        for notice in sim._last_vapour_batch_flux_overlay["notices"]
+        if isinstance(notice, Mapping)
+        and notice.get("kind") == "vapour_batch_unresolved"
+    }
+    assert notices["Fe"] == "invalid_evaporation_stoichiometry"
+    assert notices["Si"] == "invalid_evaporation_stoichiometry"
+    if path == "capacity":
+        assert not sim._vapour_batch_hour_availability.get(
+            "restarted_unavailable_species"
+        )
 
 
 def test_langmuir_probe_uses_hkl_without_lj_at_free_molecular_pressure(
@@ -1358,28 +1428,18 @@ def test_capacity_bound_includes_requested_negative_pressure_exclusion(monkeypat
     }
 
 
-def test_aux_map_missing_molar_mass_is_species_local():
+def test_aux_map_missing_molar_mass_remains_fail_loud():
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.vapor_pressures["metals"]["Unobtainium"] = {
         "parent_oxide": "Na2O",
     }
 
-    aux = sim._build_evaporation_aux_maps({
-        "Na": 0.0,
-        "Unobtainium": 0.0,
-    })
-
-    assert aux.unavailable_by_species == {
-        "Unobtainium": "missing_molar_mass",
-    }
-    assert aux.molar_masses_kg_mol["Na"] == pytest.approx(
-        resolve_species_formula(
-            "Na", sim.species_formula_registry
-        ).molar_mass_kg_per_mol()
-    )
-    assert "Unobtainium" not in aux.molar_masses_kg_mol
-    assert "Na" in aux.stoich_by_species
+    with pytest.raises(AccountingError, match="Unobtainium.*molar_mass_g_mol"):
+        sim._build_evaporation_aux_maps({
+            "Na": 0.0,
+            "Unobtainium": 0.0,
+        })
 
 
 @pytest.mark.parametrize("path", ["live", "capacity"])
@@ -2179,7 +2239,7 @@ def test_capacity_interpolation_provenance_precedes_cached_liquid_fraction(
     monkeypatch.setattr(sim, "_get_equilibrium", record_live_solve)
     result = sim._compute_capacity_coupling_shadow_impl(equilibrium)
 
-    assert live_solves == [{}]
+    assert live_solves == [{"bypass_interpolation": True}]
     assert cached_fraction_reads == []
     assert isinstance(result, CapacityShadowResult)
     assert result.evaporation_flux_kg_hr is not None
@@ -2246,7 +2306,7 @@ def test_zero_liquid_capacity_routes_interpolation_to_live_engine(monkeypatch):
         InterpolatedZeroLiquid()
     )
 
-    assert live_solves == [{}]
+    assert live_solves == [{"bypass_interpolation": True}]
     assert isinstance(result, CapacityShadowResult)
     assert result.evaporation_flux_kg_hr is not None
 
@@ -2643,12 +2703,9 @@ def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
     from simulator.evaporation import _provider_flux_outcome_refusal
 
     assert _provider_flux_outcome_refusal(
-        SimpleNamespace(),
         "ok",
         {},
         {"SiO": "provider_flux_outcome_unavailable"},
-        empty_pre_rg,
-        selector_overlay={},
     ) is None
     refusal = EvaporationMixin._vapour_batch_resolution_refusal(
         SimpleNamespace(),
@@ -2660,6 +2717,53 @@ def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
     )
     assert isinstance(refusal, EvaporationFluxRefusal)
     assert refusal.reason == "vapour_batch_no_debiting_pressure_outcome"
+
+
+def test_capacity_exclusion_set_ignores_unrequested_notice_and_pressure():
+    from simulator.evaporation import _capacity_provider_trial_decision
+
+    def decide(overlay):
+        host = SimpleNamespace(
+            melt=SimpleNamespace(hour=0),
+            _vapour_batch_identity="batch-na-only",
+            _vapour_batch_hour_availability={
+                "batch_identity": "batch-na-only",
+                "hour": 0,
+                "member_species": ("Na", "Si"),
+                "requested_catalog_species": ("Na",),
+                "admitted_member_species": ("Na",),
+                "unavailable_by_species": {},
+            },
+        )
+        return _capacity_provider_trial_decision(
+            host,
+            "ok",
+            {"evaporation_flux_kg_hr": {"Na": 0.25}},
+            overlay,
+            expected_species={"Na"},
+            selector_overlay={},
+        )
+
+    unrequested_notice = decide({
+        "notices": [{
+            "kind": "vapour_batch_unresolved",
+            "species": "Si",
+            "hour": 0,
+            "reason": "validation_only_failure",
+        }],
+        "batch_pa_by_species": {"Na": 10.0, "Si": float("nan")},
+        "batch_channel_states": {"Na": "eligible", "Si": "refusal"},
+    })
+    assert unrequested_notice.refusal is None
+    assert unrequested_notice.exclusion_notice is None
+
+    unrequested_pressure = decide({
+        "notices": [],
+        "batch_pa_by_species": {"Na": 10.0, "Si": float("nan")},
+        "batch_channel_states": {"Na": "eligible", "Si": "refusal"},
+    })
+    assert unrequested_pressure.refusal is None
+    assert unrequested_pressure.exclusion_notice is None
 
 
 @pytest.mark.parametrize("path", ["live", "capacity"])
@@ -2711,42 +2815,7 @@ def test_live_keeps_empty_unresolved_hour_capacity_refuses(path):
 def test_provider_terminal_classifier_rejects_series_only_peer():
     from simulator import evaporation as evaporation_module
 
-    diagnostic = {
-        "evaporation_series_resistance": {"Na": {"flux_kg_hr": 0.25}},
-    }
-    overlay = {
-        "notices": [{
-            "kind": "vapour_batch_unresolved",
-            "species": "K",
-            "hour": 3,
-            "reason": "k_catalog_channel_refused",
-        }],
-    }
-    classify = evaporation_module._provider_flux_outcome_refusal
-    refusal = classify(
-        SimpleNamespace(),
-        "ok",
-        diagnostic,
-        {"K": "k_catalog_channel_refused"},
-        overlay,
-        capacity_solve=True,
-    )
-    assert isinstance(refusal, EvaporationFluxRefusal)
-    assert refusal.reason == "vapour_batch_no_debiting_pressure_outcome"
-
-    # The provider's whole-response status keeps precedence over a secondary
-    # carrier record, even when another channel carries zero proof.
-    zero_and_unavailable_overlay = {
-        "batch_channel_states": {"Fe": "zero_by_physics", "K": "refusal"},
-        "notices": [{
-            "kind": "vapour_batch_unresolved",
-            "species": "K",
-            "hour": 3,
-            "reason": "alpha authority unavailable",
-        }],
-    }
-    whole_response_refusal = classify(
-        SimpleNamespace(),
+    whole_response_refusal = evaporation_module._provider_response_refusal(
         "unavailable",
         {
             "missing_transport_parameters": {
@@ -2758,30 +2827,15 @@ def test_provider_terminal_classifier_rejects_series_only_peer():
             "missing_alpha": {"K": {"reason": "alpha authority unavailable"}},
         },
         {"K": "alpha authority unavailable"},
-        zero_and_unavailable_overlay,
-        capacity_solve=True,
     )
     assert isinstance(whole_response_refusal, EvaporationFluxRefusal)
-    assert whole_response_refusal.reason == "evaporation_flux_unavailable"
-    same_species_unavailable = classify(
-        SimpleNamespace(),
-        "ok",
-        {},
-        {"Fe": "conflicting unavailable notice"},
-        {
-            "batch_channel_states": {"Fe": "zero_by_physics"},
-            "notices": [{
-                "kind": "vapour_batch_unresolved",
-                "species": "Fe",
-                "hour": 3,
-                "reason": "conflicting unavailable notice",
-            }],
-        },
-        capacity_solve=True,
+    from simulator.condensation import (
+        _missing_chapman_enskog_transport_reason,
     )
-    assert isinstance(same_species_unavailable, EvaporationFluxRefusal)
-    assert same_species_unavailable.reason == (
-        "vapour_batch_no_debiting_pressure_outcome"
+    assert whole_response_refusal.reason == (
+        _missing_chapman_enskog_transport_reason(
+            whole_response_refusal.diagnostic["missing_transport_parameters"]
+        )
     )
 
 
@@ -2922,11 +2976,16 @@ def test_capacity_picard_restarts_when_production_cap_proof_expires(monkeypatch)
         "zero_by_physics"
     )
     assert all("Fe" not in pressures for pressures in resolver_pressures[1:])
+    production_reason = sim._last_langmuir_surface_oxygen[
+        "refused_species"
+    ]["Fe"]
+    assert production_reason.startswith(
+        "langmuir surface pO2 unavailable; unclosed surface pressure omitted: "
+    )
     assert any(
         notice.get("kind") == "vapour_batch_unresolved"
         and notice.get("species") == "Fe"
-        and notice.get("reason")
-        == "langmuir_surface_oxygen_balance_not_closed"
+        and notice.get("reason") == production_reason
         for notice in sim._last_vapour_batch_flux_overlay["notices"]
     )
     bound = next(
@@ -2936,7 +2995,7 @@ def test_capacity_picard_restarts_when_production_cap_proof_expires(monkeypatch)
     )
     assert bound["excluded_species"] == [{
         "species": "Fe",
-        "reason": "langmuir_surface_oxygen_balance_not_closed",
+        "reason": production_reason,
     }]
     assert bound["bound_direction"] == {
         "resolved_fluxes": "upper",
@@ -2945,9 +3004,7 @@ def test_capacity_picard_restarts_when_production_cap_proof_expires(monkeypatch)
     availability = sim._vapour_batch_hour_availability
     assert availability["late_unavailability_restart_used"] is True
     assert availability["restarted_unavailable_species"] == ("Fe",)
-    assert availability["unavailable_by_species"]["Fe"] == (
-        "langmuir_surface_oxygen_balance_not_closed"
-    )
+    assert availability["unavailable_by_species"]["Fe"] == production_reason
 
 
 
@@ -4713,7 +4770,7 @@ def test_live_zero_liquid_checks_interpolation_before_equilibrium_vapour():
     flux = sim._calculate_evaporation(InterpolatedZeroLiquid())
 
     assert reads == ["source"]
-    assert live_solves == [{}]
+    assert live_solves == [{"bypass_interpolation": True}]
     assert isinstance(flux, EvaporationFlux)
 
 
@@ -4778,7 +4835,7 @@ def test_capacity_zero_liquid_checks_interpolation_before_equilibrium_vapour():
     )
 
     assert reads == ["source"]
-    assert live_solves == [{}]
+    assert live_solves == [{"bypass_interpolation": True}]
     assert isinstance(result, CapacityShadowResult)
     assert result.evaporation_flux_kg_hr is not None
 

@@ -8385,8 +8385,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 cleaned_melt_kg=frozen_cleaned_melt_kg,
                 available_o2_kg=frozen_overhead_o2_kg,
             )
-            final_provider_diagnostic = dict(diagnostic)
-            final_provider_diagnostic['evaporation_flux_kg_hr'] = dict(rates)
             provider_decision = _capacity_provider_trial_decision(
                 self,
                 result.status,
@@ -8394,7 +8392,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 iteration_overlay,
                 expected_species=iteration_flux_pressures or {},
                 selector_overlay=selection_flux_overlay,
-                final_provider_diagnostic=final_provider_diagnostic,
+                final_debit_rates=rates,
+                publisher_zero_proof_diagnostic=diagnostic,
                 provider_warnings=getattr(result, 'warnings', ()) or (),
             )
             if provider_decision.late_member_unavailable_by_species:
@@ -10770,7 +10769,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 f'consuming account-scoped metal/gas inputs; got {unsupported}'
             )
 
-    def _get_equilibrium(self, *, run_post_equilibrium_sulfsat: bool = True):
+    def _get_equilibrium(
+        self,
+        *,
+        run_post_equilibrium_sulfsat: bool = True,
+        bypass_interpolation: bool = False,
+    ):
         """
         Query backend with the mol inventory from the atom ledger.
 
@@ -10798,13 +10802,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
         with bind_simulation_run(self):
             store = _pt0_determinism_store_for(self)
-            if store is not None and getattr(store, 'replay_enabled', False):
+            if (
+                store is not None
+                and getattr(store, 'replay_enabled', False)
+                and not bypass_interpolation
+            ):
                 return store.replay_equilibrium(self)
             cache_write_through = (
                 store is not None
                 and getattr(store, 'write_through_enabled', False)
             )
-            if cache_write_through:
+            if cache_write_through and not bypass_interpolation:
                 cached_result = store.cached_equilibrium(self)
                 if cached_result is not None:
                     from simulator.reduced_real_cache_interpolation import (

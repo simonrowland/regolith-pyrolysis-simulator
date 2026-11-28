@@ -7987,6 +7987,7 @@ def _run_interpolation_class_guard_hour(
     interpolation_source: Mapping[str, Any] | None = None,
     monkeypatch: pytest.MonkeyPatch | None = None,
     replay_interpolation_into_flux: bool = False,
+    run_step: bool = True,
 ) -> tuple[Any, Any, int]:
     sim = _build_pt0_sim(store)
     class CappedDeterministicBackend(RealBackendAuthority):
@@ -8107,7 +8108,7 @@ def _run_interpolation_class_guard_hour(
             )
 
         monkeypatch.setattr(store, "_lookup_interpolated", unguarded_flux_lookup)
-    snapshot = sim.step()
+    snapshot = sim.step() if run_step else None
     return sim, snapshot, backend.calls
 
 
@@ -8264,6 +8265,69 @@ def test_interpolated_flux_replay_mutation_runs_live_equilibrium_before_flux(
     assert live_calls > 0
     assert snapshot.evap_flux.species_kg_hr
     assert interpolated_builder_inputs == []
+
+
+@pytest.mark.parametrize("consumer", ("live", "capacity"))
+def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    consumer: str,
+) -> None:
+    _install_interpolation_test_binding_receipt(tmp_path, monkeypatch)
+    cold_store = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / f"repeated-interpolation-cold-{consumer}.sqlite",
+    )
+    _run_interpolation_class_guard_hour(cold_store)
+    cold_row = next(
+        entry
+        for entry in cold_store._entries.values()
+        if entry.get("artifact") == "equilibrium_post_record"
+    )
+    warm_store = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / f"repeated-interpolation-warm-{consumer}.sqlite",
+    )
+    from simulator.core import PyrolysisSimulator
+    from simulator.reduced_real_cache_interpolation import (
+        is_interpolated_equilibrium,
+    )
+
+    real_get_equilibrium = PyrolysisSimulator._get_equilibrium
+    bypasses = []
+
+    def observe_bypass(self, *args, **kwargs):
+        if kwargs.get("bypass_interpolation"):
+            bypasses.append(self)
+        return real_get_equilibrium(self, *args, **kwargs)
+
+    monkeypatch.setattr(
+        PyrolysisSimulator, "_get_equilibrium", observe_bypass
+    )
+    sim, _, _ = _run_interpolation_class_guard_hour(
+        warm_store,
+        interpolation_source=cold_row,
+        monkeypatch=monkeypatch,
+        replay_interpolation_into_flux=True,
+        run_step=False,
+    )
+    interpolated = warm_store.cached_equilibrium(sim)
+    assert interpolated is not None
+    assert is_interpolated_equilibrium(
+        interpolated,
+        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
+    )
+    backend_calls_before = sim.backend.calls
+
+    if consumer == "capacity":
+        result = sim._compute_capacity_coupling_shadow_impl(interpolated)
+        assert result.evaporation_flux_kg_hr is not None
+    else:
+        result = sim._calculate_evaporation(interpolated)
+        assert result.species_kg_hr
+
+    assert bypasses == [sim]
+    assert sim.backend.calls > backend_calls_before
 
 
 def test_tier_ceiling_cached_exact_refuses_physics_bucket_hit(tmp_path: Path) -> None:

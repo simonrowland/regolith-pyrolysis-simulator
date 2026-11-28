@@ -16,6 +16,10 @@ from simulator.alpha_kinetics import (
     parse_alpha_contract,
 )
 from simulator.accounting import AccountingError, resolve_species_formula
+from simulator.chemistry.kernel.dto import (
+    INVALID_EVAPORATION_STOICHIOMETRY_REASON,
+    INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC,
+)
 from simulator.account_ids import (
     CHROMIUM_CONDENSED_OXIDE_ACCOUNT,
     SPENT_REDUCTANT_RESIDUE_ACCOUNT,
@@ -199,6 +203,12 @@ def _has_evaporation_parent_oxide(sp_data: Mapping[str, Any] | None) -> bool:
     return isinstance(sp_data, Mapping) and bool(sp_data.get('parent_oxide'))
 
 
+class _InvalidEvaporationStoichiometry(AccountingError):
+    """A carrier's declared stoichiometry is malformed or unbalanced."""
+
+    reason_code = INVALID_EVAPORATION_STOICHIOMETRY_REASON
+
+
 def _evaporation_stoich(species: str, sp_data: dict, registry):
     if not _has_evaporation_parent_oxide(sp_data):
         raise AccountingError(
@@ -216,14 +226,20 @@ def _evaporation_stoich(species: str, sp_data: dict, registry):
         if not has_o2:
             missing.append('stoich_O2_per_vapor')
         if missing:
-            raise AccountingError(
+            raise _InvalidEvaporationStoichiometry(
                 f"vapor species {species!r} from {parent_oxide!r} "
                 f"missing explicit stoich metadata: {', '.join(missing)}"
             )
-        oxide_per_product = float(sp_data['stoich_oxide_per_vapor'])
-        O2_per_product = float(sp_data['stoich_O2_per_vapor'])
+        try:
+            oxide_per_product = float(sp_data['stoich_oxide_per_vapor'])
+            O2_per_product = float(sp_data['stoich_O2_per_vapor'])
+        except (TypeError, ValueError, OverflowError) as exc:
+            raise _InvalidEvaporationStoichiometry(
+                f"vapor species {species!r} from {parent_oxide!r} has "
+                "non-numeric stoichiometry metadata"
+            ) from exc
         if oxide_per_product <= 0.0:
-            raise AccountingError(
+            raise _InvalidEvaporationStoichiometry(
                 f"vapor species {species!r} from {parent_oxide!r} "
                 "requires positive stoich_oxide_per_vapor"
             )
@@ -233,7 +249,7 @@ def _evaporation_stoich(species: str, sp_data: dict, registry):
             rel_tol=1e-6,
             abs_tol=1e-9,
         ):
-            raise AccountingError(
+            raise _InvalidEvaporationStoichiometry(
                 f"vapor species {species!r} from {parent_oxide!r} "
                 "stoich metadata must conserve mass: "
                 "stoich_oxide_per_vapor must equal "
@@ -254,7 +270,7 @@ def _evaporation_stoich(species: str, sp_data: dict, registry):
 
     implied = OXIDE_TO_METAL.get(parent_oxide, ('', 0, 0))[0]
     if species != implied:
-        raise AccountingError(
+        raise _InvalidEvaporationStoichiometry(
             f"vapor species {species!r} from {parent_oxide!r} requires "
             "explicit stoich_oxide_per_vapor and stoich_O2_per_vapor; "
             f"STOICH_RATIOS fallback only applies to elemental "
@@ -262,7 +278,7 @@ def _evaporation_stoich(species: str, sp_data: dict, registry):
         )
     fallback = STOICH_RATIOS.get(parent_oxide)
     if not fallback or fallback[0] <= 0:
-        raise AccountingError(
+        raise _InvalidEvaporationStoichiometry(
             f"vapor species {species!r} from {parent_oxide!r} has no "
             "valid elemental stoich fallback"
         )
@@ -275,7 +291,7 @@ def _evaporation_stoich(species: str, sp_data: dict, registry):
         rel_tol=1e-6,
         abs_tol=1e-9,
     ):
-        raise AccountingError(
+        raise _InvalidEvaporationStoichiometry(
             f"STOICH_RATIOS[{parent_oxide!r}] does not conserve mass"
         )
     _validate_evaporation_stoich_atoms(
@@ -318,7 +334,7 @@ def _validate_evaporation_stoich_atoms(
         debit = debit_atoms.get(element, 0.0)
         credit = credit_atoms.get(element, 0.0)
         if not math.isclose(debit, credit, rel_tol=1e-6, abs_tol=1e-9):
-            raise AccountingError(
+            raise _InvalidEvaporationStoichiometry(
                 f"vapor species {product_species!r} from "
                 f"{parent_oxide!r} stoich metadata does not conserve "
                 f"{element} atoms"
@@ -1581,7 +1597,7 @@ def _solve_live_equilibrium_after_interpolated_hit(
     live_equilibrium = getattr(host, '_get_equilibrium', None)
     if not callable(live_equilibrium):
         return equilibrium, pressure_diagnostic, False
-    equilibrium = live_equilibrium()
+    equilibrium = live_equilibrium(bypass_interpolation=True)
     pressure_diagnostic = getattr(
         host, '_last_vapor_pressure_diagnostic', {}
     )
@@ -1658,38 +1674,46 @@ def _record_unavailable_provider_flux_channels(
     expected_species: Iterable[str],
     flux: Any = None,
     provider_status: Any = None,
+    resolved_species: Iterable[str] | None = None,
 ) -> dict[str, str]:
     """Record explicit species-local provider failures as unavailable."""
     missing_transport = diagnostic.get('missing_transport_parameters', {})
-    missing_molar_mass = diagnostic.get('missing_molar_mass', {})
     missing_transport = (
         missing_transport if isinstance(missing_transport, Mapping) else {}
     )
-    missing_molar_mass = (
-        missing_molar_mass if isinstance(missing_molar_mass, Mapping) else {}
+    invalid_stoich = diagnostic.get(
+        INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC, {}
     )
-    computed_species = _provider_resolved_flux_species(diagnostic, overlay)
+    invalid_stoich = invalid_stoich if isinstance(invalid_stoich, Mapping) else {}
+    computed_species = (
+        frozenset(str(species) for species in resolved_species)
+        if resolved_species is not None
+        else _provider_resolved_flux_species(diagnostic, overlay)
+    )
     unavailable: dict[str, str] = {}
     candidates = {str(species) for species in expected_species}
     provider_status = str(provider_status or '').strip().lower()
     refusal_species = diagnostic.get('species')
     candidates.update(str(species) for species in missing_transport)
-    candidates.update(str(species) for species in missing_molar_mass)
+    candidates.update(str(species) for species in invalid_stoich)
     if refusal_species is not None:
         candidates.add(str(refusal_species))
     for species_id in sorted(candidates - computed_species):
         refusal = missing_transport.get(species_id)
-        mass_failure = missing_molar_mass.get(species_id)
-        if isinstance(refusal, Mapping) and refusal.get('status') == 'unavailable':
+        invalid_stoich_reason = invalid_stoich.get(species_id)
+        if invalid_stoich_reason is not None:
+            reason = str(
+                invalid_stoich_reason
+                or INVALID_EVAPORATION_STOICHIOMETRY_REASON
+            )
+            refusal_code = reason
+            extra = {'reason': reason}
+        elif isinstance(refusal, Mapping) and refusal.get('status') == 'unavailable':
             reason = str(refusal.get('reason') or 'transport input unavailable')
             refusal_code = str(
                 refusal.get('refusal_type') or 'transport input unavailable'
             )
             extra = dict(refusal)
-        elif isinstance(mass_failure, Mapping):
-            reason = 'missing_molar_mass'
-            refusal_code = reason
-            extra = dict(mass_failure)
         elif provider_status in {'refused', 'unavailable'}:
             if refusal_species is None or str(refusal_species) != species_id:
                 continue
@@ -1786,17 +1810,13 @@ def _frozen_member_unavailable_by_species(
 
 
 def _provider_flux_outcome_refusal(
-    host: Any,
     status: Any,
     diagnostic: Mapping[str, Any],
     provider_unavailable: Mapping[str, str],
-    flux_overlay: dict[str, Any],
     *,
     provider_warnings: Iterable[str] = (),
-    selector_overlay: Mapping[str, Any] | None = None,
-    capacity_solve: bool = False,
 ) -> EvaporationFluxRefusal | None:
-    """Classify whole-request failures and capacity's empty resolved set."""
+    """Classify whole-request failures for the live provider response."""
     provider_refusal = _provider_response_refusal(
         status,
         diagnostic,
@@ -1805,30 +1825,6 @@ def _provider_flux_outcome_refusal(
     )
     if provider_refusal is not None:
         return provider_refusal
-    if not capacity_solve:
-        # A successful live dispatch owns the hour even when it reports a
-        # species-local omission; those channels stay unavailable in notices.
-        return None
-    unresolved_notice = any(
-        isinstance(notice, Mapping)
-        and notice.get('kind') == 'vapour_batch_unresolved'
-        for notice in flux_overlay.get('notices', ()) or ()
-    )
-    if provider_unavailable or unresolved_notice:
-        outcome = EvaporationMixin._vapour_batch_resolution_outcome(
-            host,
-            {},
-            flux_overlay,
-            selector_overlay=selector_overlay,
-            provider_diagnostic=diagnostic,
-            include_unresolved_notices=True,
-            capacity_solve=capacity_solve,
-        )
-        refusal = outcome.refusal
-        if refusal is not None:
-            refusal.diagnostic.update(diagnostic)
-            refusal.diagnostic['reason'] = refusal.reason
-        return refusal
     return None
 
 
@@ -1841,6 +1837,17 @@ def _provider_response_refusal(
 ) -> EvaporationFluxRefusal | None:
     """Preserve request failures while allowing explicit local outcomes."""
     status_name = str(status or '').strip().lower()
+    missing_molar_mass = diagnostic.get('missing_molar_mass')
+    if isinstance(missing_molar_mass, Mapping) and missing_molar_mass:
+        reason = 'missing_molar_mass'
+        return EvaporationFluxRefusal(
+            reason,
+            {
+                **dict(diagnostic),
+                'reason': reason,
+                'evaporation_flux_kg_hr': {},
+            },
+        )
     if status_name in {'', 'ok'} or _transport_only_unavailable_result(
         status,
         diagnostic,
@@ -1851,9 +1858,13 @@ def _provider_response_refusal(
         status_name in {'refused', 'unavailable'}
         and named_species is not None
         and str(named_species) in provider_unavailable
+        and not diagnostic.get('reason')
+        and not diagnostic.get('missing_alpha')
     )
     local_typed_outcome = (
-        not diagnostic.get('reason') and bool(provider_unavailable)
+        not diagnostic.get('reason')
+        and not diagnostic.get('missing_alpha')
+        and bool(provider_unavailable)
     )
     if species_named_refusal or local_typed_outcome:
         return None
@@ -1917,18 +1928,43 @@ def _take_vapour_batch_terminal_outcome(
     )
 
 
+def _capacity_unavailable_species_from_notices(
+    host: Any,
+    overlay: Mapping[str, Any],
+    *,
+    requested_species_ids: Iterable[str] | None = None,
+) -> dict[str, str]:
+    """Intersect named unresolved notices with the catalog request once."""
+    if requested_species_ids is None:
+        availability = _current_vapour_batch_hour_availability(host)
+        requested_species_ids = (
+            availability.get(
+                'requested_catalog_species',
+                availability.get('member_species', ()),
+            )
+            if isinstance(availability, Mapping)
+            else ()
+        )
+    requested = frozenset(str(species) for species in requested_species_ids)
+    return {
+        str(notice.get('species')): str(notice.get('reason') or 'unavailable')
+        for notice in overlay.get('notices', ()) or ()
+        if isinstance(notice, Mapping)
+        and notice.get('kind') == 'vapour_batch_unresolved'
+        and notice.get('species') is not None
+        and str(notice.get('species')) in requested
+    }
+
+
 def _append_capacity_solve_exclusion_notice(
     host: Any,
     overlay: dict[str, Any],
     *,
     resolved_species: Iterable[str],
-    frozen_member_species: Iterable[str],
+    unavailable_by_species: Mapping[str, str],
 ) -> dict[str, Any] | None:
     """Disclose excluded species and the finite-capacity bound directions."""
     resolved_species = frozenset(resolved_species)
-    frozen_member_species = frozenset(
-        str(species) for species in frozen_member_species
-    )
     notices = overlay.get('notices')
     if isinstance(notices, list):
         notices[:] = [
@@ -1942,15 +1978,9 @@ def _append_capacity_solve_exclusion_notice(
     if not resolved_species:
         return None
     unavailable = sorted(
-        {
-            (str(notice.get('species')), str(notice.get('reason') or 'unavailable'))
-            for notice in overlay.get('notices', ()) or ()
-            if isinstance(notice, Mapping)
-            and notice.get('kind') == 'vapour_batch_unresolved'
-            and notice.get('species') is not None
-            and str(notice.get('species')) in frozen_member_species
-            and str(notice.get('species')) not in resolved_species
-        }
+        (str(species), str(reason or 'unavailable'))
+        for species, reason in unavailable_by_species.items()
+        if str(species) not in resolved_species
     )
     if not unavailable:
         return None
@@ -1992,26 +2022,57 @@ def _capacity_provider_trial_decision(
     *,
     expected_species: Iterable[str],
     selector_overlay: Mapping[str, Any],
-    final_provider_diagnostic: Mapping[str, Any] | None = None,
+    final_debit_rates: Mapping[str, Any] | None = None,
+    publisher_zero_proof_diagnostic: Mapping[str, Any] | None = None,
     provider_warnings: Iterable[str] = (),
 ) -> _CapacityProviderTrialDecision:
     """Own post-dispatch availability, resolved evidence, bound, and refusal."""
     expected_species = frozenset(str(species) for species in expected_species)
-    final_diagnostic = (
-        final_provider_diagnostic
-        if isinstance(final_provider_diagnostic, Mapping)
+    final_debit_rates = (
+        final_debit_rates
+        if isinstance(final_debit_rates, Mapping)
+        else (diagnostic.get('evaporation_flux_kg_hr') or {})
+    )
+    zero_proofs = (
+        publisher_zero_proof_diagnostic
+        if isinstance(publisher_zero_proof_diagnostic, Mapping)
         else diagnostic
     )
+    projected = project_publisher_vapour_rates({
+        'evaporation_flux_kg_hr': final_debit_rates,
+        'zero_net_evaporation_flux': zero_proofs.get(
+            'zero_net_evaporation_flux'
+        ),
+        'below_threshold_evaporation_flux': zero_proofs.get(
+            'below_threshold_evaporation_flux'
+        ),
+    })
+    resolved_provider_species = frozenset(
+        {str(species) for species in projected.debit_kg_hr}
+        | {
+            str(species)
+            for species, rate in projected.supply_kg_hr.items()
+            if rate == 0.0
+        }
+    )
+    channel_states = overlay.get('batch_channel_states', {})
+    if isinstance(channel_states, Mapping):
+        resolved_provider_species |= frozenset(
+            str(species)
+            for species, state in channel_states.items()
+            if state == 'zero_by_physics'
+        )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
-        final_diagnostic,
+        diagnostic,
         overlay,
         expected_species=expected_species,
         provider_status=status,
+        resolved_species=resolved_provider_species,
     )
     whole_response_refusal = _provider_response_refusal(
         status,
-        final_diagnostic,
+        diagnostic,
         unavailable,
         provider_warnings=provider_warnings,
     )
@@ -2029,31 +2090,35 @@ def _capacity_provider_trial_decision(
     )
     refusal = None
     final_resolved: frozenset[str] = frozenset()
+    capacity_unavailable = _capacity_unavailable_species_from_notices(
+        host, overlay
+    )
+    resolved_provider_species = frozenset(
+        species
+        for species in resolved_provider_species
+        if species not in capacity_unavailable
+    )
     if not late_member_unavailable:
         outcome = EvaporationMixin._vapour_batch_resolution_outcome(
             host,
             {},
             overlay,
             selector_overlay=selector_overlay,
-            provider_diagnostic=final_diagnostic,
-            include_unresolved_notices=bool(unavailable),
+            provider_diagnostic=diagnostic,
+            resolved_provider_species=resolved_provider_species,
+            capacity_unavailable_by_species=capacity_unavailable,
+            include_unresolved_notices=bool(capacity_unavailable),
             capacity_solve=True,
         )
         refusal = outcome.refusal
         final_resolved = outcome.resolved_species
     exclusion_notice = None
     if refusal is None and not late_member_unavailable:
-        availability = _current_vapour_batch_hour_availability(host)
-        frozen_member_species = (
-            availability.get('member_species', expected_species)
-            if isinstance(availability, Mapping)
-            else expected_species
-        )
         exclusion_notice = _append_capacity_solve_exclusion_notice(
             host,
             overlay,
             resolved_species=final_resolved,
-            frozen_member_species=frozen_member_species,
+            unavailable_by_species=capacity_unavailable,
         )
     return _CapacityProviderTrialDecision(
         unavailable_by_species=dict(unavailable),
@@ -2593,6 +2658,8 @@ class EvaporationMixin:
         selector_overlay: Mapping[str, Any] | None = None,
         flux_pressures: Mapping[str, float] | None = None,
         provider_diagnostic: Mapping[str, Any] | None = None,
+        resolved_provider_species: Iterable[str] | None = None,
+        capacity_unavailable_by_species: Mapping[str, str] | None = None,
         include_unresolved_notices: bool = False,
         requested_species_ids: Iterable[str] | None = None,
         liquid_fraction: Any = None,
@@ -2610,8 +2677,12 @@ class EvaporationMixin:
             selector_overlay if selector_overlay is not None else overlay
         )
         pressures = flux_pressures if isinstance(flux_pressures, Mapping) else {}
-        resolved_species = _provider_resolved_flux_species(
-            provider_diagnostic or {}, overlay
+        resolved_species = (
+            frozenset(str(species) for species in resolved_provider_species)
+            if resolved_provider_species is not None
+            else _provider_resolved_flux_species(
+                provider_diagnostic or {}, overlay
+            )
         )
         notices = [
             notice
@@ -2623,11 +2694,31 @@ class EvaporationMixin:
         refusal_codes = dict(
             overlay.get('batch_channel_refusal_codes', {}) or {}
         )
-        unavailable_species = {
-            str(notice.get('species'))
-            for notice in notices
-            if notice.get('species') is not None
-        }
+        if capacity_unavailable_by_species is None and capacity_solve:
+            capacity_unavailable_by_species = (
+                _capacity_unavailable_species_from_notices(
+                    self,
+                    overlay,
+                    requested_species_ids=requested_species_ids,
+                )
+            )
+        if capacity_unavailable_by_species is not None:
+            capacity_members = frozenset(
+                str(species) for species in capacity_unavailable_by_species
+            )
+            notices = [
+                notice
+                for notice in notices
+                if notice.get('species') is None
+                or str(notice.get('species')) in capacity_members
+            ]
+            unavailable_species = capacity_members
+        else:
+            unavailable_species = {
+                str(notice.get('species'))
+                for notice in notices
+                if notice.get('species') is not None
+            }
         dispatchable_species = frozenset(
             str(species)
             for species, pressure in pressures.items()
@@ -2719,7 +2810,6 @@ class EvaporationMixin:
                 not pressures
                 and provider_zero_reason
                 and overlay.get('batch_pa_by_species')
-                and not notices
             ):
                 return _VapourBatchResolutionOutcome(
                     resolved_species,
@@ -2764,6 +2854,7 @@ class EvaporationMixin:
         if (
             not capacity_solve
             and not error
+            and resolved_species
             and unavailable_species
             and not positive_langmuir_drive
             and not failed_surface_closure
@@ -3765,6 +3856,12 @@ class EvaporationMixin:
                 str(species)
                 for species in cached.get('member_species', flux_pressures)
             )
+            requested_catalog_species = tuple(
+                str(species)
+                for species in cached.get(
+                    'requested_catalog_species', requested_species_ids or ()
+                )
+            )
             transport_property_rows = dict(
                 cached.get('lennard_jones_property_rows_by_species', {}) or {}
             )
@@ -3793,6 +3890,7 @@ class EvaporationMixin:
             requested_members = {
                 str(species) for species in (requested_species_ids or ())
             }
+            requested_catalog_species = tuple(sorted(requested_members))
             requested_members.update(str(species) for species in flux_pressures)
             requested_members.update(
                 str(species)
@@ -3846,6 +3944,17 @@ class EvaporationMixin:
                 row = _evaporation_vapor_row(vapor_data, species)
                 if row is not None:
                     transport_property_rows[str(species)] = dict(row)
+                stoich_validator = getattr(self, '_evaporation_stoich', None)
+                if (
+                    _has_evaporation_parent_oxide(row)
+                    and callable(stoich_validator)
+                ):
+                    try:
+                        stoich_validator(str(species), dict(row))
+                    except _InvalidEvaporationStoichiometry as exc:
+                        unavailable[str(species)] = exc.reason_code
+                        transport_eligibility[str(species)] = 'unavailable'
+                        continue
 
                 free_molecular_to_rating = False
                 try:
@@ -3909,12 +4018,6 @@ class EvaporationMixin:
                 transport_parameters[str(species)] = dict(parameters)
                 if parameters.get('status') == 'estimated':
                     estimated_transport[str(species)] = parameters
-                if production_vapor_molar_mass_g_per_mol(
-                    vapor_data, species
-                ) is None:
-                    unavailable[str(species)] = 'missing_molar_mass'
-                    transport_eligibility[str(species)] = 'unavailable'
-                    continue
                 if not gas_resistance_enabled:
                     transport_eligibility[str(species)] = (
                         'gas_resistance_disabled'
@@ -3928,8 +4031,10 @@ class EvaporationMixin:
                 if parameters.get('status') in {'tabulated', 'estimated'}:
                     transport_eligibility[str(species)] = 'chapman_enskog'
                 else:
-                    unavailable[str(species)] = (
-                        'missing_transport_parameters_possible_continuum'
+                    unavailable[str(species)] = str(
+                        parameters.get('reason')
+                        or parameters.get('flag')
+                        or 'unavailable'
                     )
                     transport_eligibility[str(species)] = 'unavailable'
 
@@ -3988,6 +4093,7 @@ class EvaporationMixin:
             'batch_identity': batch_identity,
             'hour': hour,
             'member_species': tuple(sorted(member_species)),
+            'requested_catalog_species': requested_catalog_species,
             'admitted_member_species': admitted_member_species,
             'unavailable_by_species': dict(unavailable),
             'estimated_lennard_jones_params_by_species': dict(
@@ -4636,12 +4742,17 @@ class EvaporationMixin:
                 'vapour_batch': batch_report,
             }
             return flux
+        partial_melt_diagnostic_builder = getattr(
+            self, '_build_partial_melt_offgassing_diagnostic', None
+        )
         self._last_partial_melt_offgassing_diagnostic = (
-            self._build_partial_melt_offgassing_diagnostic(
+            partial_melt_diagnostic_builder(
                 equilibrium,
                 vapor_pressures=vapor_pressures,
                 vapor_pressure_diagnostic=vapor_pressure_diagnostic,
             )
+            if callable(partial_melt_diagnostic_builder)
+            else {}
         )
 
         # Overhead backpressure (Pa)                       [LOOP-1]
@@ -4738,13 +4849,10 @@ class EvaporationMixin:
             provider_status=getattr(kernel_result, 'status', None),
         )
         provider_refusal = _provider_flux_outcome_refusal(
-            self,
             kernel_result.status,
             diagnostic,
             provider_unavailable,
-            flux_overlay_report,
             provider_warnings=getattr(kernel_result, 'warnings', ()) or (),
-            selector_overlay=selector_flux_overlay,
         )
         if provider_refusal is not None:
             raise provider_refusal
@@ -4789,9 +4897,6 @@ class EvaporationMixin:
                 'unmeasured_alpha_evaporation_fallback',
                 count=len(unmeasured_alpha_species),
             )
-        if provider_refusal is not None:
-            self._last_evaporation_flux_diagnostic = provider_refusal.diagnostic
-            raise provider_refusal
         flux_kg_hr = diagnostic.get('evaporation_flux_kg_hr') or {}
         liquid_fraction_factor = 1.0
         if flux_kg_hr and self._freeze_gate_enabled():
@@ -7484,8 +7589,8 @@ class EvaporationMixin:
         ``vapor_pressures.yaml`` payload plus the simulator's stoichiometric
         validation.
 
-        Missing parent or molar-mass metadata makes only that species
-        unavailable. Inconsistent stoichiometry still raises.
+        Missing parent metadata and invalid stoichiometry make only that
+        species unavailable. Missing molar-mass metadata remains fail-loud.
         """
 
         molar_masses_kg_mol: dict[str, float] = {}
@@ -7518,13 +7623,19 @@ class EvaporationMixin:
                 and math.isfinite(float(M_g_mol))
                 and float(M_g_mol) > 0.0
             ):
-                unavailable_by_species[str(species)] = 'missing_molar_mass'
-                continue
-            molar_masses_kg_mol[species] = M_g_mol / 1000.0
-
+                raise AccountingError(
+                    f"vapor species {species!r} requires "
+                    "molar_mass_g_mol metadata before evaporation flux "
+                    "can be emitted"
+                )
             parent_oxide = str(sp_data['parent_oxide'])
-            stoich = self._evaporation_stoich(species, sp_data)
+            try:
+                stoich = self._evaporation_stoich(species, sp_data)
+            except _InvalidEvaporationStoichiometry as exc:
+                unavailable_by_species[str(species)] = exc.reason_code
+                continue
             stoich_by_species[species] = dict(stoich)
+            molar_masses_kg_mol[species] = M_g_mol / 1000.0
             # Mirrors core.py::_project_cleaned_melt_from_atom_ledger:
             # cleaned_melt + spent_reductant_residue define the projection,
             # while evaporation debits cleaned_melt only.

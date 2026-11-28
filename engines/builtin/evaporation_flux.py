@@ -67,7 +67,12 @@ from simulator.alpha_kinetics import (
     PROXY_BRIDGE_ALPHA_STATUS,
 )
 from simulator.chemistry.kernel.capabilities import CapabilityProfile, ChemistryIntent
-from simulator.chemistry.kernel.dto import IntentRequest, IntentResult
+from simulator.chemistry.kernel.dto import (
+    INVALID_EVAPORATION_STOICHIOMETRY_REASON,
+    INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC,
+    IntentRequest,
+    IntentResult,
+)
 from simulator.chemistry.kernel.provider import ChemistryProvider
 from simulator.config_flags import bool_feature_flag
 from simulator.physical_constants import PA_PER_BAR
@@ -1630,6 +1635,8 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         ):
             for species, pressure in vapor_pressures.items():
                 species = str(species)
+                if species in invalid_stoich_species:
+                    continue
                 P_eq_Pa = float(pressure)
                 if P_eq_Pa <= 0.0:
                     continue
@@ -2026,13 +2033,13 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 )
             )
             if invalid_stoich_species:
-                diagnostic.update({
-                    "reason": "invalid_stoich_by_species",
-                    "species": sorted(invalid_stoich_species)[0],
-                })
+                diagnostic[INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC] = {
+                    species: INVALID_EVAPORATION_STOICHIOMETRY_REASON
+                    for species in sorted(invalid_stoich_species)
+                }
             return IntentResult(
                 intent=ChemistryIntent.EVAPORATION_FLUX,
-                status=("refused" if invalid_stoich_species else "unavailable"),
+                status="unavailable",
                 transition=None,
                 control_audit=control_audit,
                 diagnostic=diagnostic,
@@ -2053,10 +2060,10 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             ),
         }
         if invalid_stoich_species:
-            diagnostic.update({
-                "reason": "invalid_stoich_by_species",
-                "species": sorted(invalid_stoich_species)[0],
-            })
+            diagnostic[INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC] = {
+                species: INVALID_EVAPORATION_STOICHIOMETRY_REASON
+                for species in sorted(invalid_stoich_species)
+            }
         if below_threshold_flux_kg_hr:
             diagnostic["below_threshold_evaporation_flux"] = {
                 "threshold_kg_hr": _NONTRIVIAL_FLUX_KG_HR,
@@ -2132,7 +2139,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
 
         return IntentResult(
             intent=ChemistryIntent.EVAPORATION_FLUX,
-            status=("refused" if invalid_stoich_species else "ok"),
+            status="ok",
             transition=None,
             control_audit=control_audit,
             diagnostic=diagnostic,
