@@ -10,6 +10,7 @@ import hashlib
 import json
 import math
 import os
+import re
 import socket
 import sqlite3
 import struct
@@ -35,6 +36,31 @@ SCHEMA_VARIANT = "alphamelts-expedited-v1"
 GRID_REALIZATION_REVISION = "v2-kress-composition-space"
 CACHE_V2_SCHEMA_VERSION = "cache-v2-grind-source-v1"
 CACHE_V2_FAILURE_MESSAGE_MAX_LENGTH = 512
+OUTPUT_IDENTITY_COLUMNS = (
+    "expedited_key",
+    "engine_epoch",
+    "producer_chemistry_versions_json",
+)
+OUTPUT_IDENTITY_PREDICATE = (
+    "expedited_key = ? AND engine_epoch = ? "
+    "AND producer_chemistry_versions_json IS ?"
+)
+
+
+def output_request_parameters(row: Mapping[str, Any]) -> tuple[str, int]:
+    """Return the canonical request and epoch for a stored output row."""
+    return str(row["expedited_key"]), int(row["engine_epoch"])
+
+
+def output_identity_parameters(row: Mapping[str, Any]) -> tuple[Any, ...]:
+    """Return the bound request, epoch, and chemistry stamp for an output row."""
+    columns = row.keys()
+    chemistry_stamp = (
+        row["producer_chemistry_versions_json"]
+        if "producer_chemistry_versions_json" in columns
+        else None
+    )
+    return (*output_request_parameters(row), chemistry_stamp)
 
 CACHE_V2_SUBPROCESS_PHASE_DICTIONARY = (
     "liquid",
@@ -1449,7 +1475,7 @@ CREATE TABLE IF NOT EXISTS alphamelts_outputs (
     curve_path_temperature_C_json TEXT,
     curve_path_liquid_fraction_json TEXT,
 
-    UNIQUE(expedited_key)
+    UNIQUE(expedited_key, engine_epoch, producer_chemistry_versions_json)
 );
 
 CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_input
@@ -1584,6 +1610,7 @@ class GridCacheWriter:
             # Additive migrations happen only after the same-connection guard.
             self._ensure_v2_provenance_columns()
             self._ensure_runmode_output_columns()
+            self._ensure_output_chemistry_version_identity()
             self._ensure_claim_table()
             self._ensure_phase_context_lookup_indexes()
             if self.backend_name is not None:
@@ -1940,6 +1967,109 @@ class GridCacheWriter:
             "CREATE INDEX IF NOT EXISTS idx_alphamelts_outputs_failure_reason "
             "ON alphamelts_outputs(failure_reason_code, engine_epoch)"
         )
+
+    def _ensure_output_chemistry_version_identity(self) -> None:
+        identity = OUTPUT_IDENTITY_COLUMNS
+        unique_indexes: list[tuple[str, tuple[str, ...], str]] = []
+        for index in self.connection.execute(
+            'PRAGMA index_list("alphamelts_outputs")'
+        ):
+            if not int(index[2]):
+                continue
+            name = str(index[1])
+            quoted_name = name.replace('"', '""')
+            columns = tuple(
+                str(column[2])
+                for column in self.connection.execute(
+                    f'PRAGMA index_info("{quoted_name}")'
+                )
+            )
+            unique_indexes.append((name, columns, str(index[3])))
+
+        legacy_autoindex = any(
+            columns == ("expedited_key",) and origin == "u"
+            for _name, columns, origin in unique_indexes
+        )
+        has_identity = any(columns == identity for _, columns, _ in unique_indexes)
+        if has_identity and not legacy_autoindex:
+            return
+
+        if legacy_autoindex:
+            schema_row = self.connection.execute(
+                "SELECT sql FROM sqlite_master "
+                "WHERE type = 'table' AND name = 'alphamelts_outputs'"
+            ).fetchone()
+            if schema_row is None or not schema_row[0]:
+                raise ValueError(
+                    "cannot migrate alphamelts_outputs chemistry identity: "
+                    "table definition is missing"
+                )
+            updated_schema, replacements = re.subn(
+                r"\bUNIQUE\s*\(\s*expedited_key\s*\)",
+                "UNIQUE(expedited_key, engine_epoch, "
+                "producer_chemistry_versions_json)",
+                str(schema_row[0]),
+                count=1,
+                flags=re.IGNORECASE,
+            )
+            if replacements != 1:
+                raise ValueError(
+                    "cannot migrate alphamelts_outputs chemistry identity: "
+                    "legacy unique constraint was not found"
+                )
+            legacy_table = "alphamelts_outputs_chemistry_identity_legacy"
+            if self.connection.execute(
+                "SELECT 1 FROM sqlite_master "
+                "WHERE type = 'table' AND name = ?",
+                (legacy_table,),
+            ).fetchone():
+                raise ValueError(
+                    "cannot migrate alphamelts_outputs chemistry identity: "
+                    "temporary legacy table already exists"
+                )
+
+            columns = table_columns(self.connection, "alphamelts_outputs")
+            quoted_columns = ", ".join(f'"{column}"' for column in columns)
+            before = int(
+                self.connection.execute(
+                    "SELECT COUNT(*) FROM alphamelts_outputs"
+                ).fetchone()[0]
+            )
+            self.connection.execute(
+                "ALTER TABLE alphamelts_outputs "
+                f'RENAME TO "{legacy_table}"'
+            )
+            self.connection.execute(updated_schema)
+            if table_columns(self.connection, "alphamelts_outputs") != columns:
+                raise RuntimeError(
+                    "chemistry identity migration changed output columns"
+                )
+            self.connection.execute(
+                "INSERT INTO alphamelts_outputs ("
+                f"{quoted_columns}) SELECT {quoted_columns} "
+                f'FROM "{legacy_table}"'
+            )
+            after = int(
+                self.connection.execute(
+                    "SELECT COUNT(*) FROM alphamelts_outputs"
+                ).fetchone()[0]
+            )
+            if after != before:
+                raise RuntimeError(
+                    "chemistry identity migration did not preserve output rows"
+                )
+            self.connection.execute(f'DROP TABLE "{legacy_table}"')
+            _execute_sql_script_in_transaction(self.connection, SCHEMA_SQL)
+            self._ensure_runmode_output_columns()
+            return
+
+        if not has_identity:
+            self.connection.execute(
+                "CREATE UNIQUE INDEX IF NOT EXISTS "
+                "idx_alphamelts_outputs_chemistry_identity "
+                "ON alphamelts_outputs("
+                "expedited_key, engine_epoch, producer_chemistry_versions_json)"
+            )
 
     def _ensure_claim_table(self) -> None:
         self.connection.execute(
@@ -2911,15 +3041,11 @@ class GridCacheWriter:
             self._assert_backend_not_blended(output_backend_name)
             existing = self.connection.execute(
                 "SELECT id, producer_chemistry_versions_json "
-                "FROM alphamelts_outputs "
-                "WHERE expedited_key = ?",
-                (str(row["expedited_key"]),),
+                "FROM alphamelts_outputs WHERE "
+                f"{OUTPUT_IDENTITY_PREDICATE}",
+                output_identity_parameters(output_values),
             ).fetchone()
-            if (
-                existing is not None
-                and existing["producer_chemistry_versions_json"]
-                == output_values["producer_chemistry_versions_json"]
-            ):
+            if existing is not None:
                 self.connection.execute(
                     "DELETE FROM grid_key_claims "
                     "WHERE grid_key_id = ? AND engine_epoch = ? "
@@ -2940,27 +3066,6 @@ class GridCacheWriter:
                 raise RuntimeError(
                     f"grid key {grid_key_id} is not claimed by this writer"
                 )
-            if existing is not None:
-                update_values = {
-                    name: value
-                    for name, value in output_values.items()
-                    if name != "id"
-                }
-                assignments = ", ".join(
-                    f'"{name}" = ?' for name in update_values
-                )
-                cursor = self.connection.execute(
-                    f"UPDATE alphamelts_outputs SET {assignments} WHERE id = ?",
-                    (*update_values.values(), int(existing["id"])),
-                )
-                self.connection.execute(
-                    "DELETE FROM grid_key_claims "
-                    "WHERE grid_key_id = ? AND engine_epoch = ? "
-                    "AND claim_owner = ?",
-                    (int(grid_key_id), self.engine_epoch, self.claim_owner),
-                )
-                self._finish_write_section(write_section)
-                return cursor.rowcount == 1
             cursor = self._insert_or_ignore("alphamelts_outputs", output_values)
             self.connection.execute(
                 "DELETE FROM grid_key_claims "

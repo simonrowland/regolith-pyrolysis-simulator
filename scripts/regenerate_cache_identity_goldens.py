@@ -67,9 +67,10 @@ def _logical_parity(
     converter_sql = "\n".join(str(row["sql"] or "") for row in converter_schema)
     manifest_text = json.dumps(manifest, sort_keys=True)
     return {
-        "grid_result_unique_without_epoch_or_version": (
-            "UNIQUE(expedited_key)" in grid_sql
-            and "UNIQUE(expedited_key, engine_epoch)" not in grid_sql
+        "grid_result_unique_with_epoch_and_chemistry_version": (
+            "UNIQUE(expedited_key, engine_epoch, "
+            "producer_chemistry_versions_json)" in grid_sql
+            and "UNIQUE(expedited_key)" not in grid_sql
         ),
         "converter_result_unique_without_epoch_or_version": (
             "UNIQUE (\n        state_id, artifact_kind, consumer_id\n    )"

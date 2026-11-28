@@ -3159,7 +3159,7 @@ def test_writer_round_trip_and_resume_skip(tmp_path):
         }
 
 
-def test_grid_output_version_bump_requeues_and_replaces_stale_row(
+def test_grid_output_version_bump_requeues_and_preserves_stale_row(
     tmp_path, monkeypatch
 ):
     from simulator import engine_cache
@@ -3199,12 +3199,17 @@ def test_grid_output_version_bump_requeues_and_replaces_stale_row(
         pending = writer.pending_rows(batch_id=batch_id)
         assert [row["grid_key_id"] for row in pending] == [grid_key_id]
         assert writer.write_result(grid_key_id, _output())
-        updated = writer.connection.execute(
+        after_backend_bump = writer.connection.execute(
             "SELECT id, producer_chemistry_versions_json "
-            "FROM alphamelts_outputs"
-        ).fetchone()
-        assert int(updated["id"]) == int(existing["id"])
-        assert json.loads(updated["producer_chemistry_versions_json"]) == (
+            "FROM alphamelts_outputs ORDER BY id"
+        ).fetchall()
+        assert len(after_backend_bump) == 2
+        assert int(after_backend_bump[0]["id"]) == int(existing["id"])
+        assert after_backend_bump[0]["producer_chemistry_versions_json"] == (
+            existing["producer_chemistry_versions_json"]
+        )
+        assert int(after_backend_bump[1]["id"]) != int(existing["id"])
+        assert json.loads(after_backend_bump[1]["producer_chemistry_versions_json"]) == (
             engine_cache.chemistry_versions(
                 ("alphamelts", "internal-analytical")
             )
@@ -3220,14 +3225,91 @@ def test_grid_output_version_bump_requeues_and_replaces_stale_row(
         )
         assert writer.queue_counts(batch_id=batch_id)["done"] == 0
         assert writer.write_result(grid_key_id, _output())
-        updated_provider = writer.connection.execute(
-            "SELECT producer_chemistry_versions_json FROM alphamelts_outputs"
-        ).fetchone()
-        assert json.loads(updated_provider["producer_chemistry_versions_json"]) == (
+        after_provider_bump = writer.connection.execute(
+            "SELECT producer_chemistry_versions_json FROM alphamelts_outputs "
+            "ORDER BY id"
+        ).fetchall()
+        assert len(after_provider_bump) == 3
+        assert json.loads(after_provider_bump[-1]["producer_chemistry_versions_json"]) == (
             engine_cache.chemistry_versions(
                 ("alphamelts", "internal-analytical")
             )
         )
+
+
+def test_output_chemistry_identity_migration_preserves_rows_and_is_idempotent(
+    tmp_path, monkeypatch
+):
+    database = tmp_path / "legacy-output-identity.db"
+    inputs = _inputs(1200.0)
+    legacy_schema = grid_pregrind_writer.SCHEMA_SQL.replace(
+        "UNIQUE(expedited_key, engine_epoch, producer_chemistry_versions_json)",
+        "UNIQUE(expedited_key)",
+    )
+    assert legacy_schema != grid_pregrind_writer.SCHEMA_SQL
+
+    with monkeypatch.context() as legacy:
+        legacy.setattr(grid_pregrind_writer, "SCHEMA_SQL", legacy_schema)
+        legacy.setattr(
+            GridCacheWriter,
+            "_ensure_output_chemistry_version_identity",
+            lambda _writer: None,
+        )
+        with GridCacheWriter(database, backend_name="subprocess") as writer:
+            batch_id = writer.ensure_batch(
+                label="legacy-output-identity", kind="fixed", seed=1, params={}
+            )
+            writer.materialize_key(
+                inputs, batch_id=batch_id, shuffle_rank=0, shard=0
+            )
+            grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
+            assert writer.write_result(grid_key_id, _output())
+            original = writer.connection.execute(
+                "SELECT id, raw_payload, producer_chemistry_versions_json "
+                "FROM alphamelts_outputs"
+            ).fetchone()
+            original_row = tuple(original)
+
+    readonly_uri = f"file:{database.as_posix()}?mode=ro"
+    with sqlite3.connect(readonly_uri, uri=True) as readonly:
+        assert tuple(
+            readonly.execute(
+                "SELECT id, raw_payload, producer_chemistry_versions_json "
+                "FROM alphamelts_outputs"
+            ).fetchone()
+        ) == original_row
+        readonly_table_sql = readonly.execute(
+            "SELECT sql FROM sqlite_master "
+            "WHERE type = 'table' AND name = 'alphamelts_outputs'"
+        ).fetchone()[0]
+        assert "UNIQUE(expedited_key)" in readonly_table_sql
+
+    for _ in range(2):
+        with GridCacheWriter(database, existing_only=True) as writer:
+            row = writer.connection.execute(
+                "SELECT id, raw_payload, producer_chemistry_versions_json "
+                "FROM alphamelts_outputs"
+            ).fetchone()
+            assert tuple(row) == original_row
+            unique_indexes = []
+            for index in writer.connection.execute(
+                'PRAGMA index_list("alphamelts_outputs")'
+            ):
+                if not int(index[2]):
+                    continue
+                columns = tuple(
+                    str(column[2])
+                    for column in writer.connection.execute(
+                        f'PRAGMA index_info("{index[1]}")'
+                    )
+                )
+                unique_indexes.append(columns)
+            assert (
+                "expedited_key",
+                "engine_epoch",
+                "producer_chemistry_versions_json",
+            ) in unique_indexes
+            assert ("expedited_key",) not in unique_indexes
 
 
 def test_harvest_copy_and_fingerprint_include_producer_chemistry_versions(
@@ -3653,6 +3735,143 @@ def _write_harvest_source(path, *, shard, temperature_C, output):
         row = writer.pending_rows(batch_id=batch_id)[0]
         writer.write_result(row["grid_key_id"], output)
         writer.commit()
+
+
+def test_harvest_keeps_version_history_and_phase_context_selects_fresh_row(
+    tmp_path, monkeypatch
+):
+    from simulator import engine_cache
+    from simulator.chemistry.phase_context import PhaseContext
+    from simulator.core import MOLAR_MASS
+
+    source = tmp_path / "fresh-version-source.db"
+    accumulator = tmp_path / "version-history-accumulator.db"
+    inputs = _inputs(1200.0)
+    fresh_output = _output()
+    fresh_output["generic"]["liquidus_T_C"] = 1200.0
+    _write_harvest_source(
+        source, shard=0, temperature_C=1200.0, output=fresh_output
+    )
+    with sqlite3.connect(source) as connection:
+        connection.execute(
+            "UPDATE alphamelts_outputs SET id = 1 WHERE status = 'ok'"
+        )
+
+    legacy_output = _output()
+    legacy_output["generic"]["liquidus_T_C"] = 1200.0
+    with GridCacheWriter(accumulator, backend_name="subprocess") as writer:
+        batch_id = writer.ensure_batch(
+            label="fixed", kind="fixed", seed=178, params={"test": True}
+        )
+        writer.materialize_key(
+            inputs,
+            batch_id=batch_id,
+            shuffle_rank=0,
+            shard=1,
+            intended_fO2_log=-9.0,
+        )
+        grid_key_id = writer.pending_rows(batch_id=batch_id)[0]["grid_key_id"]
+        assert writer.write_result(grid_key_id, legacy_output)
+        legacy_row = writer.connection.execute(
+            "SELECT * FROM alphamelts_outputs"
+        ).fetchone()
+        legacy_id = int(legacy_row["id"])
+        legacy_stamp = legacy_row["producer_chemistry_versions_json"]
+        old_payload = (
+            legacy_row["id"],
+            legacy_row["raw_payload"],
+            legacy_row["generic_liquidus_T_C"],
+        )
+        writer.connection.execute(
+            "UPDATE alphamelts_outputs "
+            "SET producer_chemistry_versions_json = NULL WHERE id = ?",
+            (legacy_id,),
+        )
+
+        current_alphamelts_version = engine_cache.ENGINE_CHEMISTRY_VERSION[
+            "alphamelts"
+        ]
+        with monkeypatch.context() as old_chemistry:
+            old_chemistry.setitem(
+                engine_cache.ENGINE_CHEMISTRY_VERSION,
+                "alphamelts",
+                current_alphamelts_version - 1,
+            )
+            stale_stamp = grid_pregrind_writer._producer_chemistry_versions_json(
+                "subprocess", "activity-antoine"
+            )
+        assert stale_stamp != legacy_stamp
+
+        stale_columns = tuple(
+            column
+            for column in grid_pregrind_writer.table_columns(
+                writer.connection, "alphamelts_outputs"
+            )
+            if column != "id"
+        )
+        quoted_columns = ", ".join(f'"{column}"' for column in stale_columns)
+        placeholders = ", ".join("?" for _ in stale_columns)
+        stale_values = [legacy_row[column] for column in stale_columns]
+        stamp_index = stale_columns.index("producer_chemistry_versions_json")
+        stale_values[stamp_index] = stale_stamp
+        writer.connection.execute(
+            "INSERT INTO alphamelts_outputs ("
+            f"{quoted_columns}) VALUES ({placeholders})",
+            tuple(stale_values),
+        )
+        writer.commit()
+
+    with sqlite3.connect(accumulator) as connection:
+        before_harvest = connection.execute(
+            "SELECT id, raw_payload, generic_liquidus_T_C, "
+            "producer_chemistry_versions_json FROM alphamelts_outputs "
+            "WHERE expedited_key = ? AND engine_epoch = ? ORDER BY id",
+            (str(legacy_row["expedited_key"]), int(legacy_row["engine_epoch"])),
+        ).fetchall()
+        assert len(before_harvest) == 2
+        assert [row[3] for row in before_harvest] == [None, stale_stamp]
+
+    summary = harvest_snapshot(source, accumulator, source_host="studio-1")
+
+    assert summary["inserted"] == 1
+    assert summary["canonical_conflicts_recorded"] == 0
+    with sqlite3.connect(accumulator) as connection:
+        connection.row_factory = sqlite3.Row
+        rows = connection.execute(
+            "SELECT id, raw_payload, generic_liquidus_T_C, "
+            "producer_chemistry_versions_json FROM alphamelts_outputs "
+            "WHERE expedited_key = ? AND engine_epoch = ? ORDER BY id",
+            (str(legacy_row["expedited_key"]), int(legacy_row["engine_epoch"])),
+        ).fetchall()
+        assert connection.execute(
+            "SELECT COUNT(*) FROM harvest_conflicts"
+        ).fetchone()[0] == 0
+        assert connection.execute(
+            "SELECT terminal_state FROM harvest_pulled_rows "
+            "WHERE source_row_id = 1"
+        ).fetchone()[0] == "pulled"
+    assert len(rows) == 3
+    assert [row["producer_chemistry_versions_json"] for row in rows] == [
+        None,
+        stale_stamp,
+        legacy_stamp,
+    ]
+    assert tuple(rows[0][name] for name in ("id", "raw_payload", "generic_liquidus_T_C")) == (
+        old_payload
+    )
+    fresh_id = int(rows[2]["id"])
+
+    phase_context = PhaseContext(
+        1200.0,
+        1.0,
+        inputs["composition_mol"],
+        -9.0,
+        molar_masses=MOLAR_MASS,
+        grind_cache_path=accumulator,
+    )
+    provenance = phase_context["SiO2"]["provenance"]
+    assert provenance["selected_tier"] == "grind_cache_assemblage"
+    assert provenance["grind_cache"]["output_id"] == fresh_id
 
 
 def test_harvest_reconciles_lower_ids_from_a_later_database(tmp_path):

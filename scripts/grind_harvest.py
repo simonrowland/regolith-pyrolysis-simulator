@@ -23,7 +23,10 @@ if str(REPO_ROOT) not in sys.path:
 
 from scripts.grid_pregrind_writer import (  # noqa: E402
     GridCacheWriter,
+    OUTPUT_IDENTITY_PREDICATE,
     SCHEMA_VARIANT,
+    output_identity_parameters,
+    output_request_parameters,
     table_columns,
     utc_now,
 )
@@ -731,11 +734,9 @@ def harvest_snapshot(
 
                 existing_output = target.execute(
                     f'SELECT * FROM "{table}" '
-                    "WHERE expedited_key = ? AND engine_epoch = ?",
-                    (
-                        output_row["expedited_key"],
-                        int(output_row["engine_epoch"]),
-                    ),
+                    "WHERE "
+                    f"{OUTPUT_IDENTITY_PREDICATE}",
+                    output_identity_parameters(output_row),
                 ).fetchone()
                 if existing_output is not None:
                     same_payload = all(
@@ -786,9 +787,9 @@ def harvest_snapshot(
                     max_seen = max(max_seen, source_id)
                     continue
 
-                # New canonical key: pull as a new row. If the preferred source
-                # id is already held by a different key, remap the local id and
-                # audit the reuse — do not abort or discard the new science.
+                # New output identity: pull as a new row. If the preferred
+                # source id is already held by another request or version,
+                # remap the local id without discarding the new science.
                 output_values = {
                     column: output_row[column] for column in copyable_columns
                 }
@@ -800,18 +801,22 @@ def harvest_snapshot(
                     (source_id,),
                 ).fetchone()
                 if existing_by_id is not None:
-                    # Audit: same raw id, different key (restore / id reuse).
-                    # Distinct from payload conflicts (same key, different body):
-                    # both rows are retained; only the local PK is remapped.
-                    _record_conflict(
-                        target,
-                        source_host=source_host,
-                        source_database=source_identity,
-                        source_generation=source_generation,
-                        source_table=table,
-                        incoming=output_row,
-                        existing=existing_by_id,
-                    )
+                    same_request = output_request_parameters(
+                        existing_by_id
+                    ) == output_request_parameters(output_row)
+                    if not same_request:
+                        # Same raw id, different request: audit restore/id reuse.
+                        # A version-only difference is valid history, not a
+                        # conflict; only the local primary key needs remapping.
+                        _record_conflict(
+                            target,
+                            source_host=source_host,
+                            source_database=source_identity,
+                            source_generation=source_generation,
+                            source_table=table,
+                            incoming=output_row,
+                            existing=existing_by_id,
+                        )
                     # Leave output_values["id"] unset → AUTOINCREMENT remaps.
                 else:
                     output_values["id"] = source_id
