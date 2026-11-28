@@ -686,6 +686,51 @@ def test_strict_vapor_pt1_strict_off_still_verifies_available_checksums(
         )
 
 
+@pytest.mark.parametrize(
+    ("column", "value"),
+    (
+        ("physics_bucket_sha256", "0" * 64),
+        ("physics_key_bytes", b"not-json"),
+    ),
+    ids=("unused-bucket-hash", "unused-bucket-bytes"),
+)
+def test_strict_vapor_pt1_strict_off_ignores_unused_bucket_indexes(
+    tmp_path: Path,
+    column: str,
+    value: object,
+) -> None:
+    db_path = tmp_path / f"strict-off-unused-index-{column}.sqlite"
+    _write_pt1_store(db_path, source="builtin_authoritative")
+    key_hash = _add_pt1_row_checksums(db_path)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN physics_bucket_sha256 TEXT"
+        )
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN physics_key_bytes BLOB"
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} SET {column} = ? "
+            "WHERE key_hash = ?",
+            (value, key_hash),
+        )
+
+    summary = assert_strict_vapor_result_store(
+        db_path,
+        _decode_result_payload,
+        strict_vapor_gate=False,
+    )
+
+    assert summary == {
+        "rows": 1,
+        "vapor_active_rows": 0,
+        "source_reports": 0,
+        "pt1_noop_rows": 1,
+    }
+
+
 def test_strict_vapor_pt1_compact_layout_accepts_legacy_stamp_with_checksums(
     tmp_path: Path,
 ) -> None:

@@ -415,6 +415,40 @@ def test_bucket_lookup_hits_with_projected_optional_none_controls(
     ) is not None
 
 
+def test_ladder_lookup_hits_with_projected_optional_none_controls(
+    tmp_path: Path,
+) -> None:
+    key = _interpolation_key(
+        "projected-optional-ladder-controls",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["controls"].pop("pressure_bar")
+    key["controls"].pop("log_fO2", None)
+    db_path = tmp_path / "projected-optional-ladder-controls.sqlite"
+    _put_interpolation_row(
+        db_path,
+        key,
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+
+    rung_tag = rrd.PHYSICS_BUCKET_CONTROL_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_bytes = canonical_json_bytes(rung_key)
+
+    assert PT1PersistentEquilibriumStore(db_path).get_by_physics_ladder_bucket(
+        artifact="equilibrium_post_record",
+        rung_tag=rung_tag,
+        rung_key=rung_key,
+        rung_hash=hashlib.sha256(rung_bytes).hexdigest(),
+        query_key=key,
+    ) is not None
+
+
 def test_ladder_lookup_rejects_unindexable_rung_before_connect(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

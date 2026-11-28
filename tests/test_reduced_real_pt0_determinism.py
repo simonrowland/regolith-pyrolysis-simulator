@@ -4683,6 +4683,9 @@ def test_pt1_nonfinite_stored_key_is_typed_on_every_reader(
 ) -> None:
     db_path = tmp_path / f"pt1-nonfinite-stored-key-{reader}.sqlite"
     key, payload = _repair_notice_test_record()
+    # Bucket and ladder readers require a temperature-bearing query before
+    # they can reach and reject the corrupt stored key.
+    key["controls"] = {"T_K": 1500.0}
     capture = PT0DeterminismStore("capture", db_path=db_path)
     capture._store(
         "freeze_gate_curve",
@@ -6417,6 +6420,94 @@ def test_epoch_seed_migrates_b265_columns_and_legacy_row_still_misses(
             fO2_log=replay_sim._compute_intrinsic_melt_fO2(),
         )
     assert replay.hits == 0
+
+
+@pytest.mark.parametrize(
+    ("strict_vapor_gate", "stale_epoch", "expected"),
+    (
+        (False, False, "seed"),
+        (True, True, "stale-rejection"),
+        (True, False, "strict-rejection"),
+    ),
+)
+def test_epoch_seed_checks_epoch_eligibility_before_optional_vapor_gate(
+    tmp_path: Path,
+    strict_vapor_gate: bool,
+    stale_epoch: bool,
+    expected: str,
+) -> None:
+    from scripts import epoch_grind
+
+    capture = PT0DeterminismStore("capture")
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    sim._last_vapor_pressures_source = {"SiO": "builtin_fallback"}
+    result.vapor_pressures_source = {"SiO": "builtin_fallback"}
+    key = capture._equilibrium_key(sim)
+    schema = epoch_grind.RecipeSchema()
+    key.update(
+        {
+            "allowlist_version": schema.allowlist_version,
+            "recipe_schema_version": schema.recipe_schema_version,
+            "recipe_id": "epoch-seed-vapor-policy",
+        }
+    )
+    if stale_epoch:
+        key["allowlist_version"] = "stale-allowlist"
+    payload = rrd.canonical_replay_output_projection(
+        "equilibrium_post_record",
+        sim,
+        result,
+    )
+    provider = dict(payload["authority"]["vapor_pressure"])
+    provider["resolved_role"] = "fallback"
+    provider["fallback_provider_id"] = provider["resolved_provider_id"]
+    provider["fallback_allowed"] = True
+    payload["authority"]["vapor_pressure"] = provider
+
+    base_db = tmp_path / f"seed-vapor-{expected}-base.sqlite"
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    PT1PersistentEquilibriumStore(base_db).put(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+        law_disclosures=[],
+    )
+
+    seed_args = {
+        "point_sources": [{"point_id": key_hash, "source": "ladder_polish"}],
+        "job_id": "job-vapor-policy",
+        "expected_seed_epoch": epoch_grind._current_seed_epoch_identity(),
+        "strict_vapor_gate": strict_vapor_gate,
+    }
+    if expected == "strict-rejection":
+        with pytest.raises(GrindSourceGateError):
+            epoch_grind.seed_job_cache(
+                tmp_path / f"seed-vapor-{expected}-shard.sqlite",
+                base_db,
+                **seed_args,
+            )
+        return
+
+    summary = epoch_grind.seed_job_cache(
+        tmp_path / f"seed-vapor-{expected}-shard.sqlite",
+        base_db,
+        **seed_args,
+    )
+    if expected == "stale-rejection":
+        assert summary["seed_rows"] == 0
+        assert summary["rejected_seed_rows"] == 1
+        assert summary["rejected_seed_point_sources"][0]["reason"] == (
+            "allowlist_version_mismatch"
+        )
+    else:
+        assert summary["seed_rows"] == 1
+        assert summary["rejected_seed_rows"] == 0
 
 
 @pytest.mark.parametrize("path", ("epoch-seed", "shared-copy"))

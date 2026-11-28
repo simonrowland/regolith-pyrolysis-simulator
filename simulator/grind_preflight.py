@@ -573,6 +573,7 @@ def _strict_vapor_pt1_store_summary(
                     admitted = _admit_stored_row(
                         row,
                         store_kind="pt1",
+                        validate_physics_bucket_index=False,
                         validate_unselected_ladder_indexes=False,
                     )
                 except PT1PersistentStoreCorrupt as exc:

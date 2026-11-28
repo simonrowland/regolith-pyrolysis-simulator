@@ -869,6 +869,7 @@ def _decode_payload_for_admission(
     payload_codec_version: int | None = None,
     keys: Sequence[Mapping[str, Any]] = (),
     interpolation_synthesized: bool = False,
+    reader_context_policy: bool = True,
 ) -> Any | None:
     return _decode_payload_for_admission_with_reader_context(
         artifact,
@@ -876,7 +877,7 @@ def _decode_payload_for_admission(
         payload_codec_version=payload_codec_version,
         keys=keys,
         interpolation_synthesized=interpolation_synthesized,
-        reader_context_policy=True,
+        reader_context_policy=reader_context_policy,
     )
 
 
@@ -3212,7 +3213,7 @@ def _admit_stored_row(
                 return _AdmittedStoredRow(
                     dict(raw_row), None, stale_payload_codec=True
                 )
-            decoded = _decode_payload_for_admission_with_reader_context(
+            decoded = _decode_payload_for_admission(
                 str(stored_artifact),
                 payload,
                 payload_codec_version=raw_row.get("payload_codec_version"),
@@ -3510,7 +3511,7 @@ def _admit_stored_row(
             normalized_key = _json_ready(admission_key)
             if normalized_key not in decode_keys:
                 decode_keys.append(normalized_key)
-        decoded = _decode_payload_for_admission_with_reader_context(
+        decoded = _decode_payload_for_admission(
             row_artifact,
             row_payload,
             payload_codec_version=payload_codec_version,
@@ -7865,8 +7866,6 @@ def _replay_key_composition_shape(
 
 def _replay_key_control_shape(
     key: Mapping[str, Any],
-    *,
-    absent_none_controls: frozenset[str] = frozenset(),
 ) -> tuple[dict[str, float] | None, str | None]:
     """Return finite numeric controls with string names, or the bad field."""
 
@@ -7877,8 +7876,6 @@ def _replay_key_control_shape(
     for name, value in raw_controls.items():
         if not isinstance(name, str):
             return None, "controls"
-        if value is None and name in absent_none_controls:
-            continue
         if not is_declared_real_scalar(value):
             return None, f"controls.{name}"
         try:
@@ -7906,10 +7903,22 @@ def _ladder_indexability(
             composition_error or "composition_mol_fraction",
         )
 
-    controls, controls_error = _replay_key_control_shape(
-        key,
-        absent_none_controls=absent_none_controls,
-    )
+    indexability_key = key
+    raw_controls = key.get("controls", {})
+    if absent_none_controls and isinstance(raw_controls, Mapping):
+        omitted_controls = {
+            name
+            for name in absent_none_controls
+            if name in raw_controls and raw_controls[name] is None
+        }
+        if omitted_controls:
+            indexability_key = dict(key)
+            index_controls = dict(raw_controls)
+            for name in omitted_controls:
+                index_controls.pop(name)
+            indexability_key["controls"] = index_controls
+
+    controls, controls_error = _replay_key_control_shape(indexability_key)
     if controls_error is not None or controls is None:
         return UncacheableKey(first_rung, controls_error or "controls")
 
@@ -7931,7 +7940,7 @@ def _ladder_indexability(
                 snapped_controls.append("pressure_bar")
             if (
                 "pO2_bar" in controls
-                and _physics_bucket_consumes_pO2_bar(key)
+                and _physics_bucket_consumes_pO2_bar(indexability_key)
             ):
                 snapped_controls.append("pO2_bar")
         for name in snapped_controls:
@@ -7939,7 +7948,10 @@ def _ladder_indexability(
                 return UncacheableKey(current_rung, f"controls.{name}")
         try:
             distance = (
-                physics_ladder_bucket_distance_from_replay_key(key, current_rung)
+                physics_ladder_bucket_distance_from_replay_key(
+                    indexability_key,
+                    current_rung,
+                )
                 if ladder_values is None
                 else float(ladder_values[current_rung]["distance"])
             )

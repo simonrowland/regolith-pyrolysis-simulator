@@ -236,6 +236,42 @@ def test_rekey_current_layout_admits_full_row_for_count_and_write(
         assert kwargs["validate_interpolation_domain"] is True
 
 
+@pytest.mark.parametrize("corruption", ("payload-checksum", "repair-notices"))
+def test_rekey_current_layout_still_validates_carried_integrity(
+    tmp_path: Path,
+    target_corpus_version: str,
+    corruption: str,
+) -> None:
+    db_path = tmp_path / f"current-layout-corrupt-{corruption}.db"
+    key_hash, _payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        if corruption == "payload-checksum":
+            conn.execute(
+                f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_sha256 = ? WHERE key_hash = ?",
+                ("0" * 64, key_hash),
+            )
+        else:
+            conn.execute(
+                f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+                "SET repair_notices_json = ? WHERE key_hash = ?",
+                ("[", key_hash),
+            )
+
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=target_corpus_version,
+        )
+
+
 def test_rekey_current_layout_rejects_null_controls_with_carried_indexes(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -341,7 +377,7 @@ def test_rekey_legacy_stamp_with_h40_column_preserves_stamp_and_payload(
         old_hash, original_key_bytes = conn.execute(
             f"SELECT key_hash, key_bytes FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
         ).fetchone()
-        off_centre_key = rekey._json_loads(bytes(original_key_bytes))
+        off_centre_key = json.loads(bytes(original_key_bytes))
         off_centre_key["composition_mol_fraction"] = [["SiO2", 0.123456]]
         off_centre_key["controls"] = {"T_K": 1234.567}
         off_centre_key_bytes = rekey.canonical_json_bytes(off_centre_key)
@@ -499,33 +535,40 @@ def test_rekey_compact_pre_codec_rows_validate_carried_integrity(
                 '[{"kind":"legacy"}]',
             ),
         )
-        (old_key_hash,) = conn.execute(
-            f"SELECT key_hash FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        old_key_hash, carried_checksum, carried_notices = conn.execute(
+            f"SELECT key_hash, payload_sha256, repair_notices_json "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
         ).fetchone()
         if corruption == "payload-checksum":
+            carried_checksum = "0" * 64
             conn.execute(
                 f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
                 "SET payload_sha256 = ?",
-                ("0" * 64,),
+                (carried_checksum,),
             )
         else:
+            carried_notices = "["
             conn.execute(
                 f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
                 "SET repair_notices_json = ?",
-                ("[",),
+                (carried_notices,),
             )
 
-    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
-        rekey.rekey_cache(
-            db_path,
-            target_corpus_version=target_corpus_version,
-        )
+    result = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
 
     with sqlite3.connect(db_path) as conn:
-        (stored_key_hash,) = conn.execute(
-            f"SELECT key_hash FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        stored_key_hash, stored_payload, stored_checksum, stored_notices = conn.execute(
+            f"SELECT key_hash, payload_bytes, payload_sha256, repair_notices_json "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
         ).fetchone()
-    assert stored_key_hash == old_key_hash
+    assert result.rows_updated == 1
+    assert stored_key_hash != old_key_hash
+    assert bytes(stored_payload) == opaque_payload
+    assert stored_checksum == carried_checksum
+    assert stored_notices == carried_notices
 
 
 def test_rekey_legacy_stamp_rejects_overflowing_key_as_corrupt(
@@ -578,7 +621,7 @@ def test_rekey_wraps_unindexable_stored_key_as_corrupt_and_rolls_back(
         key_hash, key_bytes = conn.execute(
             f"SELECT key_hash, key_bytes FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
         ).fetchone()
-        key = rekey._json_loads(bytes(key_bytes))
+        key = json.loads(bytes(key_bytes))
         key["controls"] = {"T_K": 5e-324}
         stored_key_bytes = rekey.canonical_json_bytes(key)
         stored_key_hash = hashlib.sha256(stored_key_bytes).hexdigest()

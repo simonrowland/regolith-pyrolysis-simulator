@@ -1552,7 +1552,8 @@ def test_epoch_seed_key_decode_uses_stored_row_admission(
             job_id="job-deep-key",
         )
     assert admission_calls
-    assert admission_calls[0]["strict_source_validation"] is True
+    assert admission_calls[0]["store_kind"] == "pt1"
+    assert "strict_source_validation" not in admission_calls[0]
 
 
 def test_epoch_merge_preserves_payload_codec_stamp(tmp_path: Path) -> None:

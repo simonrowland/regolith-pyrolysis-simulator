@@ -69,12 +69,14 @@ from simulator.grind_preflight import (
     GrindSourceGateError,
     assert_grind_feedstock_stage0_route_coverage,
     assert_strict_vapor_config,
+    assert_strict_vapor_pt1_row,
     assert_strict_vapor_result_store as _assert_strict_vapor_result_store,
 )
 from simulator.reduced_real_determinism import (
     ControlQuantization,
     PT1_EQUILIBRIUM_TABLE,
     PT1PersistentEquilibriumStore,
+    PT1PersistentStoreCorrupt,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
 )
@@ -1014,6 +1016,7 @@ def seed_job_cache(
     job_id: str = "",
     expected_seed_epoch: Mapping[str, Any] | None = None,
     seed_fn: Callable[[Path, Iterable[Path]], Mapping[str, Any]] = seed_cache,
+    strict_vapor_gate: bool = False,
 ) -> Mapping[str, Any]:
     del seed_fn
     _remove_sqlite_file_set(shard_db)
@@ -1028,6 +1031,7 @@ def seed_job_cache(
         point_sources=point_sources,
         job_id=job_id,
         expected_seed_epoch=expected_seed_epoch,
+        strict_vapor_gate=strict_vapor_gate,
     )
     seed_rows = len(seeded)
     return {
@@ -1055,6 +1059,7 @@ def _seed_cache_rows_from_base(
     point_sources: Sequence[Mapping[str, Any]],
     job_id: str,
     expected_seed_epoch: Mapping[str, Any] | None,
+    strict_vapor_gate: bool,
 ) -> tuple[list[dict[str, Any]], list[dict[str, Any]]]:
     if not point_sources:
         return [], []
@@ -1115,7 +1120,6 @@ def _seed_cache_rows_from_base(
             admitted = _admit_stored_row(
                 row,
                 store_kind="pt1",
-                strict_source_validation=True,
             )
             assert admitted is not None
             key_payload = admitted.entry["key"]
@@ -1128,6 +1132,20 @@ def _seed_cache_rows_from_base(
                 rejected.update(rejection)
                 rejected_sources.append(rejected)
                 continue
+            if strict_vapor_gate:
+                row_payload = admitted.entry["payload"]
+                if not isinstance(row_payload, Mapping):
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 cache seed source payload must be a mapping: "
+                        f"{point_id}"
+                    )
+                assert_strict_vapor_pt1_row(
+                    artifact=str(admitted.entry["artifact"]),
+                    key=key_payload,
+                    key_hash=str(admitted.entry["key_hash"]),
+                    payload=row_payload,
+                    context=f"PT-1 epoch seed {point_id}",
+                )
             seeded_sources.append(point)
         seed_ids = [str(point["point_id"]) for point in seeded_sources]
     finally:
@@ -1138,7 +1156,6 @@ def _seed_cache_rows_from_base(
         shard_db,
         require_capture_epoch_match=True,
         key_hashes=seed_ids,
-        strict_source_validation=True,
     )
     conn = sqlite3.connect(shard_db)
     try:
@@ -1887,20 +1904,6 @@ def _prepare_job_run(
 ) -> _PreparedJobRun:
     shard_db = epoch_dir / "shards" / f"{job.id}.sqlite"
     seed_source_summary = build_seed_source_summary(job, manifest.path.parent)
-    seed_summary = seed_job_cache(
-        shard_db,
-        manifest.base_cache,
-        point_sources=seed_source_summary.get("point_sources", ()),
-        job_id=job.id,
-        expected_seed_epoch=_current_seed_epoch_identity(),
-    )
-    seed_rows = int(seed_summary.get("seed_rows", 0))
-    seed_source_summary = actualize_seed_source_summary(
-        seed_source_summary,
-        seed_summary,
-    )
-    seed_source_path = epoch_dir / "seed-source-summaries" / f"{job.id}.json"
-    write_seed_source_summary(seed_source_path, seed_source_summary)
     profile_arg = write_epoch_profile(
         job,
         manifest.path.parent,
@@ -1909,6 +1912,27 @@ def _prepare_job_run(
         base_cache=manifest.base_cache,
         control_quantization=config.control_quantization,
     )
+    strict_vapor_gate = _strict_vapor_gate_for_epoch_profile(
+        profile_arg,
+        job.fidelity,
+        manifest.path.parent,
+        job.reduced_real_cache,
+    )
+    seed_summary = seed_job_cache(
+        shard_db,
+        manifest.base_cache,
+        point_sources=seed_source_summary.get("point_sources", ()),
+        job_id=job.id,
+        expected_seed_epoch=_current_seed_epoch_identity(),
+        strict_vapor_gate=strict_vapor_gate,
+    )
+    seed_rows = int(seed_summary.get("seed_rows", 0))
+    seed_source_summary = actualize_seed_source_summary(
+        seed_source_summary,
+        seed_summary,
+    )
+    seed_source_path = epoch_dir / "seed-source-summaries" / f"{job.id}.json"
+    write_seed_source_summary(seed_source_path, seed_source_summary)
     out_dir = job.out / f"epoch-{epoch_index:04d}"
     _remove_stale_output_dir(out_dir)
     command = build_optimizer_command(
@@ -1940,12 +1964,7 @@ def _prepare_job_run(
         stdout_path=stdout_path,
         stderr_path=stderr_path,
         job_record=job_record,
-        strict_vapor_gate=_strict_vapor_gate_for_epoch_profile(
-            profile_arg,
-            job.fidelity,
-            manifest.path.parent,
-            job.reduced_real_cache,
-        ),
+        strict_vapor_gate=strict_vapor_gate,
     )
 
 

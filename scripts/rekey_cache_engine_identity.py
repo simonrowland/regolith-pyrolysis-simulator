@@ -51,6 +51,9 @@ class RekeyResult:
         yield self.rows_updated
 
 
+_json_loads = json.loads
+
+
 def _physics_columns(key: dict[str, Any]) -> dict[str, Any]:
     """Keep the rekey index hook while delegating its fields to the owner."""
 
@@ -67,13 +70,6 @@ class _PhysicsIndexColumns(dict[str, Any]):
     def __init__(self, indexes: Any) -> None:
         super().__init__(_pt1_physics_index_columns(indexes))
         self.derived_indexes = indexes
-
-
-def _json_loads(raw: bytes) -> dict[str, Any]:
-    loaded = json.loads(raw.decode("utf-8"))
-    if not isinstance(loaded, dict):
-        raise ValueError("cache key root must be a JSON object")
-    return loaded
 
 
 def _key_from_stored_row(
