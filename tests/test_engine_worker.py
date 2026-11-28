@@ -1818,6 +1818,7 @@ def test_pool_records_worker_call_elapsed_without_queue_wait():
 
     assert worker_call_elapsed_s is not None
     assert worker_call_elapsed_s > 0.0
+    assert worker_call_elapsed_s == pytest.approx(0.01, abs=0.02)
     assert queue_and_call_elapsed_s - worker_call_elapsed_s >= 0.1
 
 

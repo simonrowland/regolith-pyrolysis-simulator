@@ -98,6 +98,15 @@ def _handle_short_magemin_request(_resource, _request, _errlog):
     return {'phases': {'liq': {'mass_kg': 1.0}}}
 
 
+def _handle_fast_magemin_request(_resource, request, _errlog):
+    time.sleep(0.001)
+    return {
+        'phases': {'liq': {'mass_kg': 1.0}},
+        'fO2': request['fO2_log'],
+        'ph': ['qfm'],
+    }
+
+
 def _handle_reusable_magemin_request(_resource, request, _errlog):
     return request.get('request_id')
 
@@ -1293,8 +1302,12 @@ def test_magemin_slot_queue_preserves_result_past_legacy_and_warm_limits(
 @pytest.mark.parametrize(
     ('completion_s', 'should_timeout'),
     [
-        pytest.param(45.97, False, id='legal-spawn-startup-solve'),
-        pytest.param(47.45, True, id='one-poll-tick-past-envelope'),
+        pytest.param(25.0 + 25.0 + 14.99, False, id='legal-spawn-startup-solve'),
+        pytest.param(
+            engine_pool.WarmEngineWorker._caller_future_timeout_s(15.0, 25.0) + 0.05,
+            True,
+            id='one-poll-tick-past-envelope',
+        ),
     ],
 )
 def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
@@ -1334,7 +1347,7 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
     backend = _make_pooled_subprocess_backend(None)
     backend._config = {
         'warm_call_timeout_s': 15.0,
-        'worker_startup_timeout_s': 30.0,
+        'worker_startup_timeout_s': 25.0,
     }
     _attach_fake_magemin_worker(pool, backend)
     backend._subprocess_pool = pool
@@ -1348,7 +1361,9 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
                 pressure_bar=1.0,
                 fO2_log=-8.0,
             )
-        assert caught.value.timeout_s == pytest.approx(47.4)
+        assert caught.value.timeout_s == pytest.approx(
+            engine_pool.WarmEngineWorker._caller_future_timeout_s(15.0, 25.0)
+        )
         assert pool.future.cancelled
         assert pool.abort_detail is not None
     else:
@@ -1358,9 +1373,11 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
             pressure_bar=1.0,
             fO2_log=-8.0,
         ) == {'phases': {'liq': {'mass_kg': 1.0}}}
-        assert completion_s == pytest.approx(0.99 + 29.99 + 14.99)
+        assert completion_s == pytest.approx(25.0 + 25.0 + 14.99)
 
-    assert pool.future.timeout_s == pytest.approx(47.4)
+    assert pool.future.timeout_s == pytest.approx(
+        engine_pool.WarmEngineWorker._caller_future_timeout_s(15.0, 25.0)
+    )
 
 
 @pytest.mark.parametrize(
@@ -1639,43 +1656,77 @@ def test_magemin_liquidus_uses_same_hang_guard_for_all_modes(
     assert callable(captured['budget_elapsed_s'])
 
 
-def test_magemin_liquidus_budget_excludes_slot_wait(monkeypatch):
+def test_magemin_liquidus_budget_uses_worker_compute_time(monkeypatch):
+    original_receive = engine_pool.WarmEngineWorker._receive_frame_with_deadline
+
+    def delay_parent_reply_handling(worker, *args, **kwargs):
+        message = original_receive(worker, *args, **kwargs)
+        if kwargs.get('phase') == 'job':
+            time.sleep(0.06)
+        return message
+
+    monkeypatch.setattr(
+        engine_pool.WarmEngineWorker,
+        '_receive_frame_with_deadline',
+        delay_parent_reply_handling,
+    )
     backend = MAGEMinBackend()
     backend._available = True
     backend._bridge = 'subprocess'
+    backend._binary_path = Path('/fake/MAGEMin')
     backend._config = {'liquidus_finder_budget_s': 0.05}
+    pool = engine_pool.EngineWorkerPool(
+        lambda index: engine_pool.WarmEngineWorker(
+            name=f'liquidus timing worker {index}',
+            bootstrap=_bootstrap_sleeping_magemin_worker,
+            handler=_handle_fast_magemin_request,
+            startup_timeout_s=30.0,
+            call_timeout_s=1.0,
+        ),
+        size=1,
+    )
+    backend._subprocess_pool = pool
+    projection = backend._build_db_bulk_projection({'SiO2': 100.0})
     temperatures = []
 
-    def slow_waiting_equilibrium(temperature_C, **_kwargs):
+    def measured_equilibrium(
+        temperature_C,
+        *,
+        fO2_log,
+        pressure_bar,
+        **_kwargs,
+    ):
         temperatures.append(temperature_C)
-        time.sleep(0.06)
-        backend._liquidus_compute_clock.elapsed_s = 0.001
+        raw = backend._call_magemin(
+            projection,
+            temperature_C=temperature_C,
+            pressure_bar=pressure_bar,
+            fO2_log=fO2_log,
+        )
         return EquilibriumResult(
             temperature_C=temperature_C,
-            pressure_bar=1.0,
-            fO2_log=-8.0,
-            liquid_fraction=1.0 if temperature_C >= 1.0 else 0.0,
+            pressure_bar=pressure_bar,
+            fO2_log=fO2_log,
+            liquid_fraction=raw['phases']['liq']['mass_kg'],
             status='ok',
         )
 
-    monkeypatch.setattr(backend, 'equilibrate', slow_waiting_equilibrium)
-    started_at = time.monotonic()
-    result = backend.find_liquidus_solidus(
-        composition_mol={'SiO2': 1.0},
-        fO2_log=-8.0,
-        pressure_bar=1.0,
-        min_T_C=0.0,
-        max_T_C=2.0,
-        scan_step_C=1.0,
-        tolerance_C=1.0,
-    )
+    monkeypatch.setattr(backend, 'equilibrate', measured_equilibrium)
+    try:
+        result = backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0},
+            fO2_log=-8.0,
+            pressure_bar=1.0,
+            min_T_C=0.0,
+            max_T_C=2.0,
+            scan_step_C=1.0,
+            tolerance_C=1.0,
+        )
+    finally:
+        pool.close(cancel_pending=True, timeout_s=3.0)
 
-    assert time.monotonic() - started_at > 0.05
     assert len(temperatures) >= 2
-    assert result.status == 'ok'
-    assert (result.diagnostics or {}).get('reason') != (
-        'aggregate_budget_exceeded'
-    )
+    assert (result.diagnostics or {}).get('reason') != 'aggregate_budget_exceeded'
 
 
 def test_magemin_liquidus_budget_is_a_generous_hang_guard():

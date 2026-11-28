@@ -557,6 +557,93 @@ def test_magemin_slot_failure_propagates_through_version_identity_probes():
         _provider_engine_version(SimpleNamespace(_backend=backend))
 
 
+@pytest.mark.parametrize('cached_real', [False, True], ids=['backend', 'cached-real'])
+@pytest.mark.parametrize('failure_stage', ['identity', 'provenance'])
+def test_magemin_slot_failure_is_terminal_through_live_cache_admission(
+    monkeypatch: pytest.MonkeyPatch,
+    cached_real: bool,
+    failure_stage: str,
+) -> None:
+    from simulator.melt_backend.magemin import (
+        _MAGEMinSubprocessSlotUnavailable,
+    )
+
+    slot_error = _MAGEMinSubprocessSlotUnavailable(
+        'injected MAGEMin slot acquisition failure'
+    )
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise slot_error
+
+    if cached_real:
+        monkeypatch.setattr(
+            admission,
+            'binding_identity_for_cached_real',
+            fail if failure_stage == 'identity' else lambda _config: SYNTHETIC_IDENTITY,
+        )
+        monkeypatch.setattr(admission, 'current_cached_real_provenance', fail)
+        backend = SimpleNamespace(config={}, _admitted_bindings={})
+    else:
+        monkeypatch.setattr(
+            admission,
+            'binding_identity_for_backend',
+            fail if failure_stage == 'identity' else lambda _backend: SYNTHETIC_IDENTITY,
+        )
+        monkeypatch.setattr(admission, 'current_backend_provenance', fail)
+        backend = SimpleNamespace(config=None, name='magemin')
+    sim = SimpleNamespace(backend=backend)
+
+    with pytest.raises(_MAGEMinSubprocessSlotUnavailable):
+        admission._live_binding_cache_evidence(
+            sim,
+            provider_role=None,
+            artifact='equilibrium_post_record',
+            include_selected_bindings=False,
+            cached_real=cached_real,
+        )
+
+
+@pytest.mark.parametrize('cached_real', [False, True], ids=['backend', 'cached-real'])
+def test_magemin_slot_failure_is_terminal_through_replay_admission(
+    monkeypatch: pytest.MonkeyPatch,
+    cached_real: bool,
+) -> None:
+    from simulator.melt_backend.magemin import (
+        _MAGEMinSubprocessSlotUnavailable,
+    )
+
+    slot_error = _MAGEMinSubprocessSlotUnavailable(
+        'injected MAGEMin slot acquisition failure'
+    )
+
+    def fail(*_args: object, **_kwargs: object) -> None:
+        raise slot_error
+
+    if cached_real:
+        monkeypatch.setattr(
+            admission,
+            'binding_identity_for_cached_real',
+            lambda _config: SYNTHETIC_IDENTITY,
+        )
+        monkeypatch.setattr(admission, 'current_cached_real_provenance', fail)
+        sim = SimpleNamespace(
+            backend=SimpleNamespace(config={}, _admitted_bindings={})
+        )
+        authorize = admission.authorize_cached_real_replay
+    else:
+        monkeypatch.setattr(
+            admission,
+            'binding_identity_for_backend',
+            lambda _backend: SYNTHETIC_IDENTITY,
+        )
+        monkeypatch.setattr(admission, 'current_backend_provenance', fail)
+        sim = SimpleNamespace(backend=SimpleNamespace(config=None, name='magemin'))
+        authorize = admission.authorize_sim_binding_replay
+
+    with pytest.raises(_MAGEMinSubprocessSlotUnavailable):
+        authorize(sim)
+
+
 def test_version_state_has_one_owner_and_receipt_bytes_are_unchanged(
     tmp_path: Path,
 ) -> None:

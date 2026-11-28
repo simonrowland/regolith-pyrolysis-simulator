@@ -4,6 +4,7 @@ from collections.abc import Callable
 from concurrent.futures import Future, ProcessPoolExecutor
 from concurrent.futures.process import BrokenProcessPool
 from dataclasses import replace
+import fcntl
 import json
 import os
 import pickle
@@ -11,6 +12,7 @@ from pathlib import Path
 import sqlite3
 import subprocess
 import sys
+import threading
 import time
 from types import MappingProxyType
 
@@ -22,6 +24,7 @@ from simulator.backend_names import (
 )
 from simulator.chemistry.kernel import ProposalRejected
 from simulator.core import PoisonedHourError, PoisonedHourState
+import simulator.engine_pool as engine_pool_module
 from simulator.engine_pool import EngineWorkerRemoteError
 import simulator.optimize.evaluate as evaluate_module
 import simulator.optimize.pool as pool_module
@@ -725,6 +728,158 @@ def _slow_or_abort_evaluate(
         output_dir=output_dir,
         **kwargs,
     )
+
+
+def _magemin_slot_wait_evaluate(
+    patch: RecipePatch,
+    feedstock_id: str,
+    fidelity: str,
+    *,
+    profile: dict[str, object],
+    candidate_id: str | None = None,
+    output_dir: str,
+    **kwargs: object,
+) -> ScoredResult:
+    from simulator.melt_backend.magemin import _magemin_subprocess_slot
+
+    with _magemin_subprocess_slot():
+        return _fake_evaluate(
+            patch,
+            feedstock_id,
+            fidelity,
+            profile=profile,
+            candidate_id=candidate_id,
+            output_dir=output_dir,
+            **kwargs,
+        )
+
+
+def _optimizer_result_after_magemin_slot_wait(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> ScoredResult:
+    import simulator.melt_backend.magemin as magemin_module
+
+    lock_dir = tmp_path / 'magemin-locks'
+    lock_dir.mkdir()
+    lock_path = lock_dir / 'magemin-subprocess.lock'
+    monkeypatch.setattr(magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', lock_dir)
+    monkeypatch.setattr(magemin_module, '_MAGEMIN_SUBPROCESS_LOCK', lock_path)
+    monkeypatch.setenv('REGOLITH_MAGEMIN_MAX_CONCURRENCY', '2')
+    wait_started = threading.Event()
+    lock_files = []
+    real_flock = fcntl.flock
+
+    for slot_path in (lock_path, lock_path.with_suffix('.slot1')):
+        handle = slot_path.open('a+b')
+        real_flock(handle.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB)
+        lock_files.append(handle)
+
+    def release_slots() -> None:
+        while lock_files:
+            handle = lock_files.pop()
+            try:
+                real_flock(handle.fileno(), fcntl.LOCK_UN)
+            finally:
+                handle.close()
+
+    def observe_contention(fd: int, operation: int) -> None:
+        try:
+            real_flock(fd, operation)
+        except BlockingIOError:
+            wait_started.set()
+            raise
+
+    monkeypatch.setattr(magemin_module.fcntl, 'flock', observe_contention)
+    task = replace(
+        _pool_task(
+            0,
+            feedstock_id='lunar_mare_low_ti',
+            stage0_subprocess_required=False,
+        ),
+        candidate_id='magemin-slot-wait',
+        output_dir=str(tmp_path / 'magemin-slot-wait'),
+    )
+
+    class ThreadExecutor:
+        def __init__(self) -> None:
+            self.threads: list[threading.Thread] = []
+
+        def submit(self, worker, submitted_task, *worker_args):
+            future: Future[object] = Future()
+
+            def run() -> None:
+                try:
+                    future.set_result(worker(submitted_task, *worker_args))
+                except BaseException as exc:
+                    future.set_exception(exc)
+
+            thread = threading.Thread(target=run, daemon=True)
+            self.threads.append(thread)
+            thread.start()
+            return future
+
+        def shutdown(self, *, wait: bool, cancel_futures: bool) -> None:
+            del wait, cancel_futures
+            release_slots()
+            for thread in self.threads:
+                thread.join(timeout=5.0)
+
+    wait_count = 0
+
+    def pool_wait(futures, *, timeout, return_when):
+        nonlocal wait_count
+        del timeout, return_when
+        wait_count += 1
+        if wait_count == 1:
+            assert wait_started.wait(timeout=5.0)
+            time.sleep(0.15)
+            return set(), set(futures)
+        release_slots()
+        done = {future for future in futures if future.result(timeout=5.0) is not None}
+        return done, set(futures) - done
+
+    monkeypatch.setattr(pool_module, '_create_executor', lambda *_args: ThreadExecutor())
+    monkeypatch.setattr(pool_module, 'wait', pool_wait)
+    monkeypatch.setattr(pool_module, '_optimizer_task_has_started', lambda _task: True)
+    try:
+        return pool_module._evaluate_tasks_in_pool(
+            (task,),
+            _magemin_slot_wait_evaluate,
+            max_workers=1,
+            per_eval_timeout_seconds=0.05,
+        )[0]
+    finally:
+        release_slots()
+
+
+def _assert_magemin_slot_wait_stays_feasible(result: ScoredResult) -> None:
+    assert result.feasible, 'MAGEMin slot waiting alone must not time out evaluation'
+
+
+def test_optimizer_deadline_excludes_magemin_slot_wait(tmp_path, monkeypatch):
+    result = _optimizer_result_after_magemin_slot_wait(tmp_path, monkeypatch)
+
+    _assert_magemin_slot_wait_stays_feasible(result)
+
+
+def test_optimizer_slot_wait_pin_fails_if_deadline_charges_plain_wall_time(
+    tmp_path,
+    monkeypatch,
+):
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            engine_pool_module,
+            'accounted_engine_wait_seconds',
+            lambda _path: 0.0,
+        )
+        result = _optimizer_result_after_magemin_slot_wait(
+            tmp_path,
+            monkeypatch,
+        )
+
+    with pytest.raises(AssertionError, match='MAGEMin slot waiting alone'):
+        _assert_magemin_slot_wait_stays_feasible(result)
 
 
 def test_engine_worker_pool_timeout_evicts_only_hung_slot(tmp_path: Path) -> None:
