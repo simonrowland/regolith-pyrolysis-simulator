@@ -317,8 +317,7 @@ def _solve_vacuum_oxygen_balance(
     bracket_boundary: OxygenBalanceBracketBoundary | None = None
     parent_channels = [channel for channel in active_channels if channel.parent_oxygen_demand > 0.0]
     zero_oxygen_boundary = (
-        metal_saturation_floor_log10_pO2_bar is None
-        and background_pressure_Pa == 0.0
+        background_pressure_Pa == 0.0
         and all(
             channel.oxygen_atoms >= low_demands[channel.species]
             and channel.pO2_exponent >= 0.0
@@ -334,8 +333,10 @@ def _solve_vacuum_oxygen_balance(
         )
     )
     if zero_oxygen_boundary:
-        # Without an oxygen supplier the root is pO2=0. Neutral oxide gases
-        # retain their pressures; oxygen-consuming gases and free O/O2 vanish.
+        # With no net oxygen demand, the exact oxygen-balance limit is pO2=0.
+        # No active channel draws oxygen from the melt, so a metal-saturation
+        # floor inferred only from oxide composition cannot bind this limit.
+        # Neutral oxide gases retain pressure; oxygen-bearing channels vanish.
         # Validate every exponent at a finite anchor before taking the limit.
         root = low
     elif f_low == 0.0:
