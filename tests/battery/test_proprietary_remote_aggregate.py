@@ -492,8 +492,12 @@ def test_distilled_grind_archive_refuses_source_before_opening_accumulator(
     class Source:
         closed = False
 
-        def execute(self, _query):
-            return [(Engine.PROPRIETARY_REMOTE.value,)]
+        def execute(self, query):
+            if "sqlite_master" in query:
+                return [("alphamelts_outputs_versioned",)]
+            if "DISTINCT engine_mode" in query:
+                return [(Engine.PROPRIETARY_REMOTE.value,)]
+            raise AssertionError(f"unexpected source query: {query}")
 
         def close(self):
             self.closed = True

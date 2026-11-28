@@ -1585,6 +1585,63 @@ def test_versioned_output_table_is_additive_and_idempotent(tmp_path):
     assert versioned_schemas[0] == versioned_schemas[1]
 
 
+def test_harvest_refuses_legacy_only_archive_without_rewriting_rows(tmp_path):
+    from scripts.grid_pregrind_writer import SCHEMA_VARIANT
+
+    source = tmp_path / "legacy-only-archive.db"
+    accumulator = tmp_path / "accumulator.db"
+    with sqlite3.connect(source) as connection:
+        connection.execute(
+            "CREATE TABLE metadata (key TEXT PRIMARY KEY, value TEXT NOT NULL)"
+        )
+        connection.executemany(
+            "INSERT INTO metadata(key, value) VALUES (?, ?)",
+            (
+                ("schema_variant", SCHEMA_VARIANT),
+                ("database_id", "legacy-archive-001"),
+            ),
+        )
+        connection.execute(
+            "CREATE TABLE alphamelts_outputs ("
+            "id INTEGER PRIMARY KEY, expedited_key TEXT NOT NULL, "
+            "engine_epoch INTEGER NOT NULL, engine_mode TEXT NOT NULL, "
+            "raw_payload TEXT NOT NULL)"
+        )
+        connection.execute(
+            "INSERT INTO alphamelts_outputs VALUES (?, ?, ?, ?, ?)",
+            (11, "historical-request", 1, "subprocess", '{"liquidus": 1234}'),
+        )
+        original_schema = connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' "
+            "AND name='alphamelts_outputs'"
+        ).fetchone()[0]
+        original_row = connection.execute(
+            "SELECT * FROM alphamelts_outputs"
+        ).fetchone()
+
+    with pytest.raises(
+        ValueError,
+        match="producer_chemistry_version_unstamped: source has only legacy",
+    ):
+        harvest_snapshot(source, accumulator, source_host="studio-1")
+
+    assert not accumulator.exists()
+    with sqlite3.connect(source) as connection:
+        assert connection.execute(
+            "SELECT sql FROM sqlite_master WHERE type='table' "
+            "AND name='alphamelts_outputs'"
+        ).fetchone()[0] == original_schema
+        assert connection.execute(
+            "SELECT * FROM alphamelts_outputs"
+        ).fetchone() == original_row
+        assert "producer_chemistry_versions_json" not in {
+            row[1]
+            for row in connection.execute(
+                'PRAGMA table_info("alphamelts_outputs")'
+            )
+        }
+
+
 def test_writer_stamps_the_actual_vapor_fallback_producer(tmp_path, monkeypatch):
     from simulator import engine_cache
 

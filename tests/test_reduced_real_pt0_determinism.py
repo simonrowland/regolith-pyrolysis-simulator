@@ -880,6 +880,7 @@ def test_pt1_replay_indexes_expire_when_a_producer_chemistry_version_changes(
         "internal-analytical": rrd.ENGINE_CHEMISTRY_VERSION[
             "internal-analytical"
         ],
+        "sulfsat": rrd.ENGINE_CHEMISTRY_VERSION["sulfsat"],
     }
     sulfsat_versions = rrd._pt1_engine_chemistry_versions(
         "alphamelts:equilibrium-composite",
@@ -1472,11 +1473,27 @@ def test_current_magemin_and_internal_analytical_replay_key_bytes() -> None:
     assert generic_key["engine_chemistry_versions"]["internal-analytical"] == (
         rrd.ENGINE_CHEMISTRY_VERSION["internal-analytical"]
     )
+    assert generic_key["sulfur_side"]["S_input_ppm"] > 0.0
+    assert generic_key["engine_chemistry_versions"]["sulfsat"] == (
+        rrd.ENGINE_CHEMISTRY_VERSION["sulfsat"]
+    )
     generic_bytes = canonical_json_bytes(generic_key)
     assert generic_key["namespace_id"] == "internal-analytical:equilibrium-composite"
-    assert len(generic_bytes) == 1741
-    assert hashlib.sha256(generic_bytes).hexdigest() == (
+    without_sulfsat = dict(generic_key)
+    without_sulfsat["engine_chemistry_versions"] = {
+        engine: version
+        for engine, version in generic_key["engine_chemistry_versions"].items()
+        if engine != "sulfsat"
+    }
+    previous_bytes = canonical_json_bytes(without_sulfsat)
+    assert len(previous_bytes) == 1741
+    assert hashlib.sha256(previous_bytes).hexdigest() == (
         "8a1b2f385ace29c63dd8781c3c993b6a4a238eca8365d23d7a489d60b3e62f44"
+    )
+    assert len(generic_bytes) == len(previous_bytes) + 12
+    assert len(generic_bytes) == 1753
+    assert hashlib.sha256(generic_bytes).hexdigest() == (
+        "0a84b8819c4b56bb7c27c264eabc39f9dca8296dea65378d13a691a9c8af99ed"
     )
 
 

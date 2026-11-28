@@ -37,6 +37,7 @@ ENGINE_GOLDEN_PROBES = {
     "magemin": (4, "59eb4ffd0c28195b79b5fdfb1f212fe0f13ed1c1112afa1ae724ce60797cbac8"),
     "alphamelts": (4, "3d6e809e84c119afc0341d5bcec193fd0c0886e027c16d0fcf247035f3547af4"),
     "thermoengine": (4, "3db7ad76c46e3130880e2782b235e739a7de72b825180c84fa94e46ec68bfb53"),
+    "sulfsat": (1, "f448201893de26ea2120db0ebdf628e6a5b39aea52144fa3c1f7bf60ebe17758"),
 }
 
 _EXPECTED_NUMERIC_TRACE_PATHS = {
@@ -60,6 +61,7 @@ _EXPECTED_NUMERIC_TRACE_PATHS = {
         "data/literature/extracts/nasa-cea-thermo.yaml",
         "data/literature/extracts/ivtan-mno-coo-thermo.yaml",
     },
+    "sulfsat": set(),
 }
 
 def _numeric_leaves(value, path=()):
@@ -86,13 +88,15 @@ def _numeric_leaves(value, path=()):
 
 
 def _numeric_output_digest(cache_value) -> str:
-    assert isinstance(cache_value, engine_cache.EngineCacheValue)
-    numeric = _numeric_leaves(
-        {
+    if isinstance(cache_value, Mapping):
+        numeric_value = cache_value
+    else:
+        assert isinstance(cache_value, engine_cache.EngineCacheValue)
+        numeric_value = {
             "hot": engine_cache.live_hot(cache_value.hot),
             "cold": cache_value.cold,
         }
-    )
+    numeric = _numeric_leaves(numeric_value)
     assert numeric, "probe returned no numeric cached output fields"
     encoded = json.dumps(numeric, sort_keys=True, separators=(",", ":")).encode()
     return hashlib.sha256(encoded).hexdigest()
@@ -317,6 +321,48 @@ def _live_engine_probe(engine_name, nodeid, monkeypatch, *, mutate_cold=False):
         }
     finally:
         close_battery_engine_handle(handle)
+
+
+def _live_sulfsat_probe(monkeypatch):
+    from simulator.melt_backend.sulfsat import SulfSatGate
+
+    callsites: dict[str, set[str]] = {}
+    traced = _trace_workspace_data_reads(monkeypatch, callsites)
+    _clear_numeric_input_read_caches()
+    request = {
+        "liquid_comp_wt": {
+            "SiO2": 50.0,
+            "TiO2": 1.5,
+            "Al2O3": 15.0,
+            "FeO": 10.0,
+            "MgO": 7.0,
+            "CaO": 11.0,
+            "Na2O": 3.0,
+            "K2O": 0.3,
+        },
+        "T_K": 1400.0,
+        "P_bar": 1.0,
+        "fO2_log": -9.0,
+        "S_input_ppm": 1000.0,
+    }
+    gate = SulfSatGate()
+    if not gate.initialize({}):
+        raise RuntimeError(f"SulfSat live probe unavailable: {gate._init_error}")
+    result = gate.compute_sulfur_saturation(**request)
+    if result.calibration_status != "in_range":
+        raise AssertionError(
+            "SulfSat live probe did not produce an in-range result: "
+            f"{result.calibration_status}: {result.warnings}"
+        )
+    return {
+        "pid": os.getpid(),
+        "version": engine_cache.ENGINE_CHEMISTRY_VERSION["sulfsat"],
+        "digest": _numeric_output_digest(vars(result)),
+        "request": request,
+        "observed": sorted(traced),
+        "callsites": {path: sorted(sites) for path, sites in callsites.items()},
+        "vapor_pressure_species": [],
+    }
 
 
 def _cached_vapor_pressure_species(engine_name, cache_value):
@@ -567,9 +613,12 @@ if __name__ == "__main__":
     engine_name, nodeid, output, mutate = sys.argv[1:]
     try:
         with pytest.MonkeyPatch.context() as patches:
-            result = _live_engine_probe(
-                engine_name, nodeid, patches, mutate_cold=bool(int(mutate))
-            )
+            if engine_name == "sulfsat":
+                result = _live_sulfsat_probe(patches)
+            else:
+                result = _live_engine_probe(
+                    engine_name, nodeid, patches, mutate_cold=bool(int(mutate))
+                )
     except pytest.skip.Exception as exc:
         result = {"skip": str(exc)}
     except pytest.fail.Exception as exc:

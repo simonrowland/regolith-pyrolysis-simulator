@@ -528,6 +528,25 @@ def harvest_snapshot(
                 "SELECT name FROM sqlite_master WHERE type = 'table'"
             )
         }
+        variant = _metadata(source, "schema_variant")
+        if variant != SCHEMA_VARIANT:
+            raise ValueError(
+                f"source schema variant mismatch: {variant!r} != {SCHEMA_VARIANT!r}"
+            )
+        policy_table = (
+            table
+            if table in source_tables
+            else "alphamelts_outputs"
+            if "alphamelts_outputs" in source_tables
+            else None
+        )
+        if policy_table is not None:
+            for (engine_mode,) in source.execute(
+                f'SELECT DISTINCT engine_mode FROM "{policy_table}"'
+            ):
+                refuse_proprietary_engine_use(
+                    str(engine_mode), mode="distilled_grind_archive"
+                )
         if table not in source_tables:
             if "alphamelts_outputs" in source_tables:
                 raise ValueError(
@@ -543,17 +562,6 @@ def harvest_snapshot(
             raise ValueError(
                 "producer_chemistry_version_unstamped: source output table "
                 "has no chemistry-version column"
-            )
-        variant = _metadata(source, "schema_variant")
-        if variant != SCHEMA_VARIANT:
-            raise ValueError(
-                f"source schema variant mismatch: {variant!r} != {SCHEMA_VARIANT!r}"
-            )
-        for (engine_mode,) in source.execute(
-            f'SELECT DISTINCT engine_mode FROM "{table}"'
-        ):
-            refuse_proprietary_engine_use(
-                str(engine_mode), mode="distilled_grind_archive"
             )
         source_generation = _metadata(source, "database_id")
         if source_generation is None:
