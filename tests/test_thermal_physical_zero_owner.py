@@ -103,13 +103,19 @@ def test_equilibrium_duplicate_400k_binding_breaks_owner_assertion(monkeypatch):
     def fail_after_cold_gate(self):
         raise AssertionError("duplicate 400 K binding bypassed cold gate")
 
+    # d-478 takes surface pO2 from melt redox, so transport pO2 is no longer
+    # called on the hot path. The numerical floor is the first post-gate step.
     monkeypatch.setattr(
         equilibrium.EquilibriumMixin,
-        "_headspace_transport_pO2_bar",
+        "_oxygen_numerical_floor_bar",
         fail_after_cold_gate,
     )
     host = object.__new__(equilibrium.EquilibriumMixin)
-    host.melt = SimpleNamespace(temperature_C=128.0, p_total_mbar=1.0)
+    host.melt = SimpleNamespace(
+        temperature_C=128.0,
+        p_total_mbar=1.0,
+        composition_wt_pct=lambda: {},
+    )
 
     with pytest.raises(AssertionError, match="duplicate 400 K binding bypassed cold gate"):
         equilibrium.EquilibriumMixin._internal_analytical_equilibrium(host)

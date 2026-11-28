@@ -1297,7 +1297,7 @@ def test_pure_segment_selector_projection_pins(vapor_pressure_data, monkeypatch)
 
 
 @pytest.mark.parametrize("temperature_K", [400.0, 410.0])
-def test_sodium_provider_omits_nonphysical_pole_branch(
+def test_sodium_provider_retains_compiled_subthreshold_prediction(
     vapor_pressure_data,
     temperature_K,
 ):
@@ -1316,7 +1316,14 @@ def test_sodium_provider_omits_nonphysical_pole_branch(
     result = provider.dispatch(request)
 
     assert result.status == "ok"
-    assert "Na" not in result.diagnostic["vapor_pressures_Pa"]
+    pressure = result.diagnostic["vapor_pressures_Pa"]["Na"]
+    assert 0.0 < pressure <= (
+        vapor_pressure_module.VAPOR_PRESSURE_REPORTING_THRESHOLD_PA
+    )
+    audit = result.diagnostic[
+        "vapor_pressure_numerator_provenance"
+    ]["Na"]["compiled_standard_state_audit"]
+    assert audit["source_reaction_id"] == "liquid_nao0_5_to_na_gas"
 
 
 def test_phosphorus_hot_train_scope_survives_compatibility_projection(
@@ -2220,16 +2227,18 @@ def test_equilibrium_raises_public_error_for_invalid_antoine_coefficients(
         model._internal_analytical_equilibrium()
 
 
-def test_legacy_sio_uses_surface_po2_not_transport(vapor_pressure_data, monkeypatch):
+def test_legacy_sio_uses_surface_pO2_not_transport_pO2(
+    vapor_pressure_data, monkeypatch
+):
     model = _LegacyInternalAnalyticalModel(vapor_pressure_data, melt=_SiOnlyMelt())
     monkeypatch.setattr(model, "_vacuum_floor_bar", lambda: 1.3e-12)
     answers = {}
     for oxygen in (1.3e-12, 1e-9):
         monkeypatch.setattr(model, "_headspace_transport_pO2_bar", lambda: oxygen)
         answers[oxygen] = model._internal_analytical_equilibrium().vapor_pressures_Pa["SiO"]
-    # The fallback melt's intrinsic fO2 owns surface equilibrium. Changing
-    # headspace transport pO2 alone must not retune SiO evaporation.
-    assert answers[1.3e-12] == pytest.approx(answers[1e-9])
+    # d-478: this fallback uses the single surface pO2 derived from melt
+    # redox. Changing only headspace transport pO2 cannot move this pressure.
+    assert answers[1.3e-12] / answers[1e-9] == pytest.approx(1.0)
 
 
 def test_legacy_internal_analytical_oxide_antoine_pressure_pin(
@@ -2311,7 +2320,10 @@ def test_metal_antoine_range_extrapolation_is_diagnostic(
         vapor_pressure_data,
         melt=_CaOnlyMelt(),
     )._internal_analytical_equilibrium()
-    assert legacy.vapor_pressures_Pa["Ca"].hex() == "0x1.529acc48a7af1p-11"
+    # d-478: the 12.93x shift at 1713 K is the Ca-027/Ca-028 crystalline-to-
+    # liquid standard-state correction. Both paths now use the shared JANAF
+    # conversion and surface pO2 owner.
+    assert legacy.vapor_pressures_Pa["Ca"].hex() == "0x1.529aba65ce20fp-11"
     ca_reference = result.diagnostic[
         "vapor_pressure_numerator_provenance"
     ]["Ca"]["P_reference_Antoine_Pa"]
@@ -2321,7 +2333,7 @@ def test_metal_antoine_range_extrapolation_is_diagnostic(
     # JANAF Ca-027/Ca-028 shifts K by 10**(2 ΔG_fus°/(RT ln 10)); the pure
     # Antoine reference stays fixed while the equilibrium pressure moves.
     assert result.diagnostic["vapor_pressures_Pa"]["Ca"].hex() == (
-        "0x1.529acc48a7af1p-11"
+        legacy.vapor_pressures_Pa["Ca"].hex()
     )
     extrapolation = result.diagnostic[
         "extrapolated_beyond_valid_range_K"
@@ -2600,9 +2612,11 @@ def test_legacy_mg_rails_use_reconstructed_bridge_and_ignore_gas_antoine(
         vapor_pressure_data,
         melt=_MgOnlyMelt(1360.999),
     )._internal_analytical_equilibrium()
-    # Mg-010 consumes two MgO(cr) formula units; the liquid-standard activity
-    # carries the JANAF Mg-008/Mg-009 conversion on both units.
-    assert result.vapor_pressures_Pa["Mg"].hex() == "0x1.15cc0c31f43bdp-21"
+    # d-478: base already used melt-dissociation pO2. The 32.66x fallback
+    # shift at 1360.999 K is the Mg-008/Mg-009 crystalline-to-liquid standard-
+    # state correction, while this estimate keeps its reconstructed-rail
+    # authority.
+    assert result.vapor_pressures_Pa["Mg"].hex() == "0x1.15cbf835b9725p-21"
     assert result.diagnostics["vapor_pressure_authority"][
         VAPOR_PRESSURE_RECONSTRUCTED_AUTHORITY_FLAG
     ] is False
@@ -3567,11 +3581,15 @@ def test_active_si_composite_supersedes_legacy_pure_component_sidecar(
     )
 
     assert "SiO" in kernel_vp
+    assert "FeO_association_gas" not in legacy_vp
     assert kernel_vp["Si"] > 0.0
     assert legacy_vp["Si"] == kernel_vp["Si"]
     assert kernel_vp["Si"] == pytest.approx(2.9468548936088294e-07)
-    assert set(legacy_vp) <= set(kernel_vp)
-    assert set(kernel_vp) - set(legacy_vp) == {"Si2", "Si3", "SiO2_gas"}
+    assert {"Si2", "Si3", "SiO2_gas"} <= set(legacy_vp)
+    # d-478's predict-and-flag rule keeps positive compiled channels below
+    # the reporting threshold, including the Si3 proxy's cubic mass-action
+    # pressure. The fallback and provider therefore expose the same carriers.
+    assert set(legacy_vp) == set(kernel_vp)
 
 
 def test_transport_po2_is_independent_of_shared_surface_po2(
@@ -3868,7 +3886,18 @@ def test_provider_matches_legacy_internal_analytical_for_known_lunar_composition
     # reaction. All unreviewed existing-species parity remains exact.
     legacy_species = set(legacy_result.vapor_pressures_Pa)
     kernel_species = set(kernel_vp)
-    assert legacy_species <= kernel_species
+    # Common surface pO2 lowers SiO below the provider's reporting threshold
+    # in this run; its typed omission proves a computed channel, not a zero.
+    # Preserve the old path's tiny positive SiO prediction and record this
+    # physical pO2 movement explicitly.
+    omitted_legacy_species = legacy_species - kernel_species
+    assert omitted_legacy_species == {"SiO"}
+    siO_omission = kernel_result.diagnostic[
+        "below_reporting_threshold_omissions"
+    ]["SiO"]
+    assert 0.0 <= siO_omission["computed_pressure_Pa"] <= (
+        siO_omission["reporting_threshold_Pa"]
+    )
     assert kernel_species - legacy_species <= _REVIEWED_ADDITIVE_CARRIERS
     phosphorus_carriers = {
         "PO",

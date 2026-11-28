@@ -1072,7 +1072,7 @@ def test_o2_resolver_unknown_plane_is_typed_refusal():
 def _provider_and_request(
     temperature_C: float,
     *,
-    intrinsic_fO2_log: float,
+    intrinsic_fO2_log: float | None = None,
     transport_pO2_bar: float,
 ):
     from engines.builtin.vapor_pressure import BuiltinVaporPressureProvider
@@ -1391,7 +1391,10 @@ def test_ungrounded_binding_floor_caveat_reaches_every_published_channel():
     for row in provenance.values():
         caveat = row["engine_model_caveat"]
         assert caveat["kind"] == "engine_model_caveat"
-        assert caveat["surface_floor_binding_metal"] == "Ni"
+        floor_caveat = caveat.get(
+            "surface_metal_saturation_floor_caveat", caveat
+        )
+        assert floor_caveat["surface_floor_binding_metal"] == "Ni"
 
 
 def test_legacy_oxide_pressure_keeps_full_parent_activity_power():

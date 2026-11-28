@@ -29,6 +29,7 @@ from collections.abc import Mapping
 
 from simulator.chemistry.ellingham_thermo import (
     ELLINGHAM_METAL_PHASE_CONDENSED,
+    _ellingham_oxide_activity_reference,
     ellingham_delta_g_kj_per_mol_o2,
     ellingham_metal_phase_kind,
     ellingham_segment_for_temperature,
@@ -165,47 +166,73 @@ def _ellingham_metal_saturation_log10_fO2_bar(
     # The floor consumes the same liquid-standard formula activity as the
     # vapour channels. For Ellingham rows whose explicit oxide reference is
     # crystalline, convert K once per oxide unit using the shared JANAF
-    # fusion helper. NiO has no fusion pair, and reconstructed Mn above 2058 K
-    # has no grounded liquid Gibbs basis; both retain this estimate with a
-    # typed caveat when their floor binds.
-    crystal_phase_markers = {
-        "SiO2": ("SiO2(II)", "SiO2(II)"),
-        "Cr2O3": ("Cr2O3(s)", "Cr2O3"),
-        "TiO2": ("TiO2(rutile,s)", "TiO2"),
-        "MnO": ("MnO(s)", "MnO"),
-        "NiO": ("NiO(s)", "NiO"),
-    }
+    # fusion helper. NiO has no fusion pair, and reconstructed Mn at and above
+    # 2058 K has no grounded liquid Gibbs basis; both retain this estimate
+    # with a typed caveat when their floor binds.
     oxide = next(
         oxide
         for candidate, oxide in METAL_SATURATION_FLOOR_OXIDES
         if candidate == metal
     )
-    source_phase_marker, fusion_pair_key = crystal_phase_markers[oxide]
-    if metal == "Mn" and temperature_K > 2058.0:
-        source_phase_marker = "MnO(lit. liquid range)"
+    reconstructed_upper_mn = False
+    if metal == "Si":
+        source_phase_marker, fusion_pair_key = "SiO2(II)", "SiO2(II)"
+        source_phase_active = source_phase_marker in segment.phase_basis
+    else:
+        phase_reference = _ellingham_oxide_activity_reference(
+            metal,
+            segment,
+        )
+        source_phase_marker = phase_reference.source_phase_marker
+        fusion_pair_key = phase_reference.fusion_pair_key
+        source_phase_active = phase_reference.source_phase_active
+        reconstructed_upper_mn = phase_reference.reconstructed_upper_mn
     conversion_caveat: str | None = None
-    if source_phase_marker in segment.phase_basis:
-        if metal == "Ni":
-            conversion_caveat = (
-                "No JANAF NiO(s)/NiO(l) fusion pair grounds conversion of the "
-                "NiO(s) Ellingham K to liquid-standard melt activity."
-            )
-        elif metal == "Mn" and temperature_K > 2058.0:
-            conversion_caveat = (
-                "The MnO liquid-range label above 2058 K uses the same "
-                "reconstructed coefficients as the crystalline segment; no "
-                "grounded liquid-standard MnO Gibbs energy is available."
-            )
-        else:
-            from simulator.reference_data.janaf import JanafOutOfRangeError
+    if source_phase_active:
+        from simulator.reference_data.janaf import (
+            JanafMissingFusionPairError,
+            JanafOutOfRangeError,
+        )
 
+        if reconstructed_upper_mn:
+            # Inspect the shipped JANAF pair as missing-data evidence, but do
+            # not convert this project-reconstructed Ellingham K even if the
+            # pair exists: the liquid-range phase label does not ground its
+            # Gibbs coefficients.
+            try:
+                _oxide_liquid_standard_log10_factor_per_oxide(
+                    fusion_pair_key, temperature_K
+                )
+            except (
+                JanafMissingFusionPairError,
+                JanafOutOfRangeError,
+                FileNotFoundError,
+            ) as exc:
+                conversion_caveat = (
+                    "The MnO liquid-range label at and above "
+                    "2058 K uses the same "
+                    "reconstructed coefficients as the crystalline segment; "
+                    f"no grounded liquid-standard MnO Gibbs energy is available. {exc}"
+                )
+            else:
+                conversion_caveat = (
+                    "The MnO liquid-range label at and above "
+                    "2058 K uses the same "
+                    "reconstructed coefficients as the crystalline segment; "
+                    "no grounded liquid-standard MnO Gibbs energy is available."
+                )
+        else:
             try:
                 liquid_standard_factor = (
                     _oxide_liquid_standard_log10_factor_per_oxide(
                         fusion_pair_key, temperature_K
                     )
                 )
-            except (JanafOutOfRangeError, FileNotFoundError) as exc:
+            except (
+                JanafMissingFusionPairError,
+                JanafOutOfRangeError,
+                FileNotFoundError,
+            ) as exc:
                 conversion_caveat = (
                     f"JANAF cannot ground the {oxide} liquid-standard "
                     f"conversion at {temperature_K:g} K: {exc}."

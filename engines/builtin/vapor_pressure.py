@@ -107,6 +107,7 @@ from simulator.chemistry.ellingham_thermo import (  # noqa: E402
     ELLINGHAM_METAL_PHASE_GAS,
     ELLINGHAM_FIT_RANGE_K,
     ELLINGHAM_THERMO as _ELLINGHAM_THERMO,
+    _ellingham_oxide_activity_reference,
     ellingham_authority_diagnostic,
     ellingham_authority_limit,
     ellingham_delta_g_kj_per_mol_o2,
@@ -3410,27 +3411,20 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             from simulator.equilibrium import (
                 _oxide_liquid_standard_log10_factor_per_oxide,
             )
-            from simulator.reference_data.janaf import JanafOutOfRangeError
+            from simulator.reference_data.janaf import (
+                JanafMissingFusionPairError,
+                JanafOutOfRangeError,
+            )
 
             try:
                 return _oxide_liquid_standard_log10_factor_per_oxide(
                     oxide, T_K
                 )
-            except (FileNotFoundError, ValueError) as exc:
-                # JANAF uses ValueError for both temperature-range misses and
-                # data-integrity failures. Only the explicit range condition
-                # (now a typed exception) and an absent fusion-pair record are
-                # non-fatal; missing rows, malformed metadata, and digest
-                # mismatches must surface.
-                message = str(exc)
-                missing_fusion_pair = message.startswith(
-                    "no JANAF fusion table pair for "
-                )
-                if isinstance(exc, ValueError) and not (
-                    isinstance(exc, JanafOutOfRangeError)
-                    or missing_fusion_pair
-                ):
-                    raise
+            except (
+                FileNotFoundError,
+                JanafMissingFusionPairError,
+                JanafOutOfRangeError,
+            ) as exc:
                 _standard_state_caveat(
                     channel=channel,
                     K_reference_phase=K_reference_phase,
@@ -4430,15 +4424,26 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 field="K_decomp",
             )
             segment = ellingham_segment_for_temperature(species, T_K)
-            # The active Ellingham rails for Ca, Fe, and Mg name crystalline
-            # parent oxides explicitly in their phase basis.
+            phase_reference = (
+                _ellingham_oxide_activity_reference(species, segment)
+                if species in {"Cr", "Ti", "Mn", "Ni"}
+                else None
+            )
+            # Ca, Fe, and Mg segments name their crystalline oxide directly;
+            # Cr, Ti, and Mn use the same selected-segment owner as the
+            # fallback and metal-saturation floor.
             crystalline_parent_markers = (
                 f"{parent_oxide}(s)",
                 f"{parent_oxide}(cr)",
             )
-            K_uses_crystalline_oxide = parent_oxide and any(
-                marker in segment.phase_basis
-                for marker in crystalline_parent_markers
+            K_uses_crystalline_oxide = bool(
+                phase_reference.source_phase_active
+                if phase_reference is not None
+                else parent_oxide
+                and any(
+                    marker in segment.phase_basis
+                    for marker in crystalline_parent_markers
+                )
             )
             if parent_oxide == "FeO" and fe_degraded_activity_basis is not None:
                 # This legacy no-intrinsic-fO2 path uses FeO wt%/100 rather
@@ -4459,6 +4464,26 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         "standard-state conversion."
                     ),
                 )
+            elif (
+                phase_reference is not None
+                and phase_reference.reconstructed_upper_mn
+                and phase_reference.source_phase_active
+            ):
+                _standard_state_caveat(
+                    channel=species,
+                    K_reference_phase=(
+                        f"{segment.phase_basis}, {segment.janaf_anchor}"
+                    ),
+                    activity_reference_phase=(
+                        f"{parent_oxide}(l), liquid-standard melt activity"
+                    ),
+                    reason=(
+                        "The reconstructed upper MnO liquid-range segment reuses "
+                        "crystalline coefficients and has no grounded liquid "
+                        "MnO Gibbs correction; the prediction is retained."
+                    ),
+                    activity_exponent=n_ox,
+                )
             elif K_uses_crystalline_oxide:
                 # Premise: the Ellingham K consumes n_ox crystalline oxide
                 # formula units while this provider supplies a liquid-standard
@@ -4469,7 +4494,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 # the crystal/liquid crossing and zero at that crossing.
                 K_decomp *= _liquid_standard_multiplier(
                     channel=species,
-                    oxide=parent_oxide,
+                    oxide=(
+                        phase_reference.fusion_pair_key
+                        if phase_reference is not None
+                        else parent_oxide
+                    ),
                     K_reference_phase=(
                         f"{segment.phase_basis}, {segment.janaf_anchor}"
                     ),
@@ -4750,6 +4779,13 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             )
 
             parent_oxide = data.get('parent_oxide', '')
+            if (
+                name == "FeO_association_gas"
+                and float(melt_account_mol.get("FeO", 0.0) or 0.0) <= 0.0
+            ):
+                # This is association at pure-Fe saturation, but it is an
+                # available carrier only when the source FeO component exists.
+                continue
             activity_factor = 1.0
             activity_exponent = 0.0
             oxide_activity = None
@@ -4908,10 +4944,28 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 pO2_delta_exponent = (
                     pO2_exponent - compiled_evaluator.pO2_exponent
                 )
-                P_eq_Pa = evaluation.pressure_pa
-                if activity_delta_exponent:
-                    P_eq_Pa *= activity_for_pressure ** activity_delta_exponent
-                if pO2_delta_exponent:
+                if name == "SiO" and pO2_exponent == -0.5:
+                    # Keep the established linear-space SiO expression. The
+                    # evaluator is still called above for its authority and
+                    # extrapolation receipt, but its log-space live pressure
+                    # differs by an ulp from P_ref * a * sqrt(p_ref / pO2).
+                    from simulator.chemistry.ellingham_graph import (
+                        _sio_oxygen_pressure_factor,
+                    )
+
+                    P_eq_Pa = (
+                        reference_evaluation.pressure_pa * activity_factor
+                    )
+                    P_eq_Pa *= _sio_oxygen_pressure_factor(
+                        evaluator_pO2_bar, pO2_reference_bar
+                    )
+                else:
+                    P_eq_Pa = evaluation.pressure_pa
+                    if activity_delta_exponent:
+                        P_eq_Pa *= activity_for_pressure ** activity_delta_exponent
+                if pO2_delta_exponent and not (
+                    name == "SiO" and pO2_exponent == -0.5
+                ):
                     correction_term, correction_potential = (
                         _o2_channel_term_and_potential(
                             pO2_exponent=pO2_delta_exponent,
@@ -5304,6 +5358,31 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     "source_label": source_label,
                 }
                 oxygen_notice = surface_oxygen_notice
+                if name == "SiO":
+                    surface_pO2_bar = _surface_pO2_for_channel(name)
+                    certified_band = (
+                        MELT_DISSOCIATION_PO2_MASS_ACTION_CERTIFIED_MIN_BAR,
+                        MELT_DISSOCIATION_PO2_MAX_BAR,
+                    )
+                    if not certified_band[0] <= surface_pO2_bar <= certified_band[1]:
+                        oxygen_notice = dict(oxygen_notice or {})
+                        oxygen_notice.update(
+                            {
+                                "reason": "pO2_outside_evaluator_band",
+                                "authority_level": "extrapolated",
+                                "certified_band": {
+                                    "pO2_bar": certified_band
+                                },
+                                "pO2_bar_used": surface_pO2_bar,
+                                "was_clamped": False,
+                            }
+                        )
+                        warnings.append(
+                            "pO2_outside_evaluator_band: species=SiO "
+                            f"pO2_bar={surface_pO2_bar!r} "
+                            f"certified_band={certified_band!r} "
+                            "authority_level=extrapolated"
+                        )
                 if oxygen_notice is not None:
                     vapor_pressure_provenance[name].setdefault(
                         "extrapolation_notice", dict(oxygen_notice)

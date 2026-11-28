@@ -19,6 +19,7 @@ from engines.vapor_limits import BUILTIN_VAPOR_BELOW_400K_LIMIT_K
 from simulator.chemistry.ellingham_thermo import (
     ELLINGHAM_METAL_PHASE_GAS,
     ELLINGHAM_THERMO as _CANONICAL_ELLINGHAM_THERMO,
+    _ellingham_oxide_activity_reference,
     ellingham_authority_diagnostic,
     ellingham_authority_limit,
     ellingham_delta_g_kj_per_mol_o2,
@@ -49,7 +50,10 @@ from simulator.environment import (
 )
 from simulator.chemistry.offgas_fo2 import co2_dissociation_partials_bar
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET, PA_PER_BAR
-from simulator.reference_data.janaf import JanafOutOfRangeError
+from simulator.reference_data.janaf import (
+    JanafMissingFusionPairError,
+    JanafOutOfRangeError,
+)
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.state import GAS_CONSTANT, MOLAR_MASS, Atmosphere
 
@@ -413,6 +417,7 @@ class EquilibriumMixin:
             _metadata_value,
             _o2_channel_term_and_potential,
             _pow10_pressure_or_raise,
+            _publishes_vapor_pressure,
             _raise_invalid_antoine_coefficient,
             _range_tuple,
             _require_finite_vapor_value,
@@ -684,7 +689,11 @@ class EquilibriumMixin:
             mgo_liquid_standard_log10_factor = (
                 _oxide_liquid_standard_log10_factor_per_oxide('MgO', T_K)
             )
-        except (JanafOutOfRangeError, FileNotFoundError) as exc:
+        except (
+            JanafMissingFusionPairError,
+            JanafOutOfRangeError,
+            FileNotFoundError,
+        ) as exc:
             mgo_liquid_standard_log10_factor = None
             activity_standard_state_flags['Mg'] = (
                 _engine_model_standard_state_caveat(
@@ -1372,7 +1381,11 @@ class EquilibriumMixin:
                     cao_liquid_standard_log10_factor = (
                         _oxide_liquid_standard_log10_factor_per_oxide('CaO', T_K)
                     )
-                except (JanafOutOfRangeError, FileNotFoundError) as exc:
+                except (
+                    JanafMissingFusionPairError,
+                    JanafOutOfRangeError,
+                    FileNotFoundError,
+                ) as exc:
                     activity_standard_state_flags[species] = (
                         _engine_model_standard_state_caveat(
                             K_reference_phase='CaO(cr), Ellingham CaO',
@@ -1393,37 +1406,45 @@ class EquilibriumMixin:
                         n_ox * cao_liquid_standard_log10_factor
                     )
             elif parent_oxide in {
-                'K2O', 'Al2O3', 'TiO2', 'Cr2O3', 'NiO', 'MnO', 'ZrO2'
+                'FeO', 'K2O', 'Al2O3', 'TiO2', 'Cr2O3', 'NiO', 'MnO', 'ZrO2'
             }:
                 active_segment = ellingham_segment_for_temperature(
                     species, T_K
                 )
                 source_phase_basis = active_segment.phase_basis
+                phase_reference = (
+                    _ellingham_oxide_activity_reference(
+                        species,
+                        active_segment,
+                    )
+                    if species in {'Cr', 'Ti', 'Ni', 'Mn'}
+                    else None
+                )
                 solid_phase_markers = {
+                    'FeO': 'FeO(s)',
                     'K2O': 'K2O(cr)',
                     'Al2O3': 'Al2O3(alpha,s)',
-                    'TiO2': 'TiO2(rutile,s)',
-                    'Cr2O3': 'Cr2O3(s)',
-                    'NiO': 'NiO(s)',
-                    'MnO': 'MnO(s)',
                     'ZrO2': 'ZrO2(II)',
                 }
                 liquid_phase_markers = {
+                    'FeO': 'FeO(l)',
                     'Al2O3': 'Al2O3(l)',
-                    'TiO2': 'TiO2(l)',
                 }
-                liquid_marker = liquid_phase_markers.get(parent_oxide)
+                liquid_marker = (
+                    phase_reference.liquid_phase_marker
+                    if phase_reference is not None
+                    else liquid_phase_markers.get(parent_oxide)
+                )
                 if liquid_marker and liquid_marker in source_phase_basis:
                     # The active Ellingham segment already carries the
                     # liquid-oxide reference used by the melt activity.
                     pass
                 else:
-                    source_phase_marker = solid_phase_markers[parent_oxide]
-                    if (
-                        parent_oxide == 'MnO'
-                        and 'MnO(lit. liquid range)' in source_phase_basis
-                    ):
-                        source_phase_marker = 'MnO(lit. liquid range)'
+                    source_phase_marker = (
+                        phase_reference.source_phase_marker
+                        if phase_reference is not None
+                        else solid_phase_markers[parent_oxide]
+                    )
                     source_phase_name = (
                         f"{source_phase_marker}, {active_segment.janaf_anchor}"
                     )
@@ -1432,21 +1453,44 @@ class EquilibriumMixin:
                     )
                     pair_markers = {
                         'Al2O3': 'Al2O3(alpha,s)',
-                        'TiO2': 'TiO2(rutile,s)',
-                        'Cr2O3': 'Cr2O3(s)',
+                        'FeO': 'FeO(s)',
                         'ZrO2': 'ZrO2(II)',
                     }
+                    pair_marker = (
+                        phase_reference.source_phase_marker
+                        if phase_reference is not None
+                        else pair_markers.get(parent_oxide)
+                    )
+                    pair_marker_active = (
+                        phase_reference.source_phase_active
+                        if phase_reference is not None
+                        else bool(
+                            pair_marker
+                            and pair_marker in source_phase_basis
+                        )
+                    )
                     if (
-                        parent_oxide in pair_markers
-                        and pair_markers[parent_oxide] in source_phase_basis
+                        parent_oxide in {
+                            'FeO', 'Al2O3', 'TiO2', 'Cr2O3', 'ZrO2'
+                        }
+                        and pair_marker_active
                     ):
                         try:
                             liquid_standard_log10_factor = (
                                 _oxide_liquid_standard_log10_factor_per_oxide(
-                                    parent_oxide, T_K
+                                    (
+                                        phase_reference.fusion_pair_key
+                                        if phase_reference is not None
+                                        else parent_oxide
+                                    ),
+                                    T_K,
                                 )
                             )
-                        except (JanafOutOfRangeError, FileNotFoundError) as exc:
+                        except (
+                            JanafMissingFusionPairError,
+                            JanafOutOfRangeError,
+                            FileNotFoundError,
+                        ) as exc:
                             activity_standard_state_flags[species] = (
                                 _engine_model_standard_state_caveat(
                                     K_reference_phase=source_phase_name,
@@ -1474,6 +1518,9 @@ class EquilibriumMixin:
                             # Sanity: the shift is zero at each melting
                             # crossing and positive below Tm because the
                             # liquid has the higher Gibbs energy there.
+                            # For low-temperature Fe, n_ox=n_M=2, so the
+                            # square-root metal pressure inherits one
+                            # per-FeO correction (0.075147 dex at 1500 K).
                             K_decomp *= 10.0 ** (
                                 n_ox * liquid_standard_log10_factor
                             )
@@ -1499,10 +1546,19 @@ class EquilibriumMixin:
                                 'activity; mismatch magnitude is unknown.'
                             ),
                             'MnO': (
-                                'No grounded liquid MnO Gibbs table is '
-                                'available for this crystalline K. The K is '
-                                'retained with the liquid-standard activity; '
-                                'mismatch magnitude is unknown.'
+                                'The MnO liquid-range label at and above '
+                                '2058 K uses '
+                                'the same reconstructed coefficients as the '
+                                'crystalline segment; no grounded liquid '
+                                'standard MnO Gibbs energy is available.'
+                                if phase_reference is not None
+                                and phase_reference.reconstructed_upper_mn
+                                else (
+                                    'No grounded liquid MnO Gibbs table is '
+                                    'available for this crystalline K. The K is '
+                                    'retained with the liquid-standard activity; '
+                                    'mismatch magnitude is unknown.'
+                                )
                             ),
                         }
                         activity_standard_state_flags[species] = (
@@ -1669,7 +1725,10 @@ class EquilibriumMixin:
                         field="P_sat",
                     )
                 if data.get('reference_pressure_model'):
-                    from simulator.vapour_rail.catalog import compiled_catalog_for
+                    from simulator.vapour_rail.catalog import (
+                        HotTrainInapplicable,
+                        compiled_catalog_for,
+                    )
 
                     catalog = getattr(self, 'vapour_rail_catalog', None)
                     if catalog is None:
@@ -1692,7 +1751,20 @@ class EquilibriumMixin:
                             category=CATEGORY_REFUSE,
                         )
                         continue
-                    compiled_evaluator = catalog.evaluator_for_hot_train(name)
+                    try:
+                        compiled_evaluator = catalog.evaluator_for_hot_train(name)
+                    except HotTrainInapplicable as model_error:
+                        _sz_omit(
+                            str(name),
+                            ZeroBecause.MISSING_THERMO,
+                            field='reference_pressure_model',
+                            detail=(
+                                'compiled pressure model is not applicable to '
+                                f'the hot-train fallback: {model_error}'
+                            ),
+                            category=CATEGORY_REFUSE,
+                        )
+                        continue
                     compiled_species = catalog.species.get(name)
                     reaction_pO2_exponent = float(
                         compiled_evaluator.pO2_exponent or 0.0
@@ -1785,6 +1857,18 @@ class EquilibriumMixin:
                     else float(data.get('oxide_activity_exponent', 1.0))
                 )
                 oxide_activity = None
+                if (
+                    compiled_evaluator is not None
+                    and activity_exponent == 0.0
+                    and float(melt_account_mol.get(parent_oxide, 0.0) or 0.0)
+                    <= 0.0
+                ):
+                    # A zero reaction activity exponent removes the activity
+                    # multiplier, not the requirement for its source oxide to
+                    # be present (FeO association is defined at pure-Fe
+                    # saturation, but only in an Fe-bearing melt).
+                    _sz_activity_skip(name, None)
+                    continue
                 if compiled_evaluator is None or activity_exponent != 0.0:
                     oxide_activity = melt_oxide_activity(
                         parent_oxide,
@@ -1809,27 +1893,29 @@ class EquilibriumMixin:
                                 'source-reaction activity declaration'
                             )
                         declared_component = declaration.component_id
-                        declared_phase = declaration.standard_state.phase
                         activity_component = getattr(
                             oxide_activity, 'single_cation_component', None
                         )
-                        if activity_component != declared_component:
+                        if declared_component == parent_oxide:
+                            # Some source reactions use a formula-unit
+                            # activity (e.g. Na2O(l) or K2O(l)); the helper's
+                            # formula activity is a_single**cation_count.
+                            activity_basis = (
+                                oxide_activity.thermodynamic_parent_activity()
+                            )
+                        elif declared_component == activity_component:
+                            activity_basis = oxide_activity.activity
+                        else:
                             raise ValueError(
                                 f'{name}: compiled activity component '
                                 f'{declared_component!r} does not match melt '
-                                f'activity component {activity_component!r}'
+                                f'activity components '
+                                f'{activity_component!r}/{parent_oxide!r}'
                             )
-                        if declared_phase != 'liquid':
-                            raise ValueError(
-                                f'{name}: compiled activity reference phase '
-                                f'{declared_phase!r} does not match the liquid '
-                                'melt activity supplied by the fallback'
-                            )
-                        # The evaluator's exponent is derived from the source
-                        # reaction coefficient on its declared single-cation
-                        # activity. Applying it to that same activity preserves
-                        # the reaction basis for multi-cation parent formulas.
-                        activity_basis = oxide_activity.activity
+                        # The exponent is derived on the declaration's exact
+                        # component. Keep using the calculated liquid melt
+                        # value for its numeric basis, while existing typed
+                        # standard-state caveats disclose a crystalline source.
                     else:
                         # Legacy Antoine exponents are declared per parent
                         # formula unit, so their activity is the product-formula
@@ -1871,7 +1957,11 @@ class EquilibriumMixin:
                                 parent_oxide, T_K
                             )
                         )
-                    except (JanafOutOfRangeError, FileNotFoundError) as exc:
+                    except (
+                        JanafMissingFusionPairError,
+                        JanafOutOfRangeError,
+                        FileNotFoundError,
+                    ) as exc:
                         activity_standard_state_flags[name] = (
                             _engine_model_standard_state_caveat(
                                 K_reference_phase=(
@@ -1953,11 +2043,30 @@ class EquilibriumMixin:
 
             if name in oxide_vapor_extrapolations:
                 oxide_vapor_extrapolations[name]["computed_pressure_Pa"] = P_sat
-            if P_sat > 1e-15:
+            if _publishes_vapor_pressure(
+                P_sat,
+                retain_subthreshold=(
+                    compiled_evaluator is not None
+                    or bool(data.get('retain_analytical_pressure_channel', False))
+                ),
+            ):
                 vapor_pressures[name] = P_sat
+                status_bearing_non_authority = (
+                    str(data.get('authority_class', '')).lower()
+                    == 'analytical_non_authoritative'
+                    or str(data.get('runtime_disposition', '')).lower()
+                    == 'status_bearing_non_authoritative'
+                )
                 vapor_pressure_sources[name] = vapor_pressure_source_label(
-                    ('builtin_extrapolation_limited'
-                     if name in oxide_vapor_extrapolations else 'builtin_authoritative'),
+                    (
+                        'builtin_authority_limited'
+                        if status_bearing_non_authority
+                        else (
+                            'builtin_extrapolation_limited'
+                            if name in oxide_vapor_extrapolations
+                            else 'builtin_authoritative'
+                        )
+                    ),
                     data,
                     coefficient_block=coefficient_block,
                     temperature_K=T_K,
@@ -1980,7 +2089,7 @@ class EquilibriumMixin:
             else None
         )
         if isinstance(floor_caveat, Mapping):
-            for channel in surface_pO2_inputs:
+            for channel in surface_pO2_inputs_bar:
                 existing_caveat = activity_standard_state_flags.get(channel)
                 if existing_caveat is None:
                     activity_standard_state_flags[channel] = dict(floor_caveat)

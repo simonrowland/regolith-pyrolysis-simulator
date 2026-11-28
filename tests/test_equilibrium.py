@@ -112,19 +112,29 @@ def test_internal_analytical_zero_mbar_is_admitted_vacuum():
     assert result.pressure_bar == 0.0
 
 
-def _markova_core(fO2_log: float, temperature_K: float = 1883.0):
+# Mg/Ca liquid-standard pressure ratios below use their JANAF factors at
+# 2156.15 K; keep the shared solve at that same physical temperature.
+def _markova_core(
+    fO2_log: float,
+    temperature_K: float = 2156.15,
+    *,
+    composition_kg: dict[str, float] | None = None,
+):
     from simulator.diagnostic_helpers.binary_pot_battery import (
         _new_internal_analytical_core,
     )
 
     core = _new_internal_analytical_core()
-    composition_kg = {
-        "SiO2": 0.4402,
-        "Al2O3": 0.0456,
-        "FeO": 0.0804,
-        "MgO": 0.3644,
-        "CaO": 0.0695,
-    }
+    if composition_kg is None:
+        composition_kg = {
+            "SiO2": 0.4402,
+            "Al2O3": 0.0456,
+            "FeO": 0.0804,
+            "MgO": 0.3644,
+            "CaO": 0.0695,
+        }
+    else:
+        composition_kg = dict(composition_kg)
     core.atom_ledger = core._new_atom_ledger()
     core._load_ledger_account(
         "process.cleaned_melt",
@@ -145,6 +155,24 @@ def _markova_core(fO2_log: float, temperature_K: float = 1883.0):
         43.7 * 10.0**fO2_log
     )
     return core
+
+
+def test_internal_analytical_mn_uses_selected_segment_at_2058k():
+    result = EquilibriumMixin._internal_analytical_equilibrium(
+        _markova_core(
+            -100.0,
+            2058.0,
+            composition_kg={"MnO": 1.0},
+        )
+    )
+
+    metal_caveat = result.diagnostics["activity_standard_state_flags"]["Mn"]
+    floor_notice = result.diagnostics["melt_metal_saturation_floor_notice"]
+    assert "MnO(lit. liquid range)" in metal_caveat["K_reference_phase"]
+    assert floor_notice["metal"] == "Mn"
+    assert "MnO(lit. liquid range)" in floor_notice["engine_model_caveat"][
+        "K_reference_phase"
+    ]
 
 
 def _markova_surface_equilibrium(fO2_log: float):
@@ -240,6 +268,7 @@ def test_internal_analytical_ca_pressure_uses_liquid_standard_conversion(
         ('Al', 'Al2O3', 2156.15, 0.1884078657, 0.5),
         ('Ti', 'TiO2', 2073.15, 0.0443590835, 1.0),
         ('Cr', 'Cr2O3', 2156.15, 0.5246179442, 0.5),
+        ('Fe', 'FeO', 1500.0, 0.075147, 1.0),
         ('Zr', 'ZrO2', 2156.15, 0.5289049456, 1.0),
     ],
 )
@@ -537,7 +566,9 @@ def test_internal_analytical_coo_keeps_prediction_with_typed_phase_caveat(
             'CoO_gas': SimpleNamespace(
                 source_reaction_activity=SimpleNamespace(
                     component_id='CoO',
-                    standard_state=SimpleNamespace(phase='liquid'),
+                    # The shipped CoO_gas model declares CoO(cr); preserve
+                    # that phase and disclose the ungrounded liquid activity.
+                    standard_state=SimpleNamespace(phase='crystalline'),
                 )
             )
         }
@@ -736,6 +767,9 @@ def test_internal_analytical_surface_channel_inherits_floor_caveat(monkeypatch):
         oxide_vapors={
             'FeO_association_gas': {
                 'parent_oxide': 'FeO',
+                'fit_target': 'standard_reaction_term',
+                'authority_class': 'analytical_non_authoritative',
+                'runtime_disposition': 'status_bearing_non_authoritative',
                 'reference_pressure_model': {'evaluator_family': 'nasa_cea_9'},
                 'valid_range_K': [2000.0, 2200.0],
                 'reaction': {
@@ -745,21 +779,25 @@ def test_internal_analytical_surface_channel_inherits_floor_caveat(monkeypatch):
         },
         species=(),
     )
+    sim.melt.composition_wt_pct = lambda: {'FeO': 100.0}
     sim.melt.temperature_C = 2156.15 - CELSIUS_TO_KELVIN_OFFSET
     sim.melt.melt_fO2_log = -100.0
     sim.melt.fO2_log = -100.0
     sim.vapour_rail_catalog = Catalog()
+    # Ni's Ellingham row ends at 2000 K, below this 2156.15 K fixture. Mn's
+    # upper reconstructed segment is active here and must carry its ungrounded
+    # liquid-standard caveat through the shared surface pO2 channel.
     monkeypatch.setattr(
         equilibrium_module,
         'activities_for_metal_saturation_floor',
-        lambda *_args, **_kwargs: {'NiO': 1.0},
+        lambda *_args, **_kwargs: {'MnO': 1.0},
     )
 
     result = _run_typed_omission_sim(sim, monkeypatch, a_feo=0.0)
 
     floor_notice = result.diagnostics['melt_metal_saturation_floor_notice']
     caveat = floor_notice['engine_model_caveat']
-    assert floor_notice['metal'] == 'Ni'
+    assert floor_notice['metal'] == 'Mn'
     assert caveat['kind'] == 'engine_model_caveat'
     assert caveat['floor_log10_fO2_bar'] == pytest.approx(
         floor_notice['floor_log10_fO2_bar']
@@ -774,11 +812,16 @@ def test_internal_analytical_surface_channel_inherits_floor_caveat(monkeypatch):
     assert channel_caveat['floor_log10_fO2_bar'] == pytest.approx(
         floor_notice['floor_log10_fO2_bar']
     )
+    assert result.vapor_pressures_source['FeO_association_gas'].startswith(
+        'builtin_authority_limited:standard_reaction_term'
+    )
 
 
 def test_internal_analytical_every_channel_obeys_mass_action_exponents(
     monkeypatch,
 ):
+    from simulator.vapour_rail.catalog import HotTrainInapplicable
+
     core = _markova_core(-5.344)
     compiled_catalog = core.vapour_rail_catalog
     projected_rows = core.vapor_pressures['oxide_vapors']
@@ -811,8 +854,11 @@ def test_internal_analytical_every_channel_obeys_mass_action_exponents(
     compiled_names = set()
     for species, row in projected_rows.items():
         if row.get('reference_pressure_model'):
-            evaluator = compiled_catalog.evaluator_for_hot_train(species)
-            candidates.append((species, row, evaluator, True))
+            try:
+                evaluator = compiled_catalog.evaluator_for_hot_train(species)
+            except HotTrainInapplicable:
+                continue
+            candidates.append((species, row, evaluator, True, False))
             compiled_names.add(species)
         else:
             try:
@@ -821,12 +867,25 @@ def test_internal_analytical_every_channel_obeys_mass_action_exponents(
                 )
             except equilibrium_module._AntoineCoefficientRefusal:
                 continue
-            candidates.append((species, row, None, False))
+            candidates.append((species, row, None, False, False))
+
+    metal_row = {
+        'parent_oxide': 'FeO',
+        'pure_component_antoine': {'A': 3.0, 'B': 0.0, 'C': 0.0},
+        'valid_range_K': [2000.0, 2200.0],
+    }
+    candidates.append(('Fe', metal_row, None, False, True))
 
     assert {
-        'Al2O', 'CrO', 'Ca2', 'Mg2', 'FeO_association_gas'
+        'Al2O', 'CrO', 'Ca2', 'Mg2', 'FeO_association_gas',
+        'K2O_gas', 'Na2O_gas',
     } <= compiled_names
 
+    original_factor = equilibrium_module._oxide_liquid_standard_log10_factor_per_oxide
+    original_floor_activities = equilibrium_module.activities_for_metal_saturation_floor
+    original_melt_oxide_activity = equilibrium_module.melt_oxide_activity
+    original_physical_pO2 = equilibrium_module.physical_melt_dissociation_pO2_bar
+    original_feo_activity = equilibrium_module.calphad_ferrous_feo_activity_diagnostic
     monkeypatch.setattr(
         equilibrium_module,
         '_oxide_liquid_standard_log10_factor_per_oxide',
@@ -838,7 +897,9 @@ def test_internal_analytical_every_channel_obeys_mass_action_exponents(
         lambda *_args, **_kwargs: {},
     )
 
-    def pressure_for(species, row, is_compiled, parent_activity, pO2):
+    def pressure_for(
+        species, row, is_compiled, is_metal, parent_activity, pO2
+    ):
         parent_oxide = row.get('parent_oxide', '')
         cation_count = float(
             MELT_OXIDE_CATIONS_PER_FORMULA.get(parent_oxide, 1.0)
@@ -865,38 +926,70 @@ def test_internal_analytical_every_channel_obeys_mass_action_exponents(
         )
         channel_row = dict(row)
         channel_row['valid_range_K'] = [2000.0, 2200.0]
-        channel_row['antoine'] = (
-            {}
-            if is_compiled
-            else {'A': 3.0, 'B': 0.0, 'C': 0.0}
-        )
+        if not is_metal:
+            channel_row['antoine'] = (
+                {}
+                if is_compiled
+                else {'A': 3.0, 'B': 0.0, 'C': 0.0}
+            )
         sim = _typed_omission_sim(
-            oxide_vapors={species: channel_row},
-            species=(),
+            metals={species: channel_row} if is_metal else {},
+            oxide_vapors={} if is_metal else {species: channel_row},
+            species=(species,) if is_metal else (),
         )
+        sim.melt.composition_wt_pct = lambda: {parent_oxide: 100.0}
         sim.melt.temperature_C = 2156.15 - CELSIUS_TO_KELVIN_OFFSET
         sim.vapour_rail_catalog = catalog
-        result = _run_typed_omission_sim(sim, monkeypatch)
+        result = _run_typed_omission_sim(
+            sim,
+            monkeypatch,
+            a_feo=parent_activity if is_metal else 1.0,
+        )
         assert species in result.vapor_pressures_Pa, species
         return result.vapor_pressures_Pa[species]
 
     tested_names = set()
-    for species, row, evaluator, is_compiled in candidates:
-        base = pressure_for(species, row, is_compiled, 0.8, 1.0e-8)
+    for species, row, evaluator, is_compiled, is_metal in candidates:
+        base = pressure_for(
+            species, row, is_compiled, is_metal, 0.8, 1.0e-3
+        )
         activity_changed = pressure_for(
-            species, row, is_compiled, 0.4, 1.0e-8
+            species, row, is_compiled, is_metal, 0.4, 1.0e-3
         )
         oxygen_changed = pressure_for(
-            species, row, is_compiled, 0.8, 4.0e-8
+            species, row, is_compiled, is_metal, 0.8, 4.0e-3
         )
         parent_oxide = row.get('parent_oxide', '')
-        if is_compiled:
-            activity_exponent = (
-                evaluator.activity_exponent
-                / float(MELT_OXIDE_CATIONS_PER_FORMULA.get(parent_oxide, 1.0))
-                if parent_oxide
-                else 0.0
+        if is_metal:
+            n_m, n_ox = equilibrium_module.ellingham_stoichiometry(species)
+            activity_exponent = n_ox / n_m
+            pO2_exponent = -1.0 / n_m
+        elif is_compiled:
+            declaration = compiled_catalog.species[
+                species
+            ].source_reaction_activity
+            declared_component = (
+                declaration.component_id if declaration is not None else None
             )
+            if not parent_oxide or evaluator.activity_exponent == 0.0:
+                activity_exponent = 0.0
+            elif declared_component == parent_oxide:
+                # The reaction exponent acts on the declared formula activity,
+                # whose log slope against parent activity is one.
+                activity_exponent = evaluator.activity_exponent
+            elif declared_component == single_cation_component_formula(
+                parent_oxide
+            ):
+                # A single-cation activity is a_parent**(1/c); apply the
+                # reaction's declared exponent through that chain rule.
+                activity_exponent = evaluator.activity_exponent / float(
+                    MELT_OXIDE_CATIONS_PER_FORMULA.get(parent_oxide, 1.0)
+                )
+            else:
+                raise AssertionError(
+                    f'{species}: unexpected declared activity basis '
+                    f'{declared_component!r} for {parent_oxide!r}'
+                )
             pO2_exponent = evaluator.pO2_exponent
         else:
             activity_exponent = (
@@ -919,7 +1012,136 @@ def test_internal_analytical_every_channel_obeys_mass_action_exponents(
         tested_names.add(species)
 
     assert compiled_names <= tested_names
+    assert 'Fe' in tested_names
     assert tested_names
+
+    # Exercise the actual Markova floor and compiled evaluator together. The
+    # synthetic probes above isolate each logarithmic slope; this solve checks
+    # that production routes both a metal rail and FeO association through the
+    # same computed surface pO2 without substituting either owner.
+    for name, original in (
+        ('_oxide_liquid_standard_log10_factor_per_oxide', original_factor),
+        ('activities_for_metal_saturation_floor', original_floor_activities),
+        ('melt_oxide_activity', original_melt_oxide_activity),
+        ('physical_melt_dissociation_pO2_bar', original_physical_pO2),
+        ('calphad_ferrous_feo_activity_diagnostic', original_feo_activity),
+    ):
+        monkeypatch.setattr(equilibrium_module, name, original)
+    real_result = EquilibriumMixin._internal_analytical_equilibrium(
+        _markova_core(-100.0)
+    )
+    floor_notice = real_result.diagnostics['melt_metal_saturation_floor_notice']
+    surface_pO2_bar = real_result.diagnostics['surface_oxygen_potential_bar']
+    assert floor_notice['floor_log10_fO2_bar'] > -100.0
+    assert floor_notice['metal'] in real_result.vapor_pressures_Pa
+    assert 'FeO_association_gas' in real_result.vapor_pressures_Pa
+    assert real_result.diagnostics['surface_oxygen_potential_inputs_bar'][
+        'FeO_association_gas'
+    ] == surface_pO2_bar
+
+    # Raise the real binding saturation floor without changing melt
+    # activities. Scaling each floor-couple activity by its reaction
+    # stoichiometry raises every candidate floor by the same amount; the
+    # production pressure evaluators then expose each channel's real pO2 slope.
+    from simulator.chemistry.ellingham_thermo import (
+        ellingham_segment_for_temperature,
+        ellingham_stoichiometry,
+    )
+    from simulator.metal_saturation_floor import METAL_SATURATION_FLOOR_OXIDES
+
+    floor_activity_provider = (
+        equilibrium_module.activities_for_metal_saturation_floor
+    )
+    floor_offset_dex = 0.2
+    metal_rail_composition_kg = {
+        'SiO2': 0.65,
+        'Al2O3': 0.20,
+        'CaO': 0.05,
+        'MgO': 0.05,
+        'Na2O': 0.02,
+        'K2O': 0.01,
+        'TiO2': 1.0e-5,
+        'Cr2O3': 1.0e-5,
+        'MnO': 1.0e-5,
+        'FeO': 1.0e-5,
+    }
+    floor_activity_log_slopes = {'FeO': 2.0}
+    floor_activity_log_slopes.update(
+        {
+            oxide: float(
+                ellingham_segment_for_temperature(metal, 2156.15).n_ox
+            )
+            for metal, oxide in METAL_SATURATION_FLOOR_OXIDES
+        }
+    )
+
+    def solve_metal_rails_with_floor_offset(offset_dex):
+        def floor_activities(*args, **kwargs):
+            activities = floor_activity_provider(*args, **kwargs)
+            for oxide, log_slope in floor_activity_log_slopes.items():
+                if oxide in activities:
+                    activities[oxide] *= 10.0 ** (offset_dex / log_slope)
+            return activities
+
+        monkeypatch.setattr(
+            equilibrium_module,
+            'activities_for_metal_saturation_floor',
+            floor_activities,
+        )
+        core = _markova_core(
+            -100.0,
+            composition_kg=metal_rail_composition_kg,
+        )
+        return EquilibriumMixin._internal_analytical_equilibrium(core)
+
+    silica_floor_base = solve_metal_rails_with_floor_offset(0.0)
+    silica_floor_raised = solve_metal_rails_with_floor_offset(floor_offset_dex)
+    base_floor_notice = silica_floor_base.diagnostics[
+        'melt_metal_saturation_floor_notice'
+    ]
+    raised_floor_notice = silica_floor_raised.diagnostics[
+        'melt_metal_saturation_floor_notice'
+    ]
+    assert base_floor_notice['metal'] == raised_floor_notice['metal'] == 'Si'
+    measured_floor_shift = (
+        raised_floor_notice['floor_log10_fO2_bar']
+        - base_floor_notice['floor_log10_fO2_bar']
+    )
+    assert measured_floor_shift == pytest.approx(floor_offset_dex, abs=1e-10)
+    silica_channel_pO2_exponents = {
+        'Si': -1.0,
+        'SiO': -0.5,
+        'Si2': -2.0,
+        'Si3': -3.0,
+        'SiO2_gas': 0.0,
+    }
+    for species, exponent in silica_channel_pO2_exponents.items():
+        base_pressure = silica_floor_base.vapor_pressures_Pa[species]
+        raised_pressure = silica_floor_raised.vapor_pressures_Pa[species]
+        measured_pressure_shift = math.log10(raised_pressure / base_pressure)
+        assert measured_pressure_shift == pytest.approx(
+            exponent * measured_floor_shift,
+            abs=1e-8,
+        ), species
+
+    # The fixture includes major Al/Ca/Mg/Na/K sources and trace Ti/Cr/Mn/Fe
+    # sources. Those trace oxides keep their saturation floors below the
+    # silica floor while still publishing uncapped metal pressures.
+    metal_channel_pO2_exponents = {
+        metal: -1.0 / ellingham_stoichiometry(metal)[0]
+        for metal in ('Al', 'Ca', 'Mg', 'Ti', 'Cr', 'Mn', 'Fe')
+    }
+    metal_channel_pO2_exponents.update({'Na': -0.25, 'K': -0.25})
+    for species, exponent in metal_channel_pO2_exponents.items():
+        assert species in silica_floor_base.vapor_pressures_Pa, species
+        assert species in silica_floor_raised.vapor_pressures_Pa, species
+        base_pressure = silica_floor_base.vapor_pressures_Pa[species]
+        raised_pressure = silica_floor_raised.vapor_pressures_Pa[species]
+        measured_pressure_shift = math.log10(raised_pressure / base_pressure)
+        assert measured_pressure_shift == pytest.approx(
+            exponent * measured_floor_shift,
+            abs=1e-8,
+        ), species
 
 
 def test_internal_analytical_ca_channels_keep_estimates_at_3700k():
