@@ -651,7 +651,6 @@ from simulator.fe_redox import (
     KRESS91_LIQUID_CALIBRATION_MIN_T_C,
     fe_metal_saturation_log10_fO2_bar,
     kress91_fe3_over_sigma_fe,
-    kress91_ferrous_feo_activity,
     kress91_ln_fO2_temperature_delta,
     kress91_log10_fO2_from_fe3_over_sigma_fe,
     kress91_split,
@@ -663,6 +662,7 @@ from simulator.metal_saturation_floor import (
     activities_for_metal_saturation_floor,
     apply_melt_metal_saturation_floor,
     melt_metal_saturation_floor_log10_fO2_bar,
+    melt_stoichiometric_feo_activity,
 )
 from simulator.oxygen_buffers import (
     Kress91InvalidControls,
@@ -6219,87 +6219,30 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             > float(frozen) + OXYGEN_RESERVOIR_NOOP_MOL
         )
 
-    def _authoritative_melt_feo_activity(
+    def _consistent_stoich_feo_activity(
         self,
         T_K: float,
-        fO2_log: float,
         comp_wt: Mapping[str, float] | None = None,
-    ) -> float:
-        """Stoichiometric a_FeO shared by the floor and the native onset.
+    ) -> float | None:
+        """Delegate the composition's Fe fixed point to its floor owner."""
 
-        Owner: ``kress91_ferrous_feo_activity`` returns
-        ``a_FeO_authoritative`` from the components function
-        ``_native_fe_saturation_state`` reads. Pressure is the
-        vacuum-floored melt total the Kress inverse already uses.
-        No FeOt returns 0. This does not substitute 1.
-        ``comp_wt`` defaults to the live melt. A trial composition
-        (the precipitation root) passes its own wt% into this same
-        fixed point; it does not grow a second activity loop.
-        """
-
-        pressure_bar = floor_vacuum_pressure_bar(
-            float(self.melt.p_total_mbar) / 1000.0,
-            floor_bar=self._vacuum_floor_bar(),
-        )
+        temperature = float(T_K)
         domain_at = getattr(self, 'liquid_feo_domain_at', None)
         liquid_domain = (
-            domain_at(float(T_K)) if callable(domain_at) else None
+            domain_at(temperature) if callable(domain_at) else None
         )
         oxides = (
             self._melt_oxide_wt_pct()
             if comp_wt is None
             else dict(comp_wt)
         )
-        return kress91_ferrous_feo_activity(
-            comp_wt=oxides,
-            fO2_log=float(fO2_log),
-            T_K=float(T_K),
-            pressure_bar=pressure_bar,
+        return melt_stoichiometric_feo_activity(
+            oxides,
+            temperature,
+            float(self.melt.p_total_mbar) / 1000.0,
+            pressure_floor_bar=self._vacuum_floor_bar(),
             liquid_domain=liquid_domain,
         )
-
-    def _consistent_stoich_feo_activity(
-        self,
-        T_K: float,
-        comp_wt: Mapping[str, float] | None = None,
-    ) -> float | None:
-        """Stoichiometric a_FeO on the Fe-metal line, or None if no FeO.
-
-        d-463: a_FeO depends on fO2 through the Kress split, so the Fe
-        couple is the fixed point of saturation(a(fO2)), started on
-        the pure stoichiometric line and stopped at 1e-9 dex. Kress
-        does not send a_FeO to 0 just because fO2 is very low; the
-        couple is absent only when this activity is non-positive.
-        That is the post-shuttle case, and the Si line is then free
-        to bind. A non-positive activity is not filled in as 1.
-
-        Units: dimensionless stoichiometric a_FeO. Known value: at
-        1400 °C a lunar a_FeO near 0.45 is about 0.69 dex more
-        reducing than ``fe_metal_saturation(T, a_stoich=1)`` once the
-        wüstite function consumes it.
-        """
-
-        fO2_log = fe_metal_saturation_log10_fO2_bar(
-            float(T_K),
-            a_feo_stoich=1.0,
-        )
-        activity: float | None = None
-        for _ in range(8):
-            activity = self._authoritative_melt_feo_activity(
-                float(T_K),
-                fO2_log,
-                comp_wt=comp_wt,
-            )
-            if not math.isfinite(activity) or activity <= 0.0:
-                return None
-            nxt = fe_metal_saturation_log10_fO2_bar(
-                float(T_K),
-                a_feo_stoich=activity,
-            )
-            if abs(nxt - fO2_log) <= 1.0e-9:
-                return activity
-            fO2_log = nxt
-        return activity
 
     def _fe_metal_line_log10_fO2(
         self,

@@ -35,7 +35,13 @@ from simulator.chemistry.ellingham_thermo import (
     ellingham_segment_for_temperature,
 )
 from simulator.chemistry.melt_activity import melt_oxide_activity
-from simulator.fe_redox import fe_metal_saturation_log10_fO2_bar
+from simulator.environment import DEFAULT_VACUUM_FLOOR_BAR
+from simulator.fe_redox import (
+    LiquidFeODomain,
+    fe_metal_saturation_log10_fO2_bar,
+    floor_vacuum_pressure_bar,
+    kress91_ferrous_feo_activity,
+)
 from simulator.physical_constants import GAS_CONSTANT, J_PER_KJ
 
 
@@ -403,3 +409,56 @@ def activities_for_metal_saturation_floor(
         if math.isfinite(activity) and activity > 0.0:
             activities[oxide] = float(activity)
     return activities
+
+
+def melt_stoichiometric_feo_activity(
+    composition_wt_pct: Mapping[str, float],
+    temperature_K: float,
+    total_pressure_bar: float,
+    *,
+    liquid_domain: LiquidFeODomain | None = None,
+    pressure_floor_bar: float = DEFAULT_VACUUM_FLOOR_BAR,
+) -> float | None:
+    """Return stoichiometric a_FeO at the composition's Fe-metal line.
+
+    Kress FeO activity depends on fO2, so solve the existing Kress/Holzheid
+    fixed point from the pure stoichiometric Fe-metal line. The supplied
+    pressure is total melt pressure in bar and is floored by the existing
+    Kress pressure owner; ``liquid_domain`` is the liquid-state fact from the
+    gate owner. A non-positive activity means the Fe couple is absent and is
+    returned as ``None`` rather than replaced with one.
+
+    The convergence threshold is the same ``1e-9`` dex owner constant used
+    when deciding whether a published floor has materially moved. At 1400 °C,
+    a lunar ``a_FeO`` near 0.45 is about 0.69 dex more reducing than the
+    pure-stoichiometric Fe line after the wüstite function consumes it.
+    """
+
+    temperature = float(temperature_K)
+    pressure = floor_vacuum_pressure_bar(
+        float(total_pressure_bar),
+        floor_bar=float(pressure_floor_bar),
+    )
+    fO2_log = fe_metal_saturation_log10_fO2_bar(
+        temperature,
+        a_feo_stoich=1.0,
+    )
+    activity: float | None = None
+    for _ in range(8):
+        activity = kress91_ferrous_feo_activity(
+            comp_wt=composition_wt_pct,
+            fO2_log=float(fO2_log),
+            T_K=temperature,
+            pressure_bar=pressure,
+            liquid_domain=liquid_domain,
+        )
+        if not math.isfinite(activity) or activity <= 0.0:
+            return None
+        next_fO2_log = fe_metal_saturation_log10_fO2_bar(
+            temperature,
+            a_feo_stoich=activity,
+        )
+        if abs(next_fO2_log - fO2_log) <= _FLOOR_BIND_TOLERANCE_DEX:
+            return activity
+        fO2_log = next_fO2_log
+    return activity
