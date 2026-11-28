@@ -7070,6 +7070,35 @@ def test_subprocess_activity_parser_accepts_unqualified_table_heading():
     ) == pytest.approx({'Na': 0.08, 'K': 0.03})
 
 
+def test_subprocess_water_activity_skips_zero_alias_before_positive_alias():
+    from engines.alphamelts.domain import melts_endmember_to_parent_oxide_activity
+
+    backend = AlphaMELTSBackend()
+    output = """
+<> Stable phase assemblage achieved.
+Initial alphaMELTS calculation at: P 1.000000 (bars), T 1500.000000 (C)
+liquid: SiO2 Al2O3 FeO MgO CaO H2O
+100.0 g 50.0 15.0 10.0 10.0 15.0 0.0
+Melt fraction = 1.0
+Liquid activities:
+H2O_Liq H2O
+0.0 0.4
+"""
+
+    result = _parse_subprocess_fixture(
+        backend,
+        output,
+        temperature_C=1500.0,
+        total_input_kg=100.0,
+        fO2_log=-9.0,
+    )
+
+    assert result.activity_coefficients == {"H2O": pytest.approx(0.4)}
+    assert melts_endmember_to_parent_oxide_activity(
+        {"H2O_Liq": 0.0, "H2O": 0.4}, "H2O"
+    )[0] == pytest.approx(0.4)
+
+
 def test_subprocess_inline_activity_does_not_parse_following_phase_prose_as_table():
     backend = AlphaMELTSBackend()
     output = """

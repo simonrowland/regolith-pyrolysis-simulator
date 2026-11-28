@@ -226,7 +226,11 @@ def _equilibrium_cache_json(value: Any) -> Any:
 
 
 def _cache_map(
-    value: Any, *, positive: bool = False, pressure: bool = False
+    value: Any,
+    *,
+    positive: bool = False,
+    allow_zero: bool = False,
+    pressure: bool = False,
 ) -> dict[str, float | None]:
     if not isinstance(value, Mapping):
         return {}
@@ -238,7 +242,9 @@ def _cache_map(
                 result[str(key)] = number
             elif number is None or number < 0.0:
                 result[str(key)] = None
-        elif number is not None and (not positive or number > 0.0):
+        elif number is not None and (
+            not positive or number > 0.0 or (allow_zero and number == 0.0)
+        ):
             result[str(key)] = number
     return result
 
@@ -488,7 +494,11 @@ def equilibrium_cache_value(
         status,
         liquid_fraction,
         None if phase_available is True else bool(phase_available),
-        _cache_map(values.get('activity_coefficients'), positive=True),
+        _cache_map(
+            values.get('activity_coefficients'),
+            positive=True,
+            allow_zero=engine_id == 'alphamelts',
+        ),
         _cache_map(reported_coefficients, positive=True),
         _activity_detail_pairs(values.get('activity_coefficient_details')),
         _cache_map(values.get('vapor_pressures_Pa'), pressure=True),

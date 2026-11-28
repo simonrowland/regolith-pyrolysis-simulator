@@ -2676,7 +2676,6 @@ class _MELTSBackendSupport(MeltBackend):
             identity_activities, _conflicts, _invalid = (
                 _canonical_oxide_activity_projection(
                     activity_source_values,
-                    positive_only=False,
                     include_liquid_endmembers=True,
                 )
             )
@@ -3304,7 +3303,6 @@ class _MELTSBackendSupport(MeltBackend):
         _, basis_conflicts, _ = _canonical_oxide_activity_projection(values)
         _, all_species_conflicts, _ = _canonical_oxide_activity_projection(
             values,
-            positive_only=False,
             include_liquid_endmembers=True,
         )
         extra_conflicts = tuple(
@@ -7350,7 +7348,6 @@ class _MELTSBackendSupport(MeltBackend):
         canonical_activities, _conflicts, _invalid = (
             _canonical_oxide_activity_projection(
                 activities,
-                positive_only=False,
             )
         )
 

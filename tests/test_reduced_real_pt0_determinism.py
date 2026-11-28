@@ -745,7 +745,7 @@ def _pt0_equilibrium_capture_context(
     return sim, result
 
 
-def _consumer_activity_alias_groups() -> tuple[tuple[str, str, str], ...]:
+def _consumer_activity_alias_groups() -> tuple[tuple[str, tuple[str, ...]], ...]:
     from engines.alphamelts.domain import (
         MELTS_LIQUID_OXIDE_ENDMEMBERS,
         _OXIDE_ALIASES,
@@ -756,22 +756,21 @@ def _consumer_activity_alias_groups() -> tuple[tuple[str, str, str], ...]:
     bases.update(MELTS_LIQUID_OXIDE_ENDMEMBERS)
     groups: dict[str, set[str]] = {}
     for base in bases:
-        for label in (base, f"{base}_Liq"):
+        for label in (
+            base,
+            f"{base}_Liq",
+            f"a({base})",
+            f"activity({base})",
+            f"a({base}_Liq)",
+        ):
             identity = canonical_melt_activity_species_name(label)
             if identity is not None:
                 groups.setdefault(identity, set()).add(label)
 
-    cases = []
-    for identity, labels in sorted(groups.items()):
-        suffixed = sorted(label for label in labels if label.endswith("_Liq"))
-        plain = sorted(label for label in labels if not label.endswith("_Liq"))
-        if suffixed and plain:
-            cases.append((
-                identity,
-                f"{identity}_Liq" if f"{identity}_Liq" in suffixed else suffixed[0],
-                identity if identity in plain else plain[0],
-            ))
-    return tuple(cases)
+    return tuple(
+        (identity, tuple(sorted(labels)))
+        for identity, labels in sorted(groups.items())
+    )
 
 
 @pytest.mark.parametrize(
@@ -786,17 +785,9 @@ def _consumer_activity_alias_groups() -> tuple[tuple[str, str, str], ...]:
         "subprocess_activity_table",
     ),
 )
-@pytest.mark.parametrize(
-    ("canonical_name", "suffixed_alias", "plain_alias"),
-    _consumer_activity_alias_groups(),
-    ids=[case[0] for case in _consumer_activity_alias_groups()],
-)
 def test_activity_alias_precedence_survives_all_producers_and_replays(
     tmp_path: Path,
     producer_path: str,
-    canonical_name: str,
-    suffixed_alias: str,
-    plain_alias: str,
 ) -> None:
     import math
 
@@ -811,20 +802,15 @@ def test_activity_alias_precedence_survives_all_producers_and_replays(
         GAS_CONSTANT,
     )
 
-    if producer_path == "gamma_times_x" and canonical_name == "H2O":
-        pytest.skip("gamma-times-x uses the 14-oxide composition basis")
-
-    db_path = tmp_path / (
-        f"activity-alias-replay-{producer_path}-{canonical_name}.sqlite"
-    )
+    db_path = tmp_path / f"activity-alias-replay-{producer_path}.sqlite"
     capture = PT0DeterminismStore("capture", db_path=db_path)
     sim, result = _pt0_equilibrium_capture_context(capture)
     backend = AlphaMELTSBackend()
     temperature_C = float(sim.melt.temperature_C)
     pressure_bar = float(sim.melt.p_total_mbar) / 1000.0
     fO2_log = sim._compute_intrinsic_melt_fO2()
-    raw_activities = {suffixed_alias: 0.6, plain_alias: 0.4}
-    liquid_composition = {canonical_name: 100.0}
+    raw_activities = {"SiO2_Liq": 0.6, "SiO2": 0.4}
+    liquid_composition = {"SiO2": 100.0}
     run_result: dict[str, object] = {
         "Conditions": {"mass": 100.0},
         "liquid1": liquid_composition,
@@ -841,8 +827,8 @@ def test_activity_alias_precedence_survives_all_producers_and_replays(
     elif producer_path == "phase_activity_fields":
         run_result["liquid1_prop"] = {
             "mass": 100.0,
-            f"{suffixed_alias}_activity": 0.6,
-            f"{plain_alias}_activity": 0.4,
+            "SiO2_Liq_activity": 0.6,
+            "SiO2_activity": 0.4,
         }
     elif producer_path == "chemical_potentials":
         temperature_K = temperature_C + CELSIUS_TO_KELVIN_OFFSET
@@ -865,7 +851,7 @@ liquid: SiO2 Al2O3 FeO Na2O
 100.0 g 50.0 15.0 10.0 5.0
 Melt fraction = 1.0
 Liquid activities:
-{suffixed_alias} {plain_alias}
+SiO2_Liq SiO2
 0.6 0.4
 """,
             temperature_C=temperature_C,
@@ -886,7 +872,7 @@ Liquid activities:
             total_input_kg=1.0,
         )
 
-    assert live.activity_coefficients == {canonical_name: pytest.approx(0.6)}
+    assert live.activity_coefficients == {"SiO2": pytest.approx(0.6)}
     assert live.diagnostics["diagnostic_reported_activities"] == pytest.approx(
         raw_activities
     )
@@ -934,6 +920,218 @@ Liquid activities:
     assert replayed.activity_coefficients == live.activity_coefficients
     assert replayed.diagnostics["diagnostic_reported_activities"] == pytest.approx(
         raw_activities
+    )
+
+
+@pytest.mark.parametrize(
+    ("canonical_name", "aliases"),
+    _consumer_activity_alias_groups(),
+    ids=[group[0] for group in _consumer_activity_alias_groups()],
+)
+def test_activity_alias_value_resolution_property_survives_all_serializers(
+    canonical_name: str,
+    aliases: tuple[str, ...],
+) -> None:
+    from itertools import permutations, product
+
+    from engines.alphamelts.domain import (
+        MELTS_LIQUID_OXIDE_ENDMEMBERS,
+        _canonical_oxide_activity_projection,
+        melts_endmember_to_parent_oxide_activity,
+    )
+    from simulator.diagnostic_helpers.alphamelts_volatility import (
+        _canonical_activity_mapping,
+    )
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        EquilibrateCell,
+        Po2Request,
+        extract_reported_quantities,
+    )
+    from simulator.melt_backend.alphamelts import AlphaMELTSBackend
+    from simulator.battery.score import match_reported_species
+    from simulator.reduced_real_determinism import (
+        canonical_replay_output_projection,
+        equilibrium_from_payload,
+    )
+
+    preferred_aliases = (
+        canonical_name,
+        f"{canonical_name}_Liq",
+        f"a({canonical_name})",
+    )
+    selected_aliases = tuple(
+        alias for alias in preferred_aliases if alias in aliases
+    )
+    if len(selected_aliases) < 3:
+        selected_aliases += tuple(
+            alias for alias in aliases if alias not in selected_aliases
+        )[: 3 - len(selected_aliases)]
+    assert len(selected_aliases) == 3
+
+    sim, _ = _pt0_equilibrium_capture_context(None)
+    backend = AlphaMELTSBackend()
+    values_domain = (0.0, 0.4, float("nan"), -0.2)
+    mismatches: list[tuple[tuple[str, ...], tuple[float, ...], str]] = []
+    tested = 0
+    failed_cases = 0
+
+    for width in (2, 3):
+        for ordered_aliases in permutations(selected_aliases, width):
+            for ordered_values in product(values_domain, repeat=width):
+                tested += 1
+                case_mismatch_start = len(mismatches)
+                raw = dict(zip(ordered_aliases, ordered_values, strict=True))
+                expected_map, _conflicts, _invalid = (
+                    _canonical_oxide_activity_projection(
+                        raw,
+                        include_liquid_endmembers=True,
+                    )
+                )
+                expected = expected_map.get(canonical_name)
+                if canonical_name in MELTS_LIQUID_OXIDE_ENDMEMBERS:
+                    scorer_value, _reason = melts_endmember_to_parent_oxide_activity(
+                        raw,
+                        canonical_name,
+                    )
+                else:
+                    scorer_match = match_reported_species(
+                        canonical_name,
+                        raw,
+                        oxide_activity=True,
+                    )
+                    scorer_value = None if scorer_match is None else scorer_match[1]
+                if scorer_value != expected:
+                    mismatches.append((ordered_aliases, ordered_values, "base-scorer"))
+                # The actual scorer's selection is the contract. The producer
+                # projection is checked against it, not used as an independent
+                # expectation for the serialized values below.
+                expected = scorer_value
+                if expected_map.get(canonical_name) != expected:
+                    mismatches.append(
+                        (ordered_aliases, ordered_values, "projection-scorer")
+                    )
+
+                def consume(values: Mapping[str, float]) -> float | None:
+                    if canonical_name in MELTS_LIQUID_OXIDE_ENDMEMBERS:
+                        value, _reason = melts_endmember_to_parent_oxide_activity(
+                            values,
+                            canonical_name,
+                        )
+                        return value
+                    matched = match_reported_species(
+                        canonical_name,
+                        values,
+                        oxide_activity=True,
+                    )
+                    return None if matched is None else matched[1]
+
+                live = backend._emit_equilibrium_result(
+                    temperature_C=1200.0,
+                    pressure_bar=1.0,
+                    fO2_log=-9.0,
+                    phases_present=["liquid"],
+                    phase_masses_kg={"liquid": 1.0},
+                    liquid_fraction=1.0,
+                    activity_coefficients=raw,
+                )
+                if live.activity_coefficients != expected_map:
+                    mismatches.append((ordered_aliases, ordered_values, "live"))
+                if consume(live.activity_coefficients) != expected:
+                    mismatches.append((ordered_aliases, ordered_values, "live-score"))
+
+                compact = EquilibriumResult.from_hot(
+                    live.to_engine_cache_value(engine_id="alphamelts"),
+                    engine_id="alphamelts",
+                )
+                compact_map, _conflicts, _invalid = (
+                    _canonical_oxide_activity_projection(
+                        compact.activity_coefficients,
+                        include_liquid_endmembers=True,
+                    )
+                )
+                if compact_map != expected_map:
+                    mismatches.append((ordered_aliases, ordered_values, "compact"))
+                if consume(compact.activity_coefficients) != expected:
+                    mismatches.append((ordered_aliases, ordered_values, "compact-score"))
+
+                try:
+                    pt1_payload = canonical_replay_output_projection(
+                        "equilibrium_post_record",
+                        sim,
+                        live,
+                    )
+                    pt1_json = json.loads(canonical_json_bytes(pt1_payload))
+                    replayed = equilibrium_from_payload(pt1_json)
+                except (TypeError, ValueError):
+                    mismatches.append((ordered_aliases, ordered_values, "PT-1-json"))
+                    replayed = None
+                replayed_map = {}
+                if replayed is not None:
+                    replayed_map, _conflicts, _invalid = (
+                        _canonical_oxide_activity_projection(
+                            replayed.activity_coefficients,
+                            include_liquid_endmembers=True,
+                        )
+                    )
+                if replayed is None or replayed_map != expected_map:
+                    mismatches.append((ordered_aliases, ordered_values, "PT-1"))
+                if (
+                    replayed is not None
+                    and consume(replayed.activity_coefficients) != expected
+                ):
+                    mismatches.append(
+                        (ordered_aliases, ordered_values, "PT-1-score")
+                    )
+
+                cell_activities, gas_pressures, invalid_pressures = (
+                    extract_reported_quantities(live)
+                )
+                cell = EquilibrateCell(
+                    pot_id="activity-alias-property",
+                    engine="alphamelts",
+                    temperature_K=1473.15,
+                    po2=Po2Request(mode="engine_default", po2_bar=None),
+                    status="ok",
+                    refusal_reason=None,
+                    engine_status="ok",
+                    engine_reason=None,
+                    melt_activities=cell_activities,
+                    gas_partial_pressures_Pa=gas_pressures,
+                    liquid_fraction=1.0,
+                    wall_s=0.0,
+                    cpu_s=0.0,
+                    hostname="test",
+                    invalid_gas_partial_pressure_components=invalid_pressures,
+                )
+                restored_cell = EquilibrateCell.from_engine_cache_value(
+                    cell.to_engine_cache_value()
+                )
+                cell_map, _conflicts, _invalid = (
+                    _canonical_oxide_activity_projection(
+                        restored_cell.melt_activities,
+                        include_liquid_endmembers=True,
+                    )
+                )
+                if cell_map != expected_map:
+                    mismatches.append((ordered_aliases, ordered_values, "cell"))
+                if consume(restored_cell.melt_activities) != expected:
+                    mismatches.append((ordered_aliases, ordered_values, "cell-score"))
+
+                if canonical_name != "H2O" and expected is not None and expected > 0:
+                    volatility_map = _canonical_activity_mapping(
+                        live.activity_coefficients
+                    )
+                    if volatility_map.get(canonical_name) != expected:
+                        mismatches.append(
+                            (ordered_aliases, ordered_values, "volatility")
+                        )
+                if len(mismatches) > case_mismatch_start:
+                    failed_cases += 1
+
+    assert not mismatches, (
+        f"{failed_cases}/{tested} alias value cases failed with "
+        f"{len(mismatches)} mismatches; "
+        f"first={mismatches[:3]!r}"
     )
 
 

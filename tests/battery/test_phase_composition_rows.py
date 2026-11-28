@@ -1340,6 +1340,40 @@ def test_alphamelts_phase_score_surfaces_invalid_oxide_notice(
         notice.origin == "engine:alphamelts" for notice in prediction.notices
     )
 
+
+def test_exact_phase_component_match_keeps_other_oxide_repair_notices(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        lambda *_args, **_kwargs: EquilibriumResult(
+            liquid_fraction=1.0,
+            phase_compositions={
+                "liquid": {"SiO2": 10.0, "FeO": float("nan")}
+            },
+        ),
+    )
+    identity = _phase_identity(
+        "SiO2", Quantity.EQUILIBRIUM_PHASE_COMPOSITION, role=PhaseRole.MELT
+    )
+    observation = F.observation(
+        "sio2-exact-melt-repaired-map",
+        "sample-1",
+        identity,
+        Decimal("5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-phase-source",
+    )
+
+    prediction = predict_with_engine(Engine.ALPHAMELTS, observation)
+
+    assert prediction.execution.state is ExecutionState.PRODUCED
+    assert prediction.value == Decimal("10")
+    assert [notice.kind for notice in prediction.notices] == [
+        NoticeKind.INPUT_OMITTED,
+    ]
+    assert "phase_compositions field 'FeO'" in prediction.notices[0].reason
+
     numeric, reason, _detail = populate_numeric(
         quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
         candidate=prediction.value,

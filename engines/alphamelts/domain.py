@@ -524,7 +524,7 @@ def canonical_oxide_activity_map(values: Mapping[str, object] | None) -> dict[st
 
     This is the map stored as ``diagnostic_oxide_activities``. ``SiO2_Liq``
     becomes ``SiO2``. A raw element label (``Na``, ``K``, ``Fe``) is not an
-    oxide activity and is omitted. The first positive value for an oxide wins.
+    oxide activity and is omitted. Only positive values are included.
     """
 
     activities, _notices = _canonical_oxide_activity_map_with_notices(values)
@@ -534,23 +534,22 @@ def canonical_oxide_activity_map(values: Mapping[str, object] | None) -> dict[st
 def _canonical_oxide_activity_projection(
     values: Mapping[str, object] | None,
     *,
-    positive_only: bool = True,
     include_liquid_endmembers: bool = False,
 ) -> tuple[
     dict[str, float],
     tuple[tuple[str, str, float, str, float], ...],
     tuple[tuple[str, object, str], ...],
 ]:
-    """Project activity aliases with one first-reported precedence rule.
+    """Project activity aliases with one first-qualifying precedence rule.
 
     In PetThermoTools ``gamma * x`` output, ``SiO2`` and ``SiO2_Liq`` map to
     the same liquid oxide and use the same liquid mole fraction. ``_Liq`` is
     a phase label, not a separately ranked standard state. No producer
-    contract ranks the two gamma labels, so preserve report order. Conflicting
-    later values are returned for notice emission.
+    contract ranks the two gamma labels, so keep the first positive value;
+    when no positive value exists, retain the first explicit zero. Conflicting
+    later positive values are returned for notice emission.
     """
-    activities: dict[str, float] = {}
-    labels: dict[str, str] = {}
+    candidates: dict[str, list[tuple[str, float]]] = {}
     conflicts: list[tuple[str, str, float, str, float]] = []
     invalid: list[tuple[str, object, str]] = []
     for raw_name, raw_value in dict(values or {}).items():
@@ -569,17 +568,27 @@ def _canonical_oxide_activity_projection(
         if not math.isfinite(value):
             invalid.append((str(raw_name), raw_value, "nonfinite"))
             continue
-        if positive_only and value <= 0.0:
+        if value < 0.0:
             invalid.append((str(raw_name), raw_value, "nonpositive"))
             continue
-        if oxide in activities:
-            if value != activities[oxide]:
+        if value == 0.0:
+            invalid.append((str(raw_name), raw_value, "nonpositive"))
+        candidates.setdefault(oxide, []).append((str(raw_name), value))
+
+    activities: dict[str, float] = {}
+    for oxide, rows in candidates.items():
+        positive_rows = [(label, value) for label, value in rows if value > 0.0]
+        selected_label, selected_value = (
+            positive_rows[0]
+            if positive_rows
+            else rows[0]
+        )
+        activities[oxide] = selected_value
+        for label, value in positive_rows[1:]:
+            if value != selected_value:
                 conflicts.append(
-                    (oxide, labels[oxide], activities[oxide], str(raw_name), value)
+                    (oxide, selected_label, selected_value, label, value)
                 )
-            continue
-        activities[oxide] = value
-        labels[oxide] = str(raw_name)
     return activities, tuple(conflicts), tuple(invalid)
 
 
@@ -604,7 +613,7 @@ def _activity_alias_conflict_notice(
         f"kept_label={kept_label!r} kept_activity={kept_activity!r} "
         f"conflicting_label={conflicting_label!r} "
         f"conflicting_activity={conflicting_activity!r} "
-        f"action=kept_first_reported "
+        f"action=kept_first_qualifying "
         f"reason=different_canonical_oxide_activity_values{selected}"
     )
 
@@ -612,12 +621,16 @@ def _activity_alias_conflict_notice(
 def _canonical_oxide_activity_map_with_notices(
     values: Mapping[str, object] | None,
 ) -> tuple[dict[str, float], tuple[str, ...]]:
-    """Project oxide activities and describe values omitted from the map."""
+    """Project positive diagnostic activities and describe omitted values."""
 
-    return _canonical_oxide_value_map_with_notices(
+    activities, notices = _canonical_oxide_value_map_with_notices(
         values,
         field="diagnostic_oxide_activities",
         phase="liquid",
+    )
+    return (
+        {name: value for name, value in activities.items() if value > 0.0},
+        notices,
     )
 
 
@@ -627,13 +640,13 @@ def _canonical_oxide_value_map_with_notices(
     field: str,
     phase: str,
 ) -> tuple[dict[str, float], tuple[str, ...]]:
-    """Project canonical oxide values and describe values omitted from the map.
+    """Project scorer-visible oxide values and describe omitted values.
 
-    The map remains numerically identical to :func:`canonical_oxide_activity_map`.
-    Notices follow the AlphaMELTS/MAGEMin provider warning convention so a
-    projection can surface an invalid value without changing the values
-    retained for downstream consumers. ``field`` and ``phase`` identify the
-    source map in the warning.
+    Unlike :func:`canonical_oxide_activity_map`, this projection retains an
+    explicit zero when no positive alias qualifies. Notices follow the
+    AlphaMELTS/MAGEMin provider warning convention so a projection can surface
+    an invalid value without changing the value selected for scoring.
+    ``field`` and ``phase`` identify the source map in the warning.
     """
     notices: list[str] = []
     activities, conflicts, invalid = _canonical_oxide_activity_projection(values)
@@ -705,8 +718,9 @@ def melts_endmember_to_parent_oxide_activity(
     A same-named key is not that identity for any other oxide. Na2O,
     CaO, MgO, FeO, and K2O are typed refusals even when the map
     contains their names. When ``SiO2`` and ``SiO2_Liq`` both report the
-    same endmember, the shared activity projection keeps the first reported
-    value. Typed refusal otherwise, naming the compound carriers.
+    same endmember, the shared activity projection keeps the first positive
+    reported value, or the first zero if no positive value exists. Typed
+    refusal otherwise, naming the compound carriers.
     """
     parent = canonical_melt_activity_species_name(parent_oxide)
     if parent is None:
