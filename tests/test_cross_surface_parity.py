@@ -162,12 +162,17 @@ def test_batch_cli_web_mol_ledger_parity(monkeypatch):
     ]
 
     campaigns = _campaigns(batch.summaries)
-    # 2026-07-22 B1 re-baseline: composed physics lengthened the early
-    # campaigns (C4's no-signal window alone is 20 h), so the 20 h parity
-    # budget now ends inside C4. The subject here is CROSS-SURFACE LEDGER
-    # PARITY on a multi-campaign drive — the deep tail (final C2A, C6) is
-    # covered by the canonical-recipe and C6 tests at full length.
-    assert campaigns == ["C0", "C0B", "C2A_STAGED", "C3_NA", "C4"]
+    # The Na endpoint can finish C4 during preheat before an Mg-window hour
+    # accrues, so the 20 h cross-surface drive reaches the post-C4 C2A stage.
+    # Pin that changed route prefix; the remaining budget controls its tail.
+    assert campaigns[:6] == [
+        "C0",
+        "C0B",
+        "C2A_STAGED",
+        "C3_NA",
+        "C4",
+        "C2A",
+    ]
     assert _campaign_transition_exercised(batch.summaries)
     assert web.campaign_event_count >= 1
 

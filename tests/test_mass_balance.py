@@ -392,7 +392,26 @@ def _assert_staged_route_extent(sim, post_mg_c2a_hold_limit: dict) -> None:
     c4_termination = dict(campaign_mgr.last_c4_termination or {})
     assert c4_termination["outcome"] == c4_end_reason
     completed_window_hr = float(c4_termination["completed_window_hr"])
-    assert 0 < completed_window_hr <= campaign_mgr._max_hold_hr(CampaignPhase.C4)
+    na_endpoint_met = (
+        c4_termination["outcome"] == "endpoint_met"
+        and c4_termination.get("species") == "Na"
+    )
+    if na_endpoint_met:
+        # Premise: feed Na is 654.554 mol-atoms and the endpoint is 0.0005
+        # of feed. Algebra: 0.0005 × 654.554 = 0.327277 mol-atoms, or
+        # 7.52 g Na (0.327277 mol × 22.98977 g/mol). Both sides of the
+        # threshold comparison are mol-atoms. C4 entered with 497.057 mol
+        # Na at 27115e7d52 (76% of feed); at 856c0cf09b, entry residual was
+        # 129.315 mol-atoms (19.8% of feed). The Na endpoint can be met in
+        # preheat before an Mg-window hour is recorded, so zero is valid only
+        # for this named outcome.
+        assert 0 <= completed_window_hr <= campaign_mgr._max_hold_hr(
+            CampaignPhase.C4
+        )
+    else:
+        assert 0 < completed_window_hr <= campaign_mgr._max_hold_hr(
+            CampaignPhase.C4
+        )
 
     c4_window_low_C, _ = campaign_mgr._c4_temperature_window()
     c4_acquired_index = next(
