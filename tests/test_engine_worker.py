@@ -62,6 +62,22 @@ def _handle_test_request(resource, request, _errlog):
     }, sort_keys=True, separators=(',', ':')).encode()
 
 
+def _handle_accounted_wait_request(_resource, request, _errlog):
+    delay_s = float(request['delay_s'])
+    if request['account_wait']:
+        from simulator.engine_pool import (
+            _account_engine_wait,
+            _engine_wait_accounting,
+        )
+
+        with _engine_wait_accounting(request['counter_path']):
+            with _account_engine_wait():
+                time.sleep(delay_s)
+    else:
+        time.sleep(delay_s)
+    return 'finished'
+
+
 def _bootstrap_native_output_worker():
     return None, 'native-output-ready'
 
@@ -134,7 +150,9 @@ def _run_partial_frame_test_worker(
     _diagnostic_log_path,
     _diagnostic_signal,
     _native_output_connection=None,
+    _call_elapsed=None,
 ):
+    del _call_elapsed
     connection.send(('ready', 'partial-frame-test-ready'))
     connection.recv()
     os.write(connection.fileno(), struct.pack('!i', 128) + b'partial')
@@ -1820,6 +1838,42 @@ def test_pool_records_worker_call_elapsed_without_queue_wait():
     assert worker_call_elapsed_s > 0.0
     assert worker_call_elapsed_s == pytest.approx(0.01, abs=0.02)
     assert queue_and_call_elapsed_s - worker_call_elapsed_s >= 0.1
+
+
+@pytest.mark.parametrize(
+    ('account_wait', 'should_timeout'),
+    [pytest.param(True, False, id='queue-wait-is-excluded'),
+     pytest.param(False, True, id='worker-compute-remains-bounded')],
+)
+def test_worker_timeout_excludes_only_accounted_wait(
+    tmp_path,
+    account_wait,
+    should_timeout,
+):
+    counter_path = tmp_path / 'worker-wait.json'
+    worker = WarmEngineWorker(
+        name='accounted wait worker',
+        bootstrap=_bootstrap_test_worker,
+        handler=_handle_accounted_wait_request,
+        startup_timeout_s=_RENDEZVOUS_TIMEOUT_S,
+        call_timeout_s=0.05,
+    )
+    worker._excluded_wait_seconds = lambda _request: (
+        engine_pool_module._accounted_engine_wait_seconds(counter_path)
+    )
+    try:
+        request = {
+            'counter_path': str(counter_path),
+            'delay_s': 0.15,
+            'account_wait': account_wait,
+        }
+        if should_timeout:
+            with pytest.raises(EngineWorkerTimeout):
+                worker.call(request)
+        else:
+            assert worker.call(request) == 'finished'
+    finally:
+        worker.close()
 
 
 def test_submit_with_no_live_consumer_refuses_instead_of_hanging_forever():

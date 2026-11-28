@@ -1300,20 +1300,52 @@ def test_magemin_slot_queue_preserves_result_past_legacy_and_warm_limits(
 
 
 @pytest.mark.parametrize(
-    ('completion_s', 'should_timeout'),
+    ('startup_and_solve_s', 'should_timeout'),
     [
-        pytest.param(25.0 + 25.0 + 14.99, False, id='legal-spawn-startup-solve'),
         pytest.param(
-            engine_pool.WarmEngineWorker._caller_future_timeout_s(15.0, 25.0) + 0.05,
+            (25.0, 25.0, 14.99, 0.0),
+            False,
+            id='legal-spawn-startup-solve',
+        ),
+        pytest.param(
+            (
+                26.0,
+                25.0,
+                15.0,
+                engine_pool.ENGINE_WORKER_WATCHDOG_GRACE_S
+                + engine_pool.ENGINE_WORKER_STOP_PAIR_JOIN_S
+                + engine_pool.ENGINE_WORKER_CANCEL_POLL_S
+                + 0.05,
+            ),
             True,
             id='one-poll-tick-past-envelope',
         ),
     ],
 )
 def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
-    completion_s,
+    startup_and_solve_s,
     should_timeout,
+    monkeypatch,
 ):
+    import simulator.melt_backend.magemin as magemin_module
+
+    class SimulatedClock:
+        def __init__(self):
+            self.now = 0.0
+
+        def monotonic(self):
+            return self.now
+
+        def sleep(self, duration_s):
+            self.now += float(duration_s)
+
+    clock = SimulatedClock()
+    monkeypatch.setattr(
+        magemin_module,
+        'time',
+        types.SimpleNamespace(monotonic=clock.monotonic, sleep=clock.sleep),
+    )
+
     class ScheduledFuture:
         def __init__(self):
             self.timeout_s = None
@@ -1323,7 +1355,9 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
 
         def result(self, timeout=None):
             self.timeout_s = timeout
-            if completion_s > timeout:
+            for duration_s in startup_and_solve_s:
+                clock.sleep(duration_s)
+            if clock.monotonic() > timeout:
                 raise FutureTimeoutError()
             return {'phases': {'liq': {'mass_kg': 1.0}}}
 
@@ -1373,7 +1407,7 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
             pressure_bar=1.0,
             fO2_log=-8.0,
         ) == {'phases': {'liq': {'mass_kg': 1.0}}}
-        assert completion_s == pytest.approx(25.0 + 25.0 + 14.99)
+        assert clock.monotonic() == pytest.approx(sum(startup_and_solve_s))
 
     assert pool.future.timeout_s == pytest.approx(
         engine_pool.WarmEngineWorker._caller_future_timeout_s(15.0, 25.0)

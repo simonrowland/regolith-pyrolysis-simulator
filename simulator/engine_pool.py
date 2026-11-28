@@ -8,6 +8,8 @@ load heavyweight native dependencies inside the killable child only.
 from __future__ import annotations
 
 import atexit
+from contextlib import contextmanager
+from contextvars import ContextVar
 import faulthandler
 import hashlib
 import json
@@ -140,6 +142,113 @@ _NATIVE_OUTPUT_SPECIAL_NUMBER_RE = re.compile(
 _NATIVE_OUTPUT_NUMBER_RE = re.compile(
     rb'(?<![A-Za-z0-9_])[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?'
 )
+
+
+class _EngineWaitAccountingState:
+    def __init__(self, path: Path) -> None:
+        self.path = path
+        self.total_wait_s = 0.0
+        self.active_since: float | None = None
+        self.depth = 0
+        self.lock = threading.Lock()
+
+
+_ENGINE_WAIT_ACCOUNTING: ContextVar[_EngineWaitAccountingState | None] = (
+    ContextVar('engine_wait_accounting', default=None)
+)
+
+
+def _engine_wait_counter_path(output_dir: str | os.PathLike[str]) -> Path:
+    return Path(output_dir) / '.engine-wait.json'
+
+
+def _publish_engine_wait_accounting(state: _EngineWaitAccountingState) -> None:
+    temporary = state.path.with_name(
+        f'.{state.path.name}.{os.getpid()}.{threading.get_ident()}.tmp'
+    )
+    payload = json.dumps({
+        'total_wait_s': state.total_wait_s,
+        'active_since': state.active_since,
+    })
+    try:
+        temporary.write_text(payload, encoding='utf-8')
+        os.replace(temporary, state.path)
+    finally:
+        try:
+            temporary.unlink()
+        except FileNotFoundError:
+            pass
+
+
+@contextmanager
+def _engine_wait_accounting(path: str | os.PathLike[str]):
+    """Expose this evaluation's active engine waits to its supervising process."""
+    state = _EngineWaitAccountingState(Path(path))
+    token = _ENGINE_WAIT_ACCOUNTING.set(state)
+    try:
+        with state.lock:
+            _publish_engine_wait_accounting(state)
+        yield
+    finally:
+        _ENGINE_WAIT_ACCOUNTING.reset(token)
+
+
+@contextmanager
+def _account_engine_wait():
+    """Mark a blocking engine queue or slot wait for the active evaluation."""
+    state = _ENGINE_WAIT_ACCOUNTING.get()
+    if state is None:
+        yield
+        return
+    with state.lock:
+        if state.depth == 0:
+            state.active_since = time.monotonic()
+        state.depth += 1
+        _publish_engine_wait_accounting(state)
+    try:
+        yield
+    finally:
+        with state.lock:
+            state.depth -= 1
+            if state.depth == 0:
+                active_since = state.active_since
+                state.active_since = None
+                if active_since is not None:
+                    state.total_wait_s += max(
+                        0.0,
+                        time.monotonic() - active_since,
+                    )
+            _publish_engine_wait_accounting(state)
+
+
+def _accounted_engine_wait_seconds(path: str | os.PathLike[str]) -> float:
+    try:
+        payload = json.loads(Path(path).read_text(encoding='utf-8'))
+    except FileNotFoundError:
+        return 0.0
+    except (OSError, json.JSONDecodeError) as exc:
+        raise RuntimeError(f'cannot read engine wait accounting at {path}') from exc
+    try:
+        total = float(payload['total_wait_s'])
+        active_since = payload.get('active_since')
+        active = (
+            0.0
+            if active_since is None
+            else max(0.0, time.monotonic() - float(active_since))
+        )
+    except (KeyError, TypeError, ValueError) as exc:
+        raise RuntimeError(f'invalid engine wait accounting at {path}') from exc
+    accounted = total + active
+    if not math.isfinite(accounted) or accounted < 0.0:
+        raise RuntimeError(f'invalid engine wait accounting at {path}')
+    return accounted
+
+
+def _clear_engine_wait_accounting(path: str | os.PathLike[str]) -> None:
+    try:
+        Path(path).unlink()
+    except FileNotFoundError:
+        pass
 
 
 def _next_engine_pool_seq() -> int:
@@ -436,6 +545,7 @@ def _run_engine_worker(
     diagnostic_log_path: Optional[str],
     diagnostic_signal: int,
     native_output_connection: Any = None,
+    call_elapsed: Any = None,
 ) -> None:
     """Run one initialized engine resource until clean shutdown or failure."""
     if native_output_connection is not None:
@@ -474,8 +584,16 @@ def _run_engine_worker(
             from simulator.engine_cache import engine_cache_counters
 
             engine_cache_counters(reset=True)
+            handler_started_at = time.monotonic()
             try:
-                result = handler(resource, request, errlog)
+                try:
+                    result = handler(resource, request, errlog)
+                finally:
+                    if call_elapsed is not None:
+                        call_elapsed.value = max(
+                            0.0,
+                            time.monotonic() - handler_started_at,
+                        )
             except EngineWorkerTimeout as exc:
                 counters = engine_cache_counters(reset=True)
                 connection.send((
@@ -777,7 +895,7 @@ class WarmEngineWorker:
         startup_timeout_s: float,
         watchdog_grace_s: float = ENGINE_WORKER_WATCHDOG_GRACE_S,
     ) -> float:
-        """Bound a caller wait after dequeue, including startup and cleanup."""
+        """Bound a caller wait after dequeue, including cold start and cleanup."""
         call_s = float(call_timeout_s)
         startup_s = float(startup_timeout_s)
         grace_s = float(watchdog_grace_s)
@@ -793,7 +911,7 @@ class WarmEngineWorker:
             )
         return (
             call_s
-            + startup_s
+            + 2.0 * startup_s
             + ENGINE_WORKER_SPAWN_SLACK_S
             + grace_s
             + ENGINE_WORKER_STOP_PAIR_JOIN_S
@@ -825,6 +943,7 @@ class WarmEngineWorker:
         )
         self.diagnostic_signal = int(diagnostic_signal)
         self.watchdog_grace_s = max(0.0, float(watchdog_grace_s))
+        self._excluded_wait_seconds: Callable[[Any], float] | None = None
         self.daemon = bool(daemon)
         self.process = None
         self.connection = None
@@ -832,6 +951,7 @@ class WarmEngineWorker:
         self.start_count = 0
         self.disabled = False
         self._last_call_elapsed_s: float | None = None
+        self._call_elapsed_shared: Any = None
         self._state_lock = threading.Lock()
         self._launch_owner: _EngineWorkerLaunch | None = None
         self._native_output_capture: tuple[
@@ -840,6 +960,19 @@ class WarmEngineWorker:
         self._pool_call_abort_event: threading.Event | None = None
         self._active_frame_readers: dict[int, int] = {}
         self._close_after_frame_read: set[int] = set()
+
+    def _active_elapsed_for_call_s(
+        self,
+        request: Any,
+        started_at: float,
+    ) -> float:
+        elapsed = max(0.0, time.monotonic() - started_at)
+        if self._excluded_wait_seconds is None:
+            return elapsed
+        excluded = float(self._excluded_wait_seconds(request))
+        if not math.isfinite(excluded) or excluded < 0.0:
+            raise RuntimeError('excluded engine wait must be finite and nonnegative')
+        return max(0.0, elapsed - excluded)
 
     def _begin_pool_call(self) -> threading.Event:
         """Install the cancellation token before the pool enters ``call``."""
@@ -1369,11 +1502,13 @@ class WarmEngineWorker:
                 )
         context = multiprocessing.get_context('spawn')
         parent, child = context.Pipe(duplex=True)
+        call_elapsed = None
         native_output_capture = None
         native_output_reader = None
         native_output_writer = None
         native_output_thread = None
         try:
+            call_elapsed = context.Value('d', -1.0)
             # Injected test contexts do not spawn this worker target.
             if isinstance(context, multiprocessing.context.BaseContext):
                 native_output_reader, native_output_writer = context.Pipe(
@@ -1393,9 +1528,9 @@ class WarmEngineWorker:
                 self._process_bootstrap_args(),
                 str(self.diagnostic_log_path) if self.diagnostic_log_path else None,
                 self.diagnostic_signal,
+                native_output_writer,
+                call_elapsed,
             )
-            if native_output_writer is not None:
-                process_args += (native_output_writer,)
             process = context.Process(
                 target=_run_engine_worker,
                 args=process_args,
@@ -1457,6 +1592,7 @@ class WarmEngineWorker:
                 )
             self.process = process
             self.connection = parent
+            self._call_elapsed_shared = call_elapsed
             self.ready_payload = None
             self._native_output_capture = native_output_capture
             launch = _EngineWorkerLaunch(self, process, parent, child)
@@ -1686,7 +1822,13 @@ class WarmEngineWorker:
                 expected_connection=connection,
             )
             raise RuntimeError(f'{self.name} worker is disabled')
-        remaining = timeout - max(0.0, time.monotonic() - started_at)
+        call_elapsed_shared = self._call_elapsed_shared
+        if call_elapsed_shared is not None:
+            call_elapsed_shared.value = -1.0
+        remaining = timeout - self._active_elapsed_for_call_s(
+            request,
+            started_at,
+        )
         if remaining <= 0.0:
             self._discard_current(
                 diagnostic=True,
@@ -1737,7 +1879,6 @@ class WarmEngineWorker:
                         'call',
                         f'{self.name} worker exited without a result',
                     )
-            deadline = time.monotonic() + remaining
             while True:
                 with self._state_lock:
                     current = (
@@ -1752,10 +1893,14 @@ class WarmEngineWorker:
                         f'{self.name} worker exited without a result',
                         returncode=getattr(process, 'exitcode', None),
                     )
-                poll_remaining = deadline - time.monotonic()
+                poll_remaining = timeout - self._active_elapsed_for_call_s(
+                    request,
+                    started_at,
+                )
                 if poll_remaining <= 0.0:
                     _pool_debug(
-                        f'{self.name}: job poll timeout after {remaining:.2f}s '
+                        f'{self.name}: job poll timeout after '
+                        f'{poll_remaining:.2f}s '
                         f'(wall {timeout:.2f}s) — discarding worker'
                     )
                     self._discard_current(
@@ -1775,7 +1920,13 @@ class WarmEngineWorker:
             message = self._receive_frame_with_deadline(
                 connection,
                 process,
-                deadline=deadline,
+                deadline=time.monotonic() + max(
+                    0.0,
+                    timeout - self._active_elapsed_for_call_s(
+                        request,
+                        started_at,
+                    ),
+                ),
                 timeout_s=timeout,
                 phase='job',
                 abort_event=abort_event,
@@ -1824,9 +1975,15 @@ class WarmEngineWorker:
 
             _record_engine_cache_counters(counters)
         if message[0] == 'ok':
-            self._last_call_elapsed_s = max(
-                0.0,
-                call_finished_at - started_at,
+            worker_elapsed = (
+                None
+                if call_elapsed_shared is None
+                else float(call_elapsed_shared.value)
+            )
+            self._last_call_elapsed_s = (
+                max(0.0, call_finished_at - started_at)
+                if worker_elapsed is None or worker_elapsed < 0.0
+                else worker_elapsed
             )
             return message[1]
         if message[0] == 'timeout':

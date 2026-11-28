@@ -32,6 +32,7 @@ from simulator.backend_names import (
 )
 from simulator.backends import requires_stage0_subprocess
 from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
+import simulator.engine_pool as engine_pool_module
 from simulator.optimize.evaluate import (
     BackendUnavailableAbort,
     EngineBugAbort,
@@ -68,6 +69,7 @@ from simulator.engine_pool import (
 from simulator.supervised_process_pool import (
     DEFAULT_PROCESS_TASK_TIMEOUT_SECONDS,
     SupervisedProcessPoolUnavailable,
+    _exclude_task_waits,
     expired_futures as _expired_futures,
     startup_timeout_seconds as _startup_timeout_seconds,
     supervised_process_map,
@@ -308,8 +310,13 @@ def _create_engine_worker_pool(
     warm_runtime_spec: _WarmRuntimeSpec,
 ) -> EngineWorkerPool:
     worker_count = max_workers or (os.cpu_count() or 1)
-    return EngineWorkerPool(
-        lambda index: WarmEngineWorker(
+
+    def excluded_wait_seconds(request: Any) -> float:
+        task = request[0]
+        return _engine_wait_seconds_for_task(task)
+
+    def make_worker(index: int) -> WarmEngineWorker:
+        worker = WarmEngineWorker(
             name=f'optimizer engine slot {index}',
             bootstrap=_bootstrap_optimizer_engine_worker,
             handler=_handle_optimizer_engine_request,
@@ -317,7 +324,12 @@ def _create_engine_worker_pool(
             startup_timeout_s=min(300.0, max(30.0, timeout_seconds)),
             call_timeout_s=timeout_seconds,
             daemon=False,
-        ),
+        )
+        worker._excluded_wait_seconds = excluded_wait_seconds
+        return worker
+
+    return EngineWorkerPool(
+        make_worker,
         size=worker_count,
     )
 
@@ -404,36 +416,40 @@ def _evaluate_tasks_in_pool(
         )
 
     try:
-        return supervised_process_map(
-            tasks,
-            _evaluate_pool_task,
-            max_workers=max_workers,
-            initializer=initializer,
-            worker_args=(evaluate_fn,),
-            wait_fn=wait,
-            max_inflight_per_worker=_INFLIGHT_PER_WORKER,
-            timeout_seconds=per_eval_timeout_seconds,
-            has_started=_optimizer_task_has_started,
-            before_submit=_clear_eval_started_marker,
-            handle_result=handle_result,
-            handle_timeout=lambda task, elapsed: _timeout_result(
-                task,
-                timeout_seconds=per_eval_timeout_seconds or 0.0,
-                elapsed_seconds=elapsed,
-            ),
-            handle_worker_error=lambda task, exc: RuntimeError(
-                f"process-pool evaluation failed for {_task_label(task)}"
-            ),
-            task_label=_task_label,
-            requeue_key=lambda task: task.index,
-            abort_executor=abort_executor,
-            is_unavailable=_is_pool_unavailable,
-            executor_factory=lambda worker_count, worker_initializer, _context: (
-                _create_executor(worker_count, worker_initializer)
-            ),
-        )
+        with _exclude_task_waits(_engine_wait_seconds_for_task):
+            return supervised_process_map(
+                tasks,
+                _evaluate_pool_task,
+                max_workers=max_workers,
+                initializer=initializer,
+                worker_args=(evaluate_fn,),
+                wait_fn=wait,
+                max_inflight_per_worker=_INFLIGHT_PER_WORKER,
+                timeout_seconds=per_eval_timeout_seconds,
+                has_started=_optimizer_task_has_started,
+                before_submit=_clear_eval_started_marker,
+                handle_result=handle_result,
+                handle_timeout=lambda task, elapsed: _timeout_result(
+                    task,
+                    timeout_seconds=per_eval_timeout_seconds or 0.0,
+                    elapsed_seconds=elapsed,
+                ),
+                handle_worker_error=lambda task, exc: RuntimeError(
+                    f"process-pool evaluation failed for {_task_label(task)}"
+                ),
+                task_label=_task_label,
+                requeue_key=lambda task: task.index,
+                abort_executor=abort_executor,
+                is_unavailable=_is_pool_unavailable,
+                executor_factory=lambda worker_count, worker_initializer, _context: (
+                    _create_executor(worker_count, worker_initializer)
+                ),
+            )
     except SupervisedProcessPoolUnavailable as exc:
         raise _PoolUnavailableError(str(exc)) from exc
+    finally:
+        for task in tasks:
+            _clear_engine_wait_accounting(task)
 
 
 def _bootstrap_optimizer_engine_worker(
@@ -476,6 +492,8 @@ def _evaluate_tasks_in_engine_worker_pool(
     futures: dict[Future[Any], _PoolTask] = {}
     pending: set[Future[Any]] = set()
     completed_normally = False
+    for task in tasks:
+        _clear_engine_wait_accounting(task)
     try:
         while task_queue and len(futures) < worker_count:
             task = task_queue.popleft()
@@ -542,13 +560,17 @@ def _evaluate_tasks_in_engine_worker_pool(
                 pending.add(future)
         completed_normally = True
     finally:
-        if not completed_normally:
-            _signal_pids(
-                _tracked_child_pids_for_tasks(tasks),
-                signal.SIGKILL,
-            )
-        if not completed_normally or close_pool:
-            pool.close(cancel_pending=not completed_normally)
+        try:
+            if not completed_normally:
+                _signal_pids(
+                    _tracked_child_pids_for_tasks(tasks),
+                    signal.SIGKILL,
+                )
+            if not completed_normally or close_pool:
+                pool.close(cancel_pending=not completed_normally)
+        finally:
+            for task in tasks:
+                _clear_engine_wait_accounting(task)
     completed = tuple(result for result in results if result is not None)
     if len(completed) != len(tasks):
         raise RuntimeError('engine worker pool ended without all results')
@@ -639,6 +661,8 @@ def _evaluate_task_supervised(
             path.unlink()
         except FileNotFoundError:
             pass
+    wait_counter_path = engine_pool_module._engine_wait_counter_path(output_dir)
+    engine_pool_module._clear_engine_wait_accounting(wait_counter_path)
     ctx = _supervised_process_context(task, evaluate_fn, warm_runtime_spec)
     process = ctx.Process(
         target=_supervised_pool_task_main,
@@ -646,14 +670,35 @@ def _evaluate_task_supervised(
     )
     start = time.monotonic()
     process.start()
-    process.join(per_eval_timeout_seconds)
-    elapsed = max(0.0, time.monotonic() - start)
+    if per_eval_timeout_seconds is None:
+        process.join()
+        elapsed = max(0.0, time.monotonic() - start)
+    else:
+        while process.is_alive():
+            elapsed = max(
+                0.0,
+                time.monotonic() - start
+                - engine_pool_module._accounted_engine_wait_seconds(
+                    wait_counter_path
+                ),
+            )
+            remaining = per_eval_timeout_seconds - elapsed
+            if remaining <= 0.0:
+                break
+            process.join(timeout=min(0.1, remaining))
+        elapsed = max(
+            0.0,
+            time.monotonic() - start
+            - engine_pool_module._accounted_engine_wait_seconds(
+                wait_counter_path
+            ),
+        )
     if process.is_alive():
         _terminate_pool_process(
             process,
             extra_pids=_read_pid_log(child_pid_log),
         )
-        return {
+        outcome = {
             "kind": "result",
             "index": task.index,
             "result": _timeout_result(
@@ -662,18 +707,23 @@ def _evaluate_task_supervised(
                 elapsed_seconds=elapsed,
             ),
         }
-    if result_path.exists():
-        with result_path.open("rb") as handle:
-            outcome = pickle.load(handle)
-        if outcome.get("kind") == "exception":
-            raise RuntimeError(
-                f"{outcome.get('exc_type', 'Exception')}: "
-                f"{outcome.get('message', '<missing message>')}"
-            )
+        engine_pool_module._clear_engine_wait_accounting(wait_counter_path)
         return outcome
-    raise RuntimeError(
-        f"ChildProcessExit: child exited without result (exitcode={process.exitcode})"
-    )
+    try:
+        if result_path.exists():
+            with result_path.open("rb") as handle:
+                outcome = pickle.load(handle)
+            if outcome.get("kind") == "exception":
+                raise RuntimeError(
+                    f"{outcome.get('exc_type', 'Exception')}: "
+                    f"{outcome.get('message', '<missing message>')}"
+                )
+            return outcome
+        raise RuntimeError(
+            f"ChildProcessExit: child exited without result (exitcode={process.exitcode})"
+        )
+    finally:
+        engine_pool_module._clear_engine_wait_accounting(wait_counter_path)
 
 
 def _supervised_process_context(
@@ -749,22 +799,25 @@ def _evaluate_pool_task(
     restore_child_pid_tracking = _install_child_pid_tracking()
     try:
         evaluator_kwargs = dict(task.evaluator_kwargs or {})
-        result = _call_evaluate_fn(
-            evaluate_fn,
-            copy.deepcopy(task.patch),
-            task.feedstock_id,
-            task.fidelity,
-            profile=copy.deepcopy(task.profile),
-            candidate_id=task.candidate_id,
-            constraints=task.constraints,
-            schema=task.schema,
-            output_dir=str(output_dir),
-            worker_runtime=get_worker_runtime(
-                feedstock_id=task.feedstock_id,
-                stage0_subprocess_required=task.stage0_subprocess_required,
-            ),
-            **evaluator_kwargs,
-        )
+        with engine_pool_module._engine_wait_accounting(
+            engine_pool_module._engine_wait_counter_path(output_dir)
+        ):
+            result = _call_evaluate_fn(
+                evaluate_fn,
+                copy.deepcopy(task.patch),
+                task.feedstock_id,
+                task.fidelity,
+                profile=copy.deepcopy(task.profile),
+                candidate_id=task.candidate_id,
+                constraints=task.constraints,
+                schema=task.schema,
+                output_dir=str(output_dir),
+                worker_runtime=get_worker_runtime(
+                    feedstock_id=task.feedstock_id,
+                    stage0_subprocess_required=task.stage0_subprocess_required,
+                ),
+                **evaluator_kwargs,
+            )
     except EvaluationAbort as exc:
         return {"kind": "abort", "index": task.index, "abort": _abort_payload(exc)}
     except ProfileValidationError as exc:
@@ -1191,13 +1244,26 @@ def _mark_eval_started(task: _PoolTask) -> None:
     path.write_text(f"{os.getpid()}\n", encoding="utf-8")
 
 
+def _engine_wait_seconds_for_task(task: _PoolTask) -> float:
+    return engine_pool_module._accounted_engine_wait_seconds(
+        engine_pool_module._engine_wait_counter_path(task.output_dir)
+    )
+
+
+def _clear_engine_wait_accounting(task: _PoolTask) -> None:
+    engine_pool_module._clear_engine_wait_accounting(
+        engine_pool_module._engine_wait_counter_path(task.output_dir)
+    )
+
+
 def _clear_eval_started_marker(task: _PoolTask) -> None:
     try:
         _eval_started_marker_path(task).unlink()
     except FileNotFoundError:
-        return
+        pass
     except OSError:
-        return
+        pass
+    _clear_engine_wait_accounting(task)
 
 
 def _optimizer_task_has_started(task: _PoolTask) -> bool:

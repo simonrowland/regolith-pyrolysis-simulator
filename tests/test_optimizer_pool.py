@@ -870,7 +870,7 @@ def test_optimizer_slot_wait_pin_fails_if_deadline_charges_plain_wall_time(
     with monkeypatch.context() as mutation:
         mutation.setattr(
             engine_pool_module,
-            'accounted_engine_wait_seconds',
+            '_accounted_engine_wait_seconds',
             lambda _path: 0.0,
         )
         result = _optimizer_result_after_magemin_slot_wait(

@@ -4,9 +4,12 @@ from __future__ import annotations
 
 from collections import deque
 from collections.abc import Callable, Mapping, Sequence
+from contextlib import contextmanager
 from concurrent.futures import FIRST_COMPLETED, Future, ProcessPoolExecutor, wait
 from concurrent.futures.process import BrokenProcessPool
+from contextvars import ContextVar
 from functools import partial
+import math
 import os
 import signal
 import time
@@ -16,11 +19,40 @@ Task = TypeVar("Task")
 Result = TypeVar("Result")
 _POLL_SECONDS = 0.1
 DEFAULT_PROCESS_TASK_TIMEOUT_SECONDS = 45 * 60
+_EXCLUDED_WAIT_SECONDS: ContextVar[Callable[[Any], float] | None] = ContextVar(
+    'supervised_process_excluded_wait_seconds',
+    default=None,
+)
+
+
+@contextmanager
+def _exclude_task_waits(callback: Callable[[Task], float]):
+    token = _EXCLUDED_WAIT_SECONDS.set(callback)
+    try:
+        yield
+    finally:
+        _EXCLUDED_WAIT_SECONDS.reset(token)
 
 
 def startup_timeout_seconds(task_timeout_seconds: float) -> float:
     """Bound submit to task-start time, leaving the full timeout for execution."""
     return min(300.0, max(30.0, float(task_timeout_seconds)))
+
+
+def _task_execution_elapsed_seconds(
+    task: Task,
+    origin: float,
+    now: float,
+) -> float:
+    excluded_wait_seconds = _EXCLUDED_WAIT_SECONDS.get()
+    excluded = (
+        0.0
+        if excluded_wait_seconds is None
+        else float(excluded_wait_seconds(task))
+    )
+    if not math.isfinite(excluded) or excluded < 0.0:
+        raise RuntimeError('excluded task wait must be finite and nonnegative')
+    return max(0.0, now - origin - excluded)
 
 
 def pool_wait_timeout(
@@ -39,7 +71,14 @@ def pool_wait_timeout(
     for future in futures:
         start = started_at.get(future)
         if start is not None:
-            remaining.append(max(0.0, timeout_seconds - (now - start)))
+            remaining.append(max(
+                0.0,
+                timeout_seconds - _task_execution_elapsed_seconds(
+                    futures[future],
+                    start,
+                    now,
+                ),
+            ))
         else:
             submitted = submitted_at.get(future, now)
             remaining.append(max(0.0, startup_timeout - (now - submitted)))
@@ -60,7 +99,11 @@ def expired_futures(
     for future in futures:
         start = started_at.get(future)
         if start is not None:
-            if now - start >= timeout_seconds:
+            if _task_execution_elapsed_seconds(
+                futures[future],
+                start,
+                now,
+            ) >= timeout_seconds:
                 expired.append(future)
             continue
         submitted = submitted_at.get(future, now)
@@ -121,11 +164,12 @@ def supervised_process_map(
 ) -> tuple[Any, ...]:
     """Run tasks in an ordered, supervised ``ProcessPoolExecutor``.
 
-    ``has_started`` lets callers identify the worker's actual task-start
-    marker, so execution time excludes executor startup. Timed-out tasks may
-    be converted by ``handle_timeout``; remaining in-flight tasks are requeued
-    in input order after their worker processes are stopped. A worker error
-    handler may return a result to fail one task while the map continues.
+    ``has_started`` identifies the task-start marker. Callers can scope
+    excluded queue or slot waits through ``_exclude_task_waits``. Timed-out
+    tasks may be converted by ``handle_timeout``; remaining in-flight tasks
+    are requeued in input order after their worker processes are stopped. A
+    worker error handler may return a result to fail one task while the map
+    continues.
     """
     if not tasks:
         return ()
@@ -242,8 +286,18 @@ def supervised_process_map(
             elif future not in started_at:
                 started_at[future] = submitted_at[future]
         return (
-            pool_wait_timeout(futures, submitted_at, started_at, timeout_seconds),
-            expired_futures(futures, submitted_at, started_at, timeout_seconds),
+            pool_wait_timeout(
+                futures,
+                submitted_at,
+                started_at,
+                timeout_seconds,
+            ),
+            expired_futures(
+                futures,
+                submitted_at,
+                started_at,
+                timeout_seconds,
+            ),
         )
 
     try:
@@ -352,7 +406,15 @@ def supervised_process_map(
                     start = started_at.pop(future, None)
                     submitted = submitted_at.pop(future, time.monotonic())
                     origin = start if start is not None else submitted
-                    elapsed = max(0.0, time.monotonic() - origin)
+                    elapsed = (
+                        max(0.0, time.monotonic() - origin)
+                        if start is None
+                        else _task_execution_elapsed_seconds(
+                            task,
+                            origin,
+                            time.monotonic(),
+                        )
+                    )
                     expired_tasks.append((task_index, task))
                     if handle_timeout is None:
                         error = TimeoutError(

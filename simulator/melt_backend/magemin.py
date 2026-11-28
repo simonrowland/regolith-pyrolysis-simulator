@@ -138,6 +138,7 @@ from simulator.melt_backend.base import (
     split_cleaned_melt_account,
 )
 from simulator.engine_pool import (
+    _account_engine_wait,
     EngineWorkerDied,
     EngineWorkerPool,
     EngineWorkerPoolLifecycleError,
@@ -286,7 +287,8 @@ def _magemin_subprocess_slot() -> Iterator[None]:
                     ) from exc
             if acquired_index >= 0:
                 break
-            time.sleep(0.01)
+            with _account_engine_wait():
+                time.sleep(0.01)
         yield
     finally:
         try:
@@ -3355,7 +3357,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         if started_event is not None:
                             # Pool time before dequeue is queueing, not engine
                             # time. EngineWorkerPool signals this on dequeue.
-                            started_event.wait()
+                            with _account_engine_wait():
+                                started_event.wait()
                         startup_timeout_s = float(self._config.get(
                             'worker_startup_timeout_s', 30.0
                         ))

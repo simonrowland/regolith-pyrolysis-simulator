@@ -592,14 +592,17 @@ def test_magemin_slot_failure_is_terminal_through_live_cache_admission(
         monkeypatch.setattr(admission, 'current_backend_provenance', fail)
         backend = SimpleNamespace(config=None, name='magemin')
     sim = SimpleNamespace(backend=backend)
+    check_eligibility = (
+        admission.cached_real_live_cache_eligibility
+        if cached_real
+        else admission.live_binding_cache_eligibility
+    )
 
     with pytest.raises(_MAGEMinSubprocessSlotUnavailable):
-        admission._live_binding_cache_evidence(
+        check_eligibility(
             sim,
             provider_role=None,
             artifact='equilibrium_post_record',
-            include_selected_bindings=False,
-            cached_real=cached_real,
         )
 
 

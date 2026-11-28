@@ -85,6 +85,14 @@ class EngineBindingAdmissionError(RuntimeError):
         )
 
 
+def _raise_if_terminal_engine_admission_error(exc: BaseException) -> None:
+    from simulator.melt_backend.magemin import (
+        _raise_if_magemin_subprocess_slot_unavailable,
+    )
+
+    _raise_if_magemin_subprocess_slot_unavailable(exc)
+
+
 class _GateCurveConfigurationError(ValueError):
     """A malformed producer configuration prevents safe gate memo reuse."""
 
@@ -299,11 +307,7 @@ def publish_live_backend_admission(backend: Any) -> None:
         authorize_binding(identity, provenance)
         fingerprint = admission_fingerprint(identity, provenance)
     except Exception as exc:  # noqa: BLE001 - an unadmitted backend still computes live
-        from simulator.melt_backend.magemin import (
-            _raise_if_magemin_subprocess_slot_unavailable,
-        )
-
-        _raise_if_magemin_subprocess_slot_unavailable(exc)
+        _raise_if_terminal_engine_admission_error(exc)
         try:
             # MAGEMin's finalizer retains backend.close. Keeping this live
             # traceback here can lead back through sim to its provider, so
@@ -434,7 +438,8 @@ def _live_selected_binding_eligibility(
             artifact=artifact,
             provider_role=provider_role,
         )
-    except Exception:  # noqa: BLE001 - unknown contributors cannot be cached
+    except Exception as exc:  # noqa: BLE001 - unknown contributors cannot be cached
+        _raise_if_terminal_engine_admission_error(exc)
         identity = _SELECTED_PRODUCER_IDENTITIES["builtin-vapor-pressure"]
         return _record_live_cache_refusal(
             sim,
@@ -448,7 +453,8 @@ def _live_selected_binding_eligibility(
     for identity in identities:
         try:
             provenance = selected_binding_provenance(identity, sim)
-        except Exception:  # noqa: BLE001 - live compute remains available
+        except Exception as exc:  # noqa: BLE001 - live compute remains available
+            _raise_if_terminal_engine_admission_error(exc)
             _record_live_cache_refusal(
                 sim,
                 identity,
@@ -484,6 +490,7 @@ def _authorize_selected_bindings(
             provider_role=provider_role,
         )
     except Exception as exc:  # noqa: BLE001 - replay fails closed
+        _raise_if_terminal_engine_admission_error(exc)
         identity = _SELECTED_PRODUCER_IDENTITIES["builtin-vapor-pressure"]
         raise EngineBindingAdmissionError(
             identity,
@@ -493,6 +500,7 @@ def _authorize_selected_bindings(
         try:
             provenance = selected_binding_provenance(identity, sim)
         except Exception as exc:  # noqa: BLE001 - replay fails closed
+            _raise_if_terminal_engine_admission_error(exc)
             raise EngineBindingAdmissionError(
                 identity,
                 "install provenance unverifiable",
@@ -601,7 +609,8 @@ def _live_binding_cache_evidence(
         )
         try:
             provenance = current_cached_real_provenance(sim, identity)
-        except Exception:  # noqa: BLE001 - live compute stays fail-open
+        except Exception as exc:  # noqa: BLE001 - live compute stays fail-open
+            _raise_if_terminal_engine_admission_error(exc)
             _record_live_cache_refusal(
                 sim,
                 identity,
@@ -708,13 +717,15 @@ def _live_binding_cache_evidence(
             return unresolved_evidence_with_selected_bindings()
         try:
             identity = binding_identity_for_backend(live_backend)
-        except Exception:  # noqa: BLE001 - an unknown identity cannot be cached
+        except Exception as exc:  # noqa: BLE001 - an unknown identity cannot be cached
+            _raise_if_terminal_engine_admission_error(exc)
             return unresolved_evidence_with_selected_bindings()
         if identity is None:
             return unresolved_evidence_with_selected_bindings()
         try:
             provenance = current_backend_provenance(identity, live_backend)
-        except Exception:  # noqa: BLE001 - live compute stays fail-open
+        except Exception as exc:  # noqa: BLE001 - live compute stays fail-open
+            _raise_if_terminal_engine_admission_error(exc)
             _record_live_cache_refusal(
                 sim,
                 identity,
@@ -774,13 +785,15 @@ def _live_binding_cache_evidence(
 
     try:
         identity = binding_identity_for_backend(backend)
-    except Exception:  # noqa: BLE001 - an unknown identity cannot be cached
+    except Exception as exc:  # noqa: BLE001 - an unknown identity cannot be cached
+        _raise_if_terminal_engine_admission_error(exc)
         return unresolved_evidence_with_selected_bindings()
     if identity is None:
         return unresolved_evidence_with_selected_bindings()
     try:
         provenance = current_backend_provenance(identity, backend)
-    except Exception:  # noqa: BLE001 - live compute stays fail-open
+    except Exception as exc:  # noqa: BLE001 - live compute stays fail-open
+        _raise_if_terminal_engine_admission_error(exc)
         _record_live_cache_refusal(
             sim,
             identity,
@@ -1094,6 +1107,7 @@ def authorize_cached_real_replay(
     try:
         provenance = current_cached_real_provenance(sim, identity)
     except Exception as exc:  # noqa: BLE001 - replay refusal is typed
+        _raise_if_terminal_engine_admission_error(exc)
         raise EngineBindingAdmissionError(
             identity,
             "install provenance unverifiable",
@@ -1147,6 +1161,7 @@ def authorize_sim_binding_replay(
     try:
         provenance = current_backend_provenance(identity, backend)
     except Exception as exc:  # noqa: BLE001 - replay refusal is typed
+        _raise_if_terminal_engine_admission_error(exc)
         raise EngineBindingAdmissionError(
             identity,
             "install provenance unverifiable",
@@ -1849,11 +1864,7 @@ def _version_getter_state(getter: Any) -> State[str]:
             raise ValueError("empty version")
         return State.of(str(value).strip())
     except Exception as exc:  # noqa: BLE001 - version is provenance only
-        from simulator.melt_backend.magemin import (
-            _raise_if_magemin_subprocess_slot_unavailable,
-        )
-
-        _raise_if_magemin_subprocess_slot_unavailable(exc)
+        _raise_if_terminal_engine_admission_error(exc)
         return State.unknown(f"version getter failed: {type(exc).__name__}")
 
 
