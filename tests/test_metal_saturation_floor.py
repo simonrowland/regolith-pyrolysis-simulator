@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import math
 from pathlib import Path
+from types import SimpleNamespace
 
 import pytest
 import yaml
@@ -24,7 +25,8 @@ from simulator.chemistry.ellingham_thermo import (
 )
 from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
 from simulator.chemistry.kernel.dto import ProviderAccountView
-from simulator.fe_redox import fe_metal_saturation_log10_fO2_bar
+from simulator.core import PyrolysisSimulator
+from simulator.fe_redox import LiquidFeODomain, fe_metal_saturation_log10_fO2_bar
 from simulator.metal_saturation_floor import (
     _oxide_liquid_standard_log10_factor_per_oxide,
     apply_melt_metal_saturation_floor,
@@ -48,6 +50,57 @@ _SHUTTLE_MOL = {
     "CaO": 2.2,
     "MgO": 2.5,
     "Na2O": 1.3,
+}
+_STOICH_FEO_PIN_COMPOSITIONS_WT_PCT = {
+    "markova_1984_first_interval_residual_melt": {
+        "SiO2": 44.02,
+        "Al2O3": 4.56,
+        "FeO": 8.04,
+        "MgO": 36.44,
+        "CaO": 6.95,
+    },
+    "basaltic_fe_melt": {
+        "SiO2": 45.0,
+        "Al2O3": 13.0,
+        "CaO": 10.0,
+        "MgO": 10.0,
+        "FeO": 12.0,
+        "TiO2": 3.0,
+        "Na2O": 4.0,
+        "K2O": 3.0,
+    },
+    "iron_rich_basalt": {
+        "SiO2": 39.0,
+        "Al2O3": 8.0,
+        "CaO": 7.0,
+        "MgO": 6.0,
+        "FeO": 36.0,
+        "TiO2": 2.5,
+        "Na2O": 1.0,
+        "K2O": 0.5,
+    },
+}
+_STOICH_FEO_PIN_TEMPERATURES_K = (1500.0, 1800.0, 2069.15, 2156.15)
+_STOICH_FEO_PIN_TOTAL_PRESSURES_BAR = (1.0e-6, 1.0e-3, 1.0)
+_STOICH_FEO_STUDIO_GOLDEN = {
+    "markova_1984_first_interval_residual_melt": (
+        (0.19777187016825146, 0.197771870285471, 0.1977719875017971),
+        (0.17273346165819964, 0.17273346174226525, 0.1727335458057926),
+        (0.16268121776879726, 0.16268121784217587, 0.16268129121913041),
+        (0.16265582915510315, 0.16265582922764, 0.1626559017628411),
+    ),
+    "basaltic_fe_melt": (
+        (0.3496956229125605, 0.34969562325744563, 0.3496959681332608),
+        (0.3056368024368717, 0.30563680268468923, 0.3056370504962338),
+        (0.2878324892101986, 0.2878324894264751, 0.2878327056980963),
+        (0.2877576694605095, 0.2877576696742434, 0.287757883403442),
+    ),
+    "iron_rich_basalt": (
+        (1.0, 1.0, 1.0),
+        (0.9501977419852988, 0.9501977425803805, 0.9501983376474835),
+        (0.8948771161828568, 0.8948771167022497, 0.8948776360832831),
+        (0.8946974201832535, 0.8946974206966241, 0.8946979340559023),
+    ),
 }
 
 
@@ -81,6 +134,56 @@ def test_fe_floor_binds_while_feo_is_present() -> None:
         fe_metal_saturation_log10_fO2_bar(_T_K, a_feo_stoich=0.45),
     )
     assert floor > _si_line_from_ellingham(_T_K, _A_SIO2)
+
+
+def test_stoich_feo_fixed_point_matches_pre_move_studio_grid_exactly() -> None:
+    simulator = PyrolysisSimulator.__new__(PyrolysisSimulator)
+    simulator.melt = SimpleNamespace(
+        ambient_pressure_mbar=0.0,
+        body="moon",
+        p_total_mbar=0.0,
+    )
+    for composition_name, composition_wt_pct in (
+        _STOICH_FEO_PIN_COMPOSITIONS_WT_PCT.items()
+    ):
+        expected_by_temperature = _STOICH_FEO_STUDIO_GOLDEN[composition_name]
+        for temperature_index, temperature_K in enumerate(
+            _STOICH_FEO_PIN_TEMPERATURES_K
+        ):
+            temperature_C = temperature_K - 273.15
+            for pressure_index, total_pressure_bar in enumerate(
+                _STOICH_FEO_PIN_TOTAL_PRESSURES_BAR
+            ):
+                simulator.melt.p_total_mbar = total_pressure_bar * 1000.0
+                expected = expected_by_temperature[temperature_index][pressure_index]
+                for domain_case in ("liquid", "near_liquidus"):
+                    below_liquidus = domain_case == "near_liquidus"
+                    liquidus_T_C = temperature_C + (
+                        0.5 if below_liquidus else -0.5
+                    )
+                    domain = LiquidFeODomain(
+                        below_liquidus=below_liquidus,
+                        temperature_K=temperature_K,
+                        liquidus_T_C=liquidus_T_C,
+                        solidus_T_C=liquidus_T_C - 100.0,
+                        source=f"fixed_point_pin:{domain_case}",
+                    )
+                    simulator.liquid_feo_domain_at = (
+                        lambda _temperature_K, selected_domain=domain: selected_domain
+                    )
+                    actual = PyrolysisSimulator._consistent_stoich_feo_activity(
+                        simulator,
+                        temperature_K,
+                        comp_wt=composition_wt_pct,
+                    )
+                    assert actual == expected, (
+                        composition_name,
+                        temperature_K,
+                        total_pressure_bar,
+                        domain_case,
+                        actual,
+                        expected,
+                    )
 
 
 def test_si_floor_binds_once_feo_activity_collapses() -> None:
