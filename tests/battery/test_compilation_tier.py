@@ -1655,6 +1655,131 @@ def test_nasa9_formation_binds_observed_water_card_through_coefficient_lookup(
             assert_phase_conflict_refused()
 
 
+def _nasa9_water_formation_observation(
+    observed_phase: Phase,
+    product_phase: Phase,
+    quantity: Quantity,
+):
+    from simulator.battery.identity import Reaction, ReactionTerm
+
+    water = Species("H2O", observed_phase)
+    product = Species("H2O", product_phase)
+    hydrogen = Species("H2", Phase.G)
+    oxygen = Species("O2", Phase.G)
+    identity = replace(
+        F.o2_identity(Decimal("298.15")),
+        quantity=quantity,
+        species=water,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(product, Fraction(1)),
+                    ReactionTerm(hydrogen, Fraction(-1)),
+                    ReactionTerm(oxygen, Fraction(-1, 2)),
+                )
+            )
+        ),
+        formation_elements=State.of((("H", hydrogen), ("O", oxygen))),
+    )
+    return replace(
+        F.observation(
+            "nasa-glenn:NG-1523",
+            "exp-1",
+            identity,
+            Decimal("0"),
+            source_id="nasa-glenn",
+        ),
+        locator=F.loc(
+            source_path=(
+                "data/literature/compilations/nasa-glenn/records/NG-1523.json"
+            )
+        ),
+    )
+
+
+def test_nasa9_formation_rejects_both_bound_card_phase_conflicts() -> None:
+    from simulator.battery.score import compile_residual, predict_with_engine
+
+    def assert_refused(observation) -> None:
+        attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+        assert attempt.value is None
+        assert attempt.refusal_reason is RefusalReason.IDENTITY_MISMATCH
+        assert attempt.refusal_detail["reason"] == (
+            "nasa-cea-source-card-phase-mismatch"
+        )
+        assert attempt.refusal_detail["source_record_id"] == "NG-1523"
+        assert attempt.refusal_detail["source_phase"] == "L"
+        assert attempt.refusal_detail["requested_phase"] == "g"
+
+        prediction = predict_with_engine(Engine.NASA_CEA_9, observation)
+        assert prediction.value is None
+        assert prediction.refusal_reason is RefusalReason.IDENTITY_MISMATCH
+        assert prediction.refusal_detail["source_phase"] == "L"
+        assert prediction.refusal_detail["requested_phase"] == "g"
+
+        residual, _candidate = compile_residual(
+            observation,
+            Engine.NASA_CEA_9,
+            context=_context(observation),
+            comparison_ids=set(),
+        )
+        assert residual.status is ResidualStatus.REFUSED
+        assert residual.numeric is None
+        assert residual.refusal is not None
+        assert residual.refusal.reason is RefusalReason.IDENTITY_MISMATCH
+        assert residual.refusal.detail["source_phase"] == "L"
+        assert residual.refusal.detail["requested_phase"] == "g"
+
+    for quantity in (Quantity.DELTA_FH, Quantity.DELTA_FG):
+        for observed_phase, product_phase in (
+            (Phase.L, Phase.G),
+            (Phase.G, Phase.L),
+        ):
+            assert_refused(
+                _nasa9_water_formation_observation(
+                    observed_phase, product_phase, quantity
+                )
+            )
+
+
+def test_nasa9_formation_product_phase_mutation_turns_refusal_pin_red(
+    monkeypatch,
+) -> None:
+    import simulator.battery.compilation_tier as compilation_tier
+
+    observation = _nasa9_water_formation_observation(
+        Phase.L, Phase.G, Quantity.DELTA_FG
+    )
+
+    def assert_phase_conflict_refused() -> None:
+        attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+        assert attempt.value is None
+        assert attempt.refusal_reason is RefusalReason.IDENTITY_MISMATCH
+        assert attempt.refusal_detail["source_phase"] == "L"
+        assert attempt.refusal_detail["requested_phase"] == "g"
+
+    assert_phase_conflict_refused()
+    resolver = compilation_tier._nasa_cea_9_record_for_species
+
+    def drop_product_phase_check(species, *, observation=None):
+        if (
+            observation is not None
+            and observation.identity.species is not None
+            and observation.identity.species.formula == species.formula
+        ):
+            species = observation.identity.species
+        return resolver(species, observation=observation)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            compilation_tier,
+            "_nasa_cea_9_record_for_species",
+            drop_product_phase_check,
+        )
+        with pytest.raises(AssertionError):
+            assert_phase_conflict_refused()
+
+
 def test_nasa9_bound_card_polynomial_does_not_reload_id_index(monkeypatch) -> None:
     import simulator.battery.compilation_tier as compilation_tier
 

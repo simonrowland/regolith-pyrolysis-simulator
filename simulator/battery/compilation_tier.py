@@ -1172,7 +1172,8 @@ def _nasa_cea_9_record_for_species(
         observation is not None
         and observation.source_id == "nasa-glenn"
         and isinstance(observation.identity, Identity)
-        and observation.identity.species == species
+        and observation.identity.species is not None
+        and observation.identity.species.formula == species.formula
     ):
         from simulator.battery.records import nasa_glenn_locator_claim_values
         from simulator.reference_data.nasa_glenn import (
@@ -1649,6 +1650,34 @@ def _nasa_cea_9_attempt(
                     and term.species.formula == identity.species.formula
                 ):
                     record, reason = species_record, species_record_reason
+                    if reason == "nasa-cea-source-card-phase-mismatch":
+                        return _nasa_cea_9_identity_refusal(
+                            record,
+                            reason,
+                            identity.species,
+                            quantity=quantity,
+                            origin=origin,
+                        )
+                    if record is not None:
+                        product_record, product_reason = (
+                            _nasa_cea_9_record_for_species(
+                                term.species, observation=observation
+                            )
+                        )
+                        if (
+                            product_reason
+                            == "nasa-cea-source-card-phase-mismatch"
+                            or product_record is None
+                            or product_record.get("record_id")
+                            != record.get("record_id")
+                        ):
+                            return _nasa_cea_9_identity_refusal(
+                                record,
+                                "nasa-cea-source-card-phase-mismatch",
+                                term.species,
+                                quantity=quantity,
+                                origin=origin,
+                            )
                 else:
                     record, reason = _nasa_cea_9_record_for_species(term.species)
                 if reason == "nasa-cea-source-card-phase-mismatch":

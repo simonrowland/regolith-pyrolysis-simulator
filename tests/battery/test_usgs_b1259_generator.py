@@ -8,7 +8,9 @@ from fractions import Fraction
 from pathlib import Path
 
 import yaml
+import pytest
 
+from simulator.accounting.formulas import parse_formula
 from simulator.battery.enums import (
     QUANTITY_UNITS,
     EvidenceClass,
@@ -37,14 +39,17 @@ B1259_STORE_PATTERN = "compilations-robie-waldbaum-1968-usgs-b1259.yaml"
 B1452_STORE_PATTERN = "compilations-robie-hemingway-fisher-1978-usgs-b1452.yaml"
 # t-1620 generator census: decimal subscripts stay within one formula;
 # malformed trailing-dot formulas refuse instead of losing empty segments.
+# Leading-decimal Fe.947O admits 3 printed 298.15 K and 98 high-T wustite
+# cells; folios 16 and 109 give Fe.947O and 68.887 g/gfw. Both records now
+# resolve: empty records drop by two, and unresolved rows by one in each table.
 B1259_RAW = 29809
-B1259_STORED = 14961
-B1259_REFUSED = 2918
+B1259_STORED = 15062
+B1259_REFUSED = 2817
 B1259_EXCLUDED = 11930
 B1259_RECORD_COUNT = 549
-B1259_RECORDS_STORING_NOTHING = 84
-B1259_EMPTY_FORMULA_UNRESOLVED_298K = 60
-B1259_EMPTY_FORMULA_UNRESOLVED_HT = 19
+B1259_RECORDS_STORING_NOTHING = 82
+B1259_EMPTY_FORMULA_UNRESOLVED_298K = 59
+B1259_EMPTY_FORMULA_UNRESOLVED_HT = 18
 B1259_EMPTY_METADATA_TABLES = 3
 B1259_EMPTY_ALL_CELLS_REFUSED_OR_EXCLUDED = 2
 B1259_MERGED_PROPOSED = 4
@@ -55,10 +60,13 @@ B1259_MERGED_EXCLUDED = 0
 B1259_UNGUARDED_MERGED_STORED = 2
 B1259_IDENTITY_10X = 118
 B1259_IDENTITY_1X_10X = 27
-B1259_FORMULA_UNRESOLVED_HT = 19
-B1259_FORMULA_UNRESOLVED_298K_ROWS = 60
+# The source-checked Fe.947O high-temperature record now resolves.
+B1259_FORMULA_UNRESOLVED_HT = 18
+B1259_FORMULA_UNRESOLVED_298K_ROWS = 59
 # Scratch-regenerated observations-v2 unique-ID count; the train refreshes the store.
 B1259_STORE_STORED = 14651
+# 101 new stored cells include two IDs shared with the 298.15 K record.
+B1259_STORE_EXPECTED_DELTA = 99
 SILVER_298K = "b1259-298k-0001-silver"
 AG_ION_298K = "b1259-298k-0002-ag-aqueous-ion"
 AL_ION_298K = "b1259-298k-0004-al-aqueous-ion"
@@ -636,6 +644,62 @@ def test_unresolved_formula_refuses_and_names_consulted_fields() -> None:
     }
 
 
+@pytest.mark.parametrize(
+    ("record_id", "expected_cells"),
+    (
+        ("b1259-298k-0145-wustite", 3),
+        ("b1259-ht-0084-wustite", 98),
+    ),
+)
+def test_new_wustite_cells_match_printed_formula_and_formula_weight(
+    record_id: str, expected_cells: int
+) -> None:
+    printed_formula = "Fe.947O"
+    printed_atoms = {"Fe": 0.947, "O": 1.0}
+    assert dict(parse_formula(printed_formula).elements) == printed_atoms
+    printed_weight = Decimal("68.887")
+    generated = _generation(record_id)
+    assert len(generated.observations) == expected_cells
+
+    failures = []
+    print(
+        "record_id | observation_id | parsed_formula | parsed_atoms | "
+        "parsed_mass_g_mol | printed_mass_g_mol | abs_delta_g_mol | result"
+    )
+    for observation in generated.observations:
+        species = observation.identity.species
+        if species is None:
+            failures.append((observation.observation_id, "missing species"))
+            continue
+        parsed = parse_formula(species.formula)
+        atoms_match = dict(parsed.elements) == printed_atoms
+        parsed_mass = Decimal(str(parsed.molar_mass_g_mol))
+        mass_delta = abs(parsed_mass - printed_weight)
+        mass_matches = generator._mass_matches_formula_weight(
+            species.formula, printed_weight
+        )
+        passed = atoms_match and mass_matches
+        print(
+            f"{record_id} | {observation.observation_id} | {species.formula} | "
+            f"{dict(parsed.elements)} | {parsed_mass:.6f} | {printed_weight:.3f} | "
+            f"{mass_delta:.6f} | {'PASS' if passed else 'FAIL'}"
+        )
+        if not atoms_match:
+            failures.append(
+                (observation.observation_id, "atoms", dict(parsed.elements))
+            )
+        if not mass_matches:
+            failures.append(
+                (
+                    observation.observation_id,
+                    "mass",
+                    str(parsed_mass),
+                    str(printed_weight),
+                )
+            )
+    assert failures == []
+
+
 def test_formula_weight_rejects_bad_replacements_and_pins_removals() -> None:
     # First count is the green baseline's stored rows; second is its already
     # refused rows. The candidate refuses both sets when the printed formula
@@ -1116,9 +1180,10 @@ def test_b1259_store_census_is_true_of_observations_v2() -> None:
     # F4 R-ord remint: observation_id scheme dropped :row= ordinals. Store still
     # carries pre-remint ids until rematerialize; counts and accounting hold.
     assert all("row=" not in oid for oid in generated_ids)
-    assert len(stored_ids) == len(generated_ids)
+    # d-255 rematerializes the newly admitted wustite rows into observations-v2.
+    assert len(generated_ids) - len(stored_ids) == B1259_STORE_EXPECTED_DELTA
     # assert stored_ids <= generated_ids  # restore after rematerialize
-    assert len(generated_ids) == B1259_STORE_STORED
+    assert len(generated_ids) == B1259_STORE_STORED + B1259_STORE_EXPECTED_DELTA
     assert B1259_STORED + B1259_REFUSED + B1259_EXCLUDED == B1259_RAW
 
     stored_records = {
