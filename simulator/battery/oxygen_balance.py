@@ -182,9 +182,6 @@ def _solve_vacuum_oxygen_balance(
     background_pressure_Pa: float = 0.0,
     bracket_log10_pO2_bar: tuple[float, float] = (-30.0, 0.0),
     on_accepted_evaluation: Callable[[float], None] | None = None,
-    defer_pressure_law_diagnostics: Callable[
-        [Callable[[], tuple[PressureLawChannelDiagnostic, ...]]], None
-    ] | None = None,
 ) -> _VacuumOxygenBalance:
     """Solve an alpha-weighted, engine-supplied vacuum pressure model.
 
@@ -492,16 +489,7 @@ def _solve_vacuum_oxygen_balance(
                     flags.add(RESIDUE_PRESSURE_LAW_REDOX_ACTIVE)
             return tuple(diagnostics)
 
-        if defer_pressure_law_diagnostics is None:
-            pressure_law_diagnostics = calculate_pressure_law_diagnostics()
-        elif redox_active and not fixed_activities and any(
-            pressures[channel.species] > 1.0e-300 for channel in active_channels
-        ):
-            # These two pressure evaluations only calculate a notice payload;
-            # the root, fluxes, and integrated state are already fixed above.
-            defer_pressure_law_diagnostics(calculate_pressure_law_diagnostics)
-        else:
-            pressure_law_diagnostics = calculate_pressure_law_diagnostics()
+        pressure_law_diagnostics = calculate_pressure_law_diagnostics()
     if on_accepted_evaluation is not None:
         on_accepted_evaluation(root)
 

@@ -1073,7 +1073,6 @@ def _residue_oxygen_balance(
     temperature,
     background_pressure_Pa=0.0,
     on_accepted_evaluation=None,
-    defer_pressure_law_diagnostics=None,
 ):
     """The shared channel stoichiometry and pressure-root call for both paths."""
     try:
@@ -1082,10 +1081,6 @@ def _residue_oxygen_balance(
             root_kwargs["background_pressure_Pa"] = background_pressure_Pa
         if on_accepted_evaluation is not None:
             root_kwargs["on_accepted_evaluation"] = on_accepted_evaluation
-        if defer_pressure_law_diagnostics is not None:
-            root_kwargs["defer_pressure_law_diagnostics"] = (
-                defer_pressure_law_diagnostics
-            )
         return _solve_vacuum_oxygen_balance(
             pressure_at,
             _residue_oxygen_channels(terms, inventory),
@@ -1517,11 +1512,6 @@ def integrate_knudsen_residue_inventory(
         # step-hold prediction.
         if not linear_temperature:
             evaluations = 0
-        deferred_pressure_law_diagnostics: list[Callable[[], tuple]] = []
-
-        def defer_pressure_law_diagnostics(calculate):
-            deferred_pressure_law_diagnostics.append(calculate)
-
         def derivative(extent, amounts):
             nonlocal evaluations
             if evaluations >= evaluation_limit:
@@ -1564,9 +1554,6 @@ def integrate_knudsen_residue_inventory(
                         current,
                         pressure_at,
                         current_temperature,
-                        defer_pressure_law_diagnostics=(
-                            defer_pressure_law_diagnostics
-                        ),
                     )
                 except ResidueInventoryRefusal:
                     raise
@@ -1650,18 +1637,6 @@ def integrate_knudsen_residue_inventory(
                         else:
                             state[index] = 0.0
             state = [max(0.0, v) for v in state]
-        # These probes also validate pressures. Replay every deferred probe in
-        # RHS order; dict replacement keeps the latest value per species while
-        # its insertion order matches the base path's first diagnostic order.
-        for calculate in deferred_pressure_law_diagnostics:
-            try:
-                diagnostics = calculate()
-            except ResidueInventoryRefusal:
-                raise
-            except ValueError as exc:
-                raise _residue_oxygen_balance_failure(exc) from exc
-            for diagnostic in diagnostics:
-                pressure_law_diagnostics[diagnostic.species] = diagnostic
         previous_endpoint, previous_temperature = endpoint, temperature
         if xi >= target:
             break
