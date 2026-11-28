@@ -7989,28 +7989,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         pressure_diagnostic = getattr(
             self, '_last_vapor_pressure_diagnostic', {}
         )
+        (
+            equilibrium,
+            pressure_diagnostic,
+            _,
+        ) = _solve_live_equilibrium_after_interpolated_hit(
+            self, equilibrium
+        )
         interpolated_provenance = _is_interpolated_vapour_equilibrium(
             equilibrium,
             pressure_diagnostic if isinstance(pressure_diagnostic, Mapping) else {},
         )
-        zero_liquid = _zero_liquid_precedes_interpolation(equilibrium)
-        if interpolated_provenance and not zero_liquid:
-            (
-                live_equilibrium,
-                live_pressure_diagnostic,
-                live_solve_ran,
-            ) = _solve_live_equilibrium_after_interpolated_hit(self)
-            if live_solve_ran:
-                equilibrium = live_equilibrium
-                pressure_diagnostic = live_pressure_diagnostic
-                interpolated_provenance = _is_interpolated_vapour_equilibrium(
-                    equilibrium,
-                    pressure_diagnostic
-                    if isinstance(pressure_diagnostic, Mapping)
-                    else {},
-                )
-                zero_liquid = _zero_liquid_precedes_interpolation(equilibrium)
-        if interpolated_provenance and not zero_liquid:
+        zero_liquid = (
+            not interpolated_provenance
+            and _zero_liquid_precedes_interpolation(equilibrium)
+        )
+        if interpolated_provenance:
             self._last_vapour_batch_selector_overlay = None
             (
                 _pressures,
@@ -8401,6 +8395,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 expected_species=iteration_flux_pressures or {},
                 selector_overlay=selection_flux_overlay,
                 final_provider_diagnostic=final_provider_diagnostic,
+                provider_warnings=getattr(result, 'warnings', ()) or (),
             )
             if provider_decision.late_member_unavailable_by_species:
                 restart_or_refuse_capacity_members(
@@ -17093,6 +17088,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # Query the melt backend for phase assemblage, activities,
         # and vapor pressures at the post-source, post-native composition.
         equilibrium = self._get_equilibrium()
+        if evaporation_campaign:
+            from simulator.evaporation import (
+                _solve_live_equilibrium_after_interpolated_hit,
+            )
+
+            equilibrium, _, _ = (
+                _solve_live_equilibrium_after_interpolated_hit(
+                    self, equilibrium
+                )
+            )
 
         # --- 4b. Evaporation flux ---
         # Hertz-Knudsen-Langmuir: how fast each species leaves the melt.

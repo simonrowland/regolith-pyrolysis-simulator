@@ -1488,6 +1488,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     control_audit=control_audit,
                     diagnostic={"reason": f"invalid_{mapping_name}"},
                 )
+        invalid_stoich_species = []
         for species, stoich in stoich_by_species.items():
             oxide_per_product_kg = (
                 stoich.get("oxide_per_product_kg")
@@ -1498,16 +1499,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 oxide_per_product_kg,
                 allow_numeric_str=True,
             ):
-                return IntentResult(
-                    intent=ChemistryIntent.EVAPORATION_FLUX,
-                    status="refused",
-                    transition=None,
-                    control_audit=control_audit,
-                    diagnostic={
-                        "reason": "invalid_stoich_by_species",
-                        "species": str(species),
-                    },
-                )
+                invalid_stoich_species.append(str(species))
 
         try:
             raw_melt_surface_area_m2 = controls.get("melt_surface_area_m2", 0.0)
@@ -1809,6 +1801,8 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         computable_transport_species: set[str] = set()
 
         for species, P_eq_Pa in vapor_pressures.items():
+            if str(species) in invalid_stoich_species:
+                continue
             P_eq_Pa = float(P_eq_Pa)
             if P_eq_Pa <= 0:
                 # No evaporative drive. Record a computed zero only when
@@ -2021,16 +2015,28 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             }
             if zero_net_flux_kg_hr:
                 diagnostic["zero_net_evaporation_flux"] = zero_net_flux_kg_hr
+            warnings = []
+            from simulator.condensation import (
+                _missing_chapman_enskog_transport_reason,
+            )
+
+            warnings.append(
+                _missing_chapman_enskog_transport_reason(
+                    missing_transport_parameters
+                )
+            )
+            if invalid_stoich_species:
+                diagnostic.update({
+                    "reason": "invalid_stoich_by_species",
+                    "species": sorted(invalid_stoich_species)[0],
+                })
             return IntentResult(
                 intent=ChemistryIntent.EVAPORATION_FLUX,
-                status="unavailable",
+                status=("refused" if invalid_stoich_species else "unavailable"),
                 transition=None,
                 control_audit=control_audit,
                 diagnostic=diagnostic,
-                warnings=(
-                    "missing Chapman-Enskog transport parameters for sampled species: "
-                    + ", ".join(sorted(missing_transport_parameters)),
-                ),
+                warnings=tuple(warnings),
             )
 
         diagnostic = {
@@ -2046,6 +2052,11 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 "missing-species-state-dependent-melt-transfer-inputs"
             ),
         }
+        if invalid_stoich_species:
+            diagnostic.update({
+                "reason": "invalid_stoich_by_species",
+                "species": sorted(invalid_stoich_species)[0],
+            })
         if below_threshold_flux_kg_hr:
             diagnostic["below_threshold_evaporation_flux"] = {
                 "threshold_kg_hr": _NONTRIVIAL_FLUX_KG_HR,
@@ -2121,7 +2132,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
 
         return IntentResult(
             intent=ChemistryIntent.EVAPORATION_FLUX,
-            status="ok",
+            status=("refused" if invalid_stoich_species else "ok"),
             transition=None,
             control_audit=control_audit,
             diagnostic=diagnostic,

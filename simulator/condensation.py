@@ -80,7 +80,7 @@ from simulator.condensation_routing import (
 import copy
 import math
 import warnings
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from functools import lru_cache
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -295,6 +295,16 @@ def _carrier_lennard_jones_params(species: str) -> tuple[float, float, float]:
 # 0.0491 m²/s vs the legacy 0.01 constant (about 5×). The previously
 # quoted ~0.042 m²/s is the same formula at 1773 K (1500 C), not at
 # 1973 K.
+def _missing_chapman_enskog_transport_reason(
+    species_ids: Iterable[str],
+) -> str:
+    """Format the provider's whole-request missing-transport refusal."""
+    return (
+        'missing Chapman-Enskog transport parameters for sampled species: '
+        + ', '.join(sorted(str(species) for species in species_ids))
+    )
+
+
 _LENNARD_JONES_PARAMS: dict[str, tuple[float, float, float]] = {
     # (sigma Angstrom, eps/k_B K, M g/mol)
     # N2 sigma derives from N2_COLLISION_DIAMETER_M (one grounded source, BUG-013)
