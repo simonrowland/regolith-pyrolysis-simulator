@@ -3180,7 +3180,9 @@ def test_grid_output_version_bump_requeues_and_replaces_stale_row(
             "FROM alphamelts_outputs"
         ).fetchone()
         assert json.loads(existing["producer_chemistry_versions_json"]) == (
-            engine_cache.chemistry_versions(("alphamelts",))
+            engine_cache.chemistry_versions(
+                ("alphamelts", "internal-analytical")
+            )
         )
 
         old_version = engine_cache.ENGINE_CHEMISTRY_VERSION["alphamelts"]
@@ -3203,7 +3205,28 @@ def test_grid_output_version_bump_requeues_and_replaces_stale_row(
         ).fetchone()
         assert int(updated["id"]) == int(existing["id"])
         assert json.loads(updated["producer_chemistry_versions_json"]) == (
-            engine_cache.chemistry_versions(("alphamelts",))
+            engine_cache.chemistry_versions(
+                ("alphamelts", "internal-analytical")
+            )
+        )
+
+        old_vapor_version = engine_cache.ENGINE_CHEMISTRY_VERSION[
+            "internal-analytical"
+        ]
+        monkeypatch.setitem(
+            engine_cache.ENGINE_CHEMISTRY_VERSION,
+            "internal-analytical",
+            old_vapor_version + 1,
+        )
+        assert writer.queue_counts(batch_id=batch_id)["done"] == 0
+        assert writer.write_result(grid_key_id, _output())
+        updated_provider = writer.connection.execute(
+            "SELECT producer_chemistry_versions_json FROM alphamelts_outputs"
+        ).fetchone()
+        assert json.loads(updated_provider["producer_chemistry_versions_json"]) == (
+            engine_cache.chemistry_versions(
+                ("alphamelts", "internal-analytical")
+            )
         )
 
 
@@ -3231,12 +3254,16 @@ def test_harvest_copy_and_fingerprint_include_producer_chemistry_versions(
     assert "producer_chemistry_versions_json" in copyable
     assert "producer_chemistry_versions_json" in payload
 
-    old_stamp = _producer_chemistry_versions_json("subprocess")
+    old_stamp = _producer_chemistry_versions_json(
+        "subprocess", "activity-antoine"
+    )
     old_version = engine_cache.ENGINE_CHEMISTRY_VERSION["alphamelts"]
     monkeypatch.setitem(
         engine_cache.ENGINE_CHEMISTRY_VERSION, "alphamelts", old_version + 1
     )
-    current_stamp = _producer_chemistry_versions_json("subprocess")
+    current_stamp = _producer_chemistry_versions_json(
+        "subprocess", "activity-antoine"
+    )
     old = {
         "expedited_key": "same-request",
         "engine_epoch": 1,

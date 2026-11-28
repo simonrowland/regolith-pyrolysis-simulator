@@ -11,6 +11,7 @@ from types import SimpleNamespace
 import pytest
 
 from simulator import engine_binding_admission as admission
+from simulator import engine_cache
 from simulator.backends import CachedRealBackend
 from simulator.engine_binding_admission import (
     BindingAssessmentCandidate,
@@ -446,15 +447,18 @@ def test_engine_chemistry_version_bump_refuses_binding_receipt(
         )
 
 
-def test_binding_receipt_refuses_producer_without_owned_chemistry_version():
-    from simulator.engine_cache import EngineCacheChemistryVersionError
-
+def test_binding_receipt_versions_sulfsat_producer():
     identity = BindingIdentity(
         "sulfsat", "SulfSatGate", "sulfsat-r1", "python_api"
     )
 
-    with pytest.raises(EngineCacheChemistryVersionError):
-        admission._with_current_engine_chemistry_versions(identity, {})
+    provenance = admission._with_current_engine_chemistry_versions(
+        identity, {}
+    )
+
+    assert provenance["engine_chemistry_versions"] == {
+        "sulfsat": engine_cache.ENGINE_CHEMISTRY_VERSION["sulfsat"]
+    }
 
 
 def test_projection_mismatch_is_recorded_but_not_admitted(tmp_path: Path) -> None:

@@ -16,6 +16,7 @@ import pytest
 from scripts import epoch_grind
 from scripts.seed_reduced_real_cache import payload_count
 from simulator.corpus_version import current_corpus_version
+from simulator.engine_cache import chemistry_versions
 from simulator.reduced_real_determinism import (
     PT1PersistentEquilibriumStore,
     canonical_json_bytes,
@@ -125,6 +126,8 @@ def _pt1_cache_key(
     allowlist_version: str | None = None,
     recipe_schema_version: str | None = None,
     recipe_id: str | None = None,
+    chemistry_versions_override: dict[str, int] | None = None,
+    include_chemistry_versions: bool = True,
 ) -> dict[str, object]:
     schema = epoch_grind.RecipeSchema()
     return {
@@ -132,6 +135,17 @@ def _pt1_cache_key(
         "artifact": "freeze_gate_curve",
         "corpus_version": current_corpus_version(),
         "data_digests": {"fixture": "v1"},
+        **(
+            {
+                "engine_chemistry_versions": (
+                    chemistry_versions_override
+                    if chemistry_versions_override is not None
+                    else chemistry_versions(("magemin",))
+                )
+            }
+            if include_chemistry_versions
+            else {}
+        ),
         "recipe_id": recipe_id or hashlib.sha256(f"recipe:{tag}".encode()).hexdigest(),
         "recipe_schema_version": recipe_schema_version or schema.recipe_schema_version,
         "schema_version": "test",
@@ -1517,6 +1531,60 @@ def test_seed_job_cache_rejects_stale_epoch_seed_without_counting_coverage(
     finally:
         con.close()
     assert rows == [(current_id, "ladder_polish")]
+
+    with sqlite3.connect(base) as base_conn:
+        (base_key_bytes,) = base_conn.execute(
+            f"SELECT key_bytes FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (current_id,),
+        ).fetchone()
+    with sqlite3.connect(shard) as shard_conn:
+        (shard_key_bytes,) = shard_conn.execute(
+            f"SELECT key_bytes FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (current_id,),
+        ).fetchone()
+    assert shard_key_bytes == base_key_bytes
+
+
+def test_seed_job_cache_rejects_stale_and_unstamped_chemistry_versions(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "chemistry-base.sqlite"
+    shard = tmp_path / "chemistry-epoch" / "shards" / "job-a.sqlite"
+    current_magemin_version = chemistry_versions(("magemin",))["magemin"]
+    stale_id = _put_pt1_cache_row(
+        base,
+        "stale-chemistry",
+        chemistry_versions_override={"magemin": current_magemin_version - 1},
+    )
+    unstamped_id = _put_pt1_cache_row(
+        base,
+        "unstamped-chemistry",
+        include_chemistry_versions=False,
+    )
+
+    summary = epoch_grind.seed_job_cache(
+        shard,
+        base,
+        point_sources=[
+            {"point_id": stale_id, "source": "ladder_polish"},
+            {"point_id": unstamped_id, "source": "calibration_uniform"},
+        ],
+        job_id="job-a",
+        expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+    )
+
+    assert summary["seed_rows"] == 0
+    assert summary["rejected_seed_rows"] == 2
+    reasons = {
+        item["point_id"]: item["reason"]
+        for item in summary["rejected_seed_point_sources"]
+    }
+    assert reasons == {
+        stale_id: "engine_chemistry_version_mismatch",
+        unstamped_id: "engine_chemistry_versions_missing",
+    }
 
 
 def test_schema_gate_passthrough_from_merge(tmp_path: Path) -> None:

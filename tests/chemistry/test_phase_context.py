@@ -10,28 +10,22 @@ import pytest
 
 from simulator.chemistry.phase_context import (
     InvalidLiquidFractionError,
+    PhaseContext,
     _optional_fraction,
-    _phase_context_with_producer_versions,
 )
-from simulator.engine_cache import ENGINE_CHEMISTRY_VERSION, chemistry_versions
+from simulator.engine_cache import (
+    ENGINE_CHEMISTRY_VERSION,
+    chemistry_versions_json,
+)
 from simulator.state import MOLAR_MASS
 
 
 def _phase_context(*args, **kwargs):
-    return _phase_context_with_producer_versions(
-        *args,
-        molar_masses=MOLAR_MASS,
-        producer_chemistry_versions=chemistry_versions(ENGINE_CHEMISTRY_VERSION),
-        **kwargs,
-    )
+    return PhaseContext(*args, molar_masses=MOLAR_MASS, **kwargs)
 
 
 def _producer_chemistry_stamp() -> str:
-    return json.dumps(
-        chemistry_versions(("alphamelts",)),
-        sort_keys=True,
-        separators=(",", ":"),
-    )
+    return chemistry_versions_json(("alphamelts",))
 
 
 def _write_epoch_1_cache(
@@ -163,6 +157,32 @@ def test_phase_context_rejects_row_with_older_producer_chemistry_version(
     assert context["SiO2"]["liquid_fraction"] == pytest.approx(0.25)
     assert context["SiO2"]["provenance"]["selected_tier"] == (
         "kress_scalar_liquid_fraction"
+    )
+    assert context["SiO2"]["provenance"]["grind_cache"]["reason"] == (
+        "producer_chemistry_version_stale"
+    )
+
+
+def test_phase_context_reports_unstamped_cache_row(tmp_path):
+    cache = tmp_path / "unstamped-grind-accumulator.db"
+    composition = _write_epoch_1_cache(cache)
+    with sqlite3.connect(cache) as connection:
+        connection.execute(
+            "UPDATE alphamelts_outputs "
+            "SET producer_chemistry_versions_json = NULL"
+        )
+
+    context = _phase_context(
+        1300.0,
+        1.0,
+        composition,
+        -9.0,
+        scalar_liquid_fraction=0.25,
+        grind_cache_path=cache,
+    )
+
+    assert context["SiO2"]["provenance"]["grind_cache"]["reason"] == (
+        "producer_chemistry_version_unstamped"
     )
 
 

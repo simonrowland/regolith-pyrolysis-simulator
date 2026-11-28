@@ -36,6 +36,7 @@ from simulator.config import (
     resolve_alphamelts_python_api_model,
 )
 from simulator.grind_preflight import GrindSourceGateError
+from simulator.engine_cache import EngineCacheChemistryVersionError
 from simulator.melt_backend.base import (
     EquilibriumResult,
     RealBackendAuthority,
@@ -880,6 +881,27 @@ def test_pt1_replay_indexes_expire_when_a_producer_chemistry_version_changes(
             "internal-analytical"
         ],
     }
+    sulfsat_versions = rrd._pt1_engine_chemistry_versions(
+        "alphamelts:equilibrium-composite",
+        artifact="equilibrium_post_record",
+        vapor_provider_id=None,
+        non_backend_producers=("sulfsat",),
+    )
+    assert sulfsat_versions == {
+        "alphamelts": rrd.ENGINE_CHEMISTRY_VERSION["alphamelts"],
+        "sulfsat": rrd.ENGINE_CHEMISTRY_VERSION["sulfsat"],
+    }
+    monkeypatch.setitem(
+        rrd.ENGINE_CHEMISTRY_VERSION,
+        "sulfsat",
+        sulfsat_versions["sulfsat"] + 1,
+    )
+    assert rrd._pt1_engine_chemistry_versions(
+        "alphamelts:equilibrium-composite",
+        artifact="equilibrium_post_record",
+        vapor_provider_id=None,
+        non_backend_producers=("sulfsat",),
+    )["sulfsat"] == sulfsat_versions["sulfsat"] + 1
 
     db_path = tmp_path / "producer-chemistry-version.sqlite"
     capture = PT0DeterminismStore("capture", db_path=db_path)
@@ -934,7 +956,7 @@ def test_pt1_replay_indexes_expire_when_a_producer_chemistry_version_changes(
 
 
 def test_pt1_chemistry_versions_reject_unknown_producer() -> None:
-    with pytest.raises(rrd.PT1UnknownChemistryProducer, match="unregistered"):
+    with pytest.raises(EngineCacheChemistryVersionError, match="unregistered"):
         rrd._pt1_engine_chemistry_versions(
             "unregistered:equilibrium",
             artifact="freeze_gate_curve",

@@ -20,6 +20,11 @@ from ..melt_regime import (
     liquid_fraction_invalidity,
     melt_regime,
 )
+from ..engine_cache import (
+    ENGINE_CHEMISTRY_VERSION,
+    chemistry_versions,
+    chemistry_versions_json,
+)
 from ..scalar_boundary import is_declared_real_scalar, require_finite_float
 
 LIQUIDUS_MATCH_TOLERANCE_C = 0.05
@@ -73,20 +78,9 @@ def PhaseContext(
         verified_scalar_source=verified_scalar_source,
         grind_cache_path=grind_cache_path,
         liquidus_temperature_C=liquidus_temperature_C,
-        producer_chemistry_versions=None,
-    )
-
-
-def _phase_context_with_producer_versions(
-    *args: Any,
-    producer_chemistry_versions: Mapping[str, int],
-    **kwargs: Any,
-) -> dict[str, dict[str, Any]]:
-    """Internal entry for the production caller to pass owner versions."""
-    return _phase_context(
-        *args,
-        producer_chemistry_versions=producer_chemistry_versions,
-        **kwargs,
+        producer_chemistry_versions=chemistry_versions(
+            ENGINE_CHEMISTRY_VERSION
+        ),
     )
 
 
@@ -199,13 +193,33 @@ def _grind_cache_lookup(
     producer_chemistry_versions: Mapping[str, int] | None,
 ) -> tuple[dict[str, Any] | None, dict[str, Any]]:
     if path.is_file():
-        connection = _grind_cache_readonly_connection(path)
-        producer_version_stamps = _current_producer_chemistry_version_stamps(
-            connection, producer_chemistry_versions or {}
-        )
+        try:
+            resolved_path = str(path.resolve())
+            data_version = _grind_cache_data_version(path)
+            version_items = tuple(
+                sorted(
+                    (str(producer), int(version))
+                    for producer, version in (
+                        producer_chemistry_versions or {}
+                    ).items()
+                )
+            )
+            producer_version_stamps = (
+                _cached_current_producer_chemistry_version_stamps(
+                    resolved_path, data_version, version_items
+                )
+            )
+        except (OSError, sqlite3.Error) as exc:
+            _discard_grind_cache_connection(path)
+            return None, {
+                "source": "grind-accumulator.db",
+                "path": str(path),
+                "status": "unavailable",
+                "reason": f"grind_cache_read_failed:{type(exc).__name__}",
+            }
         return _cached_grind_cache_lookup(
-            str(path.resolve()),
-            _grind_cache_data_version(path),
+            resolved_path,
+            data_version,
             producer_version_stamps,
             temperature_C,
             pressure_bar,
@@ -221,6 +235,18 @@ def _grind_cache_lookup(
         fO2_log=fO2_log,
         liquidus_temperature_C=liquidus_temperature_C,
         producer_chemistry_version_stamps=(),
+    )
+
+
+@lru_cache(maxsize=128)
+def _cached_current_producer_chemistry_version_stamps(
+    resolved_path: str,
+    _data_version: tuple[int, int, int],
+    current_version_items: tuple[tuple[str, int], ...],
+) -> tuple[str, ...]:
+    connection = _grind_cache_readonly_connection(Path(resolved_path))
+    return _current_producer_chemistry_version_stamps(
+        connection, dict(current_version_items)
     )
 
 
@@ -249,13 +275,7 @@ def _current_producer_chemistry_version_stamps(
         producers = tuple(sorted(recorded))
         if any(producer not in current_versions for producer in producers):
             continue
-        stamps.add(
-            json.dumps(
-                {producer: int(current_versions[producer]) for producer in producers},
-                sort_keys=True,
-                separators=(",", ":"),
-            )
-        )
+        stamps.add(chemistry_versions_json(producers))
     return tuple(sorted(stamps))
 
 
@@ -333,6 +353,7 @@ def _uncached_grind_cache_lookup(
         provenance.update(status="unavailable", reason="grind_cache_missing")
         return None, provenance
 
+    diagnostic_candidates: list[sqlite3.Row] = []
     try:
         max_epoch = _max_engine_epoch(
             str(path.resolve()),
@@ -384,6 +405,21 @@ def _uncached_grind_cache_lookup(
                 epoch_1_candidates_refused=refused_epoch_1,
                 liquidus_temperature_C=liquidus_hint,
             )
+        if not candidates:
+            diagnostic_candidates = _candidate_rows(
+                connection,
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                fO2_log=fO2_log,
+                include_isothermal=max_epoch >= 2,
+                producer_chemistry_version_stamps=None,
+            )
+            if off_liquidus_request:
+                diagnostic_candidates = [
+                    row
+                    for row in diagnostic_candidates
+                    if int(row["engine_epoch"]) != 1
+                ]
     except (OSError, sqlite3.Error) as exc:
         _discard_grind_cache_connection(path)
         provenance.update(
@@ -393,6 +429,21 @@ def _uncached_grind_cache_lookup(
         return None, provenance
 
     if not candidates:
+        if diagnostic_candidates:
+            unstamped = any(
+                not _is_chemistry_version_stamp(row["producer_chemistry_versions_json"])
+                for row in diagnostic_candidates
+            )
+            provenance.update(
+                status="refused",
+                reason=(
+                    "producer_chemistry_version_unstamped"
+                    if unstamped
+                    else "producer_chemistry_version_stale"
+                ),
+                ineligible_chemistry_version_rows=len(diagnostic_candidates),
+            )
+            return None, provenance
         reasons = []
         if off_liquidus_request:
             reasons.append("off_liquidus_request")
@@ -442,6 +493,16 @@ def _uncached_grind_cache_lookup(
     return dict(selected), provenance
 
 
+def _is_chemistry_version_stamp(value: Any) -> bool:
+    if not isinstance(value, str) or not value:
+        return False
+    try:
+        recorded = json.loads(value)
+    except (TypeError, ValueError):
+        return False
+    return isinstance(recorded, dict) and bool(recorded)
+
+
 @lru_cache(maxsize=8)
 def _max_engine_epoch(path: str, _data_version: tuple[int, int, int]) -> int:
     connection = _grind_cache_readonly_connection(Path(path))
@@ -489,6 +550,7 @@ def _close_grind_cache_connections() -> None:
             connection.close()
         except sqlite3.Error:
             pass
+    _cached_current_producer_chemistry_version_stamps.cache_clear()
 
 
 def _discard_grind_cache_connection(path: Path) -> None:
@@ -559,9 +621,9 @@ def _candidate_rows(
     pressure_bar: float,
     fO2_log: float,
     include_isothermal: bool,
-    producer_chemistry_version_stamps: tuple[str, ...] = (),
+    producer_chemistry_version_stamps: tuple[str, ...] | None = (),
 ) -> list[sqlite3.Row]:
-    if not producer_chemistry_version_stamps:
+    if producer_chemistry_version_stamps == ():
         return []
     # |x - t| <= tol  <=>  t - tol <= x <= t + tol
     #                 <=>  x BETWEEN t - tol AND t + tol
@@ -591,6 +653,7 @@ def _candidate_rows(
     fo2_lo, fo2_hi = _sargable_bounds(fO2_log, CONTROL_MATCH_TOLERANCE)
     common_select = """
         SELECT o.id, o.engine_epoch, g.composition_mol_json,
+               o.producer_chemistry_versions_json,
                o.generic_liquid_fraction, o.generic_phase_masses_kg_json,
                o.generic_liquid_composition_wt_pct_json,
                o.generic_activity_coefficients_json,
@@ -609,12 +672,21 @@ def _candidate_rows(
            AND ABS(g.pressure_bar - ?) <= ?
            AND g.fO2_log BETWEEN ? AND ?
            AND ABS(g.fO2_log - ?) <= ?
-           AND o.producer_chemistry_versions_json IN ({producer_version_placeholders})
+           {producer_version_filter}
          ORDER BY ABS({temperature_column} - ?), o.id
     """
-    producer_version_placeholders = ",".join(
-        "?" for _ in producer_chemistry_version_stamps
-    )
+    if producer_chemistry_version_stamps is None:
+        producer_version_filter = ""
+        version_parameters: tuple[str, ...] = ()
+    else:
+        producer_version_placeholders = ",".join(
+            "?" for _ in producer_chemistry_version_stamps
+        )
+        producer_version_filter = (
+            "AND o.producer_chemistry_versions_json "
+            f"IN ({producer_version_placeholders})"
+        )
+        version_parameters = producer_chemistry_version_stamps
     params = (
         temperature_lo,
         temperature_hi,
@@ -628,7 +700,7 @@ def _candidate_rows(
         fo2_hi,
         fO2_log,
         CONTROL_MATCH_TOLERANCE,
-        *producer_chemistry_version_stamps,
+        *version_parameters,
         temperature_C,
     )
     rows: list[sqlite3.Row] = []
@@ -639,7 +711,7 @@ def _candidate_rows(
                     temperature_column="o.generic_temperature_C",
                     scope_literal="'isothermal_epoch_2'",
                     epoch_predicate=">= 2",
-                    producer_version_placeholders=producer_version_placeholders,
+                    producer_version_filter=producer_version_filter,
                 ),
                 params,
             ).fetchall()
@@ -653,7 +725,7 @@ def _candidate_rows(
                 ),
                 scope_literal="'liquidus_surface_epoch_1'",
                 epoch_predicate="= 1",
-                producer_version_placeholders=producer_version_placeholders,
+                producer_version_filter=producer_version_filter,
             ),
             params,
         ).fetchall()

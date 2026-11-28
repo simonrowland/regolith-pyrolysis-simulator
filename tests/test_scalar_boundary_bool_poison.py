@@ -51,6 +51,7 @@ from simulator.chemistry.kernel.dto import (
 )
 from simulator.chemistry.phase_context import (
     InvalidLiquidFractionError,
+    PhaseContext,
     _caller_fraction,
     _optional_fraction,
 )
@@ -156,13 +157,15 @@ from simulator.runner import (
     _preset_duration_h,
     build_sio_yield_report,
 )
-from simulator.scalar_boundary import (
-    is_declared_real_scalar,
-    require_finite_float as phase_finite,
-)
+from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.session import _finite_float as session_finite_float, drive_session
 from simulator.stage0_harness import _positive_float as stage0_positive_float
-from simulator.state import CondensationTrain, MeltState, clamp_stir_factor
+from simulator.state import (
+    MOLAR_MASS,
+    CondensationTrain,
+    MeltState,
+    clamp_stir_factor,
+)
 from simulator.thermal_budget import _finite as thermal_finite
 from simulator.interpolation_uncertainty import (
     _finite_float as interpolation_finite,
@@ -686,6 +689,16 @@ def _configure_condensation(field: str, value: Any) -> CondensationModel:
     return model
 
 
+def _phase_context_boundary(value: Any) -> Any:
+    return PhaseContext(
+        value,
+        1.0,
+        {"SiO2": 1.0},
+        -9.0,
+        molar_masses=MOLAR_MASS,
+    )
+
+
 @dataclass(frozen=True)
 class HardCase:
     id: str
@@ -698,7 +711,7 @@ HARD_CASES = (
     HardCase("campaign_float", lambda v: CampaignManager._float(v, 0.0), ValueError),
     HardCase("session_finite", lambda v: session_finite_float(v, "field"), ValueError),
     HardCase("phase_caller_fraction", _caller_fraction, InvalidLiquidFractionError, (0, 0.5)),
-    HardCase("phase_finite", lambda v: phase_finite(v, "field"), ValueError),
+    HardCase("phase_context_temperature", _phase_context_boundary, ValueError),
     HardCase("lab_geometry", lambda v: _required_finite(v, "holder.area_m2"), LabGeometryError),
     HardCase("overhead", lambda v: _required_positive_finite_float(v, "field"), OverheadConfigurationError),
     HardCase("transport_positive", lambda v: _require_positive(v, name="x", category="invalid_x"), TypeError),

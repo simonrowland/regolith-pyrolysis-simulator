@@ -60,6 +60,8 @@ from pathlib import Path
 from typing import Any, cast
 from urllib.parse import quote
 
+from .canonical import canonical_json_dumps
+
 
 @dataclass(frozen=True)
 class EngineCacheValue:
@@ -486,6 +488,7 @@ ENGINE_CHEMISTRY_VERSION = {
     "magemin": 4,
     "alphamelts": 4,
     "thermoengine": 4,
+    "sulfsat": 1,
 }
 
 
@@ -523,6 +526,11 @@ def chemistry_versions(producer_ids: Iterable[str]) -> dict[str, int]:
         for producer in sorted(set(requested))
     }
 
+
+def chemistry_versions_json(producer_ids: Iterable[str]) -> str:
+    """Serialize producer chemistry versions in the shared canonical form."""
+    return canonical_json_dumps(chemistry_versions(producer_ids))
+
 # Bump only when an engine change can alter predictions. Runtime identity is
 # diagnostic and does not change cache keys or expire cached outputs.
 # alphamelts v1: 2026-11-08 alphaMELTS 2.3.1 Darwin arm64 binary - initial cache version
@@ -533,6 +541,7 @@ def chemistry_versions(producer_ids: Iterable[str]) -> dict[str, int]:
 # magemin v2: 2026-11-11 MAGEMin binary pin unchanged, b257r landing 982a8d9fa - d-367 mode-vector closure before liquid-fraction and composition extraction (cd48a78fe)
 # vaporock v1: 2026-11-08 VapoRock 0159678a8eefb51dfe3f12bb646dc38507a07230 - initial cache version
 # internal-analytical v1: 2026-11-08 simulator code at d5e6b8dc2 - initial cache version
+# sulfsat v1: 2026-11-28 SulfSat is a result-producing PT-1 binding and participates in replay identity
 # openimcc v1: 2026-11-08 OpenIMCC pin 66ec4a3d8fd4c0741ca2fdf9cf0569d4daec7d84 - initial cache version
 # magemin v3: 2026-11-17 MAGEMin build and patch changes altered native activities (7e55ce7f24, c204deaf36)
 # alphamelts v3: 2026-11-17 shared _MELTSBackendSupport numeric changes altered cached results (93bbb34d5d, df3abcff40)

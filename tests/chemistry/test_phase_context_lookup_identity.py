@@ -286,7 +286,9 @@ def _insert_row(
             generic_temperature_C,
             generic_liquidus_T_C,
             alpha_liquidus_T_C,
-            _producer_chemistry_versions_json("subprocess"),
+            _producer_chemistry_versions_json(
+                "subprocess", "activity-antoine"
+            ),
         ),
     )
 
@@ -465,6 +467,39 @@ def _reset_lookup_caches() -> None:
     pc._close_grind_cache_connections()
     pc._max_engine_epoch.cache_clear()
     pc._cached_grind_cache_lookup.cache_clear()
+
+
+def test_producer_version_stamp_scan_is_cached_for_lru_identity(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    cache = tmp_path / "stamp-scan-cache.db"
+    compositions = _write_identity_fixture(cache, with_indexes=False)
+    _reset_lookup_caches()
+    scan_count = 0
+    original = pc._current_producer_chemistry_version_stamps
+
+    def counted_scan(connection, current_versions):
+        nonlocal scan_count
+        scan_count += 1
+        return original(connection, current_versions)
+
+    monkeypatch.setattr(
+        pc, "_current_producer_chemistry_version_stamps", counted_scan
+    )
+    for _ in range(2):
+        pc._grind_cache_lookup(
+            cache,
+            temperature_C=1300.0,
+            pressure_bar=1.0,
+            composition_mol=compositions["near"],
+            fO2_log=-9.0,
+            liquidus_temperature_C=None,
+            producer_chemistry_versions=chemistry_versions(
+                ENGINE_CHEMISTRY_VERSION
+            ),
+        )
+
+    assert scan_count == 1
 
 
 def _residual_threshold_neighbors(stored: float, tolerance: float) -> list[float]:

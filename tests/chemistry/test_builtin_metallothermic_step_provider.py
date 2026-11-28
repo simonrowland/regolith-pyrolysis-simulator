@@ -1781,7 +1781,7 @@ def test_metallothermic_dispatch_consumes_only_phase_context_scalar_tier(
 
     monkeypatch.setattr(
         phase_context_module,
-        "_phase_context_with_producer_versions",
+        "PhaseContext",
         _tier_one_context,
     )
     result = sim._dispatch_only(

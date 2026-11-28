@@ -25,7 +25,7 @@ import yaml
 from simulator.accounting.formulas import load_species_formulas
 from simulator.config import ENGINE_MODEL_UNAVAILABLE, resolve_grid_engine_model
 from simulator.battery.enums import refuse_proprietary_engine_use
-from simulator.engine_cache import chemistry_versions
+from simulator.engine_cache import chemistry_versions_json
 from simulator.fidelity_vocabulary import EvidenceClass
 from simulator.melt_regime import MeltRegime, melt_regime
 from simulator.yaml_cache import load_cached_safe_yaml
@@ -933,10 +933,21 @@ def _engine_result_namespace(
     raise ValueError(f"engine result namespace is not resolved: {selected!r}")
 
 
-def _producer_chemistry_versions_json(backend_name: str) -> str:
+def _producer_chemistry_versions_json(
+    backend_name: str, vapor_provider_selection: str
+) -> str:
     namespace = _engine_result_namespace({}, backend_name)
-    producer_id = namespace.removesuffix("-equilibrium-grid")
-    return canonical_json(chemistry_versions((producer_id,)))
+    backend_producer = namespace.removesuffix("-equilibrium-grid")
+    vapor_producer = {
+        "activity-antoine": "internal-analytical",
+        "vaporock": "vaporock",
+    }.get(vapor_provider_selection)
+    if vapor_producer is None:
+        raise ValueError(
+            "unknown vapor-pressure provider selection: "
+            f"{vapor_provider_selection!r}"
+        )
+    return chemistry_versions_json((backend_producer, vapor_producer))
 
 
 def _cache_v2_quantized_values(
@@ -1621,8 +1632,9 @@ class GridCacheWriter:
     @staticmethod
     def _current_output_chemistry_versions_json() -> tuple[str, ...]:
         return tuple(
-            _producer_chemistry_versions_json(backend.value)
+            _producer_chemistry_versions_json(backend.value, provider)
             for backend in CacheV2GridBackend
+            for provider in ("activity-antoine", "vaporock")
         )
 
     def _current_output_eligibility_clause(
@@ -2837,7 +2849,8 @@ class GridCacheWriter:
         )
 
         row = self.connection.execute(
-            "SELECT id, expedited_key, input_payload_json FROM grid_keys "
+            "SELECT id, expedited_key, input_payload_json, "
+            "vapor_pressure_provider_selection FROM grid_keys "
             "WHERE id = ?",
             (int(grid_key_id),),
         ).fetchone()
@@ -2884,7 +2897,10 @@ class GridCacheWriter:
                 "expedited_key": str(row["expedited_key"]),
                 "engine_epoch": self.engine_epoch,
                 "producer_chemistry_versions_json": (
-                    _producer_chemistry_versions_json(output_backend_name)
+                    _producer_chemistry_versions_json(
+                        output_backend_name,
+                        str(row["vapor_pressure_provider_selection"]),
+                    )
                 ),
             }
         )

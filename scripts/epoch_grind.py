@@ -61,6 +61,10 @@ except ImportError:  # pragma: no cover - project runtime normally has PyYAML.
 
 from scripts.seed_reduced_real_cache import payload_count, seed_cache
 from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
+from simulator.engine_cache import (
+    EngineCacheChemistryVersionError,
+    chemistry_versions,
+)
 from simulator.optimize.evalspec import current_code_version
 from simulator.optimize.recipe import RecipeSchema
 from simulator.optimize.save_bundle import PARETO_NAME
@@ -1193,6 +1197,29 @@ def _seed_epoch_rejection(
     *,
     expected_seed_epoch: Mapping[str, Any] | None,
 ) -> dict[str, Any] | None:
+    recorded_versions = key_payload.get("engine_chemistry_versions")
+    if not isinstance(recorded_versions, Mapping) or not recorded_versions:
+        return {
+            "rejected": "stale_seed_epoch",
+            "reason": "engine_chemistry_versions_missing",
+        }
+    if any(type(version) is not int for version in recorded_versions.values()):
+        return {
+            "rejected": "stale_seed_epoch",
+            "reason": "engine_chemistry_versions_invalid",
+        }
+    try:
+        current_versions = chemistry_versions(recorded_versions.keys())
+    except EngineCacheChemistryVersionError:
+        return {
+            "rejected": "stale_seed_epoch",
+            "reason": "engine_chemistry_version_unknown_producer",
+        }
+    if dict(recorded_versions) != current_versions:
+        return {
+            "rejected": "stale_seed_epoch",
+            "reason": "engine_chemistry_version_mismatch",
+        }
     if not expected_seed_epoch:
         return None
     actual_allowlist = key_payload.get("allowlist_version")

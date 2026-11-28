@@ -49,6 +49,7 @@ from simulator.fe_redox import (
 from simulator.fidelity_vocabulary import EvidenceClass
 from simulator.engine_cache import (
     ENGINE_CHEMISTRY_VERSION,
+    chemistry_versions,
     _mask_quantize as _quantize,
     _mask_sigfig as _sigfig,
 )
@@ -301,10 +302,6 @@ class PT0CacheCollision(RuntimeError):
 
 class PT1PersistentStoreCorrupt(PT0CacheCollision):
     """Persistent PT-1 row failed verify-on-hit integrity checks."""
-
-
-class PT1UnknownChemistryProducer(ValueError):
-    """PT-1 producer has no owner chemistry version for replay identity."""
 
 
 class PT0InvalidControls(RuntimeError):
@@ -2673,7 +2670,7 @@ def _pt1_engine_chemistry_versions(
     vapor_provider_id: Any,
     non_backend_producers: Sequence[str],
 ) -> dict[str, int]:
-    """Read current versions for every engine producing a PT-1 payload."""
+    """Delegate PT-1 producer versions to the engine-cache owner."""
     producers = {str(namespace_id).partition(":")[0]}
     if artifact == "equilibrium_post_record":
         if vapor_provider_id == "builtin-vapor-pressure":
@@ -2689,24 +2686,8 @@ def _pt1_engine_chemistry_versions(
         # recorded by engine_cache is MAGEMin.
         "magemin-shadow": "magemin",
     }
-    engines: set[str] = set()
-    for producer in producers:
-        if producer == "sulfsat":
-            # SulfSat is an auxiliary binding with its own package and
-            # calibration provenance in binding admission, not an engine-cache
-            # chemistry-version owner.
-            continue
-        engine = owner_aliases.get(producer, producer)
-        if engine not in ENGINE_CHEMISTRY_VERSION:
-            raise PT1UnknownChemistryProducer(
-                f"PT-1 producer {producer!r} has no owner entry in "
-                "engine_cache.ENGINE_CHEMISTRY_VERSION"
-            )
-        engines.add(engine)
-    return {
-        engine: int(ENGINE_CHEMISTRY_VERSION[engine])
-        for engine in sorted(engines)
-    }
+    engines = {owner_aliases.get(producer, producer) for producer in producers}
+    return chemistry_versions(engines)
 
 
 def record_binding_producer_ids(

@@ -17,6 +17,7 @@ from typing import Any
 import pytest
 
 from simulator import engine_cache
+from simulator.canonical import canonical_json_dumps
 from simulator.engine_cache import drop_chemistry_version, engine_cache_key, load_cache_rows
 from simulator.diagnostic_helpers.binary_pot_battery import EquilibrateCell, Po2Request
 from simulator.melt_backend.base import (
@@ -68,6 +69,14 @@ def test_chemistry_versions_rejects_unknown_producers_with_typed_error() -> None
         engine_cache.chemistry_versions(("alphamelts", "future-engine"))
 
     assert exc_info.value.unknown_producers == ("future-engine",)
+
+
+def test_chemistry_versions_json_uses_shared_canonical_serialization() -> None:
+    producers = ("thermoengine", "alphamelts")
+
+    assert engine_cache.chemistry_versions_json(producers) == (
+        canonical_json_dumps(engine_cache.chemistry_versions(producers))
+    )
 
 
 def test_engine_cache_path_scope_overrides_without_mutating_environment(
