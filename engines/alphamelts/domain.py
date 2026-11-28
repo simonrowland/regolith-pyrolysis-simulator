@@ -535,6 +535,8 @@ def _canonical_oxide_activity_projection(
     values: Mapping[str, object] | None,
     *,
     include_liquid_endmembers: bool = False,
+    preserve_basis_zero: bool = True,
+    preserve_nonbasis_zero: bool = False,
 ) -> tuple[
     dict[str, float],
     tuple[tuple[str, str, float, str, float], ...],
@@ -546,8 +548,13 @@ def _canonical_oxide_activity_projection(
     the same liquid oxide and use the same liquid mole fraction. ``_Liq`` is
     a phase label, not a separately ranked standard state. No producer
     contract ranks the two gamma labels, so keep the first positive value;
-    when no positive value exists, retain the first explicit zero. Conflicting
-    later positive values are returned for notice emission.
+    when no positive value exists, retain a zero only for an input path that
+    kept it on the base: ``gamma * x`` may yield zero for a basis oxide with
+    zero mole fraction, while subprocess activity output may print an
+    explicit zero for any species. Direct activity maps filter to positive
+    values. See ``_activities_from_coefficients`` and
+    ``_finite_activity_mapping`` in ``simulator/melt_backend/alphamelts.py``.
+    Conflicting later positive values are returned for notice emission.
     """
     candidates: dict[str, list[tuple[str, float]]] = {}
     conflicts: list[tuple[str, str, float, str, float]] = []
@@ -573,6 +580,10 @@ def _canonical_oxide_activity_projection(
             continue
         if value == 0.0:
             invalid.append((str(raw_name), raw_value, "nonpositive"))
+            if not preserve_nonbasis_zero and (
+                not preserve_basis_zero or oxide not in _MELTS_OXIDE_SET
+            ):
+                continue
         candidates.setdefault(oxide, []).append((str(raw_name), value))
 
     activities: dict[str, float] = {}

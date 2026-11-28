@@ -929,6 +929,7 @@ SiO2_Liq SiO2
     ids=[group[0] for group in _consumer_activity_alias_groups()],
 )
 def test_activity_alias_value_resolution_property_survives_all_serializers(
+    tmp_path: Path,
     canonical_name: str,
     aliases: tuple[str, ...],
 ) -> None:
@@ -968,8 +969,13 @@ def test_activity_alias_value_resolution_property_survives_all_serializers(
         )[: 3 - len(selected_aliases)]
     assert len(selected_aliases) == 3
 
-    sim, _ = _pt0_equilibrium_capture_context(None)
+    sqlite_path = tmp_path / f"activity-alias-{canonical_name}.sqlite"
+    capture = PT0DeterminismStore("capture", db_path=sqlite_path)
+    replay = PT0DeterminismStore("replay", db_path=sqlite_path)
+    sim, _ = _pt0_equilibrium_capture_context(capture)
+    replay_sim, _ = _pt0_equilibrium_capture_context(replay)
     backend = AlphaMELTSBackend()
+    start_temperature_C = float(sim.melt.temperature_C)
     values_domain = (0.0, 0.4, float("nan"), -0.2)
     mismatches: list[tuple[tuple[str, ...], tuple[float, ...], str]] = []
     tested = 0
@@ -1025,14 +1031,24 @@ def test_activity_alias_value_resolution_property_survives_all_serializers(
                     )
                     return None if matched is None else matched[1]
 
+                temperature_C = start_temperature_C + tested * 0.1
+                sim.melt.temperature_C = temperature_C
+                replay_sim.melt.temperature_C = temperature_C
+                pressure_bar = float(sim.melt.p_total_mbar) / 1000.0
+                fO2_log = sim._compute_intrinsic_melt_fO2()
                 live = backend._emit_equilibrium_result(
-                    temperature_C=1200.0,
-                    pressure_bar=1.0,
-                    fO2_log=-9.0,
+                    temperature_C=temperature_C,
+                    pressure_bar=pressure_bar,
+                    fO2_log=fO2_log,
                     phases_present=["liquid"],
                     phase_masses_kg={"liquid": 1.0},
                     liquid_fraction=1.0,
                     activity_coefficients=raw,
+                    diagnostics={
+                        "diagnostic_activity_source": (
+                            "activity_coefficients_times_oxide_mole_fraction"
+                        ),
+                    },
                 )
                 if live.activity_coefficients != expected_map:
                     mismatches.append((ordered_aliases, ordered_values, "live"))
@@ -1043,6 +1059,10 @@ def test_activity_alias_value_resolution_property_survives_all_serializers(
                     live.to_engine_cache_value(engine_id="alphamelts"),
                     engine_id="alphamelts",
                 )
+                if compact.activity_coefficients != live.activity_coefficients:
+                    mismatches.append(
+                        (ordered_aliases, ordered_values, "compact-map")
+                    )
                 compact_map, _conflicts, _invalid = (
                     _canonical_oxide_activity_projection(
                         compact.activity_coefficients,
@@ -1075,6 +1095,13 @@ def test_activity_alias_value_resolution_property_survives_all_serializers(
                     )
                 if replayed is None or replayed_map != expected_map:
                     mismatches.append((ordered_aliases, ordered_values, "PT-1"))
+                if (
+                    replayed is not None
+                    and replayed.activity_coefficients != live.activity_coefficients
+                ):
+                    mismatches.append(
+                        (ordered_aliases, ordered_values, "PT-1-map")
+                    )
                 if (
                     replayed is not None
                     and consume(replayed.activity_coefficients) != expected
@@ -1114,16 +1141,50 @@ def test_activity_alias_value_resolution_property_survives_all_serializers(
                 )
                 if cell_map != expected_map:
                     mismatches.append((ordered_aliases, ordered_values, "cell"))
+                if cell_activities != live.activity_coefficients:
+                    mismatches.append(
+                        (ordered_aliases, ordered_values, "live-cell-map")
+                    )
+                if restored_cell.melt_activities != live.activity_coefficients:
+                    mismatches.append(
+                        (ordered_aliases, ordered_values, "compact-cell-map")
+                    )
                 if consume(restored_cell.melt_activities) != expected:
                     mismatches.append((ordered_aliases, ordered_values, "cell-score"))
 
-                if canonical_name != "H2O" and expected is not None and expected > 0:
+                json_cell = EquilibrateCell.from_cache_payload(
+                    cell.to_cache_payload()
+                )
+                if json_cell.melt_activities != live.activity_coefficients:
+                    mismatches.append(
+                        (ordered_aliases, ordered_values, "json-cell-map")
+                    )
+
+                capture.capture_equilibrium(sim, live)
+                sqlite_replay = replay.replay_equilibrium(replay_sim)
+                if sqlite_replay.activity_coefficients != live.activity_coefficients:
+                    mismatches.append(
+                        (ordered_aliases, ordered_values, "sqlite-map")
+                    )
+
+                if canonical_name != "H2O":
                     volatility_map = _canonical_activity_mapping(
                         live.activity_coefficients
                     )
-                    if volatility_map.get(canonical_name) != expected:
+                    expected_volatility = (
+                        expected
+                        if expected is not None and expected > 0.0
+                        else None
+                    )
+                    if volatility_map.get(canonical_name) != expected_volatility:
                         mismatches.append(
-                            (ordered_aliases, ordered_values, "volatility")
+                            (ordered_aliases, ordered_values, "volatility-value")
+                        )
+                    if (canonical_name in volatility_map) != (
+                        expected_volatility is not None
+                    ):
+                        mismatches.append(
+                            (ordered_aliases, ordered_values, "volatility-presence")
                         )
                 if len(mismatches) > case_mismatch_start:
                     failed_cases += 1

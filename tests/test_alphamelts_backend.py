@@ -7039,6 +7039,11 @@ SiO2_Liq Na K Fe
 
 
 def test_subprocess_activity_parser_does_not_tokenize_next_stable_assemblage_banner():
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        extract_reported_quantities,
+    )
+    from simulator.melt_backend.base import EquilibriumResult
+
     backend = AlphaMELTSBackend()
     output = """
 Activity of H2O = 0  Melt fraction = 0.921889
@@ -7060,6 +7065,12 @@ liquid:    SiO2 TiO2 Al2O3 Fe2O3 Cr2O3 FeO
     )
 
     assert result.activity_coefficients == {'H2O': pytest.approx(0.0)}
+    replayed = EquilibriumResult.from_hot(
+        result.to_engine_cache_value(engine_id='alphamelts'),
+        engine_id='alphamelts',
+    )
+    assert replayed.activity_coefficients == {}
+    assert extract_reported_quantities(result)[0] == {}
 
 
 def test_subprocess_activity_parser_accepts_unqualified_table_heading():
@@ -7097,6 +7108,59 @@ H2O_Liq H2O
     assert melts_endmember_to_parent_oxide_activity(
         {"H2O_Liq": 0.0, "H2O": 0.4}, "H2O"
     )[0] == pytest.approx(0.4)
+
+
+def test_zero_activity_is_preserved_only_for_gamma_times_zero_fraction():
+    backend = AlphaMELTSBackend()
+    gamma_x_activities, _gammas = backend._activities_from_coefficients(
+        {"SiO2_Liq": 1.0},
+        {"SiO2": 0.0, "Al2O3": 100.0},
+    )
+    base_gamma_x = backend._emit_equilibrium_result(
+        temperature_C=1200.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+        phases_present=["liquid"],
+        phase_masses_kg={"liquid": 1.0},
+        liquid_fraction=1.0,
+        activity_coefficients=gamma_x_activities,
+        diagnostics={
+            "diagnostic_activity_source": (
+                "activity_coefficients_times_oxide_mole_fraction"
+            ),
+        },
+    )
+    base_direct = backend._emit_equilibrium_result(
+        temperature_C=1200.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+        phases_present=["liquid"],
+        phase_masses_kg={"liquid": 1.0},
+        liquid_fraction=1.0,
+        activity_coefficients={"SiO2_Liq": 0.0},
+        diagnostics={"diagnostic_activity_source": "melt_oxide_activities"},
+    )
+    water_free_gamma_x = backend._emit_equilibrium_result(
+        temperature_C=1200.0,
+        pressure_bar=1.0,
+        fO2_log=-9.0,
+        phases_present=["liquid"],
+        phase_masses_kg={"liquid": 1.0},
+        liquid_fraction=1.0,
+        activity_coefficients={"H2O_Liq": 0.0},
+        diagnostics={
+            "diagnostic_activity_source": (
+                "activity_coefficients_times_oxide_mole_fraction"
+            ),
+        },
+    )
+
+    assert base_gamma_x.activity_coefficients == {"SiO2": 0.0}
+    assert base_direct.activity_coefficients == {}
+    assert water_free_gamma_x.activity_coefficients == {}
+    assert backend._activities_from_coefficients(
+        {"H2O_Liq": 1.0}, {"SiO2": 100.0}
+    )[0] == {}
 
 
 def test_subprocess_inline_activity_does_not_parse_following_phase_prose_as_table():

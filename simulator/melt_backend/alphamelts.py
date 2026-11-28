@@ -2673,16 +2673,28 @@ class _MELTSBackendSupport(MeltBackend):
             # Use the same species identity as the scorer, including liquid
             # endmembers outside the 14-oxide bulk basis such as H2O. Resolve
             # aliases here in report order before serialization can sort them.
+            activity_source = result_diagnostics.get(
+                'diagnostic_activity_source'
+            )
+            preserve_subprocess_zero = (
+                activity_source == 'subprocess_activity_output'
+            )
             identity_activities, _conflicts, _invalid = (
                 _canonical_oxide_activity_projection(
                     activity_source_values,
                     include_liquid_endmembers=True,
+                    preserve_basis_zero=(
+                        activity_source
+                        == 'activity_coefficients_times_oxide_mole_fraction'
+                    ),
+                    preserve_nonbasis_zero=preserve_subprocess_zero,
                 )
             )
             reported_activities = {
                 str(label): float(value)
                 for label, value in activity_source_values.items()
                 if canonical_melt_activity_species_name(str(label)) is None
+                and (float(value) != 0.0 or preserve_subprocess_zero)
             }
             reported_activities.update(identity_activities)
         result_diagnostics.update(activity_diagnostics)
@@ -5410,6 +5422,10 @@ class _MELTSBackendSupport(MeltBackend):
                 ),
             },
         )
+        if activity_coefficients:
+            result_diagnostics['diagnostic_activity_source'] = (
+                'subprocess_activity_output'
+            )
         fO2_header = str(system_values.get('fO2_header') or '')
         has_fO2_echo = (
             fO2_header.lower().startswith('fo2(absolute)')
