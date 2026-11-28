@@ -7966,6 +7966,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             _publish_current_transport_parameter_notices,
             _is_interpolated_vapour_equilibrium,
             _zero_liquid_precedes_interpolation,
+            _solve_live_equilibrium_after_interpolated_hit,
             _current_vapour_batch_hour_availability,
         )
         from simulator.thermal_train import (
@@ -7993,6 +7994,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             pressure_diagnostic if isinstance(pressure_diagnostic, Mapping) else {},
         )
         zero_liquid = _zero_liquid_precedes_interpolation(equilibrium)
+        if interpolated_provenance and not zero_liquid:
+            (
+                live_equilibrium,
+                live_pressure_diagnostic,
+                live_solve_ran,
+            ) = _solve_live_equilibrium_after_interpolated_hit(self)
+            if live_solve_ran:
+                equilibrium = live_equilibrium
+                pressure_diagnostic = live_pressure_diagnostic
+                interpolated_provenance = _is_interpolated_vapour_equilibrium(
+                    equilibrium,
+                    pressure_diagnostic
+                    if isinstance(pressure_diagnostic, Mapping)
+                    else {},
+                )
+                zero_liquid = _zero_liquid_precedes_interpolation(equilibrium)
         if interpolated_provenance and not zero_liquid:
             self._last_vapour_batch_selector_overlay = None
             (
@@ -8230,6 +8247,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             *,
             detail_key: str,
             restart_message: str,
+            member_failures_by_species: Mapping[str, str] | None = None,
         ) -> None:
             fresh = EvaporationMixin._restart_or_refuse_capacity_members(
                 self,
@@ -8239,6 +8257,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 failures,
                 capacity_restart_used=capacity_restart_used,
                 detail_key=detail_key,
+                member_failures_by_species=member_failures_by_species,
             )
             if fresh:
                 raise _RestartCapacitySolve(restart_message)
@@ -8385,12 +8404,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             if provider_decision.late_member_unavailable_by_species:
                 restart_or_refuse_capacity_members(
-                    provider_decision.late_member_unavailable_by_species,
+                    provider_decision.unavailable_by_species,
                     iteration_flux_pressures or {},
                     iteration_overlay,
                     detail_key='provider_unavailable',
                     restart_message=(
                         'Picard provider member became unavailable'
+                    ),
+                    member_failures_by_species=(
+                        provider_decision.late_member_unavailable_by_species
                     ),
                 )
             diagnostic['vapour_batch_flux_overlay'] = iteration_overlay

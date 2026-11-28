@@ -1022,6 +1022,7 @@ def test_live_overlay_keeps_second_late_aux_failure_after_restart(monkeypatch):
     from engines.builtin.evaporation_flux import (
         BuiltinEvaporationFluxProvider,
     )
+    from simulator.state import MOLAR_MASS
 
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
@@ -1033,21 +1034,29 @@ def test_live_overlay_keeps_second_late_aux_failure_after_restart(monkeypatch):
     equilibrium = sim._get_equilibrium()
     real_dispatch = BuiltinEvaporationFluxProvider.dispatch
     mutated = []
+    dispatch_species = []
+    first_diagnostics = []
 
     def refuse_fe_then_remove_si_parent(provider, request):
         controls = dict(request.control_inputs)
         requested = set(
             controls.get("vapour_batch_flux_pressures_Pa", {}) or {}
         )
+        dispatch_species.append(requested)
         if not mutated and {"Fe", "Si"} <= requested:
             masses = dict(controls.get("molar_mass_kg_mol", {}) or {})
             assert masses.get("Fe") is not None
             masses.pop("Fe")
             controls["molar_mass_kg_mol"] = masses
+            sim.vapor_pressures["metals"]["Fe"].pop(
+                "molar_mass_g_mol", None
+            )
+            monkeypatch.delitem(MOLAR_MASS, "Fe", raising=False)
             result = real_dispatch(
                 provider,
                 replace(request, control_inputs=controls),
             )
+            first_diagnostics.append(dict(result.diagnostic or {}))
             sim.vapor_pressures["metals"]["Si"].pop(
                 "parent_oxide", None
             )
@@ -1064,6 +1073,12 @@ def test_live_overlay_keeps_second_late_aux_failure_after_restart(monkeypatch):
 
     assert isinstance(flux, EvaporationFlux)
     assert mutated and {"Fe", "Si"} <= mutated[0]
+    assert len(dispatch_species) >= 2
+    assert "Fe" in dispatch_species[0]
+    assert all("Fe" not in request for request in dispatch_species[1:])
+    assert first_diagnostics[0]["missing_molar_mass"]["Fe"]["policy"] == (
+        "fail_loud_missing_molar_mass"
+    )
     notices = {
         notice["species"]: notice
         for notice in sim._last_vapour_batch_flux_overlay["notices"]
@@ -1977,14 +1992,15 @@ def test_capacity_shadow_refuses_unresolved_vapour_before_empty_source_solve(
 
 @pytest.mark.parametrize(
     ("temperature_C", "liquid_fraction"),
-    ((1600.0, 0.0), (350.0, 1.0)),
+    ((1600.0, 0.0), (1600.0, 1.0)),
 )
-def test_capacity_zero_liquid_precedes_interpolation_guard(
+def test_capacity_zero_liquid_precedes_interpolation_and_live_hit_is_solved(
     monkeypatch,
     temperature_C,
     liquid_fraction,
 ):
     sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = temperature_C
     capacity = FiniteCapacity(1.0)
     cold_train = SimpleNamespace(
@@ -2047,23 +2063,20 @@ def test_capacity_zero_liquid_precedes_interpolation_guard(
         assert isinstance(live_flux, EvaporationFlux)
         assert live_flux.species_kg_hr == {}
     else:
-        monkeypatch.setattr(
-            sim,
-            "_evaporation_flux_control_inputs",
-            lambda *_args, **_kwargs: pytest.fail(
-                "interpolated flux guard must precede capacity controls"
-            ),
-        )
-        with pytest.raises(EvaporationFluxRefusal) as refusal:
-            sim._compute_capacity_coupling_shadow_impl(equilibrium)
+        real_live_solve = sim._get_equilibrium
+        live_solves = []
 
-        assert refusal.value.reason == "interpolated_equilibrium_not_flux_eligible"
-        notices = refusal.value.diagnostic["vapour_batch_flux_overlay"]["notices"]
-        assert notices
-        assert all(
-            notice["reason"] == "interpolated_equilibrium_not_flux_eligible"
-            for notice in notices
-        )
+        def record_live_solve(**kwargs):
+            live_solves.append(dict(kwargs))
+            return real_live_solve(**kwargs)
+
+        monkeypatch.setattr(sim, "_get_equilibrium", record_live_solve)
+        result = sim._compute_capacity_coupling_shadow_impl(equilibrium)
+
+        assert live_solves == [{}]
+        assert isinstance(result, CapacityShadowResult)
+        assert result.evaporation_flux_kg_hr is not None
+        assert sim._last_vapour_batch_flux_overlay["n_flux_pressures"] > 0
 
 
 def test_zero_liquid_capacity_never_reads_interpolated_vapour_inputs(monkeypatch):
@@ -2611,9 +2624,8 @@ def test_provider_terminal_classifier_rejects_series_only_peer():
     assert isinstance(refusal, EvaporationFluxRefusal)
     assert refusal.reason == "vapour_batch_no_debiting_pressure_outcome"
 
-    # A provider-level unavailable status still proceeds when the overlay
-    # proves another channel's physical zero. The missing channel remains
-    # unavailable in the overlay instead of turning the zero into a refusal.
+    # The provider's whole-response status keeps precedence over a secondary
+    # carrier record, even when another channel carries zero proof.
     zero_and_unavailable_overlay = {
         "batch_channel_states": {"Fe": "zero_by_physics", "K": "refusal"},
         "notices": [{
@@ -2623,7 +2635,7 @@ def test_provider_terminal_classifier_rejects_series_only_peer():
             "reason": "alpha authority unavailable",
         }],
     }
-    assert classify(
+    whole_response_refusal = classify(
         SimpleNamespace(),
         "unavailable",
         {
@@ -2638,7 +2650,9 @@ def test_provider_terminal_classifier_rejects_series_only_peer():
         {"K": "alpha authority unavailable"},
         zero_and_unavailable_overlay,
         capacity_solve=True,
-    ) is None
+    )
+    assert isinstance(whole_response_refusal, EvaporationFluxRefusal)
+    assert whole_response_refusal.reason == "evaporation_flux_unavailable"
     same_species_unavailable = classify(
         SimpleNamespace(),
         "ok",

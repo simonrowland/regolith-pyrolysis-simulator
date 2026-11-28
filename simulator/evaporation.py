@@ -1563,6 +1563,20 @@ def _is_interpolated_vapour_equilibrium(
     )
 
 
+def _solve_live_equilibrium_after_interpolated_hit(
+    host: Any,
+) -> tuple[Any, Any, bool]:
+    """Run the configured live equilibrium path after a flux-side cache hit."""
+    live_equilibrium = getattr(host, '_get_equilibrium', None)
+    if not callable(live_equilibrium):
+        return None, {}, False
+    equilibrium = live_equilibrium()
+    pressure_diagnostic = getattr(
+        host, '_last_vapor_pressure_diagnostic', {}
+    )
+    return equilibrium, pressure_diagnostic, True
+
+
 def _append_vapour_batch_unresolved_notice(
     host: Any,
     overlay: dict[str, Any],
@@ -1737,6 +1751,29 @@ def _transport_only_unavailable_result(
     )
 
 
+def _frozen_member_unavailable_by_species(
+    host: Any,
+    unavailable_by_species: Mapping[str, str],
+    *,
+    fallback_members: Iterable[str],
+) -> dict[str, str]:
+    """Intersect late failures with the hour's frozen admitted members."""
+    availability = _current_vapour_batch_hour_availability(host)
+    members = {
+        str(species)
+        for species in (
+            availability.get('admitted_member_species', fallback_members)
+            if isinstance(availability, Mapping)
+            else fallback_members
+        )
+    }
+    return {
+        str(species): str(reason)
+        for species, reason in unavailable_by_species.items()
+        if str(species) in members
+    }
+
+
 def _provider_flux_outcome_refusal(
     host: Any,
     status: Any,
@@ -1753,66 +1790,24 @@ def _provider_flux_outcome_refusal(
         diagnostic,
     ):
         reason = str(diagnostic.get('reason') or '').strip()
-        if 'missing_transport_parameters' in diagnostic and not reason:
-            missing = ', '.join(
-                sorted(diagnostic['missing_transport_parameters'])
-            )
-            reason = (
-                'missing Chapman-Enskog transport parameters for sampled '
-                f'species: {missing}'
-            )
         if not reason:
             reason = (
                 f'evaporation_flux_{status}'
                 if status
                 else 'evaporation_flux_refused'
             )
-        if not capacity_solve:
-            if (
-                provider_unavailable
-                or diagnostic.get('species') is not None
-                or _transport_only_unavailable_result(status, diagnostic)
-            ):
-                outcome = EvaporationMixin._vapour_batch_resolution_outcome(
-                    host,
-                    {},
-                    flux_overlay,
-                    selector_overlay=selector_overlay,
-                    provider_diagnostic=diagnostic,
-                    include_unresolved_notices=True,
-                )
-                return outcome.refusal
-            return EvaporationFluxRefusal(
-                reason,
-                {
-                    **dict(diagnostic),
-                    'reason': reason,
-                    'evaporation_flux_kg_hr': {},
-                },
-            )
-        if not provider_unavailable and diagnostic.get('species') is None:
-            return EvaporationFluxRefusal(
-                reason,
-                {
-                    **dict(diagnostic),
-                    'reason': reason,
-                    'evaporation_flux_kg_hr': {},
-                },
-            )
-        outcome = EvaporationMixin._vapour_batch_resolution_outcome(
-            host,
-            {**diagnostic, 'reason': reason},
-            flux_overlay,
-            selector_overlay=selector_overlay,
-            provider_diagnostic=diagnostic,
-            include_unresolved_notices=True,
-            capacity_solve=True,
+        return EvaporationFluxRefusal(
+            reason,
+            {
+                **dict(diagnostic),
+                'reason': reason,
+                'evaporation_flux_kg_hr': {},
+            },
         )
-        refusal = outcome.refusal
-        if refusal is not None:
-            refusal.diagnostic.update(diagnostic)
-            refusal.diagnostic['reason'] = refusal.reason
-        return refusal
+    if not capacity_solve:
+        # A successful live dispatch owns the hour even when it reports a
+        # species-local omission; those channels stay unavailable in notices.
+        return None
     unresolved_notice = any(
         isinstance(notice, Mapping)
         and notice.get('kind') == 'vapour_batch_unresolved'
@@ -1871,9 +1866,13 @@ def _append_capacity_solve_exclusion_notice(
     overlay: dict[str, Any],
     *,
     resolved_species: Iterable[str],
+    frozen_member_species: Iterable[str],
 ) -> dict[str, Any] | None:
     """Disclose excluded species and the finite-capacity bound directions."""
     resolved_species = frozenset(resolved_species)
+    frozen_member_species = frozenset(
+        str(species) for species in frozen_member_species
+    )
     notices = overlay.get('notices')
     if isinstance(notices, list):
         notices[:] = [
@@ -1893,6 +1892,7 @@ def _append_capacity_solve_exclusion_notice(
             if isinstance(notice, Mapping)
             and notice.get('kind') == 'vapour_batch_unresolved'
             and notice.get('species') is not None
+            and str(notice.get('species')) in frozen_member_species
             and str(notice.get('species')) not in resolved_species
         }
     )
@@ -1945,6 +1945,22 @@ def _capacity_provider_trial_decision(
         if isinstance(final_provider_diagnostic, Mapping)
         else diagnostic
     )
+    whole_response_refusal = _provider_flux_outcome_refusal(
+        host,
+        status,
+        final_diagnostic,
+        {},
+        overlay,
+        selector_overlay=selector_overlay,
+        capacity_solve=False,
+    )
+    if whole_response_refusal is not None:
+        return _CapacityProviderTrialDecision(
+            unavailable_by_species={},
+            late_member_unavailable_by_species={},
+            refusal=whole_response_refusal,
+            exclusion_notice=None,
+        )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
         final_diagnostic,
@@ -1953,35 +1969,35 @@ def _capacity_provider_trial_decision(
         provider_status=status,
     )
     final_resolved = _provider_resolved_flux_species(final_diagnostic, overlay)
-    availability = _current_vapour_batch_hour_availability(host)
-    frozen_members = {
-        str(species)
-        for species in (
-            availability.get('admitted_member_species', ())
+    late_member_unavailable = _frozen_member_unavailable_by_species(
+        host,
+        unavailable,
+        fallback_members=expected_species,
+    )
+    refusal = None
+    if not late_member_unavailable:
+        refusal = _provider_flux_outcome_refusal(
+            host,
+            status,
+            final_diagnostic,
+            unavailable,
+            overlay,
+            selector_overlay=selector_overlay,
+            capacity_solve=True,
+        )
+    exclusion_notice = None
+    if refusal is None and not late_member_unavailable:
+        availability = _current_vapour_batch_hour_availability(host)
+        frozen_member_species = (
+            availability.get('member_species', expected_species)
             if isinstance(availability, Mapping)
             else expected_species
         )
-    }
-    late_member_unavailable = {
-        species: reason
-        for species, reason in unavailable.items()
-        if species in frozen_members
-    }
-    refusal = _provider_flux_outcome_refusal(
-        host,
-        status,
-        final_diagnostic,
-        unavailable,
-        overlay,
-        selector_overlay=selector_overlay,
-        capacity_solve=True,
-    )
-    exclusion_notice = None
-    if refusal is None and not late_member_unavailable:
         exclusion_notice = _append_capacity_solve_exclusion_notice(
             host,
             overlay,
             resolved_species=final_resolved,
+            frozen_member_species=frozen_member_species,
         )
     return _CapacityProviderTrialDecision(
         unavailable_by_species=dict(unavailable),
@@ -2528,6 +2544,7 @@ class EvaporationMixin:
         equilibrium_status: Any = None,
         equilibrium_zero_reason: Any = None,
         effective_pressure_zero_reason: str | None = None,
+        surface_closure_failures: Mapping[str, str] | None = None,
         capacity_solve: bool = False,
     ) -> _VapourBatchResolutionOutcome:
         """Own the shared resolved, physical-zero, and refusal decision."""
@@ -2687,11 +2704,13 @@ class EvaporationMixin:
             and drive.get('driving_force_sign') == 'positive'
             for drive in driving_forces.values()
         )
+        failed_surface_closure = bool(surface_closure_failures)
         if (
             not capacity_solve
             and not error
             and unavailable_species
             and not positive_langmuir_drive
+            and not failed_surface_closure
         ):
             return _VapourBatchResolutionOutcome(
                 resolved_species, 'unresolved_species', evidence, None
@@ -2924,6 +2943,7 @@ class EvaporationMixin:
             equilibrium_status=equilibrium_status,
             equilibrium_zero_reason=equilibrium_zero_reason,
             effective_pressure_zero_reason=effective_pressure_zero_reason,
+            surface_closure_failures=closure_failures,
             capacity_solve=capacity_solve,
         )
         return pressures, dict(closure_failures), outcome
@@ -3933,6 +3953,7 @@ class EvaporationMixin:
         *,
         capacity_solve: bool = False,
         capacity_restart_used: bool = False,
+        member_failures_by_species: Mapping[str, str] | None = None,
     ) -> dict[str, str] | None:
         """Exclude newly refused frozen members before deterministic re-close.
 
@@ -3952,14 +3973,6 @@ class EvaporationMixin:
             ))
             or (capacity_solve and capacity_restart_used)
         )
-        members = set(
-            str(species)
-            for species in (
-                cache.get('admitted_member_species', ())
-                if isinstance(cache, Mapping)
-                else flux_pressures
-            )
-        )
         for species, reason in unavailable_by_species.items():
             _append_vapour_batch_unresolved_notice(
                 self,
@@ -3967,11 +3980,18 @@ class EvaporationMixin:
                 species=str(species),
                 reason=str(reason),
             )
-        fresh = {
-            str(species): str(reason)
-            for species, reason in unavailable_by_species.items()
-            if str(species) in members
-        }
+        fresh = (
+            {
+                str(species): str(reason)
+                for species, reason in member_failures_by_species.items()
+            }
+            if isinstance(member_failures_by_species, Mapping)
+            else _frozen_member_unavailable_by_species(
+                self,
+                unavailable_by_species,
+                fallback_members=flux_pressures,
+            )
+        )
         if not fresh:
             return None
         if restart_used:
@@ -4001,6 +4021,7 @@ class EvaporationMixin:
         capacity_restart_used: bool,
         detail_key: str,
         capacity_solve: bool = True,
+        member_failures_by_species: Mapping[str, str] | None = None,
     ) -> dict[str, str]:
         fresh = EvaporationMixin._restart_for_late_unavailability(
             self,
@@ -4010,6 +4031,7 @@ class EvaporationMixin:
             unavailable_by_species,
             capacity_solve=capacity_solve,
             capacity_restart_used=capacity_restart_used,
+            member_failures_by_species=member_failures_by_species,
         )
         if fresh is None:
             return {}
@@ -4205,12 +4227,14 @@ class EvaporationMixin:
             return return_zero_liquid_flux()
 
         if interpolated_provenance:
-            live_equilibrium = getattr(self, '_get_equilibrium', None)
-            if callable(live_equilibrium):
-                equilibrium = live_equilibrium()
-                vapor_pressure_diagnostic = getattr(
-                    self, '_last_vapor_pressure_diagnostic', {}
-                )
+            (
+                live_equilibrium,
+                live_pressure_diagnostic,
+                live_solve_ran,
+            ) = _solve_live_equilibrium_after_interpolated_hit(self)
+            if live_solve_ran:
+                equilibrium = live_equilibrium
+                vapor_pressure_diagnostic = live_pressure_diagnostic
                 interpolated_provenance = _is_interpolated_vapour_equilibrium(
                     equilibrium,
                     vapor_pressure_diagnostic
@@ -4260,16 +4284,20 @@ class EvaporationMixin:
                     if isinstance(langmuir_surface, Mapping)
                     else {}
                 )
-                EvaporationMixin._record_langmuir_refusal_notices(
-                    self,
-                    flux_overlay_report,
-                    langmuir_surface,
-                    final_pressures=vapor_pressures,
-                    vapor_pressure_diagnostic=vapor_pressure_diagnostic,
-                    overhead_partials_Pa=surface_diagnostic.get(
-                        'overhead_partials_Pa', {}
-                    ),
+                surface_closure_failures = (
+                    EvaporationMixin._record_langmuir_refusal_notices(
+                        self,
+                        flux_overlay_report,
+                        langmuir_surface,
+                        final_pressures=vapor_pressures,
+                        vapor_pressure_diagnostic=vapor_pressure_diagnostic,
+                        overhead_partials_Pa=surface_diagnostic.get(
+                            'overhead_partials_Pa', {}
+                        ),
+                    )
                 )
+            else:
+                surface_closure_failures = {}
             outcome = EvaporationMixin._vapour_batch_resolution_outcome(
                 self,
                 resolve_error,
@@ -4302,6 +4330,7 @@ class EvaporationMixin:
                 effective_pressure_zero_reason=(
                     effective_pressure_source.physical_zero_reason
                 ),
+                surface_closure_failures=surface_closure_failures,
             )
         resolved_channel_states = flux_overlay_report.get(
             'batch_channel_states', {}
@@ -4639,10 +4668,19 @@ class EvaporationMixin:
             from simulator.silent_zero import merge_notes_into_mapping
 
             merge_notes_into_mapping(diagnostic, _partial_sz_notes)
+        diagnostic['vapour_batch_flux_overlay'] = flux_overlay_report
         langmuir_notice = getattr(self, "_last_langmuir_surface_oxygen", None)
         if isinstance(langmuir_notice, dict):
             diagnostic["langmuir_surface_oxygen"] = langmuir_notice
         self._last_evaporation_flux_diagnostic = diagnostic
+        provider_refusal = _provider_flux_outcome_refusal(
+            self,
+            kernel_result.status,
+            diagnostic,
+            {},
+            flux_overlay_report,
+            selector_overlay=selector_flux_overlay,
+        )
         provider_unavailable = _record_unavailable_provider_flux_channels(
             self,
             diagnostic,
@@ -4651,8 +4689,7 @@ class EvaporationMixin:
             flux=flux,
             provider_status=getattr(kernel_result, 'status', None),
         )
-        diagnostic['vapour_batch_flux_overlay'] = flux_overlay_report
-        if provider_unavailable:
+        if provider_refusal is None and provider_unavailable:
             fresh_provider_unavailable = (
                 EvaporationMixin._restart_or_refuse_capacity_members(
                     self,
@@ -4716,14 +4753,6 @@ class EvaporationMixin:
                 'unmeasured_alpha_evaporation_fallback',
                 count=len(unmeasured_alpha_species),
             )
-        provider_refusal = _provider_flux_outcome_refusal(
-            self,
-            kernel_result.status,
-            diagnostic,
-            provider_unavailable,
-            flux_overlay_report,
-            selector_overlay=selector_flux_overlay,
-        )
         if provider_refusal is not None:
             self._last_evaporation_flux_diagnostic = provider_refusal.diagnostic
             raise provider_refusal
