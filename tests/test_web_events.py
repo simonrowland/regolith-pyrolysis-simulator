@@ -3858,6 +3858,7 @@ def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
     sid = "test-hourly-ledger-capture"
     captured_payloads = []
     captured_tick_kwargs = []
+    drive_call_kwargs = []
 
     class Ledger:
         balances = {"process.cleaned_melt": {"SiO2": 1.25}}
@@ -3911,7 +3912,8 @@ def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
         decision_event=None,
     )
 
-    def drive_one(*_args, **_kwargs):
+    def drive_one(*_args, **kwargs):
+        drive_call_kwargs.append(kwargs)
         session.completed = True
         return iter([step_result])
 
@@ -3948,6 +3950,7 @@ def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
             "subprocess_temperature_below_minimum"
         )
         assert captured_tick_kwargs[0]["backend_authoritative"] is False
+        assert drive_call_kwargs[0]["finite_budget"] is False
     finally:
         _clear_simulation_state(sid)
 
@@ -4284,46 +4287,6 @@ def test_real_web_session_uses_canonical_runner_projector(
             "pins": expected_pins,
             "recipe_schema_version": "recipe-schema-v1",
         }
-    finally:
-        client.disconnect()
-        for sid in set(_simulations) - before:
-            _clear_simulation_state(sid)
-
-
-def test_unbudgeted_web_pacing_slice_does_not_emit_run_flags(monkeypatch):
-    _force_socketio_internal_analytical(monkeypatch)
-    app = app_module.create_app()
-    client = _identified_socket_client(app)
-    before = set(_simulations)
-
-    try:
-        client.emit(
-            "start_simulation",
-            {
-                "backend": "internal-analytical",
-                "feedstock": "lunar_mare_low_ti",
-                "mass_kg": 1000,
-                "speed": 0,
-                "track": "pyrolysis",
-            },
-        )
-        sid = (set(_simulations) - before).pop()
-        state = _simulations[sid]
-        session = state["session"]
-        assert session._config.hours == 0
-
-        results = list(web_events.drive_session(
-            session,
-            hours=1,
-            policy=web_events.DecisionPolicy.AUTO_APPLY,
-        ))
-
-        assert len(results) == 1
-        projection = runner_module.RunExecutor().execute_session(session, hours=0)
-        assert not any(
-            flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-            for flag in projection.run_flags
-        )
     finally:
         client.disconnect()
         for sid in set(_simulations) - before:

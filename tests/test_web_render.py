@@ -1079,13 +1079,38 @@ def test_furnace_material_catalog_failure_is_reported():
 
 
 def test_campaign_stop_flags_render_as_text_content():
-    controls = _SIMULATOR_CONTROLS_JS.read_text(encoding="utf-8")
+    rendered = _render_status_strip(
+        sequence=[
+            {
+                "event": "campaign_complete_summary",
+                "payload": {
+                    "campaign": "C4",
+                    "duration_h": 1,
+                    "mass_lost_kg": 0,
+                    "start_mass_kg": 1,
+                    "end_mass_kg": 1,
+                    "energy_electrical_plus_evaporation_kWh": 0,
+                    "energy_scope": "recorded",
+                    "furnace_heat_status": "partial",
+                    "O2_kg": 0,
+                    "flags": [{
+                        "code": "c4_time_capped_without_na_endpoint",
+                        "detail": {"label": "<script>text</script>"},
+                    }],
+                },
+            },
+        ],
+    )
 
-    assert "const flags = Array.isArray(summary.flags) ? summary.flags : [];" in controls
-    assert "flagValue.textContent = flags.map((flag) => {" in controls
-    assert "String(flag?.code || 'campaign_stop')" in controls
-    assert "JSON.stringify(flag.detail)" in controls
-    assert "flagValue.innerHTML" not in controls
+    cells = rendered["steps"][0]["campaignSummaryCells"]
+    labels = [cell["text"] for cell in cells]
+    flag_label_index = labels.index("Campaign Flags")
+    flag_value = cells[flag_label_index + 1]
+
+    assert "c4_time_capped_without_na_endpoint" in flag_value["text"]
+    assert "<script>text</script>" in flag_value["text"]
+    assert flag_value["html"] is None
+    assert flag_value["childCount"] == 0
 
 
 def test_duplicate_pending_starts_accept_only_latest_generation():

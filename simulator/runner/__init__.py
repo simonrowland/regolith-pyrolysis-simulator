@@ -40,7 +40,7 @@ import weakref
 from dataclasses import dataclass, field
 from datetime import datetime, timezone
 from pathlib import Path
-from typing import Any, Iterable, Mapping, Optional, Sequence
+from typing import Any, Iterable, Mapping, Optional
 
 import yaml
 
@@ -148,7 +148,6 @@ from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.session import (
     SimSession,
     SimSessionConfig,
-    _attach_execution_diagnostics,
 )
 from simulator.state import (
     Atmosphere,
@@ -1370,20 +1369,26 @@ class PyrolysisRun:
                 )
         run_metadata = output.get("run_metadata")
         if isinstance(run_metadata, dict):
-            session = None
-            try:
-                session = getattr(execution, "session", None)
-                remember_raw_flags = getattr(
-                    session,
-                    "_remember_result_document_run_flags_source",
-                    None,
-                )
-                if callable(remember_raw_flags):
-                    remember_raw_flags(run_metadata)
-            except Exception:
-                # Diagnostic bookkeeping must not mask the primary envelope.
-                pass
-            _attach_execution_diagnostics(run_metadata, session)
+            if execution.run_flags:
+                existing_flags = run_metadata.get("run_flags")
+                if existing_flags is None:
+                    existing_flags = []
+                elif not isinstance(existing_flags, (list, tuple)):
+                    existing_flags = [existing_flags]
+                run_metadata["run_flags"] = [
+                    *existing_flags,
+                    *(_json_safe(dict(flag)) for flag in execution.run_flags),
+                ]
+            if execution.campaign_stops:
+                existing_stops = run_metadata.get("campaign_stops")
+                if existing_stops is None:
+                    existing_stops = []
+                elif not isinstance(existing_stops, (list, tuple)):
+                    existing_stops = [existing_stops]
+                run_metadata["campaign_stops"] = [
+                    *existing_stops,
+                    *(_json_safe(dict(stop)) for stop in execution.campaign_stops),
+                ]
         return output
 
     def _minimal_failure_output(

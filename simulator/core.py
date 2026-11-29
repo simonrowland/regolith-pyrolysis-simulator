@@ -15701,6 +15701,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         summary['stop_reason'] = stop_reason
         if stop_detail:
             summary['stop_detail'] = str(stop_detail)
+        if campaign_name == 'C4' and stop_reason == 'time_cap':
+            summary['c4_termination'] = dict(
+                getattr(self.campaign_mgr, 'last_c4_termination', {}) or {})
         return summary
 
     def campaign_endpoint_refused(self) -> bool:
@@ -16524,104 +16527,38 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     pending_decision = self.campaign_mgr.get_decision(
                         self.melt.campaign, self.record)
 
-            flags: list[dict[str, object]] = []
-
-            def unresolved_stop_flag(
-                code: str,
-                error: Exception,
-            ) -> dict[str, object]:
-                return {
-                    'kind': 'campaign_stop',
-                    'code': code,
-                    'detail': {
-                        'unresolved': True,
-                        'error_type': type(error).__name__,
-                    },
+            if self._last_campaign_summary.get('stop_reason') == 'time_cap':
+                successor = next_campaign.name if next_campaign is not None else None
+                cap_detail = {
+                    'campaign': finishing_campaign,
+                    'stop_detail': self._last_campaign_summary.get('stop_detail'),
+                    'successor': successor,
                 }
-
-            try:
-                if self._last_campaign_summary.get('stop_reason') == 'time_cap':
-                    successor = (
-                        next_campaign.name
-                        if next_campaign is not None
-                        else None
+                if pending_decision is not None:
+                    cap_detail['pending_decision'] = (
+                        pending_decision.decision_type.name
                     )
-                    stop_flag_detail = {
-                        'campaign': finishing_campaign,
-                        'stop_detail': self._last_campaign_summary.get(
-                            'stop_detail'
-                        ),
-                        'successor': successor,
-                        'ruling': 'd-471',
-                    }
-                    if pending_decision is not None:
-                        stop_flag_detail['pending_decision'] = (
-                            pending_decision.decision_type.name
-                        )
+                flags = [{
+                    'kind': 'campaign_stop',
+                    'code': 'campaign_time_cap_unconverged',
+                    'detail': cap_detail,
+                }]
+                if finishing_campaign == CampaignPhase.C4.name:
+                    termination = self._last_campaign_summary.get(
+                        'c4_termination', {}
+                    )
+                    residual = termination.get('residual_melt', {})
                     flags.append({
                         'kind': 'campaign_stop',
-                        'code': 'campaign_time_cap_unconverged',
-                        'detail': stop_flag_detail,
+                        'code': 'c4_time_capped_without_na_endpoint',
+                        'detail': {
+                            'residual_Na_kg': residual['Na_kg'],
+                            'na_endpoint_threshold_atom_mol': termination[
+                                'na_endpoint_threshold_atom_mol'
+                            ],
+                        },
                     })
-            except Exception as exc:
-                flags.append(
-                    unresolved_stop_flag('campaign_time_cap_unconverged', exc)
-                )
-
-            try:
-                if finishing_campaign == CampaignPhase.C4.name:
-                    termination = getattr(
-                        self.campaign_mgr,
-                        'last_c4_termination',
-                        None,
-                    )
-                    if termination is None:
-                        termination = {}
-                    if not isinstance(termination, Mapping):
-                        raise TypeError('invalid C4 termination metadata')
-                    termination = dict(termination)
-                    self._last_campaign_summary['c4_termination'] = termination
-                    if self._last_campaign_summary.get('stop_reason') == 'time_cap':
-                        residual = termination['residual_melt']
-                        residual_na_kg = residual['Na_kg']
-                        threshold = termination[
-                            'na_endpoint_threshold_atom_mol'
-                        ]
-                        for value in (residual_na_kg, threshold):
-                            if isinstance(value, bool) or not isinstance(
-                                value,
-                                (int, float),
-                            ):
-                                raise TypeError(
-                                    'C4 endpoint diagnostics must be numeric'
-                                )
-                            if not math.isfinite(value):
-                                raise ValueError(
-                                    'C4 endpoint diagnostics must be finite'
-                                )
-                        flags.append({
-                            'kind': 'campaign_stop',
-                            'code': 'c4_time_capped_without_na_endpoint',
-                            'detail': {
-                                'residual_Na_kg': residual_na_kg,
-                                'na_endpoint_threshold_atom_mol': threshold,
-                                'ruling': 'd-471',
-                            },
-                        })
-            except Exception as exc:
-                if self._last_campaign_summary.get('stop_reason') == 'time_cap':
-                    flags.append(
-                        unresolved_stop_flag(
-                            'c4_time_capped_without_na_endpoint',
-                            exc,
-                        )
-                    )
-
-            if flags:
-                try:
-                    self._last_campaign_summary['flags'] = flags
-                except Exception:
-                    pass
+                self._last_campaign_summary['flags'] = flags
 
         backend_transition = getattr(equilibrium, 'ledger_transition', None)
         backend_controls_metal_phase = (

@@ -9,7 +9,6 @@ from types import SimpleNamespace
 import pytest
 
 from simulator.accounting.ledger import AtomLedger, snapshot_atom_ledger
-from simulator.accounting.run_artifact import build_run_artifact
 from simulator.campaigns import (
     CampaignHoldTargetRefusal,
     CampaignPressureSetpointRefusal,
@@ -28,14 +27,12 @@ from simulator.session import (
     SimSession,
     SimSessionConfig,
     StepResult,
-    _configured_campaign_walk,
-    _merge_run_flags,
-    _run_flags_for_export,
     drive_auto_apply,
     drive_session,
 )
 from simulator.state import CampaignPhase, DecisionType
 from simulator.trace import PhysicsTrace
+
 
 def _run(**overrides) -> PyrolysisRun:
     kwargs = {
@@ -52,31 +49,6 @@ def _run(**overrides) -> PyrolysisRun:
     }
     kwargs.update(overrides)
     return PyrolysisRun(**kwargs)
-
-
-def _started_internal_session(run: PyrolysisRun) -> SimSession:
-    backend = InternalAnalyticalBackend()
-    backend.initialize({})
-    session = SimSession()
-    session.start(run._session_config(), backend=backend)
-    return session
-
-
-def _live_budget_flag(session: SimSession) -> dict:
-    session._last_drive_stop = "hour_budget"
-    flags = _run_flags_for_export(session)
-    return next(
-        flag for flag in flags
-        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-    )
-
-
-def _diagnostic_unresolved_flag(session: SimSession) -> dict:
-    session._last_drive_stop = "hour_budget"
-    return next(
-        flag for flag in _run_flags_for_export(session)
-        if flag["code"] == "diagnostic_unresolved"
-    )
 
 
 def test_run_executor_returns_structured_execution():
@@ -101,18 +73,10 @@ def test_short_run_payload_and_ledger_match_rollback_baseline_golden():
     )
 
     payload = deterministic_gate_payload(run._build_output(execution))
-    payload_without_diagnostics = deepcopy(payload)
-    run_metadata_without_diagnostics = payload_without_diagnostics["run_metadata"]
-    run_metadata_without_diagnostics.pop("run_flags", None)
-    run_metadata_without_diagnostics.pop("campaign_stops", None)
-    payload_without_diagnostics_bytes = (
-        json.dumps(
-            payload_without_diagnostics,
-            sort_keys=True,
-            indent=2,
-            allow_nan=False,
-        ) + "\n"
-    ).encode("utf-8")
+    # The runner adds a non-physical run flag in metadata. Keep this golden
+    # scoped to the historical numeric payload; the flag has its own behavior
+    # assertions below.
+    payload["run_metadata"].pop("run_flags", None)
     payload_bytes = (
         json.dumps(payload, sort_keys=True, indent=2, allow_nan=False) + "\n"
     ).encode("utf-8")
@@ -151,13 +115,9 @@ def test_short_run_payload_and_ledger_match_rollback_baseline_golden():
     # Studio-3 actual for this Mars C2A 2 h payload (pins2 log, tree
     # 9666fc129 plus the de32c69ca runner regen). Mars runs diverge between
     # the laptop and studio-3, so this digest is not a laptop re-run.
-    # The new diagnostics are the only intended difference from green.
-    assert hashlib.sha256(payload_without_diagnostics_bytes).hexdigest() == (
-        "718ffcf58809ccc9d85d8f125a7e418b19e711a61d8b6f22ec9279b251d4c751"
-    )
+    # constack merge: repin on gate box
     assert hashlib.sha256(payload_bytes).hexdigest() == (
-        # Mac-Studio-256-3 receipt 54e87930 at ab332cbb5 supplied the full pin.
-        "f5b0f8f0a722f761e6dc6b46cb34b69b8e16e3ad990be5fbeb1a3a650d66c7b9"
+        "718ffcf58809ccc9d85d8f125a7e418b19e711a61d8b6f22ec9279b251d4c751"
     )
     assert hashlib.sha256(ledger_bytes).hexdigest() == (
         "c366b84c33ed81fb2a2c3c376df6cd20ac8366a5ae8e279d1679ba143a9bc4a3"
@@ -179,30 +139,6 @@ def test_run_executor_uses_campaigns_elapsed_override_without_history():
 
     assert config.campaigns_elapsed == pytest.approx(4.0)
     assert execution.campaigns_elapsed == pytest.approx(4.0)
-
-
-def test_batch_output_replaces_stale_campaign_stops_with_empty_history():
-    run = _run(
-        hours=0,
-        run_metadata_overrides={
-            "started_at_utc": "2026-05-30T00:00:00Z",
-            "kernel_commit_sha": "run-executor-fixture",
-            "campaign_stops": [
-                {
-                    "campaign": "C4",
-                    "stop_reason": "time_cap",
-                    "flags": [
-                        {"code": "campaign_time_cap_unconverged"}
-                    ],
-                }
-            ],
-        },
-    )
-    execution = RunExecutor().execute(run._session_config())
-
-    payload = run._build_output(execution)
-
-    assert payload["run_metadata"]["campaign_stops"] == []
 
 
 def test_campaign_transition_history_overrides_campaign_count_fallback():
@@ -488,1631 +424,255 @@ def test_run_executor_advances_after_c4_acquisition_time_cap_without_c6_mislabel
     assert sim._last_c6_refusal_diagnostic == {}
 
 
-def test_c4_time_cap_and_exact_boundary_flags_reach_batch_artifact():
+def test_hour_budget_flag_reports_counts_and_active_campaign() -> None:
+    run = _run(hours=1)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+    start_hour = session.simulator.melt.hour
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    flag = run_flags[0]
+    assert flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+    detail = flag["detail"]
+    assert detail["campaign"] == "C2A"
+    assert detail["steps"] == 1
+    assert detail["limit"] == 1
+    assert detail["campaign_hours"] == 1
+    assert detail["simulated_hours"] == session.simulator.melt.hour - start_hour
+    assert detail["simulated_hours"] == 1
+    manager = session.simulator.campaign_mgr
+    assert detail["campaign_limits"]["max_hold_hr"] == manager._max_hold_hr(
+        CampaignPhase.C2A
+    )
+    assert isinstance(detail["successors_not_reached"], list)
+    assert detail["successors_not_reached"][0] == "C3_K"
+
+    payload = run._build_output(execution)
+    assert payload["run_metadata"]["run_flags"] == list(run_flags)
+
+
+def test_drive_auto_apply_honors_caller_budget_when_config_hours_zero() -> None:
+    run = _run(hours=0)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+
+    list(drive_auto_apply(session, 1))
+
+    flags = getattr(session, "_run_flags", [])
+    assert len(flags) == 1
+    assert flags[0]["code"] == "run_hour_budget_exhausted_mid_campaign"
+    assert flags[0]["detail"]["limit"] == 1
+
+
+def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
     run = _run(
         feedstock_id="lunar_mare_low_ti",
         campaign="C4",
         hours=1,
         additives_kg={},
     )
-    session = _started_internal_session(run)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
     sim = session.simulator
     sim.record.branch = "two"
     sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
+    decisions_before = list(sim.record.decisions)
 
     execution = RunExecutor().execute_session(session, hours=1)
+
     assert execution.status == "ok"
     assert sim.melt.campaign is CampaignPhase.C2A
-
+    assert sim.record.decisions == decisions_before
     c4_stop = next(
         stop for stop in execution.campaign_stops if stop["campaign"] == "C4"
     )
-    assert {flag["code"] for flag in c4_stop["flags"]} == {
+    flags = {flag["code"]: flag for flag in c4_stop["flags"]}
+    assert set(flags) == {
         "campaign_time_cap_unconverged",
         "c4_time_capped_without_na_endpoint",
     }
+    assert flags["campaign_time_cap_unconverged"]["detail"]["successor"] == (
+        "C2A"
+    )
+    termination = sim.campaign_mgr.last_c4_termination
+    assert flags["c4_time_capped_without_na_endpoint"]["detail"] == {
+        "residual_Na_kg": termination["residual_melt"]["Na_kg"],
+        "na_endpoint_threshold_atom_mol": termination[
+            "na_endpoint_threshold_atom_mol"
+        ],
+    }
+    budget_flag = next(
+        flag for flag in getattr(execution, "run_flags", ())
+        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+    )
+    assert budget_flag["detail"]["campaign"] == "C2A"
+    assert budget_flag["detail"]["campaign_hours"] == 0
+    assert budget_flag["detail"]["successors_not_reached"][0] == "C2A"
+
     payload = run._build_output(execution)
-    c4_payload_stop = next(
+    output_stop = next(
         stop for stop in payload["run_metadata"]["campaign_stops"]
         if stop["campaign"] == "C4"
     )
-    generic_flag = next(
-        flag for flag in c4_payload_stop["flags"]
-        if flag["code"] == "campaign_time_cap_unconverged"
-    )
-    assert generic_flag["kind"] == "campaign_stop"
-    assert generic_flag["detail"]["successor"] == "C2A"
-    c4_flag = next(
-        flag for flag in c4_payload_stop["flags"]
-        if flag["code"] == "c4_time_capped_without_na_endpoint"
-    )
-    termination = sim.campaign_mgr.last_c4_termination
-    assert c4_flag["detail"]["residual_Na_kg"] == (
-        termination["residual_melt"]["Na_kg"]
-    )
-    assert c4_flag["detail"]["na_endpoint_threshold_atom_mol"] == (
-        termination["na_endpoint_threshold_atom_mol"]
-    )
-
-    budget_flag = next(
-        flag for flag in execution.run_flags
-        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-    )
-    detail = budget_flag["detail"]
-    assert detail["campaign"] == "C2A"
-    assert detail["hours_run_in_campaign"] == 0
-    assert detail["at_campaign_boundary"] is True
-    assert detail["just_completed_campaign"] == "C4"
-    assert detail["successors_not_reached"][0] == "C2A"
-    assert detail["configured_limits"]["max_hours_override"] == 160.0
-    assert detail["configured_limits"]["setpoint_max_hold_hr"] == (
-        sim.campaign_mgr._campaign_config(CampaignPhase.C2A)["max_hold_hr"]
-    )
-    assert "max_hold_hr" not in detail
-    assert "cap" not in detail
-
+    assert output_stop["flags"] == c4_stop["flags"]
     assert payload["run_metadata"]["run_flags"] == list(execution.run_flags)
-    artifact = build_run_artifact(payload, run_id="b1310-exact-boundary")
-    assert artifact["terminal"]["run_metadata"]["run_flags"] == list(
-        execution.run_flags
-    )
-    assert artifact["terminal"]["run_metadata"]["campaign_stops"]
 
 
-def test_campaign_time_cap_flag_identifies_pending_successor_decision():
-    run = _run(campaign="C2A", hours=1)
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.path = "A_post_mg_boiloff"
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C2A_continuous"]["max_hold_hr"] = 1
-
-    execution = RunExecutor().execute_session(session, hours=1)
-
-    assert sim.pending_decision is not None
-    assert sim.pending_decision.decision_type is DecisionType.C6_PROCEED
-    execution_stop = next(
-        stop for stop in execution.campaign_stops if stop["campaign"] == "C2A"
-    )
-    assert any(
-        flag["code"] == "campaign_time_cap_unconverged"
-        for flag in execution_stop["flags"]
-    )
-    output_stop = next(
-        stop for stop in run._build_output(execution)["run_metadata"]["campaign_stops"]
-        if stop["campaign"] == "C2A"
-    )
-    cap_flag = next(
-        flag for flag in output_stop["flags"]
-        if flag["code"] == "campaign_time_cap_unconverged"
-    )
-    assert cap_flag["detail"]["successor"] is None
-    assert cap_flag["detail"]["pending_decision"] == "C6_PROCEED"
-
-
-def test_completed_c6_no_filters_budget_flag_at_zero_hour_export():
-    run = _run(campaign="C2A", hours=1)
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.path = "A_post_mg_boiloff"
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C2A_continuous"]["max_hold_hr"] = 1
-
-    pending_execution = RunExecutor().execute_session(session, hours=1)
-
-    assert sim.pending_decision is not None
-    assert sim.pending_decision.decision_type is DecisionType.C6_PROCEED
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in pending_execution.run_flags
-    )
-    pending_projection = RunExecutor().execute_session(session, hours=0)
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in pending_projection.run_flags
-    )
-    pending_payload = run._build_output(pending_execution)
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in pending_payload["run_metadata"].get("run_flags", ())
-    )
-
-    session.decide("no")
-    assert session.is_complete()
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in pending_execution.run_flags
-    )
-
-    completed_execution = RunExecutor().execute_session(session, hours=0)
-
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in completed_execution.run_flags
-    )
-    completed_payload = run._build_output(pending_execution)
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in completed_payload["run_metadata"].get("run_flags", ())
-    )
-
-
-def test_budget_flag_uses_live_campaign_adjustment():
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    session.adjust(
-        "campaign_override",
-        23,
-        campaign="C2A",
-        field="max_hours",
-    )
-
-    execution = RunExecutor().execute_session(session, hours=1)
-
-    flag = next(
-        flag for flag in execution.run_flags
-        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-    )
-    assert flag["detail"]["configured_limits"]["max_hours_override"] == 23
-    assert session._last_drive_stop == "hour_budget"
-
-
-def test_unstarted_finite_driver_iterator_does_not_write_stop_state():
-    class LoopSession:
-        _last_drive_stop = None
-        _config = SimpleNamespace(hours=1)
-        simulator = SimpleNamespace(
-            melt=SimpleNamespace(campaign=CampaignPhase.C0)
+class _BudgetDriveProbe:
+    def __init__(
+        self,
+        *,
+        campaign: CampaignPhase = CampaignPhase.C2A,
+        complete: bool = False,
+        complete_after_step: bool = False,
+        pending_after_step: bool = False,
+        stop_reason: str | None = None,
+        failure: Exception | None = None,
+    ) -> None:
+        self._config = SimpleNamespace(hours=1)
+        self._last_drive_stop = None
+        self._run_flags: list[dict] = []
+        self._complete = complete
+        self._complete_after_step = complete_after_step
+        self._pending_after_step = pending_after_step
+        self._pending = None
+        self._stop_reason = stop_reason
+        self._failure = failure
+        self.simulator = SimpleNamespace(
+            melt=SimpleNamespace(hour=0, campaign_hour=0, campaign=campaign),
+            record=SimpleNamespace(),
         )
 
-        def __init__(self):
-            self.advanced = 0
-
-        def is_complete(self):
-            return False
-
-        def pending_decision(self):
-            return None
-
-        def advance(self):
-            self.advanced += 1
-            return SimpleNamespace()
-
-    session = LoopSession()
-
-    steps = drive_auto_apply(session, 1)
-
-    assert session._last_drive_stop is None
-    steps.close()
-    assert session._last_drive_stop is None
-
-    steps = drive_auto_apply(session, 1)
-    next(steps)
-    assert session.advanced == 1
-    assert session._last_drive_stop is None
-    steps.close()
-    assert session._last_drive_stop is None
-
-
-def test_zero_hour_drive_on_unstarted_session_yields_nothing():
-    session = SimSession()
-
-    assert list(drive_session(session, 0, DecisionPolicy.AUTO_APPLY)) == []
-
-
-def test_hour_budget_flag_stops_before_repeated_c2a_after_decision():
-    run = _run(campaign="C2A", hours=1)
-    session = _started_internal_session(run)
-    session.simulator.record.path = "A"
-    session.simulator.record.branch = "two"
-    session.simulator.campaign_mgr.c5_enabled = False
-
-    execution = RunExecutor().execute_session(session, hours=1)
-
-    flag = next(
-        flag for flag in execution.run_flags
-        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-    )
-    detail = flag["detail"]
-    assert detail["successors_not_reached"] == ["C3_K", "C3_NA"]
-    assert detail["decision_dependent"] == {
-        "decision_type": "BRANCH_ONE_TWO",
-    }
-    assert execution.status == "ok"
-
-
-def test_hour_budget_flag_follows_live_manager_c5_route_exactly():
-    session = _started_internal_session(_run(campaign="C4", hours=1))
-    session.simulator.record.path = "A"
-    session.simulator.record.branch = "two"
-    session.simulator.campaign_mgr.c5_enabled = True
-    session.simulator.melt.c5_enabled = False
-
-    flag = _live_budget_flag(session)
-
-    assert flag["detail"]["successors_not_reached"] == [
-        "C5",
-    ]
-    assert flag["detail"]["decision_dependent"] == {
-        "decision_type": "C6_PROCEED",
-    }
-
-
-@pytest.mark.parametrize(
-    "recommendation",
-    ["yes", "no"],
-)
-def test_hour_budget_flag_stops_at_live_pending_decision(recommendation):
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    sim = session.simulator
-    sim.record.path = "A_post_mg_boiloff"
-    sim.record.branch = "two"
-    sim.pending_decision = SimpleNamespace(
-        decision_type=DecisionType.C6_PROCEED,
-        options=("yes", "no"),
-        recommendation=recommendation,
-        context="live C6 recommendation",
-    )
-    sim.paused_for_decision = True
-
-    flag = _live_budget_flag(session)
-
-    detail = flag["detail"]
-    assert detail["pending_decision"]["recommendation"] == recommendation
-    assert detail["successors_not_reached"] == []
-    assert detail["decision_dependent"] == {
-        "decision_type": "C6_PROCEED",
-        "recommendation": recommendation,
-    }
-    assert {
-        "campaign",
-        "hours_run_in_campaign",
-        "at_campaign_boundary",
-        "just_completed_campaign",
-        "successors_not_reached",
-        "configured_limits",
-        "pending_decision",
-        "decision_dependent",
-    } <= detail.keys()
-
-
-def test_terminal_campaign_completion_does_not_emit_hour_budget_flag():
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C7_CA_ALUMINOTHERMIC",
-        hours=1,
-        additives_kg={},
-        runtime_campaign_overrides={"C7": {"max_hours": 1}},
-    )
-    session = _started_internal_session(run)
-
-    execution = RunExecutor().execute_session(session, hours=1)
-
-    assert execution.status == "ok"
-    assert session.is_complete()
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in execution.run_flags
-    )
-    c7_stop = next(
-        stop for stop in execution.campaign_stops
-        if stop["campaign"] == "C7_CA_ALUMINOTHERMIC"
-    )
-    assert c7_stop["stop_reason"] == "time_cap"
-    assert any(
-        flag["code"] == "campaign_time_cap_unconverged"
-        for flag in c7_stop["flags"]
-    )
-    output_stop = next(
-        stop for stop in run._build_output(execution)["run_metadata"]["campaign_stops"]
-        if stop["campaign"] == "C7_CA_ALUMINOTHERMIC"
-    )
-    assert any(
-        flag["code"] == "campaign_time_cap_unconverged"
-        for flag in output_stop["flags"]
-    )
-
-
-def test_resumed_terminal_execution_does_not_export_prior_budget_flag():
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C7_CA_ALUMINOTHERMIC",
-        hours=1,
-        additives_kg={},
-        runtime_campaign_overrides={"C7": {"max_hours": 2}},
-    )
-    session = _started_internal_session(run)
-
-    truncated_execution = RunExecutor().execute_session(session, hours=1)
-    assert not session.is_complete()
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in truncated_execution.run_flags
-    )
-
-    completed_execution = RunExecutor().execute_session(session, hours=1)
-
-    assert session.is_complete()
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in truncated_execution.run_flags
-    )
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in completed_execution.run_flags
-    )
-    artifact = build_run_artifact(
-        run._build_output(completed_execution),
-        run_id="resumed-terminal-run",
-    )
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in artifact["terminal"]["run_metadata"].get("run_flags", ())
-    )
-
-
-def test_driver_replaces_budget_flag_after_each_advancing_call():
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C7_CA_ALUMINOTHERMIC",
-        hours=1,
-        additives_kg={},
-        runtime_campaign_overrides={"C7": {"max_hours": 2}},
-    )
-    session = _started_internal_session(run)
-
-    list(drive_auto_apply(session, 1))
-    assert not session.is_complete()
-    assert session._last_drive_stop == "hour_budget"
-    first_execution = RunExecutor().execute_session(session, hours=0)
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in first_execution.run_flags
-    )
-
-    list(drive_auto_apply(session, 1))
-    assert session.is_complete()
-    assert session._last_drive_stop == "campaign_complete"
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in first_execution.run_flags
-    )
-
-    projected_execution = RunExecutor().execute_session(session, hours=0)
-
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in projected_execution.run_flags
-    )
-
-
-def test_zero_hour_campaign_completion_exports_only_new_run_flags():
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C7_CA_ALUMINOTHERMIC",
-        hours=1,
-        additives_kg={},
-        runtime_campaign_overrides={"C7": {"max_hours": 2}},
-        until_campaign_complete=True,
-    )
-    session = _started_internal_session(run)
-
-    list(drive_auto_apply(session, 1))
-    assert not session.is_complete()
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in _run_flags_for_export(session)
-    )
-
-    completed_execution = RunExecutor().execute_session(session, hours=0)
-
-    assert session.is_complete()
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in completed_execution.run_flags
-    )
-    artifact = build_run_artifact(
-        run._build_output(completed_execution),
-        run_id="zero-hour-campaign-completion",
-    )
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in artifact["terminal"]["run_metadata"].get("run_flags", ())
-    )
-
-    projected_execution = RunExecutor().execute_session(session, hours=0)
-
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in projected_execution.run_flags
-    )
-
-
-def test_offline_result_document_factory_passes_flags_through_unchanged():
-    stored_flags = [{
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-        "detail": {"campaign": "recorded"},
-    }, "legacy"]
-    document = {
-        "status": "ok",
-        "run_metadata": {"run_flags": stored_flags},
-    }
-    session = SimSession()
-    session._config = SimpleNamespace(
-        result_document_factory=lambda _active: document,
-    )
-
-    exported = session.result_document()
-
-    assert exported is document
-    assert exported["run_metadata"]["run_flags"] is stored_flags
-    assert session._result_document is None
-
-
-def test_run_flag_export_preserves_legacy_entries_when_eligibility_fails(monkeypatch):
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    session._last_drive_stop = "hour_budget"
-
-    def fail_is_complete():
-        raise RuntimeError("completion check failed")
-
-    monkeypatch.setattr(session.simulator, "is_complete", fail_is_complete)
-    metadata = {"run_flags": ["legacy notice"]}
-    from simulator.runner import _attach_execution_diagnostics
-
-    _attach_execution_diagnostics(metadata, session)
-
-    assert metadata["run_flags"] == [
-        "legacy notice",
-        {
-            "kind": "run_diagnostic",
-            "code": "diagnostic_unresolved",
-            "error_type": "RuntimeError",
-        },
-    ]
-
-
-@pytest.mark.parametrize(
-    "legacy_flags",
-    [1, "legacy", {"legacy": True}],
-)
-def test_non_sequence_run_flags_round_trip_without_coercion(legacy_flags):
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    session._set_result_document({
-        "status": "ok",
-        "run_metadata": {"run_flags": legacy_flags},
-    })
-
-    assert session._result_document["run_metadata"]["run_flags"] == legacy_flags
-    assert session.result_document()["run_metadata"]["run_flags"] == legacy_flags
-
-    from simulator.runner import _attach_execution_diagnostics
-
-    metadata = {"run_flags": legacy_flags}
-    _attach_execution_diagnostics(metadata, session)
-    assert metadata["run_flags"] == legacy_flags
-
-
-def test_batch_budget_flag_is_appended_to_legacy_scalar_override():
-    run = _run(
-        campaign="C2A",
-        hours=1,
-        run_metadata_overrides={"run_flags": "legacy"},
-    )
-    execution = RunExecutor().execute(run._session_config())
-
-    payload = run._build_output(execution)
-    run_flags = payload["run_metadata"]["run_flags"]
-
-    assert run_flags[0] == "legacy"
-    assert run_flags[1]["code"] == "run_hour_budget_exhausted_mid_campaign"
-
-
-def test_equal_budget_flag_keeps_its_recorded_position():
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    current_budget_flag = _live_budget_flag(session)
-    stored_flags = [current_budget_flag, "legacy notice"]
-    session._set_result_document({
-        "status": "ok",
-        "run_metadata": {"run_flags": stored_flags},
-    })
-
-    exported_flags = session.result_document()["run_metadata"]["run_flags"]
-
-    assert exported_flags is stored_flags
-    assert exported_flags == [current_budget_flag, "legacy notice"]
-
-
-def test_result_document_replaces_equal_non_list_budget_flag_with_live_flag():
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    current_budget_flag = _live_budget_flag(session)
-    session._set_result_document({
-        "status": "ok",
-        "run_metadata": {"run_flags": current_budget_flag},
-    })
-
-    exported_flags = session.result_document()["run_metadata"]["run_flags"]
-
-    assert exported_flags == current_budget_flag
-
-
-def test_result_document_replaces_stale_budget_flags_with_live_flag():
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    current_budget_flag = _live_budget_flag(session)
-    stale_budget_flag = {
-        **current_budget_flag,
-        "detail": {**current_budget_flag["detail"], "hours_run_in_campaign": 9},
-    }
-    stored_flags = [current_budget_flag, "legacy", stale_budget_flag]
-    session._set_result_document({
-        "status": "ok",
-        "run_metadata": {
-            "run_flags": stored_flags,
-        },
-    })
-
-    exported_flags = session.result_document()["run_metadata"]["run_flags"]
-    assert exported_flags == [current_budget_flag, "legacy"]
-    assert exported_flags is not stored_flags
-
-
-@pytest.mark.parametrize(
-    "legacy_flags",
-    [
-        {
-            "kind": "run_diagnostic",
-            "code": "legacy_notice",
-            "message": "operator note",
-        },
-        "legacy notice",
-    ],
-)
-def test_live_document_remerges_raw_legacy_run_flags_once(legacy_flags):
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C2A",
-        hours=1,
-        additives_kg={},
-        run_metadata_overrides={"run_flags": legacy_flags},
-    )
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.path = "A_post_mg_boiloff"
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C2A_continuous"]["max_hold_hr"] = 1
-
-    execution = RunExecutor().execute_session(session, hours=1)
-    batch_payload = run._build_output(execution)
-    batch_flags = batch_payload["run_metadata"]["run_flags"]
-    live_flag = next(
-        flag for flag in execution.run_flags
-        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-    )
-    expected_flags = [legacy_flags, live_flag]
-    assert batch_flags == expected_flags
-    assert batch_flags[0] == legacy_flags
-    assert batch_flags[1] == live_flag
-    assert batch_flags[1]["code"] == "run_hour_budget_exhausted_mid_campaign"
-
-    session._set_result_document(batch_payload)
-
-    result_flags = session.result_document()["run_metadata"]["run_flags"]
-    assert result_flags == expected_flags
-    assert result_flags[0] == legacy_flags
-    assert result_flags[1] == live_flag
-    assert result_flags[1]["code"] == "run_hour_budget_exhausted_mid_campaign"
-
-
-def test_live_document_replaces_stale_non_list_budget_flag():
-    stale_flag = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-        "detail": {"campaign": "recorded", "hours_run_in_campaign": 9},
-    }
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C2A",
-        hours=1,
-        additives_kg={},
-        run_metadata_overrides={"run_flags": stale_flag},
-    )
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.path = "A_post_mg_boiloff"
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C2A_continuous"]["max_hold_hr"] = 1
-
-    execution = RunExecutor().execute_session(session, hours=1)
-    batch_payload = run._build_output(execution)
-    batch_flags = batch_payload["run_metadata"]["run_flags"]
-    live_flag = next(
-        flag for flag in execution.run_flags
-        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-    )
-    assert batch_flags == live_flag
-
-    session._set_result_document(batch_payload)
-
-    assert session.result_document()["run_metadata"]["run_flags"] == live_flag
-
-
-@pytest.mark.parametrize(
-    ("stored_flags", "expected_present"),
-    [
-        (
-            {
-                "kind": "run_diagnostic",
-                "code": "run_hour_budget_exhausted_mid_campaign",
-                "detail": {"campaign": "recorded"},
-            },
-            False,
-        ),
-        (None, True),
-    ],
-)
-def test_live_document_drops_only_stale_budget_flag_without_live_flag(
-    monkeypatch,
-    stored_flags,
-    expected_present,
-):
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    session._set_result_document({
-        "status": "ok",
-        "run_metadata": {"run_flags": stored_flags},
-    })
-    monkeypatch.setattr(
-        "simulator.session._run_flags_for_export",
-        lambda _session: [],
-    )
-
-    exported = session.result_document()["run_metadata"]
-
-    assert ("run_flags" in exported) is expected_present
-    if expected_present:
-        assert exported["run_flags"] is None
-
-
-def test_failure_envelope_survives_campaign_stop_projection_failure(monkeypatch):
-    run = _run(campaign="C2A", hours=1)
-    session = _started_internal_session(run)
-    execution = RunExecutor().execute_session(session, hours=1)
-    execution = replace(
-        execution,
-        status="failed",
-        reason="primary_failure",
-        error_message="primary execution failure",
-        envelope_detail_unavailable="diagnostic envelope unavailable",
-    )
-
-    def raise_campaign_stop_projection(_session, *, unresolved_errors=None):
-        raise RuntimeError("campaign stop projection failed")
-
-    monkeypatch.setattr(
-        "simulator.session._campaign_stops_for_trace",
-        raise_campaign_stop_projection,
-    )
-
-    payload = run._build_output(execution)
-
-    assert payload["status"] == "failed"
-    assert payload["reason"] == "primary_failure"
-    assert "primary execution failure" in payload["error_message"]
-    assert "diagnostic envelope unavailable" in payload["error_message"]
-    assert payload["run_metadata"]["run_flags"]
-    assert "campaign_stops" not in payload["run_metadata"]
-    assert {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "RuntimeError",
-    } in payload["run_metadata"]["run_flags"]
-
-
-def test_successful_output_survives_campaign_stop_projection_failure(monkeypatch):
-    run = _run(campaign="C2A", hours=1)
-    session = _started_internal_session(run)
-    execution = RunExecutor().execute_session(session, hours=1)
-    base_payload = run._build_output_detail(execution)
-
-    def raise_campaign_stop_projection(_session, *, unresolved_errors=None):
-        raise RuntimeError("campaign stop projection failed")
-
-    monkeypatch.setattr(
-        "simulator.session._campaign_stops_for_trace",
-        raise_campaign_stop_projection,
-    )
-
-    payload = run._build_output(execution)
-
-    assert payload["status"] == base_payload["status"]
-    assert payload["run_metadata"]["run_flags"]
-    assert "campaign_stops" not in payload["run_metadata"]
-    assert {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "RuntimeError",
-    } in payload["run_metadata"]["run_flags"]
-
-
-def test_cached_failure_document_survives_campaign_stop_projection_failure(
-    monkeypatch,
-):
-    run = _run(campaign="C2A", hours=1)
-    session = _started_internal_session(run)
-    execution = RunExecutor().execute_session(session, hours=1)
-    execution = replace(
-        execution,
-        status="failed",
-        reason="primary_failure",
-        error_message="primary execution failure",
-        envelope_detail_unavailable="diagnostic envelope unavailable",
-    )
-    base_document = run._minimal_failure_output(execution)
-    session._set_result_document(base_document)
-
-    def raise_campaign_stop_projection(_session, *, unresolved_errors=None):
-        raise RuntimeError("campaign stop projection failed")
-
-    monkeypatch.setattr(
-        "simulator.session._campaign_stops_for_trace",
-        raise_campaign_stop_projection,
-    )
-
-    exported = session.result_document()
-
-    assert exported["status"] == base_document["status"]
-    assert exported["reason"] == "primary_failure"
-    assert exported["run_metadata"]["run_flags"]
-    assert "campaign_stops" not in exported["run_metadata"]
-    assert {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "RuntimeError",
-    } in exported["run_metadata"]["run_flags"]
-
-
-def test_result_document_returns_original_if_mapping_enumeration_fails():
-    from collections.abc import Mapping
-
-    class BrokenDocument(Mapping):
-        def __getitem__(self, key):
-            raise KeyError(key)
-
-        def __iter__(self):
-            raise RuntimeError("document enumeration failed")
-
-        def __len__(self):
-            return 0
-
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    document = BrokenDocument()
-    session._set_result_document(document)
-
-    assert session.result_document() is document
-
-
-def test_malformed_c4_residual_diagnostic_does_not_abort_hour(monkeypatch):
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C4",
-        hours=1,
-        additives_kg={},
-    )
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
-    snapshots_before = len(sim.record.snapshots)
-    capture_summary = sim._capture_campaign_summary
-
-    def capture_with_malformed_residual(campaign_name):
-        summary = capture_summary(campaign_name)
-        if campaign_name == "C4":
-            sim.campaign_mgr.last_c4_termination["residual_melt"] = (
-                {"Na_kg": "malformed residual"}
-            )
-        return summary
-
-    monkeypatch.setattr(
-        sim,
-        "_capture_campaign_summary",
-        capture_with_malformed_residual,
-    )
-
-    execution = RunExecutor().execute_session(session, hours=1)
-
-    assert execution.status == "ok"
-    assert sim.melt.hour == 1
-    assert len(sim.record.snapshots) == snapshots_before + 1
-    assert sim.melt.campaign is CampaignPhase.C2A
-    output = run._build_output(execution)
-    c4_stop = next(
-        stop for stop in output["run_metadata"]["campaign_stops"]
-        if stop["campaign"] == "C4"
-    )
-    generic_flag = next(
-        flag for flag in c4_stop["flags"]
-        if flag["code"] == "campaign_time_cap_unconverged"
-    )
-    malformed_flag = next(
-        flag for flag in c4_stop["flags"]
-        if flag["code"] == "c4_time_capped_without_na_endpoint"
-    )
-    assert generic_flag["detail"]["successor"] == "C2A"
-    assert malformed_flag["detail"] == {
-        "unresolved": True,
-        "error_type": "TypeError",
-    }
-    assert "residual_Na_kg" not in malformed_flag["detail"]
-    assert {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "TypeError",
-    } in output["run_metadata"]["run_flags"]
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        and flag["detail"]["campaign"] == "C2A"
-        for flag in output["run_metadata"]["run_flags"]
-    )
-
-
-def test_budget_flag_build_failure_keeps_campaign_stop_flags(monkeypatch):
-    import simulator.session as session_module
-
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C4",
-        hours=1,
-        additives_kg={},
-    )
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
-
-    def fail_budget_flag_build(*args, **kwargs):
-        raise RuntimeError("injected budget flag build failure")
-
-    monkeypatch.setattr(
-        session_module,
-        "_configured_campaign_walk",
-        fail_budget_flag_build,
-    )
-
-    execution = RunExecutor().execute_session(session, hours=1)
-    output = run._build_output(execution)
-
-    assert execution.status == "ok"
-    assert sim.melt.hour == 1
-    assert sim.melt.campaign is CampaignPhase.C2A
-    unresolved_flag = next(
-        flag for flag in output["run_metadata"]["run_flags"]
-        if flag["code"] == "diagnostic_unresolved"
-    )
-    assert unresolved_flag == {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "RuntimeError",
-    }
-    assert all(
-        flag["code"] != "run_hour_budget_exhausted_mid_campaign"
-        for flag in output["run_metadata"]["run_flags"]
-    )
-    assert output["run_metadata"]["run_flags"] == [unresolved_flag]
-    c4_stop = next(
-        stop for stop in output["run_metadata"]["campaign_stops"]
-        if stop["campaign"] == "C4"
-    )
-    assert {flag["code"] for flag in c4_stop["flags"]} == {
-        "campaign_time_cap_unconverged",
-        "c4_time_capped_without_na_endpoint",
-    }
-
-
-def test_result_document_getter_returns_original_if_metadata_enumeration_fails():
-    from collections.abc import Mapping
-
-    class BrokenRunMetadata(Mapping):
-        def __getitem__(self, key):
-            raise KeyError(key)
-
-        def __iter__(self):
-            raise RuntimeError("run metadata enumeration failed")
-
-        def __len__(self):
-            return 0
-
-        def get(self, key, default=None):
-            return default
-
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    document = {"status": "ok", "run_metadata": BrokenRunMetadata()}
-    session._set_result_document(document)
-
-    assert session.result_document() is document
-
-
-@pytest.mark.parametrize(
-    "document",
-    [
-        {"status": "ok"},
-        {"status": "ok", "run_metadata": None},
-    ],
-)
-def test_live_result_document_creates_missing_run_metadata(document):
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    session._last_drive_stop = "hour_budget"
-    session._set_result_document(document)
-
-    exported = session.result_document()
-
-    assert exported["run_metadata"]["run_flags"] == [
-        _live_budget_flag(session)
-    ]
-
-
-@pytest.mark.parametrize("stored_flags", [None, 1])
-def test_malformed_campaign_summary_flags_do_not_suppress_live_budget_flag(
-    stored_flags,
-):
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    session._last_drive_stop = "hour_budget"
-    session._step_results.append(
-        SimpleNamespace(campaign_summary={"flags": stored_flags})
-    )
-
-    flags = _run_flags_for_export(session)
-
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in flags
-    )
-    assert not any(flag["code"] == "diagnostic_unresolved" for flag in flags)
-
-
-@pytest.mark.parametrize(
-    ("stored_metadata", "error_type"),
-    [("legacy metadata", "str"), (7, "int"), (["legacy"], "list")],
-)
-def test_live_result_document_replaces_non_mapping_metadata_with_unresolved(
-    stored_metadata,
-    error_type,
-):
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    session._last_drive_stop = "hour_budget"
-    session._set_result_document({
-        "status": "ok",
-        "run_metadata": stored_metadata,
-    })
-
-    exported = session.result_document()
-
-    assert isinstance(exported["run_metadata"], dict)
-    assert {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": error_type,
-    } in exported["run_metadata"]["run_flags"]
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in exported["run_metadata"]["run_flags"]
-    )
-
-
-def test_campaign_stop_flag_copy_failure_does_not_abort_executor(monkeypatch):
-    import simulator.session as session_module
-
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C4",
-        hours=1,
-        additives_kg={},
-    )
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
-    real_deepcopy = session_module.copy.deepcopy
-
-    def fail_stop_flag_copy(value, memo=None):
-        if (
-            isinstance(value, dict)
-            and value.get("code") == "campaign_time_cap_unconverged"
-        ):
-            raise RuntimeError("stop flag copy failed")
-        return real_deepcopy(value, memo)
-
-    monkeypatch.setattr(session_module.copy, "deepcopy", fail_stop_flag_copy)
-
-    execution = RunExecutor().execute_session(session, hours=1)
-    output = run._build_output(execution)
-
-    assert execution.status == "ok"
-    assert sim.melt.hour == 1
-    assert sim.melt.campaign is CampaignPhase.C2A
-    c4_stop = next(
-        stop for stop in execution.campaign_stops
-        if stop["campaign"] == "C4"
-    )
-    assert "flags" not in c4_stop
-    assert {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "RuntimeError",
-    } in output["run_metadata"]["run_flags"]
-
-
-def test_transient_campaign_stop_copy_failure_does_not_mutate_step_history(
-    monkeypatch,
-):
-    import simulator.session as session_module
-
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C4",
-        hours=1,
-        additives_kg={},
-    )
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
-    RunExecutor().execute_session(session, hours=1)
-    c4_result = next(
-        result for result in session._step_results
-        if result.campaign_summary
-        and result.campaign_summary.get("campaign") == "C4"
-    )
-    summary = c4_result.campaign_summary
-    original_summary = deepcopy(summary)
-    session._set_result_document({"status": "ok", "run_metadata": {}})
-
-    real_deepcopy = session_module.copy.deepcopy
-    copy_failed = False
-
-    def fail_once(value, memo=None):
-        nonlocal copy_failed
-        if (
-            not copy_failed
-            and isinstance(value, dict)
-            and value.get("code") == "campaign_time_cap_unconverged"
-        ):
-            copy_failed = True
-            raise RuntimeError("transient stop flag copy failure")
-        return real_deepcopy(value, memo)
-
-    monkeypatch.setattr(session_module.copy, "deepcopy", fail_once)
-
-    exported = session.result_document()
-
-    assert copy_failed
-    assert summary == original_summary
-    assert {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "RuntimeError",
-    } in exported["run_metadata"]["run_flags"]
-
-
-def test_live_result_document_recomputes_budget_flag_when_chain_completes():
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C2A",
-        hours=1,
-        additives_kg={},
-    )
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.path = "A_post_mg_boiloff"
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C2A_continuous"]["max_hold_hr"] = 1
-
-    execution = RunExecutor().execute_session(session, hours=1)
-    session._set_result_document(run._build_output(execution))
-    assert any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in session.result_document()["run_metadata"]["run_flags"]
-    )
-    assert sim.pending_decision is not None
-    assert sim.pending_decision.decision_type is DecisionType.C6_PROCEED
-
-    session.decide("no")
-    assert session.is_complete()
-
-    completed = session.result_document()
-    assert not any(
-        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-        for flag in completed["run_metadata"].get("run_flags", ())
-    )
-
-
-def test_failed_live_flag_merge_drops_stale_budget_flags_after_no_decision(
-    monkeypatch,
-):
-    import simulator.session as session_module
-
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    sim = session.simulator
-    sim.record.path = "A_post_mg_boiloff"
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C2A_continuous"]["max_hold_hr"] = 1
-    RunExecutor().execute_session(session, hours=1)
-    assert sim.pending_decision is not None
-
-    stale_budget_flag = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-        "detail": {"stale": True},
-    }
-    session._set_result_document({
-        "status": "ok",
-        "run_metadata": {
-            "run_flags": ["legacy notice", stale_budget_flag, "keep me"],
-        },
-    })
-    session.decide("no")
-    assert session.is_complete()
-
-    def fail_live_merge(*args, **kwargs):
-        raise RuntimeError("run flag merge failed")
-
-    monkeypatch.setattr(session_module, "_merge_run_flags", fail_live_merge)
-
-    exported_flags = session.result_document()["run_metadata"]["run_flags"]
-
-    assert exported_flags == [
-        "legacy notice",
-        "keep me",
-        {
-            "kind": "run_diagnostic",
-            "code": "diagnostic_unresolved",
-            "error_type": "RuntimeError",
-        },
-    ]
-
-
-def test_budget_flag_successor_walk_does_not_copy_batch_history():
-    class UncopyableHistoryEntry:
-        def __deepcopy__(self, memo):
-            raise AssertionError("campaign history must not be copied for routing")
-
-    session = _started_internal_session(_run(campaign="C4", hours=1))
-    sim = session.simulator
-    sim.record.path = "A"
-    sim.record.branch = "two"
-    sim.record.snapshots.append(UncopyableHistoryEntry())
-    original_pending_overrides = sim.campaign_mgr._pending_post_mg_c2a_overrides
-
-    phases, decision_dependent = _configured_campaign_walk(
-        sim.campaign_mgr,
-        CampaignPhase.C4,
-        sim.record,
-    )
-
-    assert [phase.name for phase in phases] == ["C4", "C2A"]
-    assert decision_dependent is not None
-    assert sim.record.path == "A"
-    assert (
-        sim.campaign_mgr._pending_post_mg_c2a_overrides
-        is original_pending_overrides
-    )
-
-
-@pytest.mark.parametrize("stored", [None, {"legacy": True}])
-def test_merge_run_flags_returns_non_list_unchanged_without_live_flag(stored):
-    merged = _merge_run_flags(stored, None)
-
-    assert merged is stored
-
-
-def test_merge_run_flags_drops_non_list_budget_flag_without_live_flag():
-    stale = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-        "detail": {"stale": True},
-    }
-
-    assert _merge_run_flags(stale, None) is None
-
-
-def test_merge_run_flags_keeps_scalar_before_live_flag():
-    live = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-    }
-
-    assert _merge_run_flags("legacy", live) == ["legacy", live]
-
-
-def test_merge_run_flags_replaces_equal_non_list_budget_value_with_live_flag():
-    live = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-        "detail": {"campaign": "C2A"},
-    }
-    stored = dict(live)
-
-    assert _merge_run_flags(stored, live) is live
-
-
-def test_merge_run_flags_returns_list_unchanged_without_budget_or_live_flag():
-    stored = ["legacy"]
-
-    assert _merge_run_flags(stored, None) is stored
-
-
-def test_merge_run_flags_appends_live_flag_when_list_has_none():
-    stored = ["legacy"]
-    live = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-    }
-
-    merged = _merge_run_flags(stored, live)
-
-    assert merged == ["legacy", live]
-    assert merged is not stored
-
-
-def test_merge_run_flags_drops_all_budget_flags_without_live_flag():
-    first = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-    }
-    stale = {**first, "detail": {"stale": True}}
-
-    assert _merge_run_flags([first, "legacy", stale], None) == ["legacy"]
-
-
-def test_merge_run_flags_collapses_budget_flags_at_first_position():
-    first = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-    }
-    stale = {**first, "detail": {"stale": True}}
-    live = {**first, "detail": {"current": True}}
-
-    assert _merge_run_flags([first, "legacy", stale], live) == [live, "legacy"]
-
-
-def test_merge_run_flags_returns_same_list_when_result_is_unchanged():
-    live = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-    }
-    stored = [live, "legacy"]
-
-    assert _merge_run_flags(stored, live) is stored
-
-
-@pytest.mark.parametrize(
-    ("stored", "live"),
-    [
-        (None, None),
-        ("legacy", None),
-        ("legacy", {
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-        }),
-        ({"legacy": True}, {
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-        }),
-        ({
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"stale": True},
-        }, {
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"live": True},
-        }),
-        ({
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"live": True},
-        }, {
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"live": True},
-        }),
-        ({
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"stale": True},
-        }, None),
-        ([], None),
-        (["legacy"], None),
-        (["legacy"], {
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-        }),
-        ([{
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"stale": True},
-        }, "legacy", {
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"stale": True},
-        }], {
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"live": True},
-        }),
-        ([{
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-            "detail": {"stale": True},
-        }, "legacy"], None),
-        ([{
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-        }, "legacy"], {
-            "kind": "run_diagnostic",
-            "code": "run_hour_budget_exhausted_mid_campaign",
-        }),
-    ],
-)
-def test_merge_run_flags_is_idempotent_for_each_branch(stored, live):
-    merged = _merge_run_flags(stored, live)
-
-    assert _merge_run_flags(merged, live) == merged
-
-
-@pytest.mark.parametrize("legacy_flags", [[], None])
-def test_offline_run_flag_values_survive_result_and_runner_projection(
-    legacy_flags,
-):
-    session = SimSession()
-    session._set_result_document({
-        "status": "ok",
-        "run_metadata": {"run_flags": legacy_flags},
-    })
-
-    assert session.result_document()["run_metadata"]["run_flags"] == legacy_flags
-
-    from simulator.runner import _attach_execution_diagnostics
-
-    metadata = {"run_flags": legacy_flags}
-    _attach_execution_diagnostics(metadata, session)
-    assert metadata["run_flags"] == legacy_flags
-
-
-def test_budget_flag_contains_json_safe_unresolved_cyclic_limit():
-    session = _started_internal_session(_run(campaign="C2A", hours=1))
-    cyclic_limit = []
-    cyclic_limit.append(cyclic_limit)
-    session.simulator.campaign_mgr._campaign_config(
-        session.simulator.melt.campaign
-    )["max_hold_hr"] = cyclic_limit
-
-    flag = _diagnostic_unresolved_flag(session)
-
-    assert flag == {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "RecursionError",
-    }
-    from simulator.runner import _attach_execution_diagnostics
-
-    metadata = {"run_flags": [flag]}
-    _attach_execution_diagnostics(metadata, session)
-    assert metadata["run_flags"] == [flag]
-
-
-def test_resumed_execution_campaign_stops_include_only_new_stops():
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C4",
-        hours=1,
-        additives_kg={},
-    )
-    session = _started_internal_session(run)
-    session.simulator.record.branch = "two"
-    session.simulator.campaign_mgr.campaigns[
-        "C4"
-    ]["max_target_acquisition_hr"] = 1.0
-
-    first_execution = RunExecutor().execute_session(session, hours=1)
-    assert any(
-        stop["campaign"] == "C4" for stop in first_execution.campaign_stops
-    )
-
-    resumed_execution = RunExecutor().execute_session(session, hours=1)
-
-    assert not any(
-        stop["campaign"] == "C4" for stop in resumed_execution.campaign_stops
-    )
-    payload = run._build_output(resumed_execution)
-    assert any(
-        stop["campaign"] == "C4"
-        for stop in payload["run_metadata"]["campaign_stops"]
-    )
-
-
-def test_resumed_optimizer_ranking_trace_excludes_prior_c4_stop():
-    from simulator.optimize.evaluate import _cache_trace_payload
-
-    run = _run(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C4",
-        hours=1,
-        additives_kg={},
-    )
-    session = _started_internal_session(run)
-    sim = session.simulator
-    sim.record.branch = "two"
-    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
-
-    first_execution = RunExecutor().execute_session(session, hours=1)
-    assert any(
-        stop["campaign"] == "C4" for stop in first_execution.campaign_stops
-    )
-    assert sim.melt.campaign is CampaignPhase.C2A
-
-    sim.record.path = "A_post_mg_boiloff"
-    sim.record.branch = "two"
-    session.adjust(
-        "campaign_override",
+    def is_complete(self) -> bool:
+        return self._complete
+
+    def pending_decision(self):
+        return self._pending
+
+    def advance(self):
+        if self._failure is not None:
+            raise self._failure
+        campaign = self.simulator.melt.campaign
+        self.simulator.melt.hour += 1
+        self.simulator.melt.campaign_hour += 1
+        if self._pending_after_step:
+            self._pending = SimpleNamespace()
+        if self._complete_after_step:
+            self._complete = True
+            self.simulator.melt.campaign = CampaignPhase.COMPLETE
+        summary = None
+        if self._stop_reason is not None:
+            summary = {"campaign": campaign.name, "stop_reason": self._stop_reason}
+        return SimpleNamespace(campaign_summary=summary)
+
+
+def test_hour_budget_flag_suppressed_for_until_campaign_complete() -> None:
+    session = _BudgetDriveProbe(complete_after_step=True)
+
+    list(drive_session(
+        session,
         1,
-        campaign="C2A",
-        field="max_hours",
-    )
-    resumed_execution = RunExecutor().execute_session(session, hours=1)
-    assert any(
-        stop["campaign"] == "C2A"
-        for stop in resumed_execution.campaign_stops
-    )
-    session.decide("no")
-    assert session.is_complete()
+        DecisionPolicy.AUTO_APPLY,
+        until_campaign_complete=True,
+    ))
 
-    ranking_trace = _cache_trace_payload(resumed_execution, None)
-    assert [stop["campaign"] for stop in ranking_trace["campaign_stops"]] == [
-        "C2A"
-    ]
-
-    canonical_payload = run._build_output(resumed_execution)
-    assert any(
-        stop["campaign"] == "C4"
-        for stop in canonical_payload["run_metadata"]["campaign_stops"]
-    )
+    assert session._run_flags == []
 
 
-def test_budget_flag_records_pending_decision_before_chain_lookahead(monkeypatch):
-    session = _started_internal_session(_run(campaign="C0", hours=1))
-    calls = []
-    pending = SimpleNamespace(
-        decision_type=DecisionType.PATH_AB,
-        options=("A_staged",),
-        recommendation="A_staged",
-        context="pending path choice",
+def test_hour_budget_flag_suppressed_for_refusal() -> None:
+    refusal = CampaignPressureSetpointRefusal({"reason_refused": "test"})
+    session = _BudgetDriveProbe(failure=refusal)
+
+    with pytest.raises(CampaignPressureSetpointRefusal):
+        list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
+
+    assert session._run_flags == []
+
+
+def test_hour_budget_flag_suppressed_for_endpoint() -> None:
+    session = _BudgetDriveProbe(
+        complete_after_step=True,
+        stop_reason="endpoint_met",
     )
 
-    def pending_decision():
-        calls.append("pending_decision")
-        return pending
+    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
 
-    from simulator import session as session_module
-
-    real_walk = session_module._configured_campaign_walk
-
-    def checked_walk(*args, **kwargs):
-        calls.append("chain_walk")
-        return real_walk(*args, **kwargs)
-
-    lookup_calls = []
-
-    def would_return_c0b(current, _record):
-        lookup_calls.append(current)
-        return CampaignPhase.C0B
-
-    monkeypatch.setattr(session, "pending_decision", pending_decision)
-    monkeypatch.setattr(session_module, "_configured_campaign_walk", checked_walk)
-    monkeypatch.setattr(
-        session.simulator.campaign_mgr,
-        "get_next_campaign",
-        would_return_c0b,
-    )
-    record_path = session.simulator.record.path
-
-    flag = _live_budget_flag(session)
-
-    assert calls[:2] == ["pending_decision", "chain_walk"]
-    assert flag["detail"]["pending_decision"]["type"] == "PATH_AB"
-    assert lookup_calls == []
-    assert flag["detail"]["successors_not_reached"] == []
-    assert flag["detail"]["decision_dependent"] == {
-        "decision_type": "PATH_AB",
-        "recommendation": "A_staged",
-    }
-    assert session.simulator.record.path == record_path
+    assert session._run_flags == []
 
 
-def test_budget_flag_exception_is_typed_without_exception_text(monkeypatch):
-    session = _started_internal_session(_run(campaign="C0", hours=1))
-    pending = SimpleNamespace(
-        decision_type=DecisionType.PATH_AB,
-        options=("A_staged",),
-        recommendation="A_staged",
-        context="pending path choice",
-    )
-    monkeypatch.setattr(session, "pending_decision", lambda: pending)
-
-    def fail_walk(*_args, **_kwargs):
-        raise RuntimeError("do not serialize this message")
-
-    from simulator import session as session_module
-
-    monkeypatch.setattr(session_module, "_configured_campaign_walk", fail_walk)
-
-    flag = _diagnostic_unresolved_flag(session)
-
-    assert flag == {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "RuntimeError",
-    }
-    assert "do not serialize this message" not in repr(flag)
-
-
-def test_budget_flag_does_not_catch_base_exception(monkeypatch):
-    session = _started_internal_session(_run(campaign="C0", hours=1))
-
-    class FatalDiagnostic(BaseException):
-        pass
-
-    def abort_walk(*_args, **_kwargs):
-        raise FatalDiagnostic()
-
-    from simulator import session as session_module
-
-    monkeypatch.setattr(session_module, "_configured_campaign_walk", abort_walk)
-
-    with pytest.raises(FatalDiagnostic):
-        _live_budget_flag(session)
-
-
-def test_budget_flag_reports_configured_campaign_cycle_as_unresolved(monkeypatch):
-    session = _started_internal_session(_run(campaign="C0", hours=1))
-    monkeypatch.setattr(
-        session.simulator.campaign_mgr,
-        "get_next_campaign",
-        lambda current, _record: current,
+def test_hour_budget_flag_suppressed_for_campaign_time_cap() -> None:
+    session = _BudgetDriveProbe(
+        complete_after_step=True,
+        stop_reason="time_cap",
     )
 
-    flag = _diagnostic_unresolved_flag(session)
+    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
 
-    assert flag == {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "_ConfiguredCampaignWalkCycle",
-    }
+    assert session._run_flags == []
 
 
-def test_budget_flag_bounds_nonrepeating_configured_walk(monkeypatch):
-    session = _started_internal_session(_run(campaign="C0", hours=1))
-    calls = 0
-
-    def keep_routing(current, record):
-        nonlocal calls
-        calls += 1
-        record.path = str(calls)
-        return current
-
-    monkeypatch.setattr(
-        session.simulator.campaign_mgr,
-        "get_next_campaign",
-        keep_routing,
+def test_hour_budget_flag_suppressed_for_completion() -> None:
+    session = _BudgetDriveProbe(
+        campaign=CampaignPhase.COMPLETE,
+        complete=True,
     )
 
-    flag = _diagnostic_unresolved_flag(session)
+    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
 
-    assert calls == len(CampaignPhase) * 2
-    assert flag == {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "_ConfiguredCampaignWalkCycle",
-    }
+    assert session._run_flags == []
+
+
+def test_hour_budget_flag_suppressed_for_pending_decision() -> None:
+    session = _BudgetDriveProbe(pending_after_step=True)
+
+    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
+
+    assert session._run_flags == []
+
+
+def test_hour_budget_flag_suppressed_for_stage0_exit() -> None:
+    session = _BudgetDriveProbe()
+
+    list(drive_session(
+        session,
+        1,
+        DecisionPolicy.AUTO_APPLY,
+        stop_at_stage0_exit=True,
+    ))
+
+    assert session._run_flags == []
+
+
+def test_unknown_mid_campaign_stop_is_reported_unknown_not_budget_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _run(hours=1)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+
+    def unexplained_return(target, *_args, **_kwargs):
+        target._last_drive_stop = "unknown"
+        return iter(())
+
+    monkeypatch.setattr("simulator.run_executor.drive_session", unexplained_return)
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "partial"
+    assert execution.reason == "unknown"
+    assert getattr(execution, "run_flags", ()) == ()
 
 
 def test_c4_refusal_is_non_resumable_under_auto_apply_and_decide() -> None:

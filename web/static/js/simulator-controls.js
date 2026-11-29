@@ -1118,11 +1118,13 @@ socket.on('campaign_complete_summary', (summary) => {
         flagLabel.textContent = 'Campaign Flags';
         const flagValue = document.createElement('td');
         flagValue.textContent = flags.map((flag) => {
-            const code = String(flag?.code || 'campaign_stop');
-            const detail = flag?.detail && typeof flag.detail === 'object'
-                ? JSON.stringify(flag.detail)
-                : '';
-            return detail ? `${code}: ${detail}` : code;
+            if (!flag || typeof flag !== 'object' || Array.isArray(flag)) {
+                return String(flag);
+            }
+            const code = String(flag.code || 'campaign_stop');
+            return flag.detail === undefined
+                ? code
+                : `${code}: ${JSON.stringify(flag.detail)}`;
         }).join('; ');
         flagRow.appendChild(flagLabel);
         flagRow.appendChild(flagValue);
