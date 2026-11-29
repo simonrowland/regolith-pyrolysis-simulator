@@ -18,7 +18,7 @@ def validated_diagnostic_flags(value: Any) -> list[Mapping[str, Any]]:
     return [dict(flag) for flag in value]
 
 
-def unresolved_run_diagnostic(error: Exception) -> dict[str, str]:
+def unresolved_run_diagnostic(error: Exception) -> dict[str, Any]:
     return {
         "kind": "run_diagnostic",
         "code": UNRESOLVED_RUN_DIAGNOSTIC_CODE,
