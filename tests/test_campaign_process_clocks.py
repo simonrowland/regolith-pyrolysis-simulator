@@ -67,8 +67,11 @@ def _run_staged_fixed_duration(
     dt_s: float,
     *,
     track_stages: bool = False,
+    max_hours: float | None = None,
 ) -> dict:
     manager = _manager(dt_s)
+    if max_hours is not None:
+        manager.overrides["C2A_STAGED"] = {"max_hours": max_hours}
     dt_h = dt_s / 3600.0
     stages = manager._c2a_staged_enabled_stages()
     melt = MeltState(campaign=CampaignPhase.C2A_STAGED)
@@ -378,8 +381,30 @@ def _run_c7_max_hours(dt_s: float) -> dict:
     raise AssertionError("C7 max_hours override did not end")
 
 
+def _run_c7_max_hours_limit(dt_s: float, max_hours: float) -> dict:
+    manager = _manager(dt_s)
+    manager.overrides["C7"] = {"max_hours": max_hours}
+    dt_h = dt_s / 3600.0
+    melt = MeltState(campaign=CampaignPhase.C7_CA_ALUMINOTHERMIC)
+
+    for step in range(round((max_hours + 2.0) / dt_h)):
+        melt.campaign_hour = step * dt_h
+        if manager.check_endpoint(
+            melt,
+            _flux(),
+            CondensationTrain(),
+            BatchRecord(),
+        ):
+            return {
+                "steps": step + 1,
+                "elapsed_h": manager._process_time_at_step(step + 1),
+                "stop": dict(manager.last_campaign_stop or {}),
+            }
+    raise AssertionError("C7 max_hours override did not end")
+
+
 def _assert_c6_acquisition_refuses_at_step(manager, melt, step: int) -> None:
-    melt.campaign_hour = step / 3.0
+    melt.campaign_hour = step * manager._process_dt_h
     with pytest.raises(CampaignHoldAcquisitionRefusal) as refusal:
         manager.check_endpoint(
             melt,
@@ -406,7 +431,7 @@ def _shuttle_probe_step(
             campaign=CampaignPhase.C3_K,
             campaign_hour=campaign_hour,
         ),
-        record=SimpleNamespace(path="B"),
+        record=SimpleNamespace(path="B", snapshots=[]),
         _transfer_condensed_species=noop,
         _top_up_c3_alkali_credit=noop,
         _freeze_gate_enabled=lambda: False,
@@ -425,6 +450,8 @@ def test_c2a_staged_max_hold_clamp_completes_in_process_hours(dt_s: float):
     hourly = _run_staged_fixed_duration(3600.0)
 
     assert short["elapsed_h"] == hourly["elapsed_h"] == 9.0
+    assert "flags" not in short["termination"]
+    assert "flags" not in hourly["termination"]
     assert short["max_hold_h"] == hourly["max_hold_h"] == 9.0
     assert short["termination"]["reason"] == "fixed_duration"
     assert hourly["steps"] == 9
@@ -443,6 +470,29 @@ def test_c2a_staged_max_hold_clamp_hourly_path_keeps_nine_ticks():
         "stop_reason": "endpoint_met",
         "detail": "fixed_duration",
     }
+
+
+@pytest.mark.parametrize(
+    ("dt_s", "expected_steps"),
+    [(3600.0, [2, 1]), (1800.0, [4, 2])],
+)
+def test_c2a_stage_duration_owner_keeps_legacy_whole_hour_policy(
+    dt_s: float,
+    expected_steps: list[int],
+):
+    manager = _manager(dt_s)
+    stage_plan = manager._c2a_staged_stage_plan([
+        {"duration_h": 2.5},
+        {"duration_h": 0.5},
+    ])
+
+    assert [duration_h for _stage, duration_h, _steps, _rounded in stage_plan] == [
+        2,
+        1,
+    ]
+    assert [steps for _stage, _duration_h, steps, _rounded in stage_plan] == (
+        expected_steps
+    )
 
 
 @pytest.mark.parametrize("dt_s", SUBHOUR_STEPS_S)
@@ -492,9 +542,44 @@ def test_c2a_staged_campaign_ceiling_uses_sum_of_stage_step_limits():
     assert short["steps"] == 16
     assert short["elapsed_h"] == pytest.approx(9.6)
     assert short["termination"]["reason"] == "fixed_duration"
+    assert short["termination"]["flags"] == [{
+        "type": "campaign_duration_rounded_up_to_step_grid",
+        "configured_h": 9.0,
+        "actual_h": pytest.approx(9.6),
+    }]
     assert hourly["steps"] == 9
     assert hourly["elapsed_h"] == 9.0
     assert hourly["termination"]["campaign_hour"] == 8
+    assert "flags" not in hourly["termination"]
+
+
+def test_c2a_staged_operator_cap_truncates_last_stage_with_typed_flag():
+    result = _run_staged_fixed_duration(2160.0, max_hours=8.5)
+
+    assert result["steps"] == 15
+    assert result["elapsed_h"] == pytest.approx(9.0)
+    assert result["stop"] == {
+        "stop_reason": "time_cap",
+        "detail": "max_hours",
+    }
+    assert result["termination"]["flags"] == [{
+        "type": "staged_duration_truncated_by_campaign_cap",
+        "stage_name": "cool_for_na_shuttle",
+        "hours_lost": pytest.approx(0.6),
+    }]
+
+
+def test_c2a_staged_operator_cap_equal_to_configured_sum_keeps_derived_grid():
+    result = _run_staged_fixed_duration(2160.0, max_hours=9.0)
+
+    assert result["steps"] == 16
+    assert result["elapsed_h"] == pytest.approx(9.6)
+    assert result["termination"]["reason"] == "fixed_duration"
+    assert result["termination"]["flags"] == [{
+        "type": "campaign_duration_rounded_up_to_step_grid",
+        "configured_h": 9.0,
+        "actual_h": pytest.approx(9.6),
+    }]
 
 
 @pytest.mark.parametrize("dt_s", SUBHOUR_STEPS_S)
@@ -644,9 +729,10 @@ def test_c6_acquisition_cap_uses_integer_step_index_at_1200_seconds():
     setpoints["campaigns"]["C6"]["max_target_acquisition_hr"] = 2.0
     manager = _manager(1200.0, setpoints)
     melt = MeltState(campaign=CampaignPhase.C6, temperature_C=1300.0)
+    dt_h = 1200.0 / 3600.0
 
     for step in range(5):
-        melt.campaign_hour = step / 3.0
+        melt.campaign_hour = step * dt_h
         assert manager.check_endpoint(
             melt,
             _flux(),
@@ -667,6 +753,61 @@ def test_c7_two_hour_override_ends_at_six_1200_second_steps():
     assert nonbinary["stop"] == hourly["stop"] == {
         "stop_reason": "time_cap",
         "detail": "max_hours",
+    }
+
+
+def test_c7_thirteen_hour_limit_ends_at_step_45_for_1040_second_steps():
+    result = _run_c7_max_hours_limit(1040.0, 13.0)
+
+    assert result["steps"] == 45
+    assert result["elapsed_h"] == pytest.approx(13.0)
+    assert result["stop"] == {
+        "stop_reason": "time_cap",
+        "detail": "max_hours",
+    }
+
+
+@pytest.mark.parametrize(
+    ("campaign", "campaign_key", "voltage_V"),
+    [
+        (CampaignPhase.C5, "C5", 2.5),
+        (CampaignPhase.MRE_BASELINE, "mre_baseline", 2.45),
+    ],
+)
+def test_low_current_endpoints_count_integer_steps_at_1040_seconds(
+    campaign: CampaignPhase,
+    campaign_key: str,
+    voltage_V: float,
+):
+    setpoints = _setpoints()
+    endpoint_key = "endpoint" if campaign == CampaignPhase.C5 else "soft_endpoint"
+    setpoints["campaigns"][campaign_key][endpoint_key]["consecutive_hours"] = 13
+    manager = _manager(1040.0, setpoints)
+    manager._mre_current_signal_armed = lambda *_args, **_kwargs: True
+    melt = MeltState(
+        campaign=campaign,
+        mre_voltage_V=voltage_V,
+        mre_current_A=0.0,
+    )
+    if campaign == CampaignPhase.C5:
+        melt.mre_c5_on_final_rung = True
+    record = BatchRecord(branch="one")
+    dt_h = 1040.0 / 3600.0
+
+    for step in range(45):
+        melt.campaign_hour = step * dt_h
+        ended = manager.check_endpoint(
+            melt,
+            _flux(),
+            CondensationTrain(),
+            record,
+        )
+        assert ended is (step == 44)
+
+    assert melt.mre_low_current_hours == pytest.approx(45 * dt_h)
+    assert manager.last_campaign_stop == {
+        "stop_reason": "endpoint_met",
+        "detail": "low_current",
     }
 
 
@@ -698,6 +839,10 @@ def test_c3_bakeout_cycle_counter_tracks_phase_transitions(
         if probe._pending_shuttle_bakeout_cycle_increment:
             transition_steps.append(step)
             transition_times.append(campaign_hour)
+        probe.record.snapshots.append(SimpleNamespace(
+            campaign=CampaignPhase.C3_K,
+            shuttle_phase=probe._shuttle_phase,
+        ))
 
     assert transition_steps == expected_steps
     assert transition_times == pytest.approx(expected_times)

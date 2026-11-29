@@ -179,20 +179,37 @@ def _campaigns_elapsed_from_session_history(
         ),
         default=-1,
     )
-    active_campaign_hours = len(step_results) - last_completed_index - 1
-    if active_campaign_hours:
+    active_campaign_steps = len(step_results) - last_completed_index - 1
+    if active_campaign_steps:
         sim = getattr(session, "simulator", None)
         campaign_mgr = getattr(sim, "campaign_mgr", None)
         campaign = getattr(getattr(sim, "melt", None), "campaign", None)
         campaign_duration_h: float | None = None
+        process_time_at_step = getattr(
+            campaign_mgr, "_process_time_at_step", None
+        )
+        process_step_limit = getattr(campaign_mgr, "_process_step_limit", None)
+        active_campaign_hours = (
+            float(process_time_at_step(active_campaign_steps))
+            if callable(process_time_at_step)
+            else float(active_campaign_steps)
+        )
         if campaign_mgr is not None and campaign is not None:
             campaign_name = str(getattr(campaign, "name", ""))
             if campaign_name == "C2A_STAGED":
-                duration = getattr(
-                    campaign_mgr, "_configured_staged_max_hold_hr", None
+                duration_steps = getattr(
+                    campaign_mgr, "_c2a_staged_total_duration_steps", None
                 )
-                if callable(duration):
-                    campaign_duration_h = float(duration(campaign))
+                if callable(duration_steps) and callable(process_time_at_step):
+                    campaign_duration_h = float(
+                        process_time_at_step(duration_steps())
+                    )
+                else:
+                    duration = getattr(
+                        campaign_mgr, "_configured_staged_max_hold_hr", None
+                    )
+                    if callable(duration):
+                        campaign_duration_h = float(duration(campaign))
             elif campaign_name in {"C3_K", "C3_NA"}:
                 record_path = str(getattr(getattr(sim, "record", None), "path", ""))
                 duration_path = (
@@ -241,6 +258,10 @@ def _campaigns_elapsed_from_session_history(
                 if callable(duration):
                     campaign_duration_h = float(duration(campaign))
         if campaign_duration_h is not None:
+            if callable(process_step_limit) and callable(process_time_at_step):
+                campaign_duration_h = float(
+                    process_time_at_step(process_step_limit(campaign_duration_h))
+                )
             if math.isfinite(campaign_duration_h) and campaign_duration_h > 0.0:
                 # The cumulative wall load includes every executed hour, so
                 # include the active campaign on the same time-complete basis.

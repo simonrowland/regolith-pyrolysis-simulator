@@ -2844,7 +2844,18 @@ class ExtractionMixin:
                     liquid_fraction=liquid_fraction,
                 )
         else:
-            just_entered_bakeout = self._shuttle_phase != 'bakeout'
+            # A failed step may leave the in-memory phase at bakeout even
+            # though no snapshot committed that transition. Read the last
+            # successful C3 phase so replaying that step arms the same cycle.
+            committed_phase = next(
+                (
+                    getattr(snapshot, 'shuttle_phase', '')
+                    for snapshot in reversed(self.record.snapshots)
+                    if snapshot.campaign == campaign
+                ),
+                '',
+            )
+            just_entered_bakeout = committed_phase != 'bakeout'
             self._shuttle_phase = 'bakeout'
             # Bakeout is handled by normal evaporation (K/Na have high
             # vapor pressure at 1520-1680°C). Track the phase transition

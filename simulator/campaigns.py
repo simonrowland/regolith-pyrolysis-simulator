@@ -38,10 +38,7 @@ from simulator.lab_schedule import (
     pO2_setpoint_mbar_from_schedule,
     schedule_sample_time_h,
 )
-from simulator.process_timestep import (
-    PROCESS_HOUR_S,
-    advance_hour_counter,
-)
+from simulator.process_timestep import PROCESS_HOUR_S
 from simulator.furnace_materials import (
     FURNACE_CEILING_FALLBACK_C,
     FURNACE_MAX_T_BOUNDS_C,
@@ -1635,19 +1632,29 @@ class CampaignManager:
     def _process_step_limit(self, duration_h: float) -> int:
         """Return the first step count whose process time reaches a duration.
 
-        At one-hour dt use exact ceiling arithmetic: an hourly comparison
-        ``n >= D`` first succeeds at ``ceil(D)``, including limits just above
-        an integer. For sub-hour dt, a boundary within 1e-9 h of a grid point
-        is treated as that point; otherwise use the first step beyond D.
-        This owns all campaign duration-to-step conversions and avoids
-        accumulating dt_h floats (notably for 1200 s steps).
+        The clock counts process steps of dt_h hours, so duration D h first
+        qualifies at n = ceil(D / dt_h). At dt_h == 1 this is exactly the old
+        hourly comparison n >= D, including limits just above an integer. For
+        sub-hour dt, a boundary within 1e-9 h of a grid point is treated as
+        that point; otherwise use the first step beyond D. This owns all
+        campaign duration-to-step conversions and avoids accumulating dt_h
+        floats (notably for 1200 s steps).
         """
+
+        return self._process_step_limit_with_rounding(duration_h)[0]
+
+    def _process_step_limit_with_rounding(
+        self,
+        duration_h: float,
+    ) -> tuple[int, bool]:
+        """Convert one duration to steps and report whether it rounds up."""
 
         duration = float(duration_h)
         if duration <= 0.0:
-            return 0
+            return 0, False
         if self._process_dt_h == 1.0:
-            return max(1, int(math.ceil(duration)))
+            steps = max(1, int(math.ceil(duration)))
+            return steps, not duration.is_integer()
         step_ratio = duration / float(self._process_dt_h)
         tolerance_in_steps = (
             CAMPAIGN_CLOCK_TOLERANCE_HR / float(self._process_dt_h)
@@ -1658,11 +1665,105 @@ class CampaignManager:
             rel_tol=0.0,
             abs_tol=tolerance_in_steps,
         ):
-            return max(1, int(round(step_ratio)))
-        return max(
-            1,
-            int(math.ceil(step_ratio - tolerance_in_steps)),
+            return max(1, int(round(step_ratio))), False
+        return max(1, int(math.ceil(step_ratio - tolerance_in_steps))), True
+
+    def _c2a_staged_stage_duration_h(self, stage: Mapping) -> int:
+        """Apply C2A's legacy max(1, int(duration_h)) policy in one place."""
+
+        return max(1, int(self._float(stage.get('duration_h'), 1.0)))
+
+    def _c2a_staged_stage_plan(
+        self,
+        stages: list | None = None,
+    ) -> list[tuple[dict, int, int, bool]]:
+        """Return each enabled C2A stage's hours, steps, and rounding state."""
+
+        selected_stages = (
+            self._c2a_staged_enabled_stages() if stages is None else stages
         )
+        plan = []
+        for idx, stage in enumerate(selected_stages):
+            if not isinstance(stage, dict):
+                raise ValueError(f'C2A_staged.stages[{idx}] must be a mapping')
+            duration_h = self._c2a_staged_stage_duration_h(stage)
+            duration_steps, rounded_up = self._process_step_limit_with_rounding(
+                float(duration_h)
+            )
+            plan.append((
+                stage,
+                duration_h,
+                duration_steps,
+                rounded_up,
+            ))
+        return plan
+
+    def _c2a_staged_total_duration_steps(self) -> int:
+        return sum(
+            steps
+            for _stage, _duration_h, steps, _rounded in (
+                self._c2a_staged_stage_plan()
+            )
+        )
+
+    def _c2a_staged_rounded_duration_flag(
+        self,
+        stage_plan: list[tuple[dict, int, int, bool]],
+    ) -> dict[str, object] | None:
+        # The configured C2A clock first applies max(1, int(duration_h)) per
+        # stage. Its actual limit is the sum of those stage step limits, each
+        # counting process time in hours; at dt_h == 1 each duration is an
+        # integer number of steps, so configured_h and actual_h are identical.
+        configured_h = sum(
+            duration_h
+            for _stage, duration_h, _steps, _rounded in stage_plan
+        )
+        actual_h = self._process_time_at_step(
+            sum(steps for _stage, _duration_h, steps, _rounded in stage_plan)
+        )
+        if not any(
+            rounded for _stage, _duration_h, _steps, rounded in stage_plan
+        ):
+            return None
+        return {
+            'type': 'campaign_duration_rounded_up_to_step_grid',
+            'configured_h': float(configured_h),
+            'actual_h': float(actual_h),
+        }
+
+    def _c2a_staged_cap_truncation_flag(
+        self,
+        stage_plan: list[tuple[dict, int, int, bool]],
+        cap_steps: int,
+    ) -> dict[str, object] | None:
+        total_steps = sum(
+            steps for _stage, _duration_h, steps, _rounded in stage_plan
+        )
+        if cap_steps >= total_steps or not stage_plan:
+            return None
+
+        remaining_steps = cap_steps
+        truncated_stage = stage_plan[-1][0]
+        for index, (stage, _duration_h, stage_steps, _rounded) in enumerate(
+            stage_plan
+        ):
+            if remaining_steps < stage_steps:
+                truncated_stage = stage
+                break
+            remaining_steps -= stage_steps
+            if remaining_steps == 0 and index + 1 < len(stage_plan):
+                truncated_stage = stage_plan[index + 1][0]
+                break
+
+        # Premise: each omitted step removes dt_h process hours. Algebra:
+        # (derived_steps - cap_steps) * dt_h. The step-to-hours helper owns
+        # that conversion, so the hourly case remains one hour per lost step.
+        hours_lost = self._process_time_at_step(total_steps - cap_steps)
+        return {
+            'type': 'staged_duration_truncated_by_campaign_cap',
+            'stage_name': self._c2a_staged_stage_label(truncated_stage),
+            'hours_lost': float(hours_lost),
+        }
 
     def _configured_staged_max_hold_hr(self,
                                        campaign: CampaignPhase) -> float:
@@ -1671,12 +1772,11 @@ class CampaignManager:
         # The clamp is the sum of the legacy stage-duration limits in hours,
         # each at least one hour. At dt_h == 1 each stage still spans the same
         # whole-hour steps; subhour endpoint rounding is applied per stage.
-        total_hours = 0
-        for idx, stage in enumerate(stages):
-            if not isinstance(stage, dict):
-                raise ValueError(f'C2A_staged.stages[{idx}] must be a mapping')
-            total_hours += max(
-                1, int(self._float(stage.get('duration_h'), 1.0)))
+        stage_plan = self._c2a_staged_stage_plan(stages)
+        total_hours = sum(
+            duration_h
+            for _stage, duration_h, _steps, _rounded in stage_plan
+        )
         if max_hold_hr != total_hours:
             key = self._campaign_config_key(campaign)
             adjustment = {
@@ -1835,13 +1935,9 @@ class CampaignManager:
         step = self._process_step_count_at_hour(campaign_hour)
         elapsed_steps = 0
         selected = stages[-1]
-        for stage in stages:
-            if not isinstance(stage, dict):
-                continue
-            duration_h = max(
-                1, int(self._float(stage.get('duration_h'), 1.0))
-            )
-            duration_steps = self._process_step_limit(float(duration_h))
+        for stage, _duration_h, duration_steps, _rounded in (
+            self._c2a_staged_stage_plan(stages)
+        ):
             if step < elapsed_steps + duration_steps:
                 selected = stage
                 break
@@ -2891,18 +2987,6 @@ class CampaignManager:
     # Endpoint detection
     # ------------------------------------------------------------------
 
-    def _completed_campaign_hour_for_endpoint(
-        self,
-        melt: MeltState,
-    ) -> float:
-        # check_endpoint runs after the step's work and before core increments
-        # campaign_hour, so hard duration caps must include the current step.
-        # Recover the integer start-step index before adding one interval;
-        # adding 1/3 h to a stored 5*(1/3) h can otherwise miss exact 2 h.
-        return self._process_time_at_step(
-            self._completed_process_step_count(melt)
-        )
-
     @staticmethod
     def _evap_total_signal_armed(
         record: BatchRecord,
@@ -3104,8 +3188,9 @@ class CampaignManager:
         ``CampaignEndCapMissing`` rather than ending or continuing silently.
         """
         campaign = melt.campaign
-        completed_campaign_hour = self._completed_campaign_hour_for_endpoint(
-            melt,
+        completed_campaign_steps = self._completed_process_step_count(melt)
+        completed_campaign_hour = self._process_time_at_step(
+            completed_campaign_steps
         )
 
         # Check user-specified max_hours override first. C6 handles this as a
@@ -3125,8 +3210,34 @@ class CampaignManager:
             ):
                 raise ValueError("max_hours override must be numeric")
             max_h = float(raw_max_hours)
-            if max_h > 0 and completed_campaign_hour >= max_h:
-                return self._end_at("time_cap", detail="max_hours")
+            if max_h > 0.0:
+                max_steps = self._process_step_limit(max_h)
+                if campaign == CampaignPhase.C2A_STAGED:
+                    stage_plan = self._c2a_staged_stage_plan()
+                    configured_stage_hours = sum(
+                        duration_h
+                        for _stage, duration_h, _steps, _rounded in stage_plan
+                    )
+                    truncation_flag = (
+                        self._c2a_staged_cap_truncation_flag(
+                            stage_plan,
+                            max_steps,
+                        )
+                        if max_h < configured_stage_hours
+                        else None
+                    )
+                    if truncation_flag is not None:
+                        if completed_campaign_steps >= max_steps:
+                            self.last_c2a_staged_termination = {
+                                'reason': 'max_hours',
+                                'campaign_hour': int(melt.campaign_hour),
+                                'flags': [truncation_flag],
+                            }
+                            return self._end_at(
+                                "time_cap", detail="max_hours"
+                            )
+                elif completed_campaign_steps >= max_steps:
+                    return self._end_at("time_cap", detail="max_hours")
 
         if campaign == CampaignPhase.C0:
             from simulator.accounting.stage0_inventory import (
@@ -3189,7 +3300,8 @@ class CampaignManager:
                     exit_temperature_C is not None
                     and exit_campaign_hour is not None
                     and float(melt.temperature_C) >= float(exit_temperature_C)
-                    and completed_campaign_hour >= float(exit_campaign_hour)
+                    and completed_campaign_steps
+                    >= self._process_step_limit(float(exit_campaign_hour))
                 ):
                     _target_T, ramp_C_per_hr = self.get_temp_target(
                         campaign, melt.campaign_hour, melt)
@@ -3206,7 +3318,7 @@ class CampaignManager:
                     return self._end_at("endpoint_met", detail="computed_exit")
 
             max_hold_hr = self._max_hold_hr(campaign)
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(max_hold_hr):
                 _target_T, ramp_C_per_hr = self.get_temp_target(
                     campaign, melt.campaign_hour, melt)
                 self.last_c0_exit = c0_exit_record(
@@ -3224,7 +3336,7 @@ class CampaignManager:
 
         elif campaign == CampaignPhase.C0B:
             max_hold_hr = self._max_hold_hr(campaign)
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(max_hold_hr):
                 return self._end_at("endpoint_met", detail="max_hold")
             return False
 
@@ -3249,7 +3361,11 @@ class CampaignManager:
                 threshold_kg_hr,
                 current_rate=total_rate,
             )
-            if signal_armed and melt.campaign_hour >= min_hold_hr:
+            if (
+                signal_armed
+                and self._process_step_count_at_hour(melt.campaign_hour)
+                >= self._process_step_limit(min_hold_hr)
+            ):
                 total_rate = self._require_finite_nonnegative_depletion_signal(
                     total_rate,
                     name='C2A.total_kg_hr',
@@ -3257,26 +3373,25 @@ class CampaignManager:
                 )
                 if total_rate < threshold_kg_hr:
                     return self._end_at("endpoint_met", detail="signal_depleted")
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(max_hold_hr):
                 return self._end_at("time_cap", detail="max_hold")
             return False
 
         elif campaign == CampaignPhase.C2A_STAGED:
             self._configured_staged_max_hold_hr(campaign)
-            completed_campaign_steps = self._completed_process_step_count(melt)
             legacy_fraction = self._c2a_staged_depletion_flux_decay_fraction()
             stages = self._c2a_staged_enabled_stages()
-            has_log_slope_depletion = self._c2a_staged_has_log_slope_depletion(stages)
+            stage_plan = self._c2a_staged_stage_plan(stages)
+            has_log_slope_depletion = (
+                self._c2a_staged_has_log_slope_depletion(stages)
+            )
             # Keep the campaign ceiling on the same per-stage grid as stage
             # selection and stage timeouts. Summing hours first can produce
             # one fewer step when dt_h does not divide every stage duration
             # (for example, the 4/3/1/1 h stages at dt_h=0.6 need 16 steps).
             max_hold_steps = sum(
-                self._process_step_limit(float(max(
-                    1,
-                    int(self._float(stage.get('duration_h'), 1.0)),
-                )))
-                for stage in stages
+                steps
+                for _stage, _duration_h, steps, _rounded in stage_plan
             )
             if legacy_fraction > 0.0 and has_log_slope_depletion:
                 raise ValueError(
@@ -3285,19 +3400,33 @@ class CampaignManager:
                 )
             if legacy_fraction <= 0.0 and not has_log_slope_depletion:
                 if completed_campaign_steps >= max_hold_steps:
+                    rounding_flag = self._c2a_staged_rounded_duration_flag(
+                        stage_plan
+                    )
                     self.last_c2a_staged_termination = {
                         'reason': 'fixed_duration',
                         'campaign_hour': int(melt.campaign_hour),
                     }
+                    if rounding_flag is not None:
+                        self.last_c2a_staged_termination['flags'] = [
+                            rounding_flag
+                        ]
                     return self._end_at("endpoint_met", detail="fixed_duration")
                 return False
 
             if not stages:
                 if completed_campaign_steps >= max_hold_steps:
+                    rounding_flag = self._c2a_staged_rounded_duration_flag(
+                        stage_plan
+                    )
                     self.last_c2a_staged_termination = {
                         'reason': 'fixed_duration',
                         'campaign_hour': int(melt.campaign_hour),
                     }
+                    if rounding_flag is not None:
+                        self.last_c2a_staged_termination['flags'] = [
+                            rounding_flag
+                        ]
                     return self._end_at("endpoint_met", detail="fixed_duration")
                 return False
             stage_idx = min(
@@ -3318,7 +3447,7 @@ class CampaignManager:
                 + 1
             )
             stage_elapsed_h = self._process_time_at_step(stage_elapsed_steps)
-            duration_h = max(1, int(self._float(stage.get('duration_h'), 1.0)))
+            duration_h = self._c2a_staged_stage_duration_h(stage)
             duration_steps = self._process_step_limit(float(duration_h))
             min_hold_h = self._float(
                 endpoint.get('min_hold_h', endpoint.get('min_hold_hr')),
@@ -3399,6 +3528,14 @@ class CampaignManager:
                         self._c2a_staged_last_log_slope_by_species
                     ),
                 }
+                if final_stage and stage_elapsed_steps >= duration_steps:
+                    rounding_flag = self._c2a_staged_rounded_duration_flag(
+                        stage_plan
+                    )
+                    if rounding_flag is not None:
+                        self.last_c2a_staged_termination['flags'] = [
+                            rounding_flag
+                        ]
                 if final_stage:
                     return self._end_at(
                         "endpoint_met" if depletion_complete else "time_cap",
@@ -3413,12 +3550,17 @@ class CampaignManager:
                 self._c2a_staged_last_log_slope_by_species = {}
                 return False
             if completed_campaign_steps >= max_hold_steps:
+                rounding_flag = self._c2a_staged_rounded_duration_flag(
+                    stage_plan
+                )
                 self.last_c2a_staged_termination = {
                     'reason': 'max_hold_ceiling',
                     'stage': self._c2a_staged_stage_label(stage),
                     'stage_idx': stage_idx,
                     'campaign_hour': int(melt.campaign_hour),
                 }
+                if rounding_flag is not None:
+                    self.last_c2a_staged_termination['flags'] = [rounding_flag]
                 return self._end_at("time_cap", detail="max_hold_ceiling")
             return False
 
@@ -3447,7 +3589,11 @@ class CampaignManager:
                 threshold_kg_hr,
                 current_rate=rate,
             )
-            if signal_armed and melt.campaign_hour >= min_hold_hr:
+            if (
+                signal_armed
+                and self._process_step_count_at_hour(melt.campaign_hour)
+                >= self._process_step_limit(min_hold_hr)
+            ):
                 rate = self._require_finite_nonnegative_depletion_signal(
                     rate,
                     name=f'C2B.{species}_kg_hr',
@@ -3455,7 +3601,9 @@ class CampaignManager:
                 )
                 if rate < threshold_kg_hr:
                     return self._end_at("endpoint_met", detail="signal_depleted")
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(
+                max_hold_hr
+            ):
                 return self._end_at("time_cap", detail="max_hold")
             return False
 
@@ -3485,7 +3633,7 @@ class CampaignManager:
             path_key = 'A' if record.path == 'A' else 'default'
             max_hold_hr = self._configured_max_hold_hr(
                 campaign, 'C3_K', path_key)
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(max_hold_hr):
                 return self._end_at("endpoint_met", detail="max_hold")
             return False
 
@@ -3527,7 +3675,7 @@ class CampaignManager:
             path_key = 'A' if record.path == 'A' else 'default'
             max_hold_hr = self._configured_max_hold_hr(
                 campaign, 'C3_NA', path_key)
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(max_hold_hr):
                 return self._end_at("endpoint_met", detail="max_hold")
             return False
 
@@ -3970,17 +4118,26 @@ class CampaignManager:
                     unit='A',
                 )
                 if current_A < threshold_A:
-                    melt.mre_low_current_hours = advance_hour_counter(
-                        melt.mre_low_current_hours,
-                        self._process_dt_h,
+                    low_current_steps = (
+                        self._process_step_count_at_hour(
+                            melt.mre_low_current_hours
+                        )
+                        + 1
+                    )
+                    melt.mre_low_current_hours = (
+                        low_current_steps
+                        if self._process_dt_h == 1.0
+                        else self._process_time_at_step(low_current_steps)
                     )
                 else:
+                    low_current_steps = 0
                     melt.mre_low_current_hours = 0
             else:
+                low_current_steps = 0
                 melt.mre_low_current_hours = 0
-            if melt.mre_low_current_hours >= consecutive_hours:
+            if low_current_steps >= self._process_step_limit(consecutive_hours):
                 return self._end_at("endpoint_met", detail="low_current")
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(max_hold_hr):
                 return self._end_at("time_cap", detail="max_hold")
             return False
 
@@ -3994,7 +4151,9 @@ class CampaignManager:
             acquisition_limit_hr, limit_source = (
                 self._c6_target_acquisition_limit()
             )
-            if completed_campaign_hour >= acquisition_limit_hr:
+            if completed_campaign_steps >= self._process_step_limit(
+                acquisition_limit_hr
+            ):
                 if not at_hold_target:
                     diagnostic = {
                         'reason_refused': C6_HOLD_ACQUISITION_REFUSAL_REASON,
@@ -4050,7 +4209,7 @@ class CampaignManager:
 
         elif campaign == CampaignPhase.C7_CA_ALUMINOTHERMIC:
             max_hold_hr = self._max_hold_hr(campaign)
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(max_hold_hr):
                 return self._end_at("endpoint_met", detail="max_hold")
             return False
 
@@ -4074,15 +4233,23 @@ class CampaignManager:
                 and melt.mre_current_A < threshold_A
                 and signal_armed
             ):
-                melt.mre_low_current_hours = advance_hour_counter(
-                    melt.mre_low_current_hours,
-                    self._process_dt_h,
+                low_current_steps = (
+                    self._process_step_count_at_hour(
+                        melt.mre_low_current_hours
+                    )
+                    + 1
+                )
+                melt.mre_low_current_hours = (
+                    low_current_steps
+                    if self._process_dt_h == 1.0
+                    else self._process_time_at_step(low_current_steps)
                 )
             else:
+                low_current_steps = 0
                 melt.mre_low_current_hours = 0
-            if melt.mre_low_current_hours >= consecutive_hours:
+            if low_current_steps >= self._process_step_limit(consecutive_hours):
                 return self._end_at("endpoint_met", detail="low_current")
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= self._process_step_limit(max_hold_hr):
                 return self._end_at("time_cap", detail="max_hold")
             return False
 

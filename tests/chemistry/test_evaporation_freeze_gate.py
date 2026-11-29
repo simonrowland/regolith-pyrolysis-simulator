@@ -5047,7 +5047,7 @@ def test_mre_zero_transition_refusal_does_not_advance_rung_state(
     assert sim._poisoned_hour is None
 
 
-def test_shuttle_bakeout_cycle_counter_waits_for_successful_hour(
+def test_shuttle_bakeout_cycle_counter_retries_failed_step(
     monkeypatch,
     vapor_pressure_data,
     feedstocks_data,
@@ -5073,11 +5073,17 @@ def test_shuttle_bakeout_cycle_counter_waits_for_successful_hour(
     )
     monkeypatch.setattr(sim, '_apply_fe_redox_respeciation', lambda *a, **k: None)
     monkeypatch.setattr(sim, '_apply_native_fe_saturation_split', lambda *a, **k: None)
-    monkeypatch.setattr(
-        sim,
-        '_get_equilibrium',
-        lambda: (_ for _ in ()).throw(RuntimeError('post-bakeout abort')),
-    )
+    get_equilibrium = sim._get_equilibrium
+    attempts = 0
+
+    def fail_first_equilibrium():
+        nonlocal attempts
+        attempts += 1
+        if attempts == 1:
+            raise RuntimeError('post-bakeout abort')
+        return get_equilibrium()
+
+    monkeypatch.setattr(sim, '_get_equilibrium', fail_first_equilibrium)
 
     with pytest.raises(RuntimeError, match='post-bakeout abort'):
         sim.step()
@@ -5086,6 +5092,13 @@ def test_shuttle_bakeout_cycle_counter_waits_for_successful_hour(
     assert sim._pending_shuttle_bakeout_cycle_increment == ''
     assert sim._make_snapshot().shuttle_cycle == 0
     assert sim._poisoned_hour is None
+
+    sim.step()
+
+    assert attempts == 2
+    assert sim.shuttle_cycle_K == 1
+    assert sim.record.snapshots[-1].shuttle_phase == 'bakeout'
+    assert sim.record.snapshots[-1].shuttle_cycle == 1
 
 
 def test_partial_commit_poison_survives_hostile_exception_formatting(

@@ -4,12 +4,15 @@ import hashlib
 import json
 from copy import deepcopy
 from dataclasses import replace
+from pathlib import Path
 from types import SimpleNamespace
 
 import pytest
+import yaml
 
 from simulator.accounting.ledger import AtomLedger, snapshot_atom_ledger
 from simulator.campaigns import (
+    CampaignManager,
     CampaignHoldTargetRefusal,
     CampaignPressureSetpointRefusal,
 )
@@ -175,6 +178,25 @@ def test_campaign_count_includes_partial_campaign_hours():
 
     assert campaigns_elapsed == pytest.approx(1.25)
     assert (8.0 + 2.0) / campaigns_elapsed == pytest.approx(8.0)
+
+
+def test_campaign_count_uses_process_hours_for_c2a_staged_steps():
+    data_dir = Path(__file__).resolve().parents[1] / "data"
+    setpoints = yaml.safe_load((data_dir / "setpoints.yaml").read_text())
+    campaign_mgr = CampaignManager(setpoints)
+    campaign_mgr._process_dt_h = 2160.0 / 3600.0
+    session = SimpleNamespace(
+        _step_results=[SimpleNamespace(campaign_summary=None) for _ in range(15)],
+        simulator=SimpleNamespace(
+            melt=SimpleNamespace(campaign=CampaignPhase.C2A_STAGED),
+            campaign_mgr=campaign_mgr,
+        ),
+    )
+
+    assert _campaigns_elapsed_from_session_history(
+        session,
+        fallback=99.0,
+    ) == pytest.approx(15 / 16)
 
 
 def test_campaign_count_resolves_structured_c3_duration():
