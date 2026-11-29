@@ -8281,10 +8281,8 @@ def _catalogue_composition_located_from_values(
             if source
             else printed_source
         )
-    rule_raw = (
-        values.get("analysis_selection_rule")
-        or values.get("composition_analysis_selection_rule")
-        or values.get("composition_basis")
+    rule_raw = values.get("analysis_selection_rule") or values.get(
+        "composition_analysis_selection_rule"
     )
     rule = str(rule_raw).strip() if rule_raw not in (None, "") else ""
     selection_match = (
@@ -8296,6 +8294,15 @@ def _catalogue_composition_located_from_values(
         rule = selection_match.group(1)
         rule = re.split(r"\s+(?:This composition|Sample \d+ is)\b", rule, maxsplit=1)[0]
         rule = rule.strip(" .")
+    source_locator = values.get("composition_source_locator")
+    if (
+        not rule
+        and isinstance(overlay_map, Mapping)
+        and isinstance(source_locator, Mapping)
+        and source_locator.get("source_id") not in (None, "")
+    ):
+        basis_raw = values.get("composition_basis")
+        rule = str(basis_raw).strip() if basis_raw not in (None, "") else ""
     if not rule:
         rule = "source-declared catalogue analysis; no separate selection rule stated"
     closure_result = _wt_percent_conversion_or_refusal(
