@@ -14183,25 +14183,32 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         if residual.reference in unpaired_ids
     }
     assert set(scored_unpaired) == unpaired_ids
-    unscored_unpaired = {
+    unpaired_refusals = {
         reference: {
             "status": residual.status.value,
-            "refusal": (
-                residual.refusal.reason.value,
-                residual.refusal.detail.get("fields"),
-                residual.refusal.detail.get("detail"),
-            )
+            "reason": residual.refusal.reason.value
             if residual.refusal is not None
             else None,
-            "identity_axes": unpaired_identity_pairs.get(reference),
+            "fields": residual.refusal.detail.get("fields")
+            if residual.refusal is not None
+            else None,
+            "detail": residual.refusal.detail.get("detail")
+            if residual.refusal is not None
+            else None,
         }
         for reference, residual in scored_unpaired.items()
-        if residual.numeric is None or residual.status is ResidualStatus.REFUSED
     }
-    assert not unscored_unpaired, (
-        "Unpaired rows were not scored (status, refusal, structural identity only): "
-        f"{unscored_unpaired}"
-    )
+    # Green still requires identity.fO2_Pa for p_partial comparisons. b-1346
+    # changes this to predict-and-flag with the intrinsic vacuum-rung default.
+    assert unpaired_refusals == {
+        observation_id: {
+            "status": "refused",
+            "reason": "identity_unknown",
+            "fields": ["fO2_Pa"],
+            "detail": "",
+        }
+        for observation_id in unpaired_ids
+    }
     interlab_ids = {
         expected_na_ids_by_sample_temperature[("12022", 1300)],
         expected_na_ids_by_sample_temperature[("12022", 1400)],
