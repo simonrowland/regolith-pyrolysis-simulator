@@ -7984,12 +7984,17 @@ def test_pt0_real_magemin_capped_replay_contract(tmp_path: Path) -> None:
 def _run_interpolation_class_guard_hour(
     store: PT0DeterminismStore,
     *,
-    interpolation_source: Mapping[str, Any] | None = None,
     monkeypatch: pytest.MonkeyPatch | None = None,
     replay_interpolation_into_flux: bool = False,
     run_step: bool = True,
+    temperature_C: float = 1500.0,
 ) -> tuple[Any, Any, int]:
     sim = _build_pt0_sim(store)
+    if store.read_only_base_db_path is not None:
+        store._entry_for_physics_bucket = lambda *_args, **_kwargs: None
+        store._entry_for_physics_ladder_bucket = (
+            lambda *_args, **_kwargs: None
+        )
     class CappedDeterministicBackend(RealBackendAuthority):
         real_backend_family = RealBackendFamily.THERMOENGINE
         name = "thermoengine"
@@ -8041,7 +8046,7 @@ def _run_interpolation_class_guard_hour(
 
     publish_live_backend_admission(backend)
     sim.start_campaign(CampaignPhase.C2A_STAGED)
-    sim.melt.temperature_C = 1500.0
+    sim.melt.temperature_C = float(temperature_C)
     seed_gate_curve_memo_record(
         sim,
         {
@@ -8062,31 +8067,6 @@ def _run_interpolation_class_guard_hour(
         _classified_gate_curve_for_test(sim, gate_curve)
     )
     assert store._cached_real_binding_eligible(sim)
-    if interpolation_source is not None:
-        def candidates(**kwargs: Any) -> list[dict[str, Any]]:
-            query_key = kwargs["query_key"]
-            result = []
-            for offset in (-1.0, 1.0):
-                key = copy.deepcopy(query_key)
-                key["controls"]["T_K"] = (
-                    float(query_key["controls"]["T_K"]) + offset
-                )
-                payload = copy.deepcopy(interpolation_source["payload"])
-                payload["equilibrium_result"]["temperature_C"] = (
-                    float(key["controls"]["T_K"])
-                    - CELSIUS_TO_KELVIN_OFFSET
-                )
-                key_hash = rrd._sha256(canonical_json_bytes(key))
-                result.append({
-                    **copy.deepcopy(dict(interpolation_source)),
-                    "key": key,
-                    "key_hash": key_hash,
-                    "payload": payload,
-                })
-            return result
-
-        assert store.persistent_store is not None
-        store.persistent_store._list_interpolation_candidates = candidates
     if replay_interpolation_into_flux:
         assert monkeypatch is not None
         original_lookup = store._lookup_interpolated
@@ -8112,6 +8092,20 @@ def _run_interpolation_class_guard_hour(
     return sim, snapshot, backend.calls
 
 
+def _capture_interpolation_class_guard_neighbors(
+    store: PT0DeterminismStore,
+) -> None:
+    """Capture real equilibrium rows on either side of the query temperature."""
+    store.cache_tier_ceiling = "cached_exact"
+    for temperature_C in (1499.0, 1501.0):
+        candidate_sim, _, _ = _run_interpolation_class_guard_hour(
+            store,
+            run_step=False,
+            temperature_C=temperature_C,
+        )
+        candidate_sim._get_equilibrium()
+
+
 def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -8128,12 +8122,7 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
         cold_store
     )
     assert cold_calls > 0
-    cold_rows = [
-        entry
-        for entry in cold_store._entries.values()
-        if entry.get("artifact") == "equilibrium_post_record"
-    ]
-    assert cold_rows
+    _capture_interpolation_class_guard_neighbors(cold_store)
 
     attempted_interpolations: list[Mapping[str, Any]] = []
     production_attempt = interpolation.attempt_cached_interpolation
@@ -8176,10 +8165,10 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
     warm_store = PT0DeterminismStore(
         "capture",
         db_path=tmp_path / "interpolation-class-warm.sqlite",
+        read_only_base_db_path=cold_store.persistent_path,
     )
     warm_sim, warm_snapshot, warm_calls = _run_interpolation_class_guard_hour(
         warm_store,
-        interpolation_source=cold_rows[0],
     )
 
     assert attempted_interpolations
@@ -8222,15 +8211,11 @@ def test_interpolated_flux_replay_mutation_runs_live_equilibrium_before_flux(
         "capture",
         db_path=tmp_path / "interpolation-mutation-cold.sqlite",
     )
-    _run_interpolation_class_guard_hour(cold_store)
-    cold_row = next(
-        entry
-        for entry in cold_store._entries.values()
-        if entry.get("artifact") == "equilibrium_post_record"
-    )
+    _capture_interpolation_class_guard_neighbors(cold_store)
     warm_store = PT0DeterminismStore(
         "capture",
         db_path=tmp_path / "interpolation-mutation-warm.sqlite",
+        read_only_base_db_path=cold_store.persistent_path,
     )
     from simulator.core import PyrolysisSimulator
     from simulator.reduced_real_cache_interpolation import (
@@ -8257,7 +8242,6 @@ def test_interpolated_flux_replay_mutation_runs_live_equilibrium_before_flux(
 
     _, snapshot, live_calls = _run_interpolation_class_guard_hour(
         warm_store,
-        interpolation_source=cold_row,
         monkeypatch=monkeypatch,
         replay_interpolation_into_flux=True,
     )
@@ -8278,15 +8262,11 @@ def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
         "capture",
         db_path=tmp_path / f"repeated-interpolation-cold-{consumer}.sqlite",
     )
-    _run_interpolation_class_guard_hour(cold_store)
-    cold_row = next(
-        entry
-        for entry in cold_store._entries.values()
-        if entry.get("artifact") == "equilibrium_post_record"
-    )
+    _capture_interpolation_class_guard_neighbors(cold_store)
     warm_store = PT0DeterminismStore(
         "capture",
         db_path=tmp_path / f"repeated-interpolation-warm-{consumer}.sqlite",
+        read_only_base_db_path=cold_store.persistent_path,
     )
     from simulator.core import PyrolysisSimulator
     from simulator.reduced_real_cache_interpolation import (
@@ -8306,12 +8286,11 @@ def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
     )
     sim, _, _ = _run_interpolation_class_guard_hour(
         warm_store,
-        interpolation_source=cold_row,
         monkeypatch=monkeypatch,
         replay_interpolation_into_flux=True,
         run_step=False,
     )
-    interpolated = warm_store.cached_equilibrium(sim)
+    interpolated = sim._get_equilibrium()
     assert interpolated is not None
     assert is_interpolated_equilibrium(
         interpolated,

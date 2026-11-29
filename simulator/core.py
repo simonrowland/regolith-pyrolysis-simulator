@@ -8153,7 +8153,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 else None
             ),
             vapour_batch_flux_overlay=(
-                capacity_flux_overlay
+                selection_flux_overlay
                 if batch_flux_pressures is not None
                 else None
             ),
@@ -8267,7 +8267,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ))
             if cache_key in rates_cache:
                 return dict(rates_cache[cache_key])
-            iteration_overlay = copy.deepcopy(selection_flux_overlay)
+            iteration_overlay = copy.deepcopy(batch_flux_overlay)
             iteration_flux_pressures = batch_flux_pressures
             # The map in ``controls`` was closed on the partials at the
             # start of this shadow. Each trial vector re-enters the same
@@ -8336,7 +8336,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 overhead_pressure_pa=None,
                 flux_pressures=iteration_flux_pressures,
                 flux_overlay=(
-                    iteration_overlay
+                    selection_flux_overlay
                     if iteration_flux_pressures is not None
                     else None
                 ),

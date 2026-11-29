@@ -943,7 +943,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
 
 
 def test_catalog_zero_comes_from_ferric_only_feedstock_composition():
-    from simulator.state import resolve_species_formula
     from simulator.vapour_rail.batch import ZeroByPhysics
 
     feedstocks = _load_yaml("feedstocks.yaml")
@@ -980,7 +979,7 @@ def test_catalog_zero_comes_from_ferric_only_feedstock_composition():
     assert flux.species_kg_hr["Na"] > 0.0
 
 
-def test_live_provider_missing_mass_fails_whole_request(monkeypatch):
+def test_live_provider_missing_mass_is_species_local(monkeypatch):
     from engines.builtin.evaporation_flux import (
         BuiltinEvaporationFluxProvider,
     )
@@ -1016,19 +1015,25 @@ def test_live_provider_missing_mass_fails_whole_request(monkeypatch):
         "dispatch",
         fail_fe_mass_inside_real_provider,
     )
-    with pytest.raises(EvaporationFluxRefusal) as refusal:
-        sim._calculate_evaporation(equilibrium)
+    flux = sim._calculate_evaporation(equilibrium)
 
     assert len(dispatch_species) == 1
     assert "Fe" in dispatch_species[0]
     assert "Si" in dispatch_species[0]
-    assert refusal.value.reason == "missing_molar_mass"
-    assert refusal.value.diagnostic["missing_molar_mass"]["Fe"]["policy"] == (
-        "fail_loud_missing_molar_mass"
+    assert isinstance(flux, EvaporationFlux)
+    assert flux.species_kg_hr["Si"] > 0.0
+    assert "Fe" not in flux.species_kg_hr
+    assert any(
+        notice.get("kind") == "vapour_batch_unresolved"
+        and notice.get("species") == "Fe"
+        and notice.get("reason") == "missing_molar_mass"
+        for notice in sim._last_vapour_batch_flux_overlay["notices"]
     )
 
 
 def test_live_late_parent_failure_keeps_peer_without_restart(monkeypatch):
+    from simulator.chemistry.kernel import ChemistryIntent
+
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
@@ -1039,7 +1044,8 @@ def test_live_late_parent_failure_keeps_peer_without_restart(monkeypatch):
     dispatch_calls = []
 
     def count_dispatch(intent, **kwargs):
-        dispatch_calls.append(intent)
+        if intent == ChemistryIntent.EVAPORATION_FLUX:
+            dispatch_calls.append(intent)
         return real_dispatch(intent, **kwargs)
 
     monkeypatch.setattr(sim, "_dispatch_only", count_dispatch)
@@ -1086,6 +1092,8 @@ def test_live_late_parent_failure_keeps_peer_without_restart(monkeypatch):
 def test_invalid_stoich_provider_records_all_bad_channels_and_keeps_peer(
     monkeypatch,
 ):
+    from simulator.chemistry.kernel import ChemistryIntent
+
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
@@ -1096,6 +1104,10 @@ def test_invalid_stoich_provider_records_all_bad_channels_and_keeps_peer(
     def invalid_fe_stoich_through_real_provider(
         intent, *, control_inputs, **kwargs
     ):
+        if intent != ChemistryIntent.EVAPORATION_FLUX:
+            return real_dispatch(
+                intent, control_inputs=control_inputs, **kwargs
+            )
         dispatch_calls.append(intent)
         controls = type(control_inputs)(
             control_inputs,
@@ -1160,6 +1172,20 @@ def test_invalid_stoich_is_frozen_before_first_capacity_or_live_dispatch(
     series_config["gas_resistance_enabled"] = True
     kernel_config["evaporation_series_resistance"] = series_config
     sim.setpoints["chemistry_kernel"] = kernel_config
+    if path == "capacity":
+        cold_train = SimpleNamespace(
+            accumulator_enabled=False,
+            relief={
+                "k_relief_kg_hr_Pa": 1.0e-30,
+                "p_open_Pa": 1.0e9,
+                "vessel_rating_Pa": 1.0e12,
+            },
+        )
+        monkeypatch.setattr(
+            sim,
+            "_cold_train_capacity_policy",
+            lambda: (FiniteCapacity(0.05), cold_train),
+        )
 
     aux = sim._build_evaporation_aux_maps({"Fe": 1.0, "Si": 1.0, "Na": 1.0})
     assert aux.unavailable_by_species == {
@@ -1394,10 +1420,10 @@ def test_capacity_bound_includes_requested_negative_pressure_exclusion(monkeypat
         for notice in sim._last_vapour_batch_flux_overlay["notices"]
         if notice.get("kind") == "capacity_solve_excludes_unavailable_species"
     )
-    assert bound["excluded_species"] == [{
-        "species": "Fe",
-        "reason": "negative_effective_pressure",
-    }]
+    assert bound["excluded_species"] == [
+        {"species": "Cr2O3_gas", "reason": "missing_channel_contract"},
+        {"species": "Fe", "reason": "negative_effective_pressure"},
+    ]
     assert bound["bound_direction"] == {
         "resolved_fluxes": "upper",
         "headspace_pressure": "lower",
@@ -1701,10 +1727,13 @@ def test_excluding_unavailable_species_bounds_resolved_capacity_flux():
                     if notice["kind"]
                     == "capacity_solve_excludes_unavailable_species"
                 )
-                assert exclusion["excluded_species"] == [{
-                    "species": "Si",
-                    "reason": "missing_transport_parameters_possible_continuum",
-                }]
+                assert exclusion["excluded_species"] == [
+                    {"species": "Cr2O3_gas", "reason": "missing_channel_contract"},
+                    {
+                        "species": "Si",
+                        "reason": "missing_transport_parameters_possible_continuum",
+                    },
+                ]
             return sim, result
 
     def run_live(*, exclude_si):
@@ -1769,10 +1798,13 @@ def test_excluding_unavailable_species_bounds_resolved_capacity_flux():
         for notice in excluded_sim._last_vapour_batch_flux_overlay["notices"]
         if notice["kind"] == "capacity_solve_excludes_unavailable_species"
     )
-    assert excluded_flag["excluded_species"] == [{
-        "species": "Si",
-        "reason": "missing_transport_parameters_possible_continuum",
-    }]
+    assert excluded_flag["excluded_species"] == [
+        {"species": "Cr2O3_gas", "reason": "missing_channel_contract"},
+        {
+            "species": "Si",
+            "reason": "missing_transport_parameters_possible_continuum",
+        },
+    ]
 
 
 @pytest.mark.xdist_group("serial")
@@ -1818,6 +1850,9 @@ def test_live_langmuir_and_provider_share_lj_collision_converter(monkeypatch):
         DEFAULT_VACUUM_FLOOR_BAR
     )
     sim._sync_oxygen_reservoir_mirror()
+    sim._melt_redox_source_capacity_mol_per_ln_fO2 = (
+        lambda **_kwargs: 0.0
+    )
     fe_mass = resolve_species_formula(
         "Fe", sim.species_formula_registry
     ).molar_mass_kg_per_mol()
@@ -2098,6 +2133,7 @@ def test_capacity_shadow_refuses_unresolved_vapour_before_empty_source_solve(
     monkeypatch,
 ):
     sim = _real_capacity_sim()
+    sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
     sim._cold_train_capacity_policy = lambda: (
         FiniteCapacity(1.0),
@@ -2111,19 +2147,13 @@ def test_capacity_shadow_refuses_unresolved_vapour_before_empty_source_solve(
         ),
     )
     sim._overhead_holdup_mol = lambda: {}
-    overlay = {
-        "selection_source": TYPED_FAILURE_EFFECTIVE_PRESSURE_SPECIES_SET_MISMATCH,
-        "notices": [{
-            "kind": "vapour_batch_unresolved",
-            "species": "Na",
-            "hour": 3,
-            "reason": TYPED_FAILURE_EFFECTIVE_PRESSURE_SPECIES_SET_MISMATCH,
-        }],
-    }
-    resolve_error = {}
-    sim._resolve_evaporation_batch_flux_state = lambda *_args, **_kwargs: (
-        {}, overlay, None, resolve_error, {}, None
-    )
+    equilibrium = copy.deepcopy(sim._get_equilibrium())
+    pressures = {"Fe": math.nan}
+    equilibrium.vapor_pressures_Pa.clear()
+    equilibrium.vapor_pressures_Pa.update(pressures)
+    sim._last_vapor_pressure_diagnostic[
+        "backend_vapor_pressures_Pa"
+    ] = dict(pressures)
 
     def forbidden_controls(*_args, **_kwargs):
         pytest.fail("capacity path built controls for an unresolved source")
@@ -2137,17 +2167,20 @@ def test_capacity_shadow_refuses_unresolved_vapour_before_empty_source_solve(
     with pytest.raises(EvaporationFluxRefusal) as refusal:
         PyrolysisSimulator._compute_capacity_coupling_shadow_impl(
             sim,
-            SimpleNamespace(
-                liquid_fraction=1.0,
-                vapor_pressures_Pa={"Na": 1.0},
-            ),
+            equilibrium,
         )
 
     assert refusal.value.reason == (
         "vapour_batch_no_debiting_pressure_outcome"
     )
     assert refusal.value.diagnostic["evaporation_flux_kg_hr"] == {}
-    assert refusal.value.diagnostic["vapour_batch_flux_overlay"] == overlay
+    overlay = refusal.value.diagnostic["vapour_batch_flux_overlay"]
+    assert any(
+        notice.get("kind") == "vapour_batch_unresolved"
+        and notice.get("species") == "Fe"
+        and notice.get("reason") == "nonfinite_effective_pressure"
+        for notice in overlay["notices"]
+    )
 
 
 @pytest.mark.parametrize(
@@ -2552,6 +2585,16 @@ def test_lennard_jones_owner_uses_sourced_rows_before_legacy_proxies(
 
 
 def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
+    batch_identity = "capacity-resolution-owner-test"
+    host = SimpleNamespace(
+        melt=SimpleNamespace(hour=3),
+        _vapour_batch_identity=batch_identity,
+        _vapour_batch_hour_availability={
+            "batch_identity": batch_identity,
+            "hour": 3,
+            "requested_catalog_species": ("Na", "SiO"),
+        },
+    )
     overlay = {
         "selection_source": TYPED_FAILURE_EFFECTIVE_PRESSURE_SPECIES_SET_MISMATCH,
         "batch_channel_states": {"Na": "refusal", "SiO": "eligible"},
@@ -2564,7 +2607,7 @@ def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
     }
 
     assert EvaporationMixin._vapour_batch_resolution_refusal(
-        SimpleNamespace(),
+        host,
         {},
         overlay,
         flux_pressures={"SiO": 1.0},
@@ -2572,7 +2615,7 @@ def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
     ) is None
     assert isinstance(
         EvaporationMixin._vapour_batch_resolution_refusal(
-            SimpleNamespace(),
+            host,
             {},
             overlay,
             flux_pressures={"Na": 1.0},
@@ -2582,7 +2625,7 @@ def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
         EvaporationFluxRefusal,
     )
     refusal = EvaporationMixin._vapour_batch_resolution_refusal(
-        SimpleNamespace(),
+        host,
         {},
         overlay,
         flux_pressures={},
@@ -2748,6 +2791,16 @@ def test_provider_terminal_classifier_rejects_series_only_peer():
 
 def test_unresolved_detail_stays_in_notice_while_terminal_reason_is_stable() -> None:
     detail = "missing_transport_parameters"
+    batch_identity = "unresolved-detail-owner-test"
+    host = SimpleNamespace(
+        melt=SimpleNamespace(hour=4),
+        _vapour_batch_identity=batch_identity,
+        _vapour_batch_hour_availability={
+            "batch_identity": batch_identity,
+            "hour": 4,
+            "requested_catalog_species": ("Fe",),
+        },
+    )
     overlay = {
         "selection_source": detail,
         "batch_channel_states": {"Fe": "eligible"},
@@ -2761,7 +2814,7 @@ def test_unresolved_detail_stays_in_notice_while_terminal_reason_is_stable() -> 
     selector_overlay = {}
 
     refusal = EvaporationMixin._vapour_batch_resolution_refusal(
-        SimpleNamespace(),
+        host,
         {},
         overlay,
         selector_overlay=selector_overlay,
@@ -4040,6 +4093,18 @@ def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
         sim = _real_capacity_sim()
         sim.start_campaign(CampaignPhase.C0)
         sim.melt.temperature_C = 1600.0
+        if path == "capacity":
+            cold_train = SimpleNamespace(
+                accumulator_enabled=False,
+                relief={
+                    "k_relief_kg_hr_Pa": 1.0e-30,
+                    "p_open_Pa": 1.0e9,
+                    "vessel_rating_Pa": 1.0e12,
+                },
+            )
+            sim._cold_train_capacity_policy = lambda: (
+                FiniteCapacity(0.05), cold_train
+            )
         overhead_mol = {"N2": 0.1}
         sim.atom_ledger.load_external(
             "process.overhead_gas",

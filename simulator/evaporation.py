@@ -1681,6 +1681,12 @@ def _record_unavailable_provider_flux_channels(
     missing_transport = (
         missing_transport if isinstance(missing_transport, Mapping) else {}
     )
+    missing_molar_mass = diagnostic.get('missing_molar_mass', {})
+    missing_molar_mass = (
+        missing_molar_mass
+        if isinstance(missing_molar_mass, Mapping)
+        else {}
+    )
     invalid_stoich = diagnostic.get(
         INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC, {}
     )
@@ -1695,11 +1701,13 @@ def _record_unavailable_provider_flux_channels(
     provider_status = str(provider_status or '').strip().lower()
     refusal_species = diagnostic.get('species')
     candidates.update(str(species) for species in missing_transport)
+    candidates.update(str(species) for species in missing_molar_mass)
     candidates.update(str(species) for species in invalid_stoich)
     if refusal_species is not None:
         candidates.add(str(refusal_species))
     for species_id in sorted(candidates - computed_species):
         refusal = missing_transport.get(species_id)
+        missing_mass = missing_molar_mass.get(species_id)
         invalid_stoich_reason = invalid_stoich.get(species_id)
         if invalid_stoich_reason is not None:
             reason = str(
@@ -1714,6 +1722,12 @@ def _record_unavailable_provider_flux_channels(
                 refusal.get('refusal_type') or 'transport input unavailable'
             )
             extra = dict(refusal)
+        elif isinstance(missing_mass, Mapping):
+            reason = 'missing_molar_mass'
+            refusal_code = str(
+                missing_mass.get('policy') or reason
+            )
+            extra = dict(missing_mass)
         elif provider_status in {'refused', 'unavailable'}:
             if refusal_species is None or str(refusal_species) != species_id:
                 continue
@@ -1837,17 +1851,6 @@ def _provider_response_refusal(
 ) -> EvaporationFluxRefusal | None:
     """Preserve request failures while allowing explicit local outcomes."""
     status_name = str(status or '').strip().lower()
-    missing_molar_mass = diagnostic.get('missing_molar_mass')
-    if isinstance(missing_molar_mass, Mapping) and missing_molar_mass:
-        reason = 'missing_molar_mass'
-        return EvaporationFluxRefusal(
-            reason,
-            {
-                **dict(diagnostic),
-                'reason': reason,
-                'evaporation_flux_kg_hr': {},
-            },
-        )
     if status_name in {'', 'ok'} or _transport_only_unavailable_result(
         status,
         diagnostic,
@@ -2831,7 +2834,6 @@ class EvaporationMixin:
         if (
             not capacity_solve
             and not error
-            and resolved_species
             and unavailable_species
             and not positive_langmuir_drive
             and not failed_surface_closure
@@ -3045,7 +3047,11 @@ class EvaporationMixin:
                 vapor_pressure_diagnostic=vapor_pressure_diagnostic,
                 overhead_partials_Pa=overhead_partials_Pa,
             )
-            if getattr(surface, 'applied', False) or explicit_refusals
+            if (
+                getattr(surface, 'applied', False)
+                or explicit_refusals
+                or flux_overlay.get('net_driving_force_by_species')
+            )
             else {}
         )
         if include_cap_proven_zero:
@@ -4756,7 +4762,7 @@ class EvaporationMixin:
             overhead_pressure_pa=overhead_pressure_Pa,
             vapour_batch_flux_pressures_Pa=vapor_pressures,
             vapour_batch_report=batch_report,
-            vapour_batch_flux_overlay=flux_overlay_report,
+            vapour_batch_flux_overlay=selector_flux_overlay,
         )
         control_inputs, molar_masses_kg_mol = control_result
         control_vapor_pressures = dict(
