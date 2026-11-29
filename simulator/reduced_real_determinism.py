@@ -1092,11 +1092,35 @@ def _law_disclosures_json(items: Any) -> str | None:
     )
 
 
+def _decode_sidecar_json(
+    raw: str,
+    *,
+    field: str,
+    invalid_json_is_corrupt: bool,
+) -> Any:
+    try:
+        return json.loads(raw)
+    except (RecursionError, OverflowError, TypeError, ValueError) as exc:
+        if not invalid_json_is_corrupt and isinstance(exc, (TypeError, ValueError)):
+            return None
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 {field} is invalid JSON"
+        ) from exc
+
+
 def _law_disclosures_from_json(raw: Any) -> tuple[dict[str, Any], ...] | None:
     from simulator.vapour_rail.run_disclosure import parse_stored_disclosure_field
 
     if raw is None:
         return None
+    if isinstance(raw, str):
+        raw = _decode_sidecar_json(
+            raw,
+            field="law_disclosures_json",
+            invalid_json_is_corrupt=False,
+        )
+        if raw is None:
+            return None
     return parse_stored_disclosure_field(raw, present=True)
 
 
@@ -2249,6 +2273,17 @@ class PT0DeterminismStore:
             decoded_payload=decoded if return_decoded else None,
         )
 
+    def _cache_pt1_entry_without_unvalidated_bucket_hash(
+        self,
+        key_hash: str,
+        entry: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        cached_entry = dict(entry)
+        # Exact and ladder admission do not validate the ordinary bucket index.
+        cached_entry.pop("physics_bucket_hash", None)
+        self._entries[key_hash] = copy.deepcopy(cached_entry)
+        return cached_entry
+
     def _entry_for_key(
         self,
         artifact: str,
@@ -2272,7 +2307,13 @@ class PT0DeterminismStore:
                 entry, decoded = fetched
                 checked_by_persistent_store = True
             if entry is not None:
-                self._entries[key_hash] = copy.deepcopy(entry)
+                if checked_by_persistent_store:
+                    entry = self._cache_pt1_entry_without_unvalidated_bucket_hash(
+                        key_hash,
+                        entry,
+                    )
+                else:
+                    self._entries[key_hash] = copy.deepcopy(entry)
         if entry is not None and not checked_by_persistent_store:
             admitted = _admit_stored_row(
                 entry,
@@ -2305,25 +2346,34 @@ class PT0DeterminismStore:
         checked_hashes: set[str] = set()
         if entry is not None:
             checked_hashes.add(str(key_hash))
-            admitted = _admit_stored_row(
-                entry,
-                store_kind="pt0",
-                artifact=artifact,
-                key_hash=str(key_hash),
-                admission_keys=(
-                    (query_key,) if query_key is not None else ()
-                ),
-                physics_bucket_key=physics_bucket_key,
-                physics_bucket_bytes=physics_bucket_bytes,
-                physics_bucket_hash=physics_bucket_hash,
-                validate_interpolation_domain=True,
-                strict_vapor_gate=self.strict_vapor_gate,
-            )
-            if admitted is not None and admitted.decoded_payload is not None:
-                return admitted.entry, admitted.decoded_payload
+            if (
+                entry.get("artifact") == artifact
+                and entry.get("physics_bucket_hash") == physics_bucket_hash
+            ):
+                admitted = _admit_stored_row(
+                    entry,
+                    store_kind="pt0",
+                    artifact=artifact,
+                    key_hash=str(key_hash),
+                    admission_keys=(
+                        (query_key,) if query_key is not None else ()
+                    ),
+                    physics_bucket_key=physics_bucket_key,
+                    physics_bucket_bytes=physics_bucket_bytes,
+                    physics_bucket_hash=physics_bucket_hash,
+                    validate_interpolation_domain=True,
+                    strict_vapor_gate=self.strict_vapor_gate,
+                )
+                if admitted is not None and admitted.decoded_payload is not None:
+                    return admitted.entry, admitted.decoded_payload
         entry = None
         for candidate_hash, candidate in self._entries.items():
             if candidate_hash in checked_hashes:
+                continue
+            if (
+                candidate.get("artifact") != artifact
+                or candidate.get("physics_bucket_hash") != physics_bucket_hash
+            ):
                 continue
             admitted = _admit_stored_row(
                 candidate,
@@ -2518,7 +2568,10 @@ class PT0DeterminismStore:
         )
         if entry is not None:
             entry, decoded = entry
-            self._entries[str(entry["key_hash"])] = copy.deepcopy(entry)
+            entry = self._cache_pt1_entry_without_unvalidated_bucket_hash(
+                str(entry["key_hash"]),
+                entry,
+            )
             return entry, decoded
         return None
 
@@ -3074,6 +3127,9 @@ def _admit_stored_row(
         # turn the row into a replaceable miss. Keep this outside the memory
         # row's corruption-to-miss handler below.
         decode_repair_notices_json(raw_row.get("repair_notices_json"))
+        stored_law_disclosures = _law_disclosures_from_json(
+            raw_row.get("law_disclosures")
+        )
         try:
             stored_artifact = raw_row.get("artifact")
             expected_codec_version = (
@@ -3193,7 +3249,12 @@ def _admit_stored_row(
                     payload=payload,
                 )
             return _AdmittedStoredRow(
-                dict(raw_row), decoded, physics_ladder_values=stored_ladder_values
+                {
+                    **dict(raw_row),
+                    "law_disclosures": stored_law_disclosures,
+                },
+                decoded,
+                physics_ladder_values=stored_ladder_values,
             )
         except PT1PersistentStoreCorrupt:
             # Remaining memory stored-row corruption keeps the established
@@ -6966,7 +7027,11 @@ def decode_repair_notices_json(raw: str | None) -> list[dict[str, Any]] | None:
             "PT-1 repair_notices_json must be TEXT or NULL"
         )
     try:
-        notices = json.loads(raw)
+        notices = _decode_sidecar_json(
+            raw,
+            field="repair_notices_json",
+            invalid_json_is_corrupt=True,
+        )
         if not isinstance(notices, list) or not all(
             isinstance(notice, Mapping) for notice in notices
         ):
@@ -6980,7 +7045,7 @@ def decode_repair_notices_json(raw: str | None) -> list[dict[str, Any]] | None:
         return [copy.deepcopy(dict(notice)) for notice in notices]
     except PT1PersistentStoreCorrupt:
         raise
-    except (ValueError, RecursionError) as exc:
+    except (ValueError, RecursionError, OverflowError) as exc:
         raise PT1PersistentStoreCorrupt(
             "PT-1 repair_notices_json is invalid JSON"
         ) from exc

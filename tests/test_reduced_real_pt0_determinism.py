@@ -311,11 +311,13 @@ def test_memory_recapture_replaces_bad_notices_and_empty_notice_hit_sets_collect
     key_hash = rrd._sha256(canonical_json_bytes(key))
     capture._entries[key_hash]["repair_notices_json"] = "["
 
-    _store_repair_notice_test_record(capture, notices=[])
+    with pytest.raises(PT1PersistentStoreCorrupt, match="repair_notices_json"):
+        _store_repair_notice_test_record(capture, notices=[])
 
-    assert capture._entries[key_hash]["repair_notices_json"] == "[]"
+    valid = PT0DeterminismStore("valid")
+    _store_repair_notice_test_record(valid, notices=[])
     replay = PT0DeterminismStore("replay")
-    replay._entries[key_hash] = copy.deepcopy(capture._entries[key_hash])
+    replay._entries[key_hash] = copy.deepcopy(valid._entries[key_hash])
     replayed_payload, replayed_notices = _replay_repair_notice_test_record(replay)
     assert replayed_payload == payload
     assert replayed_notices == []
@@ -3722,7 +3724,12 @@ def test_unknown_disclosure_blocks_hit_without_licensing_replacement(
         expected_error = PT1PersistentStoreCorrupt
     else:
         expected_error = rrd.PT0CacheCollision
-    with pytest.raises(expected_error, match="payload collision|key collision"):
+    expected_message = (
+        "PT-1 payload conflict for identical cache key"
+        if persistent
+        else "key collision"
+    )
+    with pytest.raises(expected_error, match=expected_message):
         capture._store(artifact, key, replacement, law_disclosures=[])
 
     if persistent:
@@ -4667,27 +4674,11 @@ def test_stored_row_json_decode_errors_miss_or_raise_typed(
         capture._entries[key_hash][entry_field] = corrupt_json
         reader = PT0DeterminismStore("replay")
         reader._entries[key_hash] = entry
-        expected_error = PT0CacheMiss
+        expected_error = PT1PersistentStoreCorrupt
 
     with pytest.raises(expected_error):
         _replay_repair_notice_test_record(reader)
     assert reader.hits == 0
-    if not persistent:
-        key, payload = _repair_notice_test_record()
-        capture._store(
-            "freeze_gate_curve",
-            key,
-            payload,
-            repair_notices=[],
-            law_disclosures=[],
-        )
-        reader._entries[key_hash] = copy.deepcopy(capture._entries[key_hash])
-        replayed_payload, replayed_notices = _replay_repair_notice_test_record(
-            reader
-        )
-        assert replayed_payload == payload
-        assert replayed_notices == []
-        assert reader.hits == 1
 
 
 def test_ladder_and_interpolation_ignore_unused_ordinary_bucket_hash(
@@ -4758,6 +4749,152 @@ def test_pt1_exact_lookup_ignores_unused_bucket_index_bytes(
         key_bytes=key_bytes,
         key_hash=key_hash,
     ) is not None
+
+
+def test_pt0_exact_read_does_not_authorize_unvalidated_bucket_index(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "exact-read-unvalidated-bucket-index.sqlite"
+    key, payload = _repair_notice_test_record()
+    key["controls"] = {"T_K": 1500.0}
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    capture._store(
+        "freeze_gate_curve",
+        key,
+        payload,
+        repair_notices=[],
+        law_disclosures=[],
+    )
+    key_hash = _key_hash(key)
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    assert replay._lookup("freeze_gate_curve", key, sim=SimpleNamespace()) == payload
+
+    sibling_key = copy.deepcopy(key)
+    sibling_key["cache_test_sibling"] = "same physics bucket"
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    assert canonical_physics_bucket_key_from_replay_key(sibling_key) == bucket_key
+    assert rrd.replay_dependency_vectors_match(sibling_key, key)
+
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET physics_key_bytes = ? WHERE key_hash = ?",
+            (sqlite3.Binary(b"{"), key_hash),
+        )
+
+    replay.cache_tier_ceiling = "cached_physics_bucket"
+    with pytest.raises(PT1PersistentStoreCorrupt):
+        replay._lookup_optional(
+            "freeze_gate_curve",
+            sibling_key,
+            physics_bucket_key=bucket_key,
+            sim=SimpleNamespace(),
+        )
+    assert replay.hits == 1
+
+
+def test_pt0_ladder_read_does_not_authorize_unvalidated_bucket_index(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "ladder-read-unvalidated-bucket-index.sqlite"
+    key, payload = _repair_notice_test_record()
+    key["controls"] = {"T_K": 1500.0}
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    capture._store(
+        "freeze_gate_curve",
+        key,
+        payload,
+        repair_notices=[],
+        law_disclosures=[],
+    )
+
+    sibling_key = copy.deepcopy(key)
+    sibling_key["cache_test_sibling"] = "same physics bucket"
+    rung_tag = rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        sibling_key,
+        rung_tag,
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET physics_key_bytes = ? WHERE key_hash = ?",
+            (sqlite3.Binary(b"{"), _key_hash(key)),
+        )
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    ladder_hit = replay._entry_for_physics_ladder_bucket(
+        "freeze_gate_curve",
+        rung_tag,
+        rung_key,
+        query_key=sibling_key,
+    )
+    assert ladder_hit is not None
+    assert ladder_hit[1] is not None
+
+    replay.cache_tier_ceiling = "cached_physics_bucket"
+    with pytest.raises(PT1PersistentStoreCorrupt):
+        replay._lookup_optional(
+            "freeze_gate_curve",
+            sibling_key,
+            physics_bucket_key=canonical_physics_bucket_key_from_replay_key(
+                sibling_key
+            ),
+            sim=SimpleNamespace(),
+        )
+    assert replay.hits == 0
+
+
+def test_pt0_bucket_scan_skips_unrelated_corrupt_notice_sidecars() -> None:
+    store = PT0DeterminismStore("capture")
+    key_a, payload = _repair_notice_test_record()
+    key_a["controls"] = {"T_K": 1200.0}
+    key_b = copy.deepcopy(key_a)
+    key_b["tag"] = "notice-bucket-b"
+    key_b["controls"] = {"T_K": 2000.0}
+    store._store(
+        "freeze_gate_curve",
+        key_a,
+        payload,
+        repair_notices=[],
+        law_disclosures=[],
+    )
+    store._store(
+        "freeze_gate_curve",
+        key_b,
+        payload,
+        repair_notices=[],
+        law_disclosures=[],
+    )
+    key_a_hash = _key_hash(key_a)
+    key_b_hash = _key_hash(key_b)
+    bucket_a = canonical_physics_bucket_key_from_replay_key(key_a)
+    bucket_b = canonical_physics_bucket_key_from_replay_key(key_b)
+    assert bucket_a != bucket_b
+
+    store._entries[key_a_hash]["repair_notices_json"] = "["
+    unrelated_artifact_row = copy.deepcopy(store._entries[key_b_hash])
+    unrelated_artifact_row["artifact"] = "other-artifact"
+    unrelated_artifact_row["repair_notices_json"] = "["
+    entry_b = store._entries.pop(key_b_hash)
+    store._entries["unrelated-artifact"] = unrelated_artifact_row
+    store._entries[key_b_hash] = entry_b
+    store.physics_bucket_entries.clear()
+
+    query_key = copy.deepcopy(key_b)
+    query_key["cache_test_sibling"] = "same physics bucket"
+    assert canonical_physics_bucket_key_from_replay_key(query_key) == bucket_b
+    assert rrd.replay_dependency_vectors_match(query_key, key_b)
+    store.cache_tier_ceiling = "cached_physics_bucket"
+
+    assert store._lookup_optional(
+        "freeze_gate_curve",
+        query_key,
+        physics_bucket_key=bucket_b,
+        sim=SimpleNamespace(),
+    ) == payload
+    assert store.hits == 1
 
 
 @pytest.mark.parametrize(
