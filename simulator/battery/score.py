@@ -4948,20 +4948,31 @@ def fusion_comparison_reference(
                 reference,
                 notices=union_notices(reference.notices, (notice,)),
             )
+    source_selected_cao_reference = False
     source_selected_cao_coefficient = False
-    if quantity is Quantity.ACTIVITY_COEFFICIENT:
+    if reference.notices:
         from simulator.battery.waypoints import (
             _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID,
         )
 
-        source_selected_cao_coefficient = any(
+        source_selected_cao_reference = any(
             notice.kind is NoticeKind.FALLBACK
             and notice.destination
             == _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID
             for notice in reference.notices
         )
+        source_selected_cao_coefficient = (
+            quantity is Quantity.ACTIVITY_COEFFICIENT
+            and source_selected_cao_reference
+        )
     if (
-        reference.admission.status is not AdmissionStatus.ADMITTED
+        (
+            reference.admission.status is not AdmissionStatus.ADMITTED
+            and not (
+                reference.admission.status is AdmissionStatus.PENDING
+                and source_selected_cao_reference
+            )
+        )
         or not isinstance(identity, Identity)
         or (
             quantity is not Quantity.ACTIVITY
