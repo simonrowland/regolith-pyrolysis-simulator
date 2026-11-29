@@ -274,6 +274,10 @@ def test_mre_liquid_standard_correction_and_metastable_notice(oxide, drop_V):
     assert "metastable_liquid_standard" in ref.status
     assert "authority_level=extrapolated" in ref.status
     assert "certified_band_K=[" in ref.status
+    if oxide == "SiO2":
+        # O-038's accepted 1996 K anchor now bounds the liquid-standard band;
+        # the table-derived cr/l Gibbs crossing remains 1994.469... K.
+        assert "certified_band_K=[1996," in ref.status
     # The source-frame voltage is provenance; the gate shares liquid E0.
     assert mre_ladder._mre_raw_graph_requirement(ref, ref.voltage) == ref.voltage
 

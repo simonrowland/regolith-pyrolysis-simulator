@@ -1667,6 +1667,7 @@ class JANAFFusionEnergy:
     crystal_table: str
     liquid_table: str
     source_sha256: tuple[str, str]
+    accepted_melting_temperature_uncertainty_K: Decimal | None = None
     sigma_delta_g_fus_kJ_per_mol: Decimal | None = None
     uncertainty_locator: Locator | None = None
 
@@ -1735,8 +1736,11 @@ _ACCEPTED_MELTING_K = {
     "CaO": Decimal("2886"),
     "Al2O3": Decimal("2327"),
     "MgO": Decimal("3100"),
-    "SiO2": Decimal("1986"),
+    # Chase 1998, JANAF O-038 fusion data prints 1996 +/- 5 K for
+    # high cristobalite -> liquid; this value is read from the page, not computed.
+    "SiO2": Decimal("1996"),
 }
+_ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K = {"SiO2": Decimal("5")}
 
 @lru_cache(maxsize=2 * len(_FUSION_TABLES))
 def _fusion_table_points(table_id: str) -> tuple[tuple[tuple[Decimal, Decimal], ...], str]:
@@ -1911,6 +1915,9 @@ def _janaf_fusion_energy_for_pair(
         crystal_table=crystal_table,
         liquid_table=liquid_table,
         source_sha256=(crystal_sha, liquid_sha),
+        accepted_melting_temperature_uncertainty_K=(
+            _ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K.get(oxide)
+        ),
     )
 
 _sidecar_hashes = _janaf_sidecar_hashes

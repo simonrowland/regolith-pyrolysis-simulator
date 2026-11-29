@@ -30,6 +30,17 @@ def test_chromia_fusion_matches_printed_janaf_1800_k_rows():
     assert janaf_fusion_energy("Cr2O3", Decimal("1800")).delta_g_fus_kJ_per_mol == Decimal("37.801")
 
 
+def test_sio2_accepted_melting_anchor_matches_o038_page():
+    """Chase 1998 JANAF O-038 fusion data prints 1996 +/- 5 K.
+
+    The transition is high cristobalite -> liquid.
+    """
+    fusion = janaf_fusion_energy("SiO2", Decimal("1996"))
+
+    assert fusion.accepted_melting_temperature_K == Decimal("1996")
+    assert fusion.accepted_melting_temperature_uncertainty_K == Decimal("5")
+
+
 @pytest.mark.parametrize("oxide", ["FeO", "Cr2O3", "TiO2", "Al2O3", "SiO2(II)"])
 def test_fusion_correction_vanishes_at_its_table_crossing(oxide):
     fusion = janaf_fusion_energy(oxide, Decimal("1773.15"))

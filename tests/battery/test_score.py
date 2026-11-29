@@ -18856,7 +18856,9 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
     silica_fusion = janaf_fusion_energy("SiO2", Decimal("1933"))
     assert silica_fusion.delta_g_fus_kJ_per_mol == Decimal("0.27784")
     assert Decimal("1994.4") < silica_fusion.melting_temperature_K < Decimal("1994.5")
-    assert silica_fusion.accepted_melting_temperature_K == Decimal("1986")
+    # Re-pinned from Chase 1998 JANAF O-038's printed high-cristobalite
+    # fusion anchor.
+    assert silica_fusion.accepted_melting_temperature_K == Decimal("1996")
 
     allibert_1933 = replace(
         reference,
