@@ -8,6 +8,7 @@ from simulator.accounting import AccountingError, MaterialLot
 from simulator.condensation import CondensationRouteResult
 from simulator.core import PyrolysisSimulator
 from simulator.melt_backend.base import InternalAnalyticalBackend
+from simulator.physical_constants import PA_PER_BAR
 from simulator.state import (
     Atmosphere,
     CampaignPhase,
@@ -1185,10 +1186,17 @@ def test_fe_redox_and_sio_use_coupled_oxygen_reservoirs():
         source="test finite headspace O2 holdup",
         material_origin="feedstock",
     )
+    surface_pO2_bar = 0.01
+    sim._surface_backpressure_partials_Pa = {
+        "O2": surface_pO2_bar * PA_PER_BAR
+    }
+    sim._melt_headspace_composition_mbar = {
+        "O2": surface_pO2_bar * 1000.0
+    }
 
     before_fO2 = sim._compute_intrinsic_melt_fO2()
     before_headspace = sim._headspace_transport_pO2_bar_from_ledger(
-        sim._headspace_ledger_pO2_bar_from_o2_mol(headspace_o2_mol)
+        surface_pO2_bar
     )
     before_gap = abs(math.log10(before_headspace) - before_fO2)
 
@@ -1241,6 +1249,64 @@ def test_fe_redox_and_sio_use_coupled_oxygen_reservoirs():
     assert equilibrium.vapor_pressures_Pa.get("SiO", 0.0) > 0.0
 
     sim._headspace_transport_pO2_bar = real_transport
+
+
+def test_midstep_o2_reader_uses_surface_balance_after_evaporation_credit():
+    sim = _sio_o2_train_sim()
+    sim.melt.temperature_C = 1600.0
+    sim._configure_overhead_headspace(
+        headspace_config={"enabled": True, "volume_m3": 1.0e-3}
+    )
+    rate_kg_hr = 100.0
+    sio_data = sim.vapor_pressures["oxide_vapors"]["SiO"]
+    candidate_flux = EvaporationFlux(species_kg_hr={"SiO": rate_kg_hr})
+    balanced_source = sim._surface_backpressure_source_flux(candidate_flux)
+    o2_flux = EvaporationFlux(
+        species_kg_hr={"O2": balanced_source.species_kg_hr["O2"]}
+    )
+    balance = sim.overhead_model.surface_backpressure_partials(
+        o2_flux,
+        sim.melt,
+        sim.train,
+        cover_partials_Pa={},
+        declared_escape_conductance_mol_s_Pa={"O2": 1.0},
+        sink_pressures_Pa={"O2": 0.0},
+        species_formula_registry=sim.species_formula_registry,
+        species_ids=("O2",),
+    )
+    surface_o2_Pa = balance["partial_pressures_Pa"]["O2"]
+    sim._surface_backpressure_partials_Pa = {"O2": surface_o2_Pa}
+    sim._melt_headspace_composition_mbar = {
+        "O2": surface_o2_Pa / 100.0
+    }
+
+    _credited, transition = sim._credit_evaporation_transition(
+        "SiO",
+        rate_kg_hr,
+        rate_kg_hr,
+        sio_data,
+        apply_evaporative_redox_source_terms=False,
+        return_transition=True,
+    )
+    staged_o2_mol = transition.credits["process.overhead_gas"]["O2"]
+    assert staged_o2_mol == pytest.approx(
+        balanced_source.species_kg_hr["O2"]
+        / (MOLAR_MASS["O2"] / 1000.0)
+    )
+
+    reservoir = sim._refresh_oxygen_reservoir_transport_pO2_for_vapor()
+    assert reservoir.headspace_ledger_pO2_bar > (
+        surface_o2_Pa / PA_PER_BAR * 1.0e6
+    )
+    assert reservoir.headspace_transport_pO2_bar == pytest.approx(
+        surface_o2_Pa / PA_PER_BAR
+    )
+    assert sim._headspace_transport_pO2_bar() == pytest.approx(
+        surface_o2_Pa / PA_PER_BAR
+    )
+    assert sim._commanded_pO2_bar() == pytest.approx(
+        surface_o2_Pa / PA_PER_BAR
+    )
 
 
 def test_evaporation_flux_does_not_reapply_commanded_po2():
@@ -1363,25 +1429,18 @@ def test_phase_a_atmosphere_partition_covers_all_enum_values():
 def _force_headspace_branch(sim, *, enabled: bool, diagnostic_o2_bar: float = 0.0):
     """Helper: pin the two `_commanded_pO2_bar` branches.
 
-    The Phase A flip routes through `_overhead_headspace_enabled()`
-    (reads `_overhead_headspace_config['enabled']`) AND, on the ON
-    branch, through `_overhead_gas_equilibrium_diagnostic()` for the
-    holdup-derived O₂ partial.
+    Both settings now read the d-485 surface partial. `enabled` remains
+    in the fixture so the old decision matrix checks both configurations.
 
-    For `enabled=False`: the helper falls through to the
-    `overhead.composition.get('O2', ...)` path. Caller still controls
-    `sim.overhead.composition` for that branch.
+    For `enabled=False`: callers exercise the persisted upstream map
+    fallback. `overhead.composition` remains downstream residual data.
 
-    For `enabled=True`: the helper monkey-patches the diagnostic
-    method to return a chosen holdup-derived O₂ partial in bar so
-    we can test the post-flip branch without booting the full
-    OVERHEAD_GAS_EQUILIBRIUM provider.
+    For `enabled=True`: seed a chosen surface O₂ partial directly.
     """
     sim._overhead_headspace_config = {"enabled": enabled}
     if enabled:
-        sim._overhead_gas_equilibrium_diagnostic = lambda: {
-            "partial_pressures_bar": {"O2": float(diagnostic_o2_bar)},
-            "p_O2_bar": float(diagnostic_o2_bar),
+        sim._surface_backpressure_partials_Pa = {
+            "O2": float(diagnostic_o2_bar) * PA_PER_BAR,
         }
 
 
@@ -1797,8 +1856,11 @@ def test_next_tick_p_bulk_uses_upstream_headspace_after_near_total_capture(
         for registry in partial_pressure_registries
     )
 
+    # Both projections are mbar: the upstream value is not a converted
+    # downstream bar value. It must exceed the residual projection after
+    # near-total capture, without requiring an arbitrary 1000x margin.
     assert sim._melt_headspace_composition_mbar["Fe"] > (
-        sim.overhead.composition["Fe"] * 1.0e3
+        sim.overhead.composition["Fe"]
     )
     assert sim.record.snapshots[-1].melt_headspace_composition_mbar == pytest.approx(
         sim._melt_headspace_composition_mbar
@@ -1932,7 +1994,13 @@ def test_c4_na_backpressure_closes_in_same_step():
         "transitional_flow", "defaulted_duct_geometry",
         "sink_pressure_extrapolation",
     ]
-    assert "Na" in low_rate["sink_extrapolations_by_species"]
+    for state in (low_rate, high_rate):
+        na_sink_flag = state["sink_extrapolations_by_species"]["Na"]
+        assert na_sink_flag["flag"] == "sink_pressure_extrapolation"
+        assert na_sink_flag["species"] == "Na"
+        assert "Browning and Potter" in na_sink_flag["vapour_pressure_source"]
+        assert na_sink_flag["certified_temperature_band_K"] == (864.0, 2499.0)
+        assert na_sink_flag["temperature_evaluated_K"] == pytest.approx(523.15)
     assert low_rate["sink_pressures_Pa"]["Na"] == pytest.approx(
         0.2692418612, abs=1.0e-9
     )
@@ -2049,6 +2117,10 @@ def test_c4_na_backpressure_closes_in_same_step():
         total_kg_hr=next_flux.total_kg_hr * 1.0e-3,
         species_kg_hr={"Na": next_flux.species_kg_hr["Na"] * 1.0e-3},
     )
+    # Exercise the post-capture residual projection below. C4's configured
+    # finite-headspace path reports its separate holdup inventory, while this
+    # direct call intentionally supplies no holdup.
+    sim.overhead_model._finite_headspace_enabled = False
     gas = sim.overhead_model.update(
         residual_flux,
         sim.melt,
