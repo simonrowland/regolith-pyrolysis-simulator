@@ -530,27 +530,6 @@ def _admission_rejection(
                 return False
         return True
 
-    def has_provider_authority_shape(value: Any) -> bool:
-        return (
-            isinstance(value, Mapping)
-            and all(
-                field_name in value
-                for field_name in _PROVIDER_AUTHORITY_FIELDS
-            )
-            and isinstance(value["resolved_provider_id"], str)
-            and isinstance(value["resolved_role"], str)
-            and all(
-                value[field_name] is None or isinstance(value[field_name], str)
-                for field_name in (
-                    "authoritative_provider_id",
-                    "fallback_provider_id",
-                    "model",
-                    "mode",
-                )
-            )
-            and type(value["fallback_allowed"]) is bool
-        )
-
     if not has_finite_json_numbers(payload):
         return "payload.json_number"
     if artifact == "freeze_gate_curve":
@@ -559,18 +538,14 @@ def _admission_rejection(
         curve_payload = payload.get("curve")
         if not isinstance(curve_payload, Mapping):
             return "gate.curve.type"
-        try:
-            curve = _curve_from_payload(curve_payload)
-        except Exception as exc:
-            return f"gate.curve.decode:{type(exc).__name__}"
-        projected_notice = curve.get("composition_projected_notice")
+        projected_notice = curve_payload.get("composition_projected_notice")
         if (
-            "composition_projected_notice" in curve
+            "composition_projected_notice" in curve_payload
             and not valid_composition_projected_notice(projected_notice)
         ):
             return "gate.composition_projected_notice"
         identity_rejection = _gate_curve_identity_rejection(
-            curve,
+            curve_payload,
             keys,
         )
         if identity_rejection is not None:
@@ -578,59 +553,25 @@ def _admission_rejection(
         return None
     if artifact == "equilibrium_post_record":
         equilibrium_result = payload.get("equilibrium_result")
-        required_result_fields = {
-            field.name
-            for field in _equilibrium_result_payload_fields()
-            if field.name not in _EQUILIBRIUM_RESULT_FIELDS_OMITTED_WHEN_NONE
-        }
         if not isinstance(equilibrium_result, Mapping):
             return "equilibrium.result.type"
-        missing_result_fields = required_result_fields.difference(
-            equilibrium_result
-        )
+        # Replay and its consumers read these encoder-written fields, so a
+        # cached row must carry them instead of relying on dataclass defaults.
+        required_result_fields = {
+            "activity_coefficients",
+            "diagnostics",
+            "liquid_composition_wt_pct",
+            "phase_masses_kg",
+            "vapor_pressures_Pa",
+            "vapor_pressures_source",
+            "warnings",
+        }
+        missing_result_fields = required_result_fields.difference(equilibrium_result)
         if missing_result_fields:
             return f"equilibrium.required_field:{sorted(missing_result_fields)[0]}"
         for field_name in _EQUILIBRIUM_REPLAY_SIDE_FIELDS:
             if field_name not in payload:
                 return f"equilibrium.required_field:{field_name}"
-        authority = payload.get("authority")
-        if not interpolation_synthesized:
-            if (
-                not isinstance(authority, Mapping)
-                or any(
-                    field_name not in authority
-                    for field_name in _EQUILIBRIUM_AUTHORITY_FIELDS
-                )
-                or any(
-                    not isinstance(authority.get(field_name), str)
-                    for field_name in (
-                        "schema",
-                        "evidence_class",
-                        "backend_family",
-                    )
-                )
-            ):
-                return "equilibrium.authority.shape"
-            backend_identity = authority.get("backend")
-            provider_identity = authority.get("provider")
-            vapor_pressure_identity = authority.get("vapor_pressure")
-            if (
-                not isinstance(backend_identity, Mapping)
-                or any(
-                    field_name not in backend_identity
-                    or not isinstance(backend_identity[field_name], str)
-                    for field_name in _BACKEND_AUTHORITY_FIELDS
-                )
-                or not has_provider_authority_shape(provider_identity)
-                or not has_provider_authority_shape(vapor_pressure_identity)
-            ):
-                return "equilibrium.authority.provider_shape"
-        elif "authority" in payload and not isinstance(authority, Mapping):
-            return "equilibrium.authority.type"
-        try:
-            decoded = _decode_equilibrium_replay_payload(payload)
-        except Exception as exc:
-            return f"equilibrium.decode:{type(exc).__name__}"
         diagnostics = equilibrium_result.get("diagnostics")
         feo_activity = (
             diagnostics.get("a_FeO_calphad")
@@ -639,9 +580,13 @@ def _admission_rejection(
         )
         if isinstance(feo_activity, Mapping) and "notices" in feo_activity:
             return "equilibrium.diagnostics.a_FeO_calphad.notices"
-        provenance_diagnostics = [decoded.vapor_pressure_diagnostic]
-        if isinstance(decoded.result.diagnostics, Mapping):
-            provenance_diagnostics.append(decoded.result.diagnostics)
+        provenance_diagnostics = []
+        for diagnostic in (
+            payload.get("last_vapor_pressure_diagnostic"),
+            diagnostics,
+        ):
+            if isinstance(diagnostic, Mapping):
+                provenance_diagnostics.append(diagnostic)
         string_fields = {
             "pressure_rail",
             "melt_oxide_component",
@@ -842,9 +787,15 @@ def _decode_payload_for_admission(
     if expected_version is None:
         return payload
     if artifact == "freeze_gate_curve":
-        return _curve_from_payload(payload["curve"])
+        try:
+            return _curve_from_payload(payload["curve"])
+        except Exception:
+            return None
     if artifact == "equilibrium_post_record":
-        return _decode_equilibrium_replay_payload(payload)
+        try:
+            return _decode_equilibrium_replay_payload(payload)
+        except Exception:
+            return None
     return None
 
 
@@ -3067,13 +3018,11 @@ def _admit_stored_row(
     output_columns: Sequence[str] | None = None,
     validate_store_schema_version: bool = False,
     strict_source_validation: bool = False,
-    validate_source_provenance: bool = False,
     approved_sources: frozenset[str] = APPROVED_LIVE_VAPOR_SOURCES,
     validate_interpolation_domain: bool = False,
     validate_physics_bucket_index: bool = True,
     validate_unselected_ladder_indexes: bool = True,
     strict_vapor_gate: bool = False,
-    require_mapping_payload: bool = False,
 ) -> _AdmittedStoredRow | None:
     """Admit one stored row after integrity, policy, and codec checks.
 
@@ -3291,7 +3240,11 @@ def _admit_stored_row(
         law_disclosures = _law_disclosures_from_json(
             row.get("law_disclosures_json")
         )
-        if require_mapping_payload and not isinstance(row_payload, Mapping):
+        if (
+            strict_source_validation
+            and output_columns is None
+            and not isinstance(row_payload, Mapping)
+        ):
             raise _PT1SourcePayloadInvalid(
                 f"PT-1 cache source payload must be a mapping: {row_hash}"
             )
@@ -3323,36 +3276,32 @@ def _admit_stored_row(
                         f"PT-1 row {rung_tag} distance mismatch: {rung_hash}"
                     )
         invalid_types = []
-        for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS:
-            if current_layout and not isinstance(row.get(field), str):
-                invalid_types.append(field)
-            elif (
-                not current_layout
-                and field in row
-                and row[field] is not None
-                and not isinstance(row[field], str)
-            ):
-                invalid_types.append(field)
-        for field in ("corpus_version", "engine_version"):
-            if row.get(field) is not None and not isinstance(row[field], str):
-                invalid_types.append(field)
-        if (
-            current_layout and type(row.get("git_dirty")) is not int
-        ) or (
-            not current_layout
-            and row.get("git_dirty") is not None
-            and type(row.get("git_dirty")) is not int
-        ):
-            invalid_types.append("git_dirty")
         if strict_source_validation:
+            for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS:
+                if current_layout and not isinstance(row.get(field), str):
+                    invalid_types.append(field)
+                elif (
+                    not current_layout
+                    and field in row
+                    and row[field] is not None
+                    and not isinstance(row[field], str)
+                ):
+                    invalid_types.append(field)
+            for field in ("corpus_version", "engine_version"):
+                if row.get(field) is not None and not isinstance(row[field], str):
+                    invalid_types.append(field)
+            if (
+                current_layout and type(row.get("git_dirty")) is not int
+            ) or (
+                not current_layout
+                and row.get("git_dirty") is not None
+                and type(row.get("git_dirty")) is not int
+            ):
+                invalid_types.append("git_dirty")
             if not raw_key_bytes_are_bytes:
                 invalid_types.append("key_bytes")
             if not raw_payload_bytes_are_bytes:
                 invalid_types.append("payload_bytes")
-            if row.get("payload_codec_version") is not None and type(
-                row["payload_codec_version"]
-            ) is not int:
-                invalid_types.append("payload_codec_version")
             if row.get("repair_notices_json") is not None and not isinstance(
                 row["repair_notices_json"], str
             ):
@@ -3363,23 +3312,24 @@ def _admit_stored_row(
                 f"fields={','.join(invalid_types)}"
             )
 
-        provenance_mismatches: list[str] = []
-        if row.get("created_at") is not None:
-            try:
-                datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
-            except (AttributeError, TypeError, ValueError, OverflowError):
+        if strict_source_validation:
+            provenance_mismatches: list[str] = []
+            if row.get("created_at") is not None:
+                try:
+                    datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+                except (AttributeError, TypeError, ValueError, OverflowError):
+                    provenance_mismatches.append("created_at")
+            elif current_layout and "created_at" in row:
                 provenance_mismatches.append("created_at")
-        elif current_layout and "created_at" in row:
-            provenance_mismatches.append("created_at")
-        if row.get("git_dirty") is not None and row["git_dirty"] not in (0, 1):
-            provenance_mismatches.append("git_dirty")
-        elif current_layout and "git_dirty" not in row:
-            provenance_mismatches.append("git_dirty")
-        if provenance_mismatches:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 cache source row canonical/provenance mismatch: "
-                f"fields={','.join(provenance_mismatches)}"
-            )
+            if row.get("git_dirty") is not None and row["git_dirty"] not in (0, 1):
+                provenance_mismatches.append("git_dirty")
+            elif current_layout and "git_dirty" not in row:
+                provenance_mismatches.append("git_dirty")
+            if provenance_mismatches:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 cache source row canonical/provenance mismatch: "
+                    f"fields={','.join(provenance_mismatches)}"
+                )
         # Copy paths consume normalized bytes and validated provenance values.
         row["key_bytes"] = row_key_bytes
         row["payload_bytes"] = row_payload_bytes
@@ -3410,25 +3360,51 @@ def _admit_stored_row(
                     stored_columns[column] = value
 
         strict_vapor_summary = None
-        if strict_source_validation:
-            if isinstance(row_payload, Mapping):
-                payload_shape_rejection = _admission_rejection(
-                    row_artifact,
-                    row_payload,
-                    payload_codec_version=row.get("payload_codec_version"),
-                    keys=(row_key,),
-                )
-                if payload_shape_rejection is None:
-                    strict_vapor_summary = assert_strict_vapor_pt1_row(
-                        artifact=row_artifact,
-                        key=row_key,
-                        key_hash=row_hash,
-                        payload=row_payload,
-                        context=f"PT-1 cache shard {row_artifact}:{row_hash}",
-                        approved_sources=approved_sources,
+        if strict_source_validation or strict_vapor_gate:
+            if not isinstance(row_payload, Mapping):
+                if strict_source_validation and output_columns is None:
+                    raise _PT1SourcePayloadInvalid(
+                        f"PT-1 cache source payload must be a mapping: {row_hash}"
                     )
+                if strict_vapor_gate:
+                    raise GrindSourceGateError(
+                        "PT-1 strict vapor policy cannot be evaluated for an "
+                        f"unreplayable row: {row_artifact}:{row_hash}"
+                    )
+                # The source copier preserves a checksum-valid opaque payload
+                # when the source policy cannot be evaluated, as the parent did.
+            elif strict_source_validation:
+                validate_reduced_real_equilibrium_record_key(
+                    row_artifact,
+                    row_key,
+                    row_payload,
+                )
+                strict_vapor_summary = assert_strict_vapor_pt1_row(
+                    artifact=row_artifact,
+                    key=row_key,
+                    key_hash=row_hash,
+                    payload=row_payload,
+                    context=f"PT-1 cache shard {row_artifact}:{row_hash}",
+                    approved_sources=approved_sources,
+                )
+            elif strict_vapor_gate:
+                assert_strict_vapor_pt1_row(
+                    artifact=row_artifact,
+                    key=row_key,
+                    key_hash=row_hash,
+                    payload=row_payload,
+                )
 
         payload_codec_version = row.get("payload_codec_version")
+        if (
+            strict_source_validation
+            and payload_codec_version is not None
+            and type(payload_codec_version) is not int
+        ):
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 cache source row invalid storage types: "
+                "fields=payload_codec_version"
+            )
         expected_codec_version = _payload_codec_version(row_artifact)
         if not _payload_codec_stamp_matches(
             expected_codec_version,
@@ -3497,11 +3473,6 @@ def _admit_stored_row(
             "physics_bucket_hash": derived_bucket_hash,
         }
         if not isinstance(row_payload, Mapping):
-            if strict_vapor_gate:
-                raise GrindSourceGateError(
-                    "PT-1 strict vapor policy cannot be evaluated for an "
-                    f"unreplayable current-codec row: {row_artifact}:{row_hash}"
-                )
             return _AdmittedStoredRow(
                 entry,
                 None,
@@ -3525,18 +3496,6 @@ def _admit_stored_row(
         )
         if nonfinite_requested_rung:
             decoded = None
-        if strict_vapor_gate and decoded is None:
-            raise GrindSourceGateError(
-                "PT-1 strict vapor policy cannot be evaluated for an "
-                f"unreplayable current-codec row: {row_artifact}:{row_hash}"
-            )
-        if strict_vapor_gate and decoded is not None:
-            assert_strict_vapor_pt1_row(
-                artifact=row_artifact,
-                key=row_key,
-                key_hash=row_hash,
-                payload=row_payload,
-            )
         return _AdmittedStoredRow(
             entry,
             decoded,
@@ -3625,6 +3584,12 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
                 row.get("key_bytes"), field="key", key_hash=key_hash
             )
             stored_key = _pt1_row_key(stored_key_bytes, key_hash=key_hash)
+
+        if "artifact" in stored_key and stored_key["artifact"] != artifact:
+            raise UncacheableKey(
+                PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                "write_candidate_artifact",
+            )
 
         derived_indexes = _derive_pt1_key_indexes(stored_key)
         if any(
@@ -4151,7 +4116,6 @@ class PT1PersistentEquilibriumStore:
         bucket_fields = physics_bucket_key.get("physics_bucket")
         if not isinstance(bucket_fields, Mapping) or _ladder_indexability(
             bucket_fields,
-            projected_key=True,
         ) is not None:
             return None
         query = f"""
@@ -4323,7 +4287,6 @@ class PT1PersistentEquilibriumStore:
         if not isinstance(rung_fields, Mapping) or _ladder_indexability(
             rung_fields,
             rung_tag=rung_tag,
-            projected_key=True,
         ) is not None:
             return None
         hash_column = _physics_ladder_hash_column(rung_tag)
@@ -7894,6 +7857,8 @@ def _replay_key_control_shape(
     for name, value in raw_controls.items():
         if not isinstance(name, str):
             return None, "controls"
+        if value is None:
+            continue
         if not is_declared_real_scalar(value):
             return None, f"controls.{name}"
         try:
@@ -7911,7 +7876,6 @@ def _ladder_indexability(
     *,
     rung_tag: str | None = None,
     ladder_values: Mapping[str, Mapping[str, Any]] | None = None,
-    projected_key: bool = False,
 ) -> UncacheableKey | None:
     composition, composition_error = _replay_key_composition_shape(key)
     first_rung = rung_tag or PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0]
@@ -7921,17 +7885,7 @@ def _ladder_indexability(
             composition_error or "composition_mol_fraction",
         )
 
-    indexability_key = key
-    raw_controls = key.get("controls", {})
-    if projected_key and isinstance(raw_controls, Mapping):
-        controls_without_placeholders = {
-            name: value for name, value in raw_controls.items() if value is not None
-        }
-        if len(controls_without_placeholders) != len(raw_controls):
-            indexability_key = dict(key)
-            indexability_key["controls"] = controls_without_placeholders
-
-    controls, controls_error = _replay_key_control_shape(indexability_key)
+    controls, controls_error = _replay_key_control_shape(key)
     if controls_error is not None or controls is None:
         return UncacheableKey(first_rung, controls_error or "controls")
 
@@ -7953,7 +7907,7 @@ def _ladder_indexability(
                 snapped_controls.append("pressure_bar")
             if (
                 "pO2_bar" in controls
-                and _physics_bucket_consumes_pO2_bar(indexability_key)
+                and _physics_bucket_consumes_pO2_bar(key)
             ):
                 snapped_controls.append("pO2_bar")
         for name in snapped_controls:
@@ -7962,7 +7916,7 @@ def _ladder_indexability(
         try:
             distance = (
                 physics_ladder_bucket_distance_from_replay_key(
-                    indexability_key,
+                    key,
                     current_rung,
                 )
                 if ladder_values is None

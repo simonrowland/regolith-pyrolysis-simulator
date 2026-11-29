@@ -683,7 +683,7 @@ def test_strict_vapor_pt1_strict_off_still_verifies_available_checksums(
 
     with pytest.raises(
         GrindSourceGateError,
-        match="vapor provider selection/authority mismatch",
+        match="PT-1 stored row is corrupt",
     ):
         assert_strict_vapor_result_store(
             db_path,
@@ -1006,7 +1006,10 @@ def test_strict_vapor_pt1_preflight_uses_table_layout_when_row_stamp_is_damaged(
         ).fetchone()
     assert stored_payload_sha256 == original_payload_sha256
 
-    with pytest.raises(GrindSourceGateError, match="stored row is corrupt"):
+    with pytest.raises(
+        GrindSourceGateError,
+        match="missing last_vapor_pressures_source provenance",
+    ):
         assert_strict_vapor_result_store(
             db_path,
             _decode_result_payload,

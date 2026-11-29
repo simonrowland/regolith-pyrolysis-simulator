@@ -107,7 +107,7 @@ def _strict_vapor_pt1_key(
 ):
     return {
         "namespace_id": "magemin:equilibrium-composite",
-        "artifact": "equilibrium_result",
+        "artifact": "equilibrium_post_record",
         "intent": "EQUILIBRIUM",
         "vapor_pressure_provider_selection": vapor_provider_id,
         "schema_version": "test",

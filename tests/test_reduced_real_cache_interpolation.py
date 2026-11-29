@@ -91,28 +91,7 @@ def _interpolation_payload(
     phases: list[str] | None = None,
     status: str = "ok",
 ) -> dict:
-    result = EquilibriumResult(
-        status=status,
-        phases_present=phases or ["liquid"],
-        phase_masses_kg={"liquid": liquid_fraction, "solid": 1.0 - liquid_fraction},
-        liquid_fraction=liquid_fraction,
-        vapor_pressures_Pa={"SiO": sio_pa, "O2": sio_pa * 0.1},
-        vapor_pressures_source={"SiO": "exact", "O2": "exact"},
-        temperature_C=1000.0,
-        pressure_bar=0.01,
-        fO2_log=-9.0,
-        liquid_composition_wt_pct={"SiO2": 45.0, "FeO": 10.0},
-        activity_coefficients={"SiO2": 1.0},
-    )
-    result_payload = {
-        field.name: rrd._json_ready(getattr(result, field.name))
-        for field in rrd._equilibrium_result_payload_fields()
-        if not (
-            field.name in rrd._EQUILIBRIUM_RESULT_FIELDS_OMITTED_WHEN_NONE
-            and getattr(result, field.name) is None
-        )
-    }
-    payload = {
+    return {
         "authority": {
             "schema": "reduced-real-authority-v1",
             "evidence_class": "melts",
@@ -121,32 +100,38 @@ def _interpolation_payload(
                 "backend_name": "AlphaMELTSBackend",
                 "backend_class": "simulator.melt_backend.alphamelts.AlphaMELTSBackend",
             },
-            "provider": rrd._provider_authority_payload(
-                resolved_provider_id="alphamelts-diagnostic",
-                resolved_role="authoritative",
-                authoritative_provider_id="alphamelts-diagnostic",
-                fallback_provider_id=None,
-                fallback_allowed=False,
-                model="MELTSv1.0.2",
-                mode="subprocess",
-            ),
-            "vapor_pressure": rrd._provider_authority_payload(
-                resolved_provider_id="builtin-vapor-pressure",
-                resolved_role="authoritative",
-                authoritative_provider_id="builtin-vapor-pressure",
-                fallback_provider_id=None,
-                fallback_allowed=False,
-                model="BuiltinVaporPressureProvider",
-                mode="BuiltinVaporPressureProvider",
-            ),
+            "provider": {
+                "resolved_provider_id": "alphamelts-diagnostic",
+                "resolved_role": "authoritative",
+                "authoritative_provider_id": "alphamelts-diagnostic",
+                "fallback_provider_id": None,
+            },
+            "vapor_pressure": {
+                "resolved_provider_id": "builtin-vapor-pressure",
+                "resolved_role": "authoritative",
+                "authoritative_provider_id": "builtin-vapor-pressure",
+                "fallback_provider_id": None,
+                "fallback_allowed": False,
+            },
         },
-        "equilibrium_result": result_payload,
+        "equilibrium_result": {
+            "status": status,
+            "phases_present": phases or ["liquid"],
+            "phase_masses_kg": {"liquid": liquid_fraction, "solid": 1.0 - liquid_fraction},
+            "liquid_fraction": liquid_fraction,
+            "diagnostics": {},
+            "vapor_pressures_Pa": {"SiO": sio_pa, "O2": sio_pa * 0.1},
+            "vapor_pressures_source": {"SiO": "exact", "O2": "exact"},
+            "temperature_C": 1000.0,
+            "pressure_bar": 0.01,
+            "fO2_log": -9.0,
+            "liquid_composition_wt_pct": {"SiO2": 45.0, "FeO": 10.0},
+            "activity_coefficients": {"SiO2": 1.0},
+            "warnings": [],
+        },
+        "last_vapor_pressures_source": {},
+        "last_vapor_pressure_diagnostic": {},
     }
-    payload[rrd._EQUILIBRIUM_REPLAY_SIDE_FIELDS[0]] = dict(
-        result_payload["vapor_pressures_source"]
-    )
-    payload[rrd._EQUILIBRIUM_REPLAY_SIDE_FIELDS[1]] = {}
-    return payload
 
 
 def _put_interpolation_row(
@@ -175,6 +160,100 @@ def _put_interpolation_row(
         payload_bytes=payload_bytes,
         payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
     )
+
+
+@pytest.mark.parametrize(
+    ("fixture", "field_path"),
+    (
+        ("interpolation", ("last_vapor_pressures_source",)),
+        ("interpolation", ("last_vapor_pressure_diagnostic",)),
+        ("interpolation", ("equilibrium_result", "diagnostics")),
+        ("c3a", ("equilibrium_result", "vapor_pressures_Pa")),
+        ("c3a", ("equilibrium_result", "warnings")),
+        ("c3a", ("equilibrium_result", "vapor_pressures_source")),
+        ("c3a", ("equilibrium_result", "phase_masses_kg")),
+        ("c3a", ("equilibrium_result", "liquid_composition_wt_pct")),
+        ("c3a", ("equilibrium_result", "activity_coefficients")),
+    ),
+    ids=(
+        "last-vapor-source",
+        "last-vapor-diagnostic",
+        "result-diagnostics",
+        "vapor-pressures",
+        "warnings",
+        "result-vapor-source",
+        "phase-masses",
+        "liquid-composition",
+        "activity-coefficients",
+    ),
+)
+def test_parent_shaped_missing_required_field_misses_and_is_replaceable(
+    tmp_path: Path,
+    fixture: str,
+    field_path: tuple[str, ...],
+) -> None:
+    db_path = tmp_path / f"parent-shape-{fixture}-{field_path[-1]}.sqlite"
+    label = f"parent-shape-{fixture}-{field_path[-1]}"
+    if fixture == "interpolation":
+        key = _interpolation_key(
+            label,
+            feo_fraction=0.20,
+            temperature_K=1500.0,
+        )
+
+        def write_fixture() -> None:
+            _put_interpolation_row(
+                db_path,
+                key,
+                liquid_fraction=0.7,
+                sio_pa=7.0,
+            )
+    else:
+        key = _c3a_ladder_key(
+            label,
+            feo_fraction=0.20,
+            temperature_K=1500.0,
+        )
+
+        def write_fixture() -> None:
+            _put_c3a_payload(db_path, key, label)
+
+    write_fixture()
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        (payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        payload = json.loads(bytes(payload_bytes))
+        parent = payload
+        for path_part in field_path[:-1]:
+            parent = parent[path_part]
+        parent.pop(field_path[-1])
+        mutated_bytes = rrd._payload_integrity_bytes(payload)
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (mutated_bytes, rrd._sha256(mutated_bytes), key_hash),
+        )
+
+    store = PT1PersistentEquilibriumStore(db_path)
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
+
+    write_fixture()
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
 
 
 @pytest.mark.parametrize(

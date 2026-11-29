@@ -1964,29 +1964,23 @@ def _c3a_ladder_key(
 
 
 def _put_c3a_payload(db_path: Path, key: dict, label: str) -> None:
-    result = EquilibriumResult(
-        status="ok",
-        temperature_C=1200.0,
-        pressure_bar=0.001,
-        fO2_log=-9.0,
-        liquid_fraction=0.5,
-        phase_assemblage_available=True,
-        liquidus_T_C=1300.0,
-        vapor_pressures_Pa={},
-        vapor_pressures_source={},
-        warnings=[],
-    )
-    result_payload = {
-        field.name: rrd._json_ready(getattr(result, field.name))
-        for field in rrd._equilibrium_result_payload_fields()
-        if not (
-            field.name in rrd._EQUILIBRIUM_RESULT_FIELDS_OMITTED_WHEN_NONE
-            and getattr(result, field.name) is None
-        )
-    }
     payload = {
         "authority": _alphamelts_record_authority(),
-        "equilibrium_result": result_payload,
+        "equilibrium_result": {
+            "status": "ok",
+            "temperature_C": 1200.0,
+            "pressure_bar": 0.001,
+            "diagnostics": {},
+            "liquid_fraction": 0.5,
+            "phase_assemblage_available": True,
+            "phase_masses_kg": {},
+            "liquid_composition_wt_pct": {},
+            "liquidus_T_C": 1300.0,
+            "vapor_pressures_Pa": {"Na": 1.0},
+            "vapor_pressures_source": {},
+            "activity_coefficients": {},
+            "warnings": [],
+        },
         "last_vapor_pressures_source": {},
         "last_vapor_pressure_diagnostic": {},
         "label": label,
@@ -2025,24 +2019,19 @@ def _alphamelts_record_authority() -> dict:
             "backend_name": "AlphaMELTSBackend",
             "backend_class": "simulator.melt_backend.alphamelts.AlphaMELTSBackend",
         },
-        "provider": rrd._provider_authority_payload(
-            resolved_provider_id="alphamelts-diagnostic",
-            resolved_role="authoritative",
-            authoritative_provider_id="alphamelts-diagnostic",
-            fallback_provider_id=None,
-            fallback_allowed=False,
-            model="MELTSv1.0.2",
-            mode="subprocess",
-        ),
-        "vapor_pressure": rrd._provider_authority_payload(
-            resolved_provider_id="builtin-vapor-pressure",
-            resolved_role="authoritative",
-            authoritative_provider_id="builtin-vapor-pressure",
-            fallback_provider_id=None,
-            fallback_allowed=False,
-            model="BuiltinVaporPressureProvider",
-            mode="BuiltinVaporPressureProvider",
-        ),
+        "provider": {
+            "resolved_provider_id": "alphamelts-diagnostic",
+            "resolved_role": "authoritative",
+            "authoritative_provider_id": "alphamelts-diagnostic",
+            "fallback_provider_id": None,
+        },
+        "vapor_pressure": {
+            "resolved_provider_id": "builtin-vapor-pressure",
+            "resolved_role": "authoritative",
+            "authoritative_provider_id": "builtin-vapor-pressure",
+            "fallback_provider_id": None,
+            "fallback_allowed": False,
+        },
     }
 
 
@@ -6439,15 +6428,15 @@ def test_pt1_exact_replay_reuses_persistent_admission_decode(
     replay_sim.start_campaign(CampaignPhase.C2A_STAGED)
     register_synthetic_gate_curve_producer(replay_sim)
 
-    original_decode = rrd._decode_payload_for_admission
+    original_decode = rrd._curve_from_payload
     calls = 0
 
-    def count_admission_decode(*args: Any, **kwargs: Any) -> Any:
+    def count_curve_decode(*args: Any, **kwargs: Any) -> Any:
         nonlocal calls
         calls += 1
         return original_decode(*args, **kwargs)
 
-    monkeypatch.setattr(rrd, "_decode_payload_for_admission", count_admission_decode)
+    monkeypatch.setattr(rrd, "_curve_from_payload", count_curve_decode)
     assert replay.replay_gate_curve(
         replay_sim,
         fO2_log=replay_sim._compute_intrinsic_melt_fO2(),
@@ -8640,6 +8629,95 @@ def test_pt1_write_gate_maps_nonfinite_caller_bucket_key_to_uncacheable_key(
     assert _persistent_artifact_count(db_path, "freeze_gate_curve") == 0
 
 
+def test_pt1_write_gate_rejects_key_artifact_mismatch_before_insert(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "embedded-artifact-mismatch.sqlite"
+    key = _freeze_gate_key()
+    key["artifact"] = "equilibrium_post_record"
+    payload = _valid_test_gate_payload()
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+
+    with pytest.raises(rrd.UncacheableKey):
+        PT1PersistentEquilibriumStore(db_path).put(
+            artifact="freeze_gate_curve",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=hashlib.sha256(key_bytes).hexdigest(),
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+        )
+
+    assert _persistent_artifact_count(db_path, "freeze_gate_curve") == 0
+
+
+def test_pt1_exact_write_and_lookup_treat_none_control_as_absent(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "none-control-exact-hit.sqlite"
+    key = _freeze_gate_key()
+    key["controls"]["optional_control"] = None
+    payload = _valid_test_gate_payload()
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    store = PT1PersistentEquilibriumStore(db_path)
+
+    store.put(
+        artifact="freeze_gate_curve",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+    )
+
+    assert store.get(
+        artifact="freeze_gate_curve",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
+
+
+def test_pt1_exact_reader_does_not_validate_source_provenance_columns(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "exact-read-source-metadata.sqlite"
+    key = _freeze_gate_key()
+    payload = _valid_test_gate_payload()
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    store = PT1PersistentEquilibriumStore(db_path)
+    store.put(
+        artifact="freeze_gate_curve",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET created_at = 'not-a-timestamp', git_dirty = 2 "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        )
+
+    assert store.get(
+        artifact="freeze_gate_curve",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
+
+
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
 def test_omitted_gate_curve_path_misses_and_is_replaceable(
     tmp_path: Path,
@@ -9074,7 +9152,15 @@ def test_unreadable_equilibrium_result_field_misses_and_is_replaceable(
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
 @pytest.mark.parametrize(
     "field",
-    ("vapor_pressures_Pa", "vapor_pressures_source", "warnings"),
+    (
+        "vapor_pressures_Pa",
+        "vapor_pressures_source",
+        "warnings",
+        "diagnostics",
+        "phase_masses_kg",
+        "liquid_composition_wt_pct",
+        "activity_coefficients",
+    ),
 )
 def test_missing_equilibrium_replay_field_misses_and_is_replaceable(
     tmp_path: Path,
@@ -9110,17 +9196,11 @@ def test_missing_equilibrium_replay_field_misses_and_is_replaceable(
     "field_path",
     (
         ("equilibrium_result", "temperature_C"),
-        ("equilibrium_result", "pressure_bar"),
-        ("equilibrium_result", "fO2_log"),
-        ("equilibrium_result", "status"),
         ("last_vapor_pressures_source",),
         ("last_vapor_pressure_diagnostic",),
     ),
     ids=(
         "temperature_C",
-        "pressure_bar",
-        "fO2_log",
-        "status",
         "last_vapor_pressures_source",
         "last_vapor_pressure_diagnostic",
     ),

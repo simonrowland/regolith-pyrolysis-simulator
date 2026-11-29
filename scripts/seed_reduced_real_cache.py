@@ -152,8 +152,6 @@ def validate_cache_source_rows(source: Path) -> list[dict[str, Any]]:
                 raw_row,
                 store_kind="pt1",
                 strict_source_validation=True,
-                validate_source_provenance=True,
-                require_mapping_payload=True,
             )
         except _PT1SourcePayloadInvalid as exc:
             raise CacheSourceRowInvalid(

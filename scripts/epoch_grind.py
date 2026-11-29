@@ -1114,6 +1114,7 @@ def _seed_cache_rows_from_base(
             admitted = _admit_stored_row(
                 row,
                 store_kind="pt1",
+                strict_vapor_gate=strict_vapor_gate,
             )
             assert admitted is not None
             key_payload = admitted.entry["key"]
@@ -1126,20 +1127,6 @@ def _seed_cache_rows_from_base(
                 rejected.update(rejection)
                 rejected_sources.append(rejected)
                 continue
-            if strict_vapor_gate:
-                row_payload = admitted.entry["payload"]
-                if not isinstance(row_payload, Mapping):
-                    raise PT1PersistentStoreCorrupt(
-                        "PT-1 cache seed source payload must be a mapping: "
-                        f"{point_id}"
-                    )
-                assert_strict_vapor_pt1_row(
-                    artifact=str(admitted.entry["artifact"]),
-                    key=key_payload,
-                    key_hash=str(admitted.entry["key_hash"]),
-                    payload=row_payload,
-                    context=f"PT-1 epoch seed {point_id}",
-                )
             seeded_sources.append(point)
         seed_ids = [str(point["point_id"]) for point in seeded_sources]
     finally:
