@@ -41,6 +41,22 @@ def _row_at(table_id: str, temperature: Decimal):
     )
 
 
+def _bracketing_rows(table_id: str, property_name: str, temperature: Decimal):
+    rows, _digest = janaf._checked_fusion_table_rows(table_id)
+    points = sorted(
+        (
+            Decimal(str(row["temperature"]["value"])),
+            row,
+        )
+        for row in rows
+        if row.get("temperature", {}).get("value") is not None
+        and row.get(property_name, {}).get("value") is not None
+    )
+    left = max((item for item in points if item[0] < temperature), key=lambda p: p[0])
+    right = min((item for item in points if item[0] > temperature), key=lambda p: p[0])
+    return left[1], right[1]
+
+
 def _cell(row, property_name: str) -> Decimal:
     value = row[property_name]["value"]
     assert value is not None
@@ -115,7 +131,16 @@ def test_marked_pair_values_flags_and_continuity(oxide, solid, liquid, marker):
     below = Tg - Decimal("0.001")
     above = Tg + Decimal("0.001")
     near_below = Tg - Decimal("0.000001")
-    raw_marker = _raw_property(liquid, "formation_gibbs_energy", Tg)
+    first_liquid_row = min(
+        (
+            row
+            for row in janaf._checked_fusion_table_rows(liquid)[0]
+            if row.get("temperature", {}).get("value") is not None
+            and Decimal(str(row["temperature"]["value"])) > Tg
+        ),
+        key=lambda row: Decimal(str(row["temperature"]["value"])),
+    )
+    first_liquid_temperature = Decimal(str(first_liquid_row["temperature"]["value"]))
     marker_hinc = marker.enthalpy_increment_kJ_per_mol
     marker_entropy = marker.entropy_J_per_mol_K
 
@@ -125,9 +150,42 @@ def test_marked_pair_values_flags_and_continuity(oxide, solid, liquid, marker):
     above_value, above_flags = janaf._janaf_fusion_property_value(
         liquid, "formation_gibbs_energy", above
     )
-    assert at == (raw_marker, ())
-    assert above_value == _raw_property(liquid, "formation_gibbs_energy", above)
+    marker_abs_g = marker_hinc - Tg * marker_entropy / Decimal(1000)
+    raw_hinc_at_tg = _raw_property(liquid, "enthalpy_increment", Tg)
+    raw_entropy_at_tg = _raw_property(liquid, "entropy", Tg)
+    raw_abs_g_at_tg = raw_hinc_at_tg - Tg * raw_entropy_at_tg / Decimal(1000)
+    old_fusion_at_tg = (
+        _raw_property(liquid, "formation_gibbs_energy", Tg)
+        - _raw_property(solid, "formation_gibbs_energy", Tg)
+    )
+    expected_marker_fusion = (
+        _raw_property(liquid, "formation_gibbs_energy", Tg)
+        + marker_abs_g
+        - raw_abs_g_at_tg
+        - _raw_property(solid, "formation_gibbs_energy", Tg)
+    )
+    assert at == (
+        _raw_property(liquid, "formation_gibbs_energy", Tg)
+        + marker_abs_g
+        - raw_abs_g_at_tg,
+        (),
+    )
+    first_liquid_g = _cell(first_liquid_row, "formation_gibbs_energy")
+    expected_above = janaf._interpolate_table_points(
+        ((Tg, at[0]), (first_liquid_temperature, first_liquid_g)), above
+    )
+    assert above_value == expected_above
     assert above_flags == ()
+    assert janaf._janaf_fusion_property_value(
+        liquid, "formation_gibbs_energy", first_liquid_temperature
+    ) == (first_liquid_g, ())
+    after_first = first_liquid_temperature + Decimal("0.001")
+    assert janaf._janaf_fusion_property_value(
+        liquid, "formation_gibbs_energy", after_first
+    ) == (
+        _raw_property(liquid, "formation_gibbs_energy", after_first),
+        (),
+    )
 
     below_value, below_flags = janaf._janaf_fusion_property_value(
         liquid, "formation_gibbs_energy", below
@@ -146,16 +204,13 @@ def test_marked_pair_values_flags_and_continuity(oxide, solid, liquid, marker):
         liquid, "entropy", near_below
     )
     assert near_flags and near_h_flags and near_s_flags
-    assert abs(near_g - raw_marker) < Decimal("0.00001")
+    assert abs(near_g - at[0]) < Decimal("0.00001")
     assert abs(near_hinc - marker_hinc) < Decimal("0.00001")
     assert abs(near_entropy - marker_entropy) < Decimal("0.00001")
     corrections = janaf._janaf_supercooled_correction_points(
         liquid, "formation_gibbs_energy"
     )
     assert corrections[-1] == (Tg, Decimal(0))
-    assert below_value == _raw_property(
-        liquid, "formation_gibbs_energy", below
-    ) + janaf._interpolate_table_points(corrections, below)
 
     below_rows = [
         Decimal(str(row["temperature"]["value"]))
@@ -169,6 +224,14 @@ def test_marked_pair_values_flags_and_continuity(oxide, solid, liquid, marker):
     ]
     node = max(below_rows)
     row, h_ext, s_ext, g_ext, g_correction = _expected_extended_values(liquid, node)
+    below_expected = janaf._interpolate_table_points(
+        (
+            (node, _cell(row, "formation_gibbs_energy") + g_correction),
+            (Tg, at[0]),
+        ),
+        below,
+    )
+    assert below_value == below_expected
     assert janaf._janaf_fusion_property_value(
         liquid, "formation_gibbs_energy", node
     )[0] == _cell(row, "formation_gibbs_energy") + g_correction
@@ -190,23 +253,42 @@ def test_marked_pair_values_flags_and_continuity(oxide, solid, liquid, marker):
         "entropy",
         "heat_capacity",
     ):
-        for temperature in (Tg, above):
-            value, flags = janaf._janaf_fusion_property_value(
-                liquid, property_name, temperature
-            )
-            assert value == _raw_property(liquid, property_name, temperature)
-            assert flags == ()
+        node_value = janaf._janaf_glass_liquid_node_value(
+            liquid, property_name, marker
+        )
+        assert node_value is not None
+        at_value, at_flags = janaf._janaf_fusion_property_value(
+            liquid, property_name, Tg
+        )
+        above_property, above_flags = janaf._janaf_fusion_property_value(
+            liquid, property_name, above
+        )
+        first_property = _cell(first_liquid_row, property_name)
+        assert at_value == node_value
+        assert at_flags == ()
+        assert above_property == janaf._interpolate_table_points(
+            ((Tg, node_value), (first_liquid_temperature, first_property)), above
+        )
+        assert above_flags == ()
+        assert janaf._janaf_fusion_property_value(
+            liquid, property_name, first_liquid_temperature
+        ) == (first_property, ())
+        assert janaf._janaf_fusion_property_value(
+            liquid, property_name, after_first
+        ) == (_raw_property(liquid, property_name, after_first), ())
         assert janaf._janaf_supercooled_correction_points(
             liquid, property_name
         )[-1] == (Tg, Decimal(0))
 
-    # Interpolation below Tg is table value plus the linearly interpolated
-    # table-node delta, ending at the exact zero-delta Tg node.
+    # Below Tg, corrected table nodes interpolate to the exact marker node.
     midpoint = (node + Tg) / Decimal(2)
-    midpoint_delta = g_correction * (Tg - midpoint) / (Tg - node)
+    midpoint_expected = janaf._interpolate_table_points(
+        ((node, _cell(row, "formation_gibbs_energy") + g_correction), (Tg, at[0])),
+        midpoint,
+    )
     assert janaf._janaf_fusion_property_value(
         liquid, "formation_gibbs_energy", midpoint
-    )[0] == _raw_property(liquid, "formation_gibbs_energy", midpoint) + midpoint_delta
+    )[0] == midpoint_expected
     assert janaf._janaf_fusion_property_value(
         liquid, "formation_gibbs_energy", node
     )[0] < _cell(row, "formation_gibbs_energy")
@@ -218,11 +300,11 @@ def test_marked_pair_values_flags_and_continuity(oxide, solid, liquid, marker):
     )
     fusion_above = janaf._janaf_fusion_energy_for_pair(oxide, solid, liquid, above)
     assert fusion_at.delta_g_fus_kJ_per_mol == (
-        _raw_property(liquid, "formation_gibbs_energy", Tg)
+        at[0]
         - _raw_property(solid, "formation_gibbs_energy", Tg)
     )
     assert fusion_above.delta_g_fus_kJ_per_mol == (
-        _raw_property(liquid, "formation_gibbs_energy", above)
+        expected_above
         - _raw_property(solid, "formation_gibbs_energy", above)
     )
     assert not fusion_at.flags
@@ -252,6 +334,20 @@ def test_marked_pair_values_flags_and_continuity(oxide, solid, liquid, marker):
                 flag.kind for flag in fusion.flags
             }
 
+    h_at, *_ = janaf_fusion_enthalpy(oxide, Tg)
+    s_at, _ = janaf_fusion_entropy(oxide, Tg)
+    h_left, *_ = janaf_fusion_enthalpy(oxide, near_below)
+    s_left, _ = janaf_fusion_entropy(oxide, near_below)
+    d_g_at = fusion_at.delta_g_fus_kJ_per_mol
+    assert abs((h_at - Tg * s_at) / Decimal(1000) - d_g_at) < Decimal("0.01")
+    assert abs((h_left - near_below * s_left) / Decimal(1000) - fusion_near_below.delta_g_fus_kJ_per_mol) < Decimal("0.01")
+    assert abs(h_left - h_at) < Decimal("0.001")
+    assert abs(s_left - s_at) < Decimal("0.00001")
+    assert abs(fusion_near_below.delta_g_fus_kJ_per_mol - d_g_at) < Decimal("0.00001")
+    assert old_fusion_at_tg - fusion_at.delta_g_fus_kJ_per_mol == (
+        old_fusion_at_tg - expected_marker_fusion
+    )
+
 
 def test_every_registered_pair_remains_callable_on_its_shared_grid():
     marked_liquids = {
@@ -260,39 +356,98 @@ def test_every_registered_pair_remains_callable_on_its_shared_grid():
     }
     for oxide, (solid, liquid) in janaf._FUSION_TABLES.items():
         marker = marked_liquids.get(liquid)
-        solid_points, _solid_digest = janaf._fusion_table_points(solid)
-        liquid_points, _liquid_digest = janaf._fusion_table_points(liquid)
-        common = sorted(
-            {t for t, _value in solid_points}
-            & {t for t, _value in liquid_points}
+        solid_g, _solid_g_digest = janaf._fusion_table_points(solid)
+        liquid_g, _liquid_g_digest = janaf._fusion_table_points(liquid)
+        solid_g_missing = janaf._fusion_missing_gibbs_temperatures(solid)
+        liquid_g_missing = janaf._fusion_missing_gibbs_temperatures(liquid)
+        if marker is not None:
+            liquid_g = janaf._janaf_points_with_glass_liquid_node(
+                liquid, "formation_gibbs_energy", liquid_g, marker
+            )
+            first_liquid_temperature = min(
+                row_temperature
+                for row_temperature, _value in janaf.janaf_fusion_property_points(
+                    liquid, "formation_gibbs_energy"
+                )[0]
+                if row_temperature > marker.temperature_K
+            )
+        else:
+            first_liquid_temperature = None
+        low = max(solid_g[0][0], liquid_g[0][0])
+        high = min(solid_g[-1][0], liquid_g[-1][0])
+        grid = {
+            temperature
+            for temperature, _value in (*solid_g, *liquid_g)
+            if low <= temperature <= high
+        }
+        grid.update((low, high))
+        ordered = sorted(grid)
+        samples = set(ordered)
+        samples.update(
+            (left + right) / Decimal(2)
+            for left, right in zip(ordered, ordered[1:])
         )
-        assert common
-        for temperature in common:
+
+        def admitted(points, missing, temperature):
+            return (
+                points[0][0] <= temperature <= points[-1][0]
+                and temperature not in missing
+                and janaf._missing_node_for_interpolation(
+                    points, missing, temperature
+                )
+                is None
+            )
+
+        for temperature in sorted(samples):
+            if not admitted(solid_g, solid_g_missing, temperature) or not admitted(
+                liquid_g, liquid_g_missing, temperature
+            ):
+                continue
             fusion = janaf._janaf_fusion_energy_for_pair(
                 oxide, solid, liquid, temperature
             )
             expected_flag = marker is not None and temperature < marker.temperature_K
             assert bool(fusion.flags) is expected_flag
-            if marker is None or temperature >= marker.temperature_K:
+            if marker is None or temperature >= first_liquid_temperature:
                 assert fusion.delta_g_fus_kJ_per_mol == (
                     _raw_property(liquid, "formation_gibbs_energy", temperature)
                     - _raw_property(solid, "formation_gibbs_energy", temperature)
                 )
             if marker is not None and temperature < marker.temperature_K:
                 assert fusion.flags[0].kind == "extrapolated_supercooled_liquid"
-            solid_row, liquid_row = _row_at(solid, temperature), _row_at(
-                liquid, temperature
-            )
-            if all(
-                row.get("formation_enthalpy", {}).get("value") is not None
-                for row in (solid_row, liquid_row)
+                liquid_g_glass = _raw_property(
+                    liquid, "formation_gibbs_energy", temperature
+                )
+                assert janaf._janaf_fusion_property_value(
+                    liquid, "formation_gibbs_energy", temperature
+                )[0] < liquid_g_glass
+
+            for property_name, caller in (
+                ("formation_enthalpy", janaf_fusion_enthalpy),
+                ("entropy", janaf_fusion_entropy),
             ):
-                janaf_fusion_enthalpy(oxide, temperature)
-            if all(
-                row.get("entropy", {}).get("value") is not None
-                for row in (solid_row, liquid_row)
-            ):
-                janaf_fusion_entropy(oxide, temperature)
+                solid_points, _digest, solid_missing = janaf.janaf_fusion_property_points(
+                    solid, property_name
+                )
+                liquid_points, _digest, liquid_missing = janaf.janaf_fusion_property_points(
+                    liquid, property_name
+                )
+                if marker is not None:
+                    liquid_points = janaf._janaf_points_with_glass_liquid_node(
+                        liquid, property_name, liquid_points, marker
+                    )
+                if admitted(solid_points, solid_missing, temperature) and admitted(
+                    liquid_points, liquid_missing, temperature
+                ):
+                    caller(oxide, temperature)
+
+            if marker is not None and temperature < marker.temperature_K:
+                delta_h, *_ = janaf_fusion_enthalpy(oxide, temperature)
+                delta_s, _ = janaf_fusion_entropy(oxide, temperature)
+                assert abs(
+                    fusion.delta_g_fus_kJ_per_mol
+                    - (delta_h - temperature * delta_s) / Decimal(1000)
+                ) < Decimal("0.01")
 
 
 def test_nonround_sro_pair_uses_table_marker_without_registration():
@@ -304,6 +459,27 @@ def test_nonround_sro_pair_uses_table_marker_without_registration():
     )
     assert value.is_finite()
     assert flags and flags[0].kind == "extrapolated_supercooled_liquid"
+    at, at_flags = janaf._janaf_fusion_gibbs_for_pair_tables(
+        "O-013", "O-014", marker.temperature_K
+    )
+    above, above_flags = janaf._janaf_fusion_gibbs_for_pair_tables(
+        "O-013", "O-014", marker.temperature_K + Decimal("0.001")
+    )
+    first_row_temperature = min(
+        temperature
+        for temperature, _value in janaf.janaf_fusion_property_points(
+            "O-014", "formation_gibbs_energy"
+        )[0]
+        if temperature > marker.temperature_K
+    )
+    assert at.is_finite() and not at_flags
+    assert above.is_finite() and not above_flags
+    assert janaf._janaf_fusion_gibbs_for_pair_tables(
+        "O-013", "O-014", first_row_temperature
+    )[0] == (
+        _raw_property("O-014", "formation_gibbs_energy", first_row_temperature)
+        - _raw_property("O-013", "formation_gibbs_energy", first_row_temperature)
+    )
 
 
 def test_marker_rows_match_the_h_minus_ts_reference_convention():
@@ -345,6 +521,139 @@ def test_marker_rows_match_the_h_minus_ts_reference_convention():
         assert abs(delta_g - (delta_h - shared * delta_s / Decimal(1000))) < Decimal(
             "0.01"
         )
+
+
+def test_print_marker_node_movement_lead_inventory():
+    report = []
+    for oxide, solid, liquid, marker in _registered_marked_pairs():
+        Tg, marker_entropy, _gibbs_function, marker_hinc, _cp = (
+            _marker_from_raw_table(liquid)
+        )
+        first_row = min(
+            (
+                row
+                for row in janaf._checked_fusion_table_rows(liquid)[0]
+                if row.get("temperature", {}).get("value") is not None
+                and Decimal(str(row["temperature"]["value"])) > Tg
+            ),
+            key=lambda row: Decimal(str(row["temperature"]["value"])),
+        )
+        first_temperature = Decimal(str(first_row["temperature"]["value"]))
+        old_hinc = _raw_property(liquid, "enthalpy_increment", Tg)
+        old_entropy = _raw_property(liquid, "entropy", Tg)
+        old_liquid_g = _raw_property(liquid, "formation_gibbs_energy", Tg)
+        new_liquid_g, _flags = janaf._janaf_fusion_property_value(
+            liquid, "formation_gibbs_energy", Tg
+        )
+        solid_g = _raw_property(solid, "formation_gibbs_energy", Tg)
+        old_fusion_g = old_liquid_g - solid_g
+        new_fusion_g = new_liquid_g - solid_g
+        delta_fusion_g = new_fusion_g - old_fusion_g
+        dex_delta = -delta_fusion_g * Decimal(1000) / (
+            janaf.JANAF_R_J_MOL_K * Tg * Decimal(10).ln()
+        )
+        below_rows = [
+            row
+            for row in janaf._checked_fusion_table_rows(liquid)[0]
+            if row.get("temperature", {}).get("value") is not None
+            and Decimal(str(row["temperature"]["value"])) < Tg
+            and row.get("formation_gibbs_energy", {}).get("value") is not None
+            and row.get("enthalpy_increment", {}).get("value") is not None
+            and row.get("entropy", {}).get("value") is not None
+        ]
+        below_row = max(
+            below_rows,
+            key=lambda row: Decimal(str(row["temperature"]["value"])),
+        )
+        below_temperature = Decimal(str(below_row["temperature"]["value"]))
+        old_below_fusion = (
+            _raw_property(liquid, "formation_gibbs_energy", below_temperature)
+            - _raw_property(solid, "formation_gibbs_energy", below_temperature)
+        )
+        new_below_fusion = janaf._janaf_fusion_energy_for_pair(
+            oxide, solid, liquid, below_temperature
+        ).delta_g_fus_kJ_per_mol
+        below_dex_delta = -(new_below_fusion - old_below_fusion) * Decimal(1000) / (
+            janaf.JANAF_R_J_MOL_K
+            * below_temperature
+            * Decimal(10).ln()
+        )
+        bounds = {}
+        for property_name in (
+            "enthalpy_increment",
+            "entropy",
+            "formation_gibbs_energy",
+            "formation_enthalpy",
+            "heat_capacity",
+        ):
+            old_left, old_right = _bracketing_rows(liquid, property_name, Tg)
+            bounds[property_name] = (
+                old_left["temperature"]["value"],
+                old_right["temperature"]["value"],
+            )
+        table, _digest = janaf._checked_compiled_table_document(liquid)
+        marker_line = next(
+            item["raw_line"]
+            for item in table["parse_ambiguities"]
+            if str(item.get("raw_line") or "").split("\t")[-1].strip().upper()
+            == "GLASS <--> LIQUID"
+        )
+        report.append(
+            "MARKER_LEAD "
+            + repr(
+                {
+                    "oxide": oxide,
+                    "table": liquid,
+                    "marker_row_T_K": Tg,
+                    "marker_raw_line_NOT_IMAGE_CHECKED": marker_line,
+                    "marker_Hinc_kJ_mol_NOT_IMAGE_CHECKED": marker_hinc,
+                    "old_interpolated_Hinc": old_hinc,
+                    "delta_Hinc": marker_hinc - old_hinc,
+                    "marker_S_J_mol_K_NOT_IMAGE_CHECKED": marker_entropy,
+                    "old_interpolated_S": old_entropy,
+                    "delta_S": marker_entropy - old_entropy,
+                    "old_dfG_at_Tg": old_liquid_g,
+                    "new_dfG_at_Tg": new_liquid_g,
+                    "delta_dfG": new_liquid_g - old_liquid_g,
+                    "old_dG_fus_at_Tg": old_fusion_g,
+                    "new_dG_fus_at_Tg": new_fusion_g,
+                    "delta_dG_fus_at_Tg": delta_fusion_g,
+                    "delta_log10_Kf_at_Tg": dex_delta,
+                    "old_dG_fus_last_glass_row": old_below_fusion,
+                    "new_dG_fus_last_glass_row": new_below_fusion,
+                    "delta_log10_Kf_last_glass_row": below_dex_delta,
+                    "old_interpolation_bounds_K": bounds,
+                    "inserted_liquid_node_bounds_K": (Tg, first_temperature),
+                    "first_liquid_row": {
+                        name: first_row.get(name, {}).get("value")
+                        for name in (
+                            "temperature",
+                            "enthalpy_increment",
+                            "entropy",
+                            "formation_gibbs_energy",
+                            "formation_enthalpy",
+                            "heat_capacity",
+                        )
+                    },
+                    "old_and_new_at_requested_temperatures": {
+                        str(temperature): (
+                            str(
+                                _raw_property(liquid, "formation_gibbs_energy", temperature)
+                                - _raw_property(solid, "formation_gibbs_energy", temperature)
+                            ),
+                            str(
+                                janaf._janaf_fusion_energy_for_pair(
+                                    oxide, solid, liquid, temperature
+                                ).delta_g_fus_kJ_per_mol
+                            ),
+                        )
+                        for temperature in map(Decimal, (1200, 1400, 1600, 1800))
+                        if temperature < Tg
+                    },
+                }
+            )
+        )
+    warnings.warn("\n".join(report), UserWarning, stacklevel=1)
 
 
 def test_every_repaired_janaf_cell_is_reported_and_missing_enthalpy_is_not_zeroed():

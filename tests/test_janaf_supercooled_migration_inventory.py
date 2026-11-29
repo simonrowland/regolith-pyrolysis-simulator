@@ -45,7 +45,15 @@ for oxide, (_solid, liquid) in janaf._FUSION_TABLES.items():
         raw = str(ambiguity.get("raw_line") or "")
         fields = raw.split("\t")
         if fields and fields[-1].strip().upper() == "GLASS <--> LIQUID":
-            markers[oxide] = Decimal(fields[0].strip())
+            tg = Decimal(fields[0].strip())
+            rows, _digest = janaf._checked_fusion_table_rows(liquid)
+            first_liquid = min(
+                Decimal(str(row["temperature"]["value"]))
+                for row in rows
+                if row.get("temperature", {}).get("value") is not None
+                and Decimal(str(row["temperature"]["value"])) > tg
+            )
+            markers[oxide] = {"tg": tg, "first_liquid": first_liquid}
             break
 
 migration = migrate(root=root, write=False)
@@ -64,7 +72,11 @@ for observation in observations.values():
     species = getattr(identity, "species", None)
     formula = getattr(species, "formula", None)
     temperature = temperature_of(identity)
-    if formula not in markers or temperature is None or temperature >= markers[formula]:
+    if (
+        formula not in markers
+        or temperature is None
+        or temperature >= markers[formula]["first_liquid"]
+    ):
         continue
     quantity = quantity_token(identity)
     rail = rail_for_quantity(quantity, species_formula=formula)
@@ -94,7 +106,7 @@ for observation in observations.values():
             point = converted.value.point
             record = {
                 "value": None if point is None else str(point),
-                "has_prediction": point is not None,
+                "has_numeric_reference": point is not None,
                 "phase": phase,
                 "flags": reasons,
             }
@@ -158,7 +170,8 @@ def test_fresh_migration_reference_inventory_by_source_rail_and_engine(tmp_path)
         summary = by_source_rail_engine.setdefault(
             group,
             {"rows": 0, "reference_values_moved": 0, "flags_added": 0,
-             "flags_removed": 0, "predictions_gained": 0, "predictions_lost": 0},
+             "flags_removed": 0, "numeric_references_gained": 0,
+             "numeric_references_lost": 0},
         )
         summary["rows"] += 1
         old_value = None if old is None else old.get("value")
@@ -170,12 +183,23 @@ def test_fresh_migration_reference_inventory_by_source_rail_and_engine(tmp_path)
         summary["flags_added"] += len(new_flags - old_flags)
         summary["flags_removed"] += len(old_flags - new_flags)
         if old is not None and new is not None:
-            old_prediction = bool(old.get("has_prediction"))
-            new_prediction = bool(new.get("has_prediction"))
-            summary["predictions_gained"] += int(not old_prediction and new_prediction)
-            summary["predictions_lost"] += int(old_prediction and not new_prediction)
+            old_reference = bool(old.get("has_numeric_reference"))
+            new_reference = bool(new.get("has_numeric_reference"))
+            summary["numeric_references_gained"] += int(
+                not old_reference and new_reference
+            )
+            summary["numeric_references_lost"] += int(
+                old_reference and not new_reference
+            )
         if old != new:
-            changes.append({"key": key, "before": old, "after": new})
+            changes.append(
+                {
+                    "key": key,
+                    "cause": "marked-liquid JANAF reference conversion changed",
+                    "before": old,
+                    "after": new,
+                }
+            )
 
     assert before["observation_count"] == after["observation_count"]
     assert before["observation_id_sha256"] == after["observation_id_sha256"]
@@ -192,7 +216,10 @@ def test_fresh_migration_reference_inventory_by_source_rail_and_engine(tmp_path)
                 "observation_content_sha256": after[
                     "observation_content_sha256"
                 ],
-                "store_content_changes": 0,
+                "migrated_observation_content_equal": (
+                    before["observation_content_sha256"]
+                    == after["observation_content_sha256"]
+                ),
                 "eligible_before": before["eligible_observations"],
                 "eligible_after": after["eligible_observations"],
                 "source_rail_engine": [

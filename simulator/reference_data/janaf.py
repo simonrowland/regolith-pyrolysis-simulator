@@ -1913,7 +1913,7 @@ def _janaf_glass_liquid_marker(
 
 _SUPERCOOLED_LIQUID_METHOD = (
     "constant liquid-side Cp from the first structured row strictly above Tg; "
-    "linear interpolation of table-node corrections with delta(Tg)=0"
+    "linear interpolation through the printed Tg node and liquid-side row"
 )
 
 
@@ -1949,8 +1949,20 @@ def _supercooled_liquid_h_s_g(
     entropy = marker.entropy_J_per_mol_K + cp * (
         temperature_K / marker.temperature_K
     ).ln()
-    gibbs = enthalpy - temperature_K * entropy / Decimal(1000)
+    gibbs = _janaf_gibbs_from_h_s(enthalpy, entropy, temperature_K)
     return enthalpy, entropy, gibbs
+
+
+def _janaf_gibbs_from_h_s(
+    enthalpy_kJ_per_mol: Decimal,
+    entropy_J_per_mol_K: Decimal,
+    temperature_K: Decimal,
+) -> Decimal:
+    """Convert JANAF H [kJ/mol] and S [J/(mol K)] to G [kJ/mol]."""
+
+    return enthalpy_kJ_per_mol - (
+        temperature_K * entropy_J_per_mol_K / Decimal(1000)
+    )
 
 
 @lru_cache(maxsize=512)
@@ -2005,9 +2017,10 @@ def _janaf_supercooled_correction_points(
             )
             if enthalpy_value is None or entropy_value is None:
                 continue
-            glass_gibbs_kJ_per_mol = (
-                Decimal(str(enthalpy_value))
-                - temperature * Decimal(str(entropy_value)) / Decimal(1000)
+            glass_gibbs_kJ_per_mol = _janaf_gibbs_from_h_s(
+                Decimal(str(enthalpy_value)),
+                Decimal(str(entropy_value)),
+                temperature,
             )
             correction = gibbs - glass_gibbs_kJ_per_mol
         elif property_name in {"formation_enthalpy", "enthalpy_increment"}:
@@ -2048,6 +2061,99 @@ def _janaf_supercooled_correction_points(
     return tuple(points)
 
 
+def _janaf_glass_liquid_node_value(
+    table_id: str, property_name: str, marker: _JanafGlassLiquidMarker
+) -> Decimal | None:
+    """Return the liquid-side value inserted at Tg for one table property."""
+
+    temperature = marker.temperature_K
+    if property_name == "enthalpy_increment":
+        return marker.enthalpy_increment_kJ_per_mol
+    if property_name == "entropy":
+        return marker.entropy_J_per_mol_K
+    if property_name == "heat_capacity":
+        return marker.liquid_heat_capacity_J_per_mol_K
+    if property_name == "formation_enthalpy":
+        enthalpy_points, _digest, enthalpy_missing = janaf_fusion_property_points(
+            table_id, "enthalpy_increment"
+        )
+        formation_points, _digest, formation_missing = janaf_fusion_property_points(
+            table_id, "formation_enthalpy"
+        )
+        enthalpy_node = _missing_node_for_interpolation(
+            enthalpy_points, enthalpy_missing, temperature
+        )
+        formation_node = _missing_node_for_interpolation(
+            formation_points, formation_missing, temperature
+        )
+        if enthalpy_node is not None or formation_node is not None:
+            raise JanafFusionInvalidMarkerData(
+                f"{table_id}: cannot resolve formation enthalpy at its liquid marker"
+            )
+        table_enthalpy = _interpolate_table_points(enthalpy_points, temperature)
+        table_formation_enthalpy = _interpolate_table_points(
+            formation_points, temperature
+        )
+        return table_formation_enthalpy + (
+            marker.enthalpy_increment_kJ_per_mol - table_enthalpy
+        )
+    if property_name == "formation_gibbs_energy":
+        table_gibbs_points, _digest = _fusion_table_points(table_id)
+        missing_gibbs = _fusion_missing_gibbs_temperatures(table_id)
+        table_formation_gibbs = _interpolate_formation_gibbs(
+            table_gibbs_points, temperature, missing_gibbs
+        )
+        enthalpy_points, _digest, enthalpy_missing = janaf_fusion_property_points(
+            table_id, "enthalpy_increment"
+        )
+        entropy_points, _digest, entropy_missing = janaf_fusion_property_points(
+            table_id, "entropy"
+        )
+        enthalpy_node = _missing_node_for_interpolation(
+            enthalpy_points, enthalpy_missing, temperature
+        )
+        entropy_node = _missing_node_for_interpolation(
+            entropy_points, entropy_missing, temperature
+        )
+        if enthalpy_node is not None or entropy_node is not None:
+            raise JanafFusionInvalidMarkerData(
+                f"{table_id}: cannot resolve H/S at its liquid marker"
+            )
+        table_enthalpy = _interpolate_table_points(enthalpy_points, temperature)
+        table_entropy = _interpolate_table_points(entropy_points, temperature)
+        table_absolute_gibbs = _janaf_gibbs_from_h_s(
+            table_enthalpy, table_entropy, temperature
+        )
+        marker_absolute_gibbs = _janaf_gibbs_from_h_s(
+            marker.enthalpy_increment_kJ_per_mol,
+            marker.entropy_J_per_mol_K,
+            temperature,
+        )
+        return table_formation_gibbs + marker_absolute_gibbs - table_absolute_gibbs
+    return None
+
+
+def _janaf_points_with_glass_liquid_node(
+    table_id: str,
+    property_name: str,
+    points: Sequence[tuple[Decimal, Decimal]],
+    marker: _JanafGlassLiquidMarker,
+) -> tuple[tuple[Decimal, Decimal], ...]:
+    """Insert the data-derived liquid marker value as an interpolation node."""
+
+    node_value = _janaf_glass_liquid_node_value(table_id, property_name, marker)
+    if node_value is None:
+        return tuple(points)
+    nodes = [
+        (temperature, value)
+        for temperature, value in points
+        if temperature != marker.temperature_K
+    ]
+    nodes.append((marker.temperature_K, node_value))
+    nodes.sort(key=lambda item: item[0])
+    return tuple(nodes)
+
+
 def _janaf_fusion_property_value(
     table_id: str,
     property_name: str,
@@ -2058,16 +2164,30 @@ def _janaf_fusion_property_value(
     """Interpolate one property and apply its data-derived supercooled delta."""
 
     temperature_K = Decimal(str(temperature_K))
+    marker = _janaf_glass_liquid_marker(table_id)
+    supported_properties = {
+        "formation_gibbs_energy",
+        "formation_enthalpy",
+        "enthalpy_increment",
+        "entropy",
+        "heat_capacity",
+    }
     if property_name == "formation_gibbs_energy":
         points, _digest = _fusion_table_points(table_id)
         missing = _fusion_missing_gibbs_temperatures(table_id)
-        value = _interpolate_formation_gibbs(
-            points, temperature_K, missing, extrapolate=extrapolate
-        )
     else:
         points, _digest, missing = janaf_fusion_property_points(
             table_id, property_name
         )
+    if marker is not None and property_name in supported_properties:
+        points = _janaf_points_with_glass_liquid_node(
+            table_id, property_name, points, marker
+        )
+    if property_name == "formation_gibbs_energy":
+        value = _interpolate_formation_gibbs(
+            points, temperature_K, missing, extrapolate=extrapolate
+        )
+    else:
         if temperature_K in missing:
             raise ValueError(
                 f"{table_id}: {property_name} is blank at {temperature_K} K"
@@ -2082,8 +2202,11 @@ def _janaf_fusion_property_value(
             )
         value = _interpolate_table_points(points, temperature_K, extrapolate=extrapolate)
 
-    marker = _janaf_glass_liquid_marker(table_id)
-    if marker is None or temperature_K >= marker.temperature_K:
+    if (
+        marker is None
+        or property_name not in supported_properties
+        or temperature_K >= marker.temperature_K
+    ):
         return value, ()
     if temperature_K == 0 and property_name == "entropy":
         raise ValueError(

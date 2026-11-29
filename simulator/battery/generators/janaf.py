@@ -2960,21 +2960,10 @@ def janaf_fusion_enthalpy(
 ) -> tuple[Decimal, Decimal, Decimal, str, str, tuple[str, str]]:
     """Return dH_fus(T) from the selected JANAF solid/liquid table pair."""
     solid_id, liquid_id = _fusion_table_pair(oxide, polymorph)
-    solid, solid_sha, solid_missing = _fusion_enthalpy_points(solid_id)
-    liquid, liquid_sha, liquid_missing = _fusion_enthalpy_points(liquid_id)
+    solid, solid_sha, _solid_missing = _fusion_enthalpy_points(solid_id)
+    liquid, liquid_sha, _liquid_missing = _fusion_enthalpy_points(liquid_id)
     low = max(solid[0][0], liquid[0][0])
     high = min(solid[-1][0], liquid[-1][0])
-
-    for points, missing in ((solid, solid_missing), (liquid, liquid_missing)):
-        if low <= temperature_K <= high:
-            missing_node = _missing_node_for_interpolation(
-                points, missing, temperature_K
-            )
-            if missing_node is not None:
-                raise ValueError(
-                    f"JANAF formation enthalpy interpolation spans missing grid "
-                    f"node {missing_node} K at {temperature_K} K"
-                )
 
     liquid_value, _flags = _janaf_fusion_property_value(
         liquid_id, "formation_enthalpy", temperature_K, extrapolate=True
@@ -3009,20 +2998,10 @@ def _janaf_fusion_entropy_with_crossing_reason(
     """Return ΔS_fus(T), its crossing when available, and any failure reason."""
 
     solid_id, liquid_id = _fusion_table_pair(oxide, polymorph)
-    solid, _solid_sha, solid_missing = _fusion_entropy_points(solid_id)
-    liquid, _liquid_sha, liquid_missing = _fusion_entropy_points(liquid_id)
+    solid, _solid_sha, _solid_missing = _fusion_entropy_points(solid_id)
+    liquid, _liquid_sha, _liquid_missing = _fusion_entropy_points(liquid_id)
     low = max(solid[0][0], liquid[0][0])
     high = min(solid[-1][0], liquid[-1][0])
-    if low <= temperature_K <= high:
-        for points, missing in ((solid, solid_missing), (liquid, liquid_missing)):
-            missing_node = _missing_node_for_interpolation(
-                points, missing, temperature_K
-            )
-            if missing_node is not None:
-                raise ValueError(
-                    f"JANAF entropy interpolation spans missing grid node "
-                    f"{missing_node} K at {temperature_K} K"
-                )
     liquid_entropy, _flags = _janaf_fusion_property_value(
         liquid_id, "entropy", temperature_K, extrapolate=True
     )
