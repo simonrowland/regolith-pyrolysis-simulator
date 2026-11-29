@@ -314,7 +314,7 @@ def test_memory_recapture_replaces_bad_notices_and_empty_notice_hit_sets_collect
     with pytest.raises(PT1PersistentStoreCorrupt, match="repair_notices_json"):
         _store_repair_notice_test_record(capture, notices=[])
 
-    valid = PT0DeterminismStore("valid")
+    valid = PT0DeterminismStore("capture")
     _store_repair_notice_test_record(valid, notices=[])
     replay = PT0DeterminismStore("replay")
     replay._entries[key_hash] = copy.deepcopy(valid._entries[key_hash])
@@ -3656,6 +3656,40 @@ def test_pt0_exact_route_refuses_dependency_vector_mismatch(
     source_key = capture.capture_sequence[-1]["key"]
     source_entry = capture.entries[_key_hash(source_key)]
     query_key = copy.deepcopy(source_key)
+    query_key["model"]["model"] = "different-admitted-model"
+    source_vector = rrd.dependency_vector_from_replay_key(source_key)
+    query_vector = rrd.dependency_vector_from_replay_key(query_key)
+    assert source_vector is not None
+    assert query_vector is not None
+    assert source_vector["model"] != query_vector["model"]
+    decoded_source = rrd._decode_payload_for_admission(
+        "equilibrium_post_record",
+        source_entry["payload"],
+        payload_codec_version=source_entry["payload_codec_version"],
+        keys=(source_key,),
+    )
+    assert decoded_source is not None
+    monkeypatch.setattr(
+        capture,
+        "_entry_for_key",
+        lambda *_args, **_kwargs: (source_entry, decoded_source),
+    )
+
+    with pytest.raises(PT0CacheMiss):
+        capture._lookup("equilibrium_post_record", query_key)
+
+    assert capture.hits == 0
+
+
+def test_pt0_exact_route_refuses_incomplete_dependency_vector(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    capture = PT0DeterminismStore("capture")
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    capture.capture_equilibrium(sim, result)
+    source_key = capture.capture_sequence[-1]["key"]
+    source_entry = capture.entries[_key_hash(source_key)]
+    query_key = copy.deepcopy(source_key)
     assert "sulfur_side" in query_key
     query_key.pop("sulfur_side")
     decoded_source = rrd._decode_payload_for_admission(
@@ -3744,6 +3778,46 @@ def test_unknown_disclosure_blocks_hit_without_licensing_replacement(
         )
     else:
         assert capture._entries[key_hash]["payload"] == original_payload
+
+
+@pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
+def test_stored_disclosure_string_is_unknown_after_one_decode(
+    tmp_path: Path,
+    persistent: bool,
+) -> None:
+    from simulator.vapour_rail.run_disclosure import disclosure_scope
+
+    db_path = (
+        tmp_path / "single-decode-disclosure.sqlite" if persistent else None
+    )
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    artifact = "equilibrium_post_record"
+    key = capture._equilibrium_key(sim)
+    payload = rrd.canonical_replay_output_projection(artifact, sim, result)
+    capture._store(artifact, key, payload, law_disclosures=[])
+    key_hash = _key_hash(key)
+
+    if persistent:
+        with sqlite3.connect(db_path) as connection:
+            connection.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET law_disclosures_json = ? WHERE key_hash = ?",
+                ('"[]"', key_hash),
+            )
+        replay = PT0DeterminismStore("replay", db_path=db_path)
+    else:
+        entry = copy.deepcopy(capture._entries[key_hash])
+        entry["law_disclosures"] = '"[]"'
+        replay = PT0DeterminismStore("replay")
+        replay._entries[key_hash] = entry
+
+    with disclosure_scope(inherit=False) as published:
+        with pytest.raises(PT0CacheMiss):
+            replay._lookup(artifact, key, sim=sim)
+        assert published.snapshot() == ()
+    assert replay.hits == 0
+    assert getattr(replay, "_accepted_hit_disclosures", None) is None
 
 
 def test_pt0_approximate_route_refuses_dependency_vector_mismatch() -> None:
@@ -4743,12 +4817,14 @@ def test_pt1_exact_lookup_ignores_unused_bucket_index_bytes(
             ("0" * 64, sqlite3.Binary(b"{"), key_hash),
         )
 
-    assert PT1PersistentEquilibriumStore(db_path).get(
+    entry = PT1PersistentEquilibriumStore(db_path).get(
         artifact="equilibrium_post_record",
         key=key,
         key_bytes=key_bytes,
         key_hash=key_hash,
-    ) is not None
+    )
+    assert entry is not None
+    assert "physics_bucket_hash" not in entry
 
 
 def test_pt0_exact_read_does_not_authorize_unvalidated_bucket_index(

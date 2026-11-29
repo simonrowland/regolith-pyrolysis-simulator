@@ -1119,7 +1119,7 @@ def _law_disclosures_from_json(raw: Any) -> tuple[dict[str, Any], ...] | None:
             field="law_disclosures_json",
             invalid_json_is_corrupt=False,
         )
-        if raw is None:
+        if raw is None or isinstance(raw, str):
             return None
     return parse_stored_disclosure_field(raw, present=True)
 
@@ -2279,7 +2279,7 @@ class PT0DeterminismStore:
         entry: Mapping[str, Any],
     ) -> dict[str, Any]:
         cached_entry = dict(entry)
-        # Exact and ladder admission do not validate the ordinary bucket index.
+        # Ladder admission does not validate the ordinary bucket index.
         cached_entry.pop("physics_bucket_hash", None)
         self._entries[key_hash] = copy.deepcopy(cached_entry)
         return cached_entry
@@ -2307,13 +2307,7 @@ class PT0DeterminismStore:
                 entry, decoded = fetched
                 checked_by_persistent_store = True
             if entry is not None:
-                if checked_by_persistent_store:
-                    entry = self._cache_pt1_entry_without_unvalidated_bucket_hash(
-                        key_hash,
-                        entry,
-                    )
-                else:
-                    self._entries[key_hash] = copy.deepcopy(entry)
+                self._entries[key_hash] = copy.deepcopy(entry)
         if entry is not None and not checked_by_persistent_store:
             admitted = _admit_stored_row(
                 entry,
@@ -4876,10 +4870,12 @@ class PT1PersistentEquilibriumStore:
             strict_vapor_gate=strict_vapor_gate,
         )
         assert admitted is not None
+        entry = dict(admitted.entry)
+        entry.pop("physics_bucket_hash", None)
         return (
-            (admitted.entry, admitted.decoded_payload)
+            (entry, admitted.decoded_payload)
             if return_decoded
-            else admitted.entry
+            else entry
         )
 
     def _entry_from_physics_bucket_row(
