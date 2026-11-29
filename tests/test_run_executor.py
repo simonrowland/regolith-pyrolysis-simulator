@@ -30,7 +30,7 @@ from simulator.session import (
     drive_auto_apply,
     drive_session,
 )
-from simulator.state import CampaignPhase, DecisionType
+from simulator.state import CampaignPhase, DecisionPoint, DecisionType
 from simulator.trace import PhysicsTrace
 
 
@@ -73,10 +73,6 @@ def test_short_run_payload_and_ledger_match_rollback_baseline_golden():
     )
 
     payload = deterministic_gate_payload(run._build_output(execution))
-    # The runner adds a non-physical run flag in metadata. Keep this golden
-    # scoped to the historical numeric payload; the flag has its own behavior
-    # assertions below.
-    payload["run_metadata"].pop("run_flags", None)
     payload_bytes = (
         json.dumps(payload, sort_keys=True, indent=2, allow_nan=False) + "\n"
     ).encode("utf-8")
@@ -431,6 +427,7 @@ def test_hour_budget_flag_reports_counts_and_active_campaign() -> None:
     session = SimSession()
     session.start(run._session_config(), backend=backend)
     start_hour = session.simulator.melt.hour
+    decisions_before = list(session.simulator.record.decisions)
 
     execution = RunExecutor().execute_session(session, hours=1)
 
@@ -443,15 +440,18 @@ def test_hour_budget_flag_reports_counts_and_active_campaign() -> None:
     assert detail["campaign"] == "C2A"
     assert detail["steps"] == 1
     assert detail["limit"] == 1
-    assert detail["campaign_hours"] == 1
+    assert detail["hours_run_in_campaign"] == 1
     assert detail["simulated_hours"] == session.simulator.melt.hour - start_hour
     assert detail["simulated_hours"] == 1
     manager = session.simulator.campaign_mgr
-    assert detail["campaign_limits"]["max_hold_hr"] == manager._max_hold_hr(
+    assert detail["configured_limits"]["max_hold_hr"] == manager._max_hold_hr(
         CampaignPhase.C2A
     )
-    assert isinstance(detail["successors_not_reached"], list)
-    assert detail["successors_not_reached"][0] == "C3_K"
+    assert detail["at_campaign_boundary"] is False
+    assert detail["just_completed_campaign"] is None
+    assert detail["successors_not_reached"] == ["C3_K", "C3_NA"]
+    assert detail["pending_decision"]["decision_type"] == "BRANCH_ONE_TWO"
+    assert session.simulator.record.decisions == decisions_before
 
     payload = run._build_output(execution)
     assert payload["run_metadata"]["run_flags"] == list(run_flags)
@@ -493,8 +493,9 @@ def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
     assert execution.status == "ok"
     assert sim.melt.campaign is CampaignPhase.C2A
     assert sim.record.decisions == decisions_before
+    campaign_stops = getattr(execution, "campaign_stops", ())
     c4_stop = next(
-        stop for stop in execution.campaign_stops if stop["campaign"] == "C4"
+        stop for stop in campaign_stops if stop["campaign"] == "C4"
     )
     flags = {flag["code"]: flag for flag in c4_stop["flags"]}
     assert set(flags) == {
@@ -516,8 +517,13 @@ def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
         if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
     )
     assert budget_flag["detail"]["campaign"] == "C2A"
-    assert budget_flag["detail"]["campaign_hours"] == 0
-    assert budget_flag["detail"]["successors_not_reached"][0] == "C2A"
+    assert budget_flag["detail"]["hours_run_in_campaign"] == 0
+    assert budget_flag["detail"]["at_campaign_boundary"] is True
+    assert budget_flag["detail"]["just_completed_campaign"] == "C4"
+    assert budget_flag["detail"]["successors_not_reached"] == []
+    assert budget_flag["detail"]["pending_decision"]["decision_type"] == (
+        "C6_PROCEED"
+    )
 
     payload = run._build_output(execution)
     output_stop = next(
@@ -525,7 +531,200 @@ def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
         if stop["campaign"] == "C4"
     )
     assert output_stop["flags"] == c4_stop["flags"]
-    assert payload["run_metadata"]["run_flags"] == list(execution.run_flags)
+    assert payload["run_metadata"]["run_flags"] == list(
+        getattr(execution, "run_flags", ())
+    )
+
+
+@pytest.mark.parametrize("bad_na_value", ["missing", None])
+def test_c4_bad_termination_detail_does_not_abort_successor(
+    monkeypatch: pytest.MonkeyPatch,
+    bad_na_value: str | None,
+) -> None:
+    run = _run(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C4",
+        hours=1,
+        additives_kg={},
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+    sim = session.simulator
+    sim.record.branch = "two"
+    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
+    original_check = sim._check_campaign_endpoint
+
+    def check_then_corrupt(evap_flux):
+        ended = original_check(evap_flux)
+        if ended:
+            residual = sim.campaign_mgr.last_c4_termination[
+                "residual_melt"
+            ]
+            if bad_na_value == "missing":
+                residual.pop("Na_kg", None)
+            else:
+                residual["Na_kg"] = None
+        return ended
+
+    monkeypatch.setattr(sim, "_check_campaign_endpoint", check_then_corrupt)
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    assert len(execution.snapshots) == 1
+    assert sim.melt.hour == 1
+    assert sim.melt.campaign is CampaignPhase.C2A
+    c4_stop = next(
+        stop for stop in getattr(execution, "campaign_stops", ())
+        if stop["campaign"] == "C4"
+    )
+    assert "c4_termination" in next(
+        result.campaign_summary
+        for result in session._step_results
+        if result.campaign_summary is not None
+        and result.campaign_summary.get("campaign") == "C4"
+    )
+    unresolved = next(
+        flag for flag in c4_stop["flags"]
+        if flag["code"] == "diagnostic_unresolved"
+    )
+    assert unresolved["kind"] == "run_diagnostic"
+    assert unresolved["error_type"] == (
+        "KeyError" if bad_na_value == "missing" else "TypeError"
+    )
+
+
+def test_budget_route_conflict_is_unresolved_without_aborting_hour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _run(hours=1)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+    sim = session.simulator
+
+    def conflicted_route(_campaign, _record):
+        raise ValueError("c4_ca_harvest_conflicts_with_c7")
+
+    monkeypatch.setattr(
+        sim.campaign_mgr,
+        "get_next_campaign",
+        conflicted_route,
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    assert sim.melt.hour == 1
+    assert len(execution.snapshots) == 1
+    assert sim.melt.campaign is CampaignPhase.C2A
+    assert getattr(execution, "run_flags", ()) == ({
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "ValueError",
+    },)
+    assert run._build_output(execution)["run_metadata"]["run_flags"] == list(
+        getattr(execution, "run_flags", ())
+    )
+
+
+def test_terminal_c6_time_cap_keeps_campaign_flag() -> None:
+    run = _run(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C6",
+        hours=1,
+        additives_kg={"Mg": 100.0},
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+    sim = session.simulator
+    sim.record.branch = "one"
+    sim.campaign_mgr.campaigns["C6"]["max_hold_hr"] = 1.0
+    sim.campaign_mgr.overrides.setdefault("C6", {})["min_hold_hr"] = 999.0
+    hold_target, _ = sim.campaign_mgr.get_temp_target(
+        CampaignPhase.C6,
+        sim.melt.campaign_hour,
+        sim.melt,
+    )
+    sim.melt.temperature_C = hold_target
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    assert sim.is_complete()
+    c6_stop = next(
+        stop for stop in getattr(execution, "campaign_stops", ())
+        if stop["campaign"] == "C6"
+    )
+    assert c6_stop["stop_reason"] == "time_cap"
+    assert c6_stop["flags"][0]["code"] == "campaign_time_cap_unconverged"
+    assert c6_stop["flags"][0]["detail"]["successor"] is None
+
+
+def test_live_result_document_keeps_only_current_budget_flag() -> None:
+    old_budget_flag = {
+        "kind": "run_diagnostic",
+        "code": "run_hour_budget_exhausted_mid_campaign",
+        "detail": {"campaign": "C0", "steps": 9},
+    }
+    other_flag = {
+        "code": "operator_note",
+        "message": "retain this stored flag",
+    }
+    run = _run(
+        hours=1,
+        run_metadata_overrides={
+            "started_at_utc": "2026-05-30T00:00:00Z",
+            "kernel_commit_sha": "run-executor-fixture",
+            "run_flags": [old_budget_flag, other_flag],
+            "campaign_stops": [{"campaign": "stale"}],
+        },
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+
+    execution = RunExecutor().execute_session(session, hours=1)
+    current_run_flags = tuple(getattr(execution, "run_flags", ()))
+    document = run._build_output(execution)
+    assert document["run_metadata"]["campaign_stops"] == []
+    assert document["run_metadata"]["run_flags"] == [
+        other_flag,
+        *(dict(flag) for flag in current_run_flags),
+    ]
+
+    # A cached live result can predate the current execution projection.
+    document["run_metadata"]["campaign_stops"] = [{"campaign": "stale"}]
+    document["run_metadata"]["run_flags"] = [old_budget_flag, other_flag]
+    session._set_result_document(document)
+
+    first_read = session.result_document()
+    first_metadata = first_read["run_metadata"]
+    assert first_metadata["campaign_stops"] == []
+    assert first_metadata["run_flags"] == [
+        other_flag,
+        *(dict(flag) for flag in current_run_flags),
+    ]
+
+    session.advance()
+    after_advance = session.result_document()["run_metadata"]
+    assert after_advance["campaign_stops"] == []
+    assert after_advance["run_flags"] == [other_flag]
+
+    session._run_flags = list(current_run_flags) or [{
+        "kind": "run_diagnostic",
+        "code": "run_hour_budget_exhausted_mid_campaign",
+        "detail": {"campaign": "C0", "steps": 9},
+    }]
+    session.simulator.melt.campaign = CampaignPhase.COMPLETE
+    after_completion = session.result_document()["run_metadata"]
+    assert after_completion["run_flags"] == [other_flag]
 
 
 class _BudgetDriveProbe:
@@ -536,22 +735,44 @@ class _BudgetDriveProbe:
         complete: bool = False,
         complete_after_step: bool = False,
         pending_after_step: bool = False,
+        pending_before_step: bool = False,
+        missing_campaign_config: bool = False,
         stop_reason: str | None = None,
         failure: Exception | None = None,
     ) -> None:
         self._config = SimpleNamespace(hours=1)
         self._last_drive_stop = None
         self._run_flags: list[dict] = []
+        self._budget_diagnostics_requested = True
+        self._step_results = []
         self._complete = complete
         self._complete_after_step = complete_after_step
         self._pending_after_step = pending_after_step
-        self._pending = None
+        self._pending = (
+            DecisionPoint(
+                DecisionType.BRANCH_ONE_TWO,
+                options=["two", "one"],
+                context="choose branch",
+            )
+            if pending_before_step
+            else None
+        )
         self._stop_reason = stop_reason
         self._failure = failure
+        campaign_manager = SimpleNamespace(
+            _campaign_overrides=lambda _campaign: {},
+            get_next_campaign=(
+                lambda _campaign, _record: CampaignPhase.COMPLETE
+            ),
+        )
+        if not missing_campaign_config:
+            campaign_manager._campaign_config = lambda _campaign: {}
         self.simulator = SimpleNamespace(
             melt=SimpleNamespace(hour=0, campaign_hour=0, campaign=campaign),
             record=SimpleNamespace(),
+            campaign_mgr=campaign_manager,
         )
+        self.simulator.record.decisions = []
 
     def is_complete(self) -> bool:
         return self._complete
@@ -566,14 +787,20 @@ class _BudgetDriveProbe:
         self.simulator.melt.hour += 1
         self.simulator.melt.campaign_hour += 1
         if self._pending_after_step:
-            self._pending = SimpleNamespace()
+            self._pending = DecisionPoint(
+                DecisionType.BRANCH_ONE_TWO,
+                options=["two", "one"],
+                context="boundary decision",
+            )
         if self._complete_after_step:
             self._complete = True
             self.simulator.melt.campaign = CampaignPhase.COMPLETE
         summary = None
         if self._stop_reason is not None:
             summary = {"campaign": campaign.name, "stop_reason": self._stop_reason}
-        return SimpleNamespace(campaign_summary=summary)
+        result = SimpleNamespace(campaign_summary=summary)
+        self._step_results.append(result)
+        return result
 
 
 def test_hour_budget_flag_suppressed_for_until_campaign_complete() -> None:
@@ -612,7 +839,6 @@ def test_hour_budget_flag_suppressed_for_endpoint() -> None:
 
 def test_hour_budget_flag_suppressed_for_campaign_time_cap() -> None:
     session = _BudgetDriveProbe(
-        complete_after_step=True,
         stop_reason="time_cap",
     )
 
@@ -632,11 +858,71 @@ def test_hour_budget_flag_suppressed_for_completion() -> None:
     assert session._run_flags == []
 
 
-def test_hour_budget_flag_suppressed_for_pending_decision() -> None:
+def test_hour_budget_flag_reports_pending_decision_at_exact_boundary() -> None:
     session = _BudgetDriveProbe(pending_after_step=True)
 
     list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
 
+    assert len(session._run_flags) == 1
+    detail = session._run_flags[0]["detail"]
+    assert detail["pending_decision"]["decision_type"] == "BRANCH_ONE_TWO"
+    assert detail["pending_decision"]["options"] == ["two", "one"]
+    assert detail["pending_decision"]["context"] == "boundary decision"
+
+
+def test_hour_budget_flag_suppressed_for_pending_decision_before_run() -> None:
+    session = _BudgetDriveProbe(pending_before_step=True)
+
+    list(drive_session(session, 1, DecisionPolicy.OPERATOR))
+
+    assert session._run_flags == []
+
+
+def test_missing_campaign_config_is_unresolved_without_aborting_driver() -> None:
+    session = _BudgetDriveProbe(missing_campaign_config=True)
+
+    results = list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
+
+    assert len(results) == 1
+    assert session.simulator.melt.hour == 1
+    assert session._run_flags == [{
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "AttributeError",
+    }]
+
+
+def test_bad_initial_hour_diagnostic_does_not_abort_driver() -> None:
+    class BadDiagnosticHour:
+        def __int__(self) -> int:
+            raise ValueError("hour counter unavailable")
+
+        def __add__(self, increment: int) -> int:
+            return increment
+
+    session = _BudgetDriveProbe()
+    session.simulator.melt.hour = BadDiagnosticHour()
+
+    results = list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
+
+    assert len(results) == 1
+    assert session.simulator.melt.hour == 1
+    assert session._run_flags == [{
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "ValueError",
+    }]
+
+
+def test_invalid_auto_apply_budget_does_not_mark_the_next_driver() -> None:
+    session = _BudgetDriveProbe()
+    session._budget_diagnostics_requested = False
+
+    with pytest.raises(TypeError, match="hours must be numeric"):
+        list(drive_auto_apply(session, True))
+
+    assert session._budget_diagnostics_requested is False
+    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
     assert session._run_flags == []
 
 

@@ -333,6 +333,7 @@ class RunExecutor:
             getattr(config, "until_campaign_complete", False)
         )
         campaign_stops: list[dict[str, Any]] = []
+        budget_diagnostics_marked = False
 
         try:
             if initial_refusal is not None:
@@ -344,7 +345,6 @@ class RunExecutor:
                 operator_decisions=operator_decisions,
                 stop_at_stage0_exit=bool(stop_at_stage0_exit),
                 until_campaign_complete=until_campaign_complete,
-                finite_budget=hours > 0,
             ))
             while True:
                 # A typed refusal is an infeasible point, not a partially
@@ -353,6 +353,9 @@ class RunExecutor:
                 # roll the current hour back while retaining prior hours.
                 ledger_before_hour = _snapshot_atom_ledger(sim.atom_ledger)
                 melt_before_hour = deepcopy(sim.melt)
+                if not budget_diagnostics_marked:
+                    session._budget_diagnostics_requested = hours > 0
+                    budget_diagnostics_marked = True
                 try:
                     result = next(driver)
                 except StopIteration:

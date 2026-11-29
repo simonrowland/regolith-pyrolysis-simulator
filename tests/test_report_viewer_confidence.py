@@ -101,12 +101,13 @@ const context = {
 };
 context.globalThis = context;
 context.__artifact = JSON.parse(process.argv[4]);
+context.__root = root;
 vm.createContext(context);
 vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), context);
 vm.runInContext(fs.readFileSync(process.argv[3], "utf8"), context);
 vm.runInContext(`render(globalThis.__artifact);
 (() => {
-  const section = root.children.find((child) => child.tagName === "section");
+  const section = globalThis.__root.children.find((child) => child.tagName === "section");
   if (!section) {
     globalThis.__diagnostics = { title: null, lines: [], itemChildCounts: [], itemHtml: [] };
     return;
@@ -226,6 +227,11 @@ def test_run_and_campaign_flags_render_as_text_content() -> None:
             "kind": "run_diagnostic",
             "code": "run_hour_budget_exhausted_mid_campaign",
             "detail": {"campaign": "C2A", "label": "<script>text</script>"},
+        }, {
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "TypeError",
+            "message": "<script>legacy</script>",
         }],
         "campaign_stops": [{
             "campaign": "C4",
@@ -242,6 +248,10 @@ def test_run_and_campaign_flags_render_as_text_content() -> None:
     assert rendered["title"] == "Run diagnostics"
     assert "run_hour_budget_exhausted_mid_campaign" in rendered["lines"][0]
     assert "<script>text</script>" in rendered["lines"][0]
-    assert "C4 · c4_time_capped_without_na_endpoint" in rendered["lines"][1]
+    assert rendered["lines"][1] == (
+        '{"kind":"run_diagnostic","code":"diagnostic_unresolved",'
+        '"error_type":"TypeError","message":"<script>legacy</script>"}'
+    )
+    assert "C4 · c4_time_capped_without_na_endpoint" in rendered["lines"][2]
     assert all(count == 0 for count in rendered["itemChildCounts"])
-    assert rendered["itemHtml"] == [None, None]
+    assert rendered["itemHtml"] == [None, None, None]

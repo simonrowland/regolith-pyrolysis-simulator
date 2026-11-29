@@ -30,6 +30,7 @@ from simulator.scalar_boundary import is_declared_real_scalar, require_finite_fl
 from simulator.campaigns import parse_campaign_override_value
 from simulator.condensation_routing import STAGE3_PURITY_FIELDS
 from simulator.chemistry.melt_activity import normalize_high_t_melt_activity
+from simulator.run_diagnostics import unresolved_run_diagnostic
 from simulator.state import (
     DecisionPoint,
     DecisionType,
@@ -41,6 +42,39 @@ from simulator.state import (
 
 _ALLOWED_SESSION_TRACKS = frozenset({"pyrolysis", "mre_baseline"})
 _RUN_HOUR_BUDGET_FLAG_CODE = "run_hour_budget_exhausted_mid_campaign"
+
+
+def _merge_current_run_flags(
+    stored_flags: Any,
+    current_flags: Iterable[Mapping[str, Any]],
+    *,
+    complete: bool = False,
+) -> list[Any] | None:
+    if isinstance(stored_flags, (list, tuple)):
+        stored = list(stored_flags)
+    elif stored_flags is None:
+        stored = []
+    else:
+        stored = [stored_flags]
+    kept = [
+        flag for flag in stored
+        if not (
+            isinstance(flag, Mapping)
+            and flag.get("code") == _RUN_HOUR_BUDGET_FLAG_CODE
+        )
+    ]
+    current = list(current_flags)
+    if complete:
+        current = [
+            flag for flag in current
+            if not (
+                isinstance(flag, Mapping)
+                and flag.get("code") == _RUN_HOUR_BUDGET_FLAG_CODE
+            )
+        ]
+    if len(kept) != len(stored) or current:
+        return [*kept, *current]
+    return None
 
 
 def _canonical_runtime_campaign_overrides(
@@ -285,6 +319,7 @@ class SimSession:
         self._operator_decisions: list[dict[str, Any]] = []
         self._last_drive_stop: str | None = None
         self._run_flags: list[dict[str, Any]] = []
+        self._budget_diagnostics_requested = False
         self._result_document: Mapping[str, Any] | None = None
         self._poisoned_error: RuntimeError | None = None
 
@@ -518,6 +553,7 @@ class SimSession:
         self._operator_decisions = []
         self._last_drive_stop = None
         self._run_flags = []
+        self._budget_diagnostics_requested = False
         self._result_document = None
         self._poisoned_error = None
 
@@ -529,6 +565,7 @@ class SimSession:
         """Run exactly one policy-free simulator step."""
 
         sim = self._require_sim()
+        self._run_flags = []
         if self._poisoned_error is not None:
             raise RuntimeError("session is poisoned after projection failure") from (
                 self._poisoned_error
@@ -805,10 +842,45 @@ class SimSession:
 
     def result_document(self) -> Mapping[str, Any]:
         if self._result_document is not None:
-            return self._result_document
+            return self._refresh_live_diagnostics(self._result_document)
         if self._config and self._config.result_document_factory is not None:
-            return self._config.result_document_factory(self)
+            document = self._config.result_document_factory(self)
+            return self._refresh_live_diagnostics(document)
         raise RuntimeError("no result document has been recorded")
+
+    def _refresh_live_diagnostics(
+        self,
+        document: Mapping[str, Any],
+    ) -> Mapping[str, Any]:
+        raw_metadata = document.get("run_metadata")
+        if not isinstance(raw_metadata, Mapping):
+            return document
+
+        metadata = dict(raw_metadata)
+        raw_flags = metadata.get("run_flags")
+        try:
+            complete = self.is_complete()
+        except Exception:
+            complete = False
+        current_flags = _merge_current_run_flags(
+            raw_flags,
+            getattr(self, "_run_flags", ()) or (),
+            complete=complete,
+        )
+        if current_flags is not None:
+            metadata["run_flags"] = current_flags
+
+        if "campaign_stops" in metadata and not any(
+            getattr(result, "campaign_summary", None) is not None
+            for result in self._step_results
+        ):
+            metadata["campaign_stops"] = []
+
+        if metadata == raw_metadata:
+            return document
+        refreshed = copy.deepcopy(dict(document))
+        refreshed["run_metadata"] = metadata
+        return refreshed
 
     def per_hour_summaries(self) -> list[dict[str, Any]]:
         return [result.per_hour_summary for result in self._step_results]
@@ -867,14 +939,20 @@ def drive_auto_apply(
 ) -> Iterable[StepResult]:
     """AUTO_APPLY driver loop for batch-runner surfaces."""
 
-    return drive_session(
-        session,
-        hours,
-        DecisionPolicy.AUTO_APPLY,
-        operator_decisions=operator_decisions,
-        stop_at_stage0_exit=stop_at_stage0_exit,
-        finite_budget=True,
-    )
+    def _drive() -> Iterable[StepResult]:
+        session._budget_diagnostics_requested = True
+        try:
+            yield from drive_session(
+                session,
+                hours,
+                DecisionPolicy.AUTO_APPLY,
+                operator_decisions=operator_decisions,
+                stop_at_stage0_exit=stop_at_stage0_exit,
+            )
+        finally:
+            session._budget_diagnostics_requested = False
+
+    return _drive()
 
 
 def _refuse_phase_without_an_end(session: SimSession) -> None:
@@ -897,7 +975,6 @@ def drive_session(
     operator_decisions: list[dict[str, Any]] | None = None,
     stop_at_stage0_exit: bool = False,
     until_campaign_complete: bool = False,
-    finite_budget: bool = True,
 ) -> Iterable[StepResult]:
     """Drive a session under a policy outside ``advance()``.
 
@@ -906,8 +983,8 @@ def drive_session(
     already reads from setpoints. C4 and C6 are end-criterion phases:
     this loop does not give them an hour budget.
 
-    Incremental callers that pass a per-tick slice instead of a run budget
-    disable ``finite_budget`` so a tick boundary is not reported as truncation.
+    Batch callers mark the session for one budget diagnostic. Incremental
+    callers do not, so their one-hour tick boundary is not a run truncation.
     """
 
     if not is_declared_real_scalar(hours, allow_numeric_str=True):
@@ -917,13 +994,25 @@ def drive_session(
         session._last_drive_stop = None
     if hasattr(session, "_run_flags"):
         session._run_flags = []
+    finite_budget = bool(
+        getattr(session, "_budget_diagnostics_requested", False)
+    )
+    if hasattr(session, "_budget_diagnostics_requested"):
+        session._budget_diagnostics_requested = False
     step_index = 0
     can_record_run_flags = hasattr(session, "_run_flags")
-    simulated_hour_start = (
-        int(session.simulator.melt.hour)
-        if step_limit > 0 and finite_budget and can_record_run_flags
-        else 0
-    )
+    simulated_hour_start = 0
+    run_campaign: CampaignPhase | None = None
+    run_campaign_hour_start = 0
+    budget_diagnostic_error: Exception | None = None
+    if step_limit > 0 and finite_budget and can_record_run_flags:
+        try:
+            sim = session.simulator
+            simulated_hour_start = int(sim.melt.hour)
+            run_campaign = sim.melt.campaign
+            run_campaign_hour_start = int(sim.melt.campaign_hour)
+        except Exception as exc:
+            budget_diagnostic_error = exc
 
     def record_stop(reason: str) -> None:
         if hasattr(session, "_last_drive_stop"):
@@ -939,23 +1028,35 @@ def drive_session(
             return
         if not until_campaign_complete and step_index >= step_limit:
             if finite_budget and step_index > 0:
-                if session.pending_decision() is not None:
-                    record_stop("pending_decision")
-                elif not can_record_run_flags:
-                    record_stop("controller")
-                else:
-                    sim = session.simulator
-                    flag = _hour_budget_flag(
-                        session,
-                        steps=step_index,
-                        limit=step_limit,
-                        simulated_hour_start=simulated_hour_start,
+                if budget_diagnostic_error is not None:
+                    session._run_flags.append(
+                        unresolved_run_diagnostic(budget_diagnostic_error)
                     )
-                    if flag is not None:
-                        session._run_flags.append(flag)
+                    record_stop("hour_budget")
+                elif can_record_run_flags and run_campaign is not None:
+                    try:
+                        flag = _hour_budget_flag(
+                            session,
+                            steps=step_index,
+                            limit=step_limit,
+                            simulated_hour_start=simulated_hour_start,
+                            run_campaign=run_campaign,
+                            run_campaign_hour_start=run_campaign_hour_start,
+                            pending_decision=session.pending_decision(),
+                        )
+                    except Exception as exc:
+                        session._run_flags.append(
+                            unresolved_run_diagnostic(exc)
+                        )
                         record_stop("hour_budget")
                     else:
-                        record_stop("unknown")
+                        if flag is not None:
+                            session._run_flags.append(flag)
+                            record_stop("hour_budget")
+                        else:
+                            record_stop("unknown")
+                else:
+                    record_stop("controller")
             else:
                 record_stop("controller")
             return
@@ -991,6 +1092,17 @@ def drive_session(
             raise ValueError(f"unsupported decision policy {policy!r}")
         result = session.advance()
         yield result
+        if run_campaign is not None:
+            try:
+                active_campaign = session.simulator.melt.campaign
+                if active_campaign is not run_campaign:
+                    run_campaign = active_campaign
+                    run_campaign_hour_start = int(
+                        session.simulator.melt.campaign_hour
+                    )
+            except Exception as exc:
+                budget_diagnostic_error = exc
+                run_campaign = None
         if stop_at_stage0_exit and _at_stage0_exit(session):
             record_stop("stage0_exit")
             return
@@ -1002,6 +1114,9 @@ def _hour_budget_flag(
     steps: int,
     limit: int,
     simulated_hour_start: int,
+    run_campaign: CampaignPhase,
+    run_campaign_hour_start: int,
+    pending_decision: DecisionPoint | None,
 ) -> dict[str, Any] | None:
     sim = session.simulator
     campaign = sim.melt.campaign
@@ -1011,7 +1126,7 @@ def _hour_budget_flag(
     manager = sim.campaign_mgr
     campaign_config = manager._campaign_config(campaign)
     campaign_overrides = manager._campaign_overrides(campaign)
-    campaign_limits = {
+    configured_limits = {
         "max_hold_hr": copy.deepcopy(campaign_config.get("max_hold_hr")),
         "max_target_acquisition_hr": copy.deepcopy(
             campaign_config.get("max_target_acquisition_hr")
@@ -1025,33 +1140,88 @@ def _hour_budget_flag(
         if step_results
         else None
     )
+    if (
+        pending_decision is None
+        and isinstance(last_summary, Mapping)
+        and last_summary.get("campaign") == campaign.name
+        and last_summary.get("stop_reason") == "time_cap"
+    ):
+        return None
     just_completed_campaign = (
         str(last_summary.get("campaign") or "")
         if isinstance(last_summary, Mapping)
         else None
     )
-    at_campaign_boundary = (
-        just_completed_campaign is not None
-        and just_completed_campaign != campaign.name
-    )
+    at_campaign_boundary = just_completed_campaign is not None
+    completed_current_campaign = just_completed_campaign == campaign.name
     route_manager = copy.copy(manager)
     route_record = copy.copy(sim.record)
     route_record.decisions = list(sim.record.decisions)
-    phases = route_manager.auto_apply_sequence(campaign, route_record)
-    if not at_campaign_boundary or just_completed_campaign == campaign.name:
-        phases = phases[1:]
+    phases: list[CampaignPhase] = (
+        [campaign]
+        if at_campaign_boundary
+        and not completed_current_campaign
+        and pending_decision is not None
+        else []
+    )
+    unresolved_decision = pending_decision
+    if pending_decision is None:
+        current: CampaignPhase | None = campaign
+        while current is not None and current is not CampaignPhase.COMPLETE:
+            if not (current is campaign and completed_current_campaign):
+                phases.append(current)
+            decisions_before = tuple(route_record.decisions)
+            successor = route_manager.get_next_campaign(current, route_record)
+            if tuple(route_record.decisions) != decisions_before:
+                unresolved_decision = route_manager.get_decision(
+                    current,
+                    route_record,
+                )
+                break
+            if successor is None:
+                unresolved_decision = route_manager.get_decision(
+                    current,
+                    route_record,
+                )
+                break
+            if successor is CampaignPhase.COMPLETE:
+                break
+            current = successor
+    active_campaign_in_phases = (
+        not at_campaign_boundary or not completed_current_campaign
+    )
+    successors_not_reached = (
+        phases[1:] if active_campaign_in_phases else phases
+    )
+    # Campaign time restarts at each transition; measure from the active
+    # campaign's start, or from its own counter if no transition occurred.
+    hours_run_in_campaign = (
+        int(sim.melt.campaign_hour) - run_campaign_hour_start
+        if campaign is run_campaign
+        else int(sim.melt.campaign_hour)
+    )
 
     detail: dict[str, Any] = {
         "campaign": campaign.name,
-        "campaign_hours": int(sim.melt.campaign_hour),
+        "hours_run_in_campaign": hours_run_in_campaign,
         "steps": steps,
         "limit": limit,
         # Derive elapsed hours from the simulator clock; keep the loop count
         # and the simulated duration as separate measurements.
         "simulated_hours": int(sim.melt.hour) - simulated_hour_start,
-        "campaign_limits": campaign_limits,
-        "successors_not_reached": [phase.name for phase in phases],
+        "configured_limits": configured_limits,
+        "at_campaign_boundary": at_campaign_boundary,
+        "just_completed_campaign": just_completed_campaign,
+        "successors_not_reached": [
+            phase.name for phase in successors_not_reached
+        ],
     }
+    if unresolved_decision is not None:
+        detail["pending_decision"] = {
+            "decision_type": unresolved_decision.decision_type.name,
+            "options": list(unresolved_decision.options),
+            "context": unresolved_decision.context,
+        }
     return {
         "kind": "run_diagnostic",
         "code": _RUN_HOUR_BUDGET_FLAG_CODE,
