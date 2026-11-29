@@ -105,11 +105,7 @@ def greedy_nearest_neighbors(
 ) -> list[dict[str, Any]]:
     if not candidates:
         return []
-    query_controls = query_key.get("controls")
-    if (
-        not isinstance(query_controls, Mapping)
-        or interpolation_key_domain_violation(query_key) is not None
-    ):
+    if interpolation_key_domain_violation(query_key) is not None:
         return []
     species_order, control_names = interpolation_feature_spec(query_key)
     query_vector = interpolation_coordinate_vector(
@@ -128,14 +124,7 @@ def greedy_nearest_neighbors(
         if interpolation_key_domain_violation(candidate_key) is not None:
             continue
         candidate_controls = candidate_key.get("controls", {})
-        if not isinstance(candidate_controls, Mapping) or any(
-            control_name != "T_K"
-            and (
-                control_name not in candidate_controls
-                or candidate_controls[control_name] is None
-            )
-            for control_name in control_names
-        ):
+        if not isinstance(candidate_controls, Mapping):
             continue
         candidate_vector = interpolation_coordinate_vector(
             candidate_key,

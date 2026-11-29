@@ -552,7 +552,9 @@ def _admission_rejection(
             return identity_rejection
         return None
     if artifact == "equilibrium_post_record":
-        if not isinstance(payload.get("authority"), Mapping):
+        if not interpolation_synthesized and not isinstance(
+            payload.get("authority"), Mapping
+        ):
             return "equilibrium.authority.type"
         equilibrium_result = payload.get("equilibrium_result")
         if not isinstance(equilibrium_result, Mapping):
@@ -3027,6 +3029,7 @@ def _admit_stored_row(
     output_columns: Sequence[str] | None = None,
     validate_store_schema_version: bool = False,
     strict_source_validation: bool = False,
+    validate_source_provenance: bool = False,
     approved_sources: frozenset[str] = APPROVED_LIVE_VAPOR_SOURCES,
     validate_interpolation_domain: bool = False,
     validate_physics_bucket_index: bool = True,
@@ -3039,10 +3042,15 @@ def _admit_stored_row(
     policy/provenance before codec admission and preserve stale rows opaquely.
     Ordinary readers check the codec, decode payload shape, and only then
     evaluate strict-vapor policy on a replayable current-codec row.
+    Attached recapture may validate source provenance independently of the
+    store's strict-vapor setting.
     """
 
     if store_kind not in {"pt0", "pt1"}:
         raise ValueError(f"unknown reduced-real stored-row kind: {store_kind!r}")
+    validate_source_metadata = (
+        strict_source_validation or validate_source_provenance
+    )
 
     if store_kind == "pt0":
         try:
@@ -3284,7 +3292,7 @@ def _admit_stored_row(
                         f"PT-1 row {rung_tag} distance mismatch: {rung_hash}"
                     )
         invalid_types = []
-        if strict_source_validation:
+        if validate_source_metadata:
             for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS:
                 if current_layout and not isinstance(row.get(field), str):
                     invalid_types.append(field)
@@ -3320,7 +3328,7 @@ def _admit_stored_row(
                 f"fields={','.join(invalid_types)}"
             )
 
-        if strict_source_validation:
+        if validate_source_metadata:
             provenance_mismatches: list[str] = []
             if row.get("created_at") is not None:
                 try:
@@ -3385,7 +3393,7 @@ def _admit_stored_row(
 
         payload_codec_version = row.get("payload_codec_version")
         if (
-            strict_source_validation
+            validate_source_metadata
             and payload_codec_version is not None
             and type(payload_codec_version) is not int
         ):
@@ -4011,7 +4019,9 @@ class PT1PersistentEquilibriumStore:
                     key=key,
                     key_bytes=key_bytes,
                     key_hash=key_hash,
-                    strict_source_validation=True,
+                    strict_source_validation=self.strict_vapor_gate,
+                    validate_source_provenance=True,
+                    strict_vapor_gate=self.strict_vapor_gate,
                 )
                 for field in (
                     "request_schema_version",

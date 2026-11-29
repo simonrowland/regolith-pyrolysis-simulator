@@ -1121,11 +1121,14 @@ def _seed_cache_rows_from_base(
                 rejected.update(rejection)
                 rejected_sources.append(rejected)
                 continue
-            admitted = _admit_stored_row(
-                row,
-                store_kind="pt1",
-                strict_source_validation=strict_vapor_gate,
-            )
+            if strict_vapor_gate:
+                admitted = _admit_stored_row(
+                    row,
+                    store_kind="pt1",
+                    strict_source_validation=True,
+                )
+            else:
+                admitted = _admit_stored_row(row, store_kind="pt1")
             assert admitted is not None
             seeded_sources.append(point)
         seed_ids = [str(point["point_id"]) for point in seeded_sources]

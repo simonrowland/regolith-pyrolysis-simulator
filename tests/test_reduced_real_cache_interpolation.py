@@ -1062,6 +1062,100 @@ def test_greedy_nn_preserves_missing_temperature_ranking(
     ]
 
 
+@pytest.mark.parametrize("query_pressure", (None, 0.0), ids=("none", "zero"))
+def test_greedy_nn_matches_green_for_missing_pressure_coordinates(
+    query_pressure: float | None,
+) -> None:
+    query = _interpolation_key(
+        "pressure-query",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    query["controls"].pop("T_K")
+    query["controls"]["pressure_bar"] = query_pressure
+
+    candidates = []
+    for label, pressure in (
+        ("missing", "missing"),
+        ("none", None),
+        ("zero", 0.0),
+        ("one", 1.0),
+    ):
+        key = _interpolation_key(
+            label,
+            feo_fraction=0.20,
+            temperature_K=1500.0,
+        )
+        key["controls"].pop("T_K")
+        if pressure == "missing":
+            key["controls"].pop("pressure_bar")
+        else:
+            key["controls"]["pressure_bar"] = pressure
+        candidates.append(
+            _candidate(
+                key,
+                _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0),
+                label=label,
+            )
+        )
+
+    neighbors = rci.greedy_nearest_neighbors(
+        query,
+        candidates,
+        k=4,
+        max_distance=math.inf,
+    )
+    labels = [neighbor["label"] for neighbor in neighbors]
+    assert len(labels) == 4
+    if query_pressure is None:
+        assert set(labels) == {"missing", "none", "zero", "one"}
+    else:
+        assert labels[-1] == "one"
+        assert set(labels[:-1]) == {"missing", "none", "zero"}
+
+
+def test_greedy_nn_matches_green_for_omitted_and_empty_controls() -> None:
+    query = _interpolation_key(
+        "no-controls-query",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    query.pop("controls")
+    empty_controls = _interpolation_key(
+        "empty-controls",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    empty_controls["controls"] = {}
+    nonzero_temperature = _interpolation_key(
+        "nonzero-temperature",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    nonzero_temperature["controls"] = {"T_K": 100.0}
+    candidates = [
+        _candidate(
+            empty_controls,
+            _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0),
+            label="empty",
+        ),
+        _candidate(
+            nonzero_temperature,
+            _interpolation_payload(liquid_fraction=0.8, sio_pa=8.0),
+            label="nonzero",
+        ),
+    ]
+
+    neighbors = rci.greedy_nearest_neighbors(
+        query,
+        candidates,
+        k=2,
+        max_distance=math.inf,
+    )
+
+    assert [neighbor["label"] for neighbor in neighbors] == ["empty", "nonzero"]
+
+
 @pytest.mark.parametrize("codec_version", (None, 0), ids=("null", "stale"))
 @pytest.mark.parametrize(
     "reader_path",
