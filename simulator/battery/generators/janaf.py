@@ -94,6 +94,7 @@ from simulator.reference_data.janaf import (
     _checked_fusion_table_rows,
     _fusion_missing_gibbs_temperatures,
     _fusion_table_points,
+    _janaf_fusion_property_value,
     _janaf_fusion_energy_for_pair,
     janaf_fusion_property_points,
     janaf_fusion_energy,
@@ -2975,11 +2976,14 @@ def janaf_fusion_enthalpy(
                     f"node {missing_node} K at {temperature_K} K"
                 )
 
+    liquid_value, _flags = _janaf_fusion_property_value(
+        liquid_id, "formation_enthalpy", temperature_K, extrapolate=True
+    )
+    solid_value, _flags = _janaf_fusion_property_value(
+        solid_id, "formation_enthalpy", temperature_K, extrapolate=True
+    )
     return (
-        (
-            _interpolate_table_points(liquid, temperature_K, extrapolate=True)
-            - _interpolate_table_points(solid, temperature_K, extrapolate=True)
-        ) * Decimal(1000),
+        (liquid_value - solid_value) * Decimal(1000),
         low,
         high,
         solid_id,
@@ -3019,10 +3023,13 @@ def _janaf_fusion_entropy_with_crossing_reason(
                     f"JANAF entropy interpolation spans missing grid node "
                     f"{missing_node} K at {temperature_K} K"
                 )
-    delta_s = (
-        _interpolate_table_points(liquid, temperature_K, extrapolate=True)
-        - _interpolate_table_points(solid, temperature_K, extrapolate=True)
+    liquid_entropy, _flags = _janaf_fusion_property_value(
+        liquid_id, "entropy", temperature_K, extrapolate=True
     )
+    solid_entropy, _flags = _janaf_fusion_property_value(
+        solid_id, "entropy", temperature_K, extrapolate=True
+    )
+    delta_s = liquid_entropy - solid_entropy
     try:
         crossing = _janaf_fusion_energy_for_pair(
             oxide, solid_id, liquid_id, temperature_K

@@ -16,7 +16,11 @@ from simulator.chemistry.ellingham_thermo import (
     ellingham_segment_for_temperature,
 )
 from simulator.physical_constants import FARADAY
-from simulator.reference_data.janaf import janaf_fusion_energy, _fusion_table_points
+from simulator.reference_data.janaf import (
+    JanafFusionInvalidMarkerData,
+    janaf_fusion_energy,
+    _fusion_table_points,
+)
 from simulator.scalar_boundary import is_declared_real_scalar
 
 # Static decomposition voltages at ~1873 K / ~1600 C (V).
@@ -233,6 +237,40 @@ def mre_decomposition_voltage_reference(
                                 f"certified_band_K=[{liquid_low},{liquid_points[-1][0]}];"
                                 f"tables={fusion.crystal_table}/{fusion.liquid_table}"
                             )
+                        for flag in fusion.flags:
+                            authoritative = False
+                            status += (
+                                f";flag={flag.kind};reason={flag.reason};"
+                                f"method={flag.method};Tg={flag.marker_temperature_K} K;"
+                                f"T={flag.temperature_K} K;"
+                                f"certified_band_K=[{flag.source_band_K[0]},"
+                                f"{flag.source_band_K[1]}]"
+                            )
+                except JanafFusionInvalidMarkerData as exc:
+                    return MREDecompositionVoltageReference(
+                        oxide=oxide,
+                        voltage=float("nan"),
+                        temperature_K=T_K,
+                        authority=MRE_GRAPH_AUTHORITY,
+                        authoritative=False,
+                        status=(
+                            "mre_liquid_standard_invalid_janaf_marker;"
+                            f"reason={exc};authority_level=refused;"
+                            "certified_band_K=none"
+                        ),
+                        ellingham_species=metal_species,
+                        raw_graph_voltage_V=raw_graph_voltage_V,
+                        metal_product_phase=metal_product_phase,
+                        ellingham_phase_basis=ellingham_phase_basis,
+                        liquid_standard_missing={
+                            "oxide": oxide,
+                            "temperature_K": T_K,
+                            "source": "NIST-JANAF",
+                            "fusion_key": fusion_key,
+                            "missing_input": str(exc),
+                            "invalid_marker_data": True,
+                        },
+                    )
                 except ValueError as exc:
                     # The liquid-standard term cannot be computed. d-019
                     # refuses that quantity and does not invent a voltage,

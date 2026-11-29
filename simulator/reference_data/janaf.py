@@ -286,6 +286,10 @@ class JanafParseError(ValueError):
     """Unrecoverable JANAF table parse defect."""
 
 
+class JanafFusionInvalidMarkerData(Exception):
+    """A glass/liquid marker lacks the data needed for a liquid extension."""
+
+
 @dataclass
 class ParsedTxtTable:
     """Native NIST ``.txt`` parse: 8-column rows plus short-row ambiguities."""
@@ -1669,6 +1673,7 @@ class JANAFFusionEnergy:
     source_sha256: tuple[str, str]
     sigma_delta_g_fus_kJ_per_mol: Decimal | None = None
     uncertainty_locator: Locator | None = None
+    flags: tuple[JANAFFusionFlag, ...] = ()
 
     def __post_init__(self) -> None:
         if self.sigma_delta_g_fus_kJ_per_mol is None:
@@ -1802,6 +1807,394 @@ def janaf_fusion_property_points(
     return tuple(points), digest, tuple(sorted(missing))
 
 
+@dataclass(frozen=True)
+class JANAFFusionFlag:
+    """Typed authority flag for a JANAF supercooled-liquid prediction."""
+
+    kind: str
+    reason: str
+    marker_temperature_K: Decimal
+    temperature_K: Decimal
+    method: str
+    source_band_K: tuple[Decimal, Decimal]
+
+
+@dataclass(frozen=True)
+class _JanafGlassLiquidMarker:
+    temperature_K: Decimal
+    enthalpy_increment_kJ_per_mol: Decimal
+    entropy_J_per_mol_K: Decimal
+    liquid_heat_capacity_J_per_mol_K: Decimal
+    source_band_K: tuple[Decimal, Decimal]
+
+
+@lru_cache(maxsize=128)
+def _janaf_glass_liquid_marker(
+    table_id: str,
+) -> _JanafGlassLiquidMarker | None:
+    """Resolve the printed GLASS <--> LIQUID marker and its liquid-side Cp."""
+
+    table, _digest = _checked_compiled_table_document(table_id)
+    ambiguities = table.get("parse_ambiguities") or ()
+    markers: list[tuple[Decimal, Decimal, Decimal]] = []
+    for ambiguity in ambiguities:
+        if not isinstance(ambiguity, Mapping):
+            continue
+        raw = str(ambiguity.get("raw_line") or "")
+        fields = raw.split("\t")
+        if not fields or fields[-1].strip().upper() != "GLASS <--> LIQUID":
+            continue
+        try:
+            temperature = Decimal(fields[0].strip())
+            entropy = Decimal(fields[2].strip())
+            enthalpy_increment = Decimal(fields[4].strip())
+        except (IndexError, InvalidOperation) as exc:
+            raise JanafFusionInvalidMarkerData(
+                f"{table_id}: GLASS <--> LIQUID marker lacks printed H-H(Tr) or S"
+            ) from exc
+        if not all(value.is_finite() for value in (
+            temperature, entropy, enthalpy_increment
+        )) or temperature <= 0:
+            raise JanafFusionInvalidMarkerData(
+                f"{table_id}: GLASS <--> LIQUID marker has unusable printed H-H(Tr) or S"
+            )
+        markers.append((temperature, enthalpy_increment, entropy))
+
+    if not markers:
+        return None
+    if len(markers) != 1:
+        raise JanafFusionInvalidMarkerData(
+            f"{table_id}: expected one GLASS <--> LIQUID marker, got {len(markers)}"
+        )
+    marker_temperature, marker_enthalpy, marker_entropy = markers[0]
+    rows = table.get("values")
+    if not isinstance(rows, list):
+        raise JanafFusionInvalidMarkerData(f"{table_id}: marked table has no rows")
+
+    structured: list[tuple[Decimal, Mapping[str, Any]]] = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        temperature = row.get("temperature")
+        value = temperature.get("value") if isinstance(temperature, Mapping) else None
+        if value is not None:
+            structured.append((Decimal(str(value)), row))
+    if not structured:
+        raise JanafFusionInvalidMarkerData(f"{table_id}: marked table has no structured rows")
+    structured.sort(key=lambda item: item[0])
+    liquid_row = next(
+        (row for temperature, row in structured
+         if temperature > marker_temperature),
+        None,
+    )
+    if liquid_row is None:
+        raise JanafFusionInvalidMarkerData(
+            f"{table_id}: GLASS <--> LIQUID marker has no row strictly above Tg"
+        )
+    cp_cell = liquid_row.get("heat_capacity")
+    cp_value = cp_cell.get("value") if isinstance(cp_cell, Mapping) else None
+    if cp_value is None:
+        raise JanafFusionInvalidMarkerData(
+            f"{table_id}: first row strictly above Tg has no liquid-side Cp"
+        )
+    heat_capacity = Decimal(str(cp_value))
+    if not heat_capacity.is_finite():
+        raise JanafFusionInvalidMarkerData(
+            f"{table_id}: first row strictly above Tg has nonnumeric Cp"
+        )
+    return _JanafGlassLiquidMarker(
+        temperature_K=marker_temperature,
+        enthalpy_increment_kJ_per_mol=marker_enthalpy,
+        entropy_J_per_mol_K=marker_entropy,
+        liquid_heat_capacity_J_per_mol_K=heat_capacity,
+        source_band_K=(marker_temperature, structured[-1][0]),
+    )
+
+
+_SUPERCOOLED_LIQUID_METHOD = (
+    "constant liquid-side Cp from the first structured row strictly above Tg; "
+    "linear interpolation of table-node corrections with delta(Tg)=0"
+)
+
+
+def _supercooled_liquid_h_s_g(
+    marker: _JanafGlassLiquidMarker, temperature_K: Decimal
+) -> tuple[Decimal, Decimal, Decimal]:
+    """Return H-H(Tr) [kJ/mol], S [J/(mol K)], and G-H(Tr) [kJ/mol].
+
+    With no phase change at Tg, glass and liquid share H and S there. The
+    liquid cools with the first liquid-side Cp kept constant: H(T)=H(Tg)+Cp
+    (T-Tg)/1000 and S(T)=S(Tg)+Cp*ln(T/Tg). Thus G=H-T*S/1000. Cp and S
+    are J/(mol K), while H and G are kJ/mol; division by 1000 converts both
+    Cp*dT and T*S into kJ/mol. As T approaches Tg these expressions recover
+    the marker's liquid-side G. Their second derivative is -Cp/(1000*T) in
+    kJ/(mol K^2), or -Cp/T when G is expressed in J/mol. The formation-Gibbs
+    correction is ΔfG_ext(T)=ΔfG_table(T)+[G_l,ext(T)-G_table,glass(T)]. Both
+    oxide G terms use the same H(Tr) zero, so this replaces only the oxide
+    contribution and keeps the table's element-reference terms. The crystal
+    table uses the same elemental-reference convention, so those terms also
+    cancel in liquid-minus-crystal.
+    """
+
+    if temperature_K < 0:
+        raise ValueError("JANAF supercooled-liquid temperature cannot be negative")
+    cp = marker.liquid_heat_capacity_J_per_mol_K
+    enthalpy = marker.enthalpy_increment_kJ_per_mol + cp * (
+        temperature_K - marker.temperature_K
+    ) / Decimal(1000)
+    if temperature_K == 0:
+        # The T*ln(T/Tg) term has a zero limit, so G(0)=H(0). Entropy itself
+        # is undefined for this constant-Cp extension at exactly zero K.
+        return enthalpy, Decimal(0), enthalpy
+    entropy = marker.entropy_J_per_mol_K + cp * (
+        temperature_K / marker.temperature_K
+    ).ln()
+    gibbs = enthalpy - temperature_K * entropy / Decimal(1000)
+    return enthalpy, entropy, gibbs
+
+
+@lru_cache(maxsize=512)
+def _janaf_supercooled_correction_points(
+    table_id: str, property_name: str
+) -> tuple[tuple[Decimal, Decimal], ...]:
+    marker = _janaf_glass_liquid_marker(table_id)
+    if marker is None:
+        return ()
+    if property_name not in {
+        "formation_gibbs_energy",
+        "formation_enthalpy",
+        "enthalpy_increment",
+        "entropy",
+        "heat_capacity",
+    }:
+        return ()
+    table, _digest = _checked_compiled_table_document(table_id)
+    rows = table.get("values")
+    if not isinstance(rows, list):
+        raise JanafFusionInvalidMarkerData(f"{table_id}: marked table has no rows")
+    points: list[tuple[Decimal, Decimal]] = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        temperature_cell = row.get("temperature")
+        raw_temperature = (
+            temperature_cell.get("value")
+            if isinstance(temperature_cell, Mapping)
+            else None
+        )
+        if raw_temperature is None:
+            continue
+        temperature = Decimal(str(raw_temperature))
+        if temperature >= marker.temperature_K:
+            continue
+        if temperature == 0 and property_name == "entropy":
+            continue
+        enthalpy, entropy, gibbs = _supercooled_liquid_h_s_g(marker, temperature)
+        if property_name == "formation_gibbs_energy":
+            enthalpy_cell = row.get("enthalpy_increment")
+            entropy_cell = row.get("entropy")
+            enthalpy_value = (
+                enthalpy_cell.get("value")
+                if isinstance(enthalpy_cell, Mapping)
+                else None
+            )
+            entropy_value = (
+                entropy_cell.get("value")
+                if isinstance(entropy_cell, Mapping)
+                else None
+            )
+            if enthalpy_value is None or entropy_value is None:
+                continue
+            glass_gibbs_kJ_per_mol = (
+                Decimal(str(enthalpy_value))
+                - temperature * Decimal(str(entropy_value)) / Decimal(1000)
+            )
+            correction = gibbs - glass_gibbs_kJ_per_mol
+        elif property_name in {"formation_enthalpy", "enthalpy_increment"}:
+            source_cell = row.get("enthalpy_increment")
+            source_value = (
+                source_cell.get("value") if isinstance(source_cell, Mapping) else None
+            )
+            if source_value is None:
+                continue
+            source = Decimal(str(source_value))
+            correction = enthalpy - source
+        elif property_name == "entropy":
+            source_cell = row.get("entropy")
+            source_value = (
+                source_cell.get("value") if isinstance(source_cell, Mapping) else None
+            )
+            if source_value is None:
+                continue
+            source = Decimal(str(source_value))
+            correction = entropy - source
+        else:
+            source_cell = row.get("heat_capacity")
+            source_value = (
+                source_cell.get("value") if isinstance(source_cell, Mapping) else None
+            )
+            if source_value is None:
+                continue
+            correction = marker.liquid_heat_capacity_J_per_mol_K - Decimal(
+                str(source_value)
+            )
+        points.append((temperature, correction))
+    points.append((marker.temperature_K, Decimal(0)))
+    points.sort(key=lambda item: item[0])
+    if len(points) < 2:
+        raise JanafFusionInvalidMarkerData(
+            f"{table_id}: no table-node correction can be built below Tg"
+        )
+    return tuple(points)
+
+
+def _janaf_fusion_property_value(
+    table_id: str,
+    property_name: str,
+    temperature_K: Decimal,
+    *,
+    extrapolate: bool = False,
+) -> tuple[Decimal, tuple[JANAFFusionFlag, ...]]:
+    """Interpolate one property and apply its data-derived supercooled delta."""
+
+    temperature_K = Decimal(str(temperature_K))
+    if property_name == "formation_gibbs_energy":
+        points, _digest = _fusion_table_points(table_id)
+        missing = _fusion_missing_gibbs_temperatures(table_id)
+        value = _interpolate_formation_gibbs(
+            points, temperature_K, missing, extrapolate=extrapolate
+        )
+    else:
+        points, _digest, missing = janaf_fusion_property_points(
+            table_id, property_name
+        )
+        if temperature_K in missing:
+            raise ValueError(
+                f"{table_id}: {property_name} is blank at {temperature_K} K"
+            )
+        if not extrapolate and not points[0][0] <= temperature_K <= points[-1][0]:
+            raise ValueError(f"{temperature_K} K is outside the JANAF table range")
+        missing_node = _missing_node_for_interpolation(points, missing, temperature_K)
+        if missing_node is not None:
+            raise ValueError(
+                f"{table_id}: {property_name} interpolation spans missing grid node "
+                f"{missing_node} K at {temperature_K} K"
+            )
+        value = _interpolate_table_points(points, temperature_K, extrapolate=extrapolate)
+
+    marker = _janaf_glass_liquid_marker(table_id)
+    if marker is None or temperature_K >= marker.temperature_K:
+        return value, ()
+    if temperature_K == 0 and property_name == "entropy":
+        raise ValueError(
+            f"{table_id}: supercooled-liquid entropy is undefined at 0 K"
+        )
+    corrections = _janaf_supercooled_correction_points(table_id, property_name)
+    correction = _interpolate_table_points(
+        corrections, temperature_K, extrapolate=extrapolate
+    )
+    flag = JANAFFusionFlag(
+        kind="extrapolated_supercooled_liquid",
+        reason=(
+            "glass-side JANAF rows were extended as the supercooled liquid "
+            "using the printed Tg H/S and the first liquid-side Cp"
+        ),
+        marker_temperature_K=marker.temperature_K,
+        temperature_K=temperature_K,
+        method=_SUPERCOOLED_LIQUID_METHOD,
+        source_band_K=marker.source_band_K,
+    )
+    return value + correction, (flag,)
+
+
+def janaf_fusion_flags_for_pair(
+    solid_table: str, liquid_table: str, temperature_K: Decimal
+) -> tuple[JANAFFusionFlag, ...]:
+    """Return the table-derived prediction flags for a selected fusion pair."""
+
+    temperature_K = Decimal(str(temperature_K))
+    marker = _janaf_glass_liquid_marker(liquid_table)
+    if marker is None or temperature_K >= marker.temperature_K:
+        return ()
+    if temperature_K == 0:
+        flag = JANAFFusionFlag(
+            kind="extrapolated_supercooled_liquid",
+            reason=(
+                "glass-side JANAF rows were extended as the supercooled liquid "
+                "using the printed Tg H/S and the first liquid-side Cp"
+            ),
+            marker_temperature_K=marker.temperature_K,
+            temperature_K=temperature_K,
+            method=_SUPERCOOLED_LIQUID_METHOD,
+            source_band_K=marker.source_band_K,
+        )
+        if marker.liquid_heat_capacity_J_per_mol_K > 0:
+            return (
+                flag,
+                JANAFFusionFlag(
+                    kind="supercooled_entropy_nonphysical",
+                    reason="constant-Cp liquid entropy tends to negative infinity at 0 K",
+                    marker_temperature_K=marker.temperature_K,
+                    temperature_K=temperature_K,
+                    method=flag.method,
+                    source_band_K=flag.source_band_K,
+                ),
+            )
+        return (flag,)
+    liquid_entropy, flags = _janaf_fusion_property_value(
+        liquid_table, "entropy", temperature_K, extrapolate=True
+    )
+    solid_entropy, _ = _janaf_fusion_property_value(
+        solid_table, "entropy", temperature_K, extrapolate=True
+    )
+    if liquid_entropy - solid_entropy <= 0:
+        flag = flags[0]
+        flags += (
+            JANAFFusionFlag(
+                kind="supercooled_entropy_nonphysical",
+                reason="extended liquid-minus-solid entropy is nonpositive",
+                marker_temperature_K=flag.marker_temperature_K,
+                temperature_K=flag.temperature_K,
+                method=flag.method,
+                source_band_K=flag.source_band_K,
+            ),
+        )
+    return flags
+
+
+def _janaf_fusion_gibbs_for_pair_tables(
+    solid_table: str, liquid_table: str, temperature_K: Decimal
+) -> tuple[Decimal, tuple[JANAFFusionFlag, ...]]:
+    """Pair-level ΔG resolver, also usable before a future oxide is registered."""
+
+    temperature_K = Decimal(str(temperature_K))
+    crystal, _crystal_sha = _fusion_table_points(solid_table)
+    liquid, _liquid_sha = _fusion_table_points(liquid_table)
+    crystal_missing = _fusion_missing_gibbs_temperatures(solid_table)
+    liquid_missing = _fusion_missing_gibbs_temperatures(liquid_table)
+    for table_id, points, missing in (
+        (solid_table, crystal, crystal_missing),
+        (liquid_table, liquid, liquid_missing),
+    ):
+        if temperature_K in missing:
+            raise ValueError(f"{table_id}: formation Gibbs is blank at {temperature_K} K")
+        missing_node = _missing_node_for_interpolation(points, missing, temperature_K)
+        if missing_node is not None:
+            raise ValueError(
+                f"{table_id}: needed JANAF formation Gibbs row missing at "
+                f"{missing_node} K for interpolation at {temperature_K} K"
+            )
+    crystal_gibbs = _interpolate_formation_gibbs(
+        crystal, temperature_K, crystal_missing
+    )
+    liquid_gibbs, _ = _janaf_fusion_property_value(
+        liquid_table, "formation_gibbs_energy", temperature_K
+    )
+    return liquid_gibbs - crystal_gibbs, janaf_fusion_flags_for_pair(
+        solid_table, liquid_table, temperature_K
+    )
+
+
 def _checked_fusion_table_rows(table_id: str) -> tuple[list[Mapping], str]:
     table, digest = _checked_compiled_table_document(table_id)
     return table["values"], digest
@@ -1886,6 +2279,10 @@ def _janaf_fusion_energy_for_pair(
         {t for t, _ in crystal if liquid[0][0] <= t <= liquid[-1][0]}
         | {t for t, _ in liquid if crystal[0][0] <= t <= crystal[-1][0]}
     )
+    marker = _janaf_glass_liquid_marker(liquid_table)
+    if marker is not None and crystal[0][0] <= marker.temperature_K <= crystal[-1][0]:
+        overlap.append(marker.temperature_K)
+        overlap = sorted(set(overlap))
     if len(overlap) < 2:
         raise ValueError(f"{oxide}: JANAF crystal/liquid tables do not overlap")
     crystal_missing = _fusion_missing_gibbs_temperatures(crystal_table)
@@ -1902,9 +2299,10 @@ def _janaf_fusion_energy_for_pair(
         raise ValueError(f"{oxide}: JANAF tables have fewer than two complete overlap nodes")
 
     def difference(t: Decimal) -> Decimal:
-        return _interpolate_formation_gibbs(
-            liquid, t
-        ) - _interpolate_formation_gibbs(crystal, t)
+        liquid_gibbs, _flags = _janaf_fusion_property_value(
+            liquid_table, "formation_gibbs_energy", t
+        )
+        return liquid_gibbs - _interpolate_formation_gibbs(crystal, t)
 
     crossings = _bracketed_signed_roots(difference, overlap)
     if len(crossings) != 1:
@@ -1925,7 +2323,9 @@ def _janaf_fusion_energy_for_pair(
                     f"{interpolation_temperature} K"
                 )
     try:
-        delta_g = difference(temperature_K)
+        delta_g, flags = _janaf_fusion_gibbs_for_pair_tables(
+            solid_table, liquid_table, temperature_K
+        )
     except ValueError as exc:
         raise ValueError(
             f"{oxide}: {exc}; JANAF table ranges: "
@@ -1939,6 +2339,7 @@ def _janaf_fusion_energy_for_pair(
         crystal_table=crystal_table,
         liquid_table=liquid_table,
         source_sha256=(crystal_sha, liquid_sha),
+        flags=flags,
     )
 
 _sidecar_hashes = _janaf_sidecar_hashes

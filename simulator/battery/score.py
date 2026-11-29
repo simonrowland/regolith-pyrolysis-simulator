@@ -4035,12 +4035,53 @@ def _janaf_formation_gibbs_J(table_id: str, temperature_K: Decimal) -> Decimal:
     """Formation Gibbs energy in J/mol from the production JANAF interpolator."""
 
     from simulator.reference_data.janaf import (
-        _fusion_table_points,
-        _interpolate_formation_gibbs,
+        _janaf_fusion_property_value,
     )
 
-    points, _digest = _fusion_table_points(table_id)
-    return _interpolate_formation_gibbs(points, temperature_K) * Decimal(1000)
+    gibbs_kJ_per_mol, _flags = _janaf_fusion_property_value(
+        table_id, "formation_gibbs_energy", temperature_K
+    )
+    return gibbs_kJ_per_mol * Decimal(1000)
+
+
+def _janaf_supercooled_flag_notices(
+    flags: Sequence[object], *, origin: str, quantity: Quantity
+) -> tuple[Notice, ...]:
+    """Translate owner flags into score notices without re-deriving the rule."""
+
+    notices = []
+    for flag in flags:
+        source_band = getattr(flag, "source_band_K")
+        notices.append(
+            Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                affected_quantities=(quantity,),
+                reason=(
+                    f"{getattr(flag, 'kind')}: {getattr(flag, 'reason')}; "
+                    f"method={getattr(flag, 'method')}; "
+                    f"Tg={getattr(flag, 'marker_temperature_K')} K; "
+                    f"T={getattr(flag, 'temperature_K')} K"
+                ),
+                origin=origin,
+                band=f"[{source_band[0]}, {source_band[1]}] K",
+                authority=Authority.EXTRAPOLATED,
+            )
+        )
+    return tuple(notices)
+
+
+def _janaf_invalid_marker_notice(
+    error: Exception, *, origin: str, quantity: Quantity
+) -> Notice:
+    """Carry invalid marked-table data as a typed refusal, never as a fallback."""
+
+    return Notice(
+        kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+        affected_quantities=(quantity,),
+        reason=f"JANAF fusion invalid marker data: {error}",
+        origin=origin,
+        band="marked JANAF liquid table unavailable",
+    )
 
 
 def _darken_gurry_iron_boundary_ratios() -> tuple[tuple[Decimal, Decimal], ...]:
@@ -4651,6 +4692,11 @@ def _iron_saturated_feo_comparison(
     scored and flagged, not refused.
     """
 
+    from simulator.reference_data.janaf import (
+        JanafFusionInvalidMarkerData,
+        janaf_fusion_flags_for_pair,
+    )
+
     identity = reference.identity
     if (
         reference.admission.status is not AdmissionStatus.ADMITTED
@@ -4755,6 +4801,14 @@ def _iron_saturated_feo_comparison(
         jackknife_low, jackknife_high = _feo_jackknife_factors(
             calibration, temperature_K, delta_g_w
         )
+        fusion_flags = janaf_fusion_flags_for_pair(
+            "Fe-018", "Fe-019", temperature_K
+        )
+    except JanafFusionInvalidMarkerData as exc:
+        notice = _janaf_invalid_marker_notice(
+            exc, origin=reference.observation_id, quantity=quantity
+        )
+        return replace(reference, notices=union_notices(reference.notices, (notice,)))
     except ValueError as exc:
         notice = Notice(
             kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
@@ -4802,7 +4856,12 @@ def _iron_saturated_feo_comparison(
         ),
         origin=reference.observation_id,
     )
-    notices: tuple[Notice, ...] = (conversion_notice,)
+    notices: tuple[Notice, ...] = (
+        conversion_notice,
+        *_janaf_supercooled_flag_notices(
+            fusion_flags, origin=reference.observation_id, quantity=quantity
+        ),
+    )
     if (
         temperature_K < calibration.window_low_K
         or temperature_K > calibration.window_high_K
@@ -4982,6 +5041,7 @@ def fusion_comparison_reference(
         return replace(reference, notices=union_notices(reference.notices, (notice,)))
 
     from simulator.reference_data.janaf import (
+        JanafFusionInvalidMarkerData,
         _janaf_fusion_energy_for_pair,
         janaf_fusion_energy,
     )
@@ -5088,6 +5148,11 @@ def fusion_comparison_reference(
                 )
         else:
             fusion = _janaf_fusion_energy_for_reference(reference, temperature_K)
+    except JanafFusionInvalidMarkerData as exc:
+        notice = _janaf_invalid_marker_notice(
+            exc, origin=reference.observation_id, quantity=Quantity.ACTIVITY
+        )
+        return replace(reference, notices=union_notices(reference.notices, (notice,)))
     except ValueError as exc:
         reason = str(exc)
         notice = fusion_missing_input_notice(reason)
@@ -5148,7 +5213,7 @@ def fusion_comparison_reference(
             target_pair = _janaf_fusion_energy_for_pair(
                 formula, target_tables[0], fusion.liquid_table, temperature_K
             )
-        except (ValueError, JANAFFusionPolymorphUnavailable) as exc:
+        except (JanafFusionInvalidMarkerData, ValueError, JANAFFusionPolymorphUnavailable) as exc:
             notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
                 affected_quantities=(Quantity.ACTIVITY,),
@@ -5210,7 +5275,17 @@ def fusion_comparison_reference(
             reference,
             value=replace(reference.value, point=converted_activity),
             identity=native_identity,
-            notices=union_notices(reference.notices, (conversion_notice,)),
+            notices=union_notices(
+                reference.notices,
+                (
+                    conversion_notice,
+                    *_janaf_supercooled_flag_notices(
+                        fusion.flags,
+                        origin=reference.observation_id,
+                        quantity=Quantity.ACTIVITY,
+                    ),
+                ),
+            ),
         )
 
     if engine is not Engine.MAGEMIN and magemin_native_reference:
@@ -5233,7 +5308,7 @@ def fusion_comparison_reference(
             fusion = _janaf_fusion_energy_for_pair(
                 formula, source_tables[0], fusion.liquid_table, temperature_K
             )
-        except (ValueError, JANAFFusionPolymorphUnavailable) as exc:
+        except (JanafFusionInvalidMarkerData, ValueError, JANAFFusionPolymorphUnavailable) as exc:
             notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
                 affected_quantities=(Quantity.ACTIVITY,),
@@ -5435,7 +5510,14 @@ def fusion_comparison_reference(
         ),
         origin=reference.observation_id,
     )
-    notices = (notice,)
+    notices = (
+        notice,
+        *_janaf_supercooled_flag_notices(
+            fusion.flags,
+            origin=reference.observation_id,
+            quantity=Quantity.ACTIVITY,
+        ),
+    )
     if inferred_reference_notice is not None:
         notices = (inferred_reference_notice,) + notices
     if magemin_above_crossing_notice is not None:

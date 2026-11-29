@@ -3683,9 +3683,21 @@ def predict_thermo_attempt(
                 janaf_fusion_enthalpy,
                 _janaf_fusion_entropy_with_crossing_reason,
             )
+            from simulator.reference_data.janaf import (
+                JanafFusionInvalidMarkerData,
+                janaf_fusion_flags_for_pair,
+            )
 
             enthalpy_J_mol, low, high, solid, liquid, hashes = janaf_fusion_enthalpy(
                 identity.species.formula, temperature_K, polymorph
+            )
+        except JanafFusionInvalidMarkerData as exc:
+            return _refuse(
+                RefusalReason.ENGINE_DOES_NOT_REPORT_FUSION,
+                "JANAF-fusion-invalid-marker-data",
+                quantity=quantity,
+                origin=origin,
+                extra={"detail": str(exc), "formula": identity.species.formula},
             )
         except JANAFFusionPolymorphUnavailable as exc:
             return _refuse(
@@ -3750,6 +3762,25 @@ def predict_thermo_attempt(
             ]
         else:
             notice_list = []
+        fusion_flags = janaf_fusion_flags_for_pair(solid, liquid, temperature_K)
+        for flag in fusion_flags:
+            notice_list.append(
+                Notice(
+                    kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                    affected_quantities=(quantity,),
+                    reason=(
+                        f"{flag.kind}: {flag.reason}; method={flag.method}; "
+                        f"Tg={flag.marker_temperature_K} K; "
+                        f"T={flag.temperature_K} K"
+                    ),
+                    origin=origin,
+                    band=(
+                        f"[{flag.source_band_K[0]}, "
+                        f"{flag.source_band_K[1]}] K"
+                    ),
+                    authority=Authority.EXTRAPOLATED,
+                )
+            )
         if temperature_K < low or temperature_K > high:
             authority = Authority.EXTRAPOLATED
             if polymorph_unspecified:

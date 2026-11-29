@@ -150,7 +150,9 @@ def janaf_record_g_over_rt(table_id: str, T_K: float) -> float:
     requests that owner's endpoint continuation and marks it extrapolated.
     """
 
-    g_over_rt, _phase, _authority, _valid_range = _janaf_record_state(table_id, T_K)
+    g_over_rt, _phase, _authority, _valid_range, _flags = (
+        _janaf_record_state_with_flags(table_id, T_K)
+    )
     return g_over_rt
 
 
@@ -350,7 +352,14 @@ def _build_reaction(
     vapour_formula = _required_text(
         vapour.get("formula"), f"{species_id}.{reaction_id} vapour formula"
     )
-    vapour_g, vapour_record, vapour_phase, vapour_authority, vapour_range = _one_record(
+    (
+        vapour_g,
+        vapour_record,
+        vapour_phase,
+        vapour_authority,
+        vapour_range,
+        vapour_flags,
+    ) = _one_record(
         thermo, vapour, T_K, what=f"{species_id}.{reaction_id} vapour"
     )
     if vapour_phase not in _GAS_PHASES:
@@ -363,6 +372,7 @@ def _build_reaction(
         vapour_authority, vapour_range,
     )]
     notices: list[str] = []
+    notices.extend(vapour_flags)
     if vapour_authority == "extrapolated":
         notices.append("wall_condensation_thermo_extrapolated")
     products_raw = reaction.get("products")
@@ -386,7 +396,7 @@ def _build_reaction(
             product.get("stoichiometry"),
             f"{species_id}.{reaction_id}.{species} stoichiometry",
         )
-        g_over_rt, record_id, phase, authority, valid_range = _select_condensed(
+        g_over_rt, record_id, phase, authority, valid_range, flags = _select_condensed(
             thermo,
             product,
             T_K,
@@ -401,6 +411,7 @@ def _build_reaction(
         participants.append(ResolvedParticipant(
             "product", species, record_id, g_over_rt, authority, valid_range,
         ))
+        notices.extend(flags)
         if authority == "extrapolated":
             notices.append("wall_condensation_thermo_extrapolated")
 
@@ -411,7 +422,14 @@ def _build_reaction(
                 "wall_condensation_thermo_missing",
                 f"{species_id}.{reaction_id} needs an oxygen record",
             )
-        oxygen_g, oxygen_record, oxygen_phase, oxygen_authority, oxygen_range = _one_record(
+        (
+            oxygen_g,
+            oxygen_record,
+            oxygen_phase,
+            oxygen_authority,
+            oxygen_range,
+            oxygen_flags,
+        ) = _one_record(
             thermo, oxygen, T_K, what=f"{species_id}.{reaction_id} oxygen"
         )
         if oxygen_phase not in _GAS_PHASES:
@@ -424,6 +442,7 @@ def _build_reaction(
             "oxygen", "O2", oxygen_record, oxygen_g,
             oxygen_authority, oxygen_range,
         ))
+        notices.extend(oxygen_flags)
         if oxygen_authority == "extrapolated":
             notices.append("wall_condensation_thermo_extrapolated")
 
@@ -446,7 +465,7 @@ def _select_condensed(
     T_K: float,
     *,
     what: str,
-) -> tuple[float, str, str, str, tuple[float, float]]:
+) -> tuple[float, str, str, str, tuple[float, float], tuple[str, ...]]:
     """Select the lowest-G covering phase or the nearest extrapolated record.
 
     Premise, algebra, units, and the silicon sanity check are in the module
@@ -456,11 +475,15 @@ def _select_condensed(
     """
 
     record_ids = _record_ids(thermo, citation, what=what)
-    covering: list[tuple[float, int, str, str, str, tuple[float, float]]] = []
-    extrapolated: list[tuple[float, int, str, str, str, tuple[float, float]]] = []
+    covering: list[
+        tuple[float, int, str, str, str, tuple[float, float], tuple[str, ...]]
+    ] = []
+    extrapolated: list[
+        tuple[float, int, str, str, str, tuple[float, float], tuple[str, ...]]
+    ] = []
     for index, record_id in enumerate(record_ids):
         try:
-            g_over_rt, phase, authority, valid_range = _record_state(
+            g_over_rt, phase, authority, valid_range, flags = _record_state(
                 thermo, record_id, T_K,
             )
         except WallSaturationLawRefusal:
@@ -470,8 +493,8 @@ def _select_condensed(
                 "wall_reaction_declaration_invalid",
                 f"{what}: {record_id} is a gas and cannot be the condensed product",
             )
-        bucket = extrapolated if authority == "extrapolated" else covering
-        bucket.append((g_over_rt, index, record_id, phase, authority, valid_range))
+        bucket = extrapolated if authority != "authoritative" else covering
+        bucket.append((g_over_rt, index, record_id, phase, authority, valid_range, flags))
     # Covering phases are comparable as standard states. Outside all cited
     # intervals, prefer the nearest source domain before comparing continuations.
     pool = covering or extrapolated
@@ -491,8 +514,8 @@ def _select_condensed(
                 item[1],
             ),
         )
-    g_over_rt, _index, record_id, phase, authority, valid_range = selected
-    return g_over_rt, record_id, phase, authority, valid_range
+    g_over_rt, _index, record_id, phase, authority, valid_range, flags = selected
+    return g_over_rt, record_id, phase, authority, valid_range, flags
 
 
 def _one_record(
@@ -501,7 +524,7 @@ def _one_record(
     T_K: float,
     *,
     what: str,
-) -> tuple[float, str, str, str, tuple[float, float]]:
+) -> tuple[float, str, str, str, tuple[float, float], tuple[str, ...]]:
     record_ids = _record_ids(thermo, citation, what=what)
     if len(record_ids) != 1:
         raise WallSaturationLawRefusal(
@@ -509,8 +532,10 @@ def _one_record(
             f"{what} must cite one record; got {record_ids!r}",
         )
     record_id = record_ids[0]
-    g_over_rt, phase, authority, valid_range = _record_state(thermo, record_id, T_K)
-    return g_over_rt, record_id, phase, authority, valid_range
+    g_over_rt, phase, authority, valid_range, flags = _record_state(
+        thermo, record_id, T_K
+    )
+    return g_over_rt, record_id, phase, authority, valid_range, flags
 
 
 def _record_ids(thermo: str, citation: Mapping[str, Any], *, what: str) -> tuple[str, ...]:
@@ -540,10 +565,10 @@ def _record_ids(thermo: str, citation: Mapping[str, Any], *, what: str) -> tuple
 
 def _record_state(
     thermo: str, record_id: str, T_K: float,
-) -> tuple[float, str, str, tuple[float, float]]:
+) -> tuple[float, str, str, tuple[float, float], tuple[str, ...]]:
     if thermo == "nasa":
-        return _nasa_record_state(record_id, T_K)
-    return _janaf_record_state(record_id, T_K)
+        return (*_nasa_record_state(record_id, T_K), ())
+    return _janaf_record_state_with_flags(record_id, T_K)
 
 
 def _source_file_version(path: Path) -> tuple[int, int, int, int]:
@@ -715,6 +740,14 @@ def _nasa_standard_state(phase: str) -> str:
 def _janaf_record_state(
     table_id: str, T_K: float,
 ) -> tuple[float, str, str, tuple[float, float]]:
+    """Preserve the checked four-field state used by existing callers."""
+
+    return _janaf_record_state_with_flags(table_id, T_K)[:4]
+
+
+def _janaf_record_state_with_flags(
+    table_id: str, T_K: float,
+) -> tuple[float, str, str, tuple[float, float], tuple[str, ...]]:
     path = TABLES_DIR / f"{table_id}.yaml"
     if not path.is_file():
         raise WallSaturationLawRefusal(
@@ -729,22 +762,39 @@ def _janaf_state_for_source(
     path: Path,
     version: tuple[int, int, int, int],
     T_K: float,
-) -> tuple[float, str, str, tuple[float, float]]:
-    phase, points, missing = _janaf_record_data(path, version)
+) -> tuple[float, str, str, tuple[float, float], tuple[str, ...]]:
+    phase, points, _missing = _janaf_record_data(path, version)
     valid_range = (float(points[0][0]), float(points[-1][0]))
     temperature = Decimal(str(T_K))
     extrapolated = temperature < points[0][0] or temperature > points[-1][0]
     try:
-        g_kJ = janaf._interpolate_formation_gibbs(
-            points, temperature, missing, extrapolate=extrapolated,
+        g_kJ, owner_flags = janaf._janaf_fusion_property_value(
+            path.stem,
+            "formation_gibbs_energy",
+            temperature,
+            extrapolate=extrapolated,
         )
+    except janaf.JanafFusionInvalidMarkerData as exc:
+        raise WallSaturationLawRefusal(
+            "wall_condensation_thermo_invalid_janaf_marker",
+            f"{path.stem}: {exc}",
+        ) from exc
     except ValueError as exc:
         raise WallSaturationLawRefusal(
             "wall_condensation_thermo_missing", f"{path.stem}: {exc}",
         ) from exc
     # kJ/mol → dimensionless G/(RT). 1000 J/kJ. R is J/(mol·K). T is K.
     g_over_rt = (float(g_kJ) * 1000.0) / (R_J_PER_MOL_K * T_K)
-    return g_over_rt, phase, "extrapolated" if extrapolated else "authoritative", valid_range
+    flag_notices = tuple(
+        (
+            f"{flag.kind}: {flag.reason}; method={flag.method}; "
+            f"Tg={flag.marker_temperature_K} K; T={flag.temperature_K} K; "
+            f"certified_band_K=[{flag.source_band_K[0]}, {flag.source_band_K[1]}]"
+        )
+        for flag in owner_flags
+    )
+    authority = "extrapolated" if extrapolated or owner_flags else "authoritative"
+    return g_over_rt, phase, authority, valid_range, flag_notices
 
 
 def _janaf_phase(state: str, table_id: str) -> str:
