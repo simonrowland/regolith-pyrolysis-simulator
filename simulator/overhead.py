@@ -504,6 +504,7 @@ class OverheadGasModel:
         self.initial_throat_area_m2 = DEFAULT_INITIAL_THROAT_AREA_M2  # m² — configurable throat cross-section
         self.pipe_diameter_m = self.throat_diameter_m  # m — throat-equivalent inner diameter
         self.pipe_length_m = 1.0         # m — crucible-to-first-condenser pipe length
+        self.pipe_geometry_defaulted = True  # d-460: no declared lab pipe dimensions yet
         self.stage_area_ratios = dict(DEFAULT_CONDENSER_STAGE_AREA_RATIOS)  # dimensionless — stage area / throat area
         self.stage_area_ratio_provenance_by_stage = {
             stage: _stage_area_ratio_provenance_record(
@@ -1319,6 +1320,468 @@ class OverheadGasModel:
             species: max(0.0, float(rate)) / total_evap_kg_hr
             * vapor_pressure_mbar
             for species, rate in evap_flux.species_kg_hr.items()
+        }
+
+    @staticmethod
+    def surface_cover_partials_Pa(melt: MeltState) -> dict[str, float]:
+        """Return only declared gas-cover partials above the melt."""
+        atmosphere = getattr(getattr(melt, 'atmosphere', None), 'name', '')
+        p_total_Pa = max(
+            0.0, float(getattr(melt, 'p_total_mbar', 0.0) or 0.0)
+        ) * 100.0
+        p_o2_Pa = max(
+            0.0, float(getattr(melt, 'pO2_mbar', 0.0) or 0.0)
+        ) * 100.0
+        if atmosphere in {
+            'CONTROLLED_O2', 'CONTROLLED_O2_FLOW', 'O2_BACKPRESSURE',
+        }:
+            result = {'O2': p_o2_Pa} if p_o2_Pa > 0.0 else {}
+            background_species = str(
+                getattr(melt, 'background_gas_species', '') or ''
+            ).strip()
+            if background_species and background_species.upper() != 'O2':
+                background_Pa = controlled_background_partial_pressure(
+                    p_total_Pa,
+                    p_o2_Pa,
+                    float(
+                        getattr(melt, 'background_gas_mole_fraction', 1.0)
+                        or 0.0
+                    ),
+                )
+                if background_Pa > 0.0:
+                    result[background_species] = background_Pa
+            return result
+        if atmosphere in {'PN2_SWEEP', 'ARGON_FLOW'}:
+            default_carrier = 'N2' if atmosphere == 'PN2_SWEEP' else 'Ar'
+            carrier = str(
+                getattr(melt, 'background_gas_species', '') or default_carrier
+            )
+            background_Pa = max(0.0, p_total_Pa - p_o2_Pa)
+            result = {carrier: background_Pa} if background_Pa > 0.0 else {}
+            if p_o2_Pa > 0.0:
+                result['O2'] = p_o2_Pa
+            return result
+        if atmosphere == 'CO2_BACKPRESSURE':
+            return {
+                species: pressure * 100.0
+                for species, pressure in cover_gas_partial_pressures(
+                    str(getattr(melt, 'ambient_atmosphere', 'CO2')),
+                    float(getattr(melt, 'p_total_mbar', 0.0) or 0.0),
+                ).items()
+                if pressure > 0.0
+            }
+        return {}
+
+    @staticmethod
+    def surface_balance_closed_form_partial_Pa(
+        *,
+        surface_conductance_mol_s_Pa: float,
+        escape_conductance_mol_s_Pa: float,
+        equilibrium_pressure_Pa: float,
+        sink_pressure_Pa: float,
+    ) -> float:
+        """Solve ``q=K(Peq-p)=C(p-p_sink)`` for one species."""
+        K = float(surface_conductance_mol_s_Pa)
+        C = float(escape_conductance_mol_s_Pa)
+        P_eq = max(0.0, float(equilibrium_pressure_Pa))
+        p_sink = max(0.0, float(sink_pressure_Pa))
+        if not all(math.isfinite(value) for value in (K, C, P_eq, p_sink)):
+            raise OverheadConfigurationError(
+                'surface balance conductances and pressures must be finite'
+            )
+        if K < 0.0 or C <= 0.0:
+            raise OverheadConfigurationError(
+                'surface balance requires K >= 0 and escape C > 0'
+            )
+        if P_eq <= p_sink or K == 0.0:
+            return p_sink
+        # Premise: linear source q=K(P_eq-p) meets duct escape
+        # q=C(p-p_sink). Solving the two equations gives this weighted
+        # pressure; K,C are both mol/(s Pa), so the ratio is dimensionless.
+        # As K/C→0, p→p_sink; as K/C→∞, p→P_eq from below. Thus for
+        # positive net q, p_sink <= p < P_eq and no second time step is needed.
+        return (K * P_eq + C * p_sink) / (K + C)
+
+    @staticmethod
+    def solve_bounded_surface_partial_pressure(
+        *,
+        sink_pressure_Pa: float,
+        equilibrium_pressure_Pa: float,
+        residual_at_partial: Callable[[float], float],
+        tolerance_Pa: float = 1.0e-7,
+        max_iterations: int = 48,
+    ) -> dict[str, Any]:
+        """Close one monotone species balance inside ``[p_sink, P_eq]``."""
+        low = max(0.0, float(sink_pressure_Pa))
+        high = max(low, float(equilibrium_pressure_Pa))
+        f_low = float(residual_at_partial(low))
+        f_high = float(residual_at_partial(high))
+        if not math.isfinite(f_low) or not math.isfinite(f_high):
+            raise OverheadConfigurationError(
+                'surface balance residual must be finite at its bounds'
+            )
+        if f_low > tolerance_Pa or f_high < -tolerance_Pa:
+            raise OverheadConfigurationError(
+                'surface balance residual does not bracket a root'
+            )
+        residual_history: list[float] = []
+        bracket_width_history: list[float] = []
+        partial_pressure = low
+        residual = f_low
+        for iteration in range(1, max_iterations + 1):
+            partial_pressure = 0.5 * (low + high)
+            residual = float(residual_at_partial(partial_pressure))
+            if not math.isfinite(residual):
+                raise OverheadConfigurationError(
+                    'surface balance residual became non-finite'
+                )
+            residual_history.append(residual)
+            bracket_width_history.append(high - low)
+            if abs(residual) <= tolerance_Pa:
+                break
+            if residual < 0.0:
+                low = partial_pressure
+            else:
+                high = partial_pressure
+        else:
+            iteration = max_iterations
+        return {
+            'partial_pressure_Pa': partial_pressure,
+            'residual_Pa': abs(residual),
+            'iterations': iteration,
+            'residual_history_Pa': tuple(residual_history),
+            'bracket_width_history_Pa': tuple(bracket_width_history),
+        }
+
+    def surface_backpressure_partials(
+        self,
+        evap_flux: EvaporationFlux,
+        melt: MeltState,
+        train: CondensationTrain,
+        *,
+        cover_partials_Pa: Mapping[str, float],
+        partial_pressure_guess_Pa: Mapping[str, float] | None = None,
+        carrier_molar_flow_mol_s: float | None = None,
+        declared_escape_conductance_mol_s_Pa: Mapping[str, float] | None = None,
+        sink_pressures_Pa: Mapping[str, float] | None = None,
+        vapor_pressure_data: Mapping[str, Any] | None = None,
+        species_formula_registry: Optional[Mapping[str, Any]] = None,
+        species_ids: tuple[str, ...] | None = None,
+        carrier_gas: str | None = None,
+    ) -> dict[str, Any]:
+        """Build upstream surface partials from the species balance.
+
+        A declared carrier throughput uses the carrier/species molar balance.
+        Without one, each species escapes through the configured duct with
+        ``q_i = C_i (p_i - p_sink,i)``.  This is intentionally separate from
+        :meth:`species_partial_pressures`, whose mole-fraction projection is
+        still the downstream residual report.
+        """
+        from simulator.condensation import (
+            _antoine_psat_pa,
+            _stage_cold_end_temperature_K,
+        )
+        from simulator.condensation_routing import DESIGNATED_STAGE
+        from simulator.transport_regime import (
+            LONG_TUBE_L_OVER_D_MIN,
+            KnudsenRegime,
+            beskok_karniadakis_civan_conductance_m3_s,
+            classify_knudsen_regime,
+            dynamic_viscosity_sutherland_pa_s,
+            long_tube_molecular_conductance_m3_s,
+            molecular_tube_conductance_m3_s,
+            poiseuille_conductance_m3_s,
+        )
+        from simulator.condensation import _knudsen_number
+
+        cover = {
+            str(species): max(0.0, float(pressure))
+            for species, pressure in cover_partials_Pa.items()
+            if math.isfinite(float(pressure)) and float(pressure) > 0.0
+        }
+        guess = {
+            str(species): max(0.0, float(pressure))
+            for species, pressure in dict(partial_pressure_guess_Pa or {}).items()
+            if math.isfinite(float(pressure)) and float(pressure) > 0.0
+        }
+        molar_flow_mol_s: dict[str, float] = {}
+        for species, raw_rate in evap_flux.species_kg_hr.items():
+            rate_kg_hr = max(0.0, float(raw_rate))
+            if rate_kg_hr <= 0.0:
+                continue
+            molar_mass_g_mol = _species_molar_mass_g_mol(
+                species, species_formula_registry
+            )
+            if molar_mass_g_mol is None or molar_mass_g_mol <= 0.0:
+                raise OverheadConfigurationError(
+                    f"surface backpressure requires a molar mass for {species!r}"
+                )
+            molar_flow_mol_s[str(species)] = (
+                rate_kg_hr / (molar_mass_g_mol / 1000.0) / 3600.0
+            )
+
+        cover_pressure_Pa = sum(cover.values())
+        if carrier_molar_flow_mol_s is not None:
+            carrier_flow = float(carrier_molar_flow_mol_s)
+            if not math.isfinite(carrier_flow) or carrier_flow < 0.0:
+                raise OverheadConfigurationError(
+                    'carrier_molar_flow_mol_s must be finite and nonnegative'
+                )
+            total_species_flow = sum(molar_flow_mol_s.values())
+            denominator = carrier_flow + total_species_flow
+            partials = (
+                {
+                    species: cover_pressure_Pa * rate / denominator
+                    for species, rate in molar_flow_mol_s.items()
+                }
+                if denominator > 0.0
+                else {}
+            )
+            # Premise: a well-mixed, steady exhaust has no accumulation and
+            # a Na-free carrier inlet. Species mole fractions are
+            # q_i/(B+sum q_j); multiplying by the fixed cover P_total gives
+            # p_i. Units cancel in the flow ratio. At fixed B>0 each p_i
+            # tends to zero with its source; with B=0, summed species p equals
+            # P_total. The caller's upstream total is cover + sum(species p).
+            return {
+                'partial_pressures_Pa': partials,
+                'sink_pressures_Pa': {},
+                'sink_extrapolations_by_species': {},
+                'sink_extrapolation_warnings': [],
+                'conductance_mol_s_Pa': {},
+                'regime': 'carrier_balance',
+                'knudsen_number': None,
+                'geometry_defaulted': False,
+                'flags': [],
+                'status': 'ok',
+                'iterations': 0,
+                'residual_Pa': 0.0,
+            }
+
+        sinks: dict[str, float] = {}
+        sink_extrapolations_by_species: dict[str, Any] = {}
+        sink_extrapolation_warnings: list[str] = []
+        supplied_sinks = dict(sink_pressures_Pa or {})
+        declared_conductances = dict(
+            declared_escape_conductance_mol_s_Pa or {}
+        )
+        stages_by_key = {
+            str(getattr(stage, 'stage_key', '') or ''): stage
+            for stage in train.stages
+            if getattr(stage, 'stage_key', '')
+        }
+        for species in sorted(set(molar_flow_mol_s).union(
+            str(species) for species in (species_ids or ())
+        )):
+            if species in supplied_sinks:
+                sinks[species] = max(0.0, float(supplied_sinks[species]))
+                continue
+            stage_key = DESIGNATED_STAGE.get(species)
+            stage = stages_by_key.get(str(stage_key or ''))
+            if stage is None:
+                sinks[species] = 0.0  # pumped exhaust has vacuum sink
+                continue
+            T_sink_K = _stage_cold_end_temperature_K(stage)
+            extrapolations: dict[str, Any] = {}
+            extrapolation_warnings: list[str] = []
+            try:
+                p_sink = _antoine_psat_pa(
+                    species,
+                    T_sink_K,
+                    vapor_pressure_data=vapor_pressure_data,
+                    enforce_hot_train_applicability=False,
+                    antoine_extrapolations=extrapolations,
+                    antoine_extrapolation_warnings=extrapolation_warnings,
+                )
+            except Exception as exc:
+                raise OverheadConfigurationError(
+                    f"surface backpressure saturation unavailable for {species!r}: {exc}"
+                ) from exc
+            if p_sink is None or not math.isfinite(float(p_sink)):
+                raise OverheadConfigurationError(
+                    f"surface backpressure saturation unavailable for {species!r}"
+                )
+            sinks[species] = max(0.0, float(p_sink))
+            if extrapolations:
+                sink_extrapolations_by_species.update(extrapolations)
+            sink_extrapolation_warnings.extend(extrapolation_warnings)
+
+        temperature_K = float(melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET
+        if not math.isfinite(temperature_K) or temperature_K <= 0.0:
+            raise OverheadConfigurationError(
+                'surface backpressure requires a positive gas temperature'
+            )
+        diameter_m = float(self.pipe_diameter_m)
+        length_m = float(self.pipe_length_m)
+        if (
+            not math.isfinite(diameter_m)
+            or diameter_m <= 0.0
+            or not math.isfinite(length_m)
+            or length_m <= 0.0
+        ):
+            flags = ['closed_line']
+            if self.pipe_geometry_defaulted:
+                flags.append('defaulted_duct_geometry')
+            return {
+                'partial_pressures_Pa': {},
+                'sink_pressures_Pa': sinks,
+                'sink_extrapolations_by_species': sink_extrapolations_by_species,
+                'sink_extrapolation_warnings': sink_extrapolation_warnings,
+                'conductance_mol_s_Pa': {},
+                'regime': 'unavailable',
+                'knudsen_number': None,
+                'geometry_defaulted': bool(self.pipe_geometry_defaulted),
+                'flags': flags,
+                'status': 'closed_line',
+                'iterations': 0,
+                'residual_Pa': math.inf,
+            }
+
+        upstream_total_guess_Pa = cover_pressure_Pa + sum(guess.values())
+        carrier_gas = str(
+            carrier_gas or getattr(melt, 'background_gas_species', '') or 'N2'
+        )
+        knudsen_number = _knudsen_number(
+            upstream_total_guess_Pa,
+            temperature_K,
+            diameter_m,
+            carrier_gas=carrier_gas,
+        )
+        regime = classify_knudsen_regime(knudsen_number)
+        species_to_resolve = set(molar_flow_mol_s).union(
+            str(species) for species in (species_ids or ())
+        )
+        geometry_defaulted = bool(self.pipe_geometry_defaulted)
+        flags = []
+        if regime is KnudsenRegime.FREE_MOLECULAR:
+            flags.append('molecular_flow')
+            if (
+                length_m / diameter_m < LONG_TUBE_L_OVER_D_MIN
+                and species_to_resolve - set(declared_conductances)
+            ):
+                # The repository's Clausing asymptote is certified at L/D>=10.
+                # Keep the same 4d/(3L) prediction for the shipped 8.33
+                # geometry, but surface its out-of-domain use instead of
+                # pretending it is certified. The resulting transmission is
+                # dimensionless and remains in (0,1].
+                flags.append('molecular_long_tube_extrapolation')
+        elif regime is KnudsenRegime.TRANSITIONAL:
+            flags.append('transitional_flow')
+        if geometry_defaulted:
+            flags.append('defaulted_duct_geometry')
+        if sink_extrapolations_by_species:
+            flags.append('sink_pressure_extrapolation')
+        mean_pressure_Pa = max(
+            1.0e-12,
+            upstream_total_guess_Pa,
+        )
+        dynamic_viscosity_Pa_s = dynamic_viscosity_sutherland_pa_s(
+            temperature_K
+        )
+        conductances: dict[str, float] = {}
+        partials: dict[str, float] = {}
+        for species in sorted(species_to_resolve):
+            molar_rate_mol_s = molar_flow_mol_s.get(species, 0.0)
+            molar_mass_g_mol = _species_molar_mass_g_mol(
+                species, species_formula_registry
+            )
+            if molar_mass_g_mol is None or molar_mass_g_mol <= 0.0:
+                raise OverheadConfigurationError(
+                    f"surface backpressure requires a molar mass for {species!r}"
+                )
+            molar_mass_kg_mol = molar_mass_g_mol / 1000.0
+            if species in declared_conductances:
+                conductance = float(declared_conductances[species])
+                if not math.isfinite(conductance) or conductance < 0.0:
+                    raise OverheadConfigurationError(
+                        'declared escape conductance must be finite and nonnegative'
+                    )
+            elif regime is KnudsenRegime.FREE_MOLECULAR:
+                if length_m / diameter_m >= LONG_TUBE_L_OVER_D_MIN:
+                    speed_m3_s = long_tube_molecular_conductance_m3_s(
+                        diameter_m,
+                        length_m,
+                        temperature_K,
+                        molar_mass_kg_mol,
+                        knudsen_number=knudsen_number,
+                    )
+                else:
+                    # Premise: Clausing's long-tube asymptote is
+                    # tau=4d/(3L); the shipped L/D=8.33 geometry sits just
+                    # outside its certified L/D>=10 band. Algebra keeps that
+                    # flagged asymptote and feeds tau to the existing tube
+                    # owner. Units: d/L and tau are dimensionless; the tube
+                    # owner returns area[m2] * thermal speed[m/s] * tau,
+                    # hence m3/s. The molecular limit remains
+                    # pressure-independent; as L/d grows tau -> 0 and normal
+                    # in-domain long-tube handling takes over at L/D=10.
+                    transmission_probability = 4.0 * diameter_m / (
+                        3.0 * length_m
+                    )
+                    speed_m3_s = molecular_tube_conductance_m3_s(
+                        diameter_m,
+                        length_m,
+                        temperature_K,
+                        molar_mass_kg_mol,
+                        transmission_probability=transmission_probability,
+                        knudsen_number=knudsen_number,
+                    )
+            elif regime is KnudsenRegime.TRANSITIONAL:
+                speed_m3_s = beskok_karniadakis_civan_conductance_m3_s(
+                    diameter_m,
+                    length_m,
+                    mean_pressure_Pa,
+                    dynamic_viscosity_Pa_s,
+                    knudsen_number=knudsen_number,
+                )
+            else:
+                speed_m3_s = poiseuille_conductance_m3_s(
+                    diameter_m,
+                    length_m,
+                    mean_pressure_Pa,
+                    dynamic_viscosity_Pa_s,
+                )
+            # Premise: q_i is mol/s and duct speed S_i converts pressure
+            # difference to volumetric throughput. Algebra: q_i = S_i Δp/(RT),
+            # so C_i=S_i/(RT) in mol/(s Pa). The same q_i in kg/hr becomes
+            # mol/s by dividing by M_i [kg/mol] and 3600 s/hr. In the
+            # molecular limit S_i is pressure-independent; in continuum and
+            # transitional flow the existing conductance owner uses mean P.
+            # Thus p_i=p_sink+q_i/C_i tends to p_sink as q_i→0; for positive
+            # net evaporation q_i=K_i(P_eq-p_i)>0 implies p_i<P_eq.
+            if species not in declared_conductances:
+                conductance = speed_m3_s / (GAS_CONSTANT * temperature_K)
+            conductances[species] = conductance
+            if conductance <= 0.0 or not math.isfinite(conductance):
+                return {
+                    'partial_pressures_Pa': {},
+                    'sink_pressures_Pa': sinks,
+                    'sink_extrapolations_by_species': sink_extrapolations_by_species,
+                    'sink_extrapolation_warnings': sink_extrapolation_warnings,
+                    'conductance_mol_s_Pa': conductances,
+                    'regime': regime.value,
+                    'knudsen_number': knudsen_number,
+                    'geometry_defaulted': geometry_defaulted,
+                    'flags': [*flags, 'closed_line'],
+                    'status': 'closed_line',
+                    'iterations': 0,
+                    'residual_Pa': math.inf,
+                }
+            partials[species] = sinks[species] + molar_rate_mol_s / conductance
+
+        return {
+            'partial_pressures_Pa': partials,
+            'sink_pressures_Pa': sinks,
+            'sink_extrapolations_by_species': sink_extrapolations_by_species,
+            'sink_extrapolation_warnings': sink_extrapolation_warnings,
+            'conductance_mol_s_Pa': conductances,
+            'regime': regime.value,
+            'knudsen_number': knudsen_number,
+            'geometry_defaulted': geometry_defaulted,
+            'flags': flags,
+            'status': 'ok',
+            'iterations': 0,
+            'residual_Pa': 0.0,
         }
 
     def _update_finite_headspace(self, gas: OverheadGas, melt: MeltState,

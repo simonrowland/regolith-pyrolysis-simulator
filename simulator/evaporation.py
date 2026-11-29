@@ -1418,6 +1418,361 @@ class EvaporationMixin:
             self, '_melt_headspace_composition_mbar', {}) or {}
         return float(melt_headspace_partials_mbar.get(species, 0.0)) * 100.0
 
+    def _calculate_surface_closed_evaporation(self, equilibrium: Any) -> EvaporationFlux:
+        """Evaluate source flux on its same-step upstream surface balance."""
+        from simulator.overhead import OverheadConfigurationError
+
+        calculate = self._calculate_evaporation
+        if getattr(calculate, '__func__', None) is not EvaporationMixin._calculate_evaporation:
+            # A replaced provider in a test seam supplies a fixed source and
+            # has no pressure response to close. Still project its upstream
+            # partials through the sole overhead owner below.
+            flux = self._apply_analytic_evaporation_depletion(calculate(equilibrium))
+            cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
+            try:
+                trial = self.overhead_model.surface_backpressure_partials(
+                    flux,
+                    self.melt,
+                    self.train,
+                    cover_partials_Pa=cover,
+                    vapor_pressure_data=self.vapor_pressures,
+                    species_formula_registry=self.species_formula_registry,
+                    carrier_gas=self._resolve_condensation_carrier_gas(),
+                )
+            except OverheadConfigurationError as exc:
+                raise EvaporationFluxRefusal(
+                    'surface_backpressure_input_unavailable',
+                    {
+                        'reason': 'surface_backpressure_input_unavailable',
+                        'detail': str(exc),
+                        'evaporation_flux_kg_hr': dict(flux.species_kg_hr),
+                    },
+                ) from exc
+            if trial['status'] == 'closed_line':
+                raise EvaporationFluxRefusal(
+                    'surface_backpressure_closed_line',
+                    {
+                        'reason': 'surface_backpressure_closed_line',
+                        'detail': 'surface species escape conductance is zero',
+                        'surface_backpressure': trial,
+                        'evaporation_flux_kg_hr': {},
+                    },
+                )
+            self._surface_backpressure_partials_Pa = {
+                **cover,
+                **trial['partial_pressures_Pa'],
+            }
+            self._surface_backpressure_diagnostic = {
+                **trial,
+                'residual_Pa': None,
+                'iterations': 0,
+                'test_provider_override': True,
+            }
+            return flux
+
+        equilibrium_pressures = dict(
+            getattr(equilibrium, 'vapor_pressures_Pa', {}) or {}
+        )
+        cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
+
+        def _full_partials(surface_partials: Mapping[str, float]) -> dict[str, float]:
+            result = dict(cover)
+            for species, partial in surface_partials.items():
+                result[str(species)] = result.get(str(species), 0.0) + max(
+                    0.0, float(partial)
+                )
+            return result
+
+        # Seed the source provider at the declared cover only. This discovers
+        # which species can actually evaporate this tick before requiring
+        # condenser saturation data for them; inactive equilibrium species do
+        # not need a fabricated sink or conductance.
+        seed_flux = self._apply_analytic_evaporation_depletion(
+            self._calculate_evaporation(
+                equilibrium,
+                overhead_partials_override_Pa=_full_partials({}),
+            )
+        )
+        species_ids = tuple(sorted(
+            str(species)
+            for species, rate in seed_flux.species_kg_hr.items()
+            if float(rate or 0.0) > 0.0
+        ))
+        if not species_ids:
+            self._surface_backpressure_partials_Pa = dict(cover)
+            self._surface_backpressure_diagnostic = {
+                'partial_pressures_Pa': dict(cover),
+                'residual_Pa': 0.0,
+                'iterations': 1,
+                'status': 'ok',
+                'inactive_source_species': tuple(sorted(
+                    str(species)
+                    for species, pressure in equilibrium_pressures.items()
+                    if float(pressure) > 0.0
+                )),
+            }
+            return seed_flux
+
+        empty = EvaporationFlux()
+        try:
+            initial_state = self.overhead_model.surface_backpressure_partials(
+                empty,
+                self.melt,
+                self.train,
+                cover_partials_Pa=cover,
+                species_ids=species_ids,
+                vapor_pressure_data=self.vapor_pressures,
+                species_formula_registry=self.species_formula_registry,
+                carrier_gas=self._resolve_condensation_carrier_gas(),
+            )
+        except OverheadConfigurationError as exc:
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_input_unavailable',
+                {
+                    'reason': 'surface_backpressure_input_unavailable',
+                    'detail': str(exc),
+                    'evaporation_flux_kg_hr': {},
+                },
+            ) from exc
+        if initial_state['status'] == 'closed_line':
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_closed_line',
+                {
+                    'reason': 'surface_backpressure_closed_line',
+                    'detail': 'surface species escape conductance is zero',
+                    'surface_backpressure': initial_state,
+                    'evaporation_flux_kg_hr': {},
+                },
+            )
+        sinks = dict(initial_state['sink_pressures_Pa'])
+        candidate = dict(sinks)
+
+        def _evaluate(surface_partials: Mapping[str, float]):
+            raw_flux = self._calculate_evaporation(
+                equilibrium,
+                overhead_partials_override_Pa=_full_partials(surface_partials),
+            )
+            actual_flux = self._apply_analytic_evaporation_depletion(raw_flux)
+            try:
+                state = self.overhead_model.surface_backpressure_partials(
+                    actual_flux,
+                    self.melt,
+                    self.train,
+                    cover_partials_Pa=cover,
+                    partial_pressure_guess_Pa=surface_partials,
+                    sink_pressures_Pa=sinks,
+                    vapor_pressure_data=self.vapor_pressures,
+                    species_formula_registry=self.species_formula_registry,
+                    species_ids=species_ids,
+                    carrier_gas=self._resolve_condensation_carrier_gas(),
+                )
+            except OverheadConfigurationError as exc:
+                raise EvaporationFluxRefusal(
+                    'surface_backpressure_input_unavailable',
+                    {
+                        'reason': 'surface_backpressure_input_unavailable',
+                        'detail': str(exc),
+                        'evaporation_flux_kg_hr': dict(
+                            actual_flux.species_kg_hr
+                        ),
+                    },
+                ) from exc
+            if state['status'] == 'closed_line':
+                raise EvaporationFluxRefusal(
+                    'surface_backpressure_closed_line',
+                    {
+                        'reason': 'surface_backpressure_closed_line',
+                        'detail': 'surface species escape conductance is zero',
+                        'surface_backpressure': state,
+                        'evaporation_flux_kg_hr': {},
+                    },
+                )
+            return actual_flux, state
+
+        # The one-species branch first solves the provider's local linear
+        # resistance exactly. If its Kn/mean-pressure conductance varies over
+        # the resulting interval, the bounded bracket below closes the actual
+        # provider residual rather than treating that local coefficient as a
+        # global fit.
+        flux, state = _evaluate(candidate)
+        iterations = 2  # cover-only seed plus sink-pressure trial
+        active_species = list(species_ids)
+        diagnostic = dict(getattr(self, '_last_evaporation_flux_diagnostic', {}) or {})
+        series_by_species = dict(
+            diagnostic.get('evaporation_series_resistance', {}) or {}
+        )
+        if len(active_species) == 1:
+            species = active_species[0]
+            series = dict(series_by_species.get(species, {}) or {})
+            P_eq = float(
+                series.get('P_eq_Pa', equilibrium_pressures.get(species, 0.0))
+                or 0.0
+            )
+            escape_C = float(
+                state['conductance_mol_s_Pa'].get(species, 0.0) or 0.0
+            )
+            resistance = sum(
+                max(0.0, float(series.get(key, 0.0) or 0.0))
+                for key in ('r_interface', 'r_gas', 'r_melt')
+            )
+            molar_mass = resolve_species_formula(
+                species, self.species_formula_registry
+            ).molar_mass_kg_per_mol()
+            # Provider series resistance gives mass rate A*Δp/R [kg/s];
+            # dividing by M [kg/mol] gives q=K*Δp with
+            # K=A/(R*M) [mol/(s Pa)].
+            K_surface = (
+                float(self.melt.melt_surface_area_m2) / resistance / molar_mass
+                if resistance > 0.0 and math.isfinite(resistance)
+                else 0.0
+            )
+            if K_surface > 0.0 and escape_C > 0.0:
+                candidate[species] = self.overhead_model.surface_balance_closed_form_partial_Pa(
+                    surface_conductance_mol_s_Pa=K_surface,
+                    escape_conductance_mol_s_Pa=escape_C,
+                    equilibrium_pressure_Pa=P_eq,
+                    sink_pressure_Pa=sinks.get(species, 0.0),
+                )
+                flux, state = _evaluate(candidate)
+                iterations += 1
+
+        def _residual_for(partials: Mapping[str, float], target: Mapping[str, float]) -> float:
+            return max(
+                (
+                    abs(float(partials.get(species, 0.0))
+                        - float(target.get(species, sinks.get(species, 0.0))))
+                    for species in species_ids
+                ),
+                default=0.0,
+            )
+
+        residual = _residual_for(candidate, state['partial_pressures_Pa'])
+        tolerance_Pa = max(1.0e-7, 1.0e-9 * max(candidate.values(), default=0.0))
+        max_iterations = 48
+        if residual > tolerance_Pa:
+            if len(active_species) == 1:
+                species = active_species[0]
+                low = sinks.get(species, 0.0)
+                upper_series = dict(series_by_species.get(species, {}) or {})
+                high = max(
+                    low,
+                    float(
+                        upper_series.get(
+                            'P_eq_Pa', equilibrium_pressures.get(species, low)
+                        ) or low
+                    ),
+                )
+
+                def _single_species_residual(species_id, pressure):
+                    nonlocal flux, state, iterations
+                    trial = dict(candidate)
+                    trial[species_id] = float(pressure)
+                    flux, state = _evaluate(trial)
+                    iterations += 1
+                    candidate.update(trial)
+                    return float(pressure) - float(
+                        state['partial_pressures_Pa'].get(species_id, low)
+                    )
+
+                try:
+                    root = self.overhead_model.solve_bounded_surface_partial_pressure(
+                        sink_pressure_Pa=low,
+                        equilibrium_pressure_Pa=high,
+                        residual_at_partial=lambda pressure: _single_species_residual(
+                            species, pressure
+                        ),
+                        tolerance_Pa=tolerance_Pa,
+                        max_iterations=max_iterations,
+                    )
+                except OverheadConfigurationError as exc:
+                    raise EvaporationFluxRefusal(
+                        'surface_backpressure_non_convergence',
+                        {
+                            'reason': 'surface_backpressure_non_convergence',
+                            'detail': str(exc),
+                            'surface_backpressure': {
+                                **state,
+                                'iterations': iterations,
+                            },
+                            'evaporation_flux_kg_hr': dict(
+                                flux.species_kg_hr
+                            ),
+                        },
+                    ) from exc
+                candidate[species] = float(root['partial_pressure_Pa'])
+                residual = float(root['residual_Pa'])
+            else:
+                # Coupled species use a bounded coordinate solve; each
+                # component stays between its condenser sink and P_eq. The
+                # finite-capacity branch continues to use solve_capacity_shadow
+                # for its coupled inventory/bleed balance.
+                for _ in range(50):
+                    previous = dict(candidate)
+                    for species in active_species:
+                        low = sinks.get(species, 0.0)
+                        species_series = dict(series_by_species.get(species, {}) or {})
+                        high = max(
+                            low,
+                            float(
+                                species_series.get(
+                                    'P_eq_Pa', equilibrium_pressures.get(species, low)
+                                ) or low
+                            ),
+                        )
+                        for _ in range(48):
+                            middle = 0.5 * (low + high)
+                            trial = dict(candidate)
+                            trial[species] = middle
+                            flux, state = _evaluate(trial)
+                            iterations += 1
+                            residual_value = middle - float(
+                                state['partial_pressures_Pa'].get(species, low)
+                            )
+                            candidate = trial
+                            if abs(residual_value) <= tolerance_Pa:
+                                break
+                            if residual_value < 0.0:
+                                low = middle
+                            else:
+                                high = middle
+                    flux, state = _evaluate(candidate)
+                    iterations += 1
+                    residual = _residual_for(
+                        candidate, state['partial_pressures_Pa']
+                    )
+                    if residual <= tolerance_Pa:
+                        break
+                    if max(
+                        (abs(candidate[s] - previous.get(s, 0.0)) for s in species_ids),
+                        default=0.0,
+                    ) <= tolerance_Pa:
+                        break
+
+        if residual > tolerance_Pa:
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_non_convergence',
+                {
+                    'reason': 'surface_backpressure_non_convergence',
+                    'detail': 'bounded same-step surface balance did not converge',
+                    'surface_backpressure': {
+                        **state,
+                        'residual_Pa': residual,
+                        'iterations': iterations,
+                    },
+                    'evaporation_flux_kg_hr': dict(flux.species_kg_hr),
+                },
+            )
+        full_partials = _full_partials(candidate)
+        self._surface_backpressure_partials_Pa = full_partials
+        self._surface_backpressure_diagnostic = {
+            **state,
+            'partial_pressures_Pa': full_partials,
+            'residual_Pa': residual,
+            'iterations': iterations,
+            'status': 'ok',
+        }
+        return flux
+
     def _langmuir_headspace_partials_Pa(
         self,
         species_ids: Mapping[str, Any] | Any,
@@ -2507,18 +2862,12 @@ class EvaporationMixin:
         )
 
         # Overhead backpressure (Pa)                       [LOOP-1]
-        # Uses the previous hour's upstream melt-headspace/duct partials as
-        # backpressure. ``overhead.composition`` is the physically distinct
-        # post-condensation report, so near-total capture must not erase P_bulk
-        # above the melt. The flux map was already closed on the film stored
-        # by ``_resolve_evaporation_batch_flux_state`` (the override when the
-        # capacity shadow supplies one). The kernel receives that film from
-        # ``_evaporation_publisher_film``. Do not rebuild it from the vapor
-        # map: that drops synthetic O2. Do not solve again here: a second
-        # pass would scale the adjusted pressures as if they were still the
-        # persisted melt-fO2 publication. A different partial vector
-        # re-enters from the stored publication via
-        # ``_reclose_langmuir_pressures``. equilibrium vapor pressures
+        # An explicit same-step upstream vector (surface balance or finite
+        # capacity shadow) closes this flux. ``overhead.composition`` remains
+        # the physically distinct post-condensation report. The provider gets
+        # its complete film, including synthetic O2, from the stored resolver
+        # context; alternate partial vectors re-enter through
+        # ``_reclose_langmuir_pressures`` while equilibrium vapor pressures
         # stay the melt-supported law.
         langmuir_notice = getattr(self, "_last_langmuir_surface_oxygen", None)
         if isinstance(langmuir_notice, dict) and langmuir_notice.get("warning"):
