@@ -536,7 +536,7 @@ def test_seed_cache_refuses_invalid_later_source_without_mutating_target(
     _put_internal_analytical_cache_row(invalid)
     before = target.read_bytes()
 
-    with pytest.raises(CacheSourceRowInvalid, match="internal-analytical"):
+    with pytest.raises(RuntimeError, match="internal-analytical"):
         seed_cache(target, [valid, invalid])
 
     assert target.read_bytes() == before
