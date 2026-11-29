@@ -8350,6 +8350,59 @@ def _cell_notices_scoped_to_cao_activity(
     )
 
 
+def _casio3_phase_identity_notices(
+    temperature_K: Decimal | float | None,
+) -> tuple[Notice, ...]:
+    """Report the cited MELTS species identity and 1000 K polytype gap."""
+    notices = [
+        Notice(
+            kind=NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME,
+            affected_quantities=(Quantity.ACTIVITY,),
+            reason=(
+                'phase_identity_by_species_name: at ThermoEngine pin '
+                'df7a5f4609116a83bf40a5a352a19e3826a822d9, '
+                'thermoengine/data/databases/BermanPurePhases.csv '
+                '(SHA-256 '
+                'c8f4071575670cbe1f4d5852f99c6cb5c32689935635926092b2f4693b86e56f) '
+                'lines 69-70 read "Wo,Wollastonite," and '
+                '"pWo,Pseudowollastonite,". The cited source for both phase '
+                'records is Berman (1988), "Thermodynamic data for minerals," '
+                'Journal of Petrology 29(2), 445-522, Table 2, p. 459. '
+                'USGS Open-File 80-908, p. 43 identifies '
+                '"CaSiO3, Cyclowollastonite (= \'Pseudowollastonite\')". '
+                'Yang & Prewitt (1999), American Mineralogist 84, p. 1902, '
+                'describes "alternate stacking of layers of ternary '
+                '(Si3O9) tetrahedral rings" for pseudowollastonite. '
+                'Prewitt & Buerger (1963), MSA Special Paper 1, p. 293, '
+                'confirms wollastonite triclinic cells and states that '
+                '"the silicate chains have repeat units of three tetrahedra". '
+                'Thus HHR wollastonite and MELTS Wo are the same species at '
+                '1000 K, and HHR cyclowollastonite and MELTS pWo '
+                '(pseudowollastonite) are the same species at 1400 K.'
+            ),
+            origin='simulator.battery.score._casio3_phase_identity_notices',
+        ),
+    ]
+    if temperature_K == 1000.0:
+        notices.append(
+            Notice(
+                kind=NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=(
+                    'wollastonite_polytype_unstated: the 1000 K HHR '
+                    'Wollastonite and MELTS Wo comparison is same-species, '
+                    'but neither dataset states whether its Gibbs energy is '
+                    'for triclinic 1T or monoclinic 2M (parawollastonite). '
+                    'Their Gibbs energies are close but not identical; this '
+                    'polytype disclosure applies only to the 1000 K '
+                    'Wollastonite comparison.'
+                ),
+                origin='simulator.battery.score._casio3_phase_identity_notices',
+            )
+        )
+    return tuple(notices)
+
+
 def stated_pure_substance_reservoir(identity: Identity) -> tuple[str, str] | None:
     """Pot formula and phase when the row states a pure condensed reservoir.
 
@@ -17156,23 +17209,7 @@ def _predict_with_engine(
                                     f'±{basis_rounding_1400_kJ_mol:.3f} kJ/mol'
                                 ),
                             ),
-                            Notice(
-                                kind=NoticeKind.PHASE_STRUCTURE_UNCONFIRMED,
-                                affected_quantities=(Quantity.ACTIVITY,),
-                                reason=(
-                                    'phase_structure_unconfirmed: installed '
-                                    'ThermoEngine Berman phase definitions for '
-                                    'Wo/pWo could not be inspected in this seat; '
-                                    'HHR wollastonite/cyclowollastonite and MELTS '
-                                    'symbols are not claimed to have matching '
-                                    'crystal structures. Treat both numeric '
-                                    'contrasts as phase-identity-unconfirmed.'
-                                ),
-                                origin=(
-                                    'simulator.battery.score.'
-                                    'd476_cao_activity_model_caveat'
-                                ),
-                            ),
+                            *_casio3_phase_identity_notices(T),
                         ),
                     )
                     if engine is Engine.ALPHAMELTS:

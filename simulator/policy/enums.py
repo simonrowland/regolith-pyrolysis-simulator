@@ -29,9 +29,10 @@ class NoticeKind(StrEnum):
     # A disclosed difference between source element reference functions; it
     # does not alter the selected reference basis or the measured residual.
     ELEMENT_BASIS_MIXED = "element_basis_mixed"
-    # The engine symbol's crystal structure could not be confirmed from its
-    # installed phase definition; same-phase comparison must not be asserted.
-    PHASE_STRUCTURE_UNCONFIRMED = "phase_structure_unconfirmed"
+    # MELTS phase symbols are tied to cited mineral-species identities; any
+    # remaining polytype uncertainty is disclosed separately at its row.
+    PHASE_IDENTITY_BY_SPECIES_NAME = "phase_identity_by_species_name"
+    WOLLASTONITE_POLYTYPE_UNSTATED = "wollastonite_polytype_unstated"
     METHOD_UNSTATED = "method_unstated"
     METHOD_INFERRED = "method_inferred"
     PHASE_INFERRED = "phase_inferred"

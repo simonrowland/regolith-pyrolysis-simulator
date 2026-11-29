@@ -282,9 +282,10 @@ def test_thermoengine_casio3_hhr_contrasts_are_separate_and_disclosed() -> None:
     try:
         # HHR changes from wollastonite to cyclowollastonite above 1398 K.
         # Convert each phase-labelled ΔfG to the JANAF apparent basis at
-        # image-checked, 1 bar (pressure term zero). MELTS Wo/pWo structures
-        # are unconfirmed here, so these are separate numerical contrasts,
-        # never a same-phase assertion, trend, average, or validation. HHR is
+        # image-checked, 1 bar (pressure term zero). The cited Berman species
+        # names identify each comparison; the Wollastonite polytype is
+        # unstated at 1000 K. These are separate numerical contrasts, never a
+        # trend, average, or validation. HHR is
         # engine_reference_input/scoring_eligible:false and Berman used
         # Haas/Hemingway data.
         row_1400 = _hhr_casio3_row(source, 1400.0)
@@ -332,6 +333,57 @@ def test_thermoengine_casio3_hhr_contrasts_are_separate_and_disclosed() -> None:
         )
     finally:
         backend.close()
+
+
+def test_casio3_phase_identity_citations_and_polytype_scope() -> None:
+    from simulator.battery.enums import NoticeKind, Quantity
+    from simulator.battery.score import _casio3_phase_identity_notices
+
+    at_1000_k = _casio3_phase_identity_notices(1000.0)
+    at_1400_k = _casio3_phase_identity_notices(1400.0)
+    identity = next(
+        notice for notice in at_1000_k
+        if notice.kind is NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME
+    )
+    assert identity.affected_quantities == (Quantity.ACTIVITY,)
+    for citation in (
+        'thermoengine/data/databases/BermanPurePhases.csv',
+        'df7a5f4609116a83bf40a5a352a19e3826a822d9',
+        'lines 69-70',
+        'c8f4071575670cbe1f4d5852f99c6cb5c32689935635926092b2f4693b86e56f',
+        '"Wo,Wollastonite,"',
+        '"pWo,Pseudowollastonite,"',
+        'Berman (1988)',
+        'Journal of Petrology 29(2), 445-522, Table 2, p. 459',
+        'USGS Open-File 80-908, p. 43',
+        "Cyclowollastonite (= 'Pseudowollastonite')",
+        'Yang & Prewitt (1999)',
+        '(Si3O9) tetrahedral rings',
+        'Prewitt & Buerger (1963)',
+        'triclinic cells',
+        'repeat units of three tetrahedra',
+    ):
+        assert citation in identity.reason
+    assert 'same species at 1000 K' in identity.reason
+    assert 'same species at 1400 K' in identity.reason
+
+    polytype = next(
+        notice for notice in at_1000_k
+        if notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
+    )
+    assert '1000 K' in polytype.reason
+    assert 'triclinic 1T' in polytype.reason
+    assert 'monoclinic 2M (parawollastonite)' in polytype.reason
+    assert 'close but not identical' in polytype.reason
+    assert not any(
+        notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
+        for notice in at_1400_k
+    )
+    assert any(
+        notice.kind is NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME
+        for notice in at_1400_k
+    )
+    assert not any('polytype' in notice.reason.lower() for notice in at_1400_k)
 
 
 def test_casio3_fusion_uncertainty_sensitivity_and_source_ranges() -> None:
@@ -576,11 +628,16 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
     assert basis_flag.band is not None
     assert '1000 K: +0.2725 ±0.018 kJ/mol' in basis_flag.band
     assert '1400 K: +0.6471 ±0.025 kJ/mol' in basis_flag.band
-    structure_flag = next(
+    identity_flag = next(
         notice for notice in candidate.notices
-        if notice.kind is NoticeKind.PHASE_STRUCTURE_UNCONFIRMED
+        if notice.kind is NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME
     )
-    assert 'not claimed to have matching crystal structures' in structure_flag.reason
+    assert 'BermanPurePhases.csv' in identity_flag.reason
+    assert 'Cyclowollastonite (= \'Pseudowollastonite\')' in identity_flag.reason
+    assert not any(
+        notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
+        for notice in candidate.notices
+    )
     fusion_flag = next(
         notice for notice in model_flags
         if 'CaSiO3(l)-pWo fusion residual' in notice.reason
@@ -860,7 +917,11 @@ def test_alphamelts_cao_scoring_uses_raw_cell_exchange_and_scopes_hhr(
         for notice in cao_candidate.notices
     )
     assert any(
-        notice.kind is NoticeKind.PHASE_STRUCTURE_UNCONFIRMED
+        notice.kind is NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME
+        for notice in cao_candidate.notices
+    )
+    assert not any(
+        notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
         for notice in cao_candidate.notices
     )
     fusion_gap = next(
