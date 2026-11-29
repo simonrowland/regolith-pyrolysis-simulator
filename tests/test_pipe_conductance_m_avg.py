@@ -377,9 +377,15 @@ def test_surface_backpressure_bounded_solve_is_monotone_and_matches_closed_form(
     assert root["residual_Pa"] <= 1.0e-7
     assert root["iterations"] == expected_iterations
     assert root_molar_step == pytest.approx(escaped_molar_step, abs=1.0e-8)
+    # For this linear balance, f(p)=(1+K/C)p-p_sink-(K/C)P_eq, so
+    # |f| is proportional to distance from the root. A bisection midpoint can
+    # land farther from the root just after it crosses to the other side;
+    # the monotone guarantee is instead that the enclosing bracket halves,
+    # with each sampled residual bounded by slope × half-width.
+    residual_slope = 1.0 + surface_to_escape_ratio
     assert all(
-        abs(right) < abs(left)
-        for left, right in zip(root["residual_history_Pa"], root["residual_history_Pa"][1:])
+        abs(residual) <= residual_slope * width / 2.0 + 1.0e-10
+        for residual, width in zip(root["residual_history_Pa"], widths)
     )
     assert all(right < left for left, right in zip(widths, widths[1:]))
     if surface_to_escape_ratio >= 1.0e3:

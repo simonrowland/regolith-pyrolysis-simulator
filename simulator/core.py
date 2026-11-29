@@ -4485,6 +4485,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             / (GAS_CONSTANT * T_head_K)
         )
 
+    def _surface_backpressure_pO2_bar(self) -> float:
+        """Read O2 from the d-485 upstream surface-partial owner."""
+
+        pressure_Pa = float(
+            self._evaporation_bulk_partial_pressure_pa(OXYGEN_SPECIES)
+        )
+        return max(0.0, pressure_Pa) / PA_PER_BAR
+
     def _headspace_floor_o2_mol(self) -> float:
         return self._headspace_o2_mol_for_pO2_bar(self._oxygen_numerical_floor_bar())
 
@@ -4496,93 +4504,39 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
         )
 
-    def _inert_sweep_transport_pO2_bar(self, head_o2_mol: float) -> float:
-        """Inert-sweep transport pO2 for vapor dispatch.
-
-        Formula follows docs-private/research/2026-07-03-live-po2-probe/
-        findings.md "Design answer": inert-sweep requested pO2 is incoming
-        sweep-gas composition, while O2 made this tick is a ledger product
-        drained by the sweep. Transport therefore uses
-        max(vacuum_floor, incoming_sweep_pO2, post_sweep_residual_pO2),
-        not the pre-sweep closed-headspace ledger pO2.
-        """
+    def _inert_sweep_transport_pO2_bar(self, surface_pO2_bar: float) -> float:
+        """Combine incoming sweep O2 with its d-485 balanced surface partial."""
         incoming_sweep_pO2 = max(0.0, float(self.melt.pO2_mbar) / 1000.0)
-        residual_o2_mol = max(0.0, float(head_o2_mol))
-        if self._overhead_headspace_enabled() and residual_o2_mol > 0.0:
-            holdup_mol = self._overhead_holdup_mol()
-            total_mol = sum(holdup_mol.values())
-            total_kg = 0.0
-            holdup_kg: Dict[str, float] = {}
-            for species, mol in holdup_mol.items():
-                formula = resolve_species_formula(
-                    species,
-                    self.atom_ledger.registry,
-                )
-                species_kg = mol * formula.molar_mass_kg_per_mol()
-                holdup_kg[species] = species_kg
-                total_kg += species_kg
-            if total_mol > 0.0 and total_kg > 0.0:
-                volume_m3 = self._headspace_volume_m3()
-                T_head_K = self._headspace_temperature_K()
-                p_total_bar = 0.0
-                if volume_m3 > 0.0 and T_head_K > 0.0:
-                    p_total_bar = (
-                        total_mol * GAS_CONSTANT * T_head_K
-                        / (volume_m3 * PA_PER_BAR)
-                    )
-                from engines.builtin.overhead_bleed import (
-                    compressible_pressure_capacity_fraction,
-                )
-                pressure_capacity_fraction = (
-                    compressible_pressure_capacity_fraction(
-                        p_total_bar,
-                        self._headspace_downstream_pressure_bar(),
-                    )
-                )
-                bleed_kg = (
-                    self._headspace_bleed_conductance_kg_s(
-                        species_kg_for_M_avg=holdup_kg,
-                    )
-                    * pressure_capacity_fraction
-                    * 3600.0
-                )
-                if bleed_kg > 0.0:
-                    avg_molar_mass = total_kg / total_mol
-                    bleed_total_mol = min(total_mol, bleed_kg / avg_molar_mass)
-                    bled_o2_mol = min(
-                        residual_o2_mol,
-                        residual_o2_mol * bleed_total_mol / total_mol,
-                    )
-                    residual_o2_mol = max(0.0, residual_o2_mol - bled_o2_mol)
-        residual_pO2 = self._headspace_ledger_pO2_bar_from_o2_mol(
-            residual_o2_mol
-        )
         return max(
-            self._headspace_equilibrated_pO2_bar(max(incoming_sweep_pO2, residual_pO2)),
+            self._headspace_equilibrated_pO2_bar(max(
+                incoming_sweep_pO2, max(0.0, float(surface_pO2_bar)),
+            )),
             self._oxygen_numerical_floor_bar(),
         )
 
-    def _pn2_sweep_transport_pO2_bar(self, head_o2_mol: float) -> float:
-        return self._inert_sweep_transport_pO2_bar(head_o2_mol)
+    def _pn2_sweep_transport_pO2_bar(self, surface_pO2_bar: float) -> float:
+        return self._inert_sweep_transport_pO2_bar(surface_pO2_bar)
 
     def _headspace_transport_pO2_bar_from_ledger(
         self,
-        ledger_pO2_bar: float,
+        surface_pO2_bar: float,
         *,
         head_o2_mol: Optional[float] = None,
     ) -> float:
+        # The historical method name remains for internal callers, but its
+        # pressure argument is now the d-485 surface-balanced O2 partial. The
+        # ledger nRT/V value remains diagnostic-only; a staged hourly credit is
+        # not surface backpressure.
+        del head_o2_mol
+        surface_pO2_bar = max(0.0, float(surface_pO2_bar))
         if str(getattr(self.melt.atmosphere, 'name', '') or '') in {
             'PN2_SWEEP',
             'ARGON_FLOW',
         }:
-            if head_o2_mol is None:
-                head_o2_mol = self._headspace_o2_mol_for_pO2_bar(
-                    ledger_pO2_bar
-                )
-            return self._inert_sweep_transport_pO2_bar(head_o2_mol)
+            return self._inert_sweep_transport_pO2_bar(surface_pO2_bar)
         return max(
             self._headspace_equilibrated_pO2_bar(max(
-                float(ledger_pO2_bar), self._headspace_control_floor_pO2_bar(),
+                surface_pO2_bar, self._headspace_control_floor_pO2_bar(),
             )),
             self._oxygen_numerical_floor_bar(),
         )
@@ -4601,8 +4555,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         reservoir.headspace_ledger_pO2_bar = ledger_pO2
         reservoir.headspace_transport_pO2_bar = (
             self._headspace_transport_pO2_bar_from_ledger(
-                ledger_pO2,
-                head_o2_mol=head_o2_mol,
+                self._surface_backpressure_pO2_bar(),
             )
         )
         reservoir.headspace_control_floor_pO2_bar = (
@@ -6010,8 +5963,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             headspace_ledger_pO2_bar=ledger_pO2,
             headspace_transport_pO2_bar=(
                 self._headspace_transport_pO2_bar_from_ledger(
-                    ledger_pO2,
-                    head_o2_mol=head_o2_mol,
+                    self._surface_backpressure_pO2_bar(),
                 )
             ),
             headspace_control_floor_pO2_bar=self._headspace_control_floor_pO2_bar(),
@@ -6088,8 +6040,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         reservoir.headspace_ledger_pO2_bar = ledger_pO2
         reservoir.headspace_transport_pO2_bar = (
             self._headspace_transport_pO2_bar_from_ledger(
-                ledger_pO2,
-                head_o2_mol=head_o2_mol,
+                self._surface_backpressure_pO2_bar(),
             )
         )
         reservoir.headspace_control_floor_pO2_bar = (
@@ -7127,8 +7078,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         ))
         ledger_pO2 = self._headspace_ledger_pO2_bar_from_o2_mol(head_o2_mol)
         transport_pO2 = self._headspace_transport_pO2_bar_from_ledger(
-            ledger_pO2,
-            head_o2_mol=head_o2_mol,
+            self._surface_backpressure_pO2_bar(),
         )
         control_floor = self._headspace_control_floor_pO2_bar()
         k_O, k_source = self._oxygen_exchange_k_m_s(T_K)
@@ -7290,8 +7240,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         reservoir.headspace_ledger_pO2_bar = post_ledger_pO2
         reservoir.headspace_transport_pO2_bar = (
             self._headspace_transport_pO2_bar_from_ledger(
-                post_ledger_pO2,
-                head_o2_mol=post_head_o2_mol,
+                self._surface_backpressure_pO2_bar(),
             )
         )
         reservoir.exchange_o2_mol = dn_ledger_to_headspace
@@ -7388,12 +7337,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             accumulator_enabled = bool(
                 getattr(cold_train, 'accumulator_enabled', False)
             )
-            p_ref_Pa = (
-                capacity_result.partial_pressures_Pa.get(OXYGEN_SPECIES, 0.0)
-                if capacity_result is not None
-                else self._headspace_ledger_pO2_bar_from_o2_mol(
-                    self._overhead_holdup_mol().get(OXYGEN_SPECIES, 0.0)
-                ) * PA_PER_BAR
+            p_ref_Pa = self._evaporation_bulk_partial_pressure_pa(
+                OXYGEN_SPECIES
             )
             controls.update({
                 'cold_train_capacity': capacity,
@@ -16332,6 +16277,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             host=self,
         )
         capacity_result = None
+        capacity_surface_partials_Pa = None
         if evaporation_campaign:
             if (
                 self._overhead_headspace_enabled()
@@ -16353,10 +16299,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     if isinstance(capacity_result, CapacityShadowRefusal):
                         raise CapacityCouplingRefusalError(capacity_result)
             if capacity_result is not None:
+                capacity_surface_partials_Pa = (
+                    self.overhead_model.surface_cover_partials_Pa(self.melt)
+                )
+                for species, pressure in capacity_result.partial_pressures_Pa.items():
+                    label = str(species)
+                    capacity_surface_partials_Pa[label] = (
+                        capacity_surface_partials_Pa.get(label, 0.0)
+                        + max(0.0, float(pressure))
+                    )
+                self._surface_backpressure_partials_Pa = dict(
+                    capacity_surface_partials_Pa
+                )
                 live_raw_flux = self._calculate_evaporation(
                     equilibrium,
                     overhead_partials_override_Pa=(
-                        capacity_result.partial_pressures_Pa
+                        capacity_surface_partials_Pa
                     ),
                 )
                 live_effective_flux = (
@@ -16553,16 +16511,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
         if capacity_result is not None:
             # The finite-capacity solver owns this branch's coupled inventory
-            # closure. Preserve its upstream species state and add the declared
-            # cover species that are not represented in its stored holdup.
-            surface_partials_Pa = self.overhead_model.surface_cover_partials_Pa(
-                self.melt
-            )
-            for species, pressure in capacity_result.partial_pressures_Pa.items():
-                surface_partials_Pa[str(species)] = max(
-                    surface_partials_Pa.get(str(species), 0.0),
-                    max(0.0, float(pressure)),
-                )
+            # closure. Its inventory partials exclude the declared cover, so
+            # the d-485 upstream total adds cover + source partials by species.
+            surface_partials_Pa = dict(capacity_surface_partials_Pa or {})
         else:
             surface_partials_Pa = self.overhead_model.surface_cover_partials_Pa(
                 self.melt
@@ -16576,6 +16527,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 solved_partials = dict(
                     getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
                 )
+                balance_flux = self._surface_backpressure_source_flux(inlet_flux)
+                if balance_flux.species_kg_hr.get(OXYGEN_SPECIES, 0.0) > 0.0:
+                    committed_species = tuple(sorted(
+                        set(committed_species) | {OXYGEN_SPECIES}
+                    ))
                 surface_guesses = {
                     species: max(
                         0.0,
@@ -16585,7 +16541,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     for species in committed_species
                 }
                 committed_state = self.overhead_model.surface_backpressure_partials(
-                    inlet_flux,
+                    balance_flux,
                     self.melt,
                     self.train,
                     cover_partials_Pa=surface_partials_Pa,
@@ -16595,15 +16551,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     species_ids=committed_species,
                     carrier_gas=self._resolve_condensation_carrier_gas(),
                 )
-                surface_partials_Pa.update(
-                    committed_state['partial_pressures_Pa']
-                )
+                for species, pressure in committed_state[
+                    'partial_pressures_Pa'
+                ].items():
+                    label = str(species)
+                    surface_partials_Pa[label] = (
+                        surface_partials_Pa.get(label, 0.0)
+                        + max(0.0, float(pressure))
+                    )
                 self._surface_backpressure_diagnostic[
                     'committed_flux_reprojection'
                 ] = committed_state
-            self._surface_backpressure_partials_Pa = dict(
-                surface_partials_Pa
-            )
+        self._surface_backpressure_partials_Pa = dict(surface_partials_Pa)
         self._melt_headspace_composition_mbar = {
             species: pressure / 100.0
             for species, pressure in surface_partials_Pa.items()

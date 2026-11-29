@@ -8490,6 +8490,15 @@ def _pure_sodium_saturation_pa(
         _store_saturation_extrapolation(
             species,
             {
+                "flag": "sink_pressure_extrapolation",
+                "species": species,
+                "vapour_pressure_source": str(
+                    block.get("source") or "unspecified"
+                ),
+                "certified_temperature_band_K": tuple(
+                    saturation.certified_range_K
+                ),
+                "temperature_evaluated_K": temperature,
                 "temperature_K": temperature,
                 "valid_range_K": saturation.certified_range_K,
                 "authority_level": "extrapolated",

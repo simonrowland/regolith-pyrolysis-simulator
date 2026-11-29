@@ -1412,11 +1412,47 @@ def gate_dispatch_curve_notices(
 
 class EvaporationMixin:
     def _evaporation_bulk_partial_pressure_pa(self, species: str) -> float:
-        """Return upstream melt-headspace backpressure for evaporation."""
+        """Return the current upstream, flux-balanced partial in Pa."""
+
+        surface_partials = getattr(
+            self, '_surface_backpressure_partials_Pa', None
+        )
+        if isinstance(surface_partials, Mapping) and surface_partials:
+            return max(0.0, float(surface_partials.get(species, 0.0) or 0.0))
 
         melt_headspace_partials_mbar = getattr(
             self, '_melt_headspace_composition_mbar', {}) or {}
         return float(melt_headspace_partials_mbar.get(species, 0.0)) * 100.0
+
+    def _surface_backpressure_source_flux(self, flux: EvaporationFlux) -> EvaporationFlux:
+        """Add oxygen coproduct flow to the gas-side balance input.
+
+        EVAPORATION_TRANSITION credits oxide-vapour oxygen to the overhead
+        ledger in the same tick. Balance that mole flow through the surface
+        escape path too; otherwise a later reader can only see its staged
+        ``nRT/V`` inventory. The source projection uses the same stoichiometry
+        owner as the ledger transition (mol/hr × kg/mol = kg/hr).
+        """
+
+        rates = {
+            str(species): max(0.0, float(rate))
+            for species, rate in flux.species_kg_hr.items()
+            if float(rate) > 0.0
+        }
+        source_mol_hr = self._project_evaporation_overhead_source_mol_hr(
+            rates, {}
+        )
+        oxygen_mol_hr = max(0.0, float(source_mol_hr.get('O2', 0.0) or 0.0))
+        if oxygen_mol_hr > 0.0:
+            oxygen_formula = resolve_species_formula(
+                'O2', self.species_formula_registry
+            )
+            rates['O2'] = (
+                oxygen_mol_hr * oxygen_formula.molar_mass_kg_per_mol()
+            )
+        balance_flux = EvaporationFlux(species_kg_hr=rates)
+        balance_flux.update_totals()
+        return balance_flux
 
     def _calculate_surface_closed_evaporation(self, equilibrium: Any) -> EvaporationFlux:
         """Evaluate source flux on its same-step upstream surface balance."""
@@ -1458,10 +1494,14 @@ class EvaporationMixin:
                         'evaporation_flux_kg_hr': {},
                     },
                 )
-            self._surface_backpressure_partials_Pa = {
-                **cover,
-                **trial['partial_pressures_Pa'],
-            }
+            surface_partials = dict(cover)
+            for species, partial in trial['partial_pressures_Pa'].items():
+                label = str(species)
+                surface_partials[label] = (
+                    surface_partials.get(label, 0.0)
+                    + max(0.0, float(partial))
+                )
+            self._surface_backpressure_partials_Pa = surface_partials
             self._surface_backpressure_diagnostic = {
                 **trial,
                 'residual_Pa': None,
@@ -1498,6 +1538,12 @@ class EvaporationMixin:
             for species, rate in seed_flux.species_kg_hr.items()
             if float(rate or 0.0) > 0.0
         ))
+        balance_species_ids = set(species_ids)
+        if self._surface_backpressure_source_flux(seed_flux).species_kg_hr.get(
+            'O2', 0.0
+        ) > 0.0:
+            balance_species_ids.add('O2')
+        balance_species_ids = tuple(sorted(balance_species_ids))
         if not species_ids:
             self._surface_backpressure_partials_Pa = dict(cover)
             self._surface_backpressure_diagnostic = {
@@ -1520,7 +1566,7 @@ class EvaporationMixin:
                 self.melt,
                 self.train,
                 cover_partials_Pa=cover,
-                species_ids=species_ids,
+                species_ids=balance_species_ids,
                 vapor_pressure_data=self.vapor_pressures,
                 species_formula_registry=self.species_formula_registry,
                 carrier_gas=self._resolve_condensation_carrier_gas(),
@@ -1553,9 +1599,10 @@ class EvaporationMixin:
                 overhead_partials_override_Pa=_full_partials(surface_partials),
             )
             actual_flux = self._apply_analytic_evaporation_depletion(raw_flux)
+            balance_flux = self._surface_backpressure_source_flux(actual_flux)
             try:
                 state = self.overhead_model.surface_backpressure_partials(
-                    actual_flux,
+                    balance_flux,
                     self.melt,
                     self.train,
                     cover_partials_Pa=cover,
@@ -1563,7 +1610,7 @@ class EvaporationMixin:
                     sink_pressures_Pa=sinks,
                     vapor_pressure_data=self.vapor_pressures,
                     species_formula_registry=self.species_formula_registry,
-                    species_ids=species_ids,
+                    species_ids=balance_species_ids,
                     carrier_gas=self._resolve_condensation_carrier_gas(),
                 )
             except OverheadConfigurationError as exc:
