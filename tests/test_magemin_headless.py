@@ -8,6 +8,7 @@ import subprocess
 import tempfile
 import time
 from contextlib import contextmanager
+from inspect import signature
 from pathlib import Path
 
 import pytest
@@ -15,6 +16,7 @@ import pytest
 import simulator.melt_backend.magemin as magemin
 from simulator.melt_backend.base import EquilibriumResult
 from simulator.melt_backend.magemin import MAGEMinBackend
+from tests.magemin_slot_test_utils import FakeMageminSubprocessSlot
 
 
 def test_captured_phase_assemblage_numeric_pin():
@@ -46,19 +48,11 @@ def test_every_launch_uses_headless_env_and_slot(monkeypatch, tmp_path, launch):
     monkeypatch.setenv('OMPI_MCA_btl', 'tcp')
     monkeypatch.setenv('KEEP_MAGEMIN_TEST_VALUE', 'inherited')
     monkeypatch.setattr(local_config, 'cache_version_for', lambda _: None)
-    held = []
+    slot = FakeMageminSubprocessSlot()
     seen = []
 
-    @contextmanager
-    def slot():
-        held.append(True)
-        try:
-            yield
-        finally:
-            held.pop()
-
     def run(args, **kwargs):
-        assert held == [True]
+        assert slot.active == 1
         env = kwargs['env']
         assert env['OMPI_MCA_btl'] == 'self'
         assert env['OMPI_MCA_pml'] == 'ob1'
@@ -103,7 +97,8 @@ def test_every_launch_uses_headless_env_and_slot(monkeypatch, tmp_path, launch):
             pressure_kbar=0.001,
         )
     assert len(seen) == 1
-    assert held == []
+    assert slot.active == 0
+    assert slot.engine_start_marks == [5.0]
 
 
 def test_version_probe_is_cached_by_binary_and_slot_is_uncapped(
@@ -114,12 +109,7 @@ def test_version_probe_is_cached_by_binary_and_slot_is_uncapped(
     monkeypatch.setattr(local_config, 'cache_version_for', lambda _: None)
     monkeypatch.setattr(local_config, 'warn_legacy_once', lambda *_args: None)
     run_calls = []
-    slot_calls = []
-
-    @contextmanager
-    def slot():
-        slot_calls.append(True)
-        yield
+    slot = FakeMageminSubprocessSlot()
 
     def run(args, **kwargs):
         run_calls.append((args, kwargs))
@@ -139,7 +129,8 @@ def test_version_probe_is_cached_by_binary_and_slot_is_uncapped(
     assert first.get_engine_version() == 'MAGEMin 1.9.6'
     assert second.get_engine_version() == 'MAGEMin 1.9.6'
     assert len(run_calls) == 1
-    assert slot_calls == [True]
+    assert slot.acquisitions == 1
+    assert slot.engine_start_marks == [5.0]
 
 
 def test_failed_version_probe_is_cached_for_the_process(
@@ -151,13 +142,8 @@ def test_failed_version_probe_is_cached_for_the_process(
     monkeypatch.setattr(local_config, 'warn_legacy_once', lambda *_args: None)
     binary = tmp_path / 'MAGEMin'
     binary.write_bytes(b'fake MAGEMin executable')
-    slot_calls = []
+    slot = FakeMageminSubprocessSlot()
     run_calls = []
-
-    @contextmanager
-    def slot():
-        slot_calls.append(True)
-        yield
 
     def run(args, **kwargs):
         run_calls.append((args, kwargs))
@@ -175,7 +161,8 @@ def test_failed_version_probe_is_cached_for_the_process(
     # A subprocess version-probe timeout is cached for the life of the
     # process. It must not be confused with a slot-acquisition failure.
     assert second.get_engine_version() == first_identity
-    assert len(slot_calls) == 1
+    assert slot.acquisitions == 1
+    assert slot.engine_start_marks == [5.0]
     assert len(run_calls) == 1
 
     stat = binary.stat()
@@ -190,6 +177,35 @@ def test_failed_version_probe_is_cached_for_the_process(
     )
     assert stored_identity == first_identity
     assert isinstance(stored_failure, subprocess.TimeoutExpired)
+
+
+def test_shared_fake_slot_matches_production_contract(monkeypatch, tmp_path):
+    fake_slot = FakeMageminSubprocessSlot()
+    production_slot = magemin._magemin_subprocess_slot
+    assert signature(fake_slot).parameters == signature(production_slot).parameters
+
+    lock_dir = tmp_path / 'magemin-slots'
+    lock_path = lock_dir / 'slot.lock'
+    monkeypatch.setattr(magemin, '_MAGEMIN_SUBPROCESS_LOCK_DIR', lock_dir)
+    monkeypatch.setattr(magemin, '_MAGEMIN_SUBPROCESS_LOCK', lock_path)
+    monkeypatch.setattr(magemin, '_magemin_subprocess_slot_count', lambda: 1)
+
+    with fake_slot() as fake_mark:
+        assert callable(fake_mark)
+        fake_mark(0.5)
+    assert fake_slot.engine_start_marks == [0.5]
+
+    with production_slot() as production_mark:
+        assert callable(production_mark)
+        assert signature(fake_mark).parameters == signature(
+            production_mark
+        ).parameters
+        production_mark(0.75)
+
+    with lock_path.open('a+b') as lock_file:
+        metadata = magemin._read_magemin_slot_holder(lock_file)
+    assert metadata is not None
+    assert metadata['legitimate_envelope_s'] == 0.75
 
 
 def test_version_probe_propagates_slot_acquire_failure_without_identity_fallback(

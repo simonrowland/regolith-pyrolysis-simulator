@@ -71,6 +71,7 @@ from simulator.melt_backend.magemin import (
     _magemin_subprocess_env,
     _magemin_subprocess_slot,
 )
+from tests.magemin_slot_test_utils import FakeMageminSubprocessSlot
 
 # Thread-rendezvous guards throughout this module: these bound a HANG, they do
 # not assert a latency. Any test that means to claim "within N seconds" should
@@ -1511,6 +1512,11 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
 ):
     import simulator.melt_backend.magemin as magemin_module
 
+    # Keep the simulated deadline clock independent of the real host-wide
+    # slot queue. Other xdist workers may legitimately hold those slots.
+    slot = FakeMageminSubprocessSlot()
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot', slot)
+
     class SimulatedClock:
         def __init__(self):
             self.now = 0.0
@@ -1595,6 +1601,8 @@ def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
     assert pool.future.timeout_s == pytest.approx(
         engine_pool.WarmEngineWorker._caller_future_timeout_s(15.0, 25.0)
     )
+    assert len(slot.engine_start_marks) == 1
+    assert slot.engine_start_marks[0] == pytest.approx(pool.future.timeout_s)
 
 
 @pytest.mark.parametrize(

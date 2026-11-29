@@ -948,7 +948,7 @@ class WarmEngineWorker:
         startup_timeout_s: float,
         watchdog_grace_s: float = ENGINE_WORKER_WATCHDOG_GRACE_S,
     ) -> float:
-        """Bound a caller wait after dequeue, including cold start and cleanup."""
+        """Bound the dequeue-relative caller wait, including cold start and cleanup."""
         call_s = float(call_timeout_s)
         startup_s = float(startup_timeout_s)
         grace_s = float(watchdog_grace_s)
@@ -962,6 +962,32 @@ class WarmEngineWorker:
             raise ValueError(
                 'worker watchdog grace must be finite and nonnegative'
             )
+        # Premise: after dequeue, a cold worker may spend one
+        # startup_timeout_s in process startup and a second in its ready
+        # handshake; the solve then gets call_timeout_s. The process-start
+        # wait also includes ENGINE_WORKER_SPAWN_SLACK_S. An expired
+        # start/solve may consume watchdog grace, stop-pair joins, and one
+        # ENGINE_WORKER_CANCEL_POLL_S tick. Every term is seconds:
+        #   T_caller[s] = call_s[s] + 2*startup_s[s]
+        #                 + ENGINE_WORKER_SPAWN_SLACK_S[s] + grace_s[s]
+        #                 + ENGINE_WORKER_STOP_PAIR_JOIN_S[s]
+        #                 + ENGINE_WORKER_CANCEL_POLL_S[s].
+        # The defaults are grace=.25 s, spawn slack=1 s, stop-pair joins
+        # =.1 s+1 s=1.1 s, and poll=.05 s.
+        # At call=.05 s, startup=.05 s, grace=.25 s, spawn slack=1 s,
+        # joins=1.1 s, poll=.05 s, the former one-startup sum was
+        # .05 s+.05 s+1 s+.25 s+1.1 s+.05 s=2.50 s; the second .05 s
+        # startup allowance gives .05 s+2*.05 s+1 s+.25 s+1.1 s+.05 s
+        # =2.55 s. With startup=2 s, the corresponding sums are
+        # .05 s+2 s+1 s+.25 s+1.1 s+.05 s=4.45 s and
+        # .05 s+2*2 s+1 s+.25 s+1.1 s+.05 s=6.45 s. For MAGEMin's
+        # call=15 s and startup=25 s, 15 s+2*25 s+1 s+.25 s+1.1 s+.05 s
+        # =67.4 s. The legal test schedule is 25 s+25 s+14.99 s=64.99 s,
+        # 2.41 s below the bound; its timeout schedule is
+        # 26 s+25 s+15 s+.25 s+1.1 s+.05 s+.05 s=67.45 s, .05 s over.
+        # Limiting case: process startup takes 25 s+1 s, handshake 25 s,
+        # solve 15 s, then grace/join/poll use .25 s+1.1 s+.05 s; the total
+        # is 67.4 s exactly. One poll tick later is outside this envelope.
         return (
             call_s
             + 2.0 * startup_s

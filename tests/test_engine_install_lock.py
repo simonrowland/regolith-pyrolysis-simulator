@@ -561,10 +561,10 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    from contextlib import contextmanager
     from types import SimpleNamespace
     from simulator.melt_backend import alphamelts as alphamelts_backend
     from simulator.melt_backend import magemin as magemin_backend
+    from tests.magemin_slot_test_utils import FakeMageminSubprocessSlot
 
     installer = _load_install_engines_module()
     lock = load_engine_lock(LOCK_PATH)
@@ -574,8 +574,8 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
     magemin.write_bytes(b"fake binary")
     import_environments: list[dict[str, str]] = []
     magemin_verifications: list[list[str]] = []
-    launch_order: list[str] = []
     launch_envs: list[dict[str, str] | None] = []
+    slot = FakeMageminSubprocessSlot()
 
     def fail_import(command, **kwargs):
         if "-c" in command:
@@ -584,18 +584,11 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
         return SimpleNamespace(returncode=0, stdout="MAGEMin", stderr="")
 
     def verify_magemin(command, **kwargs):
-        launch_order.append("launch")
+        assert slot.active == 1
+        slot.events.append("launch")
         magemin_verifications.append(command)
         launch_envs.append(kwargs.get("env"))
         return SimpleNamespace(returncode=0, stdout="MAGEMin", stderr="")
-
-    @contextmanager
-    def recording_slot():
-        launch_order.append("enter")
-        try:
-            yield
-        finally:
-            launch_order.append("exit")
 
     # Parent values differ from the launch contract so a bare environ copy
     # cannot satisfy the child-env assertions.
@@ -613,7 +606,7 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
     monkeypatch.setattr(
         magemin_backend,
         "_magemin_subprocess_slot",
-        recording_slot,
+        slot,
     )
     monkeypatch.setattr(installer, "checkout_matches_pin", lambda _pin, _path: True)
 
@@ -622,7 +615,8 @@ def test_engine_verify_fails_install_when_a_fresh_import_fails(
 
     assert len(import_environments) == 5
     assert magemin_verifications == [[str(magemin), "--version"]]
-    assert launch_order == ["enter", "launch", "exit"]
+    assert slot.events == ["enter", "launch", "exit"]
+    assert slot.active == 0
     assert len(launch_envs) == 1 and launch_envs[0] is not None
     child = launch_envs[0]
     expected = magemin_backend._magemin_subprocess_env()
