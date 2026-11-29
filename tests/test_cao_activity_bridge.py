@@ -1070,12 +1070,14 @@ def test_alphamelts_cao_scoring_uses_raw_cell_exchange_and_scopes_hhr(
 
 
 def test_melts_cao_cell_model_caveats_do_not_leak_to_other_activity_species() -> None:
+    from engines.alphamelts.domain import MELTS_CASIO3_FUSION_NOTICE_ORIGIN
     from simulator.battery.enums import Engine, NoticeKind, Quantity
     from simulator.battery.score import _cell_notices_scoped_to_cao_activity
 
     cell = SimpleNamespace(notices=[
         {
             'kind': 'engine_model_caveat',
+            'origin': MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
             'reason': 'ThermoEngine CaSiO3(l)-pWo fusion residual',
             'band': '-0.006 dex at 1933 K',
         },
@@ -1086,6 +1088,7 @@ def test_melts_cao_cell_model_caveats_do_not_leak_to_other_activity_species() ->
         },
         {
             'kind': 'out_of_certified_band',
+            'origin': MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
             'authority': 'extrapolated',
             'reason': 'ThermoEngine CaSiO3(l)-pWo fusion residual: T=1817 K',
             'band': 'solid +37 K; liquid -12 K',

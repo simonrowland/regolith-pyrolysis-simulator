@@ -3029,6 +3029,7 @@ def _run_fake_isolated_cell(
         temperature_K=1700.0,
         po2=Po2Request(mode="engine_default", po2_bar=None),
         timeout_s=timeout_s,
+        post_equilibrium_timeout_reserve_s=0.0,
         qualification=False,
         arm="headline",
         notices=(),
