@@ -591,6 +591,61 @@ def test_budget_boundary_fields_describe_only_the_final_step(
     assert detail["just_completed_campaign"] is None
 
 
+def test_budget_campaign_hours_are_nonnegative_after_path_a_returns_to_c2a(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = _started_test_session(
+        _run(
+            feedstock_id="lunar_mare_low_ti",
+            campaign="C2A",
+            hours=1,
+            additives_kg={},
+        )
+    )
+    sim = session.simulator
+    sim.record.path = "A"
+    sim.record.branch = "two"
+    sim.melt.campaign_hour = 3
+    campaign_mgr = sim.campaign_mgr
+
+    def resume_path_a_driver(target, *_args, **_kwargs):
+        yield target.advance()
+
+        route = campaign_mgr.auto_apply_sequence(
+            CampaignPhase.C2A,
+            sim.record,
+        )
+        assert route[:5] == (
+            CampaignPhase.C2A,
+            CampaignPhase.C3_K,
+            CampaignPhase.C3_NA,
+            CampaignPhase.C4,
+            CampaignPhase.C2A,
+        )
+        sim.start_campaign(CampaignPhase.C2A)
+        assert sim.melt.campaign is CampaignPhase.C2A
+        assert sim.melt.campaign_hour == 0
+        return "hour_limit"
+
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        resume_path_a_driver,
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    assert sim.record.path == "A_post_mg_boiloff"
+    budget_flag = next(
+        flag for flag in execution.run_flags
+        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+    )
+    detail = budget_flag["detail"]
+    assert detail["campaign"] == "C2A"
+    assert detail["hours_run_in_campaign"] == 0
+    assert detail["at_campaign_boundary"] is False
+
+
 @pytest.mark.parametrize(
     "bad_na_value",
     ["missing", None, "recursive", "nonserializable"],
@@ -1119,6 +1174,31 @@ def test_non_string_mid_campaign_stop_is_reported_unknown_not_budget_flag(
     assert len(run_flags) == 1
     assert run_flags[0]["code"] == "run_end_cause_unknown"
     assert run_flags[0]["detail"]["campaign"] == "C2A"
+
+
+def test_non_boolean_driver_return_equality_is_not_evaluated(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class NonBooleanEqualityStopCause:
+        def __eq__(self, _other):
+            raise ValueError("stop cause equality is ambiguous")
+
+    session = _started_test_session(_run(hours=1))
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        lambda target, *_args, **_kwargs: _one_step_then_return(
+            target,
+            NonBooleanEqualityStopCause(),
+        ),
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    assert execution.reason == ""
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    assert run_flags[0]["code"] == "run_end_cause_unknown"
 
 
 def test_c4_refusal_is_non_resumable_under_auto_apply_and_decide() -> None:

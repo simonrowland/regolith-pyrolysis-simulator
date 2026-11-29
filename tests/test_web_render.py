@@ -1150,13 +1150,11 @@ def test_c4_time_cap_producer_flags_reach_simulator_controls(monkeypatch):
         ] = 1.0
         web_events._simulations[sid]["session"] = session
 
-        emitted_summaries = []
         original_emit = web_events._emit_if_current
 
         def emit_and_stop_after_summary(socketio, event_sid, run_id, event, payload):
             emitted = original_emit(socketio, event_sid, run_id, event, payload)
             if emitted and event == "campaign_complete_summary":
-                emitted_summaries.append(payload)
                 state, _ = web_events._current_simulation_state(
                     event_sid,
                     run_id,
@@ -1172,15 +1170,27 @@ def test_c4_time_cap_producer_flags_reach_simulator_controls(monkeypatch):
         )
         captured_tasks[-1]()
 
+        raw_summaries = [
+            result.campaign_summary
+            for result in session._step_results
+            if isinstance(result.campaign_summary, dict)
+            and result.campaign_summary.get("campaign") == "C4"
+        ]
         socket_summaries = [
             event["args"][0]
             for event in client.get_received()
             if event["name"] == "campaign_complete_summary"
         ]
-        assert len(emitted_summaries) == 1
-        assert socket_summaries == emitted_summaries
-        summary = socket_summaries[0]
-        flags = {flag["code"] for flag in summary["flags"]}
+        assert len(raw_summaries) == 1
+        assert len(socket_summaries) == 1
+        expected_run_id = web_events._simulations[sid]["run_id"]
+        wire_summary = socket_summaries[0]
+        assert wire_summary["run_id"] == expected_run_id
+        assert wire_summary == {
+            **raw_summaries[0],
+            "run_id": expected_run_id,
+        }
+        flags = {flag["code"] for flag in wire_summary["flags"]}
         assert flags == {
             "campaign_time_cap_unconverged",
             "c4_time_capped_without_na_endpoint",
@@ -1189,7 +1199,7 @@ def test_c4_time_cap_producer_flags_reach_simulator_controls(monkeypatch):
             sequence=[
                 {
                     "event": "campaign_complete_summary",
-                    "payload": summary,
+                    "payload": wire_summary,
                 },
             ],
         )

@@ -38,7 +38,6 @@ import pytest
 
 import simulator.diagnostics as diagnostics_module
 import simulator.runner as runner_module
-from simulator.run_diagnostics import UNRESOLVED_RUN_DIAGNOSTIC_CODE
 from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
 from simulator.accounting import AccountingQueries, AtomLedger
 from simulator.accounting.ledger_api import LedgerAPI
@@ -407,7 +406,7 @@ def test_malformed_execution_diagnostics_become_unresolved_run_flags(
     assert payload["run_metadata"]["marker"] == "ok"
     assert payload["run_metadata"]["run_flags"] == [{
         "kind": "run_diagnostic",
-        "code": UNRESOLVED_RUN_DIAGNOSTIC_CODE,
+        "code": "diagnostic_unresolved",
         "error_type": "TypeError",
     }]
 
