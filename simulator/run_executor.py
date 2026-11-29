@@ -353,13 +353,9 @@ class RunExecutor:
         steps_run = 0
         try:
             diagnostic_start_hour = int(sim.melt.hour)
-            diagnostic_start_campaign = sim.melt.campaign
-            diagnostic_start_campaign_hour = int(sim.melt.campaign_hour)
             diagnostic_start_error: Exception | None = None
         except Exception as exc:  # noqa: BLE001 -- diagnostic-only state
             diagnostic_start_hour = 0
-            diagnostic_start_campaign = None
-            diagnostic_start_campaign_hour = 0
             diagnostic_start_error = exc
 
         try:
@@ -557,10 +553,19 @@ class RunExecutor:
             status = "failed"
             error_message = _safe_exception_text(exc)
 
+        driver_return_is_hour_limit = guard_run_diagnostic(
+            lambda: (
+                type(driver_return_reason) is str
+                and driver_return_reason == "hour_limit"
+            )
+        )
         if driver_finished and (
-            steps_run or driver_return_reason == "hour_limit"
+            steps_run or driver_return_is_hour_limit is True
         ):
-            if driver_return_reason == "hour_limit" and not until_campaign_complete:
+            if (
+                driver_return_is_hour_limit is True
+                and not until_campaign_complete
+            ):
                 def _budget_flag() -> dict[str, Any] | None:
                     if diagnostic_start_error is not None:
                         raise diagnostic_start_error
@@ -606,15 +611,9 @@ class RunExecutor:
                         "simulated_hours": (
                             int(sim.melt.hour) - diagnostic_start_hour
                         ),
-                        # The campaign clock resets on a transition. Use its
-                        # delta within the original campaign, or its current
-                        # value for the active successor.
-                        "hours_run_in_campaign": (
-                            int(sim.melt.campaign_hour)
-                            - diagnostic_start_campaign_hour
-                            if campaign is diagnostic_start_campaign
-                            else int(sim.melt.campaign_hour)
-                        ),
+                        # The campaign clock resets on every entry, including
+                        # a Path A return to C2A after C3 and C4.
+                        "hours_run_in_campaign": int(sim.melt.campaign_hour),
                         "at_campaign_boundary": at_campaign_boundary,
                         "just_completed_campaign": (
                             final_campaign if at_campaign_boundary else None
@@ -704,7 +703,7 @@ class RunExecutor:
                     run_flags.extend(diagnostic)
                 elif diagnostic is not None:
                     run_flags.append(diagnostic)
-            elif driver_return_reason != "hour_limit":
+            elif driver_return_is_hour_limit is False:
                 def _unknown_end_flag() -> dict[str, Any] | None:
                     known_stop_reasons = {
                         "stage0_exit",
@@ -716,7 +715,7 @@ class RunExecutor:
                         "refused",
                     }
                     if (
-                        isinstance(driver_return_reason, str)
+                        type(driver_return_reason) is str
                         and driver_return_reason in known_stop_reasons
                     ):
                         return None
