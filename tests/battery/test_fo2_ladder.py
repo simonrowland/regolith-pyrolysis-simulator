@@ -156,11 +156,13 @@ def test_current_composition_and_cell_helpers_are_pinned_before_move() -> None:
 
 
 def _feo_case(**kwargs):
-    return _case(
+    experiment, bench, observation = _case(
         composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
         formula="SiO2",
         **kwargs,
     )
+    experiment = replace(experiment, method=State.of(MethodToken.KNUDSEN_EFFUSION))
+    return experiment, bench, observation
 
 
 def test_comparison_path_shares_the_effusion_closure_condition() -> None:
@@ -1106,13 +1108,16 @@ def test_molybdenum_capsule_is_a_typed_gap_even_for_knudsen() -> None:
                 quantity=Quantity.ACTIVITY,
             )
             assert resolved is not None, (container, method)
-            assert resolved.route == "dp010_ambient_air_unprinted_atmosphere", (
-                container, method, resolved.route,
+            expected_route, expected_policy = (
+                ("dp019_vacuum_boundary", "DP-019")
+                if method is MethodToken.KNUDSEN_EFFUSION
+                else ("dp010_ambient_air_unprinted_atmosphere", "DP-010")
             )
-            assert resolved.policy is not None and resolved.policy.id == "DP-010"
+            assert resolved.route == expected_route, (container, method, resolved.route)
+            assert resolved.policy is not None and resolved.policy.id == expected_policy
 
 
-def test_unknown_explicit_buffer_is_flagged_dp010_not_a_vacuum_proxy() -> None:
+def test_unknown_explicit_buffer_uses_vacuum_default_for_vacuum_methods() -> None:
     _base_experiment, bench, observation = _feo_case()
     for method in (
         MethodToken.QUENCH_EQUILIBRATION,
@@ -1143,12 +1148,20 @@ def test_unknown_explicit_buffer_is_flagged_dp010_not_a_vacuum_proxy() -> None:
             quantity=Quantity.ACTIVITY,
         )
         assert resolved is not None, method
-        assert resolved.route == "dp010_ambient_air_unprinted_atmosphere"
+        expected_route, expected_policy = (
+            ("dp019_vacuum_boundary", "DP-019")
+            if method in {
+                MethodToken.KNUDSEN_EFFUSION,
+                MethodToken.VACUUM_CHAMBER_PYROLYSIS,
+            }
+            else ("dp010_ambient_air_unprinted_atmosphere", "DP-010")
+        )
+        assert resolved.route == expected_route
         assert resolved.route != "fo2_vacuum_cell_proxy"
-        assert resolved.policy is not None and resolved.policy.id == "DP-010"
+        assert resolved.policy is not None and resolved.policy.id == expected_policy
 
 
-def test_vacuum_bound_does_not_hide_an_unsupported_container() -> None:
+def test_unsupported_container_uses_typed_vacuum_default_not_ambient() -> None:
     _base_experiment, bench, observation = _feo_case()
     experiment = F.tabulation_experiment(
         method=MethodToken.KNUDSEN_EFFUSION,
@@ -1183,10 +1196,10 @@ def test_vacuum_bound_does_not_hide_an_unsupported_container() -> None:
         quantity=Quantity.ACTIVITY,
     )
     assert resolved is not None
-    assert resolved.route == "dp010_ambient_air_unprinted_atmosphere"
+    assert resolved.route == "dp019_vacuum_boundary"
     assert resolved.route != "vacuum_total_pressure_upper_bound"
     assert resolved.route != "fo2_vacuum_cell_proxy"
-    assert resolved.policy is not None and resolved.policy.id == "DP-010"
+    assert resolved.policy is not None and resolved.policy.id == "DP-019"
 
     printed = replace(
         row,

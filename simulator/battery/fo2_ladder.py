@@ -7,7 +7,7 @@ The general ladder is the seeding order from d-160/d-163:
 3. the experiment's controlled atmosphere or buffer, including the
    effusion oxygen-mass-balance closure; unsupported FeO(l) metal-saturation
    activity targets are refused under d-305;
-4. DP-019's finite pressure boundary for vacuum or Knudsen methods, followed
+4. DP-019's finite pressure boundary for vacuum or Knudsen evidence, followed
    by DP-010 v2's proposed ambient-air default for other unprinted atmospheres.
 
 Knudsen vapour rows keep printed fO2 and explicit atmosphere/buffer routes
@@ -77,7 +77,7 @@ from simulator.battery.waypoints import (
     Waypoint,
     WaypointAuthority,
     WaypointResult,
-    _is_vacuum_pressure_method,
+    _is_vacuum_fO2_evidence,
     oxygen_condition,
     route_source_pressure_pa,
 )
@@ -633,20 +633,15 @@ def _resolve_row_fo2(
     resolved_quantity = quantity or (
         None if identity is None else quantity_token(identity)
     )
-    if resolved_quantity is not None:
-        air = _air_oxygen_decision(
-            experiment, observation, identity, resolved_quantity
-        )
-        if air is not None:
-            return air
     # An unsupported printed apparatus is a gap. A vacuum route or vacuum
-    # policy must not hide it; DP-010 remains the flagged prediction.
+    # signal still selects the vacuum rung, with DP-019 as its flagged default.
     unsupported_print = (
         oxygen_result is not None
         and oxygen_result.absence is not None
         and oxygen_result.absence.reason is GapReason.UNSUPPORTED_PRINT_FORM
     )
-    if not unsupported_print:
+    vacuum_evidence = _is_vacuum_fO2_evidence(experiment, observation)
+    if not unsupported_print or vacuum_evidence:
         if bench is not None:
             for route in routes:
                 if route.route == VACUUM_PRESSURE_UPPER_BOUND_ROUTE:
@@ -655,7 +650,7 @@ def _resolve_row_fo2(
                     )
                     if admitted is not None:
                         return resolved_from_admitted(admitted)
-        if _is_vacuum_pressure_method(experiment) or _is_knudsen(experiment):
+        if vacuum_evidence:
             vacuum = resolve("DP-019")
             vacuum_pressure_pa = as_decimal(vacuum.value)
             if vacuum_pressure_pa.is_finite() and vacuum_pressure_pa > 0:
@@ -673,6 +668,12 @@ def _resolve_row_fo2(
                         policy=NoticePolicy(**vacuum.payload["policy"]),
                     ),
                 )
+    if resolved_quantity is not None:
+        air = _air_oxygen_decision(
+            experiment, observation, identity, resolved_quantity
+        )
+        if air is not None:
+            return air
     if resolved_quantity is None:
         return None
     oxygen_pa = _DP010_AMBIENT_OXYGEN_ATM * ATM_PA_DECIMAL
@@ -1636,7 +1637,7 @@ def _kress_pressure_bar(
             log_bar = _pascal_point_to_bar(boundary.value)
             if log_bar is not None:
                 return log_bar, boundary.route
-    if _is_knudsen(experiment) or _is_vacuum_fO2_method(experiment):
+    if _is_vacuum_fO2_evidence(experiment, observation):
         return None, "pressure_term_omitted; pressure_bar=None"
     policy_pressure = Decimal(str(resolve("DP-001").value))
     return float(policy_pressure) / PA_PER_BAR, "DP-001_assumed_pressure"
@@ -1698,10 +1699,6 @@ def _is_knudsen(experiment: Experiment | None) -> bool:
         and experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
     )
-
-
-def _is_vacuum_fO2_method(experiment: Experiment | None) -> bool:
-    return _is_knudsen(experiment) or _is_vacuum_pressure_method(experiment)
 
 
 def _vapour_quantity(quantity: Quantity | None) -> bool:

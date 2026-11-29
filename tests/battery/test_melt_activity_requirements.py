@@ -19,6 +19,7 @@ from simulator.battery.consumer_inputs import REQUIREMENTS, collect_consumer_inp
 from simulator.battery.enums import (
     AmountBasis,
     BenchIdentityBasis,
+    MethodToken,
     Phase,
     Quantity,
     ReferenceStateConvention,
@@ -291,14 +292,17 @@ def _case(
 ):
     """One activity row. Pressure, when set, is an interval so engine_point cannot use it."""
     sample_composition = composition
+    base_experiment = replace(
+        f.kems_experiment(), method=State.of(MethodToken.TABULATION)
+    )
     experiment = replace(
-        f.kems_experiment(),
+        base_experiment,
         sample=Sample(
             initial_composition=None if sample_composition is None else f.located(sample_composition),
         ),
         thermal_schedule=None,
         pressure_environment=replace(
-            f.kems_experiment().pressure_environment,
+            base_experiment.pressure_environment,
             total_pressure_Pa=f.located(
                 pressure if pressure is not None else Value(
                     ValueKind.INTERVAL, interval_low=Decimal("1"), interval_high=Decimal("10"),
@@ -1084,6 +1088,9 @@ def test_scorer_compares_activity_and_coefficient_to_different_maps(monkeypatch)
 
     experiment, _bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+    )
+    experiment = replace(
+        experiment, method=State.of(MethodToken.KNUDSEN_EFFUSION)
     )
     activity = predict_with_engine(
         Engine.OPENIMCC, observation, experiment=experiment, isolated=False,

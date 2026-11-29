@@ -1707,6 +1707,44 @@ def _is_vacuum_pressure_method(experiment: Experiment | None) -> bool:
     )
 
 
+def _is_vacuum_fO2_evidence(
+    experiment: Experiment | None, observation: Observation | None
+) -> bool:
+    if experiment is not None and experiment.method.is_value:
+        method = experiment.method.value
+        if (
+            method is MethodToken.KNUDSEN_EFFUSION
+            or _is_vacuum_pressure_method(experiment)
+        ):
+            return True
+        method_text = getattr(method, "value", method)
+        if _names_vacuum_fO2(method_text):
+            return True
+    atmosphere = (
+        None
+        if observation is None
+        else (observation.point_conditions or {}).get("atmosphere")
+    )
+    if atmosphere is None or not atmosphere.state.is_value:
+        return False
+    value = atmosphere.state.value
+    if isinstance(value, Value):
+        value = value.categorical if value.kind is ValueKind.CATEGORICAL else None
+    return _names_vacuum_fO2(value)
+
+
+def _names_vacuum_fO2(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    normalized = " ".join(
+        value.casefold().replace("-", " ").replace("_", " ").split()
+    )
+    return any(
+        marker in normalized
+        for marker in ("vacuum", "knudsen", "langmuir free evaporation")
+    )
+
+
 def effective_escape_area(experiment: Experiment, bench: Bench) -> WaypointResult:
     del experiment
     routes: list[Waypoint] = []
@@ -2118,11 +2156,13 @@ def vacuum_bound_pressure_pa(
     bench: Bench | None,
     observation: Observation | None,
 ) -> Decimal | None:
-    """Printed vacuum upper bound in pascals, when the run note says so.
+    """Printed vacuum upper bound in pascals when the row or note says vacuum.
 
     The same predicate decides the vacuum waypoint and the score admission.
     A unit conversion counts only when ``pressure_has_only_unit_conversion``
-    accepts it. Apparatus ultimate vacuum is not this bound.
+    accepts it. Stored method or atmosphere evidence can qualify the pressure
+    bound when its locator note does not name vacuum. Apparatus ultimate vacuum
+    is not this bound.
     """
 
     boundary = _prediction_pressure_waypoint(
@@ -2145,9 +2185,12 @@ def vacuum_bound_pressure_pa(
 
     if located_pressure is None or not pressure_has_only_unit_conversion(located_pressure):
         return None
-    if not any(
+    locator_names_vacuum = any(
         token in locator_note
         for token in ("vacuum", "residual", "chamber pressure", "during evaporation")
+    )
+    if not locator_names_vacuum and not _is_vacuum_fO2_evidence(
+        experiment, observation
     ):
         return None
     pressure = boundary.value
