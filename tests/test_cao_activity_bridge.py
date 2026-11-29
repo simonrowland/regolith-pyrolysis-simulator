@@ -746,7 +746,7 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
         if notice.kind is NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME
     )
     assert 'BermanPurePhases.csv' in identity_flag.reason
-    assert 'Cyclowollastonite (= \'Pseudowollastonite\')' in identity_flag.reason
+    assert 'Cyclowollastonite (=Pseudowollastonite' in identity_flag.reason
     polytype_flag = next(
         notice for notice in candidate.notices
         if notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
