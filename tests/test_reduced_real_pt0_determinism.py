@@ -13283,3 +13283,271 @@ def test_pt1_attached_partial_layout_rejects_legacy_stamp_as_corrupt(
         match="store schema version drift",
     ):
         replay._lookup("freeze_gate_curve", json.loads(bytes(key_bytes)))
+
+
+def _mutate_pt1_checksum_column(
+    db_path: Path,
+    checksum_column: str,
+    *,
+    mutation: str,
+) -> None:
+    with sqlite3.connect(db_path) as conn:
+        columns = tuple(
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+        )
+        assert checksum_column in columns
+        projection = []
+        for column in columns:
+            if column == checksum_column:
+                if mutation == "missing":
+                    continue
+                assert mutation == "null"
+                projection.append(f'NULL AS "{column}"')
+            else:
+                projection.append(f'"{column}"')
+        conn.execute(
+            "CREATE TABLE pt1_checksum_mutation AS SELECT "
+            f"{', '.join(projection)} FROM {PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(f"DROP TABLE {PT1_EQUILIBRIUM_TABLE}")
+        conn.execute(
+            f"ALTER TABLE pt1_checksum_mutation "
+            f"RENAME TO {PT1_EQUILIBRIUM_TABLE}"
+        )
+
+
+@pytest.mark.parametrize("source", ("local", "attached"))
+@pytest.mark.parametrize("checksum_column", ("key_sha256", "payload_sha256"))
+@pytest.mark.parametrize("mutation", ("missing", "null"))
+def test_pt1_readers_require_both_checksums_on_local_and_attached_rows(
+    tmp_path: Path,
+    source: str,
+    checksum_column: str,
+    mutation: str,
+) -> None:
+    source_db = tmp_path / f"checksum-{source}-{checksum_column}-{mutation}.sqlite"
+    capture, _sim, _fO2, _curve = _capture_pt0_gate_curve(
+        source_db,
+        solidus_T_C=1100.0,
+    )
+    _mutate_pt1_checksum_column(
+        source_db,
+        checksum_column,
+        mutation=mutation,
+    )
+    if source == "attached":
+        store = PT1PersistentEquilibriumStore(
+            tmp_path / "attached-reader.sqlite",
+            read_only_base_db_path=source_db,
+        )
+    else:
+        store = PT1PersistentEquilibriumStore(source_db)
+
+    key = capture.capture_sequence[-1]["key"]
+    key_hash = str(capture.capture_sequence[-1]["hash"])
+    key_bytes = canonical_json_bytes(key)
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    readers = (
+        lambda: store.get(
+            artifact="freeze_gate_curve",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        ),
+        lambda: store.get_by_physics_bucket(
+            artifact="freeze_gate_curve",
+            physics_bucket_key=bucket_key,
+            physics_bucket_bytes=bucket_bytes,
+            physics_bucket_hash=rrd._sha256(bucket_bytes),
+            query_key=key,
+        ),
+        lambda: store.get_by_physics_ladder_bucket(
+            artifact="freeze_gate_curve",
+            rung_tag=rung_tag,
+            rung_key=rung_key,
+            rung_hash=rrd._sha256(canonical_json_bytes(rung_key)),
+            query_key=key,
+        ),
+        lambda: store._list_interpolation_candidates(
+            artifact="freeze_gate_curve",
+            replay_scope_sha256=rrd._replay_scope_hash(bucket_key),
+            query_key=key,
+        ),
+    )
+    for reader in readers:
+        with pytest.raises(PT1PersistentStoreCorrupt):
+            reader()
+
+
+@pytest.mark.parametrize("temperature_state", ("missing", "null"))
+@pytest.mark.parametrize("include_query_key", (False, True))
+def test_pt1_ladder_lookup_hits_rungs_without_temperature_coordinate(
+    tmp_path: Path,
+    temperature_state: str,
+    include_query_key: bool,
+) -> None:
+    key = _c3a_ladder_key(
+        "ladder-without-temperature",
+        feo_fraction=0.2,
+        temperature_K=1500.0,
+    )
+    if temperature_state == "missing":
+        key["controls"].pop("T_K")
+    else:
+        key["controls"]["T_K"] = None
+    db_path = tmp_path / f"ladder-without-temperature-{temperature_state}.sqlite"
+    _put_c3a_payload(db_path, key, "ladder-without-temperature")
+
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_hash = rrd._sha256(canonical_json_bytes(rung_key))
+    assert PT1PersistentEquilibriumStore(db_path).get_by_physics_ladder_bucket(
+        artifact="equilibrium_post_record",
+        rung_tag=rung_tag,
+        rung_key=rung_key,
+        rung_hash=rung_hash,
+        query_key=key if include_query_key else None,
+    ) is not None
+
+
+@pytest.mark.parametrize("strict_source_validation", (False, True))
+def test_pt1_copy_handles_current_codec_non_mapping_payload_by_policy(
+    tmp_path: Path,
+    strict_source_validation: bool,
+) -> None:
+    source_db = tmp_path / f"non-mapping-copy-source-{strict_source_validation}.sqlite"
+    target_db = tmp_path / f"non-mapping-copy-target-{strict_source_validation}.sqlite"
+    key = _c3a_ladder_key(
+        "non-mapping-copy",
+        feo_fraction=0.2,
+        temperature_K=1500.0,
+    )
+    _put_c3a_payload(source_db, key, "non-mapping-copy")
+    key_hash = _key_hash(key)
+    payload_bytes = b"null"
+    with sqlite3.connect(source_db) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (
+                sqlite3.Binary(payload_bytes),
+                rrd._sha256(payload_bytes),
+                key_hash,
+            ),
+        )
+
+    if strict_source_validation:
+        with pytest.raises(GrindSourceGateError):
+            rrd._copy_pt1_equilibrium_rows(
+                (source_db,),
+                target_db,
+                require_capture_epoch_match=False,
+                strict_source_validation=True,
+            )
+        assert _persistent_artifact_count(
+            target_db,
+            "equilibrium_post_record",
+        ) == 0
+    else:
+        result = rrd._copy_pt1_equilibrium_rows(
+            (source_db,),
+            target_db,
+            require_capture_epoch_match=False,
+        )
+        assert result["sources"][0]["inserted_rows"] == 1
+        with sqlite3.connect(target_db) as conn:
+            (copied_payload_bytes,) = conn.execute(
+                f"SELECT payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert bytes(copied_payload_bytes) == payload_bytes
+        assert PT1PersistentEquilibriumStore(target_db).get(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=canonical_json_bytes(key),
+            key_hash=key_hash,
+        ) is None
+
+
+def test_pt1_local_recapture_write_gates_and_rebuilds_missing_indexes(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "local-recapture-missing-index.sqlite"
+    key = _c3a_ladder_key(
+        "local-recapture-missing-index",
+        feo_fraction=0.2,
+        temperature_K=1500.0,
+    )
+    _put_c3a_payload(db_path, key, "local-recapture-missing-index")
+    key_hash = _key_hash(key)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = NULL, "
+            "physics_bucket_schema_version = NULL WHERE key_hash = ?",
+            (key_hash,),
+        )
+        payload_bytes, payload_hash = conn.execute(
+            f"SELECT payload_bytes, payload_sha256 FROM "
+            f"{PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    payload_bytes = bytes(payload_bytes)
+    payload = json.loads(payload_bytes)
+    gate_inputs: list[dict[str, Any]] = []
+    original_gate = rrd._gate_row_for_write
+
+    def record_gate(row: Mapping[str, Any]) -> dict[str, Any]:
+        gate_inputs.append(dict(row))
+        return original_gate(row)
+
+    monkeypatch.setattr(rrd, "_gate_row_for_write", record_gate)
+    PT1PersistentEquilibriumStore(db_path).put(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=canonical_json_bytes(key),
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=str(payload_hash),
+    )
+
+    assert len(gate_inputs) == 2
+    assert gate_inputs[-1]["physics_bucket_schema_version"] is None
+    assert gate_inputs[-1]["_write_rebuild_indexes"] is True
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        row = conn.execute(
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert row is not None
+    assert all(
+        row[column] is not None
+        for column in rrd._pt1_physics_index_column_names()
+    )
+
+    store = PT1PersistentEquilibriumStore(db_path)
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    assert store.get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=bucket_key,
+        physics_bucket_bytes=bucket_bytes,
+        physics_bucket_hash=rrd._sha256(bucket_bytes),
+        query_key=key,
+    ) is not None

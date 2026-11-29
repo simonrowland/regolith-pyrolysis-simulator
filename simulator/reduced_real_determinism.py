@@ -2588,8 +2588,9 @@ def _pt1_row_payload_bytes(
     row: Mapping[str, Any],
     *,
     key_hash: str,
+    require_checksums: bool = False,
 ) -> bytes:
-    """Return stored payload bytes after checking any carried checksum."""
+    """Return stored payload bytes after checking required or carried checksums."""
 
     try:
         payload_bytes = _pt1_row_bytes(
@@ -2601,6 +2602,10 @@ def _pt1_row_payload_bytes(
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row contains invalid payload bytes: {key_hash}"
         ) from exc
+    if require_checksums and "payload_sha256" not in row:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row is missing payload_sha256: {key_hash}"
+        )
     if "payload_sha256" in row and _sha256(payload_bytes) != row["payload_sha256"]:
         raise PT1PersistentStoreCorrupt(
             "PT-1 row payload hash mismatch (payload_sha256, stored payload bytes): "
@@ -2629,10 +2634,15 @@ def _pt1_row_payload_integrity(
     *,
     key_hash: str,
     validate_canonical_json: bool = True,
+    require_checksums: bool = False,
 ) -> tuple[bytes, Any | None]:
     """Verify carried payload bytes and checksum, then canonical JSON if promised."""
 
-    payload_bytes = _pt1_row_payload_bytes(row, key_hash=key_hash)
+    payload_bytes = _pt1_row_payload_bytes(
+        row,
+        key_hash=key_hash,
+        require_checksums=require_checksums,
+    )
     if not validate_canonical_json:
         return payload_bytes, None
     payload_value = _pt1_row_json(
@@ -2682,6 +2692,7 @@ def _validate_pt1_key_indexes(
     rung_hash: str | None = None,
     expected_replay_scope_sha256: str | None = None,
     check_key_dependencies: bool = True,
+    require_checksums: bool = False,
     validate_interpolation_domain: bool = False,
     require_indexable: bool = False,
     validate_physics_bucket_index: bool = True,
@@ -2756,6 +2767,10 @@ def _validate_pt1_key_indexes(
         )
 
     row_key_bytes = _pt1_row_bytes(row["key_bytes"], field="key", key_hash=row_hash)
+    if require_checksums and "key_sha256" not in row:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row is missing key_sha256: {row_hash}"
+        )
     if row["key_hash"] != row_hash or (
         "key_sha256" in row and row["key_sha256"] != row_hash
     ):
@@ -3227,6 +3242,7 @@ def _admit_stored_row(
             rung_hash=rung_hash,
             expected_replay_scope_sha256=expected_replay_scope_sha256,
             check_key_dependencies=current_layout and not strict_source_validation,
+            require_checksums=current_layout,
             validate_interpolation_domain=(
                 validate_interpolation_domain and not strict_source_validation
             ),
@@ -3247,6 +3263,7 @@ def _admit_stored_row(
         row_payload_bytes, row_payload = _pt1_row_payload_integrity(
             row,
             key_hash=row_hash,
+            require_checksums=current_layout,
         )
         if "artifact" in row_key and row_key["artifact"] != row_artifact:
             raise PT1PersistentStoreCorrupt(
@@ -3427,11 +3444,7 @@ def _admit_stored_row(
                 strict_vapor_summary=strict_vapor_summary,
             )
 
-        if (
-            strict_vapor_gate
-            and not strict_source_validation
-            and not isinstance(row_payload, Mapping)
-        ):
+        if strict_vapor_gate and not isinstance(row_payload, Mapping):
             raise GrindSourceGateError(
                 "PT-1 strict vapor policy cannot be evaluated for an "
                 f"unreplayable row: {row_artifact}:{row_hash}"
@@ -3946,6 +3959,33 @@ class PT1PersistentEquilibriumStore:
                             incoming_disclosures,
                         )
                     )
+                    final_row = dict(existing_fields)
+                    if stale_payload:
+                        final_row.update(
+                            {
+                                "payload_sha256": payload_hash,
+                                "payload_bytes": sqlite3.Binary(payload_bytes),
+                                "payload_codec_version": payload_codec_version,
+                            }
+                        )
+                    final_row["repair_notices_json"] = effective_notices_json
+                    final_row["law_disclosures_json"] = _law_disclosures_json(
+                        write_disclosures
+                    )
+                    final_row.update(
+                        {
+                            "_write_key": key,
+                            "_write_physics_bucket_key": physics_bucket_key,
+                            "_write_physics_bucket_bytes": bytes(
+                                candidate_row["physics_key_bytes"]
+                            ),
+                            "_write_physics_bucket_hash": str(
+                                candidate_row["physics_bucket_sha256"]
+                            ),
+                            "_write_rebuild_indexes": True,
+                        }
+                    )
+                    final_row = _gate_row_for_write(final_row)
                     if stale_payload:
                         conn.execute(
                             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
@@ -3971,17 +4011,17 @@ class PT1PersistentEquilibriumStore:
                         key_hash=key_hash,
                         physics_bucket_key=physics_bucket_key,
                         physics_bucket_bytes=bytes(
-                            candidate_row["physics_key_bytes"]
+                            final_row["physics_key_bytes"]
                         ),
                         physics_bucket_hash=str(
-                            candidate_row["physics_bucket_sha256"]
+                            final_row["physics_bucket_sha256"]
                         ),
                         ladder_values={
                             rung_tag: {
-                                "sha256": candidate_row[
+                                "sha256": final_row[
                                     _physics_ladder_hash_column(rung_tag)
                                 ],
-                                "distance": candidate_row[
+                                "distance": final_row[
                                     _physics_ladder_distance_column(rung_tag)
                                 ],
                             }
@@ -4305,17 +4345,6 @@ class PT1PersistentEquilibriumStore:
         if query_key is not None and _ladder_indexability(query_key) is not None:
             return None
         rung_fields = rung_key.get("physics_bucket")
-        rung_controls = (
-            rung_fields.get("controls")
-            if isinstance(rung_fields, Mapping)
-            else None
-        )
-        if (
-            query_key is None
-            and isinstance(rung_controls, Mapping)
-            and rung_controls.get("T_K") is None
-        ):
-            return None
         if not isinstance(rung_fields, Mapping) or _ladder_indexability(
             rung_fields,
             rung_tag=rung_tag,
@@ -4640,13 +4669,6 @@ class PT1PersistentEquilibriumStore:
                 physics_bucket_h30c_sha256 = ?,
                 physics_bucket_h30c_distance = ?
             WHERE key_hash = ?
-              AND (
-                  physics_bucket_sha256 IS NULL
-                  OR physics_bucket_h40_sha256 IS NULL
-                  OR physics_bucket_h30_sha256 IS NULL
-                  OR physics_bucket_h40c_sha256 IS NULL
-                  OR physics_bucket_h30c_sha256 IS NULL
-              )
             """,
             (
                 PHYSICS_BUCKET_SCHEMA_VERSION,
@@ -4705,6 +4727,14 @@ class PT1PersistentEquilibriumStore:
                 if "payload_codec_version" in table_columns
                 else "NULL"
             )
+            key_checksum_column = (
+                "key_sha256" if "key_sha256" in table_columns else "NULL"
+            )
+            payload_checksum_column = (
+                "payload_sha256"
+                if "payload_sha256" in table_columns
+                else "NULL"
+            )
             if "." in table:
                 row = conn.execute(
                     f"SELECT * FROM {table} WHERE key_hash = ?",
@@ -4718,8 +4748,8 @@ class PT1PersistentEquilibriumStore:
                         artifact,
                         store_schema_version,
                         request_schema_version,
-                        key_sha256,
-                        payload_sha256,
+                        {key_checksum_column} AS key_sha256,
+                        {payload_checksum_column} AS payload_sha256,
                         {codec_version_column} AS payload_codec_version,
                         key_bytes,
                         payload_bytes,
@@ -4960,6 +4990,7 @@ def _copy_pt1_equilibrium_rows(
                         admission_options={
                             "output_columns": target_columns,
                             "strict_source_validation": strict_source_validation,
+                            "strict_vapor_gate": strict_source_validation,
                             "validate_interpolation_domain": True,
                             "validate_store_schema_version": (
                                 source_store_stamp is not None
