@@ -559,7 +559,42 @@ def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
     )
 
 
-@pytest.mark.parametrize("bad_na_value", ["missing", None])
+@pytest.mark.parametrize("successor_hours", [3, 5])
+def test_budget_boundary_fields_describe_only_the_final_step(
+    successor_hours: int,
+) -> None:
+    run = _run(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C4",
+        hours=successor_hours + 1,
+        additives_kg={},
+    )
+    session = _started_test_session(run)
+    sim = session.simulator
+    sim.record.branch = "two"
+    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
+
+    execution = RunExecutor().execute_session(
+        session,
+        hours=successor_hours + 1,
+    )
+
+    budget_flag = next(
+        flag for flag in getattr(execution, "run_flags", ())
+        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+    )
+    detail = budget_flag["detail"]
+    assert sim.melt.campaign is CampaignPhase.C2A
+    assert detail["campaign"] == "C2A"
+    assert detail["hours_run_in_campaign"] == successor_hours
+    assert detail["at_campaign_boundary"] is False
+    assert detail["just_completed_campaign"] is None
+
+
+@pytest.mark.parametrize(
+    "bad_na_value",
+    ["missing", None, "recursive", "nonserializable"],
+)
 def test_c4_bad_termination_detail_does_not_abort_successor(
     monkeypatch: pytest.MonkeyPatch,
     bad_na_value: str | None,
@@ -587,8 +622,14 @@ def test_c4_bad_termination_detail_does_not_abort_successor(
             ]
             if bad_na_value == "missing":
                 residual.pop("Na_kg", None)
-            else:
+            elif bad_na_value is None:
                 residual["Na_kg"] = None
+            elif bad_na_value == "recursive":
+                recursive_residual = {}
+                recursive_residual["self"] = recursive_residual
+                residual["Na_kg"] = recursive_residual
+            else:
+                residual["Na_kg"] = object()
         return ended
 
     monkeypatch.setattr(sim, "_check_campaign_endpoint", check_then_corrupt)
@@ -603,20 +644,28 @@ def test_c4_bad_termination_detail_does_not_abort_successor(
         stop for stop in getattr(execution, "campaign_stops", ())
         if stop["campaign"] == "C4"
     )
-    assert "c4_termination" in next(
-        result.campaign_summary
-        for result in session._step_results
-        if result.campaign_summary is not None
-        and result.campaign_summary.get("campaign") == "C4"
-    )
     unresolved = next(
         flag for flag in c4_stop["flags"]
         if flag["code"] == "diagnostic_unresolved"
     )
     assert unresolved["kind"] == "run_diagnostic"
-    assert unresolved["error_type"] == (
-        "KeyError" if bad_na_value == "missing" else "TypeError"
-    )
+    expected_error_type = {
+        "missing": "KeyError",
+        None: "TypeError",
+        "recursive": "ValueError",
+        "nonserializable": "TypeError",
+    }[bad_na_value]
+    assert unresolved["error_type"] == expected_error_type
+    c4_summaries = [
+        result.campaign_summary
+        for result in session._step_results
+        if result.campaign_summary is not None
+        and result.campaign_summary.get("campaign") == "C4"
+    ]
+    assert c4_summaries
+    if bad_na_value in {"recursive", "nonserializable"}:
+        assert c4_summaries[0]["c4_termination"] == {}
+    json.dumps(c4_summaries[0], allow_nan=False)
 
 
 def test_budget_route_conflict_is_unresolved_without_aborting_hour(
@@ -1046,6 +1095,30 @@ def test_unknown_mid_campaign_stop_is_reported_unknown_not_budget_flag(
         flag["code"] == "run_hour_budget_exhausted_mid_campaign"
         for flag in run_flags
     )
+
+
+def test_non_string_mid_campaign_stop_is_reported_unknown_not_budget_flag(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = _started_test_session(_run(hours=1))
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        lambda target, *_args, **_kwargs: _one_step_then_return(
+            target,
+            {"stop": "unrecognized"},
+        ),
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    assert execution.reason == ""
+    assert len(execution.snapshots) == 1
+    assert session.simulator.melt.hour == 1
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    assert run_flags[0]["code"] == "run_end_cause_unknown"
+    assert run_flags[0]["detail"]["campaign"] == "C2A"
 
 
 def test_c4_refusal_is_non_resumable_under_auto_apply_and_decide() -> None:

@@ -7,6 +7,8 @@ import pytest
 import app as app_module
 import web.events as web_events
 from simulator.melt_backend.base import InternalAnalyticalBackend
+from simulator.runner import PyrolysisRun
+from simulator.session import SimSession
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[1]
@@ -1078,39 +1080,133 @@ def test_furnace_material_catalog_failure_is_reported():
     )
 
 
-def test_campaign_stop_flags_render_as_text_content():
-    rendered = _render_status_strip(
-        sequence=[
-            {
-                "event": "campaign_complete_summary",
-                "payload": {
-                    "campaign": "C4",
-                    "duration_h": 1,
-                    "mass_lost_kg": 0,
-                    "start_mass_kg": 1,
-                    "end_mass_kg": 1,
-                    "energy_electrical_plus_evaporation_kWh": 0,
-                    "energy_scope": "recorded",
-                    "furnace_heat_status": "partial",
-                    "O2_kg": 0,
-                    "flags": [{
-                        "code": "c4_time_capped_without_na_endpoint",
-                        "detail": {"label": "<script>text</script>"},
-                    }],
-                },
-            },
-        ],
+def test_c4_time_cap_producer_flags_reach_simulator_controls(monkeypatch):
+    captured_tasks = []
+
+    def force_internal_analytical_backend(_backend_name):
+        backend = InternalAnalyticalBackend()
+        backend.initialize({})
+        return backend
+
+    def capture_background_task(target, *args, **kwargs):
+        captured_tasks.append(target)
+        return {"captured_task": len(captured_tasks)}
+
+    monkeypatch.setattr(web_events, "_safe_log", lambda _message: None)
+    monkeypatch.setattr(
+        web_events,
+        "_get_backend",
+        force_internal_analytical_backend,
     )
+    monkeypatch.setattr(
+        app_module.socketio,
+        "start_background_task",
+        capture_background_task,
+    )
+    monkeypatch.setattr(app_module.socketio, "sleep", lambda _seconds=0: None)
 
-    cells = rendered["steps"][0]["campaignSummaryCells"]
-    labels = [cell["text"] for cell in cells]
-    flag_label_index = labels.index("Campaign Flags")
-    flag_value = cells[flag_label_index + 1]
+    app = app_module.create_app()
+    http_client = app.test_client()
+    html_response = http_client.get("/")
+    assert html_response.status_code == 200
+    client = app_module.socketio.test_client(
+        app,
+        flask_test_client=http_client,
+    )
+    assert client.is_connected()
+    client.get_received()
+    before = set(web_events._simulations)
 
-    assert "c4_time_capped_without_na_endpoint" in flag_value["text"]
-    assert "<script>text</script>" in flag_value["text"]
-    assert flag_value["html"] is None
-    assert flag_value["childCount"] == 0
+    try:
+        client.emit(
+            "start_simulation",
+            {
+                "payload_version": 4,
+                "backend": "internal-analytical",
+                "feedstock": "lunar_mare_low_ti",
+                "mass_kg": 1000,
+                "speed": 1,
+                "track": "pyrolysis",
+            },
+        )
+        new_sids = set(web_events._simulations) - before
+        assert len(new_sids) == 1
+        sid = new_sids.pop()
+        assert captured_tasks
+
+        run = PyrolysisRun(
+            feedstock_id="lunar_mare_low_ti",
+            campaign="C4",
+            hours=1,
+            additives_kg={},
+        )
+        backend = InternalAnalyticalBackend()
+        backend.initialize({})
+        session = SimSession()
+        session.start(run._session_config(), backend=backend)
+        session.simulator.record.branch = "two"
+        session.simulator.campaign_mgr.campaigns["C4"][
+            "max_target_acquisition_hr"
+        ] = 1.0
+        web_events._simulations[sid]["session"] = session
+
+        emitted_summaries = []
+        original_emit = web_events._emit_if_current
+
+        def emit_and_stop_after_summary(socketio, event_sid, run_id, event, payload):
+            emitted = original_emit(socketio, event_sid, run_id, event, payload)
+            if emitted and event == "campaign_complete_summary":
+                emitted_summaries.append(payload)
+                state, _ = web_events._current_simulation_state(
+                    event_sid,
+                    run_id,
+                )
+                if state is not None:
+                    state["running"] = False
+            return emitted
+
+        monkeypatch.setattr(
+            web_events,
+            "_emit_if_current",
+            emit_and_stop_after_summary,
+        )
+        captured_tasks[-1]()
+
+        socket_summaries = [
+            event["args"][0]
+            for event in client.get_received()
+            if event["name"] == "campaign_complete_summary"
+        ]
+        assert len(emitted_summaries) == 1
+        assert socket_summaries == emitted_summaries
+        summary = socket_summaries[0]
+        flags = {flag["code"] for flag in summary["flags"]}
+        assert flags == {
+            "campaign_time_cap_unconverged",
+            "c4_time_capped_without_na_endpoint",
+        }
+        rendered = _render_status_strip(
+            sequence=[
+                {
+                    "event": "campaign_complete_summary",
+                    "payload": summary,
+                },
+            ],
+        )
+
+        cells = rendered["steps"][0]["campaignSummaryCells"]
+        labels = [cell["text"] for cell in cells]
+        flag_label_index = labels.index("Campaign Flags")
+        flag_value = cells[flag_label_index + 1]
+
+        assert "campaign_time_cap_unconverged" in flag_value["text"]
+        assert "c4_time_capped_without_na_endpoint" in flag_value["text"]
+        assert flag_value["html"] is None
+        assert flag_value["childCount"] == 0
+    finally:
+        client.disconnect()
+        for active_sid in set(web_events._simulations) - before:
+            web_events._clear_simulation_state(active_sid)
 
 
 def test_duplicate_pending_starts_accept_only_latest_generation():

@@ -60,6 +60,7 @@ from simulator.config import (
 from simulator.evaporation import EvaporationFluxRefusal
 from simulator.fidelity_vocabulary import canonicalize_fidelity_emission
 from simulator.feedstock_composition import iron_oxide_values
+from simulator.run_diagnostics import guard_run_diagnostic
 from simulator.campaigns import (
     CampaignManager,
     CampaignPressureSetpointRefusal,
@@ -1369,19 +1370,42 @@ class PyrolysisRun:
                 )
         run_metadata = output.get("run_metadata")
         if isinstance(run_metadata, dict):
-            try:
-                run_flags = tuple(getattr(execution, "run_flags", None) or ())
-            except Exception:
-                run_flags = ()
+            def _optional_execution_diagnostics(attribute: str) -> Any:
+                def _read() -> list[Mapping[str, Any]]:
+                    value = getattr(execution, attribute, None)
+                    if value is None:
+                        return []
+                    if isinstance(value, (str, bytes, Mapping)):
+                        raise TypeError(
+                            f"execution.{attribute} must be a sequence of mappings"
+                        )
+                    values = list(value)
+                    if any(not isinstance(item, Mapping) for item in values):
+                        raise TypeError(
+                            f"execution.{attribute} must contain mappings"
+                        )
+                    return values
+
+                return guard_run_diagnostic(_read)
+
+            run_flags_result = _optional_execution_diagnostics("run_flags")
+            campaign_stops_result = _optional_execution_diagnostics(
+                "campaign_stops"
+            )
+            run_flags = (
+                run_flags_result if isinstance(run_flags_result, list) else []
+            )
+            unresolved_flags = (
+                [] if isinstance(run_flags_result, list) else [run_flags_result]
+            )
+            if not isinstance(campaign_stops_result, list):
+                unresolved_flags.append(campaign_stops_result)
+                campaign_stops = []
+            else:
+                campaign_stops = campaign_stops_result
+            run_flags.extend(unresolved_flags)
             if run_flags:
                 run_metadata["run_flags"] = list(run_flags)
-
-            try:
-                campaign_stops = tuple(
-                    getattr(execution, "campaign_stops", None) or ()
-                )
-            except Exception:
-                campaign_stops = ()
             if campaign_stops:
                 run_metadata["campaign_stops"] = list(campaign_stops)
         return output
