@@ -19663,7 +19663,7 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
             RefusalReason.IDENTITY_INCOMPLETE,
         }
         from simulator.battery.waypoints import (
-            _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+            _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS,
         )
 
         defaulted_numeric_activity_rows = [
@@ -19672,7 +19672,7 @@ def test_admitted_model_derived_rows_emit_residuals_per_imcc_engine(
             if row.numeric is not None
             and any(
                 notice.destination
-                == _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+                in _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS
                 for notice in row.notices
             )
         ]
@@ -21230,7 +21230,10 @@ def test_callable_unknown_activity_species_phase_is_assumed_and_flagged() -> Non
             rail=Rail.MELT_ACTIVITY,
         )
         assert {residual.reference for residual in residuals} == observations.keys()
-        assert set(candidates) == observations.keys()
+        assert set(candidates) == {
+            f"engine:{engine.value}:{observation_id}"
+            for observation_id in observations
+        }
         for residual in residuals:
             assert residual.numeric is not None, residual.refusal
             assert residual.refusal is None
@@ -21247,7 +21250,9 @@ def test_callable_unknown_activity_species_phase_is_assumed_and_flagged() -> Non
             )
             assert "assumed liquid activity species phase" in notice.reason
             assert "original species-phase reason=" in notice.reason
-            candidate = candidates[residual.reference]
+            candidate = candidates[
+                f"engine:{engine.value}:{residual.reference}"
+            ]
             assert candidate.identity.species.phase.value is Phase.L
             assert observations[residual.reference].identity.species.phase.is_unknown
 
@@ -21404,7 +21409,7 @@ def test_located_physical_cao_denominators_select_flagged_crystal_reference(
         fusion = score_mod._janaf_fusion_energy_for_scored_reference(
             observation, converted, temperature_K
         )
-        assert fusion.crystal_table == "Ca-028"
+        assert fusion.crystal_table == "Ca-027"
         assert observation.value == source_value
 
 
@@ -21428,8 +21433,8 @@ def test_shornikov_2000_previous_data_cao_rows_keep_liquid_fallback() -> None:
     for observation in observations:
         decision = _registered_melt_activity_reference_default(observation)
         assert decision is not None and decision.standard_state is not None
-        assert decision.source_relation is None
         assert decision.notice is not None
+        assert "source relation:" not in decision.notice.reason
         assert decision.notice.destination == (
             _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
         )

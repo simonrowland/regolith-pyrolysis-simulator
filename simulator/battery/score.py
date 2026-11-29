@@ -13196,6 +13196,21 @@ def _carry_prediction_reference(
         and request_reference.is_value
     ):
         identity = replace(identity, reference_state=request_reference)
+    request_species = observation.identity.species
+    result_species = identity.species
+    assumed_species_phase = any(
+        notice.kind is NoticeKind.FALLBACK
+        and "assumed liquid activity species phase" in notice.reason
+        for notice in reference_notices
+    )
+    if assumed_species_phase and request_species is not None:
+        if result_species is None:
+            identity = replace(identity, species=request_species)
+        elif result_species.phase != request_species.phase:
+            identity = replace(
+                identity,
+                species=replace(result_species, phase=request_species.phase),
+            )
     return replace(
         prediction,
         identity=identity,
