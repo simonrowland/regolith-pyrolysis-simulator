@@ -3035,6 +3035,7 @@ def _admit_stored_row(
     validate_physics_bucket_index: bool = True,
     validate_unselected_ladder_indexes: bool = True,
     strict_vapor_gate: bool = False,
+    preserve_seed_policy_runtime_errors: bool = False,
 ) -> _AdmittedStoredRow | None:
     """Admit one row using source-import or ordinary-reader check order.
 
@@ -3043,7 +3044,8 @@ def _admit_stored_row(
     Ordinary readers check the codec, decode payload shape, and only then
     evaluate strict-vapor policy on a replayable current-codec row.
     Attached recapture may validate source provenance independently of the
-    store's strict-vapor setting.
+    store's strict-vapor setting. Direct cache seeding may preserve policy
+    RuntimeErrors to match its source-validation contract.
     """
 
     if store_kind not in {"pt0", "pt1"}:
@@ -3527,11 +3529,9 @@ def _admit_stored_row(
         _PT1SourcePayloadInvalid,
     ):
         raise
-    except RuntimeError:
-        # Policy and authority validators own their RuntimeError contract. Do
-        # not misreport those failures as stored-byte corruption for callers.
-        raise
     except Exception as exc:
+        if preserve_seed_policy_runtime_errors and isinstance(exc, RuntimeError):
+            raise
         row_hash = key_hash
         try:
             row_hash = str(raw_row.get("key_hash", row_hash))

@@ -142,7 +142,11 @@ def _source_payload_rows(source: Path) -> list[sqlite3.Row]:
         con.close()
 
 
-def validate_cache_source_rows(source: Path) -> list[dict[str, Any]]:
+def validate_cache_source_rows(
+    source: Path,
+    *,
+    preserve_seed_policy_runtime_errors: bool = False,
+) -> list[dict[str, Any]]:
     validate_source_schema(source)
     rows = _source_payload_rows(source)
     validated_rows: list[dict[str, Any]] = []
@@ -152,6 +156,9 @@ def validate_cache_source_rows(source: Path) -> list[dict[str, Any]]:
                 raw_row,
                 store_kind="pt1",
                 strict_source_validation=True,
+                preserve_seed_policy_runtime_errors=(
+                    preserve_seed_policy_runtime_errors
+                ),
             )
         except _PT1SourcePayloadInvalid as exc:
             raise CacheSourceRowInvalid(
@@ -245,7 +252,15 @@ def seed_cache(target: Path, sources: Iterable[Path]) -> dict[str, Any]:
     validated_sources: list[tuple[Path, list[dict[str, Any]]]] = []
     for source in discovered:
         if source.resolve() != target_resolved:
-            validated_sources.append((source, validate_cache_source_rows(source)))
+            validated_sources.append(
+                (
+                    source,
+                    validate_cache_source_rows(
+                        source,
+                        preserve_seed_policy_runtime_errors=True,
+                    ),
+                )
+            )
     validated_by_source = {
         source.resolve(): rows for source, rows in validated_sources
     }
