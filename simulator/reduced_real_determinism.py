@@ -3527,6 +3527,10 @@ def _admit_stored_row(
         _PT1SourcePayloadInvalid,
     ):
         raise
+    except RuntimeError:
+        # Policy and authority validators own their RuntimeError contract. Do
+        # not misreport those failures as stored-byte corruption for callers.
+        raise
     except Exception as exc:
         row_hash = key_hash
         try:
