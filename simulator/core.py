@@ -1554,6 +1554,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self.train = CondensationTrain.create_default(self.setpoints)
         self.overhead = OverheadGas()
         self._melt_headspace_composition_mbar: Dict[str, float] = {}
+        self._surface_backpressure_partials_Pa: Dict[str, float] = {}
+        self._surface_backpressure_diagnostic: Dict[str, Any] = {}
 
         # --- Batch record ---
         self.record = BatchRecord()
@@ -16323,6 +16325,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._wall_supply_computed_kg_hr = {}
         self._wall_supply_interval_physical_zero = None
         self._pre_evaporation_melt_oxide_kg = None
+        self._surface_backpressure_partials_Pa = {}
+        self._surface_backpressure_diagnostic = {}
         evap_flux = evaporation_flux_for_campaign_hour(
             evaporation_campaign=evaporation_campaign,
             host=self,
@@ -16399,12 +16403,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 evap_flux.update_totals()
             else:
-                evap_flux = self._calculate_evaporation(equilibrium)
-                evap_flux = self._apply_analytic_evaporation_depletion(
-                    evap_flux
+                evap_flux = self._calculate_surface_closed_evaporation(
+                    equilibrium
                 )
-        # Hertz-Knudsen reads the headspace persisted last step. A same-step
-        # ordinary-only provisional would replace that combined basis.
+        # C0 bakeout and the finite-capacity shadow retain their existing
+        # same-tick coupling; ordinary surface flux was closed above.
         bakeout_diag = self._apply_c0_bakeout(
             liquid_fraction=getattr(equilibrium, "liquid_fraction", None),
             headspace_mbar=None,
@@ -16548,21 +16551,64 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             transport_inlet_flux=inlet_flux,
             effective_transport_capacity=effective_transport_capacity,
         )
-        upstream_transport = self.overhead_model.estimate_transport_state(
-            inlet_flux,
-            self.melt,
-            p_downstream_bar=self._headspace_downstream_pressure_bar(
-                effective_transport_capacity
-            ),
-            effective_transport_capacity=effective_transport_capacity,
-        )
-        self._melt_headspace_composition_mbar = (
-            self.overhead_model.species_partial_pressures(
-                inlet_flux,
-                upstream_transport['vapor_pressure_mbar'],
-                self.species_formula_registry,
+        if capacity_result is not None:
+            # The finite-capacity solver owns this branch's coupled inventory
+            # closure. Preserve its upstream species state and add the declared
+            # cover species that are not represented in its stored holdup.
+            surface_partials_Pa = self.overhead_model.surface_cover_partials_Pa(
+                self.melt
             )
-        )
+            for species, pressure in capacity_result.partial_pressures_Pa.items():
+                surface_partials_Pa[str(species)] = max(
+                    surface_partials_Pa.get(str(species), 0.0),
+                    max(0.0, float(pressure)),
+                )
+        else:
+            surface_partials_Pa = self.overhead_model.surface_cover_partials_Pa(
+                self.melt
+            )
+            committed_species = tuple(sorted(
+                str(species)
+                for species, rate in inlet_flux.species_kg_hr.items()
+                if float(rate or 0.0) > 0.0
+            ))
+            if committed_species:
+                solved_partials = dict(
+                    getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
+                )
+                surface_guesses = {
+                    species: max(
+                        0.0,
+                        float(solved_partials.get(species, 0.0))
+                        - surface_partials_Pa.get(species, 0.0),
+                    )
+                    for species in committed_species
+                }
+                committed_state = self.overhead_model.surface_backpressure_partials(
+                    inlet_flux,
+                    self.melt,
+                    self.train,
+                    cover_partials_Pa=surface_partials_Pa,
+                    partial_pressure_guess_Pa=surface_guesses,
+                    vapor_pressure_data=self.vapor_pressures,
+                    species_formula_registry=self.species_formula_registry,
+                    species_ids=committed_species,
+                    carrier_gas=self._resolve_condensation_carrier_gas(),
+                )
+                surface_partials_Pa.update(
+                    committed_state['partial_pressures_Pa']
+                )
+                self._surface_backpressure_diagnostic[
+                    'committed_flux_reprojection'
+                ] = committed_state
+            self._surface_backpressure_partials_Pa = dict(
+                surface_partials_Pa
+            )
+        self._melt_headspace_composition_mbar = {
+            species: pressure / 100.0
+            for species, pressure in surface_partials_Pa.items()
+            if pressure > 0.0
+        }
         if capacity_result is not None and effective_transport_capacity is None:
             self.overhead.transport_saturation_pct = (
                 capacity_result.saturation.combined * 100.0
@@ -17040,6 +17086,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         pipe_length_m = max(0.0, float(getattr(pipe, 'length_m', 0.0) or 0.0))
         if pipe_length_m > 0.0:
             self.overhead_model.pipe_length_m = pipe_length_m
+        self.overhead_model.pipe_geometry_defaulted = self.lab_geometry is None
 
     # ------------------------------------------------------------------
     # Decision handling
