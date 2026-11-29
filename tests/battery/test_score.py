@@ -15915,6 +15915,7 @@ def test_solid_activity_fusion_conversion_reports_positive_offset(
     polymorph: str,
     expected_offset: Decimal | None,
     tables: tuple[str, str],
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from simulator.battery.enums import Polymorph
     from simulator.battery.generators.janaf import janaf_fusion_energy
@@ -15974,6 +15975,46 @@ def test_solid_activity_fusion_conversion_reports_positive_offset(
     assert f"T={temperature} K" in notice.reason
     assert "reference-state conversion (not model error)" in notice.reason
     assert converted.identity.reference_state.value.endmember.phase.value is Phase.L
+    if formula == "SiO2":
+        # O-038 prints high-cristobalite -> liquid at 1996 +/- 5 K, so its
+        # accepted band is [1991, 2001] K. The owner crossing is inside it.
+        assert "accepted_Tm_band=[1991,2001] K" in notice.reason
+        assert f"JANAF_Tm={fusion.melting_temperature_K} K" in notice.reason
+        assert (
+            "JANAF table crossing is within the printed accepted melting-point band"
+            in notice.reason
+        )
+        assert "JANAF_from_accepted_Tm_band=" not in notice.reason
+        assert "mismatch adds uncertainty" not in notice.reason
+
+        import simulator.reference_data.janaf as janaf_owner
+
+        real_pair_resolver = janaf_owner._janaf_fusion_energy_for_pair
+
+        def crossing_one_kelvin_above_band(oxide, solid_table, liquid_table, at_K):
+            result = real_pair_resolver(oxide, solid_table, liquid_table, at_K)
+            if (solid_table, liquid_table) == ("O-035", "O-038"):
+                # 2002 K is one K above the O-038-derived upper edge, 2001 K.
+                return replace(result, melting_temperature_K=Decimal("2002"))
+            return result
+
+        monkeypatch.setattr(
+            janaf_owner,
+            "_janaf_fusion_energy_for_pair",
+            crossing_one_kelvin_above_band,
+        )
+        outside_band = fusion_comparison_reference(
+            reference, engine=Engine.OPENIMCC
+        )
+        outside_notice = next(
+            item
+            for item in outside_band.notices
+            if item.reason.startswith("reference_converted_via_fusion;")
+        )
+        assert "JANAF_Tm=2002 K" in outside_notice.reason
+        assert "accepted_Tm_band=[1991,2001] K" in outside_notice.reason
+        assert "JANAF_from_accepted_Tm_band=1 K" in outside_notice.reason
+        assert "table/accepted melting-point mismatch" in outside_notice.reason
 
 
 def test_periclase_fusion_conversion_uses_restored_janaf_rows() -> None:
@@ -18795,8 +18836,9 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
     # The owner selects JANAF Ca-027/Ca-028: their 2000 K delta-f G values
     # (-401.713 and -372.176 kJ/mol) differ by 29.537 kJ/mol; their equal
     # 3200 K values (-176.673) make the owner crossing exactly 3200.0 K and
-    # delta-G zero there. Ca-028's printed transition is 2886 K, so the
-    # 2000 K notices below derive distance=3200-2000=1200 K and accepted_Tm.
+    # delta-G zero there. The existing code anchor is 2886 K; Ca-028 itself
+    # prints 3200 +/- 50 K. This separate car preserves the code pin, so its
+    # 2000 K notices derive distance=3200-2000=1200 K and report that anchor.
     fusion = janaf_fusion_energy("CaO", temperature)
     assert fusion.delta_g_fus_kJ_per_mol == Decimal("29.537")
     assert fusion.melting_temperature_K == Decimal("3200.0")

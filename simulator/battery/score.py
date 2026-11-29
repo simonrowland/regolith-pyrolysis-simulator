@@ -5409,13 +5409,47 @@ def fusion_comparison_reference(
         fusion_distance = (
             f"distance_above_JANAF_Tm={temperature_K - fusion.melting_temperature_K} K"
         )
-        fusion_reference_note = "liquid is stable above the JANAF fusion crossing"
     else:
         fusion_distance = f"distance_below_JANAF_Tm={extrapolation_K} K"
-        fusion_reference_note = (
-            "table/accepted melting-point mismatch adds uncertainty to the "
-            "metastable-liquid reference"
+    accepted_tm_uncertainty = fusion.accepted_melting_temperature_uncertainty_K
+    if accepted_tm_uncertainty is None:
+        accepted_tm_detail = f"JANAF_minus_accepted_Tm={mismatch_K} K; "
+        if temperature_K >= fusion.melting_temperature_K:
+            fusion_reference_note = "liquid is stable above the JANAF fusion crossing"
+        else:
+            fusion_reference_note = (
+                "table/accepted melting-point mismatch adds uncertainty to the "
+                "metastable-liquid reference"
+            )
+    else:
+        accepted_tm_low = (
+            fusion.accepted_melting_temperature_K - accepted_tm_uncertainty
         )
+        accepted_tm_high = (
+            fusion.accepted_melting_temperature_K + accepted_tm_uncertainty
+        )
+        accepted_tm_detail = (
+            f"accepted_Tm_band=[{accepted_tm_low},{accepted_tm_high}] K; "
+        )
+        if fusion.melting_temperature_K < accepted_tm_low:
+            mismatch_from_band = fusion.melting_temperature_K - accepted_tm_low
+        elif fusion.melting_temperature_K > accepted_tm_high:
+            mismatch_from_band = fusion.melting_temperature_K - accepted_tm_high
+        else:
+            mismatch_from_band = None
+        if mismatch_from_band is None:
+            fusion_reference_note = (
+                "JANAF table crossing is within the printed "
+                "accepted melting-point band"
+            )
+        else:
+            accepted_tm_detail += (
+                f"JANAF_from_accepted_Tm_band={mismatch_from_band} K; "
+            )
+            fusion_reference_note = (
+                "table/accepted melting-point mismatch adds uncertainty to the "
+                "metastable-liquid reference"
+            )
     notice = Notice(
         kind=NoticeKind.DERIVATION_USES_COMPILATION,
         affected_quantities=(Quantity.ACTIVITY,),
@@ -5428,7 +5462,7 @@ def fusion_comparison_reference(
             f"DeltaG_fus={fusion.delta_g_fus_kJ_per_mol} kJ/mol; T={temperature_K} K; "
             f"JANAF_Tm={fusion.melting_temperature_K} K; {fusion_distance}; "
             f"accepted_Tm~{fusion.accepted_melting_temperature_K} K; "
-            f"JANAF_minus_accepted_Tm={mismatch_K} K; "
+            f"{accepted_tm_detail}"
             f"{fusion_reference_note}; tables={fusion.crystal_table}/"
             f"{fusion.liquid_table}; source_sha256={fusion.source_sha256[0]}/"
             f"{fusion.source_sha256[1]}"
