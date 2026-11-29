@@ -16,6 +16,7 @@ from engines.builtin.vapor_pressure import VaporPressureRangeError
 from simulator.accounting.ledger import snapshot_atom_ledger
 from simulator.backends import requires_stage0_subprocess
 from simulator.campaigns import (
+    CAMPAIGN_STOP_REASONS,
     CampaignHoldTargetRefusal,
     CampaignPressureSetpointRefusal,
     CampaignSetpointMissingRefusal,
@@ -36,13 +37,10 @@ from simulator.melt_backend.melt_envelope import (
 from simulator.pumping_cost import pumping_context_from_sim
 from simulator.session import (
     DecisionPolicy,
-    DRIVER_STOP_ENDPOINT_MET,
     DRIVER_STOP_HOUR_LIMIT,
     DRIVER_STOP_PENDING_DECISION,
-    DRIVER_STOP_REFUSED,
     DRIVER_STOP_REASONS,
     DRIVER_STOP_STAGE0_EXIT,
-    DRIVER_STOP_TIME_CAP,
     SimSession,
     SimSessionConfig,
     _at_stage0_exit as _session_at_stage0_exit,
@@ -52,6 +50,7 @@ from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.run_diagnostics import (
     UNRESOLVED_RUN_DIAGNOSTIC_CODE,
     guard_run_diagnostic,
+    unresolved_run_diagnostic,
     validated_diagnostic_flags,
 )
 from simulator.state import CampaignPhase, HourSnapshot
@@ -143,14 +142,6 @@ class RunExecution:
     run_flags: tuple[Mapping[str, Any], ...] = ()
 
 
-_CAMPAIGN_STOP_REASONS = frozenset({
-    DRIVER_STOP_ENDPOINT_MET,
-    DRIVER_STOP_TIME_CAP,
-    DRIVER_STOP_REFUSED,
-    "stop_reason_unrecorded",
-})
-
-
 def campaign_stop_record(
     summary: Mapping[str, Any] | None,
 ) -> dict[str, Any] | None:
@@ -164,7 +155,7 @@ def campaign_stop_record(
     if not isinstance(summary, Mapping):
         return None
     reason = str(summary.get("stop_reason") or "")
-    if reason not in _CAMPAIGN_STOP_REASONS:
+    if reason not in CAMPAIGN_STOP_REASONS:
         return None
     record: dict[str, Any] = {
         "campaign": str(summary.get("campaign") or ""),
@@ -174,14 +165,26 @@ def campaign_stop_record(
     detail = summary.get("stop_detail", summary.get("detail"))
     if detail:
         record["detail"] = str(detail)
-    flags = guard_run_diagnostic(
-        lambda: validated_diagnostic_flags(summary.get("flags", []))
-    )
-    if isinstance(flags, list):
+    raw_flags = summary.get("flags", [])
+    if isinstance(raw_flags, list):
+        flags = []
+        for index, flag in enumerate(raw_flags):
+            try:
+                serialized = json.loads(json.dumps(
+                    validated_diagnostic_flags([flag])[0],
+                    allow_nan=False,
+                ))
+            except Exception as exc:  # noqa: BLE001 -- isolate each flag
+                serialized = unresolved_run_diagnostic(exc)
+                serialized["index"] = index
+            flags.append(serialized)
         if flags:
             record["flags"] = flags
     else:
-        record["flags"] = [flags]
+        flags = guard_run_diagnostic(
+            lambda: validated_diagnostic_flags(raw_flags)
+        )
+        record["flags"] = flags if isinstance(flags, list) else [flags]
     return record
 
 
@@ -567,9 +570,7 @@ class RunExecutor:
                 and driver_return_reason == DRIVER_STOP_HOUR_LIMIT
             )
         )
-        if driver_finished and (
-            steps_run or driver_return_is_hour_limit is True
-        ):
+        if driver_finished:
             if (
                 driver_return_is_hour_limit is True
                 and not until_campaign_complete
@@ -640,22 +641,26 @@ class RunExecutor:
                         }
 
                     def _budget_context() -> dict[str, Any]:
+                        def _decision_detail(
+                            decision: Any,
+                            *,
+                            decision_dependent: bool = False,
+                        ) -> dict[str, Any]:
+                            detail = guard_run_diagnostic(lambda: {
+                                "decision_type": decision.decision_type.name,
+                                "options": list(decision.options),
+                                "recommendation": decision.recommendation,
+                            })
+                            if decision_dependent:
+                                detail["decision_dependent"] = True
+                            detail["context"] = guard_run_diagnostic(
+                                lambda: decision.context
+                            )
+                            return detail
+
                         pending = session.pending_decision()
                         if pending is not None:
-                            pending_detail = {
-                                "decision_type": pending.decision_type.name,
-                                "options": list(pending.options),
-                                "recommendation": pending.recommendation,
-                                "context": pending.context,
-                            }
-                            return {
-                                "pending_decision": json.loads(
-                                    json.dumps(
-                                        pending_detail,
-                                        allow_nan=False,
-                                    )
-                                )
-                            }
+                            return {"pending_decision": _decision_detail(pending)}
                         route_manager = copy.copy(sim.campaign_mgr)
                         route_record = copy.copy(sim.record)
                         route_record.decisions = list(sim.record.decisions)
@@ -672,18 +677,9 @@ class RunExecutor:
                                     current,
                                     route_record,
                                 )
-                                upcoming_detail = {
-                                    "decision_type": upcoming.decision_type.name,
-                                    "options": list(upcoming.options),
-                                    "recommendation": upcoming.recommendation,
-                                    "context": upcoming.context,
-                                    "decision_dependent": True,
-                                }
-                                upcoming_detail = json.loads(
-                                    json.dumps(
-                                        upcoming_detail,
-                                        allow_nan=False,
-                                    )
+                                upcoming_detail = _decision_detail(
+                                    upcoming,
+                                    decision_dependent=True,
                                 )
                                 break
                             if successor is CampaignPhase.COMPLETE:

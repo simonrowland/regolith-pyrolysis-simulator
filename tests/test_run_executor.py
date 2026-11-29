@@ -8,6 +8,7 @@ from types import SimpleNamespace
 
 import pytest
 
+import simulator.run_executor as run_executor_module
 from simulator.accounting.ledger import AtomLedger, snapshot_atom_ledger
 from simulator.campaigns import (
     CampaignHoldTargetRefusal,
@@ -588,6 +589,196 @@ def test_campaign_stop_record_rejects_malformed_flags_collection(
     }]
 
 
+@pytest.mark.parametrize(
+    "producer",
+    ["executor_compactor", "budget_context", "runner_projection"],
+)
+def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
+    producer: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    before = {
+        "kind": "run_diagnostic",
+        "code": "campaign_time_cap_unconverged",
+        "detail": {"campaign": "C4", "successor": "C2A"},
+    }
+    malformed = {
+        "kind": "run_diagnostic",
+        "code": "unrelated_flag",
+        "detail": {"measurement": float("nan")},
+    }
+    after = {
+        "kind": "run_diagnostic",
+        "code": "c4_time_capped_without_na_endpoint",
+        "detail": {"campaign": "C4", "threshold": 0.5},
+    }
+    expected_flags = [
+        before,
+        {
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "ValueError",
+            "index": 1,
+        },
+        after,
+    ]
+
+    if producer == "executor_compactor":
+        summary = {
+            "campaign": "C4",
+            "stop_reason": "time_cap",
+            "duration_h": 3,
+            "flags": [before, malformed, after],
+        }
+        record = campaign_stop_record(summary)
+
+        assert record is not None
+        assert record["campaign"] == "C4"
+        assert record["stop_reason"] == "time_cap"
+        assert record["duration_h"] == 3
+        assert record["flags"] == expected_flags
+
+        original_compactor = run_executor_module.campaign_stop_record
+
+        def collection_guard_mutant(summary):
+            mutated = original_compactor(summary)
+            if mutated is not None:
+                mutated["flags"] = [{
+                    "kind": "run_diagnostic",
+                    "code": "diagnostic_unresolved",
+                    "error_type": "ValueError",
+                }]
+            return mutated
+
+        with monkeypatch.context() as mutation:
+            mutation.setattr(
+                run_executor_module,
+                "campaign_stop_record",
+                collection_guard_mutant,
+            )
+            with pytest.raises(AssertionError):
+                assert (
+                    run_executor_module.campaign_stop_record(summary)["flags"]
+                    == expected_flags
+                )
+        return
+
+    if producer == "budget_context":
+        run = _run(hours=1)
+        session = _started_test_session(run)
+        context = {}
+        context["self"] = context
+        pending = DecisionPoint(
+            DecisionType.BRANCH_ONE_TWO,
+            options=["two", "one"],
+            recommendation="two",
+            context=context,
+        )
+        monkeypatch.setattr(
+            session,
+            "pending_decision",
+            lambda: pending if session.simulator.melt.hour else None,
+        )
+
+        execution = RunExecutor().execute_session(session, hours=1)
+
+        assert execution.status == "partial"
+        assert len(execution.snapshots) == 1
+        run_flags = getattr(execution, "run_flags", ())
+        assert len(run_flags) == 1
+        budget_flag = run_flags[0]
+        assert budget_flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+        detail = budget_flag["detail"]
+        assert detail["campaign"] == "C2A"
+        assert detail["steps"] == 1
+        assert detail["limit"] == 1
+        assert detail["hours_run_in_campaign"] == 1
+        assert detail["pending_decision"] == {
+            "decision_type": "BRANCH_ONE_TWO",
+            "options": ["two", "one"],
+            "recommendation": "two",
+            "context": {
+                "kind": "run_diagnostic",
+                "code": "diagnostic_unresolved",
+                "error_type": "ValueError",
+            },
+        }
+        return
+
+    stale_flag = {"kind": "run_diagnostic", "code": "stale_flag"}
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+        run_metadata_overrides={"run_flags": [stale_flag]},
+    )
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: {
+            "status": "ok",
+            "run_metadata": {
+                "marker": "fresh",
+                "run_flags": [stale_flag],
+            },
+        },
+    )
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(before, malformed, after),
+        campaign_stops=({
+            "campaign": "C4",
+            "stop_reason": "time_cap",
+            "duration_h": 3,
+            "flags": [before, malformed, after],
+        },),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["marker"] == "fresh"
+    assert payload["run_metadata"]["run_flags"] == expected_flags
+    assert payload["run_metadata"]["campaign_stops"] == [{
+        "campaign": "C4",
+        "stop_reason": "time_cap",
+        "duration_h": 3,
+        "flags": expected_flags,
+    }]
+
+
+def test_fresh_runner_output_clears_stale_run_flags_override(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    stale_flag = {"kind": "run_diagnostic", "code": "stale_flag"}
+    run = _run(
+        hours=1,
+        run_metadata_overrides={
+            "started_at_utc": "2026-05-30T00:00:00Z",
+            "kernel_commit_sha": "run-executor-fixture",
+            "run_flags": [stale_flag],
+        },
+    )
+    session = _started_test_session(run)
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        lambda target, *_args, **_kwargs: _one_step_then_return(
+            target,
+            "campaign_complete",
+        ),
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert getattr(execution, "run_flags", ()) == ()
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["run_flags"] == []
+
+
 @pytest.mark.parametrize("successor_hours", [3, 5])
 def test_budget_boundary_fields_describe_only_the_final_step(
     successor_hours: int,
@@ -895,8 +1086,16 @@ def _one_step_then_return(session: SimSession, reason):
 
 
 @pytest.mark.parametrize(
-    "driver_return_reason",
+    ("driver_return_reason", "unknown_end"),
     [
+        ("campaign_complete", False),
+        ("pending_decision", False),
+        ("stage0_exit", False),
+        ("endpoint_met", True),
+        ("time_cap", True),
+        ("refused", True),
+    ],
+    ids=[
         "campaign_complete",
         "pending_decision",
         "stage0_exit",
@@ -908,6 +1107,7 @@ def _one_step_then_return(session: SimSession, reason):
 def test_non_hour_driver_return_does_not_create_budget_flag(
     monkeypatch: pytest.MonkeyPatch,
     driver_return_reason: str,
+    unknown_end: bool,
 ) -> None:
     session = _started_test_session(_run(hours=1))
     monkeypatch.setattr(
@@ -924,7 +1124,14 @@ def test_non_hour_driver_return_does_not_create_budget_flag(
     assert session.simulator.melt.hour == 1
     assert execution.status == "ok"
     assert execution.reason == ""
-    assert getattr(execution, "run_flags", ()) == ()
+    run_flags = getattr(execution, "run_flags", ())
+    assert not any(
+        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+        for flag in run_flags
+    )
+    assert [flag["code"] for flag in run_flags] == (
+        ["run_end_cause_unknown"] if unknown_end else []
+    )
 
 
 def test_hour_budget_flag_suppressed_for_until_campaign_complete(
@@ -1042,6 +1249,7 @@ def test_recursive_pending_context_is_unresolved_without_aborting_hour(
     pending = DecisionPoint(
         DecisionType.BRANCH_ONE_TWO,
         options=["two", "one"],
+        recommendation="two",
         context=context,
     )
     monkeypatch.setattr(
@@ -1057,20 +1265,24 @@ def test_recursive_pending_context_is_unresolved_without_aborting_hour(
     assert len(execution.snapshots) == 1
     assert session.simulator.melt.hour == 1
     run_flags = getattr(execution, "run_flags", ())
-    assert len(run_flags) == 2
+    assert len(run_flags) == 1
     budget_flag = next(
         flag for flag in run_flags
         if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
-    )
-    unresolved = next(
-        flag for flag in run_flags
-        if flag["code"] == "diagnostic_unresolved"
     )
     assert budget_flag["detail"]["campaign"] == "C2A"
     assert budget_flag["detail"]["steps"] == 1
     assert budget_flag["detail"]["limit"] == 1
     assert budget_flag["detail"]["hours_run_in_campaign"] == 1
-    assert unresolved["error_type"] == "ValueError"
+    pending_detail = budget_flag["detail"]["pending_decision"]
+    assert pending_detail["decision_type"] == "BRANCH_ONE_TWO"
+    assert pending_detail["options"] == ["two", "one"]
+    assert pending_detail["recommendation"] == "two"
+    assert pending_detail["context"] == {
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "ValueError",
+    }
     payload = run._build_output(execution)
     assert payload["run_metadata"]["run_flags"] == list(run_flags)
 
@@ -1249,6 +1461,30 @@ def test_unknown_mid_campaign_stop_is_reported_unknown_not_budget_flag(
         flag["code"] == "run_hour_budget_exhausted_mid_campaign"
         for flag in run_flags
     )
+
+
+def test_unknown_driver_return_before_first_step_is_reported(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = _started_test_session(_run(hours=1))
+
+    def return_without_steps(*_args, **_kwargs):
+        if False:
+            yield None
+
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        return_without_steps,
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "partial"
+    assert execution.snapshots == ()
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    assert run_flags[0]["code"] == "run_end_cause_unknown"
+    assert run_flags[0]["detail"]["campaign"] == "C2A"
 
 
 def test_non_string_mid_campaign_stop_is_reported_unknown_not_budget_flag(

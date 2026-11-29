@@ -15622,6 +15622,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         pending_decision: Any | None = None,
     ) -> dict:
         """Capture a summary of what happened during the just-completed campaign."""
+        from simulator.campaigns import (
+            CAMPAIGN_STOP_ENDPOINT_MET,
+            CAMPAIGN_STOP_REFUSED,
+            CAMPAIGN_STOP_TIME_CAP,
+            CAMPAIGN_STOP_UNRECORDED,
+        )
+
         duration_h = self.melt.hour - self._campaign_start_hour + 1
         end_mass = self.melt.total_mass_kg
         mass_lost = self._campaign_start_mass - end_mass
@@ -15706,15 +15713,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 summary['c2a_staged_termination'] = dict(staged)
         # Every completed step names endpoint_met, time_cap, or refused.
         # A missing token stays stop_reason_unrecorded. It is not endpoint_met.
-        stop_reason = 'stop_reason_unrecorded'
+        stop_reason = CAMPAIGN_STOP_UNRECORDED
         stop_detail = None
         refusal = None
         if campaign_name == 'C4':
             refusal = getattr(self, '_last_c4_refusal_diagnostic', None)
         elif campaign_name == 'C6':
             refusal = getattr(self, '_last_c6_refusal_diagnostic', None)
-        if isinstance(refusal, Mapping) and refusal.get('status') == 'refused':
-            stop_reason = 'refused'
+        if (
+            isinstance(refusal, Mapping)
+            and refusal.get('status') == CAMPAIGN_STOP_REFUSED
+        ):
+            stop_reason = CAMPAIGN_STOP_REFUSED
             diagnostic = refusal.get('diagnostic')
             if isinstance(diagnostic, Mapping):
                 stop_detail = (
@@ -15728,14 +15738,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             recorded = getattr(self.campaign_mgr, 'last_campaign_stop', None)
             if isinstance(recorded, Mapping):
                 token = str(recorded.get('stop_reason') or '')
-                if token in ('endpoint_met', 'time_cap', 'refused'):
+                if token in (
+                    CAMPAIGN_STOP_ENDPOINT_MET,
+                    CAMPAIGN_STOP_TIME_CAP,
+                    CAMPAIGN_STOP_REFUSED,
+                ):
                     stop_reason = token
                     stop_detail = recorded.get('detail')
         summary['stop_reason'] = stop_reason
         if stop_detail:
             summary['stop_detail'] = str(stop_detail)
         flags: list[dict[str, Any]] = []
-        if stop_reason == 'time_cap':
+        if stop_reason == CAMPAIGN_STOP_TIME_CAP:
             def _campaign_time_cap_flag() -> dict[str, Any]:
                 successor_name = (
                     successor.name
@@ -15761,7 +15775,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             flags.append(guard_run_diagnostic(_campaign_time_cap_flag))
         if c4_termination_unresolved is not None:
             flags.append(c4_termination_unresolved)
-        if stop_reason == 'time_cap' and campaign_name == 'C4':
+        if (
+            stop_reason == CAMPAIGN_STOP_TIME_CAP
+            and campaign_name == 'C4'
+        ):
             def _c4_time_cap_flag() -> dict[str, Any]:
                 termination = getattr(
                     self.campaign_mgr,

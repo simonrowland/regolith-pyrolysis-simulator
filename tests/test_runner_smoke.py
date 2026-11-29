@@ -341,11 +341,11 @@ def test_output_projection_preserves_green_execution_shape_in_both_envelopes(
     )
     success_expected = {
         "status": "ok",
-        "run_metadata": {"marker": "success"},
+        "run_metadata": {"marker": "success", "run_flags": []},
     }
     failure_expected = {
         "status": "failed",
-        "run_metadata": {"marker": "failure"},
+        "run_metadata": {"marker": "failure", "run_flags": []},
     }
     monkeypatch.setattr(
         run,
