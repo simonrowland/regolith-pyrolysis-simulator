@@ -2789,6 +2789,30 @@ def _reference_polymorph_notice(
     )
 
 
+def _fusion_band_comparison_notice_detail(
+    comparison: Any, *, crystal_table: str, liquid_table: str
+) -> str:
+    """Format the JANAF owner's typed crossing/band verdict for notices."""
+
+    accepted_band = comparison.accepted_band_K
+    if accepted_band is None:
+        return (
+            f"JANAF fusion crossing {comparison.crossing_K} K; "
+            f"tables={crystal_table}/{liquid_table}"
+        )
+    band_detail = (
+        f"accepted_Tm_band=[{accepted_band[0]},{accepted_band[1]}] K"
+    )
+    return (
+        f"JANAF fusion crossing {comparison.crossing_K} K; "
+        f"JANAF_minus_accepted_Tm={comparison.offset_from_nominal_K} K; "
+        f"{band_detail}; "
+        f"band_relation={comparison.relation}; "
+        f"liquid_status={comparison.liquid_status}; "
+        f"tables={crystal_table}/{liquid_table}"
+    )
+
+
 def _hematite_magnetite_equilibrium_fO2_Pa(temperature_K: Decimal) -> Decimal:
     """Oxygen pressure where pure hematite and pure magnetite are in equilibrium.
 
@@ -2884,6 +2908,9 @@ def _decide_omitted_reference_polymorph(
         _janaf_stable_crystal_set,
         janaf_solid_stability_transitions,
     )
+    from simulator.reference_data.janaf import (
+        _compare_fusion_crossing_to_accepted_band,
+    )
 
     if identity_axis == "species":
         endmember = identity.species
@@ -2970,15 +2997,24 @@ def _decide_omitted_reference_polymorph(
     except (ValueError, JANAFFusionPolymorphUnavailable) as exc:
         return None, missing(str(exc))
 
-    if temperature_K >= fusion.melting_temperature_K:
+    fusion_band_comparison = _compare_fusion_crossing_to_accepted_band(
+        fusion, temperature_K
+    )
+    fusion_band_notice_detail = _fusion_band_comparison_notice_detail(
+        fusion_band_comparison,
+        crystal_table=fusion.crystal_table,
+        liquid_table=fusion.liquid_table,
+    )
+
+    if fusion_band_comparison.liquid_status == "natural":
         return None, _reference_polymorph_notice(
             reference,
             kind=NoticeKind.INPUT_OMITTED,
             reason=REFERENCE_POLYMORPH_ABOVE_MELTING_REASON,
             band=(
                 f"T={temperature_K} K >= JANAF T_fus="
-                f"{fusion.melting_temperature_K} K; "
-                f"tables={fusion.crystal_table}/{fusion.liquid_table}"
+                f"{fusion_band_comparison.crossing_K} K; "
+                f"{fusion_band_notice_detail}"
             ),
             quantity=quantity,
         )
@@ -2986,7 +3022,10 @@ def _decide_omitted_reference_polymorph(
     try:
         transitions = janaf_solid_stability_transitions(formula)
     except JANAFFusionPolymorphUnavailable as exc:
-        return None, missing(f"incomplete JANAF stability candidate set: {exc}")
+        return None, missing(
+            "incomplete JANAF stability candidate set: "
+            f"{exc}; {fusion_band_notice_detail}"
+        )
     near = [
         item
         for item in transitions
@@ -3006,7 +3045,8 @@ def _decide_omitted_reference_polymorph(
                 f"{REFERENCE_POLYMORPH_INFERENCE_MARGIN_K} K of the JANAF "
                 f"solid-solid transition at {nearest.temperature_K} K "
                 f"({nearest.stable_below.polymorph.value}"
-                f"/{nearest.stable_above.polymorph.value})"
+                f"/{nearest.stable_above.polymorph.value}); "
+                f"{fusion_band_notice_detail}"
             ),
             quantity=quantity,
         )
@@ -3068,7 +3108,7 @@ def _decide_omitted_reference_polymorph(
             ),
             band=(
                 f"JANAF stable polymorph {selected.polymorph.value} "
-                f"table {selected.table_id}"
+                f"table {selected.table_id}; {fusion_band_notice_detail}"
             ),
             quantity=quantity,
             authority=Authority.CERTIFIED,
@@ -3083,7 +3123,10 @@ def _decide_omitted_reference_polymorph(
                 reference,
                 kind=NoticeKind.DERIVATION_USES_COMPILATION,
                 reason=REFERENCE_SOLID_INFERRED_REASON,
-                band="solid reference is inferred secondary evidence",
+                band=(
+                    "solid reference is inferred secondary evidence; "
+                    f"{fusion_band_notice_detail}"
+                ),
                 quantity=quantity,
                 authority=Authority.CERTIFIED,
                 certification=(
@@ -5187,6 +5230,47 @@ def fusion_comparison_reference(
             phase=Phase.CR,
             polymorph=State.of(target_polymorph),
         )
+        target_pair_comparison = _compare_fusion_crossing_to_accepted_band(
+            target_pair, temperature_K
+        )
+        pair_diagnostics = []
+        if target_pair_comparison.accepted_band_K is not None:
+            pair_diagnostics.append(
+                "target_pair="
+                + _fusion_band_comparison_notice_detail(
+                    target_pair_comparison,
+                    crystal_table=target_pair.crystal_table,
+                    liquid_table=target_pair.liquid_table,
+                )
+            )
+        uncertainty_notes = []
+        if target_pair.uncertainty_locator is not None:
+            uncertainty_note = target_pair.uncertainty_locator.note
+            if uncertainty_note:
+                uncertainty_notes.append(uncertainty_note)
+        if source_pair is not None:
+            source_pair_comparison = _compare_fusion_crossing_to_accepted_band(
+                source_pair, temperature_K
+            )
+            if source_pair_comparison.accepted_band_K is not None:
+                pair_diagnostics.append(
+                    "source_pair="
+                    + _fusion_band_comparison_notice_detail(
+                        source_pair_comparison,
+                        crystal_table=source_pair.crystal_table,
+                        liquid_table=source_pair.liquid_table,
+                    )
+                )
+            if source_pair.uncertainty_locator is not None:
+                uncertainty_note = source_pair.uncertainty_locator.note
+                if uncertainty_note:
+                    uncertainty_notes.append(uncertainty_note)
+        uncertainty_detail = "" if not uncertainty_notes else (
+            "; " + "; ".join(uncertainty_notes)
+        )
+        pair_detail = "; ".join(pair_diagnostics)
+        pair_detail_reason = "" if not pair_detail else f"; {pair_detail}"
+        pair_detail_band = "" if not pair_detail else f"; {pair_detail}"
         native_state = replace(standard_state, endmember=native_endmember)
         native_identity = replace(identity, reference_state=State.of(native_state))
         conversion_notice = Notice(
@@ -5201,9 +5285,13 @@ def fusion_comparison_reference(
                 f"delta_g_source_minus_target={delta_g_source_minus_target_J_per_mol} J/mol; "
                 f"source_table={source_table}; target_table={target_tables[0]}; "
                 f"inferred_source_polymorph={inferred_source}"
+                f"{pair_detail_reason}{uncertainty_detail}"
             ),
             origin=reference.observation_id,
-            band=f"JANAF reference {source_label} to {target_polymorph.value}",
+            band=(
+                f"JANAF reference {source_label} to {target_polymorph.value}"
+                f"{pair_detail_band}"
+            ),
             authority=Authority.CERTIFIED,
             certification="NIST-JANAF crystal Gibbs energies compared at T",
         )
@@ -5336,27 +5424,38 @@ def fusion_comparison_reference(
                 band="MELTS/JANAF liquid reference gap",
             )
 
-    # Compare the table crossing with the selected pair's accepted anchor
+    # Compare the table crossing with the selected pair's accepted band
     # before any natural-liquid early return can omit the printed band.
-    band_comparison = _compare_fusion_crossing_to_accepted_band(fusion)
+    band_comparison = _compare_fusion_crossing_to_accepted_band(
+        fusion, temperature_K
+    )
+    band_notice_detail = _fusion_band_comparison_notice_detail(
+        band_comparison,
+        crystal_table=fusion.crystal_table,
+        liquid_table=fusion.liquid_table,
+    )
     accepted_tm_band_detail: str | None = None
+    liquid_reference_label = f"{band_comparison.liquid_status}-liquid reference"
     if band_comparison.accepted_band_K is None:
         accepted_tm_detail = (
             f"JANAF_minus_accepted_Tm={band_comparison.offset_from_nominal_K} K; "
         )
-        if temperature_K >= band_comparison.crossing_K:
+        if band_comparison.liquid_status == "natural":
             fusion_reference_note = "liquid is stable above the JANAF fusion crossing"
         else:
             fusion_reference_note = (
                 "table/accepted melting-point mismatch adds uncertainty to the "
-                "metastable-liquid reference"
+                f"{liquid_reference_label}"
             )
     else:
         accepted_tm_low, accepted_tm_high = band_comparison.accepted_band_K
         accepted_tm_band_detail = (
             f"accepted_Tm_band=[{accepted_tm_low},{accepted_tm_high}] K"
         )
-        accepted_tm_detail = f"{accepted_tm_band_detail}; "
+        accepted_tm_detail = (
+            f"JANAF_minus_accepted_Tm={band_comparison.offset_from_nominal_K} K; "
+            f"{accepted_tm_band_detail}; band_relation={band_comparison.relation}; "
+        )
         if band_comparison.relation == "inside":
             fusion_reference_note = (
                 "JANAF table crossing is within the printed "
@@ -5370,8 +5469,14 @@ def fusion_comparison_reference(
             )
             fusion_reference_note = (
                 "table/accepted melting-point mismatch adds uncertainty to the "
-                "metastable-liquid reference"
+                f"{liquid_reference_label}"
             )
+    fusion_uncertainty_detail = (
+        ""
+        if fusion.uncertainty_locator is None
+        or not fusion.uncertainty_locator.note
+        else f"; {fusion.uncertainty_locator.note}"
+    )
     accepted_tm_diagnostic = (
         ""
         if accepted_tm_band_detail is None
@@ -5379,12 +5484,9 @@ def fusion_comparison_reference(
             f"; JANAF_Tm={fusion.melting_temperature_K} K; "
             f"accepted_Tm~{fusion.accepted_melting_temperature_K} K; "
             f"{accepted_tm_detail}{fusion_reference_note}"
+            f"{fusion_uncertainty_detail}"
         )
     )
-    accepted_tm_band_notice = (
-        "" if accepted_tm_band_detail is None else f"{accepted_tm_band_detail}; "
-    )
-
     # For tridymite above the O-035 crossing, first use B1259 to move the
     # reported solid activity to cristobalite, then JANAF ΔG_fus=G_l−G_cr to
     # move it to liquid. Since μ=G°+RT ln(a), each step multiplies activity
@@ -5392,7 +5494,7 @@ def fusion_comparison_reference(
     # H/S are held beyond that limit (dCp=0) and the notice marks extrapolation.
     magemin_above_crossing_notice: Notice | None = None
     if (
-        temperature_K >= fusion.melting_temperature_K
+        band_comparison.liquid_status == "natural"
         and not tridymite_to_cristobalite
     ):
         if magemin_native_reference:
@@ -5406,14 +5508,11 @@ def fusion_comparison_reference(
                     f"JANAF T_fus={fusion.melting_temperature_K} K; "
                     "MAGEMin native solid-reference activity converted numerically; "
                     "its explicit polymorph table supplies the source standard; "
-                    f"liquid is natural{accepted_tm_diagnostic}"
+                    f"liquid is {band_comparison.liquid_status}"
+                    f"{accepted_tm_diagnostic}"
                 ),
                 origin=reference.observation_id,
-                band=(
-                    f"JANAF fusion crossing {fusion.melting_temperature_K} K; "
-                    f"{accepted_tm_band_notice}"
-                    f"tables={fusion.crystal_table}/{fusion.liquid_table}"
-                ),
+                band=band_notice_detail,
             )
         else:
             domain_notice = Notice(
@@ -5421,16 +5520,13 @@ def fusion_comparison_reference(
                 affected_quantities=(Quantity.ACTIVITY,),
                 reason=(
                     f"solid reference recorded at T={temperature_K} K >= "
-                    f"JANAF T_fus={fusion.melting_temperature_K} K; "
-                    "no numeric reference-state conversion applied because liquid is natural"
+                    f"JANAF T_fus={band_comparison.crossing_K} K; "
+                    "no numeric reference-state conversion applied because "
+                    f"liquid is {band_comparison.liquid_status}"
                     f"{accepted_tm_diagnostic}"
                 ),
                 origin=reference.observation_id,
-                band=(
-                    f"JANAF fusion crossing {fusion.melting_temperature_K} K; "
-                    f"{accepted_tm_band_notice}"
-                    f"tables={fusion.crystal_table}/{fusion.liquid_table}"
-                ),
+                band=band_notice_detail,
             )
             notices = (domain_notice,) if melts_notice is None else (
                 domain_notice,
@@ -5456,13 +5552,24 @@ def fusion_comparison_reference(
         -delta_g_fus_J_per_mol / (JANAF_R_J_PER_MOL_K * temperature_K)
         + tridymite_offset_dex * Decimal(10).ln()
     ).exp()
-    extrapolation_K = fusion.melting_temperature_K - temperature_K
-    if temperature_K >= fusion.melting_temperature_K:
+    if band_comparison.liquid_status == "natural":
         fusion_distance = (
-            f"distance_above_JANAF_Tm={temperature_K - fusion.melting_temperature_K} K"
+            f"distance_above_JANAF_Tm={temperature_K - band_comparison.crossing_K} K"
         )
     else:
-        fusion_distance = f"distance_below_JANAF_Tm={extrapolation_K} K"
+        fusion_distance = (
+            f"distance_below_JANAF_Tm={band_comparison.crossing_K - temperature_K} K"
+        )
+    fusion_band_reason_detail = (
+        "; "
+        + _fusion_band_comparison_notice_detail(
+            band_comparison,
+            crystal_table=fusion.crystal_table,
+            liquid_table=fusion.liquid_table,
+        )
+        if band_comparison.accepted_band_K is not None
+        else ""
+    )
     notice = Notice(
         kind=NoticeKind.DERIVATION_USES_COMPILATION,
         affected_quantities=(Quantity.ACTIVITY,),
@@ -5473,14 +5580,20 @@ def fusion_comparison_reference(
             f"converted_activity_liquid={converted_activity}; "
             f"offset_dex=+{offset_dex}; "
             f"DeltaG_fus={fusion.delta_g_fus_kJ_per_mol} kJ/mol; T={temperature_K} K; "
-            f"JANAF_Tm={fusion.melting_temperature_K} K; {fusion_distance}; "
+            f"JANAF_Tm={band_comparison.crossing_K} K; {fusion_distance}; "
             f"accepted_Tm~{fusion.accepted_melting_temperature_K} K; "
             f"{accepted_tm_detail}"
-            f"{fusion_reference_note}; tables={fusion.crystal_table}/"
-            f"{fusion.liquid_table}; source_sha256={fusion.source_sha256[0]}/"
+            f"{fusion_reference_note}{fusion_uncertainty_detail}"
+            f"{fusion_band_reason_detail}; "
+            f"source_sha256={fusion.source_sha256[0]}/"
             f"{fusion.source_sha256[1]}"
         ),
         origin=reference.observation_id,
+        band=(
+            band_notice_detail
+            if band_comparison.accepted_band_K is not None
+            else None
+        ),
     )
     notices = (notice,)
     if inferred_reference_notice is not None:

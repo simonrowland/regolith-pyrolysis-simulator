@@ -139,6 +139,7 @@ def mre_decomposition_voltage_reference(
     raw_graph_voltage_V: float | None = None
     metal_product_phase: str | None = None
     ellingham_phase_basis: str | None = None
+    fusion_uncertainty_note: str | None = None
 
     if metal_species is None:
         failure_status = "ellingham_query_failed:species_not_graph_covered"
@@ -206,6 +207,14 @@ def mre_decomposition_voltage_reference(
                         and f"{oxide}(l)" not in segment.phase_basis
                     ):
                         fusion = janaf_fusion_energy(fusion_key, T_K)
+                        if (
+                            fusion.uncertainty_locator is not None
+                            and fusion.uncertainty_locator.note
+                        ):
+                            fusion_uncertainty_note = (
+                                "JANAF fusion uncertainty: "
+                                f"{fusion.uncertainty_locator.note}"
+                            )
                         # Premise: mu_l = mu_cr + dG_fus on the pure-liquid
                         # activity standard. For n_ox mol oxide per mol O2,
                         # dG_liq = dG_cr + n_ox*dG_fus, hence E_liq = E_cr
@@ -269,6 +278,8 @@ def mre_decomposition_voltage_reference(
                         "authority_level=unresolved;certified_band_K=none"
                     )
                     status = notice if status == "ok" else f"{status};{notice}"
+                if fusion_uncertainty_note is not None:
+                    status = f"{status} ({fusion_uncertainty_note})"
                 return MREDecompositionVoltageReference(
                     oxide=oxide,
                     voltage=voltage,

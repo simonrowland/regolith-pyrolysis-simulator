@@ -15897,6 +15897,71 @@ def test_fusion_conversion_without_printed_janaf_sigma_has_typed_no_band() -> No
     )
 
 
+def test_sio2_quartz_printed_fusion_band_reaches_scored_conversion() -> None:
+    from simulator.battery import score as score_module
+
+    temperature = Decimal("1500")
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="SiO2",
+            T_K=temperature,
+            endmember_phase=Phase.CR,
+            component_basis="SiO2",
+        ),
+        "quartz",
+    )
+    reference = replace(
+        F.observation(
+            "quartz-fusion-band-score-conversion",
+            experiment.experiment_id,
+            identity,
+            Decimal("0.3"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="synthetic-quartz-fusion-band",
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="±0.10 dex",
+            locator=F.loc(page=4, table="2"),
+            value=Decimal("0.10"),
+            basis="log10(dimensionless)",
+        ),
+    )
+
+    converted = score_module.fusion_comparison_reference(
+        reference, engine=Engine.INTERNAL_ANALYTICAL
+    )
+    conversion_notice = next(
+        notice
+        for notice in converted.notices
+        if notice.reason.startswith("reference_converted_via_fusion;")
+    )
+    # O-037 p. 37 (folio 1753) gives σ(dH_fus)=0.8 kJ/mol. The owner derives
+    # σ(dS_fus)=0.471698... J/(mol K) and σ(dG_fus,1500 K)=0.0924528... kJ/mol.
+    assert "dS_fus_sigma=0.4716981132075471698113207547 J/(mol K)" in (
+        conversion_notice.reason
+    )
+    assert "dG_fus_sigma=0.09245283018867924528301886792 kJ/mol" in (
+        conversion_notice.reason
+    )
+
+    residual, _candidate = score_module.compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=_context(F.work(), experiment, reference, review="reviewed"),
+        prediction=_predict(converted.value.point, converted.identity),
+    )
+
+    assert residual.numeric is not None
+    assert residual.numeric.decision_band is not None
+    assert residual.numeric.decision_band.band_basis == "fusion_combined_row_printed"
+    assert (
+        residual.numeric.decision_band.value
+        > score_module.NORMAL_95_TICKET_MULTIPLIER * Decimal("0.10")
+    )
+
+
 @pytest.mark.parametrize(
     ("formula", "polymorph", "expected_offset", "tables"),
     (
@@ -16912,14 +16977,19 @@ def test_inferred_solid_activity_above_crossing_is_converted_with_selected_pair(
     )
     if formula == "SiO2":
         # O-038's printed high-cristobalite marker is 1996 +/- 5 K.
+        # The owner-derived O-035/O-038 crossing is 1994.469... K, so
+        # crossing - nominal anchor = -1.530973... K, inside [1991,2001] K.
         expected_reason += (
             f"; JANAF_Tm={crossing_K} K; accepted_Tm~1996 K; "
-            "accepted_Tm_band=[1991,2001] K; "
+            "JANAF_minus_accepted_Tm=-1.530973451327433628318584 K; "
+            "accepted_Tm_band=[1991,2001] K; band_relation=inside; "
             "JANAF table crossing is within the printed accepted melting-point band"
         )
         expected_band = (
             f"JANAF fusion crossing {crossing_K} K; "
-            "accepted_Tm_band=[1991,2001] K; "
+            "JANAF_minus_accepted_Tm=-1.530973451327433628318584 K; "
+            "accepted_Tm_band=[1991,2001] K; band_relation=inside; "
+            "liquid_status=natural; "
             f"tables={selected_solid_table}/{liquid_table}"
         )
     assert domain_notice.reason == expected_reason
@@ -16971,11 +17041,363 @@ def test_above_crossing_notice_includes_selected_pair_melting_band() -> None:
     # independently sourced accepted band is [1996 - 5, 1996 + 5] = [1991, 2001] K.
     assert "accepted_Tm_band=[1991,2001] K" in domain_notice.reason
     assert "accepted_Tm_band=[1991,2001] K" in domain_notice.band
+    assert "band_relation=inside" in domain_notice.band
     assert (
         "JANAF table crossing is within the printed accepted melting-point band"
         in domain_notice.reason
     )
     assert "JANAF_from_accepted_Tm_band=" not in domain_notice.reason
+
+
+def test_sio2_fusion_band_and_crossing_reach_every_notice_return_path(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery.generators.janaf import (
+        JANAFFusionPolymorphUnavailable,
+        _FUSION_TABLES,
+        _janaf_stable_crystal_set,
+        janaf_fusion_energy,
+        janaf_solid_stability_transitions,
+    )
+    from simulator.battery.score import (
+        REFERENCE_POLYMORPH_NEAR_TRANSITION_REASON,
+        REFERENCE_POLYMORPH_INFERRED_REASON,
+        REFERENCE_SOLID_INFERRED_REASON,
+        fusion_comparison_reference,
+    )
+    from simulator.reference_data.janaf import (
+        _compare_fusion_crossing_to_accepted_band,
+        _janaf_fusion_energy_for_pair,
+    )
+
+    experiment = F.kems_experiment()
+
+    # JANAF O-038 prints high-cristobalite 1996 +/- 5 K, deriving [1991,2001]
+    # K; O-037 p. 37 / folio 1753 prints quartz 1696 +/- 50 K, deriving
+    # [1646,1746] K. Each notice must surface the selected pair's owner verdict.
+
+    def make_reference(
+        observation_id: str,
+        temperature: Decimal,
+        polymorph: str | None,
+        *,
+        phase: Phase = Phase.CR,
+        composition: Composition | None = None,
+    ):
+        identity = _with_activity_reference_polymorph(
+            F.activity_identity(
+                formula="SiO2",
+                T_K=temperature,
+                endmember_phase=phase,
+                component_basis="SiO2",
+                composition=composition,
+            ),
+            polymorph,
+        )
+        return F.observation(
+            observation_id,
+            experiment.experiment_id,
+            identity,
+            Decimal("0.3"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="synthetic-silica-fusion-band",
+        )
+
+    def assert_pair_band(notice, fusion, low: int, high: int) -> None:
+        content = f"{notice.reason}; {notice.band or ''}"
+        assert str(fusion.melting_temperature_K) in content
+        assert f"accepted_Tm_band=[{low},{high}] K" in content
+        assert "band_relation=" in content
+        assert "liquid_status=" in content
+        assert f"tables={fusion.crystal_table}/{fusion.liquid_table}" in content
+
+    # Regular conversion result, the explicit high-cristobalite natural-liquid
+    # early return, and the omitted-polymorph refusal are distinct return paths.
+    regular_temperature = Decimal("1900")
+    regular_reference = make_reference(
+        "silica-regular-conversion-band-path",
+        regular_temperature,
+        "cristobalite_high",
+    )
+    regular_result = fusion_comparison_reference(
+        regular_reference, engine=Engine.OPENIMCC
+    )
+    regular_notice = next(
+        notice
+        for notice in regular_result.notices
+        if notice.reason.startswith("reference_converted_via_fusion;")
+    )
+    assert_pair_band(
+        regular_notice,
+        janaf_fusion_energy("SiO2", regular_temperature),
+        1991,
+        2001,
+    )
+    assert "band_relation=inside" in regular_notice.reason
+
+    natural_temperature = Decimal("1995")
+    natural_reference = make_reference(
+        "silica-natural-liquid-band-path",
+        natural_temperature,
+        "cristobalite_high",
+    )
+    natural_result = fusion_comparison_reference(
+        natural_reference, engine=Engine.OPENIMCC
+    )
+    natural_notice = next(
+        notice
+        for notice in natural_result.notices
+        if notice.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
+    )
+    assert_pair_band(
+        natural_notice,
+        janaf_fusion_energy("SiO2", natural_temperature),
+        1991,
+        2001,
+    )
+    assert "band_relation=inside" in natural_notice.reason
+
+    omitted_temperature = Decimal("2000")
+    omitted_composition = Composition(
+        basis="ordered_complete_mole_inventory",
+        components=(("SiO2", Decimal("0.5")), ("Al2O3", Decimal("0.5"))),
+        amount_basis=AmountBasis.MOLE_FRACTION,
+    )
+    omitted_reference = make_reference(
+        "silica-omitted-polymorph-band-path",
+        omitted_temperature,
+        None,
+        composition=omitted_composition,
+    )
+    omitted_result = fusion_comparison_reference(
+        omitted_reference, engine=Engine.OPENIMCC
+    )
+    omitted_notice = next(
+        notice
+        for notice in omitted_result.notices
+        if notice.reason == "printed_solid_reference_above_melting"
+    )
+    assert_pair_band(
+        omitted_notice,
+        janaf_fusion_energy("SiO2", omitted_temperature),
+        1991,
+        2001,
+    )
+
+    near_transition = janaf_solid_stability_transitions("SiO2")[0]
+    near_temperature = near_transition.temperature_K
+    near_reference = make_reference(
+        "silica-near-transition-band-path",
+        near_temperature,
+        None,
+        composition=omitted_composition,
+    )
+    near_result = fusion_comparison_reference(
+        near_reference, engine=Engine.OPENIMCC
+    )
+    near_notice = next(
+        notice
+        for notice in near_result.notices
+        if notice.reason == REFERENCE_POLYMORPH_NEAR_TRANSITION_REASON
+    )
+    assert_pair_band(
+        near_notice,
+        janaf_fusion_energy("SiO2", near_temperature),
+        1991,
+        2001,
+    )
+
+    def missing_transitions(_formula: str):
+        raise JANAFFusionPolymorphUnavailable("synthetic transition gap")
+
+    from simulator.battery.generators import janaf as janaf_generator
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            janaf_generator,
+            "janaf_solid_stability_transitions",
+            missing_transitions,
+        )
+        missing_transition_result = fusion_comparison_reference(
+            omitted_reference, engine=Engine.OPENIMCC
+        )
+    missing_transition_notice = next(
+        notice
+        for notice in missing_transition_result.notices
+        if notice.reason.startswith("fusion conversion missing input for SiO2:")
+    )
+    assert_pair_band(
+        missing_transition_notice,
+        janaf_fusion_energy("SiO2", omitted_temperature),
+        1991,
+        2001,
+    )
+
+    # An unnamed stable solid returns an inferred-polymorph notice. If its
+    # omission reason also says the solid itself was secondary evidence, the
+    # second notice must carry the same selected-pair crossing and band.
+    inferred_temperature = Decimal("1500")
+    inferred_reference = make_reference(
+        "silica-inferred-polymorph-band-path",
+        inferred_temperature,
+        None,
+        composition=omitted_composition,
+    )
+    inferred_state = inferred_reference.identity.reference_state.value
+    inferred_identity = replace(
+        inferred_reference.identity,
+        reference_state=State.of(
+            replace(
+                inferred_state,
+                endmember=replace(
+                    inferred_state.endmember,
+                    polymorph=State.unknown(
+                        "secondary evidence says the solid itself was inferred"
+                    ),
+                ),
+            )
+        ),
+    )
+    inferred_reference = replace(inferred_reference, identity=inferred_identity)
+    inferred_result = fusion_comparison_reference(
+        inferred_reference, engine=Engine.OPENIMCC
+    )
+    inferred_notices = [
+        notice
+        for notice in inferred_result.notices
+        if notice.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
+        or notice.reason == REFERENCE_SOLID_INFERRED_REASON
+    ]
+    assert len(inferred_notices) == 2
+    selected_solid = _janaf_stable_crystal_set(
+        "SiO2", inferred_temperature
+    ).selected
+    _default_solid_table, inferred_liquid_table = _FUSION_TABLES["SiO2"]
+    inferred_fusion = _janaf_fusion_energy_for_pair(
+        "SiO2",
+        selected_solid.table_id,
+        inferred_liquid_table,
+        inferred_temperature,
+    )
+    inferred_comparison = _compare_fusion_crossing_to_accepted_band(
+        inferred_fusion, inferred_temperature
+    )
+    assert inferred_comparison.accepted_band_K is not None
+    inferred_band_low, inferred_band_high = inferred_comparison.accepted_band_K
+    for inferred_notice in inferred_notices:
+        content = f"{inferred_notice.reason}; {inferred_notice.band or ''}"
+        assert str(inferred_comparison.crossing_K) in content
+        assert (
+            f"accepted_Tm_band=[{inferred_band_low},{inferred_band_high}] K"
+            in content
+        )
+        assert f"band_relation={inferred_comparison.relation}" in content
+        assert f"liquid_status={inferred_comparison.liquid_status}" in content
+        assert (
+            "tables="
+            f"{inferred_fusion.crystal_table}/"
+            f"{inferred_fusion.liquid_table}"
+        ) in content
+
+    # A MAGEMin liquid reference is first moved onto quartz, then back to the
+    # liquid-standard pair; its notice uses the quartz-II [1646,1746] K band.
+    quartz_temperature = Decimal("1700")
+    magemin_input = make_reference(
+        "silica-magemin-to-liquid-band-path",
+        quartz_temperature,
+        None,
+        phase=Phase.L,
+    )
+    magemin_basis = fusion_comparison_reference(
+        magemin_input, engine=Engine.MAGEMIN
+    )
+    magemin_notice = next(
+        notice
+        for notice in magemin_basis.notices
+        if notice.reason.startswith("MAGEMin native solid-reference conversion;")
+    )
+    quartz_fusion = _janaf_fusion_energy_for_pair(
+        "SiO2", "O-037", "O-038", quartz_temperature
+    )
+    # O-037/O-038's owner-interpolated crossing is 1695.785 K; subtract the
+    # printed O-038 1696.000 "II <--> LIQUID" marker to derive -0.215 K. The
+    # printed ±50 K band comes from O-037 p. 37 / folio 1753.
+    assert quartz_fusion.melting_temperature_K == Decimal("1695.785")
+    assert quartz_fusion.accepted_melting_temperature_K == Decimal("1696")
+    assert (
+        quartz_fusion.melting_temperature_K
+        - quartz_fusion.accepted_melting_temperature_K
+        == Decimal("-0.215")
+    )
+    assert_pair_band(magemin_notice, quartz_fusion, 1646, 1746)
+    assert "JANAF_minus_accepted_Tm=-0.215 K" in magemin_notice.reason
+    assert "dS_fus_sigma=0.4716981132075471698113207547 J/(mol K)" in (
+        magemin_notice.reason
+    )
+    # At 1700 K, σ_dG=0.8*|1-1700/1696|=0.0018867924528301886792452832 kJ/mol.
+    assert "dG_fus_sigma=0.0018867924528301886792452832 kJ/mol" in (
+        magemin_notice.reason
+    )
+    liquid_basis = fusion_comparison_reference(
+        magemin_basis, engine=Engine.OPENIMCC
+    )
+    quartz_notice = next(
+        notice
+        for notice in liquid_basis.notices
+        if notice.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
+    )
+    assert_pair_band(quartz_notice, quartz_fusion, 1646, 1746)
+    assert "JANAF_minus_accepted_Tm=-0.215 K" in quartz_notice.reason
+
+
+def test_natural_liquid_notice_uses_the_owner_verdict_for_mismatch_wording(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.reference_data.janaf as janaf_owner
+    from simulator.battery.score import fusion_comparison_reference
+
+    temperature = Decimal("2003")
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="SiO2",
+            T_K=temperature,
+            endmember_phase=Phase.CR,
+            component_basis="SiO2",
+        ),
+        "cristobalite_high",
+    )
+    reference = F.observation(
+        "silica-natural-liquid-outside-tm-band",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-silica-outside-band",
+    )
+    original_resolver = janaf_owner._janaf_fusion_energy_for_pair
+
+    def crossing_above_band(oxide, solid_table, liquid_table, at_K):
+        fusion = original_resolver(oxide, solid_table, liquid_table, at_K)
+        if (solid_table, liquid_table) == ("O-035", "O-038"):
+            return replace(fusion, melting_temperature_K=Decimal("2002"))
+        return fusion
+
+    monkeypatch.setattr(
+        janaf_owner, "_janaf_fusion_energy_for_pair", crossing_above_band
+    )
+    comparison = fusion_comparison_reference(reference, engine=Engine.OPENIMCC)
+    notice = next(
+        item
+        for item in comparison.notices
+        if item.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
+    )
+
+    assert "liquid is natural" in notice.reason
+    assert "JANAF_from_accepted_Tm_band=1 K" in notice.reason
+    assert "natural-liquid reference" in notice.reason
+    assert "liquid_status=natural" in notice.reason
+    assert "metastable" not in notice.reason
 
 
 def test_unknown_polymorph_with_multiple_solid_tables_uses_lowest_janaf_gibbs() -> None:
@@ -18898,12 +19320,14 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
     # The owner selects JANAF Ca-027/Ca-028: their 2000 K delta-f G values
     # (-401.713 and -372.176 kJ/mol) differ by 29.537 kJ/mol; their equal
     # 3200 K values (-176.673) make the owner crossing exactly 3200.0 K and
-    # delta-G zero there. The existing code anchor is 2886 K; Ca-028 itself
-    # prints 3200 +/- 50 K. This separate car preserves the code pin, so its
-    # 2000 K notices derive distance=3200-2000=1200 K and report that anchor.
+    # delta-G zero there. The owner also returns its existing accepted CaO
+    # anchor (2886 K); Ca-028 itself prints 3200 +/- 50 K. This separate car
+    # preserves that owner pin, so its 2000 K notices derive distance=
+    # 3200-2000=1200 K and report the anchor returned by the owner.
     fusion = janaf_fusion_energy("CaO", temperature)
     assert fusion.delta_g_fus_kJ_per_mol == Decimal("29.537")
     assert fusion.melting_temperature_K == Decimal("3200.0")
+    assert fusion.accepted_melting_temperature_K == Decimal("2886")
     at_melting = janaf_fusion_energy("CaO", fusion.melting_temperature_K)
     assert at_melting.delta_g_fus_kJ_per_mol == 0
     at_melting_reference = replace(
@@ -19040,7 +19464,10 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         and "offset_dex=+" in notice.reason
         and "tables=Ca-027/Ca-028" in notice.reason
         and "distance_below_JANAF_Tm=1200" in notice.reason
-        and "accepted_Tm~2886 K" in notice.reason
+        and (
+            f"accepted_Tm~{fusion.accepted_melting_temperature_K} K"
+            in notice.reason
+        )
         for notice in residual.notices
     )
     assert headline_rows(
