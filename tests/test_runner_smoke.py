@@ -38,6 +38,7 @@ import pytest
 
 import simulator.diagnostics as diagnostics_module
 import simulator.runner as runner_module
+from simulator.run_diagnostics import UNRESOLVED_RUN_DIAGNOSTIC_CODE
 from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
 from simulator.accounting import AccountingQueries, AtomLedger
 from simulator.accounting.ledger_api import LedgerAPI
@@ -339,20 +340,23 @@ def test_output_projection_preserves_green_execution_shape_in_both_envelopes(
         campaign="C0",
         hours=1,
     )
-    success_payload = {"status": "ok", "run_metadata": {"marker": "success"}}
-    failure_payload = {
+    success_expected = {
+        "status": "ok",
+        "run_metadata": {"marker": "success"},
+    }
+    failure_expected = {
         "status": "failed",
         "run_metadata": {"marker": "failure"},
     }
     monkeypatch.setattr(
         run,
         "_build_output_detail",
-        lambda _execution: success_payload,
+        lambda _execution: deepcopy(success_expected),
     )
     monkeypatch.setattr(
         run,
         "_minimal_failure_output",
-        lambda _execution, **_kwargs: failure_payload,
+        lambda _execution, **_kwargs: deepcopy(failure_expected),
     )
 
     success_execution = SimpleNamespace(
@@ -368,8 +372,44 @@ def test_output_projection_preserves_green_execution_shape_in_both_envelopes(
         reason="primary_failure",
     )
 
-    assert run._build_output(success_execution) == success_payload
-    assert run._build_output(failure_execution) == failure_payload
+    assert run._build_output(success_execution) == success_expected
+    assert run._build_output(failure_execution) == failure_expected
+
+
+@pytest.mark.parametrize("malformed_attribute", ["run_flags", "campaign_stops"])
+def test_malformed_execution_diagnostics_become_unresolved_run_flags(
+    monkeypatch,
+    malformed_attribute,
+):
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    expected_payload = {"status": "ok", "run_metadata": {"marker": "ok"}}
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: deepcopy(expected_payload),
+    )
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(),
+        campaign_stops=(),
+    )
+    setattr(execution, malformed_attribute, 42)
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["marker"] == "ok"
+    assert payload["run_metadata"]["run_flags"] == [{
+        "kind": "run_diagnostic",
+        "code": UNRESOLVED_RUN_DIAGNOSTIC_CODE,
+        "error_type": "TypeError",
+    }]
 
 
 def test_failure_payload_builds_per_hour_projection_once(monkeypatch):
