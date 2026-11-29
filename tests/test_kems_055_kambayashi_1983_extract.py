@@ -59,10 +59,13 @@ def test_extract_covers_table_values_and_migrates_every_typed_row_as_a_point() -
                     for notice in migrated.notices
                 )
                 if formula == "SiO2":
-                    assert row["standard_state"]["inferred"] is True
-                    assert "Pure SiO2 is cristobalite at 1873 K" in row[
-                        "standard_state"
-                    ]["note"]
+                    assert row["standard_state"]["inferred"] is False
+                    polymorph = (
+                        migrated.identity.reference_state.value.endmember.polymorph
+                    )
+                    assert polymorph.is_unknown
+                    assert polymorph.reason == "source does not state polymorph"
+                    assert "pure SiO2(s) reference" in row["standard_state"]["note"]
             assert migrated.identity.temperature_K.is_value
             assert migrated.point_conditions is not None
             source_conditions = row["point_conditions"]

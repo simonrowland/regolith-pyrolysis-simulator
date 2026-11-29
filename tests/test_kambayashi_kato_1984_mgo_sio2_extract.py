@@ -80,9 +80,9 @@ def test_tables_match_rendered_rows_and_migrate_all_typed_values_as_points() -> 
                 assert reference_state.is_value
                 endmember = reference_state.value.endmember
                 assert endmember.phase.value.value == "cr"
-                assert endmember.polymorph.is_value
-                assert endmember.polymorph.value.value == "cristobalite_high"
-                assert row["standard_state"]["inferred"] is True
+                assert endmember.polymorph.is_unknown
+                assert endmember.polymorph.reason == "source does not state polymorph"
+                assert row["standard_state"]["inferred"] is False
                 note = row["standard_state"]["note"]
                 assert (
                     "high cristobalite is inferred as the stable solid at 1973 K"
@@ -350,3 +350,41 @@ def test_legacy_ratio_only_method_mutation_breaks_the_migration_contract(monkeyp
 
     with pytest.raises(AssertionError):
         assert not comparison_rows
+
+
+@pytest.mark.parametrize(
+    "source_name",
+    (
+        "kems-055-kambayashi-1983.yaml",
+        "kambayashi-kato-1984-mgo-sio2-1973k.yaml",
+    ),
+)
+def test_unnamed_silica_reference_uses_janaf_owner_after_migration(source_name: str) -> None:
+    from simulator.battery.enums import Polymorph
+    from simulator.battery.score import (
+        _inferred_reference_polymorph,
+        fusion_comparison_reference,
+    )
+
+    extract = EXTRACT.with_name(source_name)
+    migrator = Migrator(root=REPO_ROOT, index={}, aliases={})
+    migrator._migrate_extract(extract)
+    migrator.finalize()
+    rows = [
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and row.identity.species.formula == "SiO2"
+        and row.identity.quantity.value is Quantity.ACTIVITY
+    ]
+    assert rows
+    for row in rows:
+        assert row.identity.reference_state.value.endmember.polymorph.is_unknown
+        scored = fusion_comparison_reference(row)
+        assert _inferred_reference_polymorph(scored.notices) is Polymorph.CRISTOBALITE_HIGH
+        assert any(
+            notice.reason.startswith(
+                "reference_polymorph_inferred_stable_phase:"
+            )
+            for notice in scored.notices
+        )

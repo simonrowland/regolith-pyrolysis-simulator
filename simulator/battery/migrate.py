@@ -1093,10 +1093,13 @@ def _provenance_from_extract(
             if value is not None:
                 selected = dict(selected or {})
                 selected.setdefault(name, value)
-    method_text = " ".join(
-        str(values[key])
-        for key in ("method", "experimental_method", "method_as_printed")
-        if values.get(key)
+    method_text = next(
+        (
+            str(values[key])
+            for key in ("method_as_printed", "method", "experimental_method")
+            if values.get(key)
+        ),
+        "",
     )
     method_token = " ".join(
         method_text.casefold()
@@ -1105,8 +1108,12 @@ def _provenance_from_extract(
         .replace("–", " ")
         .split()
     )
-    gibbs_duhem_integrated = (
-        "gibbs duhem" in method_token and "integrat" in method_token
+    integrated_ion_current_ratio = (
+        "integrat" in method_token
+        and (
+            "gibbs duhem" in method_token
+            or "ion current ratio" in method_token
+        )
     )
     if quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT} and any(
         token in method_token
@@ -1116,7 +1123,7 @@ def _provenance_from_extract(
             "ion current ratio",
             "comparison ratio",
         )
-    ) and not gibbs_duhem_integrated:
+    ) and not integrated_ion_current_ratio:
         selected = dict(selected or {})
         selected.setdefault(
             "comparison_method",

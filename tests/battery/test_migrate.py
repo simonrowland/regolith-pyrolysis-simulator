@@ -143,8 +143,7 @@ def test_ion_current_comparison_provenance_assumes_unreported_pairing() -> None:
     )
 
     values = {
-        "method": "ion current comparison with thermodynamic activity reduction",
-        "method_as_printed": "comparison against the individual pure-oxide standard",
+        "method_as_printed": "ion current comparison against the individual pure-oxide standard",
     }
     provenance = _provenance_from_extract(
         {}, values, None, quantity=Quantity.ACTIVITY
@@ -175,11 +174,7 @@ def test_ion_current_comparison_provenance_assumes_unreported_pairing() -> None:
         None,
         quantity=Quantity.ACTIVITY,
     )
-    assert integrated is not None
-    assert integrated["comparison_method"]["kind"] == "comparison_ratio"
-    assert integrated["melt_reference_pairing"]["kind"] == (
-        "same_effective_setup_assumed"
-    )
+    assert integrated is None
 
     gibbs_duhem_integrated = _provenance_from_extract(
         {},
@@ -199,7 +194,7 @@ def test_ion_current_comparison_provenance_assumes_unreported_pairing() -> None:
         {
             **values,
             "method_as_printed": (
-                "sample and standard measured in different cell geometries"
+                "ion current comparison; sample and standard measured in different cell geometries"
             ),
         },
         None,
@@ -210,6 +205,32 @@ def test_ion_current_comparison_provenance_assumes_unreported_pairing() -> None:
         "different_cells_or_geometry"
     )
     assert not comparison_method_cell_constant_cancels(different)
+
+
+def test_activity_reduction_uses_one_row_method_and_excludes_both_integrations() -> None:
+    from simulator.battery.validity import comparison_method_cell_constant_cancels
+
+    comparison = _provenance_from_extract(
+        {},
+        {
+            "method": "graphical Gibbs-Duhem integration of ion-current ratios",
+            "method_as_printed": "KEMS ion-current comparison with pure oxide standards",
+        },
+        None,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert comparison is not None
+    assert comparison["comparison_method"]["kind"] == "comparison_ratio"
+    assert comparison_method_cell_constant_cancels(comparison)
+
+    for method in (
+        "Gibbs-Duhem integration of measured ion-current ratios",
+        "Ion-current ratio integration Eq. (22)",
+    ):
+        integrated = _provenance_from_extract(
+            {}, {"method_as_printed": method}, None, quantity=Quantity.ACTIVITY
+        )
+        assert integrated is None
 
 
 def test_vapour_provenance_keeps_explicit_condensed_form() -> None:
@@ -565,6 +586,231 @@ def _migrate_real_extract(
     )
     (extracts / name).write_text(extract_text, encoding="utf-8")
     return migrate(root, write=write)
+
+
+def _provenance_classifier_at_revision(revision: str):
+    import ast
+
+    import simulator.battery.migrate as migration_module
+
+    source = subprocess.run(
+        ["git", "show", f"{revision}:simulator/battery/migrate.py"],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout
+    module = ast.parse(source)
+    function = next(
+        node
+        for node in module.body
+        if isinstance(node, ast.FunctionDef)
+        and node.name == "_provenance_from_extract"
+    )
+    namespace = dict(vars(migration_module))
+    exec(
+        compile(
+            ast.Module(body=[function], type_ignores=[]),
+            f"{revision}:simulator/battery/migrate.py",
+            "exec",
+        ),
+        namespace,
+    )
+    return namespace["_provenance_from_extract"]
+
+
+def _migrate_extract_path(path: Path):
+    migrator = Migrator(root=REPO_ROOT, index={}, aliases={})
+    migrator._migrate_extract(path)
+    migrator.finalize()
+    return migrator.result.observations
+
+
+def test_real_row_migration_diff_from_green_changes_only_allowed_sources(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import simulator.battery.migrate as migration_module
+
+    green = "0ef47e3c09508b4b7a04e2fa09ac8098f77fafca"
+    paths = (
+        "data/literature/extracts/arutyunyan-2005-magnesium-silicate-activities.yaml",
+        "data/literature/extracts/kems-055-kambayashi-1983.yaml",
+        "data/literature/extracts/kambayashi-kato-1984-mgo-sio2-1973k.yaml",
+        "data/literature/extracts/lopatin-2023-na-barium-borate-kems.yaml",
+        "data/literature/extracts/shornikov-2020-cao-tio2-melts.yaml",
+    )
+    candidate_classifier = migration_module._provenance_from_extract
+    monkeypatch.setattr(
+        migration_module,
+        "_provenance_from_extract",
+        _provenance_classifier_at_revision(green),
+    )
+    baseline = {}
+    for relative_path in paths:
+        text = subprocess.run(
+            ["git", "show", f"{green}:{relative_path}"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        baseline_path = tmp_path / "green" / Path(relative_path).name
+        baseline_path.parent.mkdir(parents=True, exist_ok=True)
+        baseline_path.write_text(text, encoding="utf-8")
+        baseline.update(_migrate_extract_path(baseline_path))
+
+    monkeypatch.setattr(
+        migration_module, "_provenance_from_extract", candidate_classifier
+    )
+    candidate = {}
+    for relative_path in paths:
+        candidate.update(_migrate_extract_path(REPO_ROOT / relative_path))
+
+    def flatten(value, prefix=""):
+        if isinstance(value, dict):
+            result = {}
+            for key, child in value.items():
+                path = f"{prefix}.{key}" if prefix else str(key)
+                result.update(flatten(child, path))
+            return result
+        if isinstance(value, (list, tuple)):
+            result = {}
+            for index, child in enumerate(value):
+                result.update(flatten(child, f"{prefix}[{index}]"))
+            return result
+        return {prefix: value}
+
+    field_counts_by_source = {}
+    changed_ids_by_source = {}
+    for source_id in {row.source_id for row in (*baseline.values(), *candidate.values())}:
+        before = {
+            oid: to_plain(row)
+            for oid, row in baseline.items()
+            if row.source_id == source_id
+        }
+        after = {
+            oid: to_plain(row)
+            for oid, row in candidate.items()
+            if row.source_id == source_id
+        }
+        changed_fields = Counter()
+        changed_ids = set()
+        for observation_id in before.keys() | after.keys():
+            if observation_id not in before:
+                changed_fields["row_added"] += 1
+                changed_ids.add(observation_id)
+                continue
+            if observation_id not in after:
+                changed_fields["row_removed"] += 1
+                changed_ids.add(observation_id)
+                continue
+            left = flatten(before[observation_id])
+            right = flatten(after[observation_id])
+            for field in left.keys() | right.keys():
+                if (
+                    field not in left
+                    or field not in right
+                    or left[field] != right[field]
+                ):
+                    changed_fields[field] += 1
+                    changed_ids.add(observation_id)
+        if changed_fields:
+            field_counts_by_source[source_id] = changed_fields
+            changed_ids_by_source[source_id] = changed_ids
+
+    allowed_sources = {
+        "arutyunyan-2005-magnesium-silicate-activities",
+        "kems-055-kambayashi-1983",
+        "kambayashi-kato-1984-mgo-sio2-1973k",
+        "lopatin-2023-na-barium-borate-kems",
+        "shornikov-2020-cao-tio2-melts",
+    }
+    assert set(field_counts_by_source) <= allowed_sources
+    assert all(
+        not any(field.endswith("value.point") for field in fields)
+        for fields in field_counts_by_source.values()
+    )
+    assert all(
+        candidate[observation_id].identity.species.formula == "BaB2O4"
+        for observation_id in changed_ids_by_source.get(
+            "lopatin-2023-na-barium-borate-kems", set()
+        )
+    )
+    shornikov_changed = changed_ids_by_source.get(
+        "shornikov-2020-cao-tio2-melts", set()
+    )
+    assert len(shornikov_changed) == 15
+    assert all(
+        "eq22" in observation_id.casefold()
+        and candidate[observation_id].identity.species.formula == "TiO2"
+        for observation_id in shornikov_changed
+    )
+    for source_id, fields in sorted(field_counts_by_source.items()):
+        print(f"REAL_ROW_DIFF {source_id}: {dict(sorted(fields.items()))}")
+
+
+def test_fold_one_classifier_mutation_breaks_lopatin_and_shornikov_rows(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import simulator.battery.migrate as migration_module
+
+    monkeypatch.setattr(
+        migration_module,
+        "_provenance_from_extract",
+        _provenance_classifier_at_revision(
+            "ee52ad880e7eb9135210c969f5f9bf420d067be6"
+        ),
+    )
+    lopatin = yaml.safe_load(
+        (REPO_ROOT / "data/literature/extracts/lopatin-2023-na-barium-borate-kems.yaml")
+        .read_text(encoding="utf-8")
+    )
+    mixed_method = (
+        "KEMS ion-current comparison with pure sodium borate and boron oxide standards; "
+        "BaB2O4 activity by graphical Gibbs–Duhem integration."
+    )
+    for formula in ("NaBO2", "B2O3"):
+        for row in lopatin["species"][formula]["observations"]:
+            method = row["values"].get("method_as_printed", "")
+            if "KEMS ion-current comparison with pure" in method:
+                row["values"]["method_as_printed"] = mixed_method
+    lopatin_result = _migrate_real_extract(
+        tmp_path / "lopatin", "lopatin-2023-na-barium-borate-kems.yaml", extract_doc=lopatin
+    )
+    lost_comparisons = [
+        row
+        for row in lopatin_result.observations.values()
+        if row.source_id == "lopatin-2023-na-barium-borate-kems"
+        and row.identity.species.formula in {"NaBO2", "B2O3"}
+        and not any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in row.notices
+        )
+    ]
+    with pytest.raises(AssertionError):
+        assert not lost_comparisons
+
+    shornikov_result = _migrate_real_extract(
+        tmp_path / "shornikov", "shornikov-2020-cao-tio2-melts.yaml"
+    )
+    integrated_ids = {
+        row.observation_id
+        for row in shornikov_result.observations.values()
+        if row.source_id == "shornikov-2020-cao-tio2-melts"
+        and row.identity.species.formula == "TiO2"
+        and row.identity.quantity.value is Quantity.ACTIVITY
+        and "eq22" in row.observation_id.casefold()
+    }
+    falsely_compared = [
+        observation_id
+        for observation_id in integrated_ids
+        if any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in shornikov_result.observations[observation_id].notices
+        )
+    ]
+    with pytest.raises(AssertionError):
+        assert not falsely_compared
 
 
 def test_norris_2016_table_5_7_migrates_all_retention_rows_with_conditions(
