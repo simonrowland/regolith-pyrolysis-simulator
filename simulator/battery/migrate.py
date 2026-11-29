@@ -8246,19 +8246,45 @@ def _catalogue_composition_located_from_values(
     scorer can carry the flag without creating a second provenance path.
     """
 
-    if not isinstance(values, Mapping) or values.get("composition_from_sample_catalog") is not True:
+    if (
+        not isinstance(values, Mapping)
+        or values.get("composition_from_sample_catalog") is not True
+    ):
         return None
+    composition_values = values
+    base_map = values.get("sample_oxide_composition_wt_pct")
+    overlay_map = values.get("composition_overlay_wt_pct")
+    if isinstance(base_map, Mapping) and isinstance(overlay_map, Mapping):
+        composition_values = {
+            **values,
+            "sample_oxide_composition_wt_pct": {**base_map, **overlay_map},
+        }
     wt = _initial_oxide_map_from_values(
-        values,
-        declared_map=_declared_wt_composition_point_map(values, None),
+        composition_values,
+        declared_map=_declared_wt_composition_point_map(composition_values, None),
     )
-    declared_component_map = _named_printed_composition_map(values)
+    declared_component_map = _named_printed_composition_map(composition_values)
     if not wt or len(wt) < 2:
         return None
-    source_raw = values.get("composition_source") or values.get("composition_source_locator")
+    source_raw = values.get("composition_source") or values.get(
+        "composition_source_locator"
+    )
     source = str(source_raw).strip() if source_raw not in (None, "") else None
-    rule_raw = values.get("analysis_selection_rule") or values.get(
-        "composition_analysis_selection_rule"
+    printed_source_raw = values.get("printed_composition_source")
+    if (
+        isinstance(overlay_map, Mapping)
+        and printed_source_raw not in (None, "")
+    ):
+        printed_source = str(printed_source_raw).strip()
+        source = (
+            f"{source}; scored oxide values: {printed_source}"
+            if source
+            else printed_source
+        )
+    rule_raw = (
+        values.get("analysis_selection_rule")
+        or values.get("composition_analysis_selection_rule")
+        or values.get("composition_basis")
     )
     rule = str(rule_raw).strip() if rule_raw not in (None, "") else ""
     selection_match = (
@@ -8274,12 +8300,12 @@ def _catalogue_composition_located_from_values(
         rule = "source-declared catalogue analysis; no separate selection rule stated"
     closure_result = _wt_percent_conversion_or_refusal(
         wt,
-        closure_context=values,
+        closure_context=composition_values,
         declared_component_map=declared_component_map,
     )
     converted_state = _wt_percent_conversion_state(
         wt,
-        closure_context=values,
+        closure_context=composition_values,
         declared_component_map=declared_component_map,
         closure_result=closure_result,
     )
@@ -30749,7 +30775,7 @@ class Migrator:
             )
             coord = t_sel.amount
             row_extra = series_row_extra(
-                raw_item, include_locator=content_stable_id
+                raw_item, parent_id=parent_id, include_locator=content_stable_id
             )
             if coord is None and ordinal_point_id is not None:
                 point_id = ordinal_point_id

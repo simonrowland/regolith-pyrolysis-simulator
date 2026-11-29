@@ -1780,6 +1780,21 @@ def liquid_model_subsolidus_sample_notice(
     )
     if sample_phase_detail is None:
         if sample_phase is None:
+            source_phase_unknown = any(
+                isinstance(record, Mapping)
+                and isinstance(record.get("state"), Mapping)
+                and record["state"].get("tag") == "unknown"
+                and record["state"].get("reason")
+                in {
+                    "phase_not_stated_in_source",
+                    "phase_not_stated_for_high_temperature_residuals",
+                }
+                and isinstance(record.get("locator"), Mapping)
+                and bool(record["locator"])
+                for record in (measured_condensed_form, measured_sample_phase)
+            )
+            if not source_phase_unknown:
+                return None
             return Notice(
                 kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                 affected_quantities=(quantity,),
@@ -2041,6 +2056,43 @@ def _catalogue_composition_notice(reference: Observation) -> Notice | None:
         ),
         origin=reference.observation_id,
         source=composition.proxy_source,
+    )
+
+
+def _composition_interlab_spread_notice(reference: Observation) -> Notice | None:
+    point = (reference.point_conditions or {}).get("composition_interlab_spread")
+    if (
+        not isinstance(point, Located)
+        or not point.state.is_value
+        or not isinstance(point.state.value, Mapping)
+    ):
+        return None
+    primary = point.state.value.get("primary_wt_pct")
+    alternate = point.state.value.get("alternate_wt_pct")
+    if not isinstance(primary, Mapping) or not isinstance(alternate, Mapping):
+        return None
+    identity = reference.identity
+    quantity = quantity_token(identity) if isinstance(identity, Identity) else None
+    if quantity is None:
+        return None
+    primary_source = str(
+        point.state.value.get("primary_source") or "primary source"
+    )
+    alternate_source = str(
+        point.state.value.get("alternate_source") or "alternate source"
+    )
+    return Notice(
+        kind=NoticeKind.SOURCE_DISAGREEMENT,
+        affected_quantities=(quantity,),
+        reason=(
+            "composition_interlab_spread: "
+            f"primary_source={primary_source}; primary_wt_pct="
+            f"{json.dumps(dict(primary), sort_keys=True, separators=(',', ':'))}; "
+            f"alternate_source={alternate_source}; alternate_wt_pct="
+            f"{json.dumps(dict(alternate), sort_keys=True, separators=(',', ':'))}"
+        ),
+        origin=reference.observation_id,
+        source=f"{primary_source}; {alternate_source}",
     )
 
 
@@ -2402,6 +2454,11 @@ def _flagged_stratum_notices(
         _unverified_apparatus_notices(reference, experiment, gates),
         _cell_apparatus_inference_notices(reference, experiment, bench),
         (() if (notice := _catalogue_composition_notice(reference)) is None else (notice,)),
+        (
+            ()
+            if (notice := _composition_interlab_spread_notice(reference)) is None
+            else (notice,)
+        ),
         (
             ()
             if (notice := _initial_charge_composition_notice(reference)) is None

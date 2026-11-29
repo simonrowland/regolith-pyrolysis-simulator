@@ -67,7 +67,12 @@ def tabulated_cell_suffix(
     return suffix
 
 
-def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | None:
+def series_row_extra(
+    raw_item: Any,
+    *,
+    parent_id: str | None = None,
+    include_locator: bool = True,
+) -> str | None:
     """Content suffix for a series row when T alone is not unique.
 
     Prefer a printed row label (run / sample / locator.paragraph) plus a
@@ -106,6 +111,20 @@ def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | No
         isinstance(recorded_run_id, str)
         and recorded_run_id.startswith("demaria-1973:")
     )
+    is_legacy_demaria_quoted_na_row = (
+        isinstance(parent_id, str)
+        and parent_id.endswith(
+            "demaria_1973_na_psat_table1_quoted_demaria_1971"
+        )
+        and (
+            raw_item.get("sample") == "12022"
+            and raw_item.get("T_K") in (1300, 1400)
+            or (
+                raw_item.get("sample") == "12065"
+                and raw_item.get("T_K") in (1300, 1400, 1500)
+            )
+        )
+    )
     # These fields annotate a row's identity or provenance without changing
     # De Maria 1973's printed content, so declaring them must not rename its
     # point id. Other sources keep their existing hash inputs.
@@ -119,7 +138,25 @@ def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | No
         "derived_from",
         "duplicate_of_observation_id",
     }
-    if is_demaria_derived_step:
+    if is_demaria_derived_step and is_legacy_demaria_quoted_na_row:
+        # These five quoted Na points already hashed source-composition
+        # metadata in green. Ignore only fields added since then; retain the
+        # original sample, composition, source text, and basis in the digest.
+        skip.update(
+            {
+                "admission_status",
+                "composition_source_kind",
+                "composition_source_locator",
+                "printed_composition_source_locator",
+                "smales_method_by_oxide",
+                "composition_overlay_wt_pct",
+                "point_conditions",
+            }
+        )
+        if raw_item.get("sample") == "12065":
+            # This field was added to 12065 after green; 12022 had it already.
+            skip.add("composition_basis")
+    elif is_demaria_derived_step:
         # De Maria's row label already contains the sample token, and these
         # source annotations are carried beside the printed point data.
         skip.update(
@@ -135,9 +172,15 @@ def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | No
                 "composition_source",
                 "composition_source_locator",
                 "sample_oxide_composition_wt_pct",
+                "composition_overlay_wt_pct",
+                "smales_method_by_oxide",
             }
         )
-        if label is not None and raw_item.get("sample") == label:
+        if (
+            not is_legacy_demaria_quoted_na_row
+            and label is not None
+            and raw_item.get("sample") == label
+        ):
             skip.add("sample")
     printed_species = raw_item.get("species_as_printed")
     if isinstance(printed_species, str) and printed_species in (
@@ -156,7 +199,9 @@ def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | No
         # placeholder.
         ignored_conditions: set[str] = set()
         if is_demaria_derived_step:
-            ignored_conditions.update({"run_id", "phase_evidence"})
+            ignored_conditions.update(
+                {"run_id", "phase_evidence", "cell_material"}
+            )
         oxygen = point_conditions.get("fO2_log")
         oxygen_state = oxygen.get("state") if isinstance(oxygen, Mapping) else None
         if (

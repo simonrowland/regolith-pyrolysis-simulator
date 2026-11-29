@@ -931,7 +931,9 @@ def _transition_mixture_identity_issues(
                     migrate.AXIS_TEMPERATURE_K, None, point
                 ).amount
                 point_extra = migrate.series_row_extra(
-                    point, include_locator=container != "series"
+                    point,
+                    parent_id=prefix,
+                    include_locator=container != "series",
                 )
                 point_item = {
                     "index": index,

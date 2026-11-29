@@ -11101,7 +11101,16 @@ def test_unknown_sample_phase_vapour_has_no_subsolidus_domain_notice() -> None:
     )
 
 
-def test_recorded_unknown_phase_is_visible_on_numeric_vapour_score() -> None:
+@pytest.mark.parametrize(
+    "phase_reason",
+    (
+        "phase_not_stated_in_source",
+        "phase_not_stated_for_high_temperature_residuals",
+    ),
+)
+def test_recorded_unknown_phase_is_visible_on_numeric_vapour_score(
+    phase_reason: str,
+) -> None:
     experiment, reference = _vapour_over_sample_form("condensed_liquid")
     reference = replace(
         reference,
@@ -11109,7 +11118,7 @@ def test_recorded_unknown_phase_is_visible_on_numeric_vapour_score() -> None:
             "measured_condensed_form": {
                 "state": {
                     "tag": "unknown",
-                    "reason": "phase_not_stated_in_source",
+                    "reason": phase_reason,
                 },
                 "locator": {"published_page": 176},
             }
@@ -11139,6 +11148,98 @@ def test_recorded_unknown_phase_is_visible_on_numeric_vapour_score() -> None:
     assert notice.origin == reference.observation_id
     assert score_mod.flagged_strata(residual.notices) == score_mod.flagged_strata(
         baseline.notices
+    )
+
+
+def test_yakovlev_located_unknown_phase_is_flagged_for_all_real_rows(
+    tmp_path: Path,
+) -> None:
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    migrated = _migrate_real_extract(tmp_path, "kems-028-yakovlev-1984.yaml")
+    phase_rows = []
+    for observation in migrated.observations.values():
+        phase_record = (observation.provenance or {}).get(
+            "measured_condensed_form"
+        )
+        if (
+            observation.source_id == "kems-028-yakovlev-1984"
+            and observation.identity.species is not None
+            and observation.identity.species.formula == "O2"
+            and isinstance(phase_record, dict)
+            and isinstance(phase_record.get("state"), dict)
+            and phase_record["state"].get("reason")
+            == "phase_not_stated_for_high_temperature_residuals"
+        ):
+            phase_rows.append(observation)
+
+    assert len(phase_rows) == 11
+    for observation in phase_rows:
+        phase_record = (observation.provenance or {})["measured_condensed_form"]
+        assert phase_record["locator"]["published_page"] == 946
+        experiment = migrated.experiments[observation.experiment_id]
+        notice = score_mod.liquid_model_subsolidus_sample_notice(
+            observation.identity,
+            engine=Engine.INTERNAL_ANALYTICAL,
+            experiment=experiment,
+            measured_condensed_form=phase_record,
+            origin=observation.observation_id,
+        )
+        assert notice is not None
+        assert notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        assert notice.reason == score_mod.SAMPLE_PHASE_NOT_STATED
+        assert notice.origin == observation.observation_id
+
+
+@pytest.mark.parametrize(
+    "phase_record",
+    (
+        None,
+        {
+            "state": {
+                "tag": "unknown",
+                "reason": "phase_not_stated_in_source",
+            }
+        },
+        {
+            "state": {
+                "tag": "unknown",
+                "reason": "phase_not_stated_in_source",
+            },
+            "locator": {},
+        },
+        {
+            "state": {
+                "tag": "unknown",
+                "reason": "phase_not_printed_in_source",
+            },
+            "locator": {"published_page": 176},
+        },
+    ),
+)
+def test_phase_not_stated_caveat_requires_a_located_tagged_unknown(
+    phase_record: dict[str, object] | None,
+) -> None:
+    experiment, reference = _vapour_over_sample_form("oxide melt samples")
+    reference = replace(
+        reference,
+        provenance=(
+            None
+            if phase_record is None
+            else {"measured_condensed_form": phase_record}
+        ),
+    )
+
+    residual, calls = _score_sample_phase_vapour(
+        reference, experiment, Engine.INTERNAL_ANALYTICAL
+    )
+
+    assert calls == [reference.observation_id]
+    assert residual.numeric is not None
+    assert residual.score_eligible is True
+    assert not any(
+        notice.reason == score_mod.SAMPLE_PHASE_NOT_STATED
+        for notice in residual.notices
     )
 
 
