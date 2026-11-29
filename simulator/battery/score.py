@@ -202,6 +202,7 @@ from simulator.battery.migrate import (
 from simulator.battery.redox_fields import FERRIC_FRACTION_FIELDS
 from simulator.battery.method_class_bands import select_method_class_band
 from simulator.battery.records import (
+    composition_proxy_notice,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
     SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX,
@@ -2034,28 +2035,20 @@ def point_magnitude(value: Value) -> Decimal | None:
     return None
 
 
-def _catalogue_composition_notice(reference: Observation) -> Notice | None:
+def _proxy_composition_notice(reference: Observation) -> Notice | None:
     identity = reference.identity
     if not isinstance(identity, Identity) or identity.composition is None:
         return None
     if not identity.composition.is_value or identity.composition.value is None:
         return None
     composition = identity.composition.value
-    if composition.proxy_flag != "composition_from_sample_catalog":
-        return None
     quantity = quantity_token(identity)
     if quantity is None:
         return None
-    return Notice(
-        kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
-        affected_quantities=(quantity,),
-        reason=(
-            "composition_from_sample_catalog: "
-            f"source={composition.proxy_source}; "
-            f"analysis_selection_rule={composition.analysis_selection_rule}"
-        ),
+    return composition_proxy_notice(
+        composition,
+        quantity=quantity,
         origin=reference.observation_id,
-        source=composition.proxy_source,
     )
 
 
@@ -2453,7 +2446,7 @@ def _flagged_stratum_notices(
     return union_notices(
         _unverified_apparatus_notices(reference, experiment, gates),
         _cell_apparatus_inference_notices(reference, experiment, bench),
-        (() if (notice := _catalogue_composition_notice(reference)) is None else (notice,)),
+        (() if (notice := _proxy_composition_notice(reference)) is None else (notice,)),
         (
             ()
             if (notice := _composition_interlab_spread_notice(reference)) is None
