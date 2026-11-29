@@ -628,13 +628,18 @@ def _phase_for_recorded_vapour_sample(
     condensed_form: object,
     sample_phase: object,
 ) -> tuple[bool, Phase | None]:
-    """Read a row's explicit condensed state before its experiment's sample."""
+    """Read a row's explicit condensed state, including unknown, first."""
 
     state = (
         condensed_form.get("state")
         if isinstance(condensed_form, Mapping)
         else condensed_form
     )
+    if isinstance(state, Mapping):
+        if state.get("tag") == "unknown":
+            return True, None
+        if state.get("tag") == "value":
+            state = state.get("value")
     if isinstance(state, str) and state.strip():
         phase = _phase_for_sample_description(state)
         return True, phase

@@ -1610,6 +1610,7 @@ SAMPLE_PHASE_CRYSTALLINE_VS_LIQUID_ENGINE = (
     "sample_phase_crystalline_vs_liquid_engine"
 )
 SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN = "liquid_model_vs_subsolidus_sample"
+SAMPLE_PHASE_NOT_STATED = "sample_phase_not_stated"
 
 
 def crystalline_sample_detail(
@@ -1745,11 +1746,11 @@ def liquid_model_subsolidus_sample_notice(
     measured_sample_phase: object = None,
     origin: str,
 ) -> Notice | None:
-    """Nonblocking notice for a liquid model scored against a solid sample.
+    """Nonblocking phase caveat for a single-liquid vapour score.
 
-    ``ENGINE_MODEL_CAVEAT`` carries this reason because the existing domain
-    kinds add flagged strata, which would change headline membership. The
-    notice preserves the current prediction, status, and eligibility.
+    A crystalline sample gets the out-of-domain reason; an unknown phase gets
+    the not-stated reason. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
+    status, eligibility, and existing headline membership.
     """
 
     if engine not in SINGLE_LIQUID_ENGINES:
@@ -1778,6 +1779,13 @@ def liquid_model_subsolidus_sample_notice(
         reason=SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN,
     )
     if sample_phase_detail is None:
+        if sample_phase is None:
+            return Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason=SAMPLE_PHASE_NOT_STATED,
+                origin=origin,
+            )
         return None
     return Notice(
         kind=NoticeKind.ENGINE_MODEL_CAVEAT,
