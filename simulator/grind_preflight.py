@@ -444,7 +444,7 @@ def assert_strict_vapor_result_payload(
 
 def assert_strict_vapor_result_store(
     db_path: Path,
-    decode_result_payload: Callable[[Any, Any], tuple[Any, Any]],
+    decode_result_payload: Callable[[Any, Any], tuple[Any, Any]] | None = None,
     *,
     context: str | None = None,
     approved_sources: frozenset[str] = APPROVED_LIVE_VAPOR_SOURCES,
@@ -482,6 +482,11 @@ def assert_strict_vapor_result_store(
         rows = conn.execute(
             "SELECT cache_key, eval_spec, result_blob, notes FROM results"
         ).fetchall()
+
+    if decode_result_payload is None:
+        from simulator.optimize.results_store import _decode_result_payload
+
+        decode_result_payload = _decode_result_payload
 
     checked_rows = 0
     vapor_active_rows = 0

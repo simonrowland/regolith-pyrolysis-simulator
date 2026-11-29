@@ -17,6 +17,7 @@ from scripts import epoch_grind
 from scripts.seed_reduced_real_cache import payload_count
 from simulator.corpus_version import current_corpus_version
 import simulator.reduced_real_determinism as rrd
+from simulator.optimize.results_store import _encode_result_payload
 from simulator.reduced_real_determinism import (
     PT0_GATE_CURVE_CODEC_VERSION,
     PT1PersistentEquilibriumStore,
@@ -1857,6 +1858,56 @@ def test_epoch_child_cache_gate_receives_profile_strict_vapor_flag(
             "strict_vapor_gate": True,
         }
     ]
+
+
+def test_epoch_strict_vapor_gate_defaults_to_production_decoder(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "cache.sqlite"
+    eval_spec = {
+        "campaign": "C2A_continuous",
+        "vapor_pressure_provider_id": "builtin-vapor-pressure",
+        "allow_fallback_vapor": False,
+        "force_builtin_vapor_pressure": False,
+    }
+    source_report = {
+        "species": {"Na": "builtin_fallback"},
+        "summary": {"builtin_fallback": {"count": 1, "percentage": 100.0}},
+        "total_species": 1,
+    }
+    _margins, encoded_result_blob = _encode_result_payload(
+        {},
+        {"vapor_pressure_source_report": source_report},
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            """
+            CREATE TABLE results (
+                cache_key TEXT PRIMARY KEY,
+                eval_spec TEXT NOT NULL,
+                result_blob TEXT NOT NULL,
+                notes TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO results (cache_key, eval_spec, result_blob, notes)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                "row-1",
+                json.dumps(eval_spec),
+                json.dumps(encoded_result_blob),
+                "[]",
+            ),
+        )
+
+    with pytest.raises(epoch_grind.GrindSourceGateError, match="builtin_fallback"):
+        epoch_grind.assert_strict_vapor_result_store(
+            db_path,
+            strict_vapor_gate=True,
+        )
 
 
 def test_epoch_strict_vapor_gate_real_partial_uses_cache_path_first(
