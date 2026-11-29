@@ -2728,6 +2728,20 @@ class EvaporationMixin:
             'vapour_batch_flux_overlay': overlay,
             'provider_zero_reason': provider_zero_reason,
         }
+        typed_non_debit_species = {
+            str(species)
+            for species, state in channel_states.items()
+            if _channel_is_typed_non_debit(
+                state, refusal_codes.get(str(species))
+            )
+        }
+        hard_channel_refusal = bool(channel_states) and all(
+            state == 'refusal'
+            and not _channel_is_typed_non_debit(
+                state, refusal_codes.get(str(species))
+            )
+            for species, state in channel_states.items()
+        )
         if not error:
             requested = (
                 frozenset(str(species) for species in requested_species_ids)
@@ -2804,13 +2818,6 @@ class EvaporationMixin:
                     evidence,
                     None,
                 )
-            typed_non_debit_species = {
-                str(species)
-                for species, state in channel_states.items()
-                if _channel_is_typed_non_debit(
-                    state, refusal_codes.get(species)
-                )
-            }
             if (
                 channel_states
                 and typed_non_debit_species
@@ -2838,13 +2845,34 @@ class EvaporationMixin:
             for drive in driving_forces.values()
         )
         failed_surface_closure = bool(surface_closure_failures)
-        hard_channel_refusal = any(
-            state == 'refusal'
-            and not _channel_is_typed_non_debit(
-                state, refusal_codes.get(str(species))
+        if capacity_solve:
+            # Before provider dispatch, eligible pressure only makes a trial
+            # callable. Once called, capacity needs a final debit or proven
+            # zero; an unused pressure is not a solved capacity result.
+            has_resolving_channel = bool(resolved_species) or (
+                not provider_was_called and bool(dispatchable_species)
             )
-            for species, state in channel_states.items()
-        )
+        else:
+            # Live evaporation keeps typed non-debit channels alongside
+            # species-local unavailable channels in the flagged tier.
+            has_resolving_channel = bool(
+                resolved_species
+                or dispatchable_species
+                or typed_non_debit_species
+            )
+        no_resolving_channel = not has_resolving_channel
+        if (
+            not error
+            and not no_resolving_channel
+            and not positive_langmuir_drive
+            and not failed_surface_closure
+        ):
+            return _VapourBatchResolutionOutcome(
+                resolved_species,
+                'unresolved_species' if unavailable_species else None,
+                evidence,
+                None,
+            )
         if (
             not capacity_solve
             and not error
@@ -4777,7 +4805,7 @@ class EvaporationMixin:
             overhead_pressure_pa=overhead_pressure_Pa,
             vapour_batch_flux_pressures_Pa=vapor_pressures,
             vapour_batch_report=batch_report,
-            vapour_batch_flux_overlay=flux_overlay_report,
+            vapour_batch_flux_overlay=selector_flux_overlay,
         )
         control_inputs, molar_masses_kg_mol = control_result
         control_vapor_pressures = dict(

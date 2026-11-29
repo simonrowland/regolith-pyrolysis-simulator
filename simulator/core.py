@@ -8153,7 +8153,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 else None
             ),
             vapour_batch_flux_overlay=(
-                capacity_flux_overlay
+                selection_flux_overlay
                 if batch_flux_pressures is not None
                 else None
             ),

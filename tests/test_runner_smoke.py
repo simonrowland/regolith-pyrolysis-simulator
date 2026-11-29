@@ -1227,6 +1227,18 @@ def test_runner_payload_engine_versions_have_no_host_identity(
         assert "server=" not in version.casefold()
 
 
+@pytest.mark.parametrize(
+    "scenario", SCENARIOS, ids=lambda scenario: scenario["name"]
+)
+def test_canonical_runner_scenarios_keep_base_success_status(scenario):
+    """Species-local vapour failures do not refuse an otherwise live run."""
+    payload = _run_scenario(scenario)
+
+    # These are the three canonical runner scenarios and each completes at the
+    # base. Keep this outcome pin separate from the fixture hash assertions.
+    assert payload["status"] == "ok"
+
+
 _LUNAR_C0_RESULT_BUILD_COUNT = 0
 
 

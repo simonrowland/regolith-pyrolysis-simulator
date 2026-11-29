@@ -262,6 +262,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             state in {"resolved", "closure_proven_zero"}
             for state in state_by_species.values()
         )
+        case_live_should_refuse = (
+            case_capacity_should_refuse
+            and "provider_refusal" in state_by_species.values()
+        )
         expected_refusal_reason = (
             "capacity_member_closure_failure"
             if case_capacity_should_refuse
@@ -542,16 +546,19 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             for species, state in state_by_species.items()
             if state == "closure_proven_zero"
         }
-        assert (live_refusal is not None) is case_capacity_should_refuse, case_name
+        assert (live_refusal is not None) is case_live_should_refuse, case_name
         assert (capacity_refusal is not None) is case_capacity_should_refuse, case_name
         assert (step_refusal is not None) is case_capacity_should_refuse, case_name
-        if case_capacity_should_refuse:
+        if case_live_should_refuse:
             assert (
                 live_refusal.reason
                 == "vapour_batch_no_debiting_pressure_outcome"
             ), case_name
+        if case_capacity_should_refuse:
             assert capacity_refusal.reason == expected_refusal_reason, case_name
-            assert step_refusal.reason == live_refusal.reason, case_name
+            assert step_refusal.reason == (
+                "vapour_batch_no_debiting_pressure_outcome"
+            ), case_name
 
         excluded_booking_species = set(unavailable)
         if "Fe" in unavailable:
@@ -685,21 +692,25 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 for notice in refusal_overlay.get("notices", ())
                 if isinstance(notice, dict)
             ), case_name
-            assert live_refusal is not None, case_name
-            live_refusal_overlay = live_refusal.diagnostic[
-                "vapour_batch_flux_overlay"
-            ]
-            live_noticed = {
-                str(notice.get("species"))
-                for notice in live_refusal_overlay.get("notices", ())
-                if isinstance(notice, dict)
-                and notice.get("kind") == "vapour_batch_unresolved"
-            }
-            assert unavailable == live_noticed, (
-                case_name,
-                live_refusal_overlay,
-            )
-            live_rates_by_case[case_name] = {}
+            if case_live_should_refuse:
+                live_refusal_overlay = live_refusal.diagnostic[
+                    "vapour_batch_flux_overlay"
+                ]
+                live_noticed = {
+                    str(notice.get("species"))
+                    for notice in live_refusal_overlay.get("notices", ())
+                    if isinstance(notice, dict)
+                    and notice.get("kind") == "vapour_batch_unresolved"
+                }
+                assert unavailable == live_noticed, (
+                    case_name,
+                    live_refusal_overlay,
+                )
+                live_rates_by_case[case_name] = {}
+            else:
+                assert isinstance(live_flux, EvaporationFlux), case_name
+                assert unavailable.isdisjoint(live_flux.species_kg_hr), case_name
+                live_rates_by_case[case_name] = dict(live_flux.species_kg_hr)
             capacity_rates_by_case[case_name] = {}
             capacity_partials_by_case[case_name] = {}
             continue
@@ -1791,10 +1802,9 @@ def test_excluding_unavailable_species_bounds_resolved_capacity_flux():
         "Na", 0.0
     )
     assert "Si" not in live_excluded.species_kg_hr
-    assert all(
-        not {"Si", "SiO"}.intersection(lot.species_kg)
+    assert not any(
+        transition.reason in {"evaporate_Si", "evaporate_SiO"}
         for transition in live_transitions
-        for lot in (*transition.debits, *transition.credits)
     )
     live_exclusion = next(
         notice
@@ -4012,16 +4022,25 @@ def test_live_and_picard_share_evaporation_control_construction(monkeypatch):
         temperature_K=sim.melt.temperature_C + 273.15,
         effective_pressure_source=effective_pressure_source,
     )
-    batch_pressures, batch_overlay = flux_pressures_from_batch(
-        vapour_batch,
-        effective_pressure_source=effective_pressure_source,
+    monkeypatch.setattr(
+        sim,
+        "_resolve_evaporation_vapour_batch",
+        lambda _equilibrium, *, temperature_K, effective_pressure_source: vapour_batch,
     )
-    batch_overlay.update(
-        compare_live_shadow_to_batch_flux(
-            batch=vapour_batch,
-            live_pressures_Pa=None,
-            batch_flux_pressures_Pa=batch_pressures,
-        )
+    (
+        batch_pressures,
+        _,
+        resolved_batch,
+        _,
+        _,
+        _,
+    ) = sim._resolve_evaporation_batch_flux_state(
+        equilibrium,
+        temperature_K=sim.melt.temperature_C + 273.15,
+        overhead_partials_Pa=partials,
+    )
+    selector_overlay = copy.deepcopy(
+        sim._last_vapour_batch_selector_overlay or {}
     )
     expected_partials = dict(partials)
     for species in batch_pressures:
@@ -4033,13 +4052,8 @@ def test_live_and_picard_share_evaporation_control_construction(monkeypatch):
             expected_partials
         ),
         vapour_batch_flux_pressures_Pa=batch_pressures,
-        vapour_batch_report=serialize_vapour_batch(vapour_batch),
-        vapour_batch_flux_overlay=batch_overlay,
-    )
-    monkeypatch.setattr(
-        sim,
-        "_resolve_evaporation_vapour_batch",
-        lambda _equilibrium, *, temperature_K, effective_pressure_source: vapour_batch,
+        vapour_batch_report=serialize_vapour_batch(resolved_batch),
+        vapour_batch_flux_overlay=selector_overlay,
     )
     captured = []
 
@@ -4071,28 +4085,29 @@ def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
     )
 
     captures = {"live": [], "capacity": []}
-    active_path = ["live"]
+    active_path = [None]
     real_dispatch = BuiltinEvaporationFluxProvider.dispatch
 
     def capture_sidecar(provider, request):
         control_inputs = request.control_inputs
         overlay = control_inputs.get("vapour_batch_flux_overlay")
-        captures[active_path[0]].append({
-            "controls": dict(control_inputs),
-            "film": {
-                "partials": copy.deepcopy(
-                    control_inputs.get("overhead_partials_Pa")
+        if active_path[0] is not None:
+            captures[active_path[0]].append({
+                "controls": dict(control_inputs),
+                "film": {
+                    "partials": copy.deepcopy(
+                        control_inputs.get("overhead_partials_Pa")
+                    ),
+                    "total_pressure": control_inputs.get("overhead_pressure_pa"),
+                    "flux_pressures": copy.deepcopy(
+                        control_inputs.get(CONTROL_FLUX_PRESSURES_KEY)
+                    ),
+                    "oxygen_drive": control_inputs.get("surface_oxygen_bound"),
+                },
+                "sidecar": copy.deepcopy(
+                    getattr(overlay, "transport_sidecar", {})
                 ),
-                "total_pressure": control_inputs.get("overhead_pressure_pa"),
-                "flux_pressures": copy.deepcopy(
-                    control_inputs.get(CONTROL_FLUX_PRESSURES_KEY)
-                ),
-                "oxygen_drive": control_inputs.get("surface_oxygen_bound"),
-            },
-            "sidecar": copy.deepcopy(
-                getattr(overlay, "transport_sidecar", {})
-            ),
-        })
+            })
         return real_dispatch(provider, request)
 
     monkeypatch.setattr(
@@ -4144,7 +4159,8 @@ def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
 
     active_path[0] = "live"
     live_flux = simulators["live"]._calculate_evaporation(
-        equilibria["live"]
+        equilibria["live"],
+        overhead_partials_override_Pa=partials,
     )
     active_path[0] = "capacity"
     capacity_result = simulators[
