@@ -223,6 +223,8 @@ from simulator.battery.stable_ids import (
     temperature_token,
 )
 from simulator.battery.records import (
+    COMPOSITION_FROM_OTHER_LABORATORY_PROXY_FLAG,
+    COMPOSITION_FROM_SAMPLE_CATALOG_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
     SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX,
@@ -238,6 +240,7 @@ from simulator.battery.records import (
     BenchIdentity,
     BenchReference,
     Composition,
+    composition_proxy_notice,
     Derivation,
     Evidence,
     Experiment,
@@ -269,6 +272,7 @@ from simulator.battery.records import (
     Value,
     Work,
     _bound_operator_semantics,
+    is_proxy_composition_flag,
     _is_source_internally_inconsistent,
     _value_has_numeric_value,
     approx_pressure_from_mapping,
@@ -8235,6 +8239,11 @@ def _composition_axis_is_required(
         raise
 
 
+_OTHER_LABORATORY_COMPOSITION_SOURCE_KIND = (
+    "published_other_laboratory_same_sample_bulk_analysis"
+)
+
+
 def _catalogue_composition_located_from_values(
     values: object,
     locator: Locator | None,
@@ -8242,8 +8251,8 @@ def _catalogue_composition_located_from_values(
     """Map an explicitly marked same-sample catalogue composition.
 
     The catalogue map is an engine input proxy, never the paper's printed
-    composition. Keep its source and analysis rule on the typed value so the
-    scorer can carry the flag without creating a second provenance path.
+    composition. Keep its source relation and analysis rule on the typed value
+    so consumers can carry the flag without creating a second provenance path.
     """
 
     if (
@@ -8318,10 +8327,16 @@ def _catalogue_composition_located_from_values(
     )
     if not converted_state.is_value:
         return None
+    proxy_flag = (
+        COMPOSITION_FROM_OTHER_LABORATORY_PROXY_FLAG
+        if values.get("composition_source_kind")
+        == _OTHER_LABORATORY_COMPOSITION_SOURCE_KIND
+        else COMPOSITION_FROM_SAMPLE_CATALOG_PROXY_FLAG
+    )
     composition = replace(
         converted_state.value,
         basis="sample_catalog_proxy",
-        proxy_flag="composition_from_sample_catalog",
+        proxy_flag=proxy_flag,
         proxy_source=source or "sample catalogue source not named",
         analysis_selection_rule=rule,
     )
@@ -9226,7 +9241,7 @@ def _stamp_promoted_point_composition(
 
     if composition.input_provenance is not None:
         return composition
-    if composition.proxy_flag == "composition_from_sample_catalog":
+    if is_proxy_composition_flag(composition.proxy_flag):
         return composition
     if composition.basis in {
         ELEMENT_WT_PERCENT_BASIS,
@@ -9274,7 +9289,7 @@ def _finalize_input_provenance(
         condition_locator = getattr(located_composition, "locator", None)
         if isinstance(condition_locator, Locator):
             map_locator = condition_locator
-    if composition.proxy_flag == "composition_from_sample_catalog":
+    if is_proxy_composition_flag(composition.proxy_flag):
         return
     if composition.basis in {
         ELEMENT_WT_PERCENT_BASIS,
@@ -9460,7 +9475,7 @@ def _apply_equilibrium_starting_bulk(
     if _keeps_existing_composition(ident_kwargs.get("composition")):
         return point_conditions, []
     composition_for_row = composition
-    if composition.proxy_flag != "composition_from_sample_catalog":
+    if not is_proxy_composition_flag(composition.proxy_flag):
         composition_for_row = composition_with_provenance(
             composition, PRINTED_STARTING_BULK
         )
@@ -20074,7 +20089,7 @@ def _initial_composition_authority(initial: Located[Composition]) -> int:
     # Composition has no typed measured-versus-nominal marker. Owner-selected
     # source values, including initial charges, therefore tie; only the typed
     # catalogue marker and proxy flag can lower or raise their authority.
-    if composition.proxy_flag == "composition_from_sample_catalog":
+    if is_proxy_composition_flag(composition.proxy_flag):
         return 2
     if composition.proxy_flag not in (None, INITIAL_CHARGE_ONLY_PROXY_FLAG):
         return 1
@@ -29980,23 +29995,14 @@ class Migrator:
             and identity.composition is not None
             and identity.composition.is_value
             and identity.composition.value is not None
-            and identity.composition.value.proxy_flag
-            == "composition_from_sample_catalog"
         ):
-            composition = identity.composition.value
-            observation_notices.append(
-                Notice(
-                    kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
-                    affected_quantities=(q_token,),
-                    reason=(
-                        "composition_from_sample_catalog: "
-                        f"source={composition.proxy_source}; "
-                        f"analysis_selection_rule={composition.analysis_selection_rule}"
-                    ),
-                    origin=obs_id,
-                    source=composition.proxy_source,
-                )
+            proxy_notice = composition_proxy_notice(
+                identity.composition.value,
+                quantity=q_token,
+                origin=obs_id,
             )
+            if proxy_notice is not None:
+                observation_notices.append(proxy_notice)
         if named_material_lot is not None and isinstance(q_token, Quantity):
             lot_reason, lot_source = named_material_lot
             observation_notices.append(
@@ -32309,27 +32315,16 @@ class Migrator:
             and composition_state is not None
             and composition_state.is_value
             and composition_state.value is not None
-            and composition_state.value.proxy_flag
-            == "composition_from_sample_catalog"
-            and not any(
-                notice.kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
-                for notice in child_notices
-            )
         ):
-            composition = composition_state.value
-            child_notices.append(
-                Notice(
-                    kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
-                    affected_quantities=(q_token_point,),
-                    reason=(
-                        "composition_from_sample_catalog: "
-                        f"source={composition.proxy_source}; "
-                        f"analysis_selection_rule={composition.analysis_selection_rule}"
-                    ),
-                    origin=point_id,
-                    source=composition.proxy_source,
-                )
+            proxy_notice = composition_proxy_notice(
+                composition_state.value,
+                quantity=q_token_point,
+                origin=point_id,
             )
+            if proxy_notice is not None and not any(
+                notice.kind is proxy_notice.kind for notice in child_notices
+            ):
+                child_notices.append(proxy_notice)
         if printed_phase_kind == "two_phase" and isinstance(q_token_point, Quantity):
             child_notices.append(
                 Notice(

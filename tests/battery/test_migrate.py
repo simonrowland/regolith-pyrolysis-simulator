@@ -13597,6 +13597,7 @@ def test_reference_prose_rejects_ambiguous_or_negated_raoult_conventions() -> No
 
 def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     result = _migrate_real_extract(tmp_path, "kems-023-demaria-1973.yaml")
     assert result.validation is not None
@@ -13843,8 +13844,13 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
 
         composition = obs.identity.composition
         assert composition is not None and composition.is_value
-        assert composition.value.proxy_flag == "composition_from_sample_catalog"
         sample = (obs.point_conditions or {})["run_id"].state.value.split(":")[1]
+        expected_proxy_flag = (
+            "composition_from_other_laboratory"
+            if sample == "12065"
+            else "composition_from_sample_catalog"
+        )
+        assert composition.value.proxy_flag == expected_proxy_flag
         assert composition.value.as_map() == expected_compositions[sample]
         assert (
             composition.value.analysis_selection_rule
@@ -14024,10 +14030,31 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         score_store,
     )
 
+    score_observations = {}
+    for observation_id, observation in result.observations.items():
+        composition = observation.identity.composition
+        is_other_laboratory_proxy = (
+            composition is not None
+            and composition.is_value
+            and composition.value is not None
+            and composition.value.proxy_flag == "composition_from_other_laboratory"
+        )
+        if is_other_laboratory_proxy:
+            score_observations[observation_id] = replace(
+                observation,
+                notices=tuple(
+                    notice
+                    for notice in observation.notices
+                    if notice.kind is not NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
+                ),
+            )
+        else:
+            score_observations[observation_id] = observation
+
     context = ScoreContext(
         works=result.works,
         experiments=result.experiments,
-        observations=result.observations,
+        observations=score_observations,
         extract_review={"kems-023-demaria-1973": "reviewed"},
         benches=result.benches,
     )
@@ -14054,6 +14081,49 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         engines=(Engine.INTERNAL_ANALYTICAL,),
         include_diagnostics=False,
         predict=test_prediction,
+    )
+    other_laboratory_na = next(
+        observation
+        for observation in rows
+        if observation.identity.species.formula == "Na"
+        and observation.point_conditions["run_id"].state.value.split(":")[1]
+        == "12065"
+        and int(observation.identity.temperature_K.value) == 1300
+    )
+    other_laboratory_residual = next(
+        residual
+        for residual in residuals
+        if residual.reference == other_laboratory_na.observation_id
+    )
+    other_laboratory_notice = next(
+        notice
+        for notice in other_laboratory_residual.notices
+        if notice.kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
+    )
+    assert other_laboratory_notice.reason.startswith(
+        "composition_from_other_laboratory: "
+    )
+    assert "Smales et al. 1971" in other_laboratory_notice.reason
+    assert "1254" in other_laboratory_notice.reason
+
+    from simulator.battery import records as records_module
+    from simulator.battery.score import compile_residual
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            records_module,
+            "is_proxy_composition_flag",
+            lambda flag: flag == "composition_from_sample_catalog",
+        )
+        mutated_residual, _ = compile_residual(
+            score_observations[other_laboratory_na.observation_id],
+            Engine.INTERNAL_ANALYTICAL,
+            context=context,
+            predict=test_prediction,
+        )
+    assert not any(
+        notice.reason.startswith("composition_from_other_laboratory: ")
+        for notice in mutated_residual.notices
     )
     scored_unpaired = {
         residual.reference: residual

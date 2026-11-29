@@ -46,7 +46,7 @@ from simulator.battery.records import (
 )
 from simulator.battery.score import (
     FLAGGED_STRATUM_SOURCE_INTERNALLY_INCONSISTENT,
-    _catalogue_composition_notice,
+    _proxy_composition_notice,
     _initial_charge_composition_notice,
     flagged_strata,
     predict_with_engine,
@@ -612,10 +612,11 @@ def _composition(proxy_flag: str | None) -> Composition:
     )
 
 
-def test_catalogue_notice_is_specific_to_the_catalogue_token() -> None:
+def test_proxy_notice_covers_catalogue_proxy_tokens_only() -> None:
     experiment = F.kems_experiment()
     for flag, expect_notice in (
         ("composition_from_sample_catalog", True),
+        ("composition_from_other_laboratory", True),
         (None, False),
         (INITIAL_CHARGE_ONLY, False),
     ):
@@ -627,10 +628,11 @@ def test_catalogue_notice_is_specific_to_the_catalogue_token() -> None:
             Decimal("0.2"),
             source_id="work-1",
         )
-        notice = _catalogue_composition_notice(reference)
+        notice = _proxy_composition_notice(reference)
         if expect_notice:
             assert notice is not None
             assert notice.kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
+            assert notice.reason.startswith(f"{flag}: ")
         else:
             assert notice is None
 
