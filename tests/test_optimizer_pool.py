@@ -48,7 +48,10 @@ from simulator.optimize.pool import (
 from simulator.optimize.profiles import load_profile
 from simulator.optimize.recipe import RecipePatch
 from simulator.optimize.results_store import ResultStore
-from simulator.supervised_process_pool import supervised_process_map
+from simulator.supervised_process_pool import (
+    _exclude_task_waits,
+    supervised_process_map,
+)
 
 # Pool tests encode a synthetic integer signal on a real allowlist-v12 knob so
 # RecipePatch.recipe_id / resolve_conditional_patch validate (post-t-155).
@@ -218,7 +221,7 @@ def test_read_pid_log_drops_recycled_and_dead_pids(tmp_path: Path) -> None:
     process and drops recycled/dead entries."""
     proc = subprocess.Popen(["sleep", "30"])
     try:
-        create_time = pool_module._process_create_time(proc.pid)
+        create_time = engine_pool_module._process_create_time(proc.pid)
         if create_time is None:
             pytest.skip("psutil create_time unavailable; identity guard inactive")
         # writer records "pid<TAB>start_time"
@@ -402,6 +405,55 @@ def _pool_task(
         output_dir=f"eval-{index:06d}",
         stage0_subprocess_required=stage0_subprocess_required,
     )
+
+
+def test_supervised_deadline_passes_task_not_index_pair_to_wait_accounting(
+    tmp_path: Path,
+) -> None:
+    task = replace(
+        _pool_task(
+            0,
+            feedstock_id="lunar_mare_low_ti",
+            stage0_subprocess_required=False,
+        ),
+        output_dir=str(tmp_path / "deadline-task"),
+    )
+
+    class PendingExecutor:
+        def submit(self, _worker, _task, *_args):
+            return Future()
+
+        def shutdown(self, *, wait, cancel_futures):
+            del wait, cancel_futures
+
+    def wait_once(futures, *, timeout, return_when):
+        del return_when
+        time.sleep(max(0.002, float(timeout or 0.0)))
+        return (), futures
+
+    timed_out = []
+
+    def handle_timeout(received_task, elapsed):
+        timed_out.append((received_task, elapsed))
+        return received_task.output_dir
+
+    with _exclude_task_waits(pool_module._engine_elapsed_for_task):
+        results = supervised_process_map(
+            (task,),
+            lambda _task: pytest.fail("pending task unexpectedly ran"),
+            max_workers=1,
+            timeout_seconds=0.001,
+            wait_fn=wait_once,
+            executor_factory=lambda *_args: PendingExecutor(),
+            abort_executor=lambda *_args: True,
+            handle_timeout=handle_timeout,
+        )
+
+    assert results == (task.output_dir,)
+    assert len(timed_out) == 1
+    received_task, elapsed = timed_out[0]
+    assert received_task is task
+    assert elapsed.charged_seconds >= 0.001
 
 
 def test_warm_runtime_spec_requires_one_backend_and_one_feedstock() -> None:
