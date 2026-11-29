@@ -366,6 +366,144 @@ def test_stage3_alkali_oxide_commit_uses_headspace_oxygen_only(
     assert result.diagnostic['stage3_reactive_alkali']['silica_partner'].startswith('structural')
 
 
+def test_route_scales_all_o2_consumers_from_one_overhead_reservation(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    def dispatch(available_o2_mol):
+        sim = _build_sim(
+            "lunar_mare_low_ti",
+            vapor_pressure_data,
+            feedstocks_data,
+            setpoints_data,
+        )
+        sim.atom_ledger.load_external_mol(
+            "process.overhead_gas",
+            {"Na": 1.0, "O2": available_o2_mol},
+            source="shared O2 reservation test",
+            material_origin="reagent",
+        )
+        na_molar_mass = resolve_species_formula(
+            "Na", sim.species_formula_registry,
+        ).molar_mass_kg_per_mol()
+        booking = {
+            "baffle_products_mol": {"Na2O": 0.2},
+            "baffle_products_mol_by_stage": {"stage_3": {"Na2O": 0.2}},
+            "baffle_oxygen_debit_mol": 0.1,
+            "baffle_oxygen_credit_mol": 0.0,
+            "wall_products_mol_by_account": {
+                "process.wall_deposit": {"Na2O": 0.1},
+            },
+            "wall_oxygen_debit_mol": 0.05,
+            "wall_oxygen_credit_mol": 0.0,
+            "reaction_legs": [
+                {
+                    "reaction_id": "sodium_baffle",
+                    "surface": "baffle",
+                    "stage_key": "stage_3",
+                    "account": None,
+                    "vapour_mol": 0.4,
+                    "products_mol": {"Na2O": 0.2},
+                    "oxygen_debit_mol": 0.1,
+                    "oxygen_credit_mol": 0.0,
+                    "notices": (),
+                },
+                {
+                    "reaction_id": "sodium_wall",
+                    "surface": "wall",
+                    "stage_key": None,
+                    "account": "process.wall_deposit",
+                    "vapour_mol": 0.2,
+                    "products_mol": {"Na2O": 0.1},
+                    "oxygen_debit_mol": 0.05,
+                    "oxygen_credit_mol": 0.0,
+                    "notices": (),
+                },
+            ],
+        }
+        controls = {
+            "species": "Na",
+            "condensed_kg": na_molar_mass,
+            "sp_data": {},
+            "stage3_reactive_alkali": {
+                "uptake_mol": 0.4,
+                "transport_uptake_mol": 0.4,
+                "oxide_species": "Na2O",
+                "oxide_product_mol": 0.2,
+                "oxygen_debit_mol": 0.1,
+                "oxidant_limited": False,
+            },
+            "wall_reaction_booking": booking,
+            "wall_deposit_fraction": 0.2,
+            "wall_deposit_account_fractions": {"process.wall_deposit": 1.0},
+            "dt_hr": 1.0,
+        }
+        result = sim._chem_kernel.dispatch(
+            ChemistryIntent.CONDENSATION_ROUTE,
+            temperature_C=1100.0,
+            pressure_bar=1e-6,
+            control_inputs=controls,
+        )
+        return sim, result
+
+    limited_sim, limited = dispatch(0.2)
+    assert limited.status == "ok"
+    proposal = limited.transition
+    assert proposal is not None
+    assert proposal.debits["process.overhead_gas"]["O2"] <= 0.2
+    assert proposal.debits["process.overhead_gas"]["Na"] == pytest.approx(0.8)
+    assert proposal.credits["process.condensation_train"]["Na2O"] == pytest.approx(0.32)
+    assert proposal.credits["process.wall_deposit"]["Na2O"] == pytest.approx(0.08)
+    assert all(abs(value) < 1e-12 for value in proposal.atom_balance_proof.values())
+    limited_flag = next(
+        flag
+        for flag in limited.diagnostic["flags"]
+        if flag["code"] == "overhead_o2_supply_limited"
+    )
+    assert limited_flag["demanded_mol"] == pytest.approx(0.25)
+    assert limited_flag["available_mol"] == 0.2
+    assert limited_flag["f"] == pytest.approx(0.8)
+    assert {row["consumer"] for row in limited_flag["consumers"]} == {
+        "stage3_reactive_alkali", "sodium_baffle", "sodium_wall",
+    }
+    for row in limited_flag["consumers"]:
+        assert row["reserved_mol"] == pytest.approx(
+            row["demanded_mol"] * limited_flag["f"], rel=0.0, abs=1e-18,
+        )
+    assert limited.diagnostic["stage3_reactive_alkali"]["uptake_mol"] == pytest.approx(0.32)
+    committed = limited_sim._chem_kernel.commit_batch(
+        ChemistryIntent.CONDENSATION_ROUTE, proposal,
+    )
+    assert committed is not None
+    assert limited_sim.atom_ledger.mol_by_account(
+        "process.overhead_gas",
+    ).get("O2", 0.0) >= 0.0
+
+    full_sim, full = dispatch(0.3)
+    assert full.status == "ok"
+    assert full.transition is not None
+    assert "flags" not in full.diagnostic
+    assert full.transition.debits == {
+        "process.overhead_gas": {"Na": 1.0, "O2": 0.25},
+    }
+    assert full.transition.credits == {
+        "process.condensation_train": {"Na2O": 0.4},
+        "process.wall_deposit": {"Na2O": 0.1},
+    }
+    assert full.diagnostic["stage3_reactive_alkali"]["uptake_mol"] == 0.4
+    assert all(value == 0.0 for value in full.transition.atom_balance_proof.values())
+    assert proposal.credits["process.condensation_train"]["Na2O"] == pytest.approx(
+        full.transition.credits["process.condensation_train"]["Na2O"]
+        * limited_flag["f"]
+    )
+    assert proposal.credits["process.wall_deposit"]["Na2O"] == pytest.approx(
+        full.transition.credits["process.wall_deposit"]["Na2O"]
+        * limited_flag["f"]
+    )
+    full_sim._chem_kernel.commit_batch(
+        ChemistryIntent.CONDENSATION_ROUTE, full.transition,
+    )
+
+
 @pytest.mark.parametrize('total_mol,reactive_mol,noop', [(1.0, 4e-14, False), (1e-10, 9e-11, True)])
 def test_subfloor_reactive_oxidant_preserves_ordinary_condensation(
     total_mol, reactive_mol, noop, vapor_pressure_data, feedstocks_data, setpoints_data,
