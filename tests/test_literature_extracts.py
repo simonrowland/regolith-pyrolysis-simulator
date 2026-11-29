@@ -25,6 +25,7 @@ import re
 import sys
 import unicodedata
 from collections import Counter
+from collections.abc import Mapping
 from decimal import Decimal, DecimalException
 from pathlib import Path
 
@@ -2892,6 +2893,226 @@ def _figure_read_extract() -> dict:
     return doc
 
 
+def _figure_coverage_test_path(prefix, address):
+    path = prefix
+    for part in address:
+        path += f"[{part}]" if isinstance(part, int) else f".{part}"
+    return path
+
+
+def _figure_coverage_route_document(root, route):
+    if route == "derivation_parent_scalar_pins":
+        doc = _derivation_extract()
+        derivation = doc["fidelity_samples"][1]
+    else:
+        doc = _render_partition_extract_with_temperature()
+        derivation = None
+
+    observation = doc["species"]["Fe"]["observations"][0]
+    if route == "list_index":
+        observation["values"]["figure_read"]["crop_pixel_xy"] = [17, 23]
+
+    values = observation["values"]
+    needed, _non_finite = vle._scored_evidence_leaves(observation)
+    prefix = "species.Fe.observations[fe_alpha_1]"
+    locator = {
+        "source_path": "tables/review.csv",
+        "line_range": "2",
+        "page": 999,
+        "published_page": 999,
+    }
+
+    target_address = {
+        "mapping_parent_prefix": ("values", "figure_read", "read_uncertainty"),
+        "list_index": ("values", "figure_read", "crop_pixel_xy", 0),
+        "field_path_alias": ("values", "alpha"),
+        "source_locator_alias": ("values", "alpha"),
+        "structured_selector": ("values", "alpha"),
+        "record_fallback": ("values", "alpha"),
+    }.get(route)
+    table = root / "tables" / "review.csv"
+    table.parent.mkdir(parents=True, exist_ok=True)
+    if route == "scalar":
+        table.write_text(
+            "alpha,x,y,temperature,control\n0.24,0.01,0.02,1630,0.5\n",
+            encoding="utf-8",
+        )
+    else:
+        def scalar_values(value):
+            if isinstance(value, Mapping):
+                return [item for child in value.values() for item in scalar_values(child)]
+            if isinstance(value, (list, tuple)):
+                return [item for child in value for item in scalar_values(child)]
+            return [str(value)]
+
+        cell_values = scalar_values(values) + ["0.5"]
+        output = io.StringIO()
+        writer = csv.writer(output)
+        writer.writerow(f"leaf_{index}" for index in range(len(cell_values)))
+        writer.writerow(cell_values)
+        table.write_text(output.getvalue(), encoding="utf-8")
+
+    samples = []
+    for leaf in needed:
+        if route == "derivation_parent_scalar_pins" and leaf[:1] == (
+            "point_conditions",
+        ):
+            continue
+        if any(
+            leaf[: len(target)] == target
+            for target in ([target_address] if target_address is not None else [])
+        ):
+            continue
+        sample = {
+            "path": _figure_coverage_test_path(prefix, leaf),
+            "value": copy.deepcopy(vle._value_at_address(observation, leaf)),
+            "reviewed_by": "independent table reviewer",
+            "reviewed_on": "2026-11-26",
+            "locator": copy.deepcopy(locator),
+        }
+        samples.append(sample)
+
+    if target_address is not None:
+        target_path = _figure_coverage_test_path(prefix, target_address)
+        target_value = copy.deepcopy(vle._value_at_address(observation, target_address))
+        target_sample = {
+            "path": target_path,
+            "value": target_value,
+            "reviewed_by": "independent table reviewer",
+            "reviewed_on": "2026-11-26",
+            "locator": copy.deepcopy(locator),
+        }
+        if route == "field_path_alias":
+            target_sample["field_path"] = target_sample.pop("path")
+        elif route == "source_locator_alias":
+            target_sample["source_locator"] = target_sample.pop("locator")
+        elif route == "record_fallback":
+            target_sample["locator"]["source_path"] = "text/missing-review.txt"
+            target_sample["locator"]["record"] = "tables/review.csv"
+        elif route == "structured_selector":
+            target_sample.pop("path")
+            target_sample.update(
+                {"species": "Fe", "observation_id": "fe_alpha_1", "field": "alpha"}
+            )
+        samples.append(target_sample)
+
+    if derivation is not None:
+        samples.append(derivation)
+    doc["fidelity_samples"] = samples
+
+    control_observation = {
+        "observation_id": "fe_table_1",
+        "observable": "activity",
+        "values": {"alpha": "0.5"},
+    }
+    doc["species"]["Fe"]["observations"].append(control_observation)
+    doc["fidelity_samples"].append(
+        {
+            "path": "species.Fe.observations[fe_table_1].values.alpha",
+            "value": "0.5",
+            "reviewed_by": "independent table reviewer",
+            "reviewed_on": "2026-11-26",
+            "locator": {"source_path": "tables/review.csv", "line_range": "2"},
+        }
+    )
+    return doc
+
+
+def _assert_figure_read_route_refuses(root, route):
+    doc = _figure_coverage_route_document(root, route)
+    control_sample = doc["fidelity_samples"][-1]
+    assert vle._locator_source_blind_reason(
+        control_sample,
+        artifact_root=root,
+        corpus_root=None,
+        doc=doc,
+        corpus_mount=None,
+    ) is None
+    errors = vle.certify_extract_source_fidelity(
+        doc, label=f"figure-coverage-{route}", artifact_root=root
+    )
+    warnings = vle.fidelity_source_warnings(
+        doc, label=f"figure-coverage-{route}", artifact_root=root
+    )
+    by_kind = {warning.kind: warning for warning in warnings}
+    assert any("uncovered_observation" in error for error in errors), errors
+    assert by_kind["uncovered_observation"].count == 1
+    assert "fe_alpha_1" in by_kind["uncovered_observation"].detail
+    assert "fe_table_1" not in by_kind["uncovered_observation"].detail
+    assert any(
+        "figure_read_requires_validated_render_partition" in codes
+        for codes in by_kind["unattested_sample"].reason_codes_by_pin
+    )
+
+
+@pytest.mark.parametrize(
+    "route",
+    (
+        "scalar",
+        "mapping_parent_prefix",
+        "list_index",
+        "field_path_alias",
+        "source_locator_alias",
+        "structured_selector",
+        "record_fallback",
+        "derivation_parent_scalar_pins",
+    ),
+)
+def test_figure_read_coverage_routes_require_the_render_partition(tmp_path, route):
+    _assert_figure_read_route_refuses(tmp_path / route, route)
+
+
+def test_legacy_figure_read_coverage_bypass_turns_every_route_green(
+    tmp_path, monkeypatch
+):
+    def legacy_coverage_decision(
+        observation_map,
+        observation_key,
+        pin_address,
+        **_kwargs,
+    ):
+        observation = observation_map.get(observation_key)
+        needed, _non_finite = vle._scored_evidence_leaves(observation or {})
+        return vle._FigureReadCoverageDecision(
+            tuple(
+                leaf
+                for leaf in needed
+                if leaf[: len(pin_address)] == pin_address
+            ),
+            applies=True,
+        )
+
+    monkeypatch.setattr(
+        vle, "_figure_read_coverage_decision", legacy_coverage_decision
+    )
+    routes = (
+        "scalar",
+        "mapping_parent_prefix",
+        "list_index",
+        "field_path_alias",
+        "source_locator_alias",
+        "structured_selector",
+        "record_fallback",
+        "derivation_parent_scalar_pins",
+    )
+    for route in routes:
+        with pytest.raises(AssertionError):
+            _assert_figure_read_route_refuses(tmp_path / f"legacy-{route}", route)
+
+
+def test_printed_non_figure_parents_still_attest_a_derivation(tmp_path):
+    artifact_root = tmp_path / "printed-parents"
+    doc = _figure_coverage_route_document(
+        artifact_root, "derivation_parent_scalar_pins"
+    )
+    observation = doc["species"]["Fe"]["observations"][0]
+    observation["values"]["evidence_class"] = "measured_reduced"
+
+    assert vle.certify_extract_source_fidelity(
+        doc, label="printed-non-figure-derivation", artifact_root=artifact_root
+    ) == []
+
+
 def test_render_stamp_does_not_attest_unverified_descendants_without_artifact():
     doc = _render_partition_extract_with_temperature()
     path = "species.Fe.observations[fe_alpha_1].values.T_C"
@@ -3923,7 +4144,13 @@ def test_derivation_rejects_a_wrong_stored_value():
     by_kind = {warning.kind: warning for warning in warnings}
 
     assert "source_blind_pin" not in by_kind
-    assert "uncovered_observation" not in by_kind
+    uncovered = by_kind.get("uncovered_observation")
+    assert uncovered is not None, "recomputed value differs from stored"
+    assert uncovered.count == 1
+    assert any(
+        "figure_read_derivation_not_recomputed" in codes
+        for codes in by_kind["unattested_sample"].reason_codes_by_pin
+    )
     detail = by_kind["unattested_sample"].detail if "unattested_sample" in by_kind else ""
     assert "recomputed value differs from stored" in detail, (
         "recomputed value differs from stored"

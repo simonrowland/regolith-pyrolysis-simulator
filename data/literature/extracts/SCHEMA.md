@@ -123,9 +123,11 @@ name, a unit on its own, or another label with no digit is not a leaf.
 The evidence tree is the observation's `values` plus each scored numeric
 condition the temperature payload copies beside it: `T_range_K`, `T_K`,
 `T_C`, `temperature_C`, `temp_C`, and `point_conditions`. A `locator`
-inside a condition is provenance, not a leaf. A matching sample covers a
-leaf only when the sample names the observation id and the sample's
-address is that leaf or an ancestor of it. Repeating a pin of one address
+inside a condition is provenance, not a leaf. A figure-read observation's
+owner determines provenance for every addressed scored leaf: only its
+validated render partition can cover it, with each prose or table leaf also
+passing its own page- and folio-bound text-span check; other observations
+retain the matching-sample address-prefix rule. Repeating a pin of one address
 does not cover a sibling address, even when the stored numbers are equal,
 and a `values` pin does not cover a sibling condition. A descriptive label
 such as `quantity: pressure` is not a measured leaf and does not cover a

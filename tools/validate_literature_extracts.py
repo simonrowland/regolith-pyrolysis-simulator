@@ -2394,6 +2394,15 @@ class FidelityWarning:
 
 
 @dataclass(frozen=True)
+class _FigureReadCoverageDecision:
+    """One owner decision for addresses that may cover scored evidence."""
+
+    addresses: tuple[tuple[Any, ...], ...]
+    reason_code: str | None = None
+    applies: bool = False
+
+
+@dataclass(frozen=True)
 class _LocatorSourceBlindReason:
     detail: str
     reason_codes: frozenset[str] = frozenset()
@@ -2701,11 +2710,87 @@ def _path_selector_names_observation_id(sample: Mapping[str, Any]) -> bool:
 
 
 def _is_figure_read_leaf(value: Any) -> bool:
-    """True when a pinned values mapping explicitly marks a figure read."""
+    """True when a values mapping explicitly marks a figure read."""
     return (
         isinstance(value, Mapping)
-        and value.get("evidence_class") == "figure_only"
         and "figure_read" in value
+        and (
+            value.get("evidence_class") == "figure_only"
+            or value.get("method_class") == "figure_only"
+        )
+    )
+
+
+def _is_figure_read_observation(observation: Any) -> bool:
+    """Figure provenance belongs to the scored observation, not its sample."""
+    values = observation.get("values") if isinstance(observation, Mapping) else None
+    return _is_figure_read_leaf(values)
+
+
+def _figure_read_coverage_decision(
+    observation_map: Mapping[tuple[str, str], Mapping[str, Any]],
+    observation_key: tuple[str, str],
+    pin_address: tuple[Any, ...],
+    *,
+    route: str,
+    render_partition_validated: bool = False,
+    validated_render_addresses: Sequence[tuple[Any, ...]] = (),
+    derivation_recomputed: bool = False,
+    derivation_output_addresses: Sequence[tuple[Any, ...]] = (),
+    figure_parents_rendered: bool = False,
+) -> _FigureReadCoverageDecision:
+    """Grant scored leaves using the owner observation's evidence class.
+
+    Ordinary non-figure coverage retains its address-prefix rule. Figure-read
+    leaves require an intact render partition, or a recomputed derivation whose
+    figure parents each have render coverage. A derivation parent itself must
+    come from a render partition whenever it addresses such a leaf.
+    """
+    observation = observation_map.get(observation_key)
+    needed, _non_finite = _scored_evidence_leaves(observation or {})
+    candidates = tuple(
+        leaf for leaf in needed if leaf[: len(pin_address)] == pin_address
+    )
+    if not candidates or not _is_figure_read_observation(observation):
+        return _FigureReadCoverageDecision(candidates)
+
+    render_addresses = set(validated_render_addresses)
+
+    if route == "render":
+        if render_partition_validated and set(candidates) <= render_addresses:
+            return _FigureReadCoverageDecision(
+                tuple(
+                    address
+                    for address in validated_render_addresses
+                    if address in candidates
+                ),
+                applies=True,
+            )
+        return _FigureReadCoverageDecision(
+            (), "figure_read_render_partition_invalid", True
+        )
+
+    if route == "derivation-parent":
+        if set(candidates) <= render_addresses:
+            return _FigureReadCoverageDecision(candidates, applies=True)
+        return _FigureReadCoverageDecision(
+            (), "figure_read_parent_requires_validated_render_partition", True
+        )
+
+    if route == "derivation":
+        output_addresses = set(derivation_output_addresses)
+        if not set(candidates) <= output_addresses:
+            reason_code = "figure_read_derivation_output_mismatch"
+        elif not derivation_recomputed:
+            reason_code = "figure_read_derivation_not_recomputed"
+        elif not figure_parents_rendered:
+            reason_code = "figure_read_derivation_parent_requires_render_partition"
+        else:
+            return _FigureReadCoverageDecision(candidates, applies=True)
+        return _FigureReadCoverageDecision((), reason_code, True)
+
+    return _FigureReadCoverageDecision(
+        (), "figure_read_requires_validated_render_partition", True
     )
 
 
@@ -5302,30 +5387,66 @@ def _sample_cover(
     return key, address
 
 
-def _sample_covers(
+def _derivation_output_addresses(
     doc: Mapping[str, Any], sample: Mapping[str, Any]
-) -> list[tuple[tuple[str, str], tuple[Any, ...]]]:
-    """Evidence addresses a base sample is allowed to attest as a parent."""
+) -> tuple[tuple[Any, ...], ...]:
+    """Measured leaves actually produced at a derivation sample's destination."""
+    address = _sample_evidence_address(doc, sample)
+    if address is None:
+        return ()
     try:
         value = resolve_fidelity_sample(doc, sample)
     except KeyError:
-        value = None
-    if _is_figure_read_leaf(value):
-        key = _fidelity_sample_observation_key(doc, sample)
-        render_addresses, render_defects = _figure_render_cover_addresses(
-            doc, sample
+        return ()
+    return tuple(
+        address + leaf
+        for leaf in _measured_leaf_addresses(
+            value, skip_keys=_CONDITION_PROVENANCE_KEYS
         )
-        locator_addresses, locator_defects = _figure_render_locator_addresses(
-            doc, sample
-        )
-        if key is None or render_defects or locator_defects:
-            return []
-        return [
-            (key, address)
-            for address in (*render_addresses, *locator_addresses)
-        ]
+    )
+
+
+def _sample_covers(
+    doc: Mapping[str, Any],
+    sample: Mapping[str, Any],
+    observation_map: Mapping[tuple[str, str], Mapping[str, Any]],
+) -> list[tuple[tuple[str, str], tuple[Any, ...]]]:
+    """Evidence addresses a base sample is allowed to attest as a parent."""
     cover = _sample_cover(doc, sample)
-    return [cover] if cover is not None else []
+    if cover is None:
+        return []
+    key, address = cover
+    observation = observation_map.get(key)
+    figure_read = _is_figure_read_observation(observation)
+    verification = sample.get("verification")
+    method = verification.get("method") if isinstance(verification, Mapping) else None
+    route = (
+        "render"
+        if method == "render"
+        else "derivation"
+        if method == "derivation"
+        else "ordinary"
+    )
+    render_addresses: list[tuple[Any, ...]] = []
+    render_defects: list[str] = []
+    locator_addresses: list[tuple[Any, ...]] = []
+    locator_defects: list[str] = []
+    if route == "render":
+        render_addresses, render_defects = _figure_render_cover_addresses(doc, sample)
+        locator_addresses, locator_defects = _figure_render_locator_addresses(doc, sample)
+    decision = _figure_read_coverage_decision(
+        observation_map,
+        key,
+        address,
+        route=route,
+        render_partition_validated=not render_defects and not locator_defects,
+        validated_render_addresses=(*render_addresses, *locator_addresses),
+    )
+    if decision.reason_code:
+        return []
+    if figure_read:
+        return [(key, item) for item in decision.addresses]
+    return [cover]
 
 
 def _derivation_parent_status(
@@ -5333,15 +5454,32 @@ def _derivation_parent_status(
     path: str,
     base_covers: Sequence[tuple[tuple[str, str], tuple[Any, ...]]],
     derivation_covers: Sequence[tuple[int, tuple[str, str], tuple[Any, ...]]],
-) -> tuple[str, tuple[int, ...]]:
+    observation_map: Mapping[tuple[str, str], Mapping[str, Any]],
+) -> tuple[str, tuple[int, ...], str | None, bool]:
     try:
         resolve_field_path(doc, path)
     except KeyError:
-        return "unresolved", ()
+        return "unresolved", (), None, False
     address = _path_evidence_address(doc, path)
     key = _fidelity_sample_observation_key(doc, {"path": path})
     if address is None or key is None:
-        return "unresolved", ()
+        return "unresolved", (), None, False
+    render_addresses = [
+        cover_address for cover_key, cover_address in base_covers if cover_key == key
+    ]
+    figure_decision = _figure_read_coverage_decision(
+        observation_map,
+        key,
+        address,
+        route="derivation-parent",
+        validated_render_addresses=render_addresses,
+    )
+    if figure_decision.applies:
+        if figure_decision.reason_code:
+            return "unattested", (), figure_decision.reason_code, True
+        if figure_decision.addresses:
+            return "base", (), None, True
+
     base_hit = False
     for cover_key, cover_address in base_covers:
         if cover_key == key and address[: len(cover_address)] == cover_address:
@@ -5353,10 +5491,10 @@ def _derivation_parent_status(
         if cover_key == key and address[: len(cover_address)] == cover_address
     ]
     if base_hit:
-        return "base", ()
+        return "base", (), None, False
     if derivation_hits:
-        return "derivation", tuple(derivation_hits)
-    return "unattested", ()
+        return "derivation", tuple(derivation_hits), None, False
+    return "unattested", (), None, False
 
 
 def _derivation_cycle_indexes(graph: Mapping[int, set[int]]) -> set[int]:
@@ -5410,14 +5548,15 @@ def _derivation_pass_defects(
         sample = samples[index]
         if not isinstance(sample, Mapping):
             continue
-        base_covers.extend(_sample_covers(doc, sample))
+        base_covers.extend(_sample_covers(doc, sample, observation_map))
     derivation_covers: list[tuple[int, tuple[str, str], tuple[Any, ...]]] = []
     for index in derivation_indexes:
         sample = samples[index]
         if not isinstance(sample, Mapping):
             continue
         derivation_covers.extend(
-            (index, key, address) for key, address in _sample_covers(doc, sample)
+            (index, key, address)
+            for key, address in _sample_covers(doc, sample, observation_map)
         )
 
     graph: dict[int, set[int]] = {index: set() for index in derivation_indexes}
@@ -5426,6 +5565,7 @@ def _derivation_pass_defects(
     for index in derivation_indexes:
         sample = samples[index]
         defects: list[str] = []
+        figure_parents_rendered = True
         observation: Mapping[str, Any] | None = None
         if not isinstance(sample, Mapping):
             defects.append("each sample must be a mapping")
@@ -5472,9 +5612,11 @@ def _derivation_pass_defects(
                             f"{path}"
                         )
                         continue
-                    status, hits = _derivation_parent_status(
-                        doc, path, base_covers, derivation_covers
+                    status, hits, reason_code, figure_parent = _derivation_parent_status(
+                        doc, path, base_covers, derivation_covers, observation_map
                     )
+                    if figure_parent and status != "base":
+                        figure_parents_rendered = False
                     if status == "unresolved":
                         defects.append(
                             f"derivation parent path does not resolve: {path}"
@@ -5482,6 +5624,7 @@ def _derivation_pass_defects(
                     elif status == "unattested":
                         defects.append(
                             f"derivation parent is not attested: {path}"
+                            + (f" ({reason_code})" if reason_code else "")
                         )
                     elif status == "derivation":
                         hit_set = set(hits)
@@ -5491,6 +5634,7 @@ def _derivation_pass_defects(
             "defects": defects,
             "sample": sample,
             "observation": observation,
+            "figure_parents_rendered": figure_parents_rendered,
         }
 
     cycles = _derivation_cycle_indexes(graph)
@@ -5518,11 +5662,30 @@ def _derivation_pass_defects(
             if any(not (group & attested) for group in parent_groups):
                 continue
             item = prepared[index]
-            item["defects"].extend(
-                _derivation_recompute_defects(
-                    doc, item["sample"], item["observation"]
-                )
+            recompute_defects = _derivation_recompute_defects(
+                doc, item["sample"], item["observation"]
             )
+            item["defects"].extend(recompute_defects)
+            key = _fidelity_sample_observation_key(doc, item["sample"])
+            address = _sample_evidence_address(doc, item["sample"])
+            if key is None or address is None:
+                item["defects"].append(
+                    "derivation destination does not resolve to an evidence address"
+                )
+            else:
+                decision = _figure_read_coverage_decision(
+                    observation_map,
+                    key,
+                    address,
+                    route="derivation",
+                    derivation_recomputed=not recompute_defects,
+                    derivation_output_addresses=_derivation_output_addresses(
+                        doc, item["sample"]
+                    ),
+                    figure_parents_rendered=item["figure_parents_rendered"],
+                )
+                if decision.reason_code:
+                    item["defects"].append(decision.reason_code)
             if item["defects"]:
                 failed.add(index)
             else:
@@ -5760,6 +5923,7 @@ def fidelity_source_warnings(
     source_blind_reasons: list[str] = []
     source_blind_extra = [0]
     source_blind_reason_codes: list[frozenset[str]] = []
+    coverage_reason_codes_by_pin: list[frozenset[str]] = []
     root = artifact_root if artifact_root is not None else ROOT
     extraction = doc.get("extraction")
     extractor_id = (
@@ -5859,14 +6023,74 @@ def fidelity_source_warnings(
                         source_blind_extra,
                         f"{sample_label}: {blind.detail}",
                     )
-            if (
-                not defects
-                and blind is None
-                and not match_errors
-                and sample.get("note") != _PILOT_MIGRATION_NOTE
-            ):
-                base_attested_indexes.append(index)
         observation_key = _fidelity_sample_observation_key(doc, sample)
+        pin_address = (
+            _sample_evidence_address(doc, sample)
+            if observation_key is not None and observation_key in required
+            else None
+        )
+        coverage_decision: _FigureReadCoverageDecision | None = None
+        if (
+            pin_address is not None
+            and not is_derivation
+            and _path_selector_names_observation_id(sample)
+        ):
+            route = "render" if figure_read_sample else "ordinary"
+            render_addresses: list[tuple[Any, ...]] = []
+            locator_addresses: list[tuple[Any, ...]] = []
+            render_defects: list[str] = []
+            locator_defects: list[str] = []
+            if route == "render":
+                render_addresses, render_defects = _figure_render_cover_addresses(
+                    doc, sample
+                )
+                locator_addresses, locator_defects = (
+                    _figure_render_locator_addresses(doc, sample)
+                )
+            coverage_decision = _figure_read_coverage_decision(
+                observation_map,
+                observation_key,
+                pin_address,
+                route=route,
+                render_partition_validated=(
+                    not defects
+                    and blind is None
+                    and not match_errors
+                    and sample.get("note") != _PILOT_MIGRATION_NOTE
+                    and not render_defects
+                    and not locator_defects
+                ),
+                validated_render_addresses=(
+                    *render_addresses,
+                    *locator_addresses,
+                ),
+            )
+            if coverage_decision.reason_code:
+                reason_code = coverage_decision.reason_code
+                coverage_reason_codes_by_pin.append(frozenset({reason_code}))
+                _note_reason(
+                    unattested_reasons,
+                    unattested_extra,
+                    f"{sample_label}: {reason_code}",
+                )
+                if (
+                    not defects
+                    and blind is None
+                    and not match_errors
+                    and sample.get("note") != _PILOT_MIGRATION_NOTE
+                ):
+                    unattested += 1
+
+        if (
+            not is_derivation
+            and not defects
+            and blind is None
+            and not match_errors
+            and sample.get("note") != _PILOT_MIGRATION_NOTE
+            and (coverage_decision is None or not coverage_decision.reason_code)
+        ):
+            base_attested_indexes.append(index)
+
         if (
             not match_errors
             and observation_key is not None
@@ -5875,30 +6099,13 @@ def fidelity_source_warnings(
             and _sample_addresses_scored_evidence(sample)
         ):
             addressed.add(observation_key)
-            pin_address = _sample_evidence_address(doc, sample)
-            if pin_address is None:
-                continue
-            if figure_read_sample:
-                render_addresses, render_defects = _figure_render_cover_addresses(
-                    doc, sample
+            if (
+                coverage_decision is not None
+                and not coverage_decision.reason_code
+            ):
+                covered_addresses[observation_key].update(
+                    coverage_decision.addresses
                 )
-                locator_addresses, locator_defects = (
-                    _figure_render_locator_addresses(doc, sample)
-                )
-                if (
-                    not defects
-                    and blind is None
-                    and not match_errors
-                    and not render_defects
-                    and not locator_defects
-                ):
-                    covered_addresses[observation_key].update(
-                        (*render_addresses, *locator_addresses)
-                    )
-            else:
-                for leaf in needed_addresses[observation_key]:
-                    if leaf[: len(pin_address)] == pin_address:
-                        covered_addresses[observation_key].add(leaf)
 
     for sample_index, derivation_defects in _derivation_pass_defects(
         doc,
@@ -5921,11 +6128,32 @@ def fidelity_source_warnings(
                 pin_address = _sample_evidence_address(doc, sample)
                 if pin_address is not None:
                     addressed.add(observation_key)
-                    covered_addresses[observation_key].update(
-                        leaf
-                        for leaf in needed_addresses[observation_key]
-                        if leaf[: len(pin_address)] == pin_address
+                    decision = _figure_read_coverage_decision(
+                        observation_map,
+                        observation_key,
+                        pin_address,
+                        route="derivation",
+                        derivation_recomputed=True,
+                        derivation_output_addresses=_derivation_output_addresses(
+                            doc, sample
+                        ),
+                        figure_parents_rendered=True,
                     )
+                    if decision.reason_code:
+                        coverage_reason_codes_by_pin.append(
+                            frozenset({decision.reason_code})
+                        )
+                        unattested += 1
+                        _note_reason(
+                            unattested_reasons,
+                            unattested_extra,
+                            f"{label}:fidelity_samples[{sample_index}]: "
+                            f"{decision.reason_code}",
+                        )
+                    else:
+                        covered_addresses[observation_key].update(
+                            decision.addresses
+                        )
             continue
         unattested += 1
         sample_label = f"{label}:fidelity_samples[{sample_index}]"
@@ -5935,6 +6163,11 @@ def fidelity_source_warnings(
                 unattested_extra,
                 f"{sample_label}: {defect}",
             )
+        coverage_reason_codes = set(
+            re.findall(r"\bfigure_read_[a-z_]+\b", " ".join(derivation_defects))
+        )
+        if coverage_reason_codes:
+            coverage_reason_codes_by_pin.append(frozenset(coverage_reason_codes))
 
     # Invariant: an observation is covered only when every digit-bearing
     # leaf of its evidence has a pin of that address or an ancestor. A
@@ -5996,6 +6229,7 @@ def fidelity_source_warnings(
                 unattested,
                 label,
                 _finish_detail(unattested_reasons, unattested_extra[0]),
+                tuple(coverage_reason_codes_by_pin),
             )
         )
     if pilot:
