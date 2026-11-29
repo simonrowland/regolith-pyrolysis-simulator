@@ -2281,7 +2281,8 @@ def test_pt1_write_gate_derives_key_indexes_once(
     def record_indexability(candidate_key, **kwargs):
         nonlocal indexability_calls
         indexability_calls += 1
-        assert kwargs.get("ladder_values") is not None
+        if kwargs.get("validate_distances", True):
+            assert kwargs.get("ladder_values") is not None
         return original_indexability(candidate_key, **kwargs)
 
     monkeypatch.setattr(rrd, "_derive_pt1_key_indexes", record_derivation)
@@ -2320,7 +2321,7 @@ def test_pt1_write_gate_derives_key_indexes_once(
     assert rung_bucket_calls == len(rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS)
     assert rung_distance_calls == len(rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS)
     assert public_distance_calls == 0
-    assert indexability_calls == 1
+    assert indexability_calls == 2
 
 
 @pytest.mark.parametrize("reader", ("bucket", "ladder", "interpolation"))

@@ -4755,6 +4755,138 @@ def test_stored_row_json_decode_errors_miss_or_raise_typed(
     assert reader.hits == 0
 
 
+@pytest.mark.parametrize("persistent", (False, True), ids=("pt0", "pt1"))
+@pytest.mark.parametrize(
+    "integrity_part",
+    ("key-serialization", "key-hash", "payload-serialization", "payload-hash"),
+)
+@pytest.mark.parametrize(
+    "error_type",
+    (KeyError, RecursionError, TypeError, ValueError, OverflowError),
+    ids=("key-error", "recursion", "type-error", "value-error", "overflow"),
+)
+def test_stored_integrity_exceptions_are_typed_and_block_recapture(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    persistent: bool,
+    integrity_part: str,
+    error_type: type[Exception],
+) -> None:
+    db_path = tmp_path / f"stored-integrity-{persistent}-{integrity_part}.sqlite"
+    key, payload = _repair_notice_test_record()
+    capture = PT0DeterminismStore(
+        "capture",
+        db_path=db_path if persistent else None,
+    )
+    capture._store("freeze_gate_curve", key, payload, law_disclosures=[])
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    key_hash = _key_hash(key)
+    entry = capture._entries[key_hash]
+    expected_error = (
+        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision
+    )
+    in_admission = False
+    original_admit = rrd._admit_stored_row
+
+    def observe_admission(raw_row: Mapping[str, Any], **kwargs: Any):
+        nonlocal in_admission
+        in_admission = True
+        try:
+            return original_admit(raw_row, **kwargs)
+        finally:
+            in_admission = False
+
+    monkeypatch.setattr(rrd, "_admit_stored_row", observe_admission)
+
+    def injected_error() -> None:
+        raise error_type("injected stored-integrity failure")
+
+    if integrity_part == "key-serialization":
+        original_json = rrd.canonical_json_bytes
+
+        def fail_stored_key(value: Any) -> bytes:
+            if in_admission and isinstance(value, Mapping) and dict(value) == key:
+                injected_error()
+            return original_json(value)
+
+        monkeypatch.setattr(rrd, "canonical_json_bytes", fail_stored_key)
+    elif integrity_part == "key-hash":
+        original_hash = rrd._sha256
+
+        def fail_stored_key_hash(value: bytes) -> str:
+            if in_admission and bytes(value) == key_bytes:
+                injected_error()
+            return original_hash(value)
+
+        monkeypatch.setattr(rrd, "_sha256", fail_stored_key_hash)
+    elif integrity_part == "payload-serialization":
+        original_integrity_bytes = rrd._payload_integrity_bytes
+
+        def fail_stored_payload(value: Any) -> bytes:
+            if in_admission and value == payload:
+                injected_error()
+            return original_integrity_bytes(value)
+
+        monkeypatch.setattr(rrd, "_payload_integrity_bytes", fail_stored_payload)
+    else:
+        original_hash = rrd._sha256
+
+        def fail_stored_payload_hash(value: bytes) -> str:
+            if in_admission and bytes(value) == payload_bytes:
+                injected_error()
+            return original_hash(value)
+
+        monkeypatch.setattr(rrd, "_sha256", fail_stored_payload_hash)
+
+    persistent_store = capture.persistent_store
+    if persistent:
+        assert persistent_store is not None
+        with pytest.raises(expected_error):
+            persistent_store._get_with_decoded(
+                artifact="freeze_gate_curve",
+                key=key,
+                key_bytes=key_bytes,
+                key_hash=key_hash,
+            )
+    else:
+        reader = PT0DeterminismStore("replay")
+        reader._entries = capture._entries
+        with pytest.raises(expected_error):
+            reader._lookup_optional("freeze_gate_curve", key)
+
+    if persistent:
+        assert persistent_store is not None
+        with sqlite3.connect(db_path) as conn:
+            before = conn.execute(
+                f"SELECT key_bytes, payload_bytes, payload_sha256 "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        with pytest.raises(expected_error):
+            persistent_store.put(
+                artifact="freeze_gate_curve",
+                key=key,
+                key_bytes=key_bytes,
+                key_hash=key_hash,
+                payload=payload,
+                payload_bytes=payload_bytes,
+                payload_hash=rrd._sha256(payload_bytes),
+                law_disclosures=[],
+            )
+        with sqlite3.connect(db_path) as conn:
+            after = conn.execute(
+                f"SELECT key_bytes, payload_bytes, payload_sha256 "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert after == before
+    else:
+        with pytest.raises(expected_error):
+            capture._store("freeze_gate_curve", key, payload, law_disclosures=[])
+        assert capture._entries[key_hash] is entry
+
+
 def test_ladder_and_interpolation_ignore_unused_ordinary_bucket_hash(
     tmp_path: Path,
 ) -> None:
@@ -4825,6 +4957,19 @@ def test_pt1_exact_lookup_ignores_unused_bucket_index_bytes(
     )
     assert entry is not None
     assert "physics_bucket_hash" not in entry
+
+
+def test_pt0_exact_lookup_ignores_unused_bucket_hash() -> None:
+    key, payload = _repair_notice_test_record()
+    capture = PT0DeterminismStore("capture")
+    capture._store("freeze_gate_curve", key, payload, law_disclosures=[])
+    key_hash = _key_hash(key)
+    capture._entries[key_hash]["physics_bucket_hash"] = "0" * 64
+
+    replay = PT0DeterminismStore("replay")
+    replay._entries = copy.deepcopy(capture._entries)
+    assert replay._lookup("freeze_gate_curve", key) == payload
+    assert replay.hits == 1
 
 
 def test_pt0_exact_read_does_not_authorize_unvalidated_bucket_index(
@@ -4924,7 +5069,11 @@ def test_pt0_ladder_read_does_not_authorize_unvalidated_bucket_index(
 
 @pytest.mark.parametrize(
     ("missing_member", "expected_error"),
-    (("key", KeyError), ("payload", KeyError), ("row", TypeError)),
+    (
+        ("key", rrd.PT0CacheCollision),
+        ("payload", rrd.PT0CacheCollision),
+        ("row", rrd.PT0CacheCollision),
+    ),
     ids=("missing-key", "missing-payload", "non-mapping-row"),
 )
 def test_pt0_recapture_refuses_damaged_memory_row_envelope(
@@ -5403,6 +5552,7 @@ def test_uncacheable_subnormal_temperature_capture_skips_pt1_write(
 
 def test_unsnappable_pressure_is_not_written_or_a_coarsened_ladder_neighbor(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     artifact = "freeze_gate_curve"
     payload = _valid_test_gate_payload()
@@ -5421,19 +5571,22 @@ def test_unsnappable_pressure_is_not_written_or_a_coarsened_ladder_neighbor(
     source_key = _freeze_gate_key()
     capture = PT0DeterminismStore("capture", db_path=read_db)
     capture._store(artifact, source_key, payload, law_disclosures=[])
-    source_hash = _key_hash(source_key)
     with_pt1_indexes = copy.deepcopy(source_key)
     with_pt1_indexes["controls"]["pressure_bar"] = 5e-324
-    _rewrite_pt1_key_and_derived_indexes(
-        read_db,
-        source_hash,
-        with_pt1_indexes,
-    )
 
     persistent = PT1PersistentEquilibriumStore(read_db)
+    def unexpected_read(*_args: Any, **_kwargs: Any) -> Any:
+        pytest.fail("unindexable pressure query reached the PT-1 store")
+
+    monkeypatch.setattr(persistent, "_connect", unexpected_read)
     for rung_tag in ("h40c", "h30c"):
+        with pytest.raises(rrd.UncacheableKey):
+            rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+                with_pt1_indexes,
+                rung_tag,
+            )
         rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-            with_pt1_indexes,
+            source_key,
             rung_tag,
         )
         assert persistent.get_by_physics_ladder_bucket(
@@ -5452,8 +5605,6 @@ def test_pt1_projected_bucket_rejects_unsnappable_selected_pO2_before_connect(
     key = _freeze_gate_key()
     assert key.get("vapor_pressure_provider_selection")
     key["controls"]["pO2_bar"] = 5e-324
-    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
-    bucket_bytes = canonical_json_bytes(bucket_key)
     persistent = PT1PersistentEquilibriumStore(
         tmp_path / "projected-unsnappable-pO2.sqlite"
     )
@@ -5466,12 +5617,96 @@ def test_pt1_projected_bucket_rejects_unsnappable_selected_pO2_before_connect(
 
     monkeypatch.setattr(persistent, "_connect", unexpected_connect)
 
-    assert persistent._get_by_physics_bucket(
-        artifact="freeze_gate_curve",
-        physics_bucket_key=bucket_key,
+    with pytest.raises(rrd.UncacheableKey):
+        canonical_physics_bucket_key_from_replay_key(key)
+    assert not connect_called
+
+
+@pytest.mark.parametrize("field", ("T_K", "pressure_bar", "pO2_bar", "log_fO2"))
+@pytest.mark.parametrize(
+    "bad_value",
+    (
+        pytest.param(5e-324, id="subnormal"),
+        pytest.param(float("inf"), id="infinity"),
+        pytest.param(float("nan"), id="nan"),
+        pytest.param(True, id="boolean"),
+    ),
+)
+def test_projected_control_indexability_matches_writers_and_all_reads_before_access(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    field: str,
+    bad_value: Any,
+) -> None:
+    artifact = "freeze_gate_curve"
+    valid_key = _freeze_gate_key()
+    valid_key["controls"]["pO2_bar"] = 1e-8
+    bad_key = copy.deepcopy(valid_key)
+    bad_key["controls"][field] = bad_value
+    payload = _valid_test_gate_payload()
+    payload_bytes = canonical_json_bytes(payload)
+
+    memory_writer = PT0DeterminismStore("capture")
+    with pytest.raises(rrd.UncacheableKey):
+        memory_writer._store(artifact, bad_key, payload, law_disclosures=[])
+    assert memory_writer._entries == {}
+
+    db_path = tmp_path / f"projected-control-{field}-{type(bad_value).__name__}.sqlite"
+    pt1_writer = PT1PersistentEquilibriumStore(db_path)
+    bad_key_bytes = rrd._canonical_json_bytes(bad_key, allow_nonfinite=True)
+    with pytest.raises(rrd.UncacheableKey):
+        pt1_writer.put(
+            artifact=artifact,
+            key=bad_key,
+            key_bytes=bad_key_bytes,
+            key_hash=rrd._sha256(bad_key_bytes),
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=rrd._sha256(payload_bytes),
+        )
+    assert _persistent_artifact_count(db_path, artifact) == 0
+
+    with pytest.raises(rrd.UncacheableKey):
+        canonical_physics_bucket_key_from_replay_key(bad_key)
+    for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+        with pytest.raises(rrd.UncacheableKey):
+            rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+                bad_key,
+                rung_tag,
+            )
+
+    bucket_key = canonical_physics_bucket_key_from_replay_key(valid_key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    bad_bucket_key = copy.deepcopy(bucket_key)
+    bad_bucket_key["physics_bucket"]["controls"][field] = bad_value
+    connect_called = False
+
+    def unexpected_connect():
+        nonlocal connect_called
+        connect_called = True
+        raise AssertionError("unindexable projected key reached SQLite")
+
+    monkeypatch.setattr(pt1_writer, "_connect", unexpected_connect)
+    assert pt1_writer.get_by_physics_bucket(
+        artifact=artifact,
+        physics_bucket_key=bad_bucket_key,
         physics_bucket_bytes=bucket_bytes,
         physics_bucket_hash=rrd._sha256(bucket_bytes),
     ) is None
+    for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+        rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+            valid_key,
+            rung_tag,
+        )
+        rung_bytes = canonical_json_bytes(rung_key)
+        bad_rung_key = copy.deepcopy(rung_key)
+        bad_rung_key["physics_bucket"]["controls"][field] = bad_value
+        assert pt1_writer.get_by_physics_ladder_bucket(
+            artifact=artifact,
+            rung_tag=rung_tag,
+            rung_key=bad_rung_key,
+            rung_hash=rrd._sha256(rung_bytes),
+        ) is None
     assert not connect_called
 
 
@@ -5479,57 +5714,71 @@ def test_pt1_projected_indexability_mutation_reaches_sqlite(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    key = _freeze_gate_key()
-    key["controls"]["pO2_bar"] = 5e-324
-    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
-    bucket_bytes = canonical_json_bytes(bucket_key)
+    source_key = _freeze_gate_key()
+    source_key["controls"].pop("T_K", None)
+    db_path = tmp_path / "projected-old-indexability.sqlite"
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    capture._store(
+        "freeze_gate_curve",
+        source_key,
+        _valid_test_gate_payload(),
+        law_disclosures=[],
+    )
+    rung_tag = "h40"
+    source_rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        source_key,
+        rung_tag,
+    )
+    query_key = copy.deepcopy(source_key)
+    query_key["controls"]["T_K"] = 5e-324
+    with pytest.raises(rrd.UncacheableKey):
+        rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+            query_key,
+            rung_tag,
+        )
+
     persistent = PT1PersistentEquilibriumStore(
-        tmp_path / "projected-old-indexability.sqlite"
+        db_path
     )
     production_indexability = rrd._ladder_indexability
-    connect_called = False
 
-    def old_projected_indexability(
+    def old_projection_indexability(
         candidate_key: Mapping[str, Any],
-        *,
-        rung_tag: str | None = None,
-        ladder_values: Mapping[str, Mapping[str, Any]] | None = None,
-        query_key: Mapping[str, Any] | None = None,
+        **kwargs: Any,
     ):
-        if query_key is not None:
-            return production_indexability(
-                query_key,
-                ladder_values=ladder_values,
-            )
-        projected = candidate_key.get("physics_bucket")
-        if isinstance(projected, Mapping):
-            candidate_key = projected
+        if (
+            kwargs.get("validate_distances") is False
+            and "physics_bucket" not in candidate_key
+        ):
+            return None
         return production_indexability(
             candidate_key,
-            rung_tag=rung_tag,
-            ladder_values=ladder_values,
+            **kwargs,
         )
 
-    def unexpected_connect():
-        nonlocal connect_called
-        connect_called = True
-        raise AssertionError("old projected guard reached SQLite")
-
-    monkeypatch.setattr(rrd, "_ladder_indexability", old_projected_indexability)
-    monkeypatch.setattr(persistent, "_connect", unexpected_connect)
-
-    with pytest.raises(AssertionError, match="old projected guard reached SQLite"):
-        persistent._get_by_physics_bucket(
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rrd,
+            "_ladder_indexability",
+            old_projection_indexability,
+        )
+        old_rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+            query_key,
+            rung_tag,
+        )
+        assert old_rung_key == source_rung_key
+        rung_bytes = canonical_json_bytes(old_rung_key)
+        assert persistent.get_by_physics_ladder_bucket(
             artifact="freeze_gate_curve",
-            physics_bucket_key=bucket_key,
-            physics_bucket_bytes=bucket_bytes,
-            physics_bucket_hash=rrd._sha256(bucket_bytes),
-        )
-    assert connect_called
+            rung_tag=rung_tag,
+            rung_key=old_rung_key,
+            rung_hash=rrd._sha256(rung_bytes),
+        ) is not None
 
 
 def test_pt1_projected_h40c_without_query_key_cannot_false_hit_absent_pO2(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     artifact = "freeze_gate_curve"
     db_path = tmp_path / "projected-h40c-absent-pO2.sqlite"
@@ -5540,35 +5789,56 @@ def test_pt1_projected_h40c_without_query_key_cannot_false_hit_absent_pO2(
     capture = PT0DeterminismStore("capture", db_path=db_path)
     capture._store(artifact, source_key, payload, law_disclosures=[])
 
-    unsnappable_key = copy.deepcopy(source_key)
-    unsnappable_key["controls"]["pO2_bar"] = 5e-324
     rung_tag = "h40c"
     source_rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
         source_key,
         rung_tag,
     )
-    query_rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-        unsnappable_key,
-        rung_tag,
-    )
-    assert query_rung_key == source_rung_key
-
     persistent = PT1PersistentEquilibriumStore(db_path)
-    rung_bytes = canonical_json_bytes(query_rung_key)
+    rung_bytes = canonical_json_bytes(source_rung_key)
     rung_hash = rrd._sha256(rung_bytes)
+    connect_called = False
+
+    def unexpected_connect():
+        nonlocal connect_called
+        connect_called = True
+        raise AssertionError("projected-only h40c lookup reached SQLite")
+
+    monkeypatch.setattr(persistent, "_connect", unexpected_connect)
     assert persistent.get_by_physics_ladder_bucket(
         artifact=artifact,
         rung_tag=rung_tag,
-        rung_key=query_rung_key,
-        rung_hash=rung_hash,
-        query_key=source_key,
-    ) is not None
-    assert persistent.get_by_physics_ladder_bucket(
-        artifact=artifact,
-        rung_tag=rung_tag,
-        rung_key=query_rung_key,
+        rung_key=source_rung_key,
         rung_hash=rung_hash,
     ) is None
+    assert not connect_called
+
+
+def test_pt1_h40c_valid_indexable_pO2_control_hits_with_query_key(
+    tmp_path: Path,
+) -> None:
+    artifact = "freeze_gate_curve"
+    db_path = tmp_path / "projected-h40c-valid-pO2.sqlite"
+    payload = _valid_test_gate_payload()
+    source_key = _freeze_gate_key()
+    source_key["controls"]["pO2_bar"] = 1e-8
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    capture._store(artifact, source_key, payload, law_disclosures=[])
+    rung_tag = "h40c"
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        source_key,
+        rung_tag,
+    )
+    rung_bytes = canonical_json_bytes(rung_key)
+    persistent = PT1PersistentEquilibriumStore(db_path)
+
+    assert persistent.get_by_physics_ladder_bucket(
+        artifact=artifact,
+        rung_tag=rung_tag,
+        rung_key=rung_key,
+        rung_hash=rrd._sha256(rung_bytes),
+        query_key=source_key,
+    ) is not None
 
 
 _LADDER_SPECIAL_FLOATS = (
@@ -5686,7 +5956,29 @@ def test_ladder_indexability_special_float_class(
 
     key_bytes = canonical_json_bytes(key)
     key_hash = rrd._sha256(key_bytes)
-    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    projection_key = copy.deepcopy(key)
+    if memory_error is not None:
+        if field == "composition.FeOt":
+            for index, component in enumerate(
+                projection_key["composition_mol_fraction"]
+            ):
+                if component[0] == "FeOt":
+                    projection_key["composition_mol_fraction"][index] = (
+                        "FeOt",
+                        0.5,
+                    )
+                    break
+        else:
+            projection_key.setdefault("controls", {})[field] = 1.0
+        with pytest.raises(rrd.UncacheableKey):
+            canonical_physics_bucket_key_from_replay_key(key)
+        for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+            with pytest.raises(rrd.UncacheableKey):
+                rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+                    key,
+                    rung_tag,
+                )
+    bucket_key = canonical_physics_bucket_key_from_replay_key(projection_key)
     bucket_bytes = canonical_json_bytes(bucket_key)
     pt1 = persistent_capture.persistent_store
     assert pt1 is not None
@@ -5727,7 +6019,7 @@ def test_ladder_indexability_special_float_class(
             ) is None
             for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS:
                 rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-                    key,
+                    projection_key,
                     rung_tag,
                 )
                 assert pt1.get_by_physics_ladder_bucket(
@@ -5850,15 +6142,11 @@ def test_subnormal_temperature_query_misses_pressure_only_row_before_read(
     query_key = copy.deepcopy(stored_key)
     query_key["controls"]["T_K"] = 5e-324
 
-    stored_h40_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-        stored_key,
-        "h40",
-    )
-    query_h40_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-        query_key,
-        "h40",
-    )
-    assert stored_h40_key == query_h40_key
+    with pytest.raises(rrd.UncacheableKey):
+        rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+            query_key,
+            "h40",
+        )
     uncacheable = rrd._ladder_indexability(query_key)
     assert isinstance(uncacheable, rrd.UncacheableKey)
     assert uncacheable.rung_tag == "h40"
@@ -5925,28 +6213,38 @@ def test_pt1_ladder_subnormal_key_is_wrapped_by_row_admission(
     original_key_hash = _key_hash(key)
     corrupt_key = copy.deepcopy(rrd._json_ready(key))
     corrupt_key["controls"]["T_K"] = 5e-324
-    _corrupt_key_bytes, _corrupt_key_hash, _bucket, _bucket_bytes = (
-        _rewrite_pt1_key_and_derived_indexes(
-            db_path,
-            original_key_hash,
-            corrupt_key,
-            payload_sha256="0" * 64 if bad_payload_checksum else None,
+    corrupt_key_bytes = canonical_json_bytes(corrupt_key)
+    corrupt_key_hash = rrd._sha256(corrupt_key_bytes)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ?, "
+            "payload_sha256 = CASE WHEN ? THEN ? ELSE payload_sha256 END, "
+            "repair_notices_json = CASE WHEN ? THEN ? "
+            "ELSE repair_notices_json END WHERE key_hash = ?",
+            (
+                corrupt_key_hash,
+                corrupt_key_hash,
+                sqlite3.Binary(corrupt_key_bytes),
+                bad_payload_checksum,
+                "0" * 64,
+                bad_repair_notices,
+                "[",
+                original_key_hash,
+            ),
         )
-    )
-    if bad_repair_notices:
-        with sqlite3.connect(db_path) as conn:
-            conn.execute(
-                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-                "SET repair_notices_json = '[' WHERE key_hash = ?",
-                (_corrupt_key_hash,),
-            )
 
     rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
     assert math.isinf(
         rrd.physics_ladder_bucket_distance_from_replay_key(corrupt_key, rung_tag)
     )
+    with pytest.raises(rrd.UncacheableKey):
+        rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+            corrupt_key,
+            rung_tag,
+        )
     rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-        corrupt_key,
+        key,
         rung_tag,
     )
     rung_hash = rrd._sha256(canonical_json_bytes(rung_key))
@@ -6168,7 +6466,8 @@ def test_pt0_payload_collision_precedes_control_shape_rejection() -> None:
     corrupt_key["controls"]["T_K"] = True
     corrupt_key_bytes = canonical_json_bytes(corrupt_key)
     corrupt_hash = rrd._sha256(corrupt_key_bytes)
-    corrupt_bucket = canonical_physics_bucket_key_from_replay_key(corrupt_key)
+    corrupt_bucket = canonical_physics_bucket_key_from_replay_key(key)
+    corrupt_bucket["physics_bucket"]["controls"]["T_K"] = True
     corrupt_bucket_bytes = canonical_json_bytes(corrupt_bucket)
     corrupt_bucket_hash = rrd._sha256(corrupt_bucket_bytes)
 
@@ -6195,7 +6494,9 @@ def test_pt0_payload_collision_precedes_control_shape_rejection() -> None:
         )
 
 
-def test_pt0_exact_admission_rejects_boolean_control_shape() -> None:
+def test_pt0_exact_admission_rejects_boolean_control_shape(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     capture = PT0DeterminismStore("capture")
     sim, result = _pt0_equilibrium_capture_context(capture)
     capture.capture_equilibrium(sim, result)
@@ -6205,24 +6506,23 @@ def test_pt0_exact_admission_rejects_boolean_control_shape() -> None:
     corrupt_key["controls"]["T_K"] = True
     corrupt_key_bytes = canonical_json_bytes(corrupt_key)
     corrupt_hash = rrd._sha256(corrupt_key_bytes)
-    corrupt_bucket = canonical_physics_bucket_key_from_replay_key(corrupt_key)
-    corrupt_bucket_hash = rrd._sha256(canonical_json_bytes(corrupt_bucket))
     row = copy.deepcopy(capture._entries[original_hash])
     row.update(
         key=corrupt_key,
         key_bytes=corrupt_key_bytes.decode("utf-8"),
         key_hash=corrupt_hash,
-        physics_bucket_key=corrupt_bucket,
-        physics_bucket_hash=corrupt_bucket_hash,
     )
     capture._entries[corrupt_hash] = row
 
-    assert capture._entry_for_key(
-        "equilibrium_post_record",
-        corrupt_key,
-        corrupt_key_bytes,
-        corrupt_hash,
-    ) is None
+    reader = PT0DeterminismStore("replay")
+    reader._entries = capture._entries
+
+    def unexpected_read(*_args: Any, **_kwargs: Any) -> Any:
+        pytest.fail("unindexable exact query reached PT-0 row admission")
+
+    monkeypatch.setattr(reader, "_entry_for_key", unexpected_read)
+    assert reader._lookup_optional("equilibrium_post_record", corrupt_key) is None
+    assert reader.hits == 0
 
 
 def test_pt1_shard_copy_rejects_stored_control_shape_as_corrupt(
@@ -6238,11 +6538,19 @@ def test_pt1_shard_copy_rejects_stored_control_shape_as_corrupt(
     _put_c3a_payload(source_path, key, "copy-invalid-control")
     corrupt_key = copy.deepcopy(rrd._json_ready(key))
     corrupt_key["controls"]["T_K"] = True
-    _rewrite_pt1_key_and_derived_indexes(
-        source_path,
-        _key_hash(key),
-        corrupt_key,
-    )
+    corrupt_key_bytes = canonical_json_bytes(corrupt_key)
+    corrupt_key_hash = rrd._sha256(corrupt_key_bytes)
+    with sqlite3.connect(source_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? WHERE key_hash = ?",
+            (
+                corrupt_key_hash,
+                corrupt_key_hash,
+                sqlite3.Binary(corrupt_key_bytes),
+                _key_hash(key),
+            ),
+        )
 
     with pytest.raises(
         PT1PersistentStoreCorrupt,
@@ -6274,13 +6582,19 @@ def test_pt1_shard_copy_refuses_subnormal_key_with_missing_ladder_indexes(
     _put_c3a_payload(source_path, key, "copy-subnormal-control")
     corrupt_key = copy.deepcopy(rrd._json_ready(key))
     corrupt_key["controls"]["T_K"] = 5e-324
-    _key_bytes, corrupt_key_hash, _bucket_key, _bucket_bytes = (
-        _rewrite_pt1_key_and_derived_indexes(
-            source_path,
-            _key_hash(key),
-            corrupt_key,
+    corrupt_key_bytes = canonical_json_bytes(corrupt_key)
+    corrupt_key_hash = rrd._sha256(corrupt_key_bytes)
+    with sqlite3.connect(source_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? WHERE key_hash = ?",
+            (
+                corrupt_key_hash,
+                corrupt_key_hash,
+                sqlite3.Binary(corrupt_key_bytes),
+                _key_hash(key),
+            ),
         )
-    )
     missing_index_columns = [
         "physics_bucket_schema_version",
         "physics_bucket_sha256",
@@ -6305,7 +6619,7 @@ def test_pt1_shard_copy_refuses_subnormal_key_with_missing_ladder_indexes(
             (corrupt_key_hash,),
         )
 
-    with pytest.raises(PT1PersistentStoreCorrupt, match="not copyable"):
+    with pytest.raises(PT1PersistentStoreCorrupt, match=r"controls\.T_K"):
         rrd._copy_pt1_equilibrium_rows(
             (source_path,),
             target_path,
@@ -13356,6 +13670,30 @@ def test_strict_pt1_put_rejects_builtin_fallback_vapor_source(
     store = rrd.PT1PersistentEquilibriumStore(db_path, strict_vapor_gate=True)
 
     with pytest.raises(GrindSourceGateError, match="builtin_fallback"):
+        store.put(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=hashlib.sha256(key_bytes).hexdigest(),
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+        )
+
+    assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 0
+
+
+def test_strict_pt1_put_policy_refuses_checksum_valid_non_mapping_payload(
+    tmp_path: Path,
+) -> None:
+    key = _strict_vapor_key()
+    payload = []
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    db_path = tmp_path / "strict-pt1-non-mapping-write.sqlite"
+    store = rrd.PT1PersistentEquilibriumStore(db_path, strict_vapor_gate=True)
+
+    with pytest.raises(GrindSourceGateError):
         store.put(
             artifact="equilibrium_post_record",
             key=key,

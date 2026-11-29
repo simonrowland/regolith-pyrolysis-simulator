@@ -2306,6 +2306,7 @@ class PT0DeterminismStore:
                 key_bytes=key_bytes,
                 key_hash=key_hash,
                 validate_interpolation_domain=True,
+                validate_physics_bucket_index=False,
                 strict_vapor_gate=self.strict_vapor_gate,
             )
             decoded = None if admitted is None else admitted.decoded_payload
@@ -2583,6 +2584,7 @@ class PT0DeterminismStore:
             physics_bucket_bytes=physics_bucket_bytes,
             physics_bucket_hash=physics_bucket_hash,
             validate_interpolation_domain=True,
+            validate_physics_bucket_index=physics_bucket_hash is not None,
             strict_vapor_gate=self.strict_vapor_gate,
         )
         return None if admitted is None else admitted.decoded_payload
@@ -3107,10 +3109,14 @@ def _admit_stored_row(
 
     if store_kind == "pt0":
         if not isinstance(raw_row, Mapping):
-            raise TypeError("PT-0 stored row envelope must be a mapping")
+            raise PT0CacheCollision(
+                "PT-0 stored row envelope must be a mapping"
+            )
         for required_field in ("key", "payload"):
             if required_field not in raw_row:
-                raise KeyError(required_field)
+                raise PT0CacheCollision(
+                    f"PT-0 stored row envelope is missing {required_field}"
+                )
         # Memory admission must validate the sidecar before a stale codec can
         # turn the row into a replaceable miss. Keep this outside the memory
         # row's corruption-to-miss handler below.
@@ -3145,9 +3151,7 @@ def _admit_stored_row(
                 )
             stored_key = raw_row["key"]
             if not isinstance(stored_key, Mapping):
-                raise PT0CacheCollision(
-                    f"PT-0 stored key is not a mapping for {artifact}: {key_hash}"
-                )
+                raise TypeError("stored key is not a mapping")
             stored_key_bytes = raw_row.get("key_bytes")
             if isinstance(stored_key_bytes, str):
                 stored_key_bytes = stored_key_bytes.encode("utf-8")
@@ -3155,34 +3159,35 @@ def _admit_stored_row(
             if stored_key_bytes is None:
                 stored_key_bytes = canonical_key_bytes
             expected_key_bytes = (
-                canonical_json_bytes(key) if key is not None else canonical_key_bytes
+                canonical_json_bytes(key)
+                if key is not None
+                else canonical_key_bytes
             )
             if (
                 stored_key_bytes != canonical_key_bytes
                 or (
                     key_bytes is not None
-                    and (key_bytes != canonical_key_bytes or expected_key_bytes != key_bytes)
+                    and (
+                        key_bytes != canonical_key_bytes
+                        or expected_key_bytes != key_bytes
+                    )
                 )
             ):
                 raise PT0CacheCollision(
                     f"PT-0 stored key bytes mismatch for {artifact}: {key_hash}"
                 )
-            if physics_bucket_hash is not None and (
-                not isinstance(stored_key_hash, str)
-                or _sha256(stored_key_bytes) != stored_key_hash
+            if (
+                physics_bucket_hash is not None
+                and not isinstance(stored_key_hash, str)
+            ) or (
+                stored_key_hash is not None
+                and (
+                    not isinstance(stored_key_hash, str)
+                    or _sha256(stored_key_bytes) != stored_key_hash
+                )
             ):
                 raise PT0CacheCollision(
                     f"PT-0 stored key bytes hash mismatch for {artifact}: {key_hash}"
-                )
-            stored_bucket = canonical_physics_bucket_key_from_replay_key(stored_key)
-            stored_bucket_bytes = canonical_json_bytes(stored_bucket)
-            stored_bucket_hash = _sha256(stored_bucket_bytes)
-            if (
-                raw_row.get("physics_bucket_hash") is not None
-                and raw_row["physics_bucket_hash"] != stored_bucket_hash
-            ):
-                raise PT0CacheCollision(
-                    f"PT-0 stored physics bucket hash mismatch for {artifact}: {key_hash}"
                 )
             payload = raw_row["payload"]
             payload_bytes = _payload_integrity_bytes(payload)
@@ -3190,70 +3195,81 @@ def _admit_stored_row(
                 raise PT0CacheCollision(
                     f"PT-0 stored payload bytes mismatch for {artifact}: {key_hash}"
                 )
-            if validate_interpolation_domain:
-                from simulator.reduced_real_cache_interpolation import (
-                    interpolation_key_domain_violation,
+            stored_bucket = None
+            stored_bucket_bytes = None
+            stored_bucket_hash = None
+            if validate_physics_bucket_index or physics_bucket_hash is not None:
+                stored_bucket = canonical_physics_bucket_key_from_replay_key(
+                    stored_key
                 )
-
-                if interpolation_key_domain_violation(
-                    stored_key,
-                ) is not None:
-                    return None
-            stored_ladder_values = _physics_ladder_values_from_replay_key(
-                stored_key
-            )
-            if physics_bucket_hash is not None:
+                stored_bucket_bytes = canonical_json_bytes(stored_bucket)
+                stored_bucket_hash = _sha256(stored_bucket_bytes)
                 if (
-                    stored_bucket != _json_ready(physics_bucket_key)
-                    or stored_bucket_bytes != physics_bucket_bytes
-                    or _sha256(stored_bucket_bytes) != physics_bucket_hash
+                    validate_physics_bucket_index
+                    and raw_row.get("physics_bucket_hash") is not None
+                    and raw_row["physics_bucket_hash"] != stored_bucket_hash
                 ):
-                    return None
-            if not _payload_codec_stamp_matches(
-                expected_codec_version,
-                raw_row.get("payload_codec_version"),
-            ):
-                return _AdmittedStoredRow(
-                    dict(raw_row), None, stale_payload_codec=True
-                )
-            decoded = _decode_payload_for_admission(
-                str(stored_artifact),
-                payload,
-                payload_codec_version=raw_row.get("payload_codec_version"),
-                keys=tuple(
-                    [stored_key]
-                    + [
-                        candidate
-                        for candidate in (admission_keys or ())
-                        if candidate != stored_key
-                    ]
-                ),
-            )
-            if strict_vapor_gate and decoded is not None:
-                assert_strict_vapor_pt1_row(
-                    artifact=str(stored_artifact),
-                    key=stored_key,
-                    key_hash=str(stored_key_hash or ""),
-                    payload=payload,
-                )
-            return _AdmittedStoredRow(
-                {
-                    **dict(raw_row),
-                    "law_disclosures": stored_law_disclosures,
-                },
-                decoded,
-                physics_ladder_values=stored_ladder_values,
-            )
-        except PT1PersistentStoreCorrupt:
-            # Remaining memory stored-row corruption keeps the established
-            # miss behavior; repair sidecars are checked before this handler.
-            return None
+                    raise PT0CacheCollision(
+                        "PT-0 stored physics bucket hash mismatch for "
+                        f"{artifact}: {key_hash}"
+                    )
         except PT0CacheCollision:
             raise
-        except GrindSourceGateError:
-            raise
-        except Exception:
+        except Exception as exc:
+            # Only stored envelope and byte verification is translated here;
+            # payload shape and codec admission below retain miss semantics.
+            raise PT0CacheCollision(
+                "PT-0 row contains invalid stored fields: "
+                f"{artifact}:{key_hash}"
+            ) from exc
+
+        if validate_interpolation_domain:
+            from simulator.reduced_real_cache_interpolation import (
+                interpolation_key_domain_violation,
+            )
+
+            if interpolation_key_domain_violation(stored_key) is not None:
+                return None
+        if physics_bucket_hash is not None and (
+            stored_bucket != _json_ready(physics_bucket_key)
+            or stored_bucket_bytes != physics_bucket_bytes
+            or _sha256(stored_bucket_bytes) != physics_bucket_hash
+        ):
             return None
+        if not _payload_codec_stamp_matches(
+            expected_codec_version,
+            raw_row.get("payload_codec_version"),
+        ):
+            return _AdmittedStoredRow(
+                dict(raw_row), None, stale_payload_codec=True
+            )
+        decoded = _decode_payload_for_admission(
+            str(stored_artifact),
+            payload,
+            payload_codec_version=raw_row.get("payload_codec_version"),
+            keys=tuple(
+                [stored_key]
+                + [
+                    candidate
+                    for candidate in (admission_keys or ())
+                    if candidate != stored_key
+                ]
+            ),
+        )
+        if strict_vapor_gate and decoded is not None:
+            assert_strict_vapor_pt1_row(
+                artifact=str(stored_artifact),
+                key=stored_key,
+                key_hash=str(stored_key_hash or ""),
+                payload=payload,
+            )
+        return _AdmittedStoredRow(
+            {
+                **dict(raw_row),
+                "law_disclosures": stored_law_disclosures,
+            },
+            decoded,
+        )
 
     try:
         row = dict(raw_row)
@@ -3277,27 +3293,42 @@ def _admit_stored_row(
         current_layout = (
             store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
         )
-        index_validation = _validate_pt1_key_indexes(
-            row,
-            artifact=artifact,
-            key=key,
-            key_bytes=key_bytes,
-            key_hash=key_hash,
-            physics_bucket_key=physics_bucket_key,
-            physics_bucket_bytes=physics_bucket_bytes,
-            physics_bucket_hash=physics_bucket_hash,
-            rung_tag=rung_tag,
-            rung_key=rung_key,
-            rung_hash=rung_hash,
-            expected_replay_scope_sha256=expected_replay_scope_sha256,
-            check_key_dependencies=current_layout and not strict_source_validation,
-            require_checksums=current_layout,
-            validate_interpolation_domain=(
-                validate_interpolation_domain and not strict_source_validation
-            ),
-            validate_physics_bucket_index=validate_physics_bucket_index,
-            validate_unselected_ladder_indexes=validate_unselected_ladder_indexes,
+        repair_notices_json = _row_repair_notices(row)
+        validate_repair_notices_json(repair_notices_json)
+        law_disclosures = _law_disclosures_from_json(
+            row.get("law_disclosures_json")
         )
+        row_payload_bytes, row_payload = _pt1_row_payload_integrity(
+            row,
+            key_hash=row_hash,
+            require_checksums=current_layout,
+        )
+        try:
+            index_validation = _validate_pt1_key_indexes(
+                row,
+                artifact=artifact,
+                key=key,
+                key_bytes=key_bytes,
+                key_hash=key_hash,
+                physics_bucket_key=physics_bucket_key,
+                physics_bucket_bytes=physics_bucket_bytes,
+                physics_bucket_hash=physics_bucket_hash,
+                rung_tag=rung_tag,
+                rung_key=rung_key,
+                rung_hash=rung_hash,
+                expected_replay_scope_sha256=expected_replay_scope_sha256,
+                check_key_dependencies=current_layout and not strict_source_validation,
+                require_checksums=current_layout,
+                validate_interpolation_domain=(
+                    validate_interpolation_domain and not strict_source_validation
+                ),
+                validate_physics_bucket_index=validate_physics_bucket_index,
+                validate_unselected_ladder_indexes=validate_unselected_ladder_indexes,
+            )
+        except UncacheableKey:
+            if validate_source_metadata or rung_tag is None:
+                raise
+            return _AdmittedStoredRow(dict(row), None)
         row_key_bytes = index_validation.key_bytes
         row_key = index_validation.key
         stored_bucket_bytes = index_validation.stored_bucket_bytes
@@ -3309,21 +3340,11 @@ def _admit_stored_row(
         stored_bucket_schema = index_validation.stored_bucket_schema
         ladder_values = index_validation.ladder_values
         nonfinite_requested_rung = False
-        row_payload_bytes, row_payload = _pt1_row_payload_integrity(
-            row,
-            key_hash=row_hash,
-            require_checksums=current_layout,
-        )
         if "artifact" in row_key and row_key["artifact"] != row_artifact:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 cache source row canonical/provenance mismatch: "
                 "fields=artifact"
             )
-        repair_notices_json = _row_repair_notices(row)
-        validate_repair_notices_json(repair_notices_json)
-        law_disclosures = _law_disclosures_from_json(
-            row.get("law_disclosures_json")
-        )
         if (
             strict_source_validation
             and output_columns is None
@@ -3945,8 +3966,6 @@ class PT1PersistentEquilibriumStore:
                 field="payload",
                 key_hash=key_hash,
             )
-            if not isinstance(stored_payload, Mapping):
-                raise UncacheablePayload(artifact, key_hash)
             assert_strict_vapor_pt1_row(
                 artifact=artifact,
                 key=key,
@@ -6229,7 +6248,7 @@ def canonical_physics_bucket_key(
     )
 
 
-def canonical_physics_bucket_key_from_replay_key(
+def _physics_bucket_controls_from_replay_key(
     key: Mapping[str, Any],
 ) -> dict[str, Any]:
     controls = key.get("controls", {})
@@ -6243,7 +6262,19 @@ def canonical_physics_bucket_key_from_replay_key(
         bucket_controls["log_fO2"] = controls.get("log_fO2")
     if _physics_bucket_consumes_pO2_bar(key):
         bucket_controls["pO2_bar"] = controls.get("pO2_bar")
+    return bucket_controls
 
+
+def canonical_physics_bucket_key_from_replay_key(
+    key: Mapping[str, Any],
+) -> dict[str, Any]:
+    indexability_error = _ladder_indexability(
+        key,
+        validate_distances=False,
+    )
+    if indexability_error is not None:
+        raise indexability_error
+    bucket_controls = _physics_bucket_controls_from_replay_key(key)
     sulfur_input_ppm = _sulfur_input_ppm_from_replay_key(key)
     bucket_sulfur: dict[str, Any] = {"S_input_ppm": sulfur_input_ppm}
     stage0_inventory = _stage0_inventory_digest_from_replay_key(key)
@@ -8001,11 +8032,13 @@ def _ladder_indexability(
     rung_tag: str | None = None,
     ladder_values: Mapping[str, Mapping[str, Any]] | None = None,
     query_key: Mapping[str, Any] | None = None,
+    validate_distances: bool = True,
 ) -> UncacheableKey | None:
     if query_key is not None:
         source_indexability = _ladder_indexability(
             query_key,
             ladder_values=ladder_values,
+            validate_distances=validate_distances,
         )
         if source_indexability is not None:
             return source_indexability
@@ -8043,31 +8076,36 @@ def _ladder_indexability(
     controls, controls_error = _replay_key_control_shape(key)
     if controls_error is not None or controls is None:
         return UncacheableKey(first_rung, controls_error or "controls")
+    projected_control_values = _physics_bucket_controls_from_replay_key(key)
 
+    projected_only = isinstance(projected_bucket, Mapping) and query_key is None
     rungs = (
         ((rung_tag, _physics_ladder_sig_figs(rung_tag)),)
         if rung_tag is not None
         else PHYSICS_BUCKET_ALL_LADDER_RUNGS
     )
-    for current_rung, sig_figs in rungs:
+    snap_rungs = (
+        PHYSICS_BUCKET_ALL_LADDER_RUNGS if projected_only else rungs
+    )
+    for current_rung, sig_figs in snap_rungs:
         for species, fraction in composition:
             if _sigfig_snap(fraction, sig_figs) is None:
                 return UncacheableKey(
                     current_rung,
                     f"composition_mol_fraction.{species}",
                 )
-        snapped_controls = ["T_K"] if "T_K" in controls else []
-        if _physics_ladder_coarsens_controls(current_rung):
-            if "pressure_bar" in controls:
-                snapped_controls.append("pressure_bar")
+        for name, value in projected_control_values.items():
             if (
-                "pO2_bar" in controls
-                and _physics_bucket_consumes_pO2_bar(key)
+                value is not None
+                and _sigfig_snap(controls[name], sig_figs) is None
             ):
-                snapped_controls.append("pO2_bar")
-        for name in snapped_controls:
-            if _sigfig_snap(controls[name], sig_figs) is None:
                 return UncacheableKey(current_rung, f"controls.{name}")
+        if not validate_distances or (
+            projected_only
+            and rung_tag is not None
+            and current_rung != rung_tag
+        ):
+            continue
         try:
             distance = (
                 physics_ladder_bucket_distance_from_replay_key(
