@@ -409,12 +409,41 @@ def test_casio3_fusion_uncertainty_sensitivity_and_source_ranges() -> None:
         }
 
 
+def test_casio3_fusion_fit_and_notice_read_one_source(monkeypatch) -> None:
+    from simulator.melt_backend import pure_phase_janaf_score as fusion_source
+
+    central_before = fusion_source.casio3_fusion_delta_g_kJ_mol(2100.0)
+    monkeypatch.setattr(fusion_source, 'CASIO3_FUSION_TEMPERATURE_K', 2000.0)
+    monkeypatch.setattr(fusion_source, 'CASIO3_FUSION_ENTHALPY_KJ_MOL', 61.0)
+    monkeypatch.setattr(
+        fusion_source, 'CASIO3_FUSION_ENTHALPY_UNCERTAINTY_KJ_MOL', 3.4,
+    )
+    monkeypatch.setattr(fusion_source, 'CASIO3_FUSION_LIQUID_CP_KJ_MOL_K', 0.2)
+    monkeypatch.setattr(
+        fusion_source, 'CASIO3_FUSION_SOLID_CP_INTERCEPT_KJ_MOL_K', 0.07,
+    )
+    monkeypatch.setattr(
+        fusion_source, 'CASIO3_FUSION_SOLID_CP_SLOPE_KJ_MOL_K2', 0.0001,
+    )
+
+    assert fusion_source.casio3_fusion_delta_g_kJ_mol(2000.0) == 0.0
+    assert fusion_source.casio3_fusion_delta_g_kJ_mol(2100.0) != central_before
+    assert fusion_source.casio3_fusion_delta_g_dcp_zero_kJ_mol(4000.0) == -61.0
+    assert fusion_source.casio3_fusion_delta_g_uncertainty_kJ_mol(4000.0) == 3.4
+    summary = fusion_source.casio3_fusion_source_summary()
+    assert 'ΔH_fus=61 ± 3.4 kJ/mol at 2000 K' in summary
+    assert 'ΔCp(T)=0.2−(0.07+0.0001*T)' in summary
+
+
 @pytest.mark.skipif(
     not thermoengine_package_available(),
     reason='ThermoEngine runtime is not installed',
 )
 def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> None:
     import yaml
+    from simulator.melt_backend.pure_phase_janaf_score import (
+        casio3_fusion_source_summary,
+    )
 
     temperature_K = 1933.0
     source_path = (
@@ -490,6 +519,7 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
             if 'CaSiO3(l)-pWo fusion residual' in notice['reason']
         )
         assert caveat['kind'] == 'engine_model_caveat'
+        assert casio3_fusion_source_summary() in caveat['reason']
         assert caveat['band'] == (
             f'{residual_dex:+.8g} dex at {temperature_K:g} K; source ΔG '
             'uncertainty ±0.185140 kJ/mol'
@@ -618,8 +648,62 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
     assert hhr_flag.band is None
     assert 'cyclowollastonite' in hhr_flag.reason
     assert 'wollastonite' in hhr_flag.reason
+    assert '+2.947 kJ/mol at 1000 K (wollastonite)' in hhr_flag.reason
+    assert '+3.151 kJ/mol at 1400 K (cyclowollastonite)' in hhr_flag.reason
     assert 'No residual is inferred at other row temperatures' in hhr_flag.reason
     assert 'image-checked, 1 bar' in hhr_flag.reason
+
+    hhr_data_root = (
+        Path(__file__).resolve().parents[1]
+        / 'data/literature/compilations/'
+        / 'hemingway-haas-robinson-1982-usgs-b1544/records'
+    )
+    source_values = {}
+    for record_name in (
+        'usgs-b1544-casio3-reference',
+        'usgs-b1544-wollastonite',
+        'usgs-b1544-cyclowollastonite-pseudowollastonite',
+    ):
+        record = json.loads(
+            (hhr_data_root / f'{record_name}.json').read_text(encoding='utf-8')
+        )
+        row = next(
+            row for row in record['rows']
+            if row['temperature']['value'] == '1400'
+        )
+        source_values[record_name] = float(
+            row['formation']['from_the_elements']['gibbs_energy']['value']
+        )
+    source_spread = max(source_values.values()) - min(source_values.values())
+    assert f'{source_values["usgs-b1544-casio3-reference"]:.3f} kJ/mol' in (
+        hhr_flag.reason
+    )
+    assert f'their spread is {source_spread:.3f} kJ/mol' in hhr_flag.reason
+    for value in source_values.values():
+        assert f'{value:.3f}' in hhr_flag.reason
+
+    hhr_reference_record = json.loads(
+        (hhr_data_root / 'usgs-b1544-casio3-reference.json').read_text(
+            encoding='utf-8',
+        )
+    )
+    hhr_transitions = ' '.join(
+        hhr_reference_record['reference_state_notes_as_published']
+    )
+    b1452_calcium_record = json.loads(
+        (
+            Path(__file__).resolve().parents[1]
+            / 'data/literature/compilations/'
+            / 'robie-hemingway-fisher-1978-usgs-b1452/records/'
+            / 'robie-hemingway-fisher-1978-usgs-b1452-0016.json'
+        ).read_text(encoding='utf-8')
+    )
+    b1452_transitions = ' '.join(
+        b1452_calcium_record['reference_state_notes_as_published']
+    )
+    assert all(token in hhr_transitions for token in ('737', '1123', '1755', '1685'))
+    assert all(token in b1452_transitions for token in ('720', '1112', '1755'))
+
     basis_flag = next(
         notice for notice in candidate.notices
         if notice.kind is NoticeKind.ELEMENT_BASIS_MIXED
@@ -628,16 +712,21 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
     assert basis_flag.band is not None
     assert '1000 K: +0.2725 ±0.018 kJ/mol' in basis_flag.band
     assert '1400 K: +0.6471 ±0.025 kJ/mol' in basis_flag.band
+    assert 'HHR Ca transitions 737/1123/1755 K' in basis_flag.reason
+    assert 'B1452 corrected reprint 720/1112/1755 K' in basis_flag.reason
+    assert 'Si transition 1685 K agrees' in basis_flag.reason
     identity_flag = next(
         notice for notice in candidate.notices
         if notice.kind is NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME
     )
     assert 'BermanPurePhases.csv' in identity_flag.reason
     assert 'Cyclowollastonite (= \'Pseudowollastonite\')' in identity_flag.reason
-    assert not any(
-        notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
-        for notice in candidate.notices
+    polytype_flag = next(
+        notice for notice in candidate.notices
+        if notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
     )
+    assert '1000 K' in polytype_flag.reason
+    assert 'only to the 1000 K Wollastonite comparison' in polytype_flag.reason
     fusion_flag = next(
         notice for notice in model_flags
         if 'CaSiO3(l)-pWo fusion residual' in notice.reason
@@ -910,6 +999,8 @@ def test_alphamelts_cao_scoring_uses_raw_cell_exchange_and_scopes_hhr(
     )
     assert hhr_flag.affected_quantities == (Quantity.ACTIVITY,)
     assert hhr_flag.band is None
+    assert '+2.947 kJ/mol at 1000 K (wollastonite)' in hhr_flag.reason
+    assert '+3.151 kJ/mol at 1400 K (cyclowollastonite)' in hhr_flag.reason
     assert any(
         notice.kind is NoticeKind.ELEMENT_BASIS_MIXED
         and notice.band is not None
@@ -920,10 +1011,11 @@ def test_alphamelts_cao_scoring_uses_raw_cell_exchange_and_scopes_hhr(
         notice.kind is NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME
         for notice in cao_candidate.notices
     )
-    assert not any(
-        notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
-        for notice in cao_candidate.notices
+    polytype_flag = next(
+        notice for notice in cao_candidate.notices
+        if notice.kind is NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED
     )
+    assert '1000 K' in polytype_flag.reason
     fusion_gap = next(
         notice for notice in cao_candidate.notices
         if notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
@@ -995,3 +1087,50 @@ def test_melts_cao_cell_model_caveats_do_not_leak_to_other_activity_species() ->
     assert extrapolated.authority.value == 'extrapolated'
     assert silica_notices == ()
     assert non_activity_notices == ()
+
+
+def test_casio3_fusion_extrapolation_stays_quantity_scoped() -> None:
+    from engines.alphamelts.domain import MELTS_CASIO3_FUSION_CAVEAT_PHRASE
+    from simulator.battery.enums import Authority, Engine, NoticeKind, Quantity
+    from simulator.battery.score import (
+        _cell_notices_scoped_to_cao_activity,
+        _flags_from_scored_cell,
+    )
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        cell_score_authority,
+        engine_flags_from_result,
+    )
+
+    fusion_notice = {
+        'kind': NoticeKind.OUT_OF_CERTIFIED_BAND.value,
+        'authority': 'extrapolated',
+        'reason': f'ThermoEngine {MELTS_CASIO3_FUSION_CAVEAT_PHRASE}: T=1933 K',
+    }
+    result = SimpleNamespace(
+        diagnostics={'imcc_notices': [fusion_notice]},
+    )
+    notices, authority, certified_band = engine_flags_from_result(result)
+    assert authority is None
+    assert notices == [fusion_notice]
+    cell = SimpleNamespace(
+        authority=authority,
+        certified_band=certified_band,
+        notices=notices,
+    )
+    assert cell_score_authority(cell, refused=False) == 'bridge'
+    scored_authority, _ = _flags_from_scored_cell(cell, Authority.BRIDGE, None)
+    assert scored_authority is Authority.BRIDGE
+
+    cao_notices = _cell_notices_scoped_to_cao_activity(
+        Quantity.ACTIVITY, Engine.THERMOENGINE, cell, 'CaO',
+    )
+    fe_notices = _cell_notices_scoped_to_cao_activity(
+        Quantity.FE3_FE2_RATIO, Engine.THERMOENGINE, cell, 'FeO',
+    )
+    silica_notices = _cell_notices_scoped_to_cao_activity(
+        Quantity.ACTIVITY, Engine.THERMOENGINE, cell, 'SiO2',
+    )
+    assert len(cao_notices) == 1
+    assert cao_notices[0].authority is Authority.EXTRAPOLATED
+    assert fe_notices == ()
+    assert silica_notices == ()

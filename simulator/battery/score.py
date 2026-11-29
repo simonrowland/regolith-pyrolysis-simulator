@@ -17049,7 +17049,10 @@ def _predict_with_engine(
             melts_endmember_to_parent_oxide_activity,
         )
         from simulator.melt_backend.pure_phase_janaf_score import (
+            CASIO3_ELEMENT_TRANSITION_BASIS_NOTE,
             CASIO3_HHR_GIBBS_UNCERTAINTY_KJ_MOL,
+            CASIO3_HHR_1400_GIBBS_SOURCE_SPREAD_KJ_MOL,
+            CASIO3_HHR_1400_GIBBS_SOURCE_VALUES_KJ_MOL,
             CASIO3_HHR_PHASE_TRANSITION_K,
             CASIO3_HHR_PRESSURE_TERM_J_MOL,
             MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL,
@@ -17133,6 +17136,13 @@ def _predict_with_engine(
                     )
                 if value is not None:
                     authority = Authority.BRIDGE
+                    hhr_1400_source_values = dict(
+                        CASIO3_HHR_1400_GIBBS_SOURCE_VALUES_KJ_MOL
+                    )
+                    hhr_1400_source_values_text = ', '.join(
+                        f'{name} {value:+.3f}'
+                        for name, value in hhr_1400_source_values.items()
+                    )
                     basis_shift_1000_kJ_mol, basis_rounding_1000_kJ_mol = (
                         casio3_element_basis_mixed_kJ_mol(1000.0)
                     )
@@ -17156,6 +17166,14 @@ def _predict_with_engine(
                                     'that is not the B1544 pressure. HHR B1544 changes to '
                                     f'cyclowollastonite above '
                                     f'{CASIO3_HHR_PHASE_TRANSITION_K:g} K. '
+                                    'At 1400 K the HHR source values '
+                                    '(reference/wollastonite/cyclowollastonite) '
+                                    f'are {hhr_1400_source_values_text} kJ/mol; '
+                                    f'their spread is '
+                                    f'{CASIO3_HHR_1400_GIBBS_SOURCE_SPREAD_KJ_MOL:.3f} '
+                                    'kJ/mol. The selected reference-row value '
+                                    f'is {hhr_1400_source_values["reference"]:+.3f} '
+                                    'kJ/mol. '
                                     'The separate contrasts are '
                                     f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL / J_PER_KJ:+.3f} '
                                     'kJ/mol at 1000 K (wollastonite) and '
@@ -17196,7 +17214,7 @@ def _predict_with_engine(
                                     'ΔfG plus JANAF Ca+Si+1.5O2 apparent-G '
                                     'terms at 1 bar; B1452-minus-JANAF element '
                                     'terms are disclosed, not added to either '
-                                    'residual.'
+                                    f'residual. {CASIO3_ELEMENT_TRANSITION_BASIS_NOTE}'
                                 ),
                                 origin=(
                                     'simulator.melt_backend.pure_phase_janaf_score.'
@@ -17209,7 +17227,7 @@ def _predict_with_engine(
                                     f'±{basis_rounding_1400_kJ_mol:.3f} kJ/mol'
                                 ),
                             ),
-                            *_casio3_phase_identity_notices(T),
+                            *_casio3_phase_identity_notices(1000.0),
                         ),
                     )
                     if engine is Engine.ALPHAMELTS:
@@ -17318,6 +17336,7 @@ def _predict_with_engine(
             if not (
                 notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
                 and notice.origin == f"engine:{engine.value}"
+                and notice.reason == qualification_notice.reason
             )
         )
         notices = union_notices(

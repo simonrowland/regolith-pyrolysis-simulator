@@ -59,6 +59,7 @@ from simulator.melt_backend.pure_phase_janaf_score import (
     casio3_fusion_model_systematic_dex,
     casio3_fusion_delta_g_uncertainty_kJ_mol,
     casio3_fusion_phase_extrapolation_distances_K,
+    casio3_fusion_source_summary,
 )
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET, GAS_CONSTANT
 from simulator.melt_backend.vaporock import VapoRockBackend
@@ -667,14 +668,10 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                         f'{liquid_range[1]:g}] K distance='
                         f'{liquid_distance_K:+g} K '
                         f'({"within" if liquid_distance_K == 0.0 else "outside"}); '
-                        'Cp rule: ΔCp(T)=0.14985−(0.06358+5.724e−5*T) '
-                        'kJ/(mol K), integrated from 1817 K; '
+                        f'{casio3_fusion_source_summary()} '
                         f'dCp=0 sensitivity ΔG={dcp_zero_kJ_mol:+.6f} kJ/mol; '
                         f'propagated ΔH uncertainty at fixed Tfus is '
-                        f'±{uncertainty_kJ_mol:.6f} kJ/mol. Source ΔH_fus is '
-                        '57.3 ± 2.9 kJ/mol at 1817 K (confidence level not '
-                        'stated by source); Cp and Tfus uncertainties are '
-                        'unquantified.'
+                        f'±{uncertainty_kJ_mol:.6f} kJ/mol.'
                     )
                     cao_model_systematic_notices.append(
                         {

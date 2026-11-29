@@ -148,6 +148,25 @@ CASIO3_HHR_GIBBS_UNCERTAINTY_KJ_MOL = 0.608
 CASIO3_HHR_PRESSURE_TERM_J_MOL = 0.0
 MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL = 2947.320
 MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL = 3151.241323
+# These are the three printed 1400 K CaSiO3 values carried by the B1544
+# reference, wollastonite, and cyclowollastonite records. The selected route-2
+# target remains the reference value; their spread is context, not a correction.
+CASIO3_HHR_1400_GIBBS_SOURCE_VALUES_KJ_MOL = (
+    ('reference', -1237.632),
+    ('wollastonite', -1237.623),
+    ('cyclowollastonite', -1237.633),
+)
+CASIO3_HHR_1400_GIBBS_SOURCE_SPREAD_KJ_MOL = (
+    max(value for _, value in CASIO3_HHR_1400_GIBBS_SOURCE_VALUES_KJ_MOL)
+    - min(value for _, value in CASIO3_HHR_1400_GIBBS_SOURCE_VALUES_KJ_MOL)
+)
+# Source locators: the transition notes in the three B1544 records above and
+# B1452 record 0016 (corrected reprint). Ca's phase boundaries differ; Si's do
+# not. Keep this source relation with the Route 2 element-basis owner.
+CASIO3_ELEMENT_TRANSITION_BASIS_NOTE = (
+    'HHR Ca transitions 737/1123/1755 K vs B1452 corrected reprint '
+    '720/1112/1755 K; Si transition 1685 K agrees.'
+)
 
 _CASIO3_ELEMENT_COUNTS = {'Ca': 1.0, 'Si': 1.0, 'O2': 1.5}
 _CASIO3_B1452_NEG_G_MINUS_H_OVER_T_J_K_MOL = {
@@ -199,7 +218,11 @@ def casio3_element_basis_mixed_kJ_mol(
 
 
 CASIO3_FUSION_TEMPERATURE_K = 1817.0
+CASIO3_FUSION_ENTHALPY_KJ_MOL = 57.3
 CASIO3_FUSION_ENTHALPY_UNCERTAINTY_KJ_MOL = 2.9
+CASIO3_FUSION_LIQUID_CP_KJ_MOL_K = 0.14985
+CASIO3_FUSION_SOLID_CP_INTERCEPT_KJ_MOL_K = 0.06358
+CASIO3_FUSION_SOLID_CP_SLOPE_KJ_MOL_K2 = 5.724e-5
 CASIO3_FUSION_SOLID_RANGE_K = (1506.0, 1780.0)
 CASIO3_FUSION_LIQUID_RANGE_K = (1829.0, 1961.0)
 
@@ -214,29 +237,54 @@ def _positive_finite_temperature(temperature_K: float) -> float:
     return temperature
 
 
+def _casio3_fusion_enthalpy_term_kJ_mol(temperature_K: float) -> float:
+    return CASIO3_FUSION_ENTHALPY_KJ_MOL * (
+        1.0 - temperature_K / CASIO3_FUSION_TEMPERATURE_K
+    )
+
+
+def casio3_fusion_source_summary() -> str:
+    """Describe the source parameters using the same constants as the fit."""
+
+    return (
+        f'Cp rule: ΔCp(T)={CASIO3_FUSION_LIQUID_CP_KJ_MOL_K:g}−('
+        f'{CASIO3_FUSION_SOLID_CP_INTERCEPT_KJ_MOL_K:g}+'
+        f'{CASIO3_FUSION_SOLID_CP_SLOPE_KJ_MOL_K2:g}*T) kJ/(mol K), '
+        f'integrated from {CASIO3_FUSION_TEMPERATURE_K:g} K; '
+        f'Source ΔH_fus={CASIO3_FUSION_ENTHALPY_KJ_MOL:g} ± '
+        f'{CASIO3_FUSION_ENTHALPY_UNCERTAINTY_KJ_MOL:g} kJ/mol at '
+        f'{CASIO3_FUSION_TEMPERATURE_K:g} K (confidence level not stated by '
+        'source); Cp and Tfus uncertainties are unquantified.'
+    )
+
+
 def casio3_fusion_delta_g_kJ_mol(temperature_K: float) -> float:
     """Adamkovičová et al. (1980) CaSiO3 fusion ΔG at temperature T.
 
-    Eq. (8), p. 197, gives ΔH_fus(1817 K)=57.3 kJ/mol. Eq. (4), p. 196,
-    gives Cp(s)=0.06358+5.724e−5*T; the slope of the liquid Hrel fit in
-    Eq. (7), p. 197, gives Cp(l)=0.14985 kJ/(mol K). Integrating ΔCp from
-    the fusion point supplies the final two terms. The fitted solid and liquid
-    ranges are 1506–1780 K and 1829–1961 K, so at least one phase is
-    extrapolated at every T; notices give both signed range distances, with no
-    hard cutoff. The source prints ΔH_fus=57.3 ± 2.9 kJ/mol at 1817 K and no
-    confidence level; at fixed Tfus its contribution to ΔG uncertainty is
-    2.9*|1−T/1817| kJ/mol. Cp and Tfus uncertainty are unquantified and are not
-    included in that propagated value. The dCp=0 sensitivity is
-    ΔG=57.3*(1−T/1817) kJ/mol, not the central model.
+    Eq. (8), p. 197, supplies the fusion enthalpy and Eq. (4), p. 196, the
+    solid heat capacity. The slope of the liquid Hrel fit in Eq. (7), p. 197,
+    supplies the liquid heat capacity. Those source parameters are the
+    ``CASIO3_FUSION_*`` constants below; ``casio3_fusion_source_summary``
+    renders the notice from the same values. Integrating ΔCp from the fusion
+    point supplies the correction terms. The fitted solid and liquid ranges
+    are ``CASIO3_FUSION_SOLID_RANGE_K`` and
+    ``CASIO3_FUSION_LIQUID_RANGE_K``; notices give both signed range distances,
+    with no hard cutoff. The printed enthalpy uncertainty is propagated at
+    fixed fusion temperature, with no confidence level implied. Cp and fusion
+    temperature uncertainties are unquantified. The dCp=0 sensitivity uses
+    the same enthalpy and fusion-temperature constants as the central model.
     """
 
     temperature = _positive_finite_temperature(temperature_K)
     fusion_temperature = CASIO3_FUSION_TEMPERATURE_K
     delta_temperature = temperature - fusion_temperature
-    delta_cp_intercept = 0.14985 - 0.06358
-    delta_cp_slope = 5.724e-5
+    delta_cp_intercept = (
+        CASIO3_FUSION_LIQUID_CP_KJ_MOL_K
+        - CASIO3_FUSION_SOLID_CP_INTERCEPT_KJ_MOL_K
+    )
+    delta_cp_slope = CASIO3_FUSION_SOLID_CP_SLOPE_KJ_MOL_K2
     return (
-        57.3 * (1.0 - temperature / fusion_temperature)
+        _casio3_fusion_enthalpy_term_kJ_mol(temperature)
         + delta_cp_intercept
         * (
             delta_temperature
@@ -250,7 +298,7 @@ def casio3_fusion_delta_g_dcp_zero_kJ_mol(temperature_K: float) -> float:
     """Return the stated ΔH(1−T/Tfus) sensitivity with ΔCp set to zero."""
 
     temperature = _positive_finite_temperature(temperature_K)
-    return 57.3 * (1.0 - temperature / CASIO3_FUSION_TEMPERATURE_K)
+    return _casio3_fusion_enthalpy_term_kJ_mol(temperature)
 
 
 def casio3_fusion_delta_g_uncertainty_kJ_mol(

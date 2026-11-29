@@ -14,10 +14,12 @@ so minor versions may carry significant changes.
   typed gap caveat with the exception detail. Both CaSiO3 caveats stay off
   Fe3+/Fe2+ while unrelated cell notices remain. The Ca-free FeO-SiO2
   ThermoEngine probe pot has no CaSiO3 component and emits no fusion-gap
-  caveat, returning the v5 digest to
-  `985e3fdc1738dec493b1d32c16aa2fc9ae684b891dd941a4421105970ba1bc8e`.
-  Chemistry versions stay at 5 here; the train assigns max(target)+1 at
-  landing. The pin needs controller remeasurement.
+  caveat. Checked-in chemistry versions remain internal-analytical v3,
+  AlphaMELTS v4, and ThermoEngine v4; the checked-in AlphaMELTS and
+  ThermoEngine probe digests are
+  `3d6e809e84c119afc0341d5bcec193fd0c0886e027c16d0fcf247035f3547af4` and
+  `3db7ad76c46e3130880e2782b235e739a7de72b825180c84fa94f46ec68bfb53`.
+  The train assigns max(target)+1 at landing.
   AlphaMELTS does not expose liquid/pWo pure-phase G0 for that fusion band, so
   its CaO activity carries a caveat and uses ThermoEngine's same-temperature
   band as the reference. Neither residual is applied as a correction.

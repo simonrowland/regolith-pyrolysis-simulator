@@ -552,6 +552,24 @@ def test_numeric_probe_change_without_version_bump_fails_guard() -> None:
         _assert_probe_matches_golden("internal-analytical", version, changed)
 
 
+def test_unreleased_changelog_matches_checked_in_melts_engine_pins() -> None:
+    changelog = Path(__file__).resolve().parents[1] / "CHANGELOG.md"
+    unreleased = changelog.read_text(encoding="utf-8").split("## [0.6.8]", 1)[0]
+    internal_version, _internal_digest = ENGINE_GOLDEN_PROBES[
+        "internal-analytical"
+    ]
+    alpha_version, alpha_digest = ENGINE_GOLDEN_PROBES["alphamelts"]
+    thermo_version, thermo_digest = ENGINE_GOLDEN_PROBES["thermoengine"]
+
+    assert f"internal-analytical v{internal_version}" in unreleased
+    assert f"AlphaMELTS v{alpha_version}" in unreleased
+    assert f"ThermoEngine v{thermo_version}" in unreleased
+    assert alpha_digest in unreleased
+    assert thermo_digest in unreleased
+    assert "max(target)+1 at landing" in unreleased
+    assert "985e3fdc1738dec493b1d32c16aa2fc9ae684b891dd941a4421105970ba1bc8e" not in unreleased
+
+
 def test_real_cold_field_mutation_without_version_bump_fails_guard(
     request, tmp_path
 ) -> None:

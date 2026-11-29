@@ -40,7 +40,10 @@ from multiprocessing.util import Finalize
 from pathlib import Path
 from typing import Any, Callable, Mapping, Sequence
 
-from engines.alphamelts.domain import MELTS_CAO_EXCHANGE_MU_FIELD
+from engines.alphamelts.domain import (
+    MELTS_CAO_EXCHANGE_MU_FIELD,
+    MELTS_CASIO3_FUSION_CAVEAT_PHRASE,
+)
 from simulator.oxygen_buffers import metal_oxide_coexistence_log10_fO2_bar
 from simulator.scalar_boundary import finite_float
 from simulator.physical_constants import (
@@ -1699,6 +1702,17 @@ def _plain_data(value: Any) -> Any:
     return value
 
 
+def _is_cell_authority_notice(row: Mapping[str, Any]) -> bool:
+    """Exclude the CaSiO3 fusion disclosure from whole-cell authority."""
+
+    reason = row.get("reason")
+    return not (
+        row.get("kind") == NoticeKind.OUT_OF_CERTIFIED_BAND.value
+        and isinstance(reason, str)
+        and MELTS_CASIO3_FUSION_CAVEAT_PHRASE in reason
+    )
+
+
 def engine_flags_from_result(
     result: Any,
 ) -> tuple[list[dict[str, Any]], str | None, dict[str, Any] | None]:
@@ -1741,7 +1755,11 @@ def engine_flags_from_result(
             continue
         copied = _plain_data(row)
         notices.append(copied)
-        if authority is None and copied.get("authority"):
+        if (
+            authority is None
+            and copied.get("authority")
+            and _is_cell_authority_notice(copied)
+        ):
             authority = str(copied["authority"])
         band = copied.get("certified_band")
         if (
@@ -1791,7 +1809,11 @@ def cell_score_authority(cell: Any, *, refused: bool) -> str:
     if authority:
         return str(authority)
     for row in getattr(cell, "notices", None) or []:
-        if isinstance(row, Mapping) and row.get("authority"):
+        if (
+            isinstance(row, Mapping)
+            and row.get("authority")
+            and _is_cell_authority_notice(row)
+        ):
             return str(row["authority"])
     return "bridge"
 
