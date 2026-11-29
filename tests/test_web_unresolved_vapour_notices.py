@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import json
+from html import unescape
 from pathlib import Path
 import subprocess
 
@@ -131,13 +132,16 @@ process.stdout.write(JSON.stringify({
         check=True,
     )
     rendered = json.loads(completed.stdout)
-    return (
-        rendered["live"],
-        rendered["report"],
-        rendered["live_bound"],
-        rendered["report_bound"],
-        rendered["live_estimate"],
-        rendered["report_estimate"],
+    return tuple(
+        None if rendered[key] is None else unescape(rendered[key])
+        for key in (
+            "live",
+            "report",
+            "live_bound",
+            "report_bound",
+            "live_estimate",
+            "report_estimate",
+        )
     )
 
 

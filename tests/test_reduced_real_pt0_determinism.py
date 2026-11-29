@@ -8111,8 +8111,6 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     """A production-eligible interpolation candidate still runs the live engine."""
-    import simulator.reduced_real_cache_interpolation as interpolation
-
     _install_interpolation_test_binding_receipt(tmp_path, monkeypatch)
     cold_store = PT0DeterminismStore(
         "capture",
@@ -8125,7 +8123,7 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
     _capture_interpolation_class_guard_neighbors(cold_store)
 
     attempted_interpolations: list[Mapping[str, Any]] = []
-    production_attempt = interpolation.attempt_cached_interpolation
+    production_attempt = rrd.attempt_cached_interpolation
 
     def record_interpolation_attempt(
         query_key: Mapping[str, Any],
@@ -8153,7 +8151,7 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
         return decoded
 
     monkeypatch.setattr(
-        interpolation,
+        rrd,
         "attempt_cached_interpolation",
         record_interpolation_attempt,
     )
@@ -8290,7 +8288,7 @@ def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
         replay_interpolation_into_flux=True,
         run_step=False,
     )
-    interpolated = sim._get_equilibrium()
+    interpolated = warm_store.cached_equilibrium(sim)
     assert interpolated is not None
     assert is_interpolated_equilibrium(
         interpolated,

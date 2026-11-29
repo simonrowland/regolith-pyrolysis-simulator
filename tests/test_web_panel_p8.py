@@ -267,7 +267,10 @@ def test_capacity_bound_on_product_price_is_visible() -> None:
         "<summary>Active inventory allocations</summary>",
     )
 
-    assert "capacity_solve_excludes_unavailable_species" in products
+    assert (
+        "Si: missing Chapman-Enskog transport data; resolved fluxes upper; "
+        "headspace pressure lower"
+    ) in products
     assert "headspace pressure lower" in products
     assert "lower" in products
 

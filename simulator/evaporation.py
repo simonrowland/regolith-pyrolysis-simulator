@@ -1940,22 +1940,33 @@ def _capacity_unavailable_species_from_notices(
     """Intersect named unresolved notices with the catalog request once."""
     if requested_species_ids is None:
         availability = _current_vapour_batch_hour_availability(host)
-        requested_species_ids = (
-            availability.get(
+        if isinstance(availability, Mapping):
+            requested_species_ids = availability.get(
                 'requested_catalog_species',
-                availability.get('member_species', ()),
+                availability.get('member_species'),
             )
-            if isinstance(availability, Mapping)
-            else ()
-        )
-    requested = frozenset(str(species) for species in requested_species_ids)
+        else:
+            channel_states = overlay.get('batch_channel_states', {})
+            requested_species_ids = (
+                channel_states.keys()
+                if isinstance(channel_states, Mapping)
+                else None
+            )
+    requested = (
+        None
+        if requested_species_ids is None
+        else frozenset(str(species) for species in requested_species_ids)
+    )
     return {
         str(notice.get('species')): str(notice.get('reason') or 'unavailable')
         for notice in overlay.get('notices', ()) or ()
         if isinstance(notice, Mapping)
         and notice.get('kind') == 'vapour_batch_unresolved'
         and notice.get('species') is not None
-        and str(notice.get('species')) in requested
+        and (
+            requested is None
+            or str(notice.get('species')) in requested
+        )
     }
 
 
@@ -2095,11 +2106,6 @@ def _capacity_provider_trial_decision(
     final_resolved: frozenset[str] = frozenset()
     capacity_unavailable = _capacity_unavailable_species_from_notices(
         host, overlay
-    )
-    resolved_provider_species = frozenset(
-        species
-        for species in resolved_provider_species
-        if species not in capacity_unavailable
     )
     if not late_member_unavailable:
         outcome = EvaporationMixin._vapour_batch_resolution_outcome(
@@ -2790,6 +2796,7 @@ class EvaporationMixin:
                 not pressures
                 and provider_zero_reason
                 and overlay.get('batch_pa_by_species')
+                and not unavailable_species
             ):
                 return _VapourBatchResolutionOutcome(
                     resolved_species,
@@ -2831,10 +2838,18 @@ class EvaporationMixin:
             for drive in driving_forces.values()
         )
         failed_surface_closure = bool(surface_closure_failures)
+        hard_channel_refusal = any(
+            state == 'refusal'
+            and not _channel_is_typed_non_debit(
+                state, refusal_codes.get(str(species))
+            )
+            for species, state in channel_states.items()
+        )
         if (
             not capacity_solve
             and not error
             and unavailable_species
+            and not hard_channel_refusal
             and not positive_langmuir_drive
             and not failed_surface_closure
         ):
@@ -4762,7 +4777,7 @@ class EvaporationMixin:
             overhead_pressure_pa=overhead_pressure_Pa,
             vapour_batch_flux_pressures_Pa=vapor_pressures,
             vapour_batch_report=batch_report,
-            vapour_batch_flux_overlay=selector_flux_overlay,
+            vapour_batch_flux_overlay=flux_overlay_report,
         )
         control_inputs, molar_masses_kg_mol = control_result
         control_vapor_pressures = dict(
@@ -7954,25 +7969,12 @@ class EvaporationMixin:
             vapor_pressures = dict(vapour_batch_flux_pressures_Pa)
         else:
             vapor_pressures = {}
-        transport_cache = _current_vapour_batch_hour_availability(self)
-        cached_members = (
-            transport_cache.get('admitted_member_species')
-            if isinstance(transport_cache, Mapping)
-            else None
-        )
-        auxiliary_flux_members = (
-            dict.fromkeys((str(species) for species in cached_members), 0.0)
-            if isinstance(cached_members, (tuple, list, set, frozenset))
-            else vapor_pressures
-        )
         # Reporting projection of the post-decision flux map (not a flux input).
         with compatibility_pressure_read_context('reporting_projection'):
             live_reporting = dict(
                 getattr(equilibrium, 'vapor_pressures_Pa', {}) or {}
             )
-        aux_maps = self._build_evaporation_aux_maps(
-            dict(auxiliary_flux_members)
-        )
+        aux_maps = self._build_evaporation_aux_maps(vapor_pressures)
         auxiliary_unavailable = dict(
             getattr(aux_maps, 'unavailable_by_species', {}) or {}
         )
@@ -8069,6 +8071,7 @@ class EvaporationMixin:
                 str(species) for species in free_molecular_upper_bound
             )),
         }
+        transport_cache = _current_vapour_batch_hour_availability(self)
         parameters_by_species = (
             transport_cache.get('lennard_jones_parameters_by_species', {})
             if isinstance(transport_cache, Mapping)
