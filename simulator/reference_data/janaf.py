@@ -20,7 +20,16 @@ from dataclasses import dataclass, field
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
-from typing import TYPE_CHECKING, Any, Callable, Iterable, Iterator, Mapping, Sequence
+from typing import (
+    TYPE_CHECKING,
+    Any,
+    Callable,
+    Iterable,
+    Iterator,
+    Literal,
+    Mapping,
+    Sequence,
+)
 
 from simulator.yaml_cache import load_cached_safe_yaml
 
@@ -1740,7 +1749,61 @@ _ACCEPTED_MELTING_K = {
     # high cristobalite -> liquid; this value is read from the page, not computed.
     "SiO2": Decimal("1996"),
 }
-_ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K = {"SiO2": Decimal("5")}
+_ACCEPTED_MELTING_K_BY_TABLE_PAIR = {
+    _FUSION_TABLES[oxide]: temperature_K
+    for oxide, temperature_K in _ACCEPTED_MELTING_K.items()
+}
+_ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K_BY_TABLE_PAIR = {
+    _FUSION_TABLES["SiO2"]: Decimal("5")
+}
+
+
+@dataclass(frozen=True)
+class _JANAFFusionBandComparison:
+    crossing_K: Decimal
+    accepted_band_K: tuple[Decimal, Decimal] | None
+    relation: Literal["unbanded", "below", "inside", "above"]
+    offset_from_nominal_K: Decimal
+    offset_from_band_K: Decimal | None
+
+
+def _compare_fusion_crossing_to_accepted_band(
+    fusion: JANAFFusionEnergy,
+) -> _JANAFFusionBandComparison:
+    """Classify one selected JANAF pair's crossing against its printed Tm band."""
+
+    crossing = fusion.melting_temperature_K
+    offset_from_nominal = crossing - fusion.accepted_melting_temperature_K
+    uncertainty = fusion.accepted_melting_temperature_uncertainty_K
+    if uncertainty is None:
+        return _JANAFFusionBandComparison(
+            crossing_K=crossing,
+            accepted_band_K=None,
+            relation="unbanded",
+            offset_from_nominal_K=offset_from_nominal,
+            offset_from_band_K=None,
+        )
+
+    low = fusion.accepted_melting_temperature_K - uncertainty
+    high = fusion.accepted_melting_temperature_K + uncertainty
+    band = (low, high)
+    if crossing < low:
+        relation: Literal["below", "inside", "above"] = "below"
+        offset_from_band = crossing - low
+    elif crossing > high:
+        relation = "above"
+        offset_from_band = crossing - high
+    else:
+        relation = "inside"
+        offset_from_band = None
+    return _JANAFFusionBandComparison(
+        crossing_K=crossing,
+        accepted_band_K=band,
+        relation=relation,
+        offset_from_nominal_K=offset_from_nominal,
+        offset_from_band_K=offset_from_band,
+    )
+
 
 @lru_cache(maxsize=2 * len(_FUSION_TABLES))
 def _fusion_table_points(table_id: str) -> tuple[tuple[tuple[Decimal, Decimal], ...], str]:
@@ -1850,10 +1913,15 @@ def _janaf_fusion_energy_for_pair(
 ) -> JANAFFusionEnergy:
     """Return coherent fusion data for a selected JANAF solid/liquid pair."""
 
-    try:
-        accepted_tm = _ACCEPTED_MELTING_K[oxide]
-    except KeyError as exc:
-        raise ValueError(f"no JANAF fusion table pair for {oxide}") from exc
+    pair = (solid_table, liquid_table)
+    accepted_tm = _ACCEPTED_MELTING_K_BY_TABLE_PAIR.get(pair)
+    if accepted_tm is None:
+        # Preserve the existing formula-level anchor for selected polymorph
+        # pairs that have no pair-specific accepted marker in this owner.
+        try:
+            accepted_tm = _ACCEPTED_MELTING_K[oxide]
+        except KeyError as exc:
+            raise ValueError(f"no JANAF fusion table pair for {oxide}") from exc
     temperature_K = Decimal(str(temperature_K))
     crystal_table = solid_table
     crystal, crystal_sha = _fusion_table_points(solid_table)
@@ -1916,7 +1984,7 @@ def _janaf_fusion_energy_for_pair(
         liquid_table=liquid_table,
         source_sha256=(crystal_sha, liquid_sha),
         accepted_melting_temperature_uncertainty_K=(
-            _ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K.get(oxide)
+            _ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K_BY_TABLE_PAIR.get(pair)
         ),
     )
 

@@ -4982,6 +4982,7 @@ def fusion_comparison_reference(
         return replace(reference, notices=union_notices(reference.notices, (notice,)))
 
     from simulator.reference_data.janaf import (
+        _compare_fusion_crossing_to_accepted_band,
         _janaf_fusion_energy_for_pair,
         janaf_fusion_energy,
     )
@@ -5335,6 +5336,55 @@ def fusion_comparison_reference(
                 band="MELTS/JANAF liquid reference gap",
             )
 
+    # Compare the table crossing with the selected pair's accepted anchor
+    # before any natural-liquid early return can omit the printed band.
+    band_comparison = _compare_fusion_crossing_to_accepted_band(fusion)
+    accepted_tm_band_detail: str | None = None
+    if band_comparison.accepted_band_K is None:
+        accepted_tm_detail = (
+            f"JANAF_minus_accepted_Tm={band_comparison.offset_from_nominal_K} K; "
+        )
+        if temperature_K >= band_comparison.crossing_K:
+            fusion_reference_note = "liquid is stable above the JANAF fusion crossing"
+        else:
+            fusion_reference_note = (
+                "table/accepted melting-point mismatch adds uncertainty to the "
+                "metastable-liquid reference"
+            )
+    else:
+        accepted_tm_low, accepted_tm_high = band_comparison.accepted_band_K
+        accepted_tm_band_detail = (
+            f"accepted_Tm_band=[{accepted_tm_low},{accepted_tm_high}] K"
+        )
+        accepted_tm_detail = f"{accepted_tm_band_detail}; "
+        if band_comparison.relation == "inside":
+            fusion_reference_note = (
+                "JANAF table crossing is within the printed "
+                "accepted melting-point band"
+            )
+        else:
+            mismatch_from_band = band_comparison.offset_from_band_K
+            assert mismatch_from_band is not None
+            accepted_tm_detail += (
+                f"JANAF_from_accepted_Tm_band={mismatch_from_band} K; "
+            )
+            fusion_reference_note = (
+                "table/accepted melting-point mismatch adds uncertainty to the "
+                "metastable-liquid reference"
+            )
+    accepted_tm_diagnostic = (
+        ""
+        if accepted_tm_band_detail is None
+        else (
+            f"; JANAF_Tm={fusion.melting_temperature_K} K; "
+            f"accepted_Tm~{fusion.accepted_melting_temperature_K} K; "
+            f"{accepted_tm_detail}{fusion_reference_note}"
+        )
+    )
+    accepted_tm_band_notice = (
+        "" if accepted_tm_band_detail is None else f"{accepted_tm_band_detail}; "
+    )
+
     # For tridymite above the O-035 crossing, first use B1259 to move the
     # reported solid activity to cristobalite, then JANAF ΔG_fus=G_l−G_cr to
     # move it to liquid. Since μ=G°+RT ln(a), each step multiplies activity
@@ -5356,11 +5406,12 @@ def fusion_comparison_reference(
                     f"JANAF T_fus={fusion.melting_temperature_K} K; "
                     "MAGEMin native solid-reference activity converted numerically; "
                     "its explicit polymorph table supplies the source standard; "
-                    "liquid is natural"
+                    f"liquid is natural{accepted_tm_diagnostic}"
                 ),
                 origin=reference.observation_id,
                 band=(
                     f"JANAF fusion crossing {fusion.melting_temperature_K} K; "
+                    f"{accepted_tm_band_notice}"
                     f"tables={fusion.crystal_table}/{fusion.liquid_table}"
                 ),
             )
@@ -5372,10 +5423,12 @@ def fusion_comparison_reference(
                     f"solid reference recorded at T={temperature_K} K >= "
                     f"JANAF T_fus={fusion.melting_temperature_K} K; "
                     "no numeric reference-state conversion applied because liquid is natural"
+                    f"{accepted_tm_diagnostic}"
                 ),
                 origin=reference.observation_id,
                 band=(
                     f"JANAF fusion crossing {fusion.melting_temperature_K} K; "
+                    f"{accepted_tm_band_notice}"
                     f"tables={fusion.crystal_table}/{fusion.liquid_table}"
                 ),
             )
@@ -5403,7 +5456,6 @@ def fusion_comparison_reference(
         -delta_g_fus_J_per_mol / (JANAF_R_J_PER_MOL_K * temperature_K)
         + tridymite_offset_dex * Decimal(10).ln()
     ).exp()
-    mismatch_K = fusion.melting_temperature_K - fusion.accepted_melting_temperature_K
     extrapolation_K = fusion.melting_temperature_K - temperature_K
     if temperature_K >= fusion.melting_temperature_K:
         fusion_distance = (
@@ -5411,45 +5463,6 @@ def fusion_comparison_reference(
         )
     else:
         fusion_distance = f"distance_below_JANAF_Tm={extrapolation_K} K"
-    accepted_tm_uncertainty = fusion.accepted_melting_temperature_uncertainty_K
-    if accepted_tm_uncertainty is None:
-        accepted_tm_detail = f"JANAF_minus_accepted_Tm={mismatch_K} K; "
-        if temperature_K >= fusion.melting_temperature_K:
-            fusion_reference_note = "liquid is stable above the JANAF fusion crossing"
-        else:
-            fusion_reference_note = (
-                "table/accepted melting-point mismatch adds uncertainty to the "
-                "metastable-liquid reference"
-            )
-    else:
-        accepted_tm_low = (
-            fusion.accepted_melting_temperature_K - accepted_tm_uncertainty
-        )
-        accepted_tm_high = (
-            fusion.accepted_melting_temperature_K + accepted_tm_uncertainty
-        )
-        accepted_tm_detail = (
-            f"accepted_Tm_band=[{accepted_tm_low},{accepted_tm_high}] K; "
-        )
-        if fusion.melting_temperature_K < accepted_tm_low:
-            mismatch_from_band = fusion.melting_temperature_K - accepted_tm_low
-        elif fusion.melting_temperature_K > accepted_tm_high:
-            mismatch_from_band = fusion.melting_temperature_K - accepted_tm_high
-        else:
-            mismatch_from_band = None
-        if mismatch_from_band is None:
-            fusion_reference_note = (
-                "JANAF table crossing is within the printed "
-                "accepted melting-point band"
-            )
-        else:
-            accepted_tm_detail += (
-                f"JANAF_from_accepted_Tm_band={mismatch_from_band} K; "
-            )
-            fusion_reference_note = (
-                "table/accepted melting-point mismatch adds uncertainty to the "
-                "metastable-liquid reference"
-            )
     notice = Notice(
         kind=NoticeKind.DERIVATION_USES_COMPILATION,
         affected_quantities=(Quantity.ACTIVITY,),

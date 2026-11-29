@@ -44,6 +44,20 @@ def test_sio2_accepted_melting_anchor_matches_o038_page():
     assert fusion.accepted_melting_temperature_uncertainty_K == Decimal("5")
 
 
+def test_sio2_quartz_pair_uses_its_accepted_melting_anchor():
+    from simulator.reference_data.janaf import _janaf_fusion_energy_for_pair
+
+    fusion = _janaf_fusion_energy_for_pair(
+        "SiO2", "O-037", "O-038", Decimal("1700")
+    )
+
+    # JANAF O-038 prints 1696.000 K for the O-037/O-038 quartz-II pair's
+    # "II <--> LIQUID" marker; this is the pair's anchor, not the O-035
+    # high-cristobalite value printed on the same liquid table.
+    assert fusion.accepted_melting_temperature_K == Decimal("1696")
+    assert fusion.accepted_melting_temperature_uncertainty_K is None
+
+
 @pytest.mark.parametrize("oxide", ["FeO", "Cr2O3", "TiO2", "Al2O3", "SiO2(II)"])
 def test_fusion_correction_vanishes_at_its_table_crossing(oxide):
     fusion = janaf_fusion_energy(oxide, Decimal("1773.15"))

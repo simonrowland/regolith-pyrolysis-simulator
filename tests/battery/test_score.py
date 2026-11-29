@@ -16901,19 +16901,81 @@ def test_inferred_solid_activity_above_crossing_is_converted_with_selected_pair(
     )
     assert comparison.value.point == reference.value.point
     assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
-    assert domain_notice.reason == (
+    expected_reason = (
         f"solid reference recorded at T={temperature_K} K >= "
         f"JANAF T_fus={crossing_K} K; "
         "no numeric reference-state conversion applied because liquid is natural"
     )
-    assert domain_notice.band == (
+    expected_band = (
         f"JANAF fusion crossing {crossing_K} K; "
         f"tables={selected_solid_table}/{liquid_table}"
     )
+    if formula == "SiO2":
+        # O-038's printed high-cristobalite marker is 1996 +/- 5 K.
+        expected_reason += (
+            f"; JANAF_Tm={crossing_K} K; accepted_Tm~1996 K; "
+            "accepted_Tm_band=[1991,2001] K; "
+            "JANAF table crossing is within the printed accepted melting-point band"
+        )
+        expected_band = (
+            f"JANAF fusion crossing {crossing_K} K; "
+            "accepted_Tm_band=[1991,2001] K; "
+            f"tables={selected_solid_table}/{liquid_table}"
+        )
+    assert domain_notice.reason == expected_reason
+    assert domain_notice.band == expected_band
     assert not any(
         notice.reason.startswith("reference_converted_via_fusion;")
         for notice in comparison.notices
     )
+
+
+def test_above_crossing_notice_includes_selected_pair_melting_band() -> None:
+    from simulator.battery.generators.janaf import janaf_fusion_energy
+    from simulator.battery.score import fusion_comparison_reference
+
+    temperature = Decimal("1995")
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="SiO2",
+            T_K=temperature,
+            endmember_phase=Phase.CR,
+            component_basis="SiO2",
+        ),
+        "cristobalite_high",
+    )
+    reference = F.observation(
+        "explicit-high-cristobalite-above-crossing",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-high-cristobalite-reference",
+    )
+
+    fusion = janaf_fusion_energy("SiO2", temperature)
+    comparison = fusion_comparison_reference(reference, engine=Engine.OPENIMCC)
+    domain_notice = next(
+        notice
+        for notice in comparison.notices
+        if notice.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
+    )
+
+    assert fusion.melting_temperature_K < temperature
+    assert comparison.value.point == reference.value.point
+    assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
+    assert "liquid is natural" in domain_notice.reason
+    assert f"JANAF_Tm={fusion.melting_temperature_K} K" in domain_notice.reason
+    # O-038 prints 1996 +/- 5 K for high cristobalite -> liquid, so the
+    # independently sourced accepted band is [1996 - 5, 1996 + 5] = [1991, 2001] K.
+    assert "accepted_Tm_band=[1991,2001] K" in domain_notice.reason
+    assert "accepted_Tm_band=[1991,2001] K" in domain_notice.band
+    assert (
+        "JANAF table crossing is within the printed accepted melting-point band"
+        in domain_notice.reason
+    )
+    assert "JANAF_from_accepted_Tm_band=" not in domain_notice.reason
 
 
 def test_unknown_polymorph_with_multiple_solid_tables_uses_lowest_janaf_gibbs() -> None:
