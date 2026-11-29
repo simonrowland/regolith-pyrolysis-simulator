@@ -139,6 +139,7 @@ from simulator.melt_backend.base import (
 )
 from simulator.engine_pool import (
     _account_engine_wait,
+    _process_create_time,
     EngineWorkerDied,
     EngineWorkerPool,
     EngineWorkerPoolLifecycleError,
@@ -198,6 +199,8 @@ _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_ENTRIES = 16
 _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_NAME_CHARS = 48
 _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_VALUE_CHARS = 64
 _MAGEMIN_TIMEOUT_DIAGNOSTIC_MAX_ARG_CHARS = 128
+# One additional full envelope is allowed after the legitimate work interval.
+_MAGEMIN_SLOT_NO_PROGRESS_MULTIPLIER = 2.0
 _MAGEMIN_SUBPROCESS_LOCK_DIR = Path(
     # TMPDIR differs between dispatches and xdist workers; slots must not.
     '/tmp',
@@ -248,8 +251,14 @@ def _magemin_subprocess_env() -> Dict[str, str]:
 
 
 @contextmanager
-def _magemin_subprocess_slot() -> Iterator[None]:
-    """Acquire one of K machine-wide MAGEMin launch slots (see above)."""
+def _magemin_subprocess_slot() -> Iterator[Any]:
+    """Acquire a host slot; mark work start to enable wedged-holder detection.
+
+    Pre-dequeue pool waiting has no deadline. Once engine work starts, a
+    waiter calls the holder wedged only after twice its legitimate envelope:
+    one full interval for its declared work and one extra full interval of
+    liveness grace.
+    """
     lock_files = []
     acquired_index = -1
     try:
@@ -286,10 +295,79 @@ def _magemin_subprocess_slot() -> Iterator[None]:
                         f'MAGEMin subprocess slot is unavailable: {exc}',
                     ) from exc
             if acquired_index >= 0:
+                _record_magemin_slot_acquired(lock_files[acquired_index])
+                break
+            now = time.monotonic()
+            holder_records = [
+                _read_magemin_slot_holder(lock_file)
+                for lock_file in lock_files
+            ]
+            if all(
+                metadata is not None
+                and _magemin_slot_holder_has_no_progress(metadata, now)
+                for metadata in holder_records
+            ):
+                # Recheck ownership after reading the holder records so a slot
+                # released during inspection is acquired instead of refused.
+                for index, lock_file in enumerate(lock_files):
+                    try:
+                        fcntl.flock(
+                            lock_file.fileno(), fcntl.LOCK_EX | fcntl.LOCK_NB
+                        )
+                        acquired_index = index
+                        _record_magemin_slot_acquired(lock_file)
+                        break
+                    except BlockingIOError:
+                        continue
+                    except OSError as exc:
+                        raise _MAGEMinSubprocessSlotUnavailable(
+                            f'MAGEMin subprocess slot is unavailable: {exc}',
+                        ) from exc
+                if acquired_index < 0:
+                    current_records = [
+                        _read_magemin_slot_holder(lock_file)
+                        for lock_file in lock_files
+                    ]
+                    if any(
+                        current != previous
+                        or current is None
+                        or not _magemin_slot_holder_has_no_progress(
+                            current, time.monotonic()
+                        )
+                        for previous, current in zip(
+                            holder_records, current_records
+                        )
+                    ):
+                        continue
+                    raise _MAGEMinSubprocessSlotWaitExceeded(
+                        'every MAGEMin subprocess slot is held by a dead '
+                        'process or a holder past its legitimate work envelope'
+                    )
                 break
             with _account_engine_wait():
+                # Polling at 10 ms keeps the terminal no-progress decision
+                # responsive while adding negligible work beside a native solve.
                 time.sleep(0.01)
-        yield
+
+        holder_file = lock_files[acquired_index]
+
+        def mark_engine_started(legitimate_envelope_s: float) -> None:
+            envelope_s = float(legitimate_envelope_s)
+            if not math.isfinite(envelope_s) or envelope_s <= 0.0:
+                raise ValueError(
+                    'MAGEMin slot work envelope must be finite and positive'
+                )
+            try:
+                metadata = _read_magemin_slot_holder(holder_file) or {}
+                metadata['engine_started_monotonic'] = time.monotonic()
+                metadata['legitimate_envelope_s'] = envelope_s
+                _write_magemin_slot_holder(holder_file, metadata)
+            except OSError as exc:
+                raise _MAGEMinSubprocessSlotUnavailable(
+                    f'MAGEMin subprocess slot metadata is unavailable: {exc}',
+                ) from exc
+
+        yield mark_engine_started
     finally:
         try:
             if lock_files and acquired_index >= 0:
@@ -299,6 +377,92 @@ def _magemin_subprocess_slot() -> Iterator[None]:
         finally:
             for lock_file in lock_files:
                 lock_file.close()
+
+
+def _write_magemin_slot_holder(
+    lock_file: Any,
+    metadata: Mapping[str, Any],
+) -> None:
+    try:
+        lock_file.seek(0)
+        lock_file.truncate()
+        lock_file.write(json.dumps(metadata).encode('utf-8'))
+        lock_file.flush()
+    except OSError as exc:
+        raise _MAGEMinSubprocessSlotUnavailable(
+            f'MAGEMin subprocess slot metadata is unavailable: {exc}',
+        ) from exc
+
+
+def _record_magemin_slot_acquired(lock_file: Any) -> None:
+    pid = os.getpid()
+    process_start_time = _process_create_time(pid)
+    if process_start_time is None or not math.isfinite(process_start_time):
+        raise _MAGEMinSubprocessSlotUnavailable(
+            'cannot identify MAGEMin slot holder process start time',
+        )
+    _write_magemin_slot_holder(lock_file, {
+        'pid': pid,
+        'process_start_time': process_start_time,
+        'owner_thread': threading.get_ident(),
+        'acquired_monotonic': time.monotonic(),
+        'engine_started_monotonic': None,
+        'legitimate_envelope_s': None,
+    })
+
+
+def _read_magemin_slot_holder(lock_file: Any) -> Dict[str, Any] | None:
+    try:
+        lock_file.seek(0)
+        payload = lock_file.read()
+    except OSError as exc:
+        raise _MAGEMinSubprocessSlotUnavailable(
+            f'MAGEMin subprocess slot metadata is unavailable: {exc}',
+        ) from exc
+    try:
+        value = json.loads(payload.decode('utf-8'))
+    except (UnicodeDecodeError, json.JSONDecodeError):
+        return None
+    return value if isinstance(value, dict) else None
+
+
+def _magemin_slot_holder_is_dead(metadata: Mapping[str, Any]) -> bool:
+    try:
+        pid = int(metadata['pid'])
+    except (KeyError, TypeError, ValueError):
+        return False
+    if pid <= 0:
+        return False
+    recorded_start = metadata.get('process_start_time')
+    try:
+        recorded_start = float(recorded_start)
+    except (TypeError, ValueError):
+        recorded_start = None
+    if recorded_start is None or not math.isfinite(recorded_start):
+        return False
+    current_start = _process_create_time(pid)
+    return current_start is None or current_start != recorded_start
+
+
+def _magemin_slot_holder_has_no_progress(
+    metadata: Mapping[str, Any],
+    now: float,
+) -> bool:
+    if _magemin_slot_holder_is_dead(metadata):
+        return True
+    try:
+        started_at = float(metadata['engine_started_monotonic'])
+        envelope_s = float(metadata['legitimate_envelope_s'])
+    except (KeyError, TypeError, ValueError):
+        return False
+    return (
+        math.isfinite(started_at)
+        and math.isfinite(envelope_s)
+        and envelope_s > 0.0
+        and now - started_at > (
+            _MAGEMIN_SLOT_NO_PROGRESS_MULTIPLIER * envelope_s
+        )
+    )
 
 
 @dataclass(frozen=True)
@@ -419,11 +583,28 @@ class _MAGEMinEngineLifecycleError(_MAGEMinEngineCallError):
 class _MAGEMinSubprocessSlotUnavailable(_MAGEMinEngineLifecycleError):
     """The operating system could not acquire a MAGEMin host slot."""
 
-    def __init__(self, message: str) -> None:
+    def __init__(
+        self,
+        message: str,
+        *,
+        exception_type: str = 'MAGEMinSubprocessSlotUnavailable',
+    ) -> None:
         super().__init__(
-            'MAGEMinSubprocessSlotUnavailable',
+            exception_type,
             message,
             failure_disposition='environment',
+        )
+
+
+class _MAGEMinSubprocessSlotWaitExceeded(
+    _MAGEMinSubprocessSlotUnavailable
+):
+    """Every host slot is held without progress beyond its engine envelope."""
+
+    def __init__(self, message: str) -> None:
+        super().__init__(
+            message,
+            exception_type='MAGEMinSubprocessSlotWaitExceeded',
         )
 
 
@@ -2686,9 +2867,10 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             probe_failure: Optional[BaseException] = None
             try:
                 with (
-                    _magemin_subprocess_slot(),
+                    _magemin_subprocess_slot() as mark_engine_started,
                     tempfile.TemporaryDirectory() as tmpdir,
                 ):
+                    mark_engine_started(5.0)
                     result = subprocess.run(
                         [
                             str(resolved_binary_path),
@@ -3336,7 +3518,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     # The 15 s warm-call wall means the engine is stuck, not
                     # busy. Acquire its host-wide slot before starting that
                     # wall so normal queueing cannot trigger a retry.
-                    with _magemin_subprocess_slot():
+                    with _magemin_subprocess_slot() as mark_engine_started:
                         future = self._subprocess_pool.submit({
                             'bulk_projection': bulk_projection,
                             'temperature_C': temperature_C,
@@ -3368,6 +3550,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                 startup_timeout_s,
                             )
                         )
+                        mark_engine_started(future_timeout_s)
                         try:
                             # This watchdog starts after dequeue. The worker's
                             # own call wall is the normal engine timeout; this
@@ -3662,7 +3845,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             if slot_already_acquired
             else _magemin_subprocess_slot()
         )
-        with slot_context:
+        with slot_context as mark_engine_started:
+            if not slot_already_acquired:
+                mark_engine_started(timeout_s)
             # The engine wall begins after the busy slot wait. It measures a
             # stuck run, not ordinary host-wide queue contention.
             call_started = time.monotonic()
@@ -4422,7 +4607,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         )
         timeout_s = float(self._config.get('timeout_s', 60.0))
         try:
-            with _magemin_subprocess_slot():
+            with _magemin_subprocess_slot() as mark_engine_started:
+                mark_engine_started(timeout_s)
                 with tempfile.TemporaryDirectory() as tmpdir:
                     completed = subprocess.run(  # noqa: S603 - adapter-built
                         args,

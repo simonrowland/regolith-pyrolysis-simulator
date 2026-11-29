@@ -30,6 +30,7 @@ import time
 import uuid
 import weakref
 from concurrent.futures import Future
+from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
@@ -142,6 +143,58 @@ _NATIVE_OUTPUT_SPECIAL_NUMBER_RE = re.compile(
 _NATIVE_OUTPUT_NUMBER_RE = re.compile(
     rb'(?<![A-Za-z0-9_])[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?'
 )
+
+
+@dataclass(frozen=True)
+class EngineElapsedTime:
+    wall_seconds: float
+    excluded_wait_seconds: float
+    charged_seconds: float
+
+
+def _engine_elapsed_time(
+    wall_seconds: float,
+    excluded_wait_seconds: float,
+) -> EngineElapsedTime:
+    """Own the wall-minus-accounted-wait charge used by engine deadlines."""
+    wall = float(wall_seconds)
+    excluded = float(excluded_wait_seconds)
+    if (
+        not math.isfinite(wall)
+        or wall < 0.0
+        or not math.isfinite(excluded)
+        or excluded < 0.0
+    ):
+        raise RuntimeError('engine elapsed values must be finite and nonnegative')
+    return EngineElapsedTime(
+        wall_seconds=wall,
+        excluded_wait_seconds=excluded,
+        charged_seconds=max(0.0, wall - excluded),
+    )
+
+
+def _engine_elapsed_since(
+    started_at: float,
+    wait_counter_path: str | os.PathLike[str],
+    *,
+    now: float | None = None,
+) -> EngineElapsedTime:
+    wall_seconds = max(
+        0.0,
+        (time.monotonic() if now is None else float(now)) - float(started_at),
+    )
+    excluded_wait_seconds = _accounted_engine_wait_seconds(wait_counter_path)
+    return _engine_elapsed_time(wall_seconds, excluded_wait_seconds)
+
+
+def _process_create_time(pid: int) -> float | None:
+    """Return a process start timestamp for PID-reuse-safe ownership checks."""
+    try:
+        import psutil  # type: ignore[import-not-found]
+
+        return float(psutil.Process(int(pid)).create_time())
+    except Exception:
+        return None
 
 
 class _EngineWaitAccountingState:
@@ -930,6 +983,9 @@ class WarmEngineWorker:
         diagnostic_log_path: str | os.PathLike[str] | None = None,
         diagnostic_signal: int = signal.SIGUSR1,
         watchdog_grace_s: float = ENGINE_WORKER_WATCHDOG_GRACE_S,
+        elapsed_accounting: (
+            Callable[[Any, float], EngineElapsedTime] | None
+        ) = None,
         daemon: bool = True,
     ) -> None:
         self.name = str(name)
@@ -943,7 +999,7 @@ class WarmEngineWorker:
         )
         self.diagnostic_signal = int(diagnostic_signal)
         self.watchdog_grace_s = max(0.0, float(watchdog_grace_s))
-        self._excluded_wait_seconds: Callable[[Any], float] | None = None
+        self._elapsed_accounting = elapsed_accounting
         self.daemon = bool(daemon)
         self.process = None
         self.connection = None
@@ -961,18 +1017,29 @@ class WarmEngineWorker:
         self._active_frame_readers: dict[int, int] = {}
         self._close_after_frame_read: set[int] = set()
 
-    def _active_elapsed_for_call_s(
+    def _active_elapsed_time_for_call(
         self,
         request: Any,
         started_at: float,
-    ) -> float:
-        elapsed = max(0.0, time.monotonic() - started_at)
-        if self._excluded_wait_seconds is None:
-            return elapsed
-        excluded = float(self._excluded_wait_seconds(request))
-        if not math.isfinite(excluded) or excluded < 0.0:
-            raise RuntimeError('excluded engine wait must be finite and nonnegative')
-        return max(0.0, elapsed - excluded)
+    ) -> EngineElapsedTime:
+        wall_seconds = max(0.0, time.monotonic() - started_at)
+        if self._elapsed_accounting is None:
+            return _engine_elapsed_time(wall_seconds, 0.0)
+        return self._elapsed_accounting(request, wall_seconds)
+
+    def _call_timeout_error(
+        self,
+        request: Any,
+        started_at: float,
+        timeout_s: float,
+        phase: str,
+    ) -> EngineWorkerTimeout:
+        timeout = EngineWorkerTimeout(self.name, timeout_s, phase=phase)
+        timeout._elapsed_time = self._active_elapsed_time_for_call(
+            request,
+            started_at,
+        )
+        return timeout
 
     def _begin_pool_call(self) -> threading.Event:
         """Install the cancellation token before the pool enters ``call``."""
@@ -1508,9 +1575,9 @@ class WarmEngineWorker:
         native_output_writer = None
         native_output_thread = None
         try:
-            call_elapsed = context.Value('d', -1.0)
             # Injected test contexts do not spawn this worker target.
             if isinstance(context, multiprocessing.context.BaseContext):
+                call_elapsed = context.Value('d', -1.0)
                 native_output_reader, native_output_writer = context.Pipe(
                     duplex=False,
                 )
@@ -1825,28 +1892,30 @@ class WarmEngineWorker:
         call_elapsed_shared = self._call_elapsed_shared
         if call_elapsed_shared is not None:
             call_elapsed_shared.value = -1.0
-        remaining = timeout - self._active_elapsed_for_call_s(
+        remaining = timeout - self._active_elapsed_time_for_call(
             request,
             started_at,
-        )
+        ).charged_seconds
         if remaining <= 0.0:
             self._discard_current(
                 diagnostic=True,
                 expected_process=process,
                 expected_connection=connection,
             )
-            raise EngineWorkerTimeout(
-                self.name,
+            raise self._call_timeout_error(
+                request,
+                started_at,
                 timeout,
-                phase='job',
+                'job',
             )
         try:
             with self._state_lock:
                 if abort_event is not None and abort_event.is_set():
-                    raise EngineWorkerTimeout(
-                        self.name,
+                    raise self._call_timeout_error(
+                        request,
+                        started_at,
                         timeout,
-                        phase='job',
+                        'job',
                     )
                 if (
                     self.disabled
@@ -1865,10 +1934,11 @@ class WarmEngineWorker:
             connection.send(request)
             with self._state_lock:
                 if abort_event is not None and abort_event.is_set():
-                    raise EngineWorkerTimeout(
-                        self.name,
+                    raise self._call_timeout_error(
+                        request,
+                        started_at,
                         timeout,
-                        phase='job',
+                        'job',
                     )
                 if (
                     self.disabled
@@ -1893,10 +1963,10 @@ class WarmEngineWorker:
                         f'{self.name} worker exited without a result',
                         returncode=getattr(process, 'exitcode', None),
                     )
-                poll_remaining = timeout - self._active_elapsed_for_call_s(
+                poll_remaining = timeout - self._active_elapsed_time_for_call(
                     request,
                     started_at,
-                )
+                ).charged_seconds
                 if poll_remaining <= 0.0:
                     _pool_debug(
                         f'{self.name}: job poll timeout after '
@@ -1908,10 +1978,11 @@ class WarmEngineWorker:
                         expected_process=process,
                         expected_connection=connection,
                     )
-                    raise EngineWorkerTimeout(
-                        self.name,
+                    raise self._call_timeout_error(
+                        request,
+                        started_at,
                         timeout,
-                        phase='job',
+                        'job',
                     )
                 if connection.poll(
                     min(ENGINE_WORKER_CANCEL_POLL_S, poll_remaining)
@@ -1922,10 +1993,10 @@ class WarmEngineWorker:
                 process,
                 deadline=time.monotonic() + max(
                     0.0,
-                    timeout - self._active_elapsed_for_call_s(
+                    timeout - self._active_elapsed_time_for_call(
                         request,
                         started_at,
-                    ),
+                    ).charged_seconds,
                 ),
                 timeout_s=timeout,
                 phase='job',
@@ -1933,7 +2004,12 @@ class WarmEngineWorker:
                 debug_timeout_s=remaining,
             )
             call_finished_at = time.monotonic()
-        except TimeoutError:
+        except TimeoutError as exc:
+            if isinstance(exc, EngineWorkerTimeout):
+                exc._elapsed_time = self._active_elapsed_time_for_call(
+                    request,
+                    started_at,
+                )
             raise
         except (BrokenPipeError, EOFError, OSError) as exc:
             _pool_debug(
@@ -1997,11 +2073,16 @@ class WarmEngineWorker:
                 expected_process=process,
                 expected_connection=connection,
             )
-            raise EngineWorkerTimeout(
+            timeout_error = EngineWorkerTimeout(
                 worker_name,
                 timeout_s,
                 phase=phase,
             )
+            timeout_error._elapsed_time = self._active_elapsed_time_for_call(
+                request,
+                started_at,
+            )
+            raise timeout_error
         _tag, exc_name, detail, remote_traceback, *metadata = message
         failure_disposition = metadata[0] if metadata else None
         _pool_debug(

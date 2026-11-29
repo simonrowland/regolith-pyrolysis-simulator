@@ -1857,9 +1857,14 @@ def test_worker_timeout_excludes_only_accounted_wait(
         handler=_handle_accounted_wait_request,
         startup_timeout_s=_RENDEZVOUS_TIMEOUT_S,
         call_timeout_s=0.05,
-    )
-    worker._excluded_wait_seconds = lambda _request: (
-        engine_pool_module._accounted_engine_wait_seconds(counter_path)
+        elapsed_accounting=lambda _request, wall_seconds: (
+            engine_pool_module._engine_elapsed_time(
+                wall_seconds,
+                engine_pool_module._accounted_engine_wait_seconds(
+                    counter_path
+                ),
+            )
+        ),
     )
     try:
         request = {

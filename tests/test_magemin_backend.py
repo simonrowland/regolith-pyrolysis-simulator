@@ -358,7 +358,7 @@ def _use_test_magemin_slot_lock(monkeypatch, tmp_path):
     )
 
 
-def _advance_magemin_waiter_clock_past_legacy_limit(
+def _advance_magemin_waiter_clock_by_300_seconds(
     monkeypatch,
     *,
     waiter_thread_name,
@@ -1178,7 +1178,7 @@ def test_magemin_warm_pool_wait_does_not_expire_call_wall(monkeypatch, tmp_path)
 
 @pytest.mark.cpu_budget(30)
 @pytest.mark.timeout(30)
-def test_magemin_slot_queue_preserves_result_past_legacy_and_warm_limits(
+def test_magemin_slot_queue_preserves_result_after_simulated_300s_wait(
     monkeypatch, tmp_path,
 ):
     _use_test_magemin_slot_lock(monkeypatch, tmp_path)
@@ -1223,7 +1223,7 @@ def test_magemin_slot_queue_preserves_result_past_legacy_and_warm_limits(
         temperature_C=1200.0,
         pressure_bar=1.0,
         fO2_log=-8.0,
-        call_timeout_s=1.0,
+        call_timeout_s=0.05,
     )
     baseline_bytes = pickle.dumps(baseline, protocol=pickle.HIGHEST_PROTOCOL)
     baseline_submission_count = len(submissions)
@@ -1256,7 +1256,7 @@ def test_magemin_slot_queue_preserves_result_past_legacy_and_warm_limits(
 
     monkeypatch.setattr(magemin_module.fcntl, 'flock', observe_slot_contention)
 
-    clock_advanced = _advance_magemin_waiter_clock_past_legacy_limit(
+    clock_advanced = _advance_magemin_waiter_clock_by_300_seconds(
         monkeypatch,
         waiter_thread_name='magemin-slot-waiter',
         slot_contended=slot_contended,
@@ -1272,7 +1272,7 @@ def test_magemin_slot_queue_preserves_result_past_legacy_and_warm_limits(
                 temperature_C=1200.0,
                 pressure_bar=1.0,
                 fO2_log=-8.0,
-                call_timeout_s=1.0,
+                call_timeout_s=0.05,
             ))
         except BaseException as exc:  # return the worker result to the test
             outcomes.append(exc)
@@ -1445,20 +1445,40 @@ def test_magemin_many_legitimate_holders_do_not_bound_total_wait(
     assert max(waited_seconds.values()) > 0.3
 
 
-def test_magemin_slot_holder_pid_reuse_is_detected_by_start_time(monkeypatch):
-    metadata = {
-        'pid': 4242,
-        'process_start_time': 1000.0,
-        'engine_started_monotonic': None,
-        'legitimate_envelope_s': None,
-    }
+def test_magemin_slot_holder_pid_reuse_is_detected_by_start_time(
+    monkeypatch, tmp_path,
+):
+    _use_test_magemin_slot_lock(monkeypatch, tmp_path)
     monkeypatch.setattr(
-        engine_pool,
+        magemin_module, '_magemin_subprocess_slot_count', lambda: 1
+    )
+    lock_path = magemin_module._MAGEMIN_SUBPROCESS_LOCK
+    lock_path.parent.mkdir(parents=True, exist_ok=True)
+    monkeypatch.setattr(
+        magemin_module,
         '_process_create_time',
         lambda pid: 1000.25 if pid == 4242 else None,
     )
-
-    assert magemin_module._magemin_slot_holder_is_dead(metadata)
+    with lock_path.open('a+b') as held_lock:
+        magemin_module.fcntl.flock(
+            held_lock.fileno(), magemin_module.fcntl.LOCK_EX
+        )
+        magemin_module._write_magemin_slot_holder(held_lock, {
+            'pid': 4242,
+            'process_start_time': 1000.0,
+            'engine_started_monotonic': None,
+            'legitimate_envelope_s': None,
+        })
+        try:
+            with pytest.raises(
+                magemin_module._MAGEMinSubprocessSlotWaitExceeded
+            ):
+                with magemin_module._magemin_subprocess_slot():
+                    pytest.fail('recycled holder pid was treated as live')
+        finally:
+            magemin_module.fcntl.flock(
+                held_lock.fileno(), magemin_module.fcntl.LOCK_UN
+            )
 
 
 @pytest.mark.parametrize(
@@ -4771,7 +4791,7 @@ def test_magemin_live_native_activity_matches_direct_same_point_output(
             raise
 
     monkeypatch.setattr(magemin_module.fcntl, 'flock', observe_slot_contention)
-    clock_advanced = _advance_magemin_waiter_clock_past_legacy_limit(
+    clock_advanced = _advance_magemin_waiter_clock_by_300_seconds(
         monkeypatch,
         waiter_thread_name='magemin-native-slot-waiter',
         slot_contended=slot_contended,

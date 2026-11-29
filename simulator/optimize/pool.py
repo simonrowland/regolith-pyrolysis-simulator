@@ -96,6 +96,9 @@ _DESCENDANT_PGREP_MAX_SECONDS = 0.05
 _DESCENDANT_MAX_PROCESSES = 4096
 _LOGGER = logging.getLogger(__name__)
 _POOL_UNAVAILABLE_ERRNOS = {errno.EACCES, errno.EPERM, errno.ENOSYS}
+_PID_RECYCLE_CREATE_TIME_TOLERANCE_S = 1.0
+
+
 @dataclass(frozen=True)
 class PoolEvaluationRequest:
     patch: RecipePatch | Mapping[str, Any]
@@ -311,9 +314,15 @@ def _create_engine_worker_pool(
 ) -> EngineWorkerPool:
     worker_count = max_workers or (os.cpu_count() or 1)
 
-    def excluded_wait_seconds(request: Any) -> float:
+    def elapsed_accounting(
+        request: Any,
+        wall_seconds: float,
+    ) -> engine_pool_module.EngineElapsedTime:
         task = request[0]
-        return _engine_wait_seconds_for_task(task)
+        return engine_pool_module._engine_elapsed_time(
+            wall_seconds,
+            _engine_wait_seconds_for_task(task),
+        )
 
     def make_worker(index: int) -> WarmEngineWorker:
         worker = WarmEngineWorker(
@@ -323,9 +332,9 @@ def _create_engine_worker_pool(
             bootstrap_args=(warm_runtime_spec,),
             startup_timeout_s=min(300.0, max(30.0, timeout_seconds)),
             call_timeout_s=timeout_seconds,
+            elapsed_accounting=elapsed_accounting,
             daemon=False,
         )
-        worker._excluded_wait_seconds = excluded_wait_seconds
         return worker
 
     return EngineWorkerPool(
@@ -416,7 +425,7 @@ def _evaluate_tasks_in_pool(
         )
 
     try:
-        with _exclude_task_waits(_engine_wait_seconds_for_task):
+        with _exclude_task_waits(_engine_elapsed_for_task):
             return supervised_process_map(
                 tasks,
                 _evaluate_pool_task,
@@ -432,7 +441,9 @@ def _evaluate_tasks_in_pool(
                 handle_timeout=lambda task, elapsed: _timeout_result(
                     task,
                     timeout_seconds=per_eval_timeout_seconds or 0.0,
-                    elapsed_seconds=elapsed,
+                    elapsed_seconds=elapsed.charged_seconds,
+                    wall_seconds=elapsed.wall_seconds,
+                    excluded_wait_seconds=elapsed.excluded_wait_seconds,
                 ),
                 handle_worker_error=lambda task, exc: RuntimeError(
                     f"process-pool evaluation failed for {_task_label(task)}"
@@ -492,8 +503,6 @@ def _evaluate_tasks_in_engine_worker_pool(
     futures: dict[Future[Any], _PoolTask] = {}
     pending: set[Future[Any]] = set()
     completed_normally = False
-    for task in tasks:
-        _clear_engine_wait_accounting(task)
     try:
         while task_queue and len(futures) < worker_count:
             task = task_queue.popleft()
@@ -511,10 +520,18 @@ def _evaluate_tasks_in_engine_worker_pool(
                         _tracked_child_pids_for_tasks((task,)),
                         signal.SIGKILL,
                     )
+                    elapsed = getattr(exc, '_elapsed_time', None)
+                    if elapsed is None:
+                        elapsed = engine_pool_module._engine_elapsed_time(
+                            exc.timeout_s,
+                            _engine_wait_seconds_for_task(task),
+                        )
                     results[task.index] = _timeout_result(
                         task,
                         timeout_seconds=exc.timeout_s,
-                        elapsed_seconds=exc.timeout_s,
+                        elapsed_seconds=elapsed.charged_seconds,
+                        wall_seconds=elapsed.wall_seconds,
+                        excluded_wait_seconds=elapsed.excluded_wait_seconds,
                     )
                     continue
                 except TimeoutError:
@@ -522,10 +539,16 @@ def _evaluate_tasks_in_engine_worker_pool(
                         _tracked_child_pids_for_tasks((task,)),
                         signal.SIGKILL,
                     )
+                    elapsed = engine_pool_module._engine_elapsed_time(
+                        timeout_s,
+                        _engine_wait_seconds_for_task(task),
+                    )
                     results[task.index] = _timeout_result(
                         task,
                         timeout_seconds=timeout_s,
-                        elapsed_seconds=timeout_s,
+                        elapsed_seconds=elapsed.charged_seconds,
+                        wall_seconds=elapsed.wall_seconds,
+                        excluded_wait_seconds=elapsed.excluded_wait_seconds,
                     )
                     continue
                 except BaseException as exc:
@@ -662,7 +685,6 @@ def _evaluate_task_supervised(
         except FileNotFoundError:
             pass
     wait_counter_path = engine_pool_module._engine_wait_counter_path(output_dir)
-    engine_pool_module._clear_engine_wait_accounting(wait_counter_path)
     ctx = _supervised_process_context(task, evaluate_fn, warm_runtime_spec)
     process = ctx.Process(
         target=_supervised_pool_task_main,
@@ -672,26 +694,25 @@ def _evaluate_task_supervised(
     process.start()
     if per_eval_timeout_seconds is None:
         process.join()
-        elapsed = max(0.0, time.monotonic() - start)
+        elapsed = engine_pool_module._engine_elapsed_since(
+            start,
+            wait_counter_path,
+        )
     else:
         while process.is_alive():
-            elapsed = max(
-                0.0,
-                time.monotonic() - start
-                - engine_pool_module._accounted_engine_wait_seconds(
-                    wait_counter_path
-                ),
+            elapsed = engine_pool_module._engine_elapsed_since(
+                start,
+                wait_counter_path,
             )
-            remaining = per_eval_timeout_seconds - elapsed
+            remaining = per_eval_timeout_seconds - elapsed.charged_seconds
             if remaining <= 0.0:
                 break
+            # This 100 ms poll matches the supervisor's timeout poll quantum;
+            # reading one tiny wait-counter file per live evaluation is small.
             process.join(timeout=min(0.1, remaining))
-        elapsed = max(
-            0.0,
-            time.monotonic() - start
-            - engine_pool_module._accounted_engine_wait_seconds(
-                wait_counter_path
-            ),
+        elapsed = engine_pool_module._engine_elapsed_since(
+            start,
+            wait_counter_path,
         )
     if process.is_alive():
         _terminate_pool_process(
@@ -704,7 +725,9 @@ def _evaluate_task_supervised(
             "result": _timeout_result(
                 task,
                 timeout_seconds=per_eval_timeout_seconds or 0.0,
-                elapsed_seconds=elapsed,
+                elapsed_seconds=elapsed.charged_seconds,
+                wall_seconds=elapsed.wall_seconds,
+                excluded_wait_seconds=elapsed.excluded_wait_seconds,
             ),
         }
         engine_pool_module._clear_engine_wait_accounting(wait_counter_path)
@@ -786,9 +809,6 @@ def _evaluate_pool_task(
     task: _PoolTask,
     evaluate_fn: Callable[..., ScoredResult],
 ) -> dict[str, Any]:
-    # First observable the parent can see: execution has begun. The eval
-    # timeout budget starts here, not at executor.submit().
-    _mark_eval_started(task)
     output_dir = Path(task.output_dir)
     output_dir.mkdir(parents=True, exist_ok=True)
     child_pid_log = task.child_pid_log or str(_child_pid_log_path(task))
@@ -802,6 +822,8 @@ def _evaluate_pool_task(
         with engine_pool_module._engine_wait_accounting(
             engine_pool_module._engine_wait_counter_path(output_dir)
         ):
+            # Publish task start only after the counter has been reset.
+            _mark_eval_started(task)
             result = _call_evaluate_fn(
                 evaluate_fn,
                 copy.deepcopy(task.patch),
@@ -1250,6 +1272,16 @@ def _engine_wait_seconds_for_task(task: _PoolTask) -> float:
     )
 
 
+def _engine_elapsed_for_task(
+    task: _PoolTask,
+    wall_seconds: float,
+) -> engine_pool_module.EngineElapsedTime:
+    return engine_pool_module._engine_elapsed_time(
+        wall_seconds,
+        _engine_wait_seconds_for_task(task),
+    )
+
+
 def _clear_engine_wait_accounting(task: _PoolTask) -> None:
     engine_pool_module._clear_engine_wait_accounting(
         engine_pool_module._engine_wait_counter_path(task.output_dir)
@@ -1263,7 +1295,6 @@ def _clear_eval_started_marker(task: _PoolTask) -> None:
         pass
     except OSError:
         pass
-    _clear_engine_wait_accounting(task)
 
 
 def _optimizer_task_has_started(task: _PoolTask) -> bool:
@@ -1293,7 +1324,15 @@ def _timeout_result(
     *,
     timeout_seconds: float,
     elapsed_seconds: float,
+    wall_seconds: float | None = None,
+    excluded_wait_seconds: float = 0.0,
 ) -> ScoredResult:
+    wall = (
+        float(elapsed_seconds)
+        if wall_seconds is None
+        else float(wall_seconds)
+    )
+    excluded_wait = float(excluded_wait_seconds)
     threshold = ThresholdSpec(
         id="optimizer_eval_wall_timeout_seconds",
         value=float(timeout_seconds),
@@ -1315,6 +1354,8 @@ def _timeout_result(
         status_payload={
             "timeout_seconds": float(timeout_seconds),
             "elapsed_seconds": float(elapsed_seconds),
+            "wall_seconds": wall,
+            "excluded_wait_seconds": excluded_wait,
         },
     )
     backend_name = _task_backend_name(task)
@@ -1339,6 +1380,8 @@ def _timeout_result(
                 "backend_status": "not_converged",
                 "backend_status_reason": "optimizer_eval_timeout",
                 "elapsed_seconds": float(elapsed_seconds),
+                "wall_seconds": wall,
+                "excluded_wait_seconds": excluded_wait,
                 "timeout_seconds": float(timeout_seconds),
             },
             backend_name=backend_name,
@@ -1593,7 +1636,7 @@ def _read_pid_log(path: Path) -> tuple[int, ...]:
             except ValueError:
                 recorded_create_time = None
             if recorded_create_time is not None:
-                current_create_time = _process_create_time(pid)
+                current_create_time = engine_pool_module._process_create_time(pid)
                 if current_create_time is None or (
                     abs(current_create_time - recorded_create_time)
                     > _PID_RECYCLE_CREATE_TIME_TOLERANCE_S
@@ -1601,30 +1644,6 @@ def _read_pid_log(path: Path) -> tuple[int, ...]:
                     continue
         pids.append(pid)
     return tuple(pids)
-
-
-# Tolerance (seconds) when comparing a tracked child's recorded start time
-# against its live start time to detect PID recycling. psutil.create_time() is
-# deterministic per-process, so the same process compares equal; a recycled PID
-# (original exited, number reused) differs by far more than this. Small non-zero
-# value only absorbs float round-trip through the on-disk log.
-_PID_RECYCLE_CREATE_TIME_TOLERANCE_S = 1.0
-
-
-def _process_create_time(pid: int) -> float | None:
-    """Best-effort process start time (epoch seconds) for PID-recycle guards.
-
-    Returns ``None`` when the process is gone or start time is unavailable
-    (e.g. psutil absent) — callers treat ``None`` as "cannot confirm identity".
-    Used by the timeout reaper to avoid SIGKILLing an unrelated process that
-    inherited a recycled PID on a shared machine (grind-infra sweep Finding 5).
-    """
-    try:
-        import psutil  # type: ignore[import-not-found]
-
-        return float(psutil.Process(int(pid)).create_time())
-    except Exception:
-        return None
 
 
 def _append_child_pid(path: str, pid: int) -> None:
@@ -1635,7 +1654,7 @@ def _append_child_pid(path: str, pid: int) -> None:
         # verify identity before SIGKILL (guards against PID recycling on shared
         # machines — grind-infra sweep Finding 5). Falls back to a bare PID line
         # when the start time is unavailable.
-        create_time = _process_create_time(int(pid))
+        create_time = engine_pool_module._process_create_time(int(pid))
         if create_time is not None:
             record = f"{int(pid)}\t{create_time:.6f}\n"
         else:
