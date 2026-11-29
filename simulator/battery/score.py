@@ -8253,8 +8253,7 @@ def cell_notices(
                     band=band,
                     authority=(
                         Authority.EXTRAPOLATED
-                        if kind == "openimcc_temperature_extrapolated"
-                        and row.get("authority") == AUTHORITY_EXTRAPOLATED
+                        if row.get("authority") == AUTHORITY_EXTRAPOLATED
                         else None
                     ),
                 )

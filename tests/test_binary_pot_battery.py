@@ -564,7 +564,7 @@ def test_internal_analytical_core_out_of_band_flag_reaches_cell_notices(
     assert paper_window_notices[0].authority is Authority.EXTRAPOLATED
     assert paper_window_notices[0].band == "[2500, 3500] K"
 
-    in_band = equilibrate_cell(
+    low_t = equilibrate_cell(
         handle,
         pot,
         temperature_K=1500.0,
@@ -572,9 +572,49 @@ def test_internal_analytical_core_out_of_band_flag_reaches_cell_notices(
         timeout_s=30.0,
         isolated=False,
     )
+    low_t_diagnostic = receipts[-1][1].diagnostic
+    expected_ranges = {
+        "CaO_gas": (1757.0, 2273.15),
+        "Ca2": (1757.0, 2273.15),
+        "FeO_association_gas": (1809.0, 1900.0),
+    }
+    raw_extrapolations = [
+        notice
+        for notice in low_t.notices
+        if notice.get("kind") == "out_of_certified_band"
+    ]
+    assert len(raw_extrapolations) == len(expected_ranges)
+    raw_by_species = {
+        notice["reason"].split(":", 2)[1]: notice
+        for notice in raw_extrapolations
+    }
+    assert set(raw_by_species) == set(expected_ranges)
+    for species, expected_range in expected_ranges.items():
+        detail = low_t_diagnostic["extrapolated_beyond_valid_range_K"][species]
+        assert detail["valid_range_K"] == expected_range
+        assert raw_by_species[species]["authority"] == AUTHORITY_EXTRAPOLATED
+        assert raw_by_species[species]["band"] == str(detail)
+
+    scored_low_t = cell_notices(
+        Quantity.ACTIVITY, Engine.INTERNAL_ANALYTICAL, low_t
+    )
+    scored_extrapolations = [
+        notice
+        for notice in scored_low_t
+        if notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        and notice.reason.startswith("extrapolated_beyond_valid_range_K:")
+    ]
+    assert len(scored_extrapolations) == len(expected_ranges)
+    scored_by_species = {
+        notice.reason.split(":", 2)[1]: notice for notice in scored_extrapolations
+    }
+    assert set(scored_by_species) == set(expected_ranges)
+    for species in expected_ranges:
+        assert scored_by_species[species].authority is Authority.EXTRAPOLATED
+        assert scored_by_species[species].band == raw_by_species[species]["band"]
+
     assert not any(
-        notice.get("kind") in {"out_of_certified_band", "floor_inversion"}
-        for notice in in_band.notices
+        notice.get("kind") == "floor_inversion" for notice in low_t.notices
     )
 
 
