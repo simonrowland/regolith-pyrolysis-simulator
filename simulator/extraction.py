@@ -2844,10 +2844,13 @@ class ExtractionMixin:
                     liquid_fraction=liquid_fraction,
                 )
         else:
+            just_entered_bakeout = self._shuttle_phase != 'bakeout'
             self._shuttle_phase = 'bakeout'
             # Bakeout is handled by normal evaporation (K/Na have high
-            # vapor pressure at 1520-1680°C).  Track cycle transitions.
-            if self.melt.campaign_hour % cycle_period == 3:
+            # vapor pressure at 1520-1680°C). Track the phase transition
+            # instead of requiring an exact modulo-hour equality: a process
+            # step can cross the 3 h boundary without starting on it.
+            if just_entered_bakeout:
                 # Just entered bakeout. Defer the diagnostic counter until the
                 # hour snapshots successfully; zero-transition aborts must be
                 # replayable without mutating state.
