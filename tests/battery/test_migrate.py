@@ -14132,11 +14132,22 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
     }
     assert set(scored_unpaired) == unpaired_ids
     unscored_unpaired = {
-        reference: residual.status
+        reference: (
+            residual.status.value,
+            (
+                residual.refusal.reason.value,
+                residual.refusal.detail.get("reason"),
+            )
+            if residual.refusal is not None
+            else None,
+        )
         for reference, residual in scored_unpaired.items()
         if residual.numeric is None or residual.status is ResidualStatus.REFUSED
     }
-    assert not unscored_unpaired, f"Unpaired rows were not scored: {unscored_unpaired}"
+    assert not unscored_unpaired, (
+        "Unpaired rows were not scored (status/reason only): "
+        f"{unscored_unpaired}"
+    )
     interlab_ids = {
         expected_na_ids_by_sample_temperature[("12022", 1300)],
         expected_na_ids_by_sample_temperature[("12022", 1400)],
