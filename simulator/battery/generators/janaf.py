@@ -95,6 +95,7 @@ from simulator.reference_data.janaf import (
     _fusion_missing_gibbs_temperatures,
     _fusion_table_points,
     _janaf_fusion_energy_for_pair,
+    janaf_fusion_property_points,
     janaf_fusion_energy,
 )
 from simulator.physical_constants import BAR_PA_DECIMAL
@@ -2943,26 +2944,7 @@ def _fusion_enthalpy_points(
 def _fusion_property_points(
     table_id: str, property_name: str
 ) -> tuple[tuple[tuple[Decimal, Decimal], ...], str, tuple[Decimal, ...]]:
-    rows, digest = _checked_fusion_table_rows(table_id)
-    points = []
-    missing = []
-    for row in rows:
-        if not isinstance(row, Mapping):
-            continue
-        temperature = row.get("temperature")
-        value = row.get(property_name)
-        t = temperature.get("value") if isinstance(temperature, Mapping) else None
-        y = value.get("value") if isinstance(value, Mapping) else None
-        if t is not None and y is not None:
-            points.append((Decimal(str(t)), Decimal(str(y))))
-        elif t is not None:
-            missing.append(Decimal(str(t)))
-    points.sort()
-    if len(points) < 2:
-        raise ValueError(
-            f"{table_id}: JANAF table has fewer than two {property_name} points"
-        )
-    return tuple(points), digest, tuple(sorted(missing))
+    return janaf_fusion_property_points(table_id, property_name)
 
 
 @lru_cache(maxsize=2 * len(_FUSION_TABLES))

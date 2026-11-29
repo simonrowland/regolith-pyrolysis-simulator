@@ -1774,6 +1774,34 @@ def _fusion_table_points(table_id: str) -> tuple[tuple[tuple[Decimal, Decimal], 
         raise ValueError(f"{table_id}: JANAF table has fewer than two Gibbs points")
     return tuple(points), digest
 
+
+def janaf_fusion_property_points(
+    table_id: str, property_name: str
+) -> tuple[tuple[tuple[Decimal, Decimal], ...], str, tuple[Decimal, ...]]:
+    """Read one fusion property and preserve every temperature with a blank cell."""
+
+    rows, digest = _checked_fusion_table_rows(table_id)
+    points = []
+    missing = []
+    for row in rows:
+        if not isinstance(row, Mapping):
+            continue
+        temperature = row.get("temperature")
+        value = row.get(property_name)
+        t = temperature.get("value") if isinstance(temperature, Mapping) else None
+        y = value.get("value") if isinstance(value, Mapping) else None
+        if t is not None and y is not None:
+            points.append((Decimal(str(t)), Decimal(str(y))))
+        elif t is not None:
+            missing.append(Decimal(str(t)))
+    points.sort()
+    if len(points) < 2:
+        raise ValueError(
+            f"{table_id}: JANAF table has fewer than two {property_name} points"
+        )
+    return tuple(points), digest, tuple(sorted(missing))
+
+
 def _checked_fusion_table_rows(table_id: str) -> tuple[list[Mapping], str]:
     table, digest = _checked_compiled_table_document(table_id)
     return table["values"], digest
