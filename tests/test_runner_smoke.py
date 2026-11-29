@@ -376,9 +376,18 @@ def test_output_projection_preserves_green_execution_shape_in_both_envelopes(
 
 
 @pytest.mark.parametrize("malformed_attribute", ["run_flags", "campaign_stops"])
+@pytest.mark.parametrize(
+    "malformed_value",
+    [
+        pytest.param("not a collection", id="str"),
+        pytest.param({"flag": "not a collection"}, id="dict"),
+        pytest.param(42, id="int"),
+    ],
+)
 def test_malformed_execution_diagnostics_become_unresolved_run_flags(
     monkeypatch,
     malformed_attribute,
+    malformed_value,
 ):
     run = PyrolysisRun(
         feedstock_id="lunar_mare_low_ti",
@@ -399,7 +408,7 @@ def test_malformed_execution_diagnostics_become_unresolved_run_flags(
         run_flags=(),
         campaign_stops=(),
     )
-    setattr(execution, malformed_attribute, 42)
+    setattr(execution, malformed_attribute, malformed_value)
 
     payload = run._build_output(execution)
 
@@ -408,6 +417,60 @@ def test_malformed_execution_diagnostics_become_unresolved_run_flags(
         "kind": "run_diagnostic",
         "code": "diagnostic_unresolved",
         "error_type": "TypeError",
+    }]
+
+
+@pytest.mark.parametrize(
+    "bad_flags",
+    [
+        pytest.param("campaign_time_cap_unconverged", id="str"),
+        pytest.param({"code": "campaign_time_cap_unconverged"}, id="dict"),
+        pytest.param(42, id="int"),
+    ],
+)
+def test_runner_rejects_malformed_campaign_stop_flags(
+    monkeypatch,
+    bad_flags,
+):
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    expected_payload = {"status": "ok", "run_metadata": {"marker": "ok"}}
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: deepcopy(expected_payload),
+    )
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(),
+        campaign_stops=(
+            {
+                "campaign": "C4",
+                "stop_reason": "time_cap",
+                "duration_h": 1,
+                "flags": bad_flags,
+            },
+        ),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["marker"] == "ok"
+    assert payload["run_metadata"]["campaign_stops"] == [{
+        "campaign": "C4",
+        "stop_reason": "time_cap",
+        "duration_h": 1,
+        "flags": [{
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "TypeError",
+        }],
     }]
 
 

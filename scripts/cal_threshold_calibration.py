@@ -111,7 +111,11 @@ def _worker_payload(args: argparse.Namespace) -> dict[str, Any]:
 
     from simulator.backends import BackendSelectionPolicy
     from simulator.config import load_config_bundle
-    from simulator.session import SimSession, SimSessionConfig
+    from simulator.session import (
+        DRIVER_STOP_PENDING_DECISION,
+        SimSession,
+        SimSessionConfig,
+    )
 
     cfg = load_config_bundle()
     session = SimSession().start(
@@ -205,7 +209,7 @@ def _worker_payload(args: argparse.Namespace) -> dict[str, Any]:
             stop_reason = "current_endpoint_hard_floor"
             break
         if session.pending_decision() is not None:
-            stop_reason = "pending_decision"
+            stop_reason = DRIVER_STOP_PENDING_DECISION
             break
         if sim.melt.campaign.name != start_campaign:
             stop_reason = f"campaign_changed:{sim.melt.campaign.name}"
