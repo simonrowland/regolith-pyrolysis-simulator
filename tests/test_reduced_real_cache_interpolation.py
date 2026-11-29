@@ -728,12 +728,19 @@ def test_ladder_lookup_rejects_unindexable_rung_before_connect(
     key = _interpolation_key(
         "unindexable-ladder-rung",
         feo_fraction=0.20,
-        temperature_K=5e-324,
+        temperature_K=1500.0,
     )
+    key["composition_mol_fraction"] = [["FeO", 5e-324], ["SiO2", 0.8]]
     rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
     rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
         key,
         rung_tag,
+    )
+    rung_fields = rung_key["physics_bucket"]
+    assert rung_fields["composition_mol_fraction"][0][1] is None
+    assert isinstance(
+        rrd._ladder_indexability(rung_fields, rung_tag=rung_tag),
+        rrd.UncacheableKey,
     )
     rung_bytes = canonical_json_bytes(rung_key)
     store = PT1PersistentEquilibriumStore(tmp_path / "no-ladder-read.sqlite")
