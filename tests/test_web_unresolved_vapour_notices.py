@@ -27,13 +27,12 @@ CAPACITY_BOUND = {
 TRANSPORT_ESTIMATE = {
     "kind": "transport_parameters_estimated",
     "species": "Fe",
-    "method": "tc_pc",
-    "flag": "lj_estimated:tc_pc",
-    "sigma_angstrom": 3.5,
-    "epsilon_over_k_K": 120.0,
+    "method": "legacy_code_proxy",
+    "flag": "lj_estimated:legacy_code_proxy",
+    "sigma_angstrom": 2.94,
+    "epsilon_over_k_K": 6026.0,
     "inputs": {
-        "critical_temperature_K": 6000.0,
-        "critical_pressure_atm": 500.0,
+        "legacy_row": "simulator.condensation._LENNARD_JONES_PARAMS['Fe']",
     },
 }
 
@@ -149,8 +148,9 @@ def test_unresolved_vapour_notice_summary_is_pinned_across_surfaces() -> None:
         "headspace pressure lower"
     )
     expected_estimate = (
-        "Fe: tc_pc (lj_estimated:tc_pc); sigma 3.5 Å; epsilon/k 120 K; inputs "
-        "critical_temperature_K=6000, critical_pressure_atm=500"
+        "Fe: legacy_code_proxy (lj_estimated:legacy_code_proxy); sigma 2.94 Å; "
+        "epsilon/k 6026 K; inputs "
+        "legacy_row=simulator.condensation._LENNARD_JONES_PARAMS['Fe']"
     )
 
     assert _render_notice_summaries() == (
@@ -170,8 +170,9 @@ def test_live_and_frozen_consumers_use_the_shared_notice_formatter() -> None:
         "headspace pressure lower"
     )
     expected_estimate = (
-        "Fe: tc_pc (lj_estimated:tc_pc); sigma 3.5 Å; epsilon/k 120 K; inputs "
-        "critical_temperature_K=6000, critical_pressure_atm=500"
+        "Fe: legacy_code_proxy (lj_estimated:legacy_code_proxy); sigma 2.94 Å; "
+        "epsilon/k 6026 K; inputs "
+        "legacy_row=simulator.condensation._LENNARD_JONES_PARAMS['Fe']"
     )
 
     assert _render_notice_summaries(marker) == (

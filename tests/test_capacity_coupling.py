@@ -196,10 +196,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
     basis = _real_capacity_sim()
     basis.start_campaign(CampaignPhase.C0)
     basis.melt.temperature_C = 1600.0
-    basis.vapor_pressures["metals"]["Fe"].update({
-        "critical_temperature_K": 6000.0,
-        "critical_pressure_atm": 500.0,
-    })
     equilibrium = basis._get_equilibrium()
     vapor_pressure_diagnostic = copy.deepcopy(
         basis._last_vapor_pressure_diagnostic
@@ -225,30 +221,18 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         sim = _real_capacity_sim()
         sim.start_campaign(CampaignPhase.C0)
         sim.melt.temperature_C = 1600.0
-        sim.vapor_pressures["metals"]["Fe"].update({
-            "critical_temperature_K": 6000.0,
-            "critical_pressure_atm": 500.0,
-        })
         sim._last_vapor_pressure_diagnostic = copy.deepcopy(
             vapor_pressure_diagnostic
         )
         capacity_sim = _real_capacity_sim()
         capacity_sim.start_campaign(CampaignPhase.C0)
         capacity_sim.melt.temperature_C = 1600.0
-        capacity_sim.vapor_pressures["metals"]["Fe"].update({
-            "critical_temperature_K": 6000.0,
-            "critical_pressure_atm": 500.0,
-        })
         capacity_sim._last_vapor_pressure_diagnostic = copy.deepcopy(
             vapor_pressure_diagnostic
         )
         step_sim = _real_capacity_sim()
         step_sim.start_campaign(CampaignPhase.C0)
         step_sim.melt.temperature_C = 1600.0
-        step_sim.vapor_pressures["metals"]["Fe"].update({
-            "critical_temperature_K": 6000.0,
-            "critical_pressure_atm": 500.0,
-        })
         step_sim._last_vapor_pressure_diagnostic = copy.deepcopy(
             vapor_pressure_diagnostic
         )
@@ -380,13 +364,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                                 if rule.species_id != species
                             ),
                             catalog_payload=target.vapor_pressure_catalog_data,
-                        )
-                    elif state == "unavailable_transport" and species == "Fe":
-                        target.vapor_pressures["metals"]["Fe"].pop(
-                            "critical_temperature_K", None
-                        )
-                        target.vapor_pressures["metals"]["Fe"].pop(
-                            "critical_pressure_atm", None
                         )
             if "unavailable_parent" in state_by_species.values():
                 missing_parent_species = {
@@ -1258,7 +1235,6 @@ def test_langmuir_probe_uses_hkl_without_lj_at_free_molecular_pressure(
         gas_resistance_enabled=True,
         hkl_upper_bound_species=frozenset(),
         extrapolate_continuum=False,
-        lennard_jones_property_rows_by_species={"Si": {}},
         lennard_jones_parameters_by_species={},
         transport_eligibility_by_species={"Si": "unavailable"},
     )
@@ -1842,10 +1818,6 @@ def test_live_langmuir_and_provider_share_lj_collision_converter(monkeypatch):
         DEFAULT_VACUUM_FLOOR_BAR
     )
     sim._sync_oxygen_reservoir_mirror()
-    sim.vapor_pressures["metals"]["Fe"].update({
-        "critical_temperature_K": 6000.0,
-        "critical_pressure_atm": 500.0,
-    })
     fe_mass = resolve_species_formula(
         "Fe", sim.species_formula_registry
     ).molar_mass_kg_per_mol()
@@ -2455,24 +2427,16 @@ def test_step_provenance_guard_does_not_evaluate_interpolated_pressure_property(
     assert isinstance(shadow_results[0], CapacityShadowResult)
 
 
-def test_estimated_lennard_jones_inputs_drive_continuum_hour_with_flag(
+def test_legacy_lennard_jones_proxy_drives_continuum_hour_with_flag(
     monkeypatch,
 ):
     from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
-    from simulator.condensation import (
-        _LENNARD_JONES_PARAMS,
-        _resolve_lennard_jones_parameters,
-    )
+    from simulator.condensation import _resolve_lennard_jones_parameters
     from simulator.transport_constants import VISCOUS_KNUDSEN_MAX
 
     sim = _real_capacity_sim()
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 1600.0
-    sim.vapor_pressures["metals"]["Fe"].update({
-        "critical_temperature_K": 6000.0,
-        "critical_pressure_atm": 500.0,
-    })
-    monkeypatch.delitem(_LENNARD_JONES_PARAMS, "Fe")
     equilibrium = sim._get_equilibrium()
     provider_controls = []
     provider_transport_sidecars = []
@@ -2504,18 +2468,13 @@ def test_estimated_lennard_jones_inputs_drive_continuum_hour_with_flag(
     assert flux.species_kg_hr.get("Fe", 0.0) > 0.0
     assert provider_controls
     transport_sidecar = provider_transport_sidecars[0]
-    property_row = transport_sidecar[
-        "lennard_jones_property_rows_by_species"
-    ]["Fe"]
-    expected = _resolve_lennard_jones_parameters(
-        "Fe", property_row
-    )
+    expected = _resolve_lennard_jones_parameters("Fe")
     assert expected["status"] == "estimated"
-    assert expected["flag"] == "lj_estimated:tc_pc"
-    assert property_row["critical_temperature_K"] == 6000.0
-    assert property_row["critical_pressure_atm"] == 500.0
+    assert expected["flag"] == "lj_estimated:legacy_code_proxy"
+    assert transport_sidecar[
+        "lennard_jones_parameters_by_species"
+    ]["Fe"] == expected
     overlay = provider_controls[0]["vapour_batch_flux_overlay"]
-    assert "lennard_jones_property_rows_by_species" not in provider_controls[0]
     assert "lennard_jones_parameters_by_species" not in provider_controls[0]
     assert "transport_eligibility_by_species" not in provider_controls[0]
     assert not any(
@@ -2526,10 +2485,10 @@ def test_estimated_lennard_jones_inputs_drive_continuum_hour_with_flag(
     assert any(
         notice.get("kind") == "transport_parameters_estimated"
         and notice.get("species") == "Fe"
-        and notice.get("method") == "tc_pc"
-        and notice.get("flag") == "lj_estimated:tc_pc"
-        and notice.get("inputs", {}).get("critical_temperature_K") == 6000.0
-        and notice.get("inputs", {}).get("critical_pressure_atm") == 500.0
+        and notice.get("method") == "legacy_code_proxy"
+        and notice.get("flag") == "lj_estimated:legacy_code_proxy"
+        and notice.get("inputs", {}).get("legacy_row")
+        == "simulator.condensation._LENNARD_JONES_PARAMS['Fe']"
         for notice in sim._last_vapour_batch_flux_overlay.get("notices", ())
         if isinstance(notice, dict)
     )
@@ -2542,95 +2501,31 @@ def test_estimated_lennard_jones_inputs_drive_continuum_hour_with_flag(
     assert series["d_ab_m2_s"] > 0.0
 
 
-def test_lennard_jones_owner_uses_critical_point_preference():
-    from simulator.condensation import _resolve_lennard_jones_parameters
-
-    estimate = _resolve_lennard_jones_parameters(
-        "Xe",
-        {
-            "critical_temperature_K": 100.0,
-            "critical_pressure_atm": 10.0,
-        },
-    )
-
-    assert estimate["status"] == "estimated"
-    assert estimate["species"] == "Xe"
-    # Independent pin: 100/10=10, cube-root(10)=2.15443469, then
-    # 2.44*2.15443469=5.25682064 Å; 0.77*100 K=77 K.
-    assert estimate["sigma_angstrom"] == pytest.approx(5.256821)
-    assert estimate["epsilon_over_k_K"] == pytest.approx(77.0)
-    assert estimate["method"] == "tc_pc"
-    assert estimate["flag"] == "lj_estimated:tc_pc"
-    assert estimate["inputs"] == {
-        "critical_temperature_K": 100.0,
-        "critical_pressure_atm": 10.0,
-    }
-    invalid_mass_estimate = _resolve_lennard_jones_parameters(
-        "Xe",
-        {
-            "critical_temperature_K": 100.0,
-            "critical_pressure_atm": 10.0,
-            "molar_mass_g_mol": "invalid",
-        },
-    )
-    assert invalid_mass_estimate["status"] == "estimated"
-    assert invalid_mass_estimate["molar_mass_g_mol"] is None
-
-
-def test_lennard_jones_owner_uses_boiling_density_and_supported_le_bas():
-    from simulator.condensation import _resolve_lennard_jones_parameters
-
-    bsl = _resolve_lennard_jones_parameters(
-        "Fe",
-        {
-            "formula": "Fe",
-            "molar_mass_g_mol": 55.845,
-            "boiling_point_C": 2862.0,
-            "liquid_density_g_cm3": 7.0,
-        },
-    )
-    assert bsl["method"] == "bsl_boiling_density"
-    assert bsl["flag"] == "lj_estimated:bsl_boiling_density"
-    # From the stated inputs: Vb=55.845/7 cm^3/mol, so
-    # sigma=1.18*(55.845/7)^(1/3)=2.3578206070596948 Å.
-    # Tb=3135.15 K and epsilon/k=1.15*Tb=3605.4225 K.
-    assert bsl["sigma_angstrom"] == pytest.approx(
-        2.3578206070596948, rel=1.0e-12
-    )
-    assert bsl["epsilon_over_k_K"] == pytest.approx(3605.4225)
-
-    le_bas = _resolve_lennard_jones_parameters(
-        "H2O",
-        {"formula": "H2O", "boiling_point_C": 100.0},
-    )
-    assert le_bas["method"] == "le_bas+bsl_boiling"
-    assert le_bas["flag"] == "lj_estimated:le_bas+bsl_boiling"
-    assert le_bas["inputs"]["le_bas_molar_volume_cm3_mol"] == pytest.approx(14.8)
-
-
-def test_lennard_jones_owner_uses_sourced_and_legacy_proxy_rows():
+def test_lennard_jones_owner_uses_sourced_rows_before_legacy_proxies(
+    monkeypatch,
+):
     from simulator.condensation import (
+        _EVAPORATION_LJ_PROXY_MOLAR_MASSES,
         _LENNARD_JONES_PARAMS,
+        _LENNARD_JONES_PROVENANCE,
         _resolve_lennard_jones_parameters,
     )
 
-    assert _resolve_lennard_jones_parameters("Na", {})["status"] == "tabulated"
-    class_proxy = _resolve_lennard_jones_parameters("CrO2", {})
-    class_proxy_with_critical_data = _resolve_lennard_jones_parameters(
-        "CrO2",
-        {"critical_temperature_K": 3000.0, "critical_pressure_atm": 100.0},
-    )
-    assert class_proxy["status"] == "estimated"
-    assert class_proxy["method"] == "legacy_code_proxy"
-    assert class_proxy["flag"] == "lj_estimated:legacy_code_proxy"
-    assert class_proxy_with_critical_data == class_proxy
+    class_proxy_species = tuple(_EVAPORATION_LJ_PROXY_MOLAR_MASSES.items())
+    monkeypatch.setitem(_EVAPORATION_LJ_PROXY_MOLAR_MASSES, "Na", 22.990)
+    sourced = _resolve_lennard_jones_parameters("Na")
+    assert sourced["status"] == "tabulated"
+    assert sourced["method"] == "tabulated"
     assert (
-        class_proxy["sigma_angstrom"],
-        class_proxy["epsilon_over_k_K"],
-        class_proxy["molar_mass_g_mol"],
-    ) == (3.374, 71.4, 83.9941)
-    for species in ("Fe", "Mg", "Mn", "Cr", "Al", "Ti", "Ca", "SiO"):
-        estimate = _resolve_lennard_jones_parameters(species, {})
+        sourced["sigma_angstrom"],
+        sourced["epsilon_over_k_K"],
+        sourced["molar_mass_g_mol"],
+    ) == _LENNARD_JONES_PARAMS["Na"]
+
+    for species, parameters in _LENNARD_JONES_PARAMS.items():
+        if _LENNARD_JONES_PROVENANCE.get(species, {}).get("status") != "proxy":
+            continue
+        estimate = _resolve_lennard_jones_parameters(species)
         row = f"simulator.condensation._LENNARD_JONES_PARAMS[{species!r}]"
         assert estimate["status"] == "estimated", species
         assert estimate["method"] == "legacy_code_proxy", species
@@ -2641,7 +2536,19 @@ def test_lennard_jones_owner_uses_sourced_and_legacy_proxy_rows():
             estimate["sigma_angstrom"],
             estimate["epsilon_over_k_K"],
             estimate["molar_mass_g_mol"],
-        ) == _LENNARD_JONES_PARAMS[species]
+        ) == parameters
+
+    sio_sigma, sio_epsilon, _ = _LENNARD_JONES_PARAMS["SiO"]
+    for species, collision_mass in class_proxy_species:
+        estimate = _resolve_lennard_jones_parameters(species)
+        assert estimate["status"] == "estimated", species
+        assert estimate["method"] == "legacy_code_proxy", species
+        assert estimate["flag"] == "lj_estimated:legacy_code_proxy", species
+        assert (
+            estimate["sigma_angstrom"],
+            estimate["epsilon_over_k_K"],
+            estimate["molar_mass_g_mol"],
+        ) == (sio_sigma, sio_epsilon, collision_mass)
 
 
 def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
@@ -4091,13 +3998,11 @@ def test_live_and_picard_share_evaporation_control_construction(monkeypatch):
 def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
     from engines.builtin.evaporation_flux import BuiltinEvaporationFluxProvider
     from simulator.capacity_coupling import _headspace_partial_pressures_Pa
-    from simulator.condensation import _LENNARD_JONES_PARAMS
     from simulator.evaporation import (
         CONTROL_FLUX_PRESSURES_KEY,
         _load_hkl_upper_bound_transport_species,
     )
 
-    monkeypatch.delitem(_LENNARD_JONES_PARAMS, "Fe")
     captures = {"live": [], "capacity": []}
     active_path = ["live"]
     real_dispatch = BuiltinEvaporationFluxProvider.dispatch
@@ -4135,10 +4040,6 @@ def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
         sim = _real_capacity_sim()
         sim.start_campaign(CampaignPhase.C0)
         sim.melt.temperature_C = 1600.0
-        sim.vapor_pressures["metals"]["Fe"].update({
-            "critical_temperature_K": 6000.0,
-            "critical_pressure_atm": 500.0,
-        })
         overhead_mol = {"N2": 0.1}
         sim.atom_ledger.load_external(
             "process.overhead_gas",
@@ -4183,7 +4084,7 @@ def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
         "chapman_enskog"
     )
     assert sidecar["lennard_jones_parameters_by_species"]["Fe"]["flag"] == (
-        "lj_estimated:tc_pc"
+        "lj_estimated:legacy_code_proxy"
     )
     for request in (live_request, capacity_request):
         assert "lennard_jones_property_rows_by_species" not in request[
@@ -4224,7 +4125,7 @@ def test_live_and_picard_transport_sidecar_match_at_same_state(monkeypatch):
         assert any(
             notice.get("kind") == "transport_parameters_estimated"
             and notice.get("species") == "Fe"
-            and notice.get("flag") == "lj_estimated:tc_pc"
+            and notice.get("flag") == "lj_estimated:legacy_code_proxy"
             for notice in published_overlay.get("notices", ())
             if isinstance(notice, dict)
         )

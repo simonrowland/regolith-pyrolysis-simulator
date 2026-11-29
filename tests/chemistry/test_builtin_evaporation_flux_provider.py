@@ -2374,15 +2374,18 @@ def test_provider_canonical_path_is_idempotent_under_clamp():
 def test_lj_estimate_without_collision_mass_uses_request_mass():
     from simulator.condensation import (
         _chapman_enskog_d_ab_m2_s,
+        _lennard_jones_collision_parameters,
         _resolve_lennard_jones_parameters,
     )
 
-    property_row = {
-        "critical_temperature_K": 6000.0,
-        "critical_pressure_atm": 500.0,
-    }
     request_mass_g_mol = 55.845
-    parameters = _resolve_lennard_jones_parameters("Fe", property_row)
+    parameters = _resolve_lennard_jones_parameters("Fe")
+    parameters["molar_mass_g_mol"] = None
+    species_params = _lennard_jones_collision_parameters(
+        parameters,
+        request_molar_mass_kg_per_mol=request_mass_g_mol / 1000.0,
+    )
+    assert species_params == (2.94, 6026.0, request_mass_g_mol)
 
     result = _series_resistance_evaporation_flux_kg_m2_s(
         species="Fe",
@@ -2395,7 +2398,7 @@ def test_lj_estimate_without_collision_mass_uses_request_mass():
         overhead_pressure_pa=1000.0,
         carrier_gas="N2",
         T_gas_K=1600.0,
-        species_transport_property_row=property_row,
+        species_params=species_params,
     )
 
     expected_diffusivity = _chapman_enskog_d_ab_m2_s(
@@ -2403,11 +2406,7 @@ def test_lj_estimate_without_collision_mass_uses_request_mass():
         1600.0,
         1000.0,
         carrier="N2",
-        species_params=(
-            parameters["sigma_angstrom"],
-            parameters["epsilon_over_k_K"],
-            request_mass_g_mol,
-        ),
+        species_params=species_params,
     )
     assert result.d_ab_m2_s == expected_diffusivity
     assert result.flux_kg_s_m2 > 0.0

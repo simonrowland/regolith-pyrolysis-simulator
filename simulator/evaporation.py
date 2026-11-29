@@ -2376,28 +2376,6 @@ class EvaporationMixin:
         else:
             campaign = campaign.strip()
         transport_cache = _current_vapour_batch_hour_availability(self)
-        cached_property_rows = (
-            transport_cache.get('lennard_jones_property_rows_by_species', {})
-            if isinstance(transport_cache, Mapping)
-            else {}
-        )
-        transport_property_rows = (
-            {
-                str(species): dict(row)
-                for species, row in cached_property_rows.items()
-                if isinstance(row, Mapping)
-            }
-            if isinstance(cached_property_rows, Mapping)
-            else {}
-        )
-        if not transport_property_rows:
-            transport_property_rows = {
-                str(species): dict(row)
-                for species in partials_Pa
-                if (row := _evaporation_vapor_row(
-                    getattr(self, 'vapor_pressures', {}), str(species)
-                )) is not None
-            }
         cached_parameters = (
             transport_cache.get('lennard_jones_parameters_by_species', {})
             if isinstance(transport_cache, Mapping)
@@ -2484,7 +2462,6 @@ class EvaporationMixin:
             hkl_upper_bound_species=hkl,
             extrapolate_continuum=extrapolate,
             campaign_name=campaign,
-            lennard_jones_property_rows_by_species=transport_property_rows,
             lennard_jones_parameters_by_species=transport_parameters,
             transport_eligibility_by_species=transport_eligibility,
         )
@@ -3862,9 +3839,6 @@ class EvaporationMixin:
                     'requested_catalog_species', requested_species_ids or ()
                 )
             )
-            transport_property_rows = dict(
-                cached.get('lennard_jones_property_rows_by_species', {}) or {}
-            )
             transport_parameters = dict(
                 cached.get('lennard_jones_parameters_by_species', {}) or {}
             )
@@ -3911,7 +3885,6 @@ class EvaporationMixin:
                     channel_states.get(species), refusal_codes.get(species)
                 )
             }
-            transport_property_rows = {}
             transport_parameters = {}
             transport_eligibility = {}
             catalog_hkl_upper_bound_species = set(
@@ -3942,8 +3915,6 @@ class EvaporationMixin:
                     hkl_upper_bound_species.add(str(species))
                     continue
                 row = _evaporation_vapor_row(vapor_data, species)
-                if row is not None:
-                    transport_property_rows[str(species)] = dict(row)
                 stoich_validator = getattr(self, '_evaporation_stoich', None)
                 if (
                     _has_evaporation_parent_oxide(row)
@@ -4014,7 +3985,7 @@ class EvaporationMixin:
                     ) or math.isinf(knudsen)
                 except (AttributeError, KeyError, TypeError, ValueError, OverflowError):
                     free_molecular_to_rating = False
-                parameters = _resolve_lennard_jones_parameters(species, row)
+                parameters = _resolve_lennard_jones_parameters(species)
                 transport_parameters[str(species)] = dict(parameters)
                 if parameters.get('status') == 'estimated':
                     estimated_transport[str(species)] = parameters
@@ -4100,9 +4071,6 @@ class EvaporationMixin:
                 estimated_transport
             ),
             'transport_parameter_notices_by_species': estimated_notices,
-            'lennard_jones_property_rows_by_species': dict(
-                transport_property_rows
-            ),
             'lennard_jones_parameters_by_species': dict(
                 transport_parameters
             ),
@@ -8095,11 +8063,6 @@ class EvaporationMixin:
                 str(species) for species in free_molecular_upper_bound
             )),
         }
-        property_rows = (
-            transport_cache.get('lennard_jones_property_rows_by_species', {})
-            if isinstance(transport_cache, Mapping)
-            else {}
-        )
         parameters_by_species = (
             transport_cache.get('lennard_jones_parameters_by_species', {})
             if isinstance(transport_cache, Mapping)
@@ -8116,12 +8079,6 @@ class EvaporationMixin:
             else {}
         )
         transport_sidecar = {
-            'lennard_jones_property_rows_by_species': {
-                str(species): dict(row)
-                for species, row in property_rows.items()
-                if isinstance(property_rows, Mapping)
-                and isinstance(row, Mapping)
-            } if isinstance(property_rows, Mapping) else {},
             'lennard_jones_parameters_by_species': {
                 str(species): dict(parameters)
                 for species, parameters in parameters_by_species.items()

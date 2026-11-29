@@ -233,9 +233,6 @@ class LangmuirTransport:
     hkl_upper_bound_species: frozenset[str]
     extrapolate_continuum: bool
     campaign_name: str | None = None
-    lennard_jones_property_rows_by_species: Mapping[str, Mapping[str, Any]] = field(
-        default_factory=dict
-    )
     lennard_jones_parameters_by_species: Mapping[str, Mapping[str, Any]] = field(
         default_factory=dict
     )
@@ -1166,10 +1163,6 @@ def _publisher_net_law_with_transport(
         parameters,
         request_molar_mass_kg_per_mol=molar_mass_kg_per_mol,
     )
-    property_row = transport.lennard_jones_property_rows_by_species.get(
-        species, {}
-    )
-
     try:
         probed = _series_resistance_evaporation_flux_kg_m2_s(
             species=species,
@@ -1188,9 +1181,6 @@ def _publisher_net_law_with_transport(
             extrapolate_continuum=transport.extrapolate_continuum,
             melt_resistance_enabled=False,
             species_params=species_params,
-            species_transport_property_row=(
-                property_row if isinstance(property_row, Mapping) else {}
-            ),
         )
     except EvaporationFluxConfigurationError as exc:
         raise ValueError(

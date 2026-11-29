@@ -653,7 +653,6 @@ def _series_resistance_evaporation_flux_kg_m2_s(
     gas_resistance_enabled: bool = True,
     extrapolate_continuum: bool = False,
     species_params: tuple[float, float, float] | None = None,
-    species_transport_property_row: Mapping[str, Any] | None = None,
 ) -> SeriesEvaporationFlux:
     """Series-resistance evaporation source in kg/(m^2*s).
 
@@ -813,14 +812,7 @@ def _series_resistance_evaporation_flux_kg_m2_s(
                 "gas resistance requires positive overhead_pressure_pa"
             )
         if species_params is None:
-            parameters = _resolve_lennard_jones_parameters(
-                species,
-                (
-                    species_transport_property_row
-                    if isinstance(species_transport_property_row, Mapping)
-                    else {}
-                ),
-            )
+            parameters = _resolve_lennard_jones_parameters(species)
             species_params = _lennard_jones_collision_parameters(
                 parameters,
                 request_molar_mass_kg_per_mol=M_kg_mol,
@@ -1588,12 +1580,6 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 ) or ()
             )
         )
-        transport_property_rows_by_species = transport_sidecar.get(
-            "lennard_jones_property_rows_by_species",
-            controls.get("lennard_jones_property_rows_by_species", {}),
-        )
-        if not isinstance(transport_property_rows_by_species, Mapping):
-            transport_property_rows_by_species = {}
         transport_parameters_by_species = transport_sidecar.get(
             "lennard_jones_parameters_by_species",
             controls.get("lennard_jones_parameters_by_species", {}),
@@ -1951,9 +1937,6 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     melt_surface_renewal_base_kg_s_m2_pa=melt_surface_renewal_base,
                     melt_surface_renewal_source=melt_surface_renewal_source,
                     species_params=species_transport_params,
-                    species_transport_property_row=(
-                        transport_property_rows_by_species.get(species)
-                    ),
                 )
             except EvaporationFluxConfigurationError as exc:
                 missing_transport_parameters[species] = {

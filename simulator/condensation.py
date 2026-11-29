@@ -363,37 +363,24 @@ _EVAPORATION_LJ_PROXY_MOLAR_MASSES = {
 _EVAPORATION_CLASS_PROXY_SOURCE = "legacy evaporation-only SiO collision class"
 
 
-_LE_BAS_MOLAR_VOLUME_CM3_MOL = {
-    "C": 14.8, "H": 3.7, "O": 7.4, "N": 15.6, "S": 25.6,
-    "F": 8.7, "Cl": 24.6, "Br": 27.0, "I": 37.0,
-}
-
-
 def _resolve_lennard_jones_parameters(
     species: str,
-    row: Mapping[str, Any] | None,
 ) -> dict[str, Any]:
-    """Choose the binding d-480 transport pair by preference rung.
+    """Choose the first available sourced pair, legacy proxy, or exclusion."""
+    provenance = _LENNARD_JONES_PROVENANCE.get(str(species), {})
+    tabulated = _LENNARD_JONES_PARAMS.get(str(species))
+    if tabulated is not None and provenance.get("status") == "sourced":
+        return {
+            "species": str(species), "status": "tabulated", "method": "tabulated",
+            "source": provenance.get("source"), "sigma_angstrom": tabulated[0],
+            "epsilon_over_k_K": tabulated[1], "molar_mass_g_mol": tabulated[2],
+            "inputs": {"source": provenance.get("source")},
+        }
 
-    Premise -> correlation -> units: when a sourced pair is absent, d-480
-    selects Tc/Pc first (sigma=2.44*(Tc/Pc_atm)^(1/3), epsilon/k=0.77 Tc),
-    then BSL's normal-boiling form (sigma=1.18 Vb^(1/3), epsilon/k=1.15 Tb),
-    with Vb=M/rho_liquid(Tb), then Le Bas increments for formulas made only
-    of supported elements plus the same BSL form, and finally the legacy code
-    proxy row. Tc is K, Pc atm, M g/mol, density g/cm^3, Vb cm^3/mol,
-    sigma Å, and epsilon/k K. The Le Bas increments are in cm^3/mol from
-    Le Bas, *The Molecular Volumes of Liquid Chemical Compounds* (1915).
-    Evaporation-only SiO-class proxies take precedence over these rungs.
-    Sanity: N2's Tc=126.2 K and Pc=33.5 atm give sigma≈3.80 Å and
-    epsilon/k=97.2 K, close in size to the sourced repo pair (3.798 Å,
-    71.4 K); the tabulated rung remains authoritative.
-    """
-    row = row if isinstance(row, Mapping) else {}
-
-    proxy_molar_mass = _EVAPORATION_LJ_PROXY_MOLAR_MASSES.get(
+    class_proxy_molar_mass = _EVAPORATION_LJ_PROXY_MOLAR_MASSES.get(
         str(species)
     )
-    if proxy_molar_mass is not None:
+    if class_proxy_molar_mass is not None:
         legacy_row = (
             "simulator.condensation._EVAPORATION_LJ_PROXY_MOLAR_MASSES"
             f"[{str(species)!r}]"
@@ -410,160 +397,36 @@ def _resolve_lennard_jones_parameters(
             },
             "sigma_angstrom": sio_sigma,
             "epsilon_over_k_K": sio_epsilon,
-            "molar_mass_g_mol": proxy_molar_mass,
+            "molar_mass_g_mol": class_proxy_molar_mass,
             "inputs": {"legacy_row": legacy_row},
         }
 
-    def positive(*keys: str) -> tuple[str, float] | None:
-        for key in keys:
-            try:
-                value = float(row.get(key))
-            except (TypeError, ValueError, OverflowError):
-                continue
-            if math.isfinite(value) and value > 0.0:
-                return key, value
-        return None
-
-    provenance = _LENNARD_JONES_PROVENANCE.get(str(species), {})
-    tabulated = _LENNARD_JONES_PARAMS.get(str(species))
-    if tabulated is not None and provenance.get("status") == "sourced":
+    if tabulated is not None and provenance.get("status") == "proxy":
+        legacy_row = (
+            "simulator.condensation._LENNARD_JONES_PARAMS"
+            f"[{str(species)!r}]"
+        )
         return {
-            "species": str(species), "status": "tabulated", "method": "tabulated",
-            "source": provenance.get("source"), "sigma_angstrom": tabulated[0],
-            "epsilon_over_k_K": tabulated[1], "molar_mass_g_mol": tabulated[2],
-            "inputs": {"source": provenance.get("source")},
+            "species": str(species),
+            "status": "estimated",
+            "method": "legacy_code_proxy",
+            "flag": "lj_estimated:legacy_code_proxy",
+            "provenance": {
+                "row": legacy_row,
+                "source": provenance.get("source"),
+            },
+            "sigma_angstrom": tabulated[0],
+            "epsilon_over_k_K": tabulated[1],
+            "molar_mass_g_mol": tabulated[2],
+            "inputs": {"legacy_row": legacy_row},
         }
-
-    critical_temperature = positive("critical_temperature_K")
-    critical_pressure = positive("critical_pressure_atm")
-    critical_pressure_raw = critical_pressure
-    if critical_pressure is None:
-        critical_pressure = positive("critical_pressure_Pa")
-        critical_pressure_raw = critical_pressure
-        if critical_pressure is not None:
-            critical_pressure = (
-                critical_pressure[0],
-                critical_pressure[1] / STANDARD_ATMOSPHERE_PA,
-            )
-    if critical_pressure is None:
-        critical_pressure = positive("critical_pressure_bar")
-        critical_pressure_raw = critical_pressure
-        if critical_pressure is not None:
-            critical_pressure = (
-                critical_pressure[0],
-                critical_pressure[1] * PA_PER_BAR / STANDARD_ATMOSPHERE_PA,
-            )
-    if critical_temperature is not None and critical_pressure is not None:
-        sigma = 2.44 * (
-            critical_temperature[1] / critical_pressure[1]
-        ) ** (1.0 / 3.0)
-        epsilon_over_k = 0.77 * critical_temperature[1]
-        inputs = {critical_temperature[0]: critical_temperature[1]}
-        if critical_pressure_raw is not None:
-            inputs[critical_pressure_raw[0]] = critical_pressure_raw[1]
-        inputs["critical_pressure_atm"] = critical_pressure[1]
-        method, flag = "tc_pc", "lj_estimated:tc_pc"
-    else:
-        boiling_temperature = positive("normal_boiling_point_K")
-        boiling_c = None
-        if boiling_temperature is None:
-            boiling_c = positive("boiling_point_C")
-            if boiling_c is not None:
-                boiling_temperature = (
-                    "normal_boiling_point_K",
-                    boiling_c[1] + CELSIUS_TO_KELVIN_OFFSET,
-                )
-        molar_mass = positive("molar_mass_g_mol")
-        density = positive("liquid_density_g_cm3")
-        density_raw = density
-        if density is None:
-            density_kg_m3 = positive("liquid_density_kg_m3")
-            density_raw = density_kg_m3
-            if density_kg_m3 is not None:
-                density = (density_kg_m3[0], density_kg_m3[1] / 1000.0)
-        method = flag = None
-        inputs = {}
-        volume = None
-        if boiling_temperature is not None and molar_mass is not None and density is not None:
-            volume = molar_mass[1] / density[1]
-            inputs = {
-                "normal_boiling_point_K": boiling_temperature[1],
-                molar_mass[0]: molar_mass[1],
-                density_raw[0]: density_raw[1],
-                "liquid_density_g_cm3": density[1],
-                "boiling_molar_volume_cm3_mol": volume,
-            }
-            if boiling_c is not None:
-                inputs["boiling_point_C"] = boiling_c[1]
-            method, flag = "bsl_boiling_density", "lj_estimated:bsl_boiling_density"
-        elif boiling_temperature is not None and row.get("formula"):
-            from simulator.accounting.formulas import parse_formula
-
-            try:
-                formula = parse_formula(str(row["formula"]), species=str(species))
-            except (TypeError, ValueError):
-                formula = None
-            if formula is not None and all(
-                element in _LE_BAS_MOLAR_VOLUME_CM3_MOL
-                for element in formula.elements
-            ):
-                volume = sum(
-                    _LE_BAS_MOLAR_VOLUME_CM3_MOL[element] * count
-                    for element, count in formula.elements.items()
-                )
-                inputs = {
-                    "formula": str(row["formula"]),
-                    "normal_boiling_point_K": boiling_temperature[1],
-                    "le_bas_molar_volume_cm3_mol": volume,
-                }
-                if boiling_c is not None:
-                    inputs["boiling_point_C"] = boiling_c[1]
-                method, flag = "le_bas+bsl_boiling", "lj_estimated:le_bas+bsl_boiling"
-        if method is None or volume is None:
-            legacy = _LENNARD_JONES_PARAMS.get(str(species))
-            if legacy is not None and provenance.get("status") == "proxy":
-                legacy_row = (
-                    "simulator.condensation._LENNARD_JONES_PARAMS"
-                    f"[{str(species)!r}]"
-                )
-                return {
-                    "species": str(species),
-                    "status": "estimated",
-                    "method": "legacy_code_proxy",
-                    "flag": "lj_estimated:legacy_code_proxy",
-                    "provenance": {
-                        "row": legacy_row,
-                        "source": provenance.get("source"),
-                    },
-                    "sigma_angstrom": legacy[0],
-                    "epsilon_over_k_K": legacy[1],
-                    "molar_mass_g_mol": legacy[2],
-                    "inputs": {"legacy_row": legacy_row},
-                }
-            return {
-                "species": str(species), "status": "missing", "method": "missing",
-                "flag": "missing_transport_parameters_possible_continuum",
-                "reason": "missing_transport_parameters_possible_continuum",
-                "inputs": {},
-            }
-        sigma = 1.18 * volume ** (1.0 / 3.0)
-        epsilon_over_k = 1.15 * boiling_temperature[1]
-    if not all(math.isfinite(value) and value > 0.0 for value in (sigma, epsilon_over_k)):
-        return {
-            "species": str(species), "status": "missing", "method": "missing",
-            "flag": "missing_transport_parameters_possible_continuum",
-            "reason": "missing_transport_parameters_possible_continuum",
-            "inputs": inputs,
-        }
-    estimated_molar_mass = positive("molar_mass_g_mol")
     return {
-        "species": str(species), "status": "estimated", "method": method,
-        "flag": flag, "sigma_angstrom": sigma,
-        "epsilon_over_k_K": epsilon_over_k,
-        "molar_mass_g_mol": (
-            estimated_molar_mass[1] if estimated_molar_mass is not None else None
-        ),
-        "inputs": inputs,
+        "species": str(species),
+        "status": "missing",
+        "method": "missing",
+        "flag": "missing_transport_parameters_possible_continuum",
+        "reason": "missing_transport_parameters_possible_continuum",
+        "inputs": {},
     }
 
 
