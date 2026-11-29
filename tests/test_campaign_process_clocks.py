@@ -163,14 +163,14 @@ def _run_c4_acquisition(dt_s: float) -> dict:
     raise AssertionError("C4 acquisition budget did not end")
 
 
-def _run_c4_window(dt_s: float) -> dict:
+def _run_c4_window(dt_s: float, max_hours: float = 2.0) -> dict:
     manager = _manager(dt_s)
-    manager.overrides["C4"] = {"max_hours": 2.0}
+    manager.overrides["C4"] = {"max_hours": max_hours}
     dt_h = dt_s / 3600.0
     melt = MeltState(campaign=CampaignPhase.C4, temperature_C=1600.0)
     record = BatchRecord()
 
-    for step in range(round(2.0 / dt_h)):
+    for step in range(int(max_hours / dt_h) + 3):
         melt.campaign_hour = step * dt_h
         if manager.check_endpoint(
             melt,
@@ -316,3 +316,31 @@ def test_c4_snapshot_window_hourly_path_keeps_two_snapshot_ticks():
     assert result["termination"]["completed_window_hr"] == 2.0
     assert result["termination"]["process_elapsed_hr"] == 2.0
     assert result["termination"]["outcome"] == "max_hold_no_signal"
+
+
+@pytest.mark.parametrize("dt_s", SUBHOUR_STEPS_S)
+def test_c4_fractional_hour_window_boundary_uses_step_grid(dt_s: float):
+    short = _run_c4_window(dt_s, max_hours=2.5)
+    hourly = _run_c4_window(3600.0, max_hours=2.5)
+
+    assert short["elapsed_h"] == 2.5
+    assert short["termination"]["completed_window_hr"] == 2.5
+    assert short["termination"]["process_elapsed_hr"] == 2.5
+    assert hourly["steps"] == 3
+    assert hourly["elapsed_h"] == 3.0
+    assert hourly["termination"]["completed_window_hr"] == 3.0
+    assert hourly["termination"]["process_elapsed_hr"] == 3.0
+
+
+def test_c4_one_hour_window_at_nonbinary_timestep_has_no_float_drift():
+    short = _run_c4_window(1200.0, max_hours=1.0)
+    hourly = _run_c4_window(3600.0, max_hours=1.0)
+
+    assert short["steps"] == 3
+    assert short["elapsed_h"] == 1.0
+    assert short["termination"]["completed_window_hr"] == 1.0
+    assert short["termination"]["process_elapsed_hr"] == 1.0
+    assert hourly["steps"] == 1
+    assert hourly["elapsed_h"] == 1.0
+    assert hourly["termination"]["completed_window_hr"] == 1.0
+    assert hourly["termination"]["process_elapsed_hr"] == 1.0
