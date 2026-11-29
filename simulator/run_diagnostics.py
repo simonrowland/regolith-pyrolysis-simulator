@@ -9,6 +9,15 @@ from typing import Any, Callable
 UNRESOLVED_RUN_DIAGNOSTIC_CODE = "diagnostic_unresolved"
 
 
+def validated_diagnostic_flags(value: Any) -> list[Mapping[str, Any]]:
+    """Require a flag collection to be a list of mappings."""
+    if not isinstance(value, list) or any(
+        not isinstance(flag, Mapping) for flag in value
+    ):
+        raise TypeError("diagnostic flags must be a list of mappings")
+    return [dict(flag) for flag in value]
+
+
 def unresolved_run_diagnostic(error: Exception) -> dict[str, str]:
     return {
         "kind": "run_diagnostic",

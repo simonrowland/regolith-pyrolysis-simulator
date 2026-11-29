@@ -20,6 +20,7 @@ from simulator.run_executor import (
     RunExecutor,
     _aggregate_backend_status,
     _campaigns_elapsed_from_session_history,
+    campaign_stop_record,
 )
 from simulator.runner import PyrolysisRun
 from simulator.session import (
@@ -559,6 +560,34 @@ def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    "bad_flags",
+    [
+        pytest.param("campaign_time_cap_unconverged", id="str"),
+        pytest.param({"code": "campaign_time_cap_unconverged"}, id="dict"),
+        pytest.param(7, id="int"),
+    ],
+)
+def test_campaign_stop_record_rejects_malformed_flags_collection(
+    bad_flags: object,
+) -> None:
+    record = campaign_stop_record(
+        {
+            "campaign": "C4",
+            "stop_reason": "time_cap",
+            "duration_h": 1,
+            "flags": bad_flags,
+        }
+    )
+
+    assert record is not None
+    assert record["flags"] == [{
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "TypeError",
+    }]
+
+
 @pytest.mark.parametrize("successor_hours", [3, 5])
 def test_budget_boundary_fields_describe_only_the_final_step(
     successor_hours: int,
@@ -591,59 +620,45 @@ def test_budget_boundary_fields_describe_only_the_final_step(
     assert detail["just_completed_campaign"] is None
 
 
-def test_budget_campaign_hours_are_nonnegative_after_path_a_returns_to_c2a(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    session = _started_test_session(
-        _run(
-            feedstock_id="lunar_mare_low_ti",
-            campaign="C2A",
-            hours=1,
-            additives_kg={},
-        )
+def test_budget_campaign_hours_are_nonnegative_after_path_a_returns_to_c2a() -> None:
+    run = _run(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C2A",
+        hours=4,
+        additives_kg={},
     )
+    session = _started_test_session(run)
     sim = session.simulator
     sim.record.path = "A"
     sim.record.branch = "two"
     sim.melt.campaign_hour = 3
-    campaign_mgr = sim.campaign_mgr
+    sim.campaign_mgr.overrides.setdefault("C2A", {})["max_hours"] = 4.0
+    c3_max_hold = sim.campaign_mgr.campaigns["C3"]["max_hold_hr"]
+    c3_max_hold["C3_K"]["A"] = 1.0
+    c3_max_hold["C3_NA"]["A"] = 1.0
+    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
 
-    def resume_path_a_driver(target, *_args, **_kwargs):
-        yield target.advance()
-
-        route = campaign_mgr.auto_apply_sequence(
-            CampaignPhase.C2A,
-            sim.record,
-        )
-        assert route[:5] == (
-            CampaignPhase.C2A,
-            CampaignPhase.C3_K,
-            CampaignPhase.C3_NA,
-            CampaignPhase.C4,
-            CampaignPhase.C2A,
-        )
-        sim.start_campaign(CampaignPhase.C2A)
-        assert sim.melt.campaign is CampaignPhase.C2A
-        assert sim.melt.campaign_hour == 0
-        return "hour_limit"
-
-    monkeypatch.setattr(
-        "simulator.run_executor.drive_session",
-        resume_path_a_driver,
-    )
-
-    execution = RunExecutor().execute_session(session, hours=1)
+    execution = RunExecutor().execute_session(session, hours=4)
 
     assert execution.status == "ok"
+    completed_campaigns = [
+        result.campaign_summary["campaign"]
+        for result in session._step_results
+        if isinstance(result.campaign_summary, dict)
+    ]
+    assert completed_campaigns == ["C2A", "C3_K", "C3_NA", "C4"]
+    assert sim.melt.campaign is CampaignPhase.C2A
+    assert sim.melt.campaign_hour == 0
     assert sim.record.path == "A_post_mg_boiloff"
     budget_flag = next(
-        flag for flag in execution.run_flags
+        flag for flag in getattr(execution, "run_flags", ())
         if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
     )
     detail = budget_flag["detail"]
     assert detail["campaign"] == "C2A"
     assert detail["hours_run_in_campaign"] == 0
-    assert detail["at_campaign_boundary"] is False
+    assert detail["at_campaign_boundary"] is True
+    assert detail["just_completed_campaign"] == "C4"
 
 
 @pytest.mark.parametrize(
@@ -723,6 +738,68 @@ def test_c4_bad_termination_detail_does_not_abort_successor(
     json.dumps(c4_summaries[0], allow_nan=False)
 
 
+def test_c4_time_cap_na_flag_survives_unrelated_termination_projection_failure(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _run(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C4",
+        hours=1,
+        additives_kg={},
+    )
+    session = _started_test_session(run)
+    sim = session.simulator
+    sim.record.branch = "two"
+    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
+    original_check = sim._check_campaign_endpoint
+
+    def check_then_add_unrelated_nonfinite_field(evap_flux):
+        ended = original_check(evap_flux)
+        if ended:
+            sim.campaign_mgr.last_c4_termination[
+                "binding_transport_state"
+            ] = {"saturation_pct": float("inf")}
+        return ended
+
+    monkeypatch.setattr(
+        sim,
+        "_check_campaign_endpoint",
+        check_then_add_unrelated_nonfinite_field,
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    c4_stop = next(
+        stop for stop in getattr(execution, "campaign_stops", ())
+        if stop["campaign"] == "C4"
+    )
+    flags = {flag["code"]: flag for flag in c4_stop["flags"]}
+    assert set(flags) == {
+        "campaign_time_cap_unconverged",
+        "diagnostic_unresolved",
+        "c4_time_capped_without_na_endpoint",
+    }
+    assert flags["diagnostic_unresolved"]["error_type"] == "ValueError"
+    assert flags["c4_time_capped_without_na_endpoint"]["detail"] == {
+        "residual_Na_kg": (
+            sim.campaign_mgr.last_c4_termination["residual_melt"]["Na_kg"]
+        ),
+        "na_endpoint_threshold_atom_mol": (
+            sim.campaign_mgr.last_c4_termination[
+                "na_endpoint_threshold_atom_mol"
+            ]
+        ),
+    }
+    c4_summary = next(
+        result.campaign_summary
+        for result in session._step_results
+        if isinstance(result.campaign_summary, dict)
+        and result.campaign_summary.get("campaign") == "C4"
+    )
+    assert c4_summary["c4_termination"] == {}
+    json.dumps(c4_summary, allow_nan=False)
+
+
 def test_budget_route_conflict_is_unresolved_without_aborting_hour(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -749,10 +826,20 @@ def test_budget_route_conflict_is_unresolved_without_aborting_hour(
     assert len(execution.snapshots) == 1
     assert sim.melt.campaign is CampaignPhase.C2A
     run_flags = getattr(execution, "run_flags", ())
-    assert len(run_flags) == 1
-    assert run_flags[0]["kind"] == "run_diagnostic"
-    assert run_flags[0]["code"] == "diagnostic_unresolved"
-    assert run_flags[0]["error_type"] == "ValueError"
+    budget_flag = next(
+        flag for flag in run_flags
+        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+    )
+    unresolved = next(
+        flag for flag in run_flags
+        if flag["code"] == "diagnostic_unresolved"
+    )
+    assert budget_flag["detail"]["campaign"] == "C2A"
+    assert budget_flag["detail"]["steps"] == 1
+    assert budget_flag["detail"]["limit"] == 1
+    assert budget_flag["detail"]["hours_run_in_campaign"] == 1
+    assert unresolved["kind"] == "run_diagnostic"
+    assert unresolved["error_type"] == "ValueError"
     assert run._build_output(execution)["run_metadata"]["run_flags"] == list(
         getattr(execution, "run_flags", ())
     )
@@ -815,6 +902,7 @@ def _one_step_then_return(session: SimSession, reason):
         "stage0_exit",
         "endpoint_met",
         "time_cap",
+        "refused",
     ],
 )
 def test_non_hour_driver_return_does_not_create_budget_flag(
@@ -969,9 +1057,20 @@ def test_recursive_pending_context_is_unresolved_without_aborting_hour(
     assert len(execution.snapshots) == 1
     assert session.simulator.melt.hour == 1
     run_flags = getattr(execution, "run_flags", ())
-    assert len(run_flags) == 1
-    assert run_flags[0]["code"] == "diagnostic_unresolved"
-    assert run_flags[0]["error_type"] == "ValueError"
+    assert len(run_flags) == 2
+    budget_flag = next(
+        flag for flag in run_flags
+        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+    )
+    unresolved = next(
+        flag for flag in run_flags
+        if flag["code"] == "diagnostic_unresolved"
+    )
+    assert budget_flag["detail"]["campaign"] == "C2A"
+    assert budget_flag["detail"]["steps"] == 1
+    assert budget_flag["detail"]["limit"] == 1
+    assert budget_flag["detail"]["hours_run_in_campaign"] == 1
+    assert unresolved["error_type"] == "ValueError"
     payload = run._build_output(execution)
     assert payload["run_metadata"]["run_flags"] == list(run_flags)
 

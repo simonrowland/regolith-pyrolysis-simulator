@@ -60,7 +60,10 @@ from simulator.config import (
 from simulator.evaporation import EvaporationFluxRefusal
 from simulator.fidelity_vocabulary import canonicalize_fidelity_emission
 from simulator.feedstock_composition import iron_oxide_values
-from simulator.run_diagnostics import guard_run_diagnostic
+from simulator.run_diagnostics import (
+    guard_run_diagnostic,
+    validated_diagnostic_flags,
+)
 from simulator.campaigns import (
     CampaignManager,
     CampaignPressureSetpointRefusal,
@@ -1384,6 +1387,24 @@ class PyrolysisRun:
                         raise TypeError(
                             f"execution.{attribute} must contain mappings"
                         )
+                    if attribute == "campaign_stops":
+                        normalized_stops = []
+                        for item in values:
+                            stop = dict(item)
+                            if "flags" in stop:
+                                flags_value = stop["flags"]
+                                flags_result = guard_run_diagnostic(
+                                    lambda value=flags_value: (
+                                        validated_diagnostic_flags(value)
+                                    )
+                                )
+                                stop["flags"] = (
+                                    flags_result
+                                    if isinstance(flags_result, list)
+                                    else [flags_result]
+                                )
+                            normalized_stops.append(stop)
+                        values = normalized_stops
                     return values
 
                 return guard_run_diagnostic(_read)

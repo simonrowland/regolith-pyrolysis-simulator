@@ -15761,9 +15761,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             flags.append(guard_run_diagnostic(_campaign_time_cap_flag))
         if c4_termination_unresolved is not None:
             flags.append(c4_termination_unresolved)
-        elif stop_reason == 'time_cap' and campaign_name == 'C4':
+        if stop_reason == 'time_cap' and campaign_name == 'C4':
             def _c4_time_cap_flag() -> dict[str, Any]:
-                termination = summary['c4_termination']
+                termination = getattr(
+                    self.campaign_mgr,
+                    'last_c4_termination',
+                    None,
+                )
                 if not isinstance(termination, Mapping):
                     raise TypeError('invalid C4 termination metadata')
                 residual = termination['residual_melt']

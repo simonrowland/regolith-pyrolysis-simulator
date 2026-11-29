@@ -41,6 +41,23 @@ from simulator.state import (
 
 _ALLOWED_SESSION_TRACKS = frozenset({"pyrolysis", "mre_baseline"})
 
+DRIVER_STOP_HOUR_LIMIT = "hour_limit"
+DRIVER_STOP_STAGE0_EXIT = "stage0_exit"
+DRIVER_STOP_CAMPAIGN_COMPLETE = "campaign_complete"
+DRIVER_STOP_PENDING_DECISION = "pending_decision"
+DRIVER_STOP_ENDPOINT_MET = "endpoint_met"
+DRIVER_STOP_TIME_CAP = "time_cap"
+DRIVER_STOP_REFUSED = "refused"
+DRIVER_STOP_REASONS = frozenset({
+    DRIVER_STOP_HOUR_LIMIT,
+    DRIVER_STOP_STAGE0_EXIT,
+    DRIVER_STOP_CAMPAIGN_COMPLETE,
+    DRIVER_STOP_PENDING_DECISION,
+    DRIVER_STOP_ENDPOINT_MET,
+    DRIVER_STOP_TIME_CAP,
+    DRIVER_STOP_REFUSED,
+})
+
 
 def _canonical_runtime_campaign_overrides(
     *,
@@ -905,19 +922,19 @@ def drive_session(
     step_index = 0
     while True:
         if not until_campaign_complete and step_index >= int(hours):
-            return "hour_limit"
+            return DRIVER_STOP_HOUR_LIMIT
         step_index += 1
         if stop_at_stage0_exit and _at_stage0_exit(session):
-            return "stage0_exit"
+            return DRIVER_STOP_STAGE0_EXIT
         if session.is_complete():
-            return "campaign_complete"
+            return DRIVER_STOP_CAMPAIGN_COMPLETE
         if until_campaign_complete:
             _refuse_phase_without_an_end(session)
         decision = session.pending_decision()
         if stop_at_stage0_exit and _stage0_exit_decision(session):
-            return "stage0_exit"
+            return DRIVER_STOP_STAGE0_EXIT
         if decision is not None and policy is DecisionPolicy.OPERATOR:
-            return "pending_decision"
+            return DRIVER_STOP_PENDING_DECISION
         if decision is not None and policy is DecisionPolicy.AUTO_APPLY:
             choice = decision.recommendation or (
                 decision.options[0] if decision.options else ""
@@ -928,15 +945,15 @@ def drive_session(
                 operator_decisions.append(event)
             session.decide(choice)
             if stop_at_stage0_exit and _at_stage0_exit(session):
-                return "stage0_exit"
+                return DRIVER_STOP_STAGE0_EXIT
             if session.is_complete():
-                return "campaign_complete"
+                return DRIVER_STOP_CAMPAIGN_COMPLETE
         elif decision is not None:
             raise ValueError(f"unsupported decision policy {policy!r}")
         result = session.advance()
         yield result
         if stop_at_stage0_exit and _at_stage0_exit(session):
-            return "stage0_exit"
+            return DRIVER_STOP_STAGE0_EXIT
 
 
 def _at_stage0_exit(session: SimSession) -> bool:
