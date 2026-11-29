@@ -6,6 +6,7 @@ from pathlib import Path
 
 import yaml
 
+from simulator.battery.enums import EvidenceClass, NoticeKind
 from simulator.battery.migrate import Migrator
 
 
@@ -91,6 +92,15 @@ def test_arutyunyan_2005_migration_preserves_each_activity_condition() -> None:
     assert not result.validation.hard_issues
     assert len(result.observations) == 12
     for observation in result.observations.values():
+        assert observation.evidence.class_.value is EvidenceClass.MEASURED_REDUCED
+        assert observation.uncertainty.value is None
+        assert "No numeric uncertainty is printed" in str(
+            observation.uncertainty.verbatim.get("note")
+        )
+        assert not any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in observation.notices
+        )
         conditions = observation.point_conditions
         assert conditions is not None
         assert "total_pressure_Pa" not in conditions
@@ -123,6 +133,30 @@ def test_arutyunyan_2005_migration_preserves_each_activity_condition() -> None:
             Decimal("0.951"),
             Decimal("1.0"),
         }
+
+    starred_rows = [
+        observation
+        for observation in result.observations.values()
+        if observation.point_conditions["composition"].state.value.as_map()["SiO2"]
+        == Decimal("0.486")
+    ]
+    assert len(starred_rows) == 2
+    assert all(
+        observation.point_conditions["phase_assemblage"].state.value
+        == "liquid + Mg2SiO4"
+        for observation in starred_rows
+    )
+
+    starred = next(
+        point
+        for point in _document()["species"]["SiO2"]["observations"][0]["values"][
+            "points"
+        ]
+        if point["x_SiO2_as_printed"] == "0.486*"
+    )
+    assert starred["point_conditions"]["phase_assemblage"]["state"]["value"] == (
+        "liquid + Mg2SiO4"
+    )
 
 
 def test_arutyunyan_2005_deferred_figures_are_context_only_and_pinned() -> None:

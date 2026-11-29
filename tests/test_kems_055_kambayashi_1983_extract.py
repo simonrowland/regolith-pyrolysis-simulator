@@ -6,7 +6,13 @@ from decimal import Decimal
 
 import yaml
 
-from simulator.battery.enums import Quantity, ValueKind
+from simulator.battery.enums import (
+    EvidenceClass,
+    NoticeKind,
+    Quantity,
+    UncertaintyKind,
+    ValueKind,
+)
 from simulator.battery.migrate import Migrator, REPO_ROOT
 from tools.validate_literature_extracts import validate_extract_document
 
@@ -45,6 +51,18 @@ def test_extract_covers_table_values_and_migrates_every_typed_row_as_a_point() -
             assert migrated.value.kind is ValueKind.POINT, row["observation_id"]
             assert migrated.value.point == Decimal(str(row["values"][field]))
             assert migrated.identity.species.formula == formula
+            if quantity is Quantity.ACTIVITY:
+                assert migrated.evidence.class_.value is EvidenceClass.MEASURED_REDUCED
+                assert migrated.uncertainty.kind is UncertaintyKind.NONE
+                assert not any(
+                    notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+                    for notice in migrated.notices
+                )
+                if formula == "SiO2":
+                    assert row["standard_state"]["inferred"] is True
+                    assert "Pure SiO2 is cristobalite at 1873 K" in row[
+                        "standard_state"
+                    ]["note"]
             assert migrated.identity.temperature_K.is_value
             assert migrated.point_conditions is not None
             source_conditions = row["point_conditions"]
@@ -92,6 +110,49 @@ def test_extract_covers_table_values_and_migrates_every_typed_row_as_a_point() -
         phase = migrated.point_conditions["phase_assemblage"]
         assert phase.state.value == "MgO(s) + Mg2SiO4(s)"
         assert phase.locator is not None
+
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
+        _is_bulk_not_liquid_composition,
+        flagged_strata,
+    )
+
+    activity_rows = [
+        row
+        for body in document["species"].values()
+        for row in body["observations"]
+        if row["values"]["quantity"] == "activity"
+    ]
+    outside_rows = [
+        row
+        for row in activity_rows
+        if row["values"]["composition_mole_fraction"]["SiO2"]
+        in {"0.625", "0.569", "0.400", "0.220"}
+    ]
+    assert len(outside_rows) == 8
+    for row in activity_rows:
+        migrated = migrator.result.observations[
+            f"{EXTRACT.stem}::{row['observation_id']}"
+        ]
+        assert migrated.evidence.class_.value is EvidenceClass.MEASURED_REDUCED
+        assert migrated.uncertainty.kind is UncertaintyKind.NONE
+        assert migrated.value.point == Decimal(str(row["values"]["activity"]))
+    for row in outside_rows:
+        migrated = migrator.result.observations[
+            f"{EXTRACT.stem}::{row['observation_id']}"
+        ]
+        (notice,) = [
+            notice
+            for notice in migrated.notices
+            if notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        ]
+        assert notice.band == "outside_published_liquid_phase_window"
+        assert "x=0.448 to 0.565 at 1873 K" in notice.reason
+        assert "PDF page 2, published page 702, PDF index 1" in notice.reason
+        assert FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in flagged_strata(
+            migrated.notices
+        )
+        assert not _is_bulk_not_liquid_composition(migrated)
 
 
 def test_table1_ratio_and_table2_activity_rows_are_complete() -> None:

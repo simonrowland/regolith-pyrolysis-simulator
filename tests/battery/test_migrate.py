@@ -181,6 +181,19 @@ def test_ion_current_comparison_provenance_assumes_unreported_pairing() -> None:
         "same_effective_setup_assumed"
     )
 
+    gibbs_duhem_integrated = _provenance_from_extract(
+        {},
+        {
+            "method_as_printed": (
+                "Activities calculated by Gibbs–Duhem integration of the "
+                "measured ion-current ratio and composition data."
+            )
+        },
+        None,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert gibbs_duhem_integrated is None
+
     different = _provenance_from_extract(
         {},
         {

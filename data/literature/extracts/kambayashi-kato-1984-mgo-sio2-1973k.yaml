@@ -2297,6 +2297,13 @@ species:
   SiO2:
     observations:
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c02
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.795 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c02
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -2403,13 +2410,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -2532,13 +2539,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -2555,6 +2562,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c02
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.795 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c02
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -2661,13 +2675,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -2691,9 +2705,10 @@ species:
         table: '2'
         published_page: 246
         row: '3'
-        note: 'No numeric uncertainty is printed for the activity cell.'
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.442b (footnote b): The effusion cell was made of (Pt + Rh) alloy; the other cells were made of (Pt + Ir) alloy.'
       units: dimensionless activity
       values:
+        x_SiO2_as_printed: '0.442b'
         quantity: activity
         method_class: measured_reduced
         activity: '0.394'
@@ -2790,13 +2805,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -2813,6 +2828,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c02
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.631 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c02
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -2919,13 +2941,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3048,13 +3070,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3177,13 +3199,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3200,6 +3222,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c06
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.415 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c06
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -3306,13 +3335,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3336,9 +3365,10 @@ species:
         table: '2'
         published_page: 246
         row: '6'
-        note: 'No numeric uncertainty is printed for the activity cell.'
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.547a (footnote a): The orifice diameter was about 0.2 mm; the diameter of the other orifices was about 0.4 mm.'
       units: dimensionless activity
       values:
+        x_SiO2_as_printed: '0.547a'
         quantity: activity
         method_class: measured_reduced
         activity: '0.870'
@@ -3435,13 +3465,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3458,6 +3488,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c06
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.348 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c06
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -3564,13 +3601,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3693,13 +3730,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3716,6 +3753,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c06
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.348 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c06
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -3822,13 +3866,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3951,13 +3995,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -3974,6 +4018,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c06
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c06
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -4080,13 +4131,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -4209,13 +4260,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -4232,6 +4283,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c06
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c06
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -4338,13 +4396,13 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: unknown
-                reason: The paper prints pure SiO2(s) but does not name its polymorph.
+                tag: value
+                value: cristobalite_high
             component_basis: SiO2
-        inferred: false
+        inferred: true
         note: >-
-          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper states no SiO2
-          polymorph or hypothetical-liquid reference. The Discussion reports the authors' Gibbs changes for reactions
+          Table 2 activity standards are pure SiO2(s) and MgO(s) at 1973 K (published p. 245); the paper names
+          no SiO2 polymorph, so high cristobalite is inferred as the stable solid at 1973 K. The Discussion reports the authors' Gibbs changes for reactions
           (5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5) kJ mol−1; the JANAF values for those reactions are −60 and −33
           kJ mol−1. For reaction (1), the authors report −(9.1 ± 0.5) kJ mol−1 using Otvos and Stevenson’s relative
           ionization cross sections or −(1.1 ± 0.5) kJ mol−1 using Mann’s; −25 kJ mol−1 is the JANAF value for reaction
@@ -4701,6 +4759,13 @@ species:
   MgO:
     observations:
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c03
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.795 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c03
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -4945,6 +5010,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c03
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.795 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c03
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -5074,9 +5146,10 @@ species:
         table: '2'
         published_page: 246
         row: '3'
-        note: 'No numeric uncertainty is printed for the activity cell.'
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.442b (footnote b): The effusion cell was made of (Pt + Rh) alloy; the other cells were made of (Pt + Ir) alloy.'
       units: dimensionless activity
       values:
+        x_SiO2_as_printed: '0.442b'
         quantity: activity
         method_class: measured_reduced
         activity: '0.279'
@@ -5189,6 +5262,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c03
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.631 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c03
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -5555,6 +5635,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c07
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.415 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c07
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -5684,9 +5771,10 @@ species:
         table: '2'
         published_page: 246
         row: '6'
-        note: 'No numeric uncertainty is printed for the activity cell.'
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.547a (footnote a): The orifice diameter was about 0.2 mm; the diameter of the other orifices was about 0.4 mm.'
       units: dimensionless activity
       values:
+        x_SiO2_as_printed: '0.547a'
         quantity: activity
         method_class: measured_reduced
         activity: '0.128'
@@ -5799,6 +5887,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c07
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.348 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c07
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -6043,6 +6138,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c07
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.348 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c07
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -6287,6 +6389,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c07
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c07
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6
@@ -6531,6 +6640,13 @@ species:
       admission_status: admitted
       uncertainty: null
     - observation_id: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c07
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.426 to 0.606 at 1973 K (PDF page 4, published page 244, PDF index 3).'
+        origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c07
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       locator:
         page: 6

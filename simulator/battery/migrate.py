@@ -1099,7 +1099,14 @@ def _provenance_from_extract(
         if values.get(key)
     )
     method_token = " ".join(
-        method_text.casefold().replace("_", " ").replace("-", " ").split()
+        method_text.casefold()
+        .replace("_", " ")
+        .replace("-", " ")
+        .replace("–", " ")
+        .split()
+    )
+    gibbs_duhem_integrated = (
+        "gibbs duhem" in method_token and "integrat" in method_token
     )
     if quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT} and any(
         token in method_token
@@ -1109,7 +1116,7 @@ def _provenance_from_extract(
             "ion current ratio",
             "comparison ratio",
         )
-    ):
+    ) and not gibbs_duhem_integrated:
         selected = dict(selected or {})
         selected.setdefault(
             "comparison_method",
