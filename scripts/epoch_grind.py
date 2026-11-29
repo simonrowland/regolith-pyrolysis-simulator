@@ -1111,13 +1111,7 @@ def _seed_cache_rows_from_base(
         for point in clean_sources:
             point_id = str(point["point_id"])
             row = rows_by_hash[point_id]
-            admitted = _admit_stored_row(
-                row,
-                store_kind="pt1",
-                strict_vapor_gate=strict_vapor_gate,
-            )
-            assert admitted is not None
-            key_payload = admitted.entry["key"]
+            key_payload = _seed_row_key_payload(row)
             rejection = _seed_epoch_rejection(
                 key_payload,
                 expected_seed_epoch=expected_seed_epoch,
@@ -1127,6 +1121,12 @@ def _seed_cache_rows_from_base(
                 rejected.update(rejection)
                 rejected_sources.append(rejected)
                 continue
+            admitted = _admit_stored_row(
+                row,
+                store_kind="pt1",
+                strict_source_validation=strict_vapor_gate,
+            )
+            assert admitted is not None
             seeded_sources.append(point)
         seed_ids = [str(point["point_id"]) for point in seeded_sources]
     finally:
@@ -1174,6 +1174,25 @@ def _current_seed_epoch_identity() -> dict[str, Any]:
         "recipe_schema_version": schema.recipe_schema_version,
         "recipe_id_required": True,
     }
+
+
+def _seed_row_key_payload(row: sqlite3.Row) -> dict[str, Any]:
+    try:
+        raw = row["key_bytes"]
+        if isinstance(raw, str):
+            key_bytes = raw.encode("utf-8")
+        else:
+            key_bytes = bytes(raw)
+        decoded = json.loads(key_bytes.decode("utf-8"))
+    except (TypeError, ValueError, UnicodeDecodeError) as exc:
+        raise ValueError(
+            f"acquisition seed row has invalid key_bytes for {row['key_hash']!r}"
+        ) from exc
+    if not isinstance(decoded, Mapping):
+        raise ValueError(
+            f"acquisition seed row key_bytes is not a mapping for {row['key_hash']!r}"
+        )
+    return dict(decoded)
 
 
 def _seed_epoch_rejection(

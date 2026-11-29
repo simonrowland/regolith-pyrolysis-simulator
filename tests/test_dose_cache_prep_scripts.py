@@ -557,13 +557,13 @@ def test_seed_and_merge_reject_null_gate_payload_before_copy(
     before = target.read_bytes()
 
     if operation == "seed":
-        with pytest.raises(CacheSourceRowInvalid, match="gate curve payload"):
+        with pytest.raises(CacheSourceRowInvalid, match="payload must be a mapping"):
             seed_cache(target, [source])
     else:
         rc = merge_grind_cache.main([str(target), str(source)])
         captured = capsys.readouterr()
         assert rc == 2
-        assert "gate curve payload" in captured.err
+        assert "payload must be a mapping" in captured.err
 
     assert target.read_bytes() == before
     assert payload_count(target) == 1

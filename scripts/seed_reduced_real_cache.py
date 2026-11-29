@@ -19,7 +19,6 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     PT1_METADATA_TABLE,
     PT1_STORE_SCHEMA_VERSION,
     PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
-    PT1PersistentStoreCorrupt,
     _PT1CacheMergeCollision,
     _PT1SourcePayloadInvalid,
     _admit_stored_row,
@@ -156,11 +155,6 @@ def validate_cache_source_rows(source: Path) -> list[dict[str, Any]]:
         except _PT1SourcePayloadInvalid as exc:
             raise CacheSourceRowInvalid(
                 f"PT-1 cache source payload invalid: {source}: {exc}"
-            ) from exc
-        except PT1PersistentStoreCorrupt as exc:
-            raise CacheSourceRowInvalid(
-                "PT-1 cache source row invalid stored fields: "
-                f"{source}: {exc}"
             ) from exc
         assert admitted is not None and admitted.stored_columns is not None
         row = admitted.stored_columns

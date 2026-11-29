@@ -10684,7 +10684,7 @@ def test_stale_codec_integrity_checks_precede_admission_for_every_reader(
     if corruption == "compound_key_json_physics_key_bytes":
         assert "physics bucket bytes mismatch" in str(raised.value)
     elif corruption == "compound_key_json_ladder_distance":
-        assert "distance is missing" in str(raised.value)
+        assert "key bytes hash mismatch" in str(raised.value)
     elif corruption == "compound_replay_scope_malformed_payload_json":
         assert "exact key replay scope mismatch" in str(raised.value)
 

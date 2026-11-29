@@ -942,6 +942,7 @@ def test_strict_vapor_pt1_preflight_uses_table_layout_when_row_stamp_is_damaged(
         "schema_version": "pt1-test-key",
         "namespace_id": "alphamelts:strict-stamp-test",
         "composition_mol_fraction": [["FeO", 0.5], ["SiO2", 0.5]],
+        "vapor_pressure_provider_selection": "builtin-vapor-pressure",
         "controls": {"T_K": 1500.0, "pO2_bar": 1.0e-6},
     }
     key_bytes = rrd.canonical_json_bytes(key)

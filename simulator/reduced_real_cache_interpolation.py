@@ -34,12 +34,12 @@ INTERPOLATION_ERROR_TERM = "cached_interpolated_neighbor_disagreement"
 
 
 def _interpolation_control_names(key: Mapping[str, Any]) -> list[str]:
+    control_names = ["T_K"]
     controls = key.get("controls", {})
     if not isinstance(controls, Mapping):
-        return []
-    # Exact-only replay keys may omit interpolation coordinates, including
-    # T_K. Include only axes the key actually carries.
-    control_names = ["T_K"] if controls.get("T_K") is not None else []
+        return control_names
+    # Temperature remains an interpolation coordinate when omitted from a
+    # replay key; the established coordinate default is zero kelvin.
     if controls.get("pressure_bar") is not None:
         control_names.append("pressure_bar")
     if _physics_bucket_consumes_pO2_bar(key) and controls.get("pO2_bar") is not None:
@@ -108,7 +108,6 @@ def greedy_nearest_neighbors(
     query_controls = query_key.get("controls")
     if (
         not isinstance(query_controls, Mapping)
-        or "T_K" not in query_controls
         or interpolation_key_domain_violation(query_key) is not None
     ):
         return []
@@ -130,8 +129,11 @@ def greedy_nearest_neighbors(
             continue
         candidate_controls = candidate_key.get("controls", {})
         if not isinstance(candidate_controls, Mapping) or any(
-            control_name not in candidate_controls
-            or candidate_controls[control_name] is None
+            control_name != "T_K"
+            and (
+                control_name not in candidate_controls
+                or candidate_controls[control_name] is None
+            )
             for control_name in control_names
         ):
             continue
@@ -156,7 +158,7 @@ def greedy_nearest_neighbors(
             (
                 composition_distance,
                 total_distance,
-                float(candidate_controls["T_K"]),
+                float(candidate_controls.get("T_K", 0.0) or 0.0),
                 str(candidate.get("key_hash", "")),
                 candidate,
             )

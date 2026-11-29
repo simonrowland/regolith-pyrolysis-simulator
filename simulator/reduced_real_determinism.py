@@ -552,6 +552,8 @@ def _admission_rejection(
             return identity_rejection
         return None
     if artifact == "equilibrium_post_record":
+        if not isinstance(payload.get("authority"), Mapping):
+            return "equilibrium.authority.type"
         equilibrium_result = payload.get("equilibrium_result")
         if not isinstance(equilibrium_result, Mapping):
             return "equilibrium.result.type"
@@ -562,6 +564,7 @@ def _admission_rejection(
             "diagnostics",
             "liquid_composition_wt_pct",
             "phase_masses_kg",
+            "temperature_C",
             "vapor_pressures_Pa",
             "vapor_pressures_source",
             "warnings",
@@ -757,12 +760,6 @@ def _admission_rejection(
                         )
                     ):
                         return "diagnostic.provenance.openimcc_refusal"
-        if not interpolation_synthesized and keys:
-            validate_reduced_real_equilibrium_record_key(
-                artifact,
-                keys[0],
-                payload,
-            )
         return None
     return "payload.artifact"
 
@@ -793,9 +790,21 @@ def _decode_payload_for_admission(
             return None
     if artifact == "equilibrium_post_record":
         try:
-            return _decode_equilibrium_replay_payload(payload)
+            decoded = _decode_equilibrium_replay_payload(payload)
         except Exception:
             return None
+        if decoded is not None and not interpolation_synthesized and keys:
+            try:
+                validate_reduced_real_equilibrium_record_key(
+                    artifact,
+                    keys[0],
+                    payload,
+                )
+            except RuntimeError as exc:
+                # The caller decides whether a corrupt replay is a PT-0
+                # collision or a PT-1 persistent-store error.
+                raise PT0CacheCollision(str(exc)) from exc
+        return decoded
     return None
 
 
@@ -3024,13 +3033,12 @@ def _admit_stored_row(
     validate_unselected_ladder_indexes: bool = True,
     strict_vapor_gate: bool = False,
 ) -> _AdmittedStoredRow | None:
-    """Admit one stored row after integrity, policy, and codec checks.
+    """Admit one row using source-import or ordinary-reader check order.
 
-    Strict source checks validate key/payload bytes, checksums, and the
-    request-key artifact first, then enforce source policy even for stale
-    codecs. Stale source rows remain unadmitted and available for opaque copy.
-    Ordinary reads validate the selected indexes, decode the current payload,
-    and then apply query-specific misses.
+    Both paths validate stored integrity first. Source imports then enforce
+    policy/provenance before codec admission and preserve stale rows opaquely.
+    Ordinary readers check the codec, decode payload shape, and only then
+    evaluate strict-vapor policy on a replayable current-codec row.
     """
 
     if store_kind not in {"pt0", "pt1"}:
@@ -3360,40 +3368,20 @@ def _admit_stored_row(
                     stored_columns[column] = value
 
         strict_vapor_summary = None
-        if strict_source_validation or strict_vapor_gate:
-            if not isinstance(row_payload, Mapping):
-                if strict_source_validation and output_columns is None:
-                    raise _PT1SourcePayloadInvalid(
-                        f"PT-1 cache source payload must be a mapping: {row_hash}"
-                    )
-                if strict_vapor_gate:
-                    raise GrindSourceGateError(
-                        "PT-1 strict vapor policy cannot be evaluated for an "
-                        f"unreplayable row: {row_artifact}:{row_hash}"
-                    )
-                # The source copier preserves a checksum-valid opaque payload
-                # when the source policy cannot be evaluated, as the parent did.
-            elif strict_source_validation:
-                validate_reduced_real_equilibrium_record_key(
-                    row_artifact,
-                    row_key,
-                    row_payload,
-                )
-                strict_vapor_summary = assert_strict_vapor_pt1_row(
-                    artifact=row_artifact,
-                    key=row_key,
-                    key_hash=row_hash,
-                    payload=row_payload,
-                    context=f"PT-1 cache shard {row_artifact}:{row_hash}",
-                    approved_sources=approved_sources,
-                )
-            elif strict_vapor_gate:
-                assert_strict_vapor_pt1_row(
-                    artifact=row_artifact,
-                    key=row_key,
-                    key_hash=row_hash,
-                    payload=row_payload,
-                )
+        if strict_source_validation and isinstance(row_payload, Mapping):
+            validate_reduced_real_equilibrium_record_key(
+                row_artifact,
+                row_key,
+                row_payload,
+            )
+            strict_vapor_summary = assert_strict_vapor_pt1_row(
+                artifact=row_artifact,
+                key=row_key,
+                key_hash=row_hash,
+                payload=row_payload,
+                context=f"PT-1 cache shard {row_artifact}:{row_hash}",
+                approved_sources=approved_sources,
+            )
 
         payload_codec_version = row.get("payload_codec_version")
         if (
@@ -3427,6 +3415,16 @@ def _admit_stored_row(
                 stored_columns=stored_columns,
                 stale_payload_codec=True,
                 strict_vapor_summary=strict_vapor_summary,
+            )
+
+        if (
+            strict_vapor_gate
+            and not strict_source_validation
+            and not isinstance(row_payload, Mapping)
+        ):
+            raise GrindSourceGateError(
+                "PT-1 strict vapor policy cannot be evaluated for an "
+                f"unreplayable row: {row_artifact}:{row_hash}"
             )
 
         if strict_source_validation and validate_interpolation_domain:
@@ -3496,6 +3494,17 @@ def _admit_stored_row(
         )
         if nonfinite_requested_rung:
             decoded = None
+        if (
+            strict_vapor_gate
+            and not strict_source_validation
+            and decoded is not None
+        ):
+            assert_strict_vapor_pt1_row(
+                artifact=row_artifact,
+                key=row_key,
+                key_hash=row_hash,
+                payload=row_payload,
+            )
         return _AdmittedStoredRow(
             entry,
             decoded,
@@ -3995,6 +4004,15 @@ class PT1PersistentEquilibriumStore:
                 incoming_disclosures,
             )
             if source is not None:
+                _admit_stored_row(
+                    existing,
+                    store_kind="pt1",
+                    artifact=artifact,
+                    key=key,
+                    key_bytes=key_bytes,
+                    key_hash=key_hash,
+                    strict_source_validation=True,
+                )
                 for field in (
                     "request_schema_version",
                     "code_version",

@@ -545,7 +545,7 @@ def test_populate_rejects_null_equilibrium_result_payload(tmp_path: Path) -> Non
 
     row = driver._cache_payload_rows(shard_db)[0]
     with pytest.raises(
-        rrd.PT1PersistentStoreCorrupt,
+        rrd._PT1SourcePayloadInvalid,
         match="cache source payload must be a mapping",
     ):
         driver._validated_cache_payload_row(row)
