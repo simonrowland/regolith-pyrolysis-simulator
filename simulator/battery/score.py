@@ -17352,7 +17352,8 @@ def _predict_with_engine(
         notices = tuple(
             notice
             for notice in notices
-            if not is_thermoengine_commissioning_notice(
+            if notice != qualification_notice
+            and not is_thermoengine_commissioning_notice(
                 notice.kind, notice.origin
             )
         )

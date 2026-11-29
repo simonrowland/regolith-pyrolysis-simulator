@@ -635,6 +635,12 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
         notice.origin == THERMOENGINE_COMMISSIONING_NOTICE_ORIGIN
         for notice in candidate.notices
     )
+    assert not any(
+        notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        and notice.origin == f'engine:{engine.value}'
+        and notice.authority is None
+        for notice in candidate.notices
+    )
     assert sum(
         notice.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
         for notice in candidate.notices
