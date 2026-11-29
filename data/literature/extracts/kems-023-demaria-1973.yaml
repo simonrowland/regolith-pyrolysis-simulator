@@ -472,7 +472,7 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: &printed_composition_12022
+          printed_composition: &demaria_12022_alkali_assay_wt_pct
             Na2O: 0.36
             K2O: 0.068
           printed_composition_source: &printed_source_12022 >-
@@ -498,9 +498,7 @@ species:
             K2O: 0.061
             TiO2: 4.9
             MnO: 0.31
-          composition_overlay_wt_pct: &comp_overlay_12022
-            Na2O: 0.36
-            K2O: 0.068
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: &smales_methods_12022
             SiO2: XRF
             Al2O3: XRF
@@ -517,7 +515,7 @@ species:
                 tag: value
                 value:
                   primary_source: De Maria et al. 1971, p. 1369
-                  primary_wt_pct: {Na2O: 0.36, K2O: 0.068}
+                  primary_wt_pct: *demaria_12022_alkali_assay_wt_pct
                   alternate_source: Smales et al. 1971, Table 2, p. 1254
                   alternate_wt_pct: {Na2O: 0.23, K2O: 0.061}
               locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'The quoted 12022 Na pressure row uses the De Maria 1971 charge values; Smales 1971 is the alternate same-sample analysis.'}
@@ -533,6 +531,7 @@ species:
                 value:
                   source_id: green-1971-apollo12-basalt-petrology
                   observation_id: green1971_12022_liquidus_figure_read
+              locator: {page: 4, published_page: 604, figure: '2', note: 'Green et al. 1971 Figure 2, visual reading of the 12022 liquidus.'}
         - T_K: 1400.0
           p_atm: 4.00e-07
           p_Pa: 0.04053
@@ -543,13 +542,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             composition_interlab_spread:
@@ -557,7 +556,7 @@ species:
                 tag: value
                 value:
                   primary_source: De Maria et al. 1971, p. 1369
-                  primary_wt_pct: {Na2O: 0.36, K2O: 0.068}
+                  primary_wt_pct: *demaria_12022_alkali_assay_wt_pct
                   alternate_source: Smales et al. 1971, Table 2, p. 1254
                   alternate_wt_pct: {Na2O: 0.23, K2O: 0.061}
               locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'The quoted 12022 Na pressure row uses the De Maria 1971 charge values; Smales 1971 is the alternate same-sample analysis.'}
@@ -625,6 +624,7 @@ species:
                 value:
                   source_id: green-1971-apollo12-basalt-petrology
                   observation_id: green1971_12065_liquidus
+              locator: {page: 5, published_page: 605, section: Results, note: 'Green et al. 1971 Results for 12065, measured liquidus.'}
         - T_K: 1400.0
           p_atm: 8.30e-09
           p_Pa: 8.41e-04
@@ -919,13 +919,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -945,13 +945,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -971,13 +971,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -1297,13 +1297,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -1323,13 +1323,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -1349,13 +1349,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -1611,13 +1611,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -1637,13 +1637,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -1663,13 +1663,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -1958,13 +1958,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -1984,13 +1984,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -2263,13 +2263,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -2289,13 +2289,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:
@@ -2433,13 +2433,13 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
           composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          printed_composition: *printed_composition_12022
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
           printed_composition_source: *printed_source_12022
           printed_composition_source_locator: *printed_locator_12022
           composition_source: *comp_source_12022
           composition_source_locator: *comp_locator_12022
           sample_oxide_composition_wt_pct: *comp_oxides_12022
-          composition_overlay_wt_pct: *comp_overlay_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
           smales_method_by_oxide: *smales_methods_12022
           point_conditions:
             run_id:

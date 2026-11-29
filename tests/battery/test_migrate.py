@@ -13802,6 +13802,19 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         ).as_map()
         for sample, oxide_map in expected_charge_maps.items()
     }
+    expected_selection_rules = {
+        "10017": (
+            "use the first complete named whole-sample bulk-analysis column after "
+            "the reference summary, excluding component and clast analyses; do "
+            "not average analyses"
+        ),
+        "12073": (
+            "use the first complete named whole-sample bulk-analysis column; do "
+            "not average analyses"
+        ),
+        "12022": "printed_alkali_fields_plus_same_sample_catalog_major_oxides",
+        "12065": "same_sample_catalog_whole_sample_xrf_major_oxides",
+    }
     extract_doc = yaml.safe_load(
         (REPO_ROOT / "data/literature/extracts/kems-023-demaria-1973.yaml").read_text()
     )
@@ -13833,6 +13846,10 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         assert composition.value.proxy_flag == "composition_from_sample_catalog"
         sample = (obs.point_conditions or {})["run_id"].state.value.split(":")[1]
         assert composition.value.as_map() == expected_compositions[sample]
+        assert (
+            composition.value.analysis_selection_rule
+            == expected_selection_rules[sample]
+        )
         source_point = source_points[(obs.identity.species.formula, run_id.state.value)]
         assert source_point["sample_oxide_composition_wt_pct"] == source_oxide_maps[
             sample
@@ -13903,14 +13920,20 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
                 "source_id": "green-1971-apollo12-basalt-petrology",
                 "observation_id": "green1971_12022_liquidus_figure_read",
             }
-            assert phase_evidence.locator is None
+            assert phase_evidence.locator is not None
+            assert phase_evidence.locator.page == 4
+            assert phase_evidence.locator.published_page == 604
+            assert phase_evidence.locator.figure == "2"
         elif sample == "12065":
             assert phase_evidence is not None and phase_evidence.state.is_value
             assert phase_evidence.state.value == {
                 "source_id": "green-1971-apollo12-basalt-petrology",
                 "observation_id": "green1971_12065_liquidus",
             }
-            assert phase_evidence.locator is None
+            assert phase_evidence.locator is not None
+            assert phase_evidence.locator.page == 5
+            assert phase_evidence.locator.published_page == 605
+            assert phase_evidence.locator.section == "Results"
         else:
             assert phase_evidence is None
 
