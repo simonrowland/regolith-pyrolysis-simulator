@@ -296,20 +296,16 @@ def test_rekey_current_layout_rejects_null_controls_with_carried_indexes(
         key["controls"] = None
         stored_key_bytes = rrd.canonical_json_bytes(key)
         stored_key_hash = rrd._sha256(stored_key_bytes)
-        indexes = rekey._physics_columns(key)
-        assignments = ["key_hash = ?", "key_sha256 = ?", "key_bytes = ?"]
-        values: list[object] = [
-            stored_key_hash,
-            stored_key_hash,
-            sqlite3.Binary(stored_key_bytes),
-        ]
-        for column, value in indexes.items():
-            assignments.append(f"{column} = ?")
-            values.append(value)
         conn.execute(
             f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
-            f"SET {', '.join(assignments)} WHERE key_hash = ?",
-            (*values, original_hash),
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? "
+            "WHERE key_hash = ?",
+            (
+                stored_key_hash,
+                stored_key_hash,
+                sqlite3.Binary(stored_key_bytes),
+                original_hash,
+            ),
         )
 
     exact_reader = rrd.PT1PersistentEquilibriumStore(db_path)

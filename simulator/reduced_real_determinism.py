@@ -1906,15 +1906,20 @@ class PT0DeterminismStore:
         physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
         physics_bucket_bytes = canonical_json_bytes(physics_bucket_key)
         physics_bucket_hash = _sha256(physics_bucket_bytes)
-        readback_policy_miss = False
-        self.capture_sequence.append(
-            {
-                "artifact": artifact,
-                "key": copy.deepcopy(dict(key)),
-                "hash": key_hash,
-                "physics_bucket_hash": physics_bucket_hash,
-            }
+        if self.strict_vapor_gate:
+            assert_strict_vapor_pt1_row(
+                artifact=artifact,
+                key=key,
+                payload=payload,
+                key_hash=key_hash,
+            )
+        decoded_payload = _decode_payload_for_admission(
+            artifact,
+            payload,
+            payload_codec_version=payload_codec_version,
+            keys=(key,),
         )
+        readback_policy_miss = False
         existing = self._entries.get(key_hash)
         existing_decoded = None
         if existing is not None:
@@ -1949,6 +1954,17 @@ class PT0DeterminismStore:
                 effective_notices_json = repair_notices_json
         else:
             effective_notices_json = repair_notices_json
+        if decoded_payload is None and self.persistent_store is None:
+            self.last_cache_state = None
+            return True
+        self.capture_sequence.append(
+            {
+                "artifact": artifact,
+                "key": copy.deepcopy(dict(key)),
+                "hash": key_hash,
+                "physics_bucket_hash": physics_bucket_hash,
+            }
+        )
         if self.persistent_store is not None:
             self.persistent_store.put(
                 artifact=artifact,
@@ -1972,7 +1988,8 @@ class PT0DeterminismStore:
                 key_hash=key_hash,
             )
             if persisted is None:
-                readback_policy_miss = True
+                self.last_cache_state = None
+                return True
             else:
                 effective_notices_json = persisted["repair_notices_json"]
                 incoming_disclosures = _prefer_law_disclosures(

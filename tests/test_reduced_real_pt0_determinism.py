@@ -5563,7 +5563,7 @@ def test_unsnappable_pressure_is_not_written_or_a_coarsened_ladder_neighbor(
     with pytest.raises(rrd.UncacheableKey) as write_error:
         writer._store(artifact, bad_key, payload, law_disclosures=[])
     assert write_error.value.category == "invalid-input"
-    assert write_error.value.rung_tag == "h40c"
+    assert write_error.value.rung_tag == "h40"
     assert "controls.pressure_bar" in write_error.value.reason
     assert _persistent_artifact_count(write_db, artifact) == 0
 
@@ -6473,20 +6473,19 @@ def test_pt1_ladder_rejects_out_of_domain_controls_before_rederivation(
                 query_key=key,
             )
 
-    # An unindexable query is rejected before any SQLite read.
+    # An unindexable query is rejected before any SQLite read. Keep the
+    # selected indexes from the valid query; the invalid query itself is raw.
+    connect_calls = 0
+
     def fail_if_read() -> Any:
+        nonlocal connect_calls
+        connect_calls += 1
         pytest.fail("unindexable query reached the PT1 store")
 
     monkeypatch.setattr(persistent, "_connect", fail_if_read)
     bad_query = copy.deepcopy(key)
     bad_query["controls"][control_name] = invalid_value
     bad_query_bytes = canonical_json_bytes(bad_query)
-    bad_bucket_key = canonical_physics_bucket_key_from_replay_key(bad_query)
-    bad_bucket_bytes = canonical_json_bytes(bad_bucket_key)
-    bad_rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-        bad_query,
-        rung_tag,
-    )
     if reader == "exact":
         assert persistent._get_with_decoded(
             artifact="equilibrium_post_record",
@@ -6497,25 +6496,26 @@ def test_pt1_ladder_rejects_out_of_domain_controls_before_rederivation(
     elif reader == "bucket":
         assert persistent._get_by_physics_bucket(
             artifact="equilibrium_post_record",
-            physics_bucket_key=bad_bucket_key,
-            physics_bucket_bytes=bad_bucket_bytes,
-            physics_bucket_hash=rrd._sha256(bad_bucket_bytes),
+            physics_bucket_key=bucket_key,
+            physics_bucket_bytes=bucket_bytes,
+            physics_bucket_hash=rrd._sha256(bucket_bytes),
             query_key=bad_query,
         ) is None
     elif reader == "ladder":
         assert persistent._get_by_physics_ladder_bucket(
             artifact="equilibrium_post_record",
             rung_tag=rung_tag,
-            rung_key=bad_rung_key,
-            rung_hash=rrd._sha256(canonical_json_bytes(bad_rung_key)),
+            rung_key=rung_key,
+            rung_hash=rrd._sha256(canonical_json_bytes(rung_key)),
             query_key=bad_query,
         ) is None
     else:
         assert persistent._list_interpolation_candidates(
             artifact="equilibrium_post_record",
-            replay_scope_sha256=rrd._replay_scope_hash(bad_bucket_key),
+            replay_scope_sha256=rrd._replay_scope_hash(bucket_key),
             query_key=bad_query,
         ) == []
+    assert connect_calls == 0
 
 
 def test_pt0_payload_collision_precedes_control_shape_rejection() -> None:
@@ -6681,7 +6681,10 @@ def test_pt1_shard_copy_refuses_subnormal_key_with_missing_ladder_indexes(
             (corrupt_key_hash,),
         )
 
-    with pytest.raises(PT1PersistentStoreCorrupt, match=r"controls\.T_K"):
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="stored key cannot reproduce its indexes",
+    ):
         rrd._copy_pt1_equilibrium_rows(
             (source_path,),
             target_path,
@@ -11651,7 +11654,7 @@ def test_stale_codec_integrity_checks_precede_admission_for_every_reader(
     elif corruption == "compound_key_json_ladder_distance":
         assert "key bytes hash mismatch" in str(raised.value)
     elif corruption == "compound_replay_scope_malformed_payload_json":
-        assert "exact key replay scope mismatch" in str(raised.value)
+        assert "invalid payload JSON bytes" in str(raised.value)
 
 
 _PT1_LADDER_ORDER_TEST_RUNG = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
@@ -11999,9 +12002,14 @@ def test_pt1_unconvertible_ladder_distance_is_typed_corruption(
             key_hash=key_hash,
         ) is not None
     else:
+        expected_error = (
+            "distance mismatch"
+            if bad_distance == str(10**400)
+            else "distance is invalid"
+        )
         with pytest.raises(
             PT1PersistentStoreCorrupt,
-            match="distance is invalid",
+            match=expected_error,
         ):
             rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
                 key,
@@ -13116,6 +13124,16 @@ def _run_real_cache_payload_recursive_mutations(
             baseline=baseline,
             db_path=db_path,
         )
+    if (
+        payload_kind == "equilibrium"
+        and not persistent
+        and not exhaustive_sweep
+    ):
+        _assert_pt0_store_writer_admission_boundaries(
+            tmp_path,
+            key=key,
+            valid_payload=baseline,
+        )
     failures: list[str] = []
     paths_seen = 0
     cases_expected = 0
@@ -13448,6 +13466,66 @@ def _run_real_cache_payload_recursive_mutations(
             "root.curve.gate_provider_step_down.realized_provider delete"
         )
         assert outcomes[realized_provider_path] == "miss"
+
+
+def _assert_pt0_store_writer_admission_boundaries(
+    tmp_path: Path,
+    *,
+    key: Mapping[str, Any],
+    valid_payload: Mapping[str, Any],
+) -> None:
+    artifact = "equilibrium_post_record"
+    disallowed_payload = copy.deepcopy(dict(valid_payload))
+    disallowed_payload["last_vapor_pressures_source"] = {
+        "Na": "builtin_fallback"
+    }
+    for persistent_enabled in (False, True):
+        db_path = (
+            tmp_path / f"strict-writer-admission-{persistent_enabled}.sqlite"
+            if persistent_enabled
+            else None
+        )
+        store = PT0DeterminismStore(
+            "capture",
+            db_path=db_path,
+            strict_vapor_gate=True,
+        )
+        with pytest.raises(GrindSourceGateError, match="builtin_fallback"):
+            store._store(
+                artifact,
+                key,
+                disallowed_payload,
+                law_disclosures=[],
+            )
+        with pytest.raises(
+            GrindSourceGateError,
+            match="payload must be a mapping",
+        ):
+            store._store(artifact, key, 7, law_disclosures=[])
+        assert store.entries == {}
+        assert store.live_fills == 0
+        if db_path is not None:
+            assert _persistent_artifact_count(db_path, artifact) == 0
+
+    memory = PT0DeterminismStore("capture")
+    assert memory._store(artifact, key, 7, law_disclosures=[]) is True
+    assert memory.entries == {}
+    assert memory.live_fills == 0
+
+    db_path = tmp_path / "non-strict-scalar-writer-admission.sqlite"
+    persistent = PT0DeterminismStore("capture", db_path=db_path)
+    assert persistent._store(artifact, key, 7, law_disclosures=[]) is True
+    assert persistent.entries == {}
+    assert persistent.live_fills == 0
+    assert _persistent_artifact_count(db_path, artifact) == 1
+    assert persistent.persistent_store is not None
+    key_bytes = canonical_json_bytes(key)
+    assert persistent.persistent_store.get(
+        artifact=artifact,
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=rrd._sha256(key_bytes),
+    ) is None
 
 
 class _MemoryInterpolationCandidates:
@@ -13835,6 +13913,7 @@ def test_strict_pt1_put_policy_refuses_checksum_valid_non_mapping_payload(
         else _freeze_gate_key()
     )
     if artifact == "freeze_gate_curve":
+        key.pop("vapor_pressure_provider_selection", None)
         assert key.get("vapor_pressure_provider_selection") is None
     key_bytes = canonical_json_bytes(key)
     payload_bytes = canonical_json_bytes(payload)

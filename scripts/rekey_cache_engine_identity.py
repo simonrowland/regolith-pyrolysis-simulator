@@ -59,6 +59,8 @@ def _physics_columns(key: dict[str, Any]) -> dict[str, Any]:
 
     try:
         derived_indexes = _derive_pt1_key_indexes(key)
+    except UncacheableKey:
+        raise
     except (TypeError, ValueError, OverflowError, ZeroDivisionError, KeyError) as exc:
         raise PT1PersistentStoreCorrupt(
             "PT-1 stored request key cannot derive physics indexes"
@@ -298,10 +300,6 @@ def rekey_cache(
                 row_values.get("store_schema_version")
                 not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
             )
-            physics_columns = (
-                _physics_columns(key) if physics_columns_present else {}
-            )
-            derived_indexes = getattr(physics_columns, "derived_indexes", None)
             candidate_row = dict(row_values)
             key_bytes = canonical_json_bytes(key)
             key_hash = _sha256(key_bytes)
@@ -315,14 +313,22 @@ def rekey_cache(
             )
             if "key_sha256" in table_columns:
                 candidate_row["key_sha256"] = key_hash
-            candidate_row.update(
-                {
-                    column: value
-                    for column, value in physics_columns.items()
-                    if column in table_columns
-                }
-            )
             try:
+                physics_columns = (
+                    _physics_columns(key) if physics_columns_present else {}
+                )
+                derived_indexes = getattr(
+                    physics_columns,
+                    "derived_indexes",
+                    None,
+                )
+                candidate_row.update(
+                    {
+                        column: value
+                        for column, value in physics_columns.items()
+                        if column in table_columns
+                    }
+                )
                 if derived_indexes is not None:
                     _validate_pt1_key_indexes(
                         candidate_row,

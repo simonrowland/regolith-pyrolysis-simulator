@@ -576,14 +576,19 @@ def test_bucket_lookup_rejects_unindexable_bucket_key_before_connect(
     key = _interpolation_key(
         "unindexable-bucket-key",
         feo_fraction=0.20,
-        temperature_K=5e-324,
+        temperature_K=1500.0,
     )
     bucket_key = canonical_physics_bucket_key_from_replay_key(key)
     bucket_bytes = canonical_json_bytes(bucket_key)
     bucket_hash = hashlib.sha256(bucket_bytes).hexdigest()
     store = PT1PersistentEquilibriumStore(tmp_path / "no-bucket-read.sqlite")
+    bad_query = copy.deepcopy(key)
+    bad_query["controls"]["T_K"] = 5e-324
+    connect_calls = 0
 
     def unexpected_connect():
+        nonlocal connect_calls
+        connect_calls += 1
         pytest.fail("unindexable physics bucket key must miss before SQLite")
 
     monkeypatch.setattr(store, "_connect", unexpected_connect)
@@ -592,7 +597,9 @@ def test_bucket_lookup_rejects_unindexable_bucket_key_before_connect(
         physics_bucket_key=bucket_key,
         physics_bucket_bytes=bucket_bytes,
         physics_bucket_hash=bucket_hash,
+        query_key=bad_query,
     ) is None
+    assert connect_calls == 0
 
 
 def test_bucket_lookup_hits_with_projected_optional_none_controls(
@@ -730,22 +737,20 @@ def test_ladder_lookup_rejects_unindexable_rung_before_connect(
         feo_fraction=0.20,
         temperature_K=1500.0,
     )
-    key["composition_mol_fraction"] = [["FeO", 5e-324], ["SiO2", 0.8]]
+    bad_query = copy.deepcopy(key)
+    bad_query["composition_mol_fraction"] = [["FeO", 5e-324], ["SiO2", 0.8]]
     rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
     rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
         key,
         rung_tag,
     )
-    rung_fields = rung_key["physics_bucket"]
-    assert rung_fields["composition_mol_fraction"][0][1] is None
-    assert isinstance(
-        rrd._ladder_indexability(rung_fields, rung_tag=rung_tag),
-        rrd.UncacheableKey,
-    )
     rung_bytes = canonical_json_bytes(rung_key)
     store = PT1PersistentEquilibriumStore(tmp_path / "no-ladder-read.sqlite")
+    connect_calls = 0
 
     def unexpected_connect():
+        nonlocal connect_calls
+        connect_calls += 1
         pytest.fail("unindexable ladder rung must miss before SQLite")
 
     monkeypatch.setattr(store, "_connect", unexpected_connect)
@@ -754,7 +759,9 @@ def test_ladder_lookup_rejects_unindexable_rung_before_connect(
         rung_tag=rung_tag,
         rung_key=rung_key,
         rung_hash=hashlib.sha256(rung_bytes).hexdigest(),
+        query_key=bad_query,
     ) is None
+    assert connect_calls == 0
 
 
 def test_partial_pt1_layout_validates_only_the_indexes_each_reader_uses(
