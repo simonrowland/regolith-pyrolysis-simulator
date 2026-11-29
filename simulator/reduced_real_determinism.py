@@ -2035,10 +2035,10 @@ class PT0DeterminismStore:
                 key_hash,
                 return_decoded=True,
             )
-            # This path already matched the complete canonical request key.
-            # Dependency-vector completeness is required only when comparing
-            # different keys for interpolation neighbors.
-            if entry is None:
+            if entry is None or not replay_dependency_vectors_match(
+                key,
+                entry.get("key", {}),
+            ):
                 continue
             decoded = admission_decoded
             if decoded is None:
@@ -3070,6 +3070,10 @@ def _admit_stored_row(
     )
 
     if store_kind == "pt0":
+        # Memory admission must validate the sidecar before a stale codec can
+        # turn the row into a replaceable miss. Keep this outside the memory
+        # row's corruption-to-miss handler below.
+        decode_repair_notices_json(raw_row.get("repair_notices_json"))
         try:
             stored_artifact = raw_row.get("artifact")
             expected_codec_version = (
@@ -3181,10 +3185,6 @@ def _admit_stored_row(
                     ]
                 ),
             )
-            if decoded is not None:
-                decode_repair_notices_json(raw_row.get("repair_notices_json"))
-                if not _disclosures_known(raw_row):
-                    decoded = None
             if strict_vapor_gate and decoded is not None:
                 assert_strict_vapor_pt1_row(
                     artifact=str(stored_artifact),
@@ -3196,8 +3196,8 @@ def _admit_stored_row(
                 dict(raw_row), decoded, physics_ladder_values=stored_ladder_values
             )
         except PT1PersistentStoreCorrupt:
-            # A memory row's malformed sidecar is a miss; the same bytes in
-            # SQLite are an integrity failure with a distinct typed outcome.
+            # Remaining memory stored-row corruption keeps the established
+            # miss behavior; repair sidecars are checked before this handler.
             return None
         except PT0CacheCollision:
             raise
@@ -3444,7 +3444,11 @@ def _admit_stored_row(
                 strict_vapor_summary=strict_vapor_summary,
             )
 
-        if strict_vapor_gate and not isinstance(row_payload, Mapping):
+        if (
+            strict_vapor_gate
+            and strict_source_validation
+            and not isinstance(row_payload, Mapping)
+        ):
             raise GrindSourceGateError(
                 "PT-1 strict vapor policy cannot be evaluated for an "
                 f"unreplayable row: {row_artifact}:{row_hash}"

@@ -3654,17 +3654,89 @@ def test_pt0_exact_route_refuses_dependency_vector_mismatch(
     source_key = capture.capture_sequence[-1]["key"]
     source_entry = capture.entries[_key_hash(source_key)]
     query_key = copy.deepcopy(source_key)
-    query_key["model"]["model"] = "different-admitted-model"
+    assert "sulfur_side" in query_key
+    query_key.pop("sulfur_side")
+    decoded_source = rrd._decode_payload_for_admission(
+        "equilibrium_post_record",
+        source_entry["payload"],
+        payload_codec_version=source_entry["payload_codec_version"],
+        keys=(source_key,),
+    )
+    assert decoded_source is not None
     monkeypatch.setattr(
         capture,
         "_entry_for_key",
-        lambda *_args, **_kwargs: (source_entry, None),
+        lambda *_args, **_kwargs: (source_entry, decoded_source),
     )
 
     with pytest.raises(PT0CacheMiss):
         capture._lookup("equilibrium_post_record", query_key)
 
     assert capture.hits == 0
+
+
+@pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
+def test_unknown_disclosure_blocks_hit_without_licensing_replacement(
+    tmp_path: Path,
+    persistent: bool,
+) -> None:
+    db_path = (
+        tmp_path / "unknown-disclosure-no-replacement.sqlite"
+        if persistent
+        else None
+    )
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    key = capture._equilibrium_key(sim)
+    artifact = "equilibrium_post_record"
+    original_payload = rrd.canonical_replay_output_projection(
+        artifact,
+        sim,
+        result,
+    )
+    capture._store(artifact, key, original_payload, law_disclosures=[])
+    key_hash = _key_hash(key)
+
+    if persistent:
+        with sqlite3.connect(db_path) as connection:
+            connection.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET law_disclosures_json = ? WHERE key_hash = ?",
+                ("[{}]", key_hash),
+            )
+        replay = PT0DeterminismStore("replay", db_path=db_path)
+    else:
+        capture._entries[key_hash]["law_disclosures"] = [{}]
+        replay = capture
+
+    with pytest.raises(PT0CacheMiss):
+        replay._lookup(artifact, key, sim=sim)
+    assert replay.hits == 0
+
+    replacement = copy.deepcopy(original_payload)
+    replacement["equilibrium_result"]["warnings"] = ["different payload"]
+    if persistent:
+        # Route the replacement through PT1's own guard, as the memory cache
+        # must not mask the persistent collision check.
+        capture._entries.pop(key_hash, None)
+        expected_error = PT1PersistentStoreCorrupt
+    else:
+        expected_error = rrd.PT0CacheCollision
+    with pytest.raises(expected_error, match="payload collision|key collision"):
+        capture._store(artifact, key, replacement, law_disclosures=[])
+
+    if persistent:
+        with sqlite3.connect(db_path) as connection:
+            (stored_payload_hash,) = connection.execute(
+                f"SELECT payload_sha256 FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert stored_payload_hash == rrd._sha256(
+            canonical_json_bytes(original_payload)
+        )
+    else:
+        assert capture._entries[key_hash]["payload"] == original_payload
 
 
 def test_pt0_approximate_route_refuses_dependency_vector_mismatch() -> None:
@@ -9268,6 +9340,45 @@ def test_equilibrium_vapor_provenance_rejects_wrong_consumer_field_types(
     )
 
 
+@pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
+def test_corrupt_repair_notices_raise_before_stale_codec_miss(
+    tmp_path: Path,
+    persistent: bool,
+) -> None:
+    db_path = (
+        tmp_path / "corrupt-notices-stale-codec.sqlite"
+        if persistent
+        else None
+    )
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    artifact = "equilibrium_post_record"
+    key = capture._equilibrium_key(sim)
+    payload = rrd.canonical_replay_output_projection(artifact, sim, result)
+    capture._store(artifact, key, payload, law_disclosures=[])
+    key_hash = _key_hash(key)
+
+    if persistent:
+        with sqlite3.connect(db_path) as connection:
+            connection.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET repair_notices_json = ?, payload_codec_version = ? "
+                "WHERE key_hash = ?",
+                ("{", -1, key_hash),
+            )
+        reader = PT0DeterminismStore("replay", db_path=db_path)
+    else:
+        capture._entries[key_hash]["repair_notices_json"] = "{"
+        capture._entries[key_hash]["payload_codec_version"] = -1
+        reader = capture
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="repair_notices_json is invalid JSON",
+    ):
+        reader._lookup(artifact, key, sim=sim)
+
+
 def test_pt1_non_mapping_payload_misses_and_is_replaceable(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
@@ -9309,6 +9420,38 @@ def test_pt1_non_mapping_payload_misses_and_is_replaceable(
     replay = PT0DeterminismStore("replay", db_path=db_path)
     assert replay._lookup("equilibrium_post_record", key, sim=sim) == current_payload
     assert replay.hits == 1
+
+
+def test_strict_pt1_exact_read_misses_on_non_mapping_payload(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-pt1-non-mapping-payload.sqlite"
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    artifact = "equilibrium_post_record"
+    key = capture._equilibrium_key(sim)
+    payload = rrd.canonical_replay_output_projection(artifact, sim, result)
+    capture._store(artifact, key, payload, law_disclosures=[])
+    key_bytes = canonical_json_bytes(key)
+    key_hash = _key_hash(key)
+    non_mapping_bytes = b"[7]"
+    with sqlite3.connect(db_path) as connection:
+        connection.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (non_mapping_bytes, rrd._sha256(non_mapping_bytes), key_hash),
+        )
+
+    strict_reader = PT1PersistentEquilibriumStore(
+        db_path,
+        strict_vapor_gate=True,
+    )
+    assert strict_reader.get(
+        artifact=artifact,
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
 
 
 def test_equilibrium_replay_result_is_deep_copied_from_cached_payload() -> None:
