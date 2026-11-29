@@ -102,6 +102,26 @@ def _numeric_output_digest(cache_value) -> str:
     return hashlib.sha256(encoded).hexdigest()
 
 
+def test_engine_chemistry_versions_classify_every_producer_and_probe() -> None:
+    from simulator.battery.enums import Engine
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        BATTERY_ENGINE_NAMES,
+    )
+
+    battery_engines = set(engine_cache.BATTERY_OPENABLE_ENGINE_IDS)
+    producer_only = engine_cache.PRODUCER_ONLY_ENGINE_IDS
+    versioned = set(engine_cache.ENGINE_CHEMISTRY_VERSION)
+
+    assert battery_engines.isdisjoint(producer_only)
+    assert versioned == battery_engines | producer_only
+    assert battery_engines <= {engine.value for engine in Engine}
+    assert battery_engines <= set(BATTERY_ENGINE_NAMES)
+    assert producer_only.isdisjoint({engine.value for engine in Engine})
+    assert producer_only.isdisjoint(BATTERY_ENGINE_NAMES)
+    assert producer_only <= set(ENGINE_GOLDEN_PROBES)
+    assert set(ENGINE_GOLDEN_PROBES) == versioned
+
+
 def _backend_cache_value(engine_name: str, result):
     from simulator.melt_backend.base import EquilibriumResult, equilibrium_to_hot
 

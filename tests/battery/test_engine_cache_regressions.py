@@ -12,7 +12,13 @@ from simulator.diagnostic_helpers import binary_pot_battery as battery
 pytestmark = pytest.mark.engine_cache_off
 
 
-@pytest.mark.parametrize("engine", tuple(engine_cache.ENGINE_CHEMISTRY_VERSION))
+def test_battery_opener_rejects_producer_only_components():
+    for producer in engine_cache.PRODUCER_ONLY_ENGINE_IDS:
+        with pytest.raises(ValueError, match="not battery-openable"):
+            battery._open_battery_engine_with_settings(producer)
+
+
+@pytest.mark.parametrize("engine", engine_cache.BATTERY_OPENABLE_ENGINE_IDS)
 def test_every_normalized_prediction_setting_changes_the_key(engine):
     normalized = battery.normalize_engine_settings(engine, None)
     settings = engine_cache.engine_cache_settings(engine, normalized)
@@ -22,7 +28,7 @@ def test_every_normalized_prediction_setting_changes_the_key(engine):
         assert engine_cache.engine_cache_key(engine, engine_cache.ENGINE_CHEMISTRY_VERSION[engine], {"engine_settings": changed}) != original, name
 
 
-@pytest.mark.parametrize("engine", tuple(engine_cache.ENGINE_CHEMISTRY_VERSION))
+@pytest.mark.parametrize("engine", engine_cache.BATTERY_OPENABLE_ENGINE_IDS)
 def test_isolated_request_keys_cover_all_consumed_physics_inputs(engine, monkeypatch):
     keys = []
 

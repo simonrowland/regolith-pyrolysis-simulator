@@ -2636,7 +2636,7 @@ def test_runtime_identity_is_captured_once_when_each_engine_opens(
         )
 
     monkeypatch.setattr(battery, "_open_resolved_backend", fake_open_resolved_backend)
-    engines = tuple(engine_cache.ENGINE_CHEMISTRY_VERSION)
+    engines = engine_cache.BATTERY_OPENABLE_ENGINE_IDS
     for engine in engines:
         for _ in range(3):
             battery._open_battery_engine_with_settings(engine)

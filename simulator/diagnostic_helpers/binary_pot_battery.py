@@ -5267,6 +5267,13 @@ def _open_battery_engine_with_settings(
     """Resolve one battery engine. Unavailable is a typed handle, not a crash."""
 
     from simulator.backends import BackendUnavailableError
+    from simulator.engine_cache import (
+        BATTERY_OPENABLE_ENGINE_IDS,
+        record_engine_open,
+    )
+
+    if name not in BATTERY_OPENABLE_ENGINE_IDS:
+        raise ValueError(f"engine {name!r} is not battery-openable")
 
     identity_block = _engine_identities_from_toml().get(name, {})
     normalized_settings = normalize_engine_settings(name, engine_settings)
@@ -5276,8 +5283,6 @@ def _open_battery_engine_with_settings(
             engine_settings,
             normalized_settings=normalized_settings,
         )
-        from simulator.engine_cache import record_engine_open
-
         record_engine_open(name, backend)
         if name in IMCC_ENGINE_NAMES and hasattr(backend, "_identity"):
             identity_block = {**identity_block, **dict(backend._identity)}

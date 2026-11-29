@@ -491,6 +491,20 @@ ENGINE_CHEMISTRY_VERSION = {
     "sulfsat": 1,
 }
 
+# Chemistry-versioned cache producers include both independent battery engines
+# and result-producing components serialized inside another engine's result.
+# Keep these partitions explicit: battery entry points must not infer that
+# every producer can be opened as a standalone engine.
+BATTERY_OPENABLE_ENGINE_IDS = (
+    "openimcc",
+    "internal-analytical",
+    "vaporock",
+    "magemin",
+    "alphamelts",
+    "thermoengine",
+)
+PRODUCER_ONLY_ENGINE_IDS = frozenset({"sulfsat"})
+
 
 class EngineCacheChemistryVersionError(ValueError):
     """The requested producer has no engine-cache chemistry version."""
