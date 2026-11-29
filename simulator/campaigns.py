@@ -38,7 +38,13 @@ from simulator.lab_schedule import (
     pO2_setpoint_mbar_from_schedule,
     schedule_sample_time_h,
 )
-from simulator.process_timestep import PROCESS_HOUR_S, advance_hour_counter
+from simulator.process_timestep import (
+    PROCESS_HOUR_S,
+    ProcessTimestep,
+    ProcessTimestepRefusal,
+    advance_hour_counter,
+    duration_step_count,
+)
 from simulator.furnace_materials import (
     FURNACE_CEILING_FALLBACK_C,
     FURNACE_MAX_T_BOUNDS_C,
@@ -110,6 +116,7 @@ def parse_campaign_override_value(
 
 C2A_STAGED_DEPLETION_FLUX_DECAY_FRACTION_FLOOR = 0.01
 C2A_STAGED_DEPLETION_YIELD_FLOOR_MOL = 1.0e-12
+CAMPAIGN_CLOCK_TOLERANCE_HR = 1.0e-9
 C2A_STAGED_GAS_COVER_PN2_SWEEP = 'pn2_sweep'
 C2A_STAGED_GAS_COVER_PO2_HOLD = 'po2_hold'
 C2A_STAGED_GAS_COVER_MODES = frozenset({
@@ -331,27 +338,6 @@ class CampaignHoldAcquisitionRefusal(CampaignEndpointRefusal):
 
 class CampaignC4EndpointRefusal(CampaignEndpointRefusal):
     """Typed refusal when C4 cannot acquire or retain its process window."""
-
-
-class CampaignSubhourHourClockRefusal(ValueError):
-    """A short process step reached a clock that still counts whole hours.
-
-    C2A staged duration stays ``max(1, int(duration_h))`` and C4's
-    in-window time still counts snapshots. Those expressions are the
-    hourly campaign. A step that is not one hour must not walk them.
-    """
-
-    reason = 'subhour_hour_clock_refused'
-    terminal_refusal = True
-
-    def __init__(self, diagnostic: Mapping[str, object]):
-        self.diagnostic = dict(diagnostic)
-        self.diagnostic.setdefault('status', 'refused')
-        self.diagnostic.setdefault('reason', self.reason)
-        detail = self.diagnostic.get('detail')
-        super().__init__(
-            f'{self.reason}: {detail}' if detail else self.reason
-        )
 
 
 @lru_cache(maxsize=None)
@@ -655,7 +641,7 @@ class CampaignManager:
         self.c0_first_melt_backstop = False
         self.c5_enabled = False
         self._c2a_staged_stage_idx: int = 0
-        self._c2a_staged_stage_start_hour: int = 0
+        self._c2a_staged_stage_start_hour: float = 0.0
         self._c2a_staged_peak_flux_by_species: dict[str, float] = {}
         self._c2a_staged_cumulative_yield_mol_by_species: dict[str, float] = {}
         self._c2a_staged_last_log_slope_by_species: dict[str, float] = {}
@@ -1531,7 +1517,9 @@ class CampaignManager:
         - Opportunity hours exclude fully transport-throttled isothermal
           holds so the 60 h budget is preheat opportunity, not holdup drain.
         Sanity: with no throttle telemetry / no holds, equals
-        completed_campaign_hour (bit-identical to pre-fix unit tests).
+        completed_campaign_hour. Each eligible historical/current interval
+        contributes dt_h process hours, so dt_h == 1 preserves the original
+        one-hour-per-snapshot budget exactly.
         """
         if not c4_snapshots:
             # No prior telemetry: preserve wall-clock semantics (unit tests
@@ -1544,7 +1532,7 @@ class CampaignManager:
             # yet. completed_campaign_hour still advances wall clock elsewhere.
             return 0.0
 
-        prior_opportunity = sum(
+        prior_opportunity_steps = sum(
             1
             for snapshot in c4_snapshots
             if not self._c4_snapshot_was_transport_hold(snapshot)
@@ -1552,7 +1540,12 @@ class CampaignManager:
         current_counts = current_acquired or not self._c4_current_is_transport_hold(
             transport_state
         )
-        return float(prior_opportunity + int(current_counts))
+        # Each eligible snapshot/current interval contributes dt_h hours. With
+        # one-hour steps this is the old one-hour-per-snapshot count exactly.
+        return float(
+            (prior_opportunity_steps + int(current_counts))
+            * self._process_dt_h
+        )
 
     @staticmethod
     def c6_at_hold_target(
@@ -1604,26 +1597,60 @@ class CampaignManager:
         label = f"{self._campaign_config_key(campaign)}.{key}"
         return self._required_float(endpoint.get(key), label)
 
-    def _refuse_subhour_hour_clock(self, clock: str) -> None:
-        """Refuse a short step before an hour-counted clock runs.
+    def _process_step_count_at_hour(self, process_hour: float) -> int:
+        """Recover the grid step from process time without summing floats.
 
-        ``_process_dt_h == 1.0`` is the hourly path and returns without
-        touching the clock. C0 and C7 do not call this.
+        Core records campaign time as ``step_index * dt_h``. Dividing by
+        ``dt_h`` and rounding removes the representation error from steps
+        such as 1200 s (1/3 h); for ``dt_h == 1`` this returns the original
+        integer hour count.
         """
 
-        if self._process_dt_h == 1.0:
-            return
-        raise CampaignSubhourHourClockRefusal({
-            'clock': clock,
-            'process_dt_h': float(self._process_dt_h),
-            'detail': f'{clock} still counts whole hours',
-        })
+        return max(0, int(round(float(process_hour) / self._process_dt_h)))
+
+    def _process_step_limit(self, duration_h: float) -> int:
+        """Return the first step count whose process time reaches a duration.
+
+        ``duration_step_count`` handles limits within 1e-9 h of an exact grid
+        point. Otherwise the boundary is the ceiling step, with the same
+        1e-9 h tolerance for float conversion. Thus D hours ends at the first
+        n for which n*dt_h reaches D; at dt_h == 1 h this remains D ticks.
+        """
+
+        duration = float(duration_h)
+        if duration <= 0.0:
+            return 0
+        timestep = ProcessTimestep(
+            dt_s=float(self._process_dt_h) * float(PROCESS_HOUR_S),
+            dt_h=float(self._process_dt_h),
+        )
+        step_ratio = duration / float(self._process_dt_h)
+        tolerance_in_steps = (
+            CAMPAIGN_CLOCK_TOLERANCE_HR / float(self._process_dt_h)
+        )
+        if math.isclose(
+            step_ratio,
+            round(step_ratio),
+            rel_tol=0.0,
+            abs_tol=tolerance_in_steps,
+        ):
+            try:
+                return duration_step_count(duration, timestep)
+            except ProcessTimestepRefusal as exc:
+                if exc.reason != 'timestep_does_not_divide_duration':
+                    raise
+        return max(
+            1,
+            int(math.ceil(step_ratio - tolerance_in_steps)),
+        )
 
     def _configured_staged_max_hold_hr(self,
                                        campaign: CampaignPhase) -> float:
         max_hold_hr = self._configured_max_hold_hr(campaign)
         stages = self._c2a_staged_enabled_stages()
-        self._refuse_subhour_hour_clock('c2a_staged_duration_clamp')
+        # The clamp is the sum of stage-duration limits in process hours,
+        # each at least one hour. At dt_h == 1 each limit still spans the
+        # same whole-hour steps; shorter steps subdivide those same hours.
         total_hours = 0
         for idx, stage in enumerate(stages):
             if not isinstance(stage, dict):
@@ -1776,26 +1803,32 @@ class CampaignManager:
 
     def _c2a_staged_stage_by_hour(
         self,
-        campaign_hour: int,
+        campaign_hour: float,
         stages: list,
     ) -> dict | None:
         if not isinstance(stages, list) or not stages:
             return None
-        self._refuse_subhour_hour_clock('c2a_staged_duration_clamp')
-        hour = max(0, int(campaign_hour))
-        elapsed = 0
+        # Stage durations are process-hour limits. Compare integer step counts
+        # so 1/3 h steps do not move a boundary by a floating-point ulp. A
+        # one-hour step gives the old integer campaign_hour and identical
+        # stage transitions.
+        step = self._process_step_count_at_hour(campaign_hour)
+        elapsed_steps = 0
         selected = stages[-1]
         for stage in stages:
             if not isinstance(stage, dict):
                 continue
-            duration = max(1, int(self._float(stage.get('duration_h'), 1.0)))
-            if hour < elapsed + duration:
+            duration_h = max(
+                1, int(self._float(stage.get('duration_h'), 1.0))
+            )
+            duration_steps = self._process_step_limit(float(duration_h))
+            if step < elapsed_steps + duration_steps:
                 selected = stage
                 break
-            elapsed += duration
+            elapsed_steps += duration_steps
         return selected if isinstance(selected, dict) else None
 
-    def _c2a_staged_active_stage(self, campaign_hour: int) -> dict | None:
+    def _c2a_staged_active_stage(self, campaign_hour: float) -> dict | None:
         stages = self._c2a_staged_enabled_stages()
         if (
                 self._c2a_staged_depletion_flux_decay_fraction() <= 0.0
@@ -3211,6 +3244,10 @@ class CampaignManager:
 
         elif campaign == CampaignPhase.C2A_STAGED:
             max_hold_hr = self._configured_staged_max_hold_hr(campaign)
+            completed_campaign_steps = (
+                self._process_step_count_at_hour(melt.campaign_hour) + 1
+            )
+            max_hold_steps = self._process_step_limit(max_hold_hr)
             legacy_fraction = self._c2a_staged_depletion_flux_decay_fraction()
             stages = self._c2a_staged_enabled_stages()
             has_log_slope_depletion = self._c2a_staged_has_log_slope_depletion(stages)
@@ -3220,7 +3257,7 @@ class CampaignManager:
                     'per-stage depletion_log_slope_epsilon_per_hr'
                 )
             if legacy_fraction <= 0.0 and not has_log_slope_depletion:
-                if completed_campaign_hour >= max_hold_hr:
+                if completed_campaign_steps >= max_hold_steps:
                     self.last_c2a_staged_termination = {
                         'reason': 'fixed_duration',
                         'campaign_hour': int(melt.campaign_hour),
@@ -3229,7 +3266,7 @@ class CampaignManager:
                 return False
 
             if not stages:
-                if completed_campaign_hour >= max_hold_hr:
+                if completed_campaign_steps >= max_hold_steps:
                     self.last_c2a_staged_termination = {
                         'reason': 'fixed_duration',
                         'campaign_hour': int(melt.campaign_hour),
@@ -3246,16 +3283,21 @@ class CampaignManager:
             endpoint = stage.get('endpoint', {})
             if not isinstance(endpoint, Mapping):
                 endpoint = {}
-            stage_elapsed_h = advance_hour_counter(
-                melt.campaign_hour - self._c2a_staged_stage_start_hour,
-                self._process_dt_h,
+            stage_elapsed_steps = (
+                self._process_step_count_at_hour(melt.campaign_hour)
+                - self._process_step_count_at_hour(
+                    self._c2a_staged_stage_start_hour
+                )
+                + 1
             )
-            self._refuse_subhour_hour_clock('c2a_staged_duration_clamp')
+            stage_elapsed_h = stage_elapsed_steps * self._process_dt_h
             duration_h = max(1, int(self._float(stage.get('duration_h'), 1.0)))
+            duration_steps = self._process_step_limit(float(duration_h))
             min_hold_h = self._float(
                 endpoint.get('min_hold_h', endpoint.get('min_hold_hr')),
                 1.0,
             )
+            min_hold_steps = self._process_step_limit(min_hold_h)
             log_slope_epsilon = (
                 self._c2a_staged_stage_depletion_log_slope_epsilon_per_hr(stage)
             )
@@ -3266,7 +3308,7 @@ class CampaignManager:
                     epsilon_per_hr=log_slope_epsilon,
                 )
                 depletion_complete = (
-                    stage_elapsed_h >= min_hold_h
+                    stage_elapsed_steps >= min_hold_steps
                     and log_slope_complete
                 )
                 depletion_reason = 'depletion_log_slope'
@@ -3289,7 +3331,7 @@ class CampaignManager:
                     if species_name in species and peak > 0.0
                 }
                 depletion_complete = (
-                    stage_elapsed_h >= min_hold_h
+                    stage_elapsed_steps >= min_hold_steps
                     and bool(observed_peaks)
                     and all(
                         max(
@@ -3306,7 +3348,10 @@ class CampaignManager:
             else:
                 depletion_complete = False
                 depletion_reason = 'duration_cap_timeout'
-            stage_timeout = stage_elapsed_h >= duration_h
+            # The cap is D process hours from this stage's start. Counting
+            # steps reaches the first end-of-step at or beyond D; at one-hour
+            # dt this remains the original duration_h tick.
+            stage_timeout = stage_elapsed_steps >= duration_steps
             final_stage = stage_idx >= len(stages) - 1
             if depletion_complete or stage_timeout:
                 reason = depletion_reason if depletion_complete else 'duration_cap_timeout'
@@ -3333,15 +3378,14 @@ class CampaignManager:
                         detail=reason,
                     )
                 self._c2a_staged_stage_idx = stage_idx + 1
-                self._c2a_staged_stage_start_hour = advance_hour_counter(
-                    melt.campaign_hour,
-                    self._process_dt_h,
-                )
+                self._c2a_staged_stage_start_hour = (
+                    self._process_step_count_at_hour(melt.campaign_hour) + 1
+                ) * self._process_dt_h
                 self._c2a_staged_peak_flux_by_species = {}
                 self._c2a_staged_cumulative_yield_mol_by_species = {}
                 self._c2a_staged_last_log_slope_by_species = {}
                 return False
-            if completed_campaign_hour >= max_hold_hr:
+            if completed_campaign_steps >= max_hold_steps:
                 self.last_c2a_staged_termination = {
                     'reason': 'max_hold_ceiling',
                     'stage': self._c2a_staged_stage_label(stage),
@@ -3547,13 +3591,19 @@ class CampaignManager:
 
             if residual_na_atom_mol <= na_limit_atom_mol:
                 window_low_C, window_high_C = self._c4_temperature_window()
-                completed_window_hr = float(sum(
+                completed_window_steps = sum(
                     snapshot.campaign == CampaignPhase.C4
                     and window_low_C <= float(snapshot.temperature_C) <= window_high_C
                     for snapshot in record.snapshots
                 ) + int(
                     window_low_C <= float(melt.temperature_C) <= window_high_C
-                ))
+                )
+                # This is elapsed in-window process time. Each historical or
+                # current step contributes dt_h; at one-hour dt the step count
+                # remains the exact hourly snapshot count.
+                completed_window_hr = (
+                    completed_window_steps * self._process_dt_h
+                )
                 self.last_c4_termination = {
                     'outcome': 'endpoint_met',
                     'stop_reason': 'endpoint_met',
@@ -3583,14 +3633,14 @@ class CampaignManager:
             ]
             current_acquired = float(melt.temperature_C) >= window_low_C
             if not prior_acquisition_indexes and not current_acquired:
-                # Acquisition budget is preheat *opportunity*, not wall clock
+                # max_target_acquisition_hr budgets preheat *opportunity* in
+                # process hours, not wall clock
                 # while Loop-3 zeros the ramp for overhead-holdup drain
                 # (see _c4_acquisition_opportunity_hr). Wall campaign hours
                 # remain in the diagnostic for operator forensics.
-                # Empty history returns the campaign hour. A non-empty
-                # history counts snapshots, which is the hourly clock.
-                if c4_snapshots:
-                    self._refuse_subhour_hour_clock('c4_acquisition_count')
+                # Empty history returns the campaign hour. For recorded
+                # history, every non-held snapshot contributes dt_h process
+                # hours; at dt_h == 1 this is the original snapshot count.
                 acquisition_elapsed_hr = self._c4_acquisition_opportunity_hr(
                     completed_campaign_hour=completed_campaign_hour,
                     c4_snapshots=c4_snapshots,
@@ -3611,11 +3661,14 @@ class CampaignManager:
                 # Unit: hours. Sanity: CI path holds ~50-90 h (17 kg holdup
                 # at ~0.35 kg/hr) < 100 h budget, unaffected; a plant held
                 # 100+ hours with no ramp ends C4 as a flagged time cap.
-                if (
-                    completed_campaign_hour - acquisition_elapsed_hr
-                ) >= (
+                held_process_steps = (
+                    self._process_step_count_at_hour(completed_campaign_hour)
+                    - self._process_step_count_at_hour(acquisition_elapsed_hr)
+                )
+                held_process_limit_steps = self._process_step_limit(
                     acquisition_limit_hr + process_limit_hr
-                ):
+                )
+                if held_process_steps >= held_process_limit_steps:
                     diagnostic = {
                         'outcome': C4_PREHEAT_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
                         'stop_reason': 'time_cap',
@@ -3641,7 +3694,12 @@ class CampaignManager:
                     return self._end_at(
                         "time_cap", detail=C4_PREHEAT_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
                     )
-                if acquisition_elapsed_hr >= acquisition_limit_hr:
+                acquisition_opportunity_steps = (
+                    self._process_step_count_at_hour(acquisition_elapsed_hr)
+                )
+                if acquisition_opportunity_steps >= self._process_step_limit(
+                    acquisition_limit_hr
+                ):
                     diagnostic = {
                         'outcome': C4_TARGET_WINDOW_ACQUISITION_REFUSAL_REASON,
                         'stop_reason': 'time_cap',
@@ -3677,29 +3735,23 @@ class CampaignManager:
                 <= float(snapshot.temperature_C)
                 <= window_high_C
             ]
-            self._refuse_subhour_hour_clock('c4_snapshot_window')
-            completed_window_hr = float(
-                len(prior_in_window) + int(current_in_window)
+            # C4's min/max hold limits are process hours. Multiplying the
+            # in-window step count by dt_h avoids float-sum drift; at dt_h == 1
+            # this is the same one-hour-per-snapshot window as before.
+            completed_window_steps = len(prior_in_window) + int(current_in_window)
+            completed_window_hr = (
+                completed_window_steps * self._process_dt_h
             )
             if prior_acquisition_indexes:
-                acquisition_completed_hour = (
-                    completed_campaign_hour
-                    - len(c4_snapshots)
-                    + prior_acquisition_indexes[0]
+                # Wall-clock time includes the first acquired interval and
+                # every C4 interval through the current step. At dt_h == 1,
+                # this matches the prior completed-hour/index expression.
+                process_elapsed_steps = (
+                    len(c4_snapshots) - prior_acquisition_indexes[0] + 1
                 )
             else:
-                acquisition_completed_hour = completed_campaign_hour
-            if self._process_dt_h == 1.0:
-                process_elapsed_hr = (
-                    completed_campaign_hour - acquisition_completed_hour + 1.0
-                )
-            else:
-                process_elapsed_hr = (
-                    float(completed_campaign_hour)
-                    - float(acquisition_completed_hour)
-                    + float(self._process_dt_h)
-                )
-
+                process_elapsed_steps = 1
+            process_elapsed_hr = process_elapsed_steps * self._process_dt_h
             signal_armed = any(
                 window_low_C
                 <= float(snapshot.temperature_C)
@@ -3713,7 +3765,9 @@ class CampaignManager:
             if (
                 current_in_window
                 and signal_armed
-                and completed_window_hr >= min_hold_hr
+                and completed_window_steps >= self._process_step_limit(
+                    min_hold_hr
+                )
             ):
                 rate = self._require_finite_nonnegative_depletion_signal(
                     rate,
@@ -3732,7 +3786,12 @@ class CampaignManager:
                         **residual_fields('mg_signal_depleted'),
                     }
                     return self._end_at("endpoint_met", detail="mg_signal_depleted")
-            if current_in_window and completed_window_hr >= max_hold_hr:
+            if (
+                current_in_window
+                and completed_window_steps >= self._process_step_limit(
+                    max_hold_hr
+                )
+            ):
                 outcome = (
                     'max_hold_signal_not_depleted'
                     if signal_armed
@@ -3750,7 +3809,9 @@ class CampaignManager:
                 }
                 return self._end_at("time_cap", detail=outcome)
 
-            if process_elapsed_hr >= process_limit_hr:
+            if process_elapsed_steps >= self._process_step_limit(
+                process_limit_hr
+            ):
                 # Preserve the specific wall-clock outcome:
                 # - still in-window at the process ceiling → wall-clock
                 #   exhaustion (operator max_hold can exceed this ceiling via

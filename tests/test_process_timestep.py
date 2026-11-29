@@ -47,7 +47,6 @@ from simulator.accounting.run_artifact import (
 )
 from simulator.campaigns import (
     CampaignManager,
-    CampaignSubhourHourClockRefusal,
 )
 from simulator.thermal_train import ThermalTrainSubhourRefusal
 from simulator.state import (
@@ -898,19 +897,13 @@ def _c4_feed_ledger_above_the_limit():
     )
 
 
-def test_subhour_c2a_duration_clamp_and_c4_window_are_refused():
-    """A short step must not walk an hour-counted campaign clock.
+def test_subhour_c2a_duration_clamp_and_c4_window_use_process_hours():
+    """Staged duration and C4 window counters scale with process time.
 
-    C2A stage length is still ``max(1, int(duration_h))``. C4's
-    in-window time still counts snapshots. Both raise
-    ``subhour_hour_clock_refused`` when the process step is not one
-    hour. The hourly call keeps the clamp and the snapshot count.
-    C0 and C7 at the same short step do not raise.
+    Each C2A stage limit remains an hour duration. C4's current window
+    contributes dt_h per process step. The hourly path keeps the same
+    clamp and window count.
 
-    Mutation: deleting ``_refuse_subhour_hour_clock`` from a live site
-    lets that site return a stage, a hold, or ``False`` instead of
-    the typed refusal. Deleting it from C0 would be a different bug;
-    this test requires the short C0 call to return.
     """
 
     manager = CampaignManager(_load_yaml("setpoints.yaml"))
@@ -926,32 +919,27 @@ def test_subhour_c2a_duration_clamp_and_c4_window_are_refused():
     assert selected["name"] == "alkali_early_fe"
 
     manager._process_dt_h = 0.25
-    with pytest.raises(CampaignSubhourHourClockRefusal) as max_hold:
-        manager._configured_staged_max_hold_hr(CampaignPhase.C2A_STAGED)
-    assert max_hold.value.reason == "subhour_hour_clock_refused"
-    assert max_hold.value.terminal_refusal is True
-    assert max_hold.value.diagnostic["clock"] == "c2a_staged_duration_clamp"
-    assert max_hold.value.diagnostic["process_dt_h"] == 0.25
-
-    with pytest.raises(CampaignSubhourHourClockRefusal) as stage_pick:
-        manager._c2a_staged_stage_by_hour(0, stages)
-    assert stage_pick.value.diagnostic["clock"] == "c2a_staged_duration_clamp"
+    assert manager._configured_staged_max_hold_hr(
+        CampaignPhase.C2A_STAGED
+    ) == pytest.approx(clamped_hours)
+    selected = manager._c2a_staged_stage_by_hour(0.0, stages)
+    assert selected is not None
+    assert selected["name"] == "alkali_early_fe"
 
     record = BatchRecord(snapshots=[
         HourSnapshot(
             campaign=CampaignPhase.C4,
             temperature_C=1580.0,
+            duration_h=0.25,
             evap_flux=_endpoint_flux(Mg=0.019),
         )
     ])
     melt = _endpoint_melt(CampaignPhase.C4, 1, temperature_C=1580.0)
     flux = _endpoint_flux(Mg=0.019)
-    with pytest.raises(CampaignSubhourHourClockRefusal) as window:
-        manager.check_endpoint(
-            melt, flux, CondensationTrain(), record,
-            atom_ledger=_c4_feed_ledger_above_the_limit(),
-        )
-    assert window.value.diagnostic["clock"] == "c4_snapshot_window"
+    assert manager.check_endpoint(
+        melt, flux, CondensationTrain(), record,
+        atom_ledger=_c4_feed_ledger_above_the_limit(),
+    ) is False
 
     manager._process_dt_h = 1.0
     assert manager.check_endpoint(
@@ -993,9 +981,7 @@ def test_subhour_c2a_duration_clamp_and_c4_window_are_refused():
         staged, empty, train, BatchRecord()
     ) is False
     depletion._process_dt_h = 0.25
-    with pytest.raises(CampaignSubhourHourClockRefusal) as duration:
-        depletion.check_endpoint(staged, empty, train, BatchRecord())
-    assert duration.value.diagnostic["clock"] == "c2a_staged_duration_clamp"
+    assert depletion.check_endpoint(staged, empty, train, BatchRecord()) is False
 
 
 def _k_full_condensation_route():
@@ -1319,43 +1305,30 @@ def test_short_step_residual_flux_is_kilograms_per_hour():
     )
 
 
-def test_subhour_c4_acquisition_count_is_refused():
-    """Below-window C4 must not treat snapshots as hours.
+def test_subhour_c4_acquisition_count_uses_process_hours():
+    """A below-window acquisition budget counts each saved dt_h interval."""
 
-    One snapshot at 1150 C is still below the 1580 C window. The
-    hourly call counts that snapshot and stays under the 60 h limit.
-    A 0.25 h step raises ``c4_acquisition_count`` before the count is
-    compared with the limit. Empty history is not this clock.
-
-    Mutation: delete the ``c4_acquisition_count`` refusal. The short
-    call then returns ``False`` or raises ``CampaignC4EndpointRefusal``.
-    """
-
-    manager = CampaignManager(_load_yaml("setpoints.yaml"))
+    setpoints = _load_yaml("setpoints.yaml")
+    setpoints["campaigns"]["C4"]["max_target_acquisition_hr"] = 0.5
+    manager = CampaignManager(setpoints)
     record = BatchRecord(snapshots=[
         HourSnapshot(
             campaign=CampaignPhase.C4,
             temperature_C=1150.0,
+            duration_h=0.25,
             evap_flux=_endpoint_flux(Mg=0.0),
         )
     ])
-    melt = _endpoint_melt(CampaignPhase.C4, 1, temperature_C=1150.0)
+    melt = _endpoint_melt(CampaignPhase.C4, 0.25, temperature_C=1150.0)
     flux = _endpoint_flux(Mg=0.0)
     train = CondensationTrain()
     ledger = _c4_feed_ledger_above_the_limit()
-    manager._process_dt_h = 1.0
+    manager._process_dt_h = 0.25
     assert manager.check_endpoint(
         melt, flux, train, record, atom_ledger=ledger,
-    ) is False
-    manager._process_dt_h = 0.25
-    with pytest.raises(CampaignSubhourHourClockRefusal) as acquired:
-        manager.check_endpoint(
-            melt, flux, train, record, atom_ledger=ledger,
-        )
-    assert acquired.value.reason == "subhour_hour_clock_refused"
-    assert acquired.value.terminal_refusal is True
-    assert acquired.value.diagnostic["clock"] == "c4_acquisition_count"
-    assert acquired.value.diagnostic["process_dt_h"] == 0.25
+    ) is True
+    assert manager.last_c4_termination["acquisition_opportunity_hr"] == 0.5
+    assert manager.last_c4_termination["completed_campaign_hour"] == 0.5
 
 
 def test_subhour_thermal_train_refuses_snapshot_hours():
