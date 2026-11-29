@@ -31,12 +31,15 @@ def test_chromia_fusion_matches_printed_janaf_1800_k_rows():
 
 
 def test_sio2_accepted_melting_anchor_matches_o038_page():
-    """Chase 1998 JANAF O-038 fusion data prints 1996 +/- 5 K.
+    """Chase 1998 JANAF O-038 prints the high-cristobalite fusion marker.
 
-    The transition is high cristobalite -> liquid.
+    The O-038 high-cristobalite -> liquid marker is 1996 +/- 5 K; the owner
+    carries that printed point and half-width on JANAFFusionEnergy.
     """
     fusion = janaf_fusion_energy("SiO2", Decimal("1996"))
 
+    # Re-derived from the O-038 high-cristobalite -> liquid marker: its printed
+    # nominal temperature is 1996 K and its printed uncertainty is +/- 5 K.
     assert fusion.accepted_melting_temperature_K == Decimal("1996")
     assert fusion.accepted_melting_temperature_uncertainty_K == Decimal("5")
 

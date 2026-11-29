@@ -18792,8 +18792,11 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         source_id="kems-051-allibert-1981",
     )
 
-    # JANAF CaO(l)-CaO(cr) is 29.537 kJ/mol at 2000 K; at its 3200 K
-    # crossing it is zero, so the conversion is exactly unity there.
+    # The owner selects JANAF Ca-027/Ca-028: their 2000 K delta-f G values
+    # (-401.713 and -372.176 kJ/mol) differ by 29.537 kJ/mol; their equal
+    # 3200 K values (-176.673) make the owner crossing exactly 3200.0 K and
+    # delta-G zero there. Ca-028's printed transition is 2886 K, so the
+    # 2000 K notices below derive distance=3200-2000=1200 K and accepted_Tm.
     fusion = janaf_fusion_energy("CaO", temperature)
     assert fusion.delta_g_fus_kJ_per_mol == Decimal("29.537")
     assert fusion.melting_temperature_K == Decimal("3200.0")
@@ -18810,6 +18813,13 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         fusion_comparison_reference(at_melting_reference).value.point
         == Decimal("1")
     )
+    # For Al-096/Al-100, the owner pair's delta-f G differences are 14.299
+    # at 2000 K and 10.217 at 2100 K; linear interpolation to 2060 K gives
+    # 14.299 + 0.6*(10.217-14.299) = 11.8498 kJ/mol. The differences at
+    # 2300/2400 K are 1.280/-3.545, so the owner's zero is
+    # 2300 + 100*1.280/(1.280+3.545) = 2326.528497... K. Al-096's printed
+    # 2327.000 K ALPHA <--> LIQUID marker supplies the accepted-Tm notice;
+    # subtracting the 2060 K query gives the asserted 266.528497... K distance.
     alumina_fusion = janaf_fusion_energy("Al2O3", Decimal("2060"))
     assert alumina_fusion.delta_g_fus_kJ_per_mol == Decimal("11.8498")
     assert alumina_fusion.melting_temperature_K == Decimal(
@@ -18854,10 +18864,14 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         for notice in converted_alumina.notices
     )
     silica_fusion = janaf_fusion_energy("SiO2", Decimal("1933"))
+    # The owner selects high-cristobalite O-035/O-038. Their delta-f G
+    # differences are +0.427 kJ/mol at 1900 K and -0.025 at 2000 K, so at
+    # 1933 K the owner gives 0.427 + 0.33*(-0.452) = 0.27784 kJ/mol; its
+    # linearly bracketed crossing is 1900 + 100*0.427/0.452 =
+    # 1994.469026... K. Separately, O-038 prints the high-cristobalite ->
+    # liquid anchor at 1996 +/- 5 K, which the owner returns as accepted Tm.
     assert silica_fusion.delta_g_fus_kJ_per_mol == Decimal("0.27784")
     assert Decimal("1994.4") < silica_fusion.melting_temperature_K < Decimal("1994.5")
-    # Re-pinned from Chase 1998 JANAF O-038's printed high-cristobalite
-    # fusion anchor.
     assert silica_fusion.accepted_melting_temperature_K == Decimal("1996")
 
     allibert_1933 = replace(
