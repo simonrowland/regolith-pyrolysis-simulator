@@ -20790,6 +20790,131 @@ def test_registered_reference_default_stratum_mutation_fails_typed_headline(
         assert melt_activity_headline_count() == 0
 
 
+def _direct_unknown_reference_prediction():
+    context, observation = _unknown_reference_activity_case(formula="CaO")
+    experiment = context.experiments[observation.experiment_id]
+    prediction = predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL,
+        observation,
+        experiment=experiment,
+        isolated=False,
+    )
+    return context, observation, prediction
+
+
+def test_direct_prediction_carries_effective_reference_and_typed_default() -> None:
+    from simulator.battery.waypoints import _registered_melt_activity_reference_default
+
+    _context, observation, prediction = _direct_unknown_reference_prediction()
+    default = _registered_melt_activity_reference_default(observation)
+
+    assert default is not None and default.standard_state is not None
+    assert default.notice is not None
+    assert prediction.value is not None
+    assert prediction.identity is not None
+    assert prediction.identity.reference_state == State.of(default.standard_state)
+    assert default.notice in prediction.notices
+    assert observation.identity.reference_state.is_unknown
+
+
+def test_direct_prediction_reference_mutation_recreates_unknown_identity(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import score as score_module
+    from simulator.battery.waypoints import _registered_melt_activity_reference_default
+
+    context, observation = _unknown_reference_activity_case(formula="CaO")
+    experiment = context.experiments[observation.experiment_id]
+    default = _registered_melt_activity_reference_default(observation)
+    assert default is not None and default.standard_state is not None
+    monkeypatch.setattr(
+        score_module,
+        "_prediction_observation_with_registered_reference",
+        lambda _engine, row: (row, ()),
+    )
+
+    prediction = predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL,
+        observation,
+        experiment=experiment,
+        isolated=False,
+    )
+
+    with pytest.raises(AssertionError):
+        assert prediction.identity.reference_state == State.of(default.standard_state)
+
+
+def test_direct_prediction_preserves_a_supplied_typed_engine_reference(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import score as score_module
+    from simulator.battery.waypoints import _registered_melt_activity_reference_default
+
+    context, observation = _unknown_reference_activity_case(formula="CaO")
+    experiment = context.experiments[observation.experiment_id]
+    default = _registered_melt_activity_reference_default(observation)
+    assert default is not None and default.standard_state is not None
+    supplied_state = replace(
+        default.standard_state,
+        endmember=replace(
+            default.standard_state.endmember,
+            phase=Phase.CR,
+            polymorph=State.of(Polymorph.LIME),
+        ),
+    )
+    supplied_identity = replace(
+        observation.identity,
+        reference_state=State.of(supplied_state),
+    )
+    supplied_prediction = EnginePrediction(
+        engine=Engine.INTERNAL_ANALYTICAL,
+        channel=score_module.ENGINE_CHANNELS[Engine.INTERNAL_ANALYTICAL],
+        execution=Execution(state=ExecutionState.PRODUCED),
+        value=Decimal("0.4"),
+        unit=QUANTITY_UNITS[Quantity.ACTIVITY],
+        identity=supplied_identity,
+    )
+    monkeypatch.setattr(
+        score_module,
+        "_engine_prediction_or_unparseable_component",
+        lambda *_args, **_kwargs: supplied_prediction,
+    )
+
+    prediction = predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL,
+        observation,
+        experiment=experiment,
+        isolated=False,
+    )
+
+    assert prediction.identity == supplied_identity
+    assert default.notice in prediction.notices
+
+
+def test_direct_prediction_result_can_be_compiled_without_losing_reference_flag() -> None:
+    from simulator.battery.score import (
+        _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT,
+        flagged_strata,
+    )
+
+    context, observation, prediction = _direct_unknown_reference_prediction()
+    residual, candidate = compile_residual(
+        observation,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+        prediction=prediction,
+    )
+
+    assert residual.numeric is not None
+    assert residual.refusal is None
+    assert _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT in flagged_strata(
+        residual.notices
+    )
+    assert candidate is not None
+    assert candidate.identity.reference_state == prediction.identity.reference_state
+    assert observation.identity.reference_state.is_unknown
+
+
 @pytest.mark.parametrize("formula", ["CaO", "MgO"])
 def test_unknown_cao_and_mgo_references_are_callable_with_liquid_default(
     formula: str,
@@ -20854,10 +20979,7 @@ def test_typed_candidate_crystal_reference_is_preserved_and_rejected_cross_frame
     assert candidate.identity.reference_state == State.of(crystal_state)
 
 
-@pytest.mark.parametrize(
-    ("formula", "polymorph"),
-    [("MgO", Polymorph.PERICLASE), ("SiO2", Polymorph.QUARTZ)],
-)
+@pytest.mark.parametrize(("formula", "polymorph"), [("SiO2", Polymorph.QUARTZ)])
 def test_unknown_liquid_default_converts_to_magemin_native_reference(
     formula: str, polymorph: Polymorph
 ) -> None:
@@ -20908,6 +21030,94 @@ def test_unknown_liquid_default_converts_to_magemin_native_reference(
     assert observation.identity.reference_state.is_unknown
 
 
+def test_magemin_mgo_default_glass_conversion_stays_gated_pending_fusion_fix() -> None:
+    from simulator.battery.records import union_notices
+    from simulator.battery.score import _MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING
+    from simulator.battery.waypoints import _registered_melt_activity_reference_default
+
+    _context, observation = _unknown_reference_activity_case(formula="MgO")
+    default = _registered_melt_activity_reference_default(observation)
+    assert default is not None and default.standard_state is not None
+    assert default.notice is not None
+    comparison = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            reference_state=State.of(default.standard_state),
+        ),
+        notices=union_notices(observation.notices, (default.notice,)),
+    )
+
+    gated = score_mod.fusion_comparison_reference(
+        comparison, engine=Engine.MAGEMIN
+    )
+
+    assert gated.identity.reference_state == State.of(default.standard_state)
+    assert gated.value == observation.value
+    pending = next(
+        notice
+        for notice in gated.notices
+        if notice.reason.startswith(_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING)
+    )
+    assert "Mg-009 glass-transition branch selection" in pending.reason
+    assert default.notice.reason in pending.reason
+
+
+def test_direct_magemin_mgo_prediction_uses_native_request_while_conversion_is_gated() -> None:
+    from simulator.battery import score as score_module
+    from simulator.battery.generators.bench import activity_request_for_engine
+    from simulator.battery.score import _MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING
+    from simulator.battery.waypoints import _registered_melt_activity_reference_default
+
+    context, observation = _unknown_reference_activity_case(formula="MgO")
+    experiment = context.experiments[observation.experiment_id]
+    default = _registered_melt_activity_reference_default(observation)
+    assert default is not None and default.notice is not None
+
+    request_observation, notices = (
+        score_module._prediction_observation_with_registered_reference(
+            Engine.MAGEMIN, observation
+        )
+    )
+    assert request_observation.identity.reference_state is not None
+    assert request_observation.identity.reference_state.is_value
+    native_reference = request_observation.identity.reference_state.value
+    assert native_reference.endmember.phase.value is Phase.CR
+    assert native_reference.endmember.polymorph.value is Polymorph.PERICLASE
+    assert default.notice in notices
+    assert any(
+        notice.reason.startswith(_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING)
+        for notice in notices
+    )
+    request = activity_request_for_engine(
+        experiment, request_observation, Engine.MAGEMIN.value
+    )
+    assert request is not None and request.payload is not None
+
+    prediction = predict_with_engine(
+        Engine.MAGEMIN,
+        observation,
+        experiment=experiment,
+        isolated=False,
+    )
+    assert prediction.identity is not None
+    assert prediction.identity.reference_state is not None
+    assert prediction.identity.reference_state.is_value
+    native_prediction_reference = prediction.identity.reference_state.value
+    assert native_prediction_reference.endmember.phase.value is Phase.CR
+    assert native_prediction_reference.endmember.polymorph.value is Polymorph.PERICLASE
+    assert prediction.execution.state in {
+        ExecutionState.ATTEMPTED_UNAVAILABLE,
+        ExecutionState.PRODUCED,
+    }
+    assert default.notice in prediction.notices
+    assert any(
+        notice.reason.startswith(_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING)
+        for notice in prediction.notices
+    )
+    assert observation.identity.reference_state.is_unknown
+
+
 def _migrated_extract_context(*extract_names: str) -> ScoreContext:
     from simulator.battery.migrate import Migrator
 
@@ -20922,6 +21132,309 @@ def _migrated_extract_context(*extract_names: str) -> ScoreContext:
         benches=migrator.result.benches,
         root=root,
     )
+
+
+def test_callable_stolyarova_figure_method_unknown_rows_predict_with_typed_assumption() -> None:
+    source_id = "stolyarova-1996-cao-alumina-silica-kems"
+    full_context = _migrated_extract_context(f"{source_id}.yaml")
+    observation_prefix = (
+        f"{source_id}::stolyarova_1996_fig2_A_cao_series6_digitized::"
+    )
+    observations = {
+        observation.observation_id: observation
+        for observation in full_context.observations.values()
+        if observation.observation_id.startswith(observation_prefix)
+    }
+    assert len(observations) == 4
+    context = replace(
+        full_context,
+        observations=observations,
+        origins={
+            observation_id: full_context.origins[observation_id]
+            for observation_id in observations
+            if observation_id in full_context.origins
+        },
+    )
+
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        rail=Rail.MELT_ACTIVITY,
+    )
+
+    assert {residual.reference for residual in residuals} == observations.keys()
+    for residual in residuals:
+        assert residual.numeric is not None, residual.refusal
+        assert residual.refusal is None
+        method_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            and notice.reason.startswith("method_unknown:")
+        )
+        assert "assumed method_agnostic_melt_activity_request" in method_notice.reason
+        assert "original_reason=" in method_notice.reason
+
+
+def test_callable_unknown_activity_species_phase_is_assumed_and_flagged() -> None:
+    from simulator.battery.score import (
+        _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT,
+        flagged_strata,
+    )
+
+    source_ids = {
+        "gibbons-1963-thesis-cas-slags-cas",
+        "shornikov-1997-cao-alumina-vapor",
+        "shornikov-2007-cao-aluminosilicate-melts",
+    }
+    full_context = _migrated_extract_context(
+        *(f"{source_id}.yaml" for source_id in sorted(source_ids))
+    )
+    observations = {
+        observation.observation_id: observation
+        for observation in full_context.observations.values()
+        if observation.source_id in source_ids
+        and quantity_token(observation.identity) is Quantity.ACTIVITY
+        and observation.identity.reference_state is not None
+        and observation.identity.reference_state.is_unknown
+        and observation.identity.species is not None
+        and observation.identity.species.phase.is_unknown
+        and observation.admission.status
+        in {AdmissionStatus.ADMITTED, AdmissionStatus.PENDING}
+        and observation.value.kind is ValueKind.POINT
+        and observation.observation_id.partition("::")[2].startswith(
+            (
+                "gibbons_1963_second_eutectic_lime_activity",
+                "shornikov_1997_cao_fig1_series3_sulfide_1773k",
+                "shornikov_1997_cao_fig1_series4_sulfide_1873k",
+                "shornikov_1997_cao_fig1_series5_emf_1773k",
+                "shornikov_2007_figure1_cao_activity_prior_markers",
+            )
+        )
+    }
+    assert len(observations) == 30
+    context = replace(
+        full_context,
+        observations=observations,
+        origins={
+            observation_id: full_context.origins[observation_id]
+            for observation_id in observations
+            if observation_id in full_context.origins
+        },
+    )
+
+    for engine in (Engine.INTERNAL_ANALYTICAL, Engine.OPENIMCC):
+        residuals, candidates = score_store(
+            context,
+            engines=(engine,),
+            rail=Rail.MELT_ACTIVITY,
+        )
+        assert {residual.reference for residual in residuals} == observations.keys()
+        assert set(candidates) == observations.keys()
+        for residual in residuals:
+            assert residual.numeric is not None, residual.refusal
+            assert residual.refusal is None
+            assert (
+                _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT
+                in flagged_strata(residual.notices)
+            )
+            notice = next(
+                item
+                for item in residual.notices
+                if item.reason.startswith(
+                    "registered_raoultian_pure_liquid_target:"
+                )
+            )
+            assert "assumed liquid activity species phase" in notice.reason
+            assert "original species-phase reason=" in notice.reason
+            candidate = candidates[residual.reference]
+            assert candidate.identity.species.phase.value is Phase.L
+            assert observations[residual.reference].identity.species.phase.is_unknown
+
+
+def test_sample_phase_refusal_survives_unrelated_validity_gate_failures() -> None:
+    source_id = "shornikov-2017-spinel-thermodynamics"
+    full_context = _migrated_extract_context(f"{source_id}.yaml")
+    observations = {
+        observation.observation_id: observation
+        for observation in full_context.observations.values()
+        if observation.observation_id.startswith(
+            f"{source_id}::shornikov_2017_spinel_thermodynamics_fig4a_mgo_series8::"
+        )
+    }
+    assert len(observations) == 7
+    context = replace(
+        full_context,
+        observations=observations,
+        origins={
+            observation_id: full_context.origins[observation_id]
+            for observation_id in observations
+            if observation_id in full_context.origins
+        },
+    )
+
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        rail=Rail.MELT_ACTIVITY,
+    )
+
+    assert {residual.reference for residual in residuals} == observations.keys()
+    for residual in residuals:
+        assert residual.numeric is None
+        assert residual.refusal is not None
+        assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+        assert (
+            residual.refusal.detail["reason"]
+            == "sample_phase_not_melt_activity_observable"
+        )
+
+
+def test_invalid_activity_composition_keeps_source_diagnosis_before_regime_gate() -> None:
+    source_id = "shornikov-1997-diopside-vaporization"
+    observation_id = (
+        f"{source_id}::shornikov_1997_cao_activity_quoted_ref23::"
+        "T=1873:h=c2cb96876668"
+    )
+    context = _migrated_extract_context(f"{source_id}.yaml")
+    observation = context.observations[observation_id]
+
+    residual, _candidate = compile_residual(
+        observation,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+    )
+
+    assert residual.numeric is None
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.INVALID_SOURCE
+    assert residual.refusal.detail["reason"] == RefusalReason.INVALID_SOURCE.value
+
+
+@pytest.mark.parametrize(
+    ("extract_name", "source_id", "local_id", "expected_rows"),
+    (
+        (
+            "kems-053-stolyarova-1991.yaml",
+            "kems-053-stolyarova-1991",
+            "stolyarova_1991_cao_activity_eq2_1933k",
+            9,
+        ),
+        (
+            "shornikov-1997-diopside-vaporization.yaml",
+            "shornikov-1997-diopside-vaporization",
+            "shornikov_1997_cao_activity_table3",
+            6,
+        ),
+        (
+            "shornikov-2000-titania-melts.yaml",
+            "shornikov-2000-titania-melts",
+            "shornikov_2000_f2c_CaO_2100k",
+            27,
+        ),
+    ),
+)
+def test_located_physical_cao_denominators_select_flagged_crystal_reference(
+    extract_name: str, source_id: str, local_id: str, expected_rows: int
+) -> None:
+    from simulator.battery.records import union_notices
+    from simulator.battery.score import FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION
+    from simulator.battery.waypoints import (
+        _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID,
+        _registered_melt_activity_reference_default,
+    )
+
+    context = _migrated_extract_context(extract_name)
+    observations = tuple(
+        observation
+        for observation in context.observations.values()
+        if observation.source_id == source_id
+        and observation.observation_id.split("::")[1].startswith(local_id)
+        and observation.admission.status
+        in {AdmissionStatus.ADMITTED, AdmissionStatus.PENDING}
+        and observation.value.kind is ValueKind.POINT
+        and observation.identity.reference_state is not None
+        and observation.identity.reference_state.is_unknown
+    )
+
+    assert len(observations) == expected_rows
+    for observation in observations:
+        decision = _registered_melt_activity_reference_default(observation)
+        assert decision is not None and decision.standard_state is not None
+        assert decision.notice is not None
+        assert decision.notice.destination == (
+            _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID
+        )
+        assert decision.notice.reason.startswith(
+            _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID + ":"
+        )
+        assert "source relation:" in decision.notice.reason
+        assert "source locator:" in decision.notice.reason
+        assert decision.standard_state.endmember.phase.value is Phase.CR
+        assert decision.standard_state.endmember.polymorph.value is Polymorph.LIME
+        assert decision.standard_state.component_basis == "CaO"
+        source_value = observation.value
+        selected = replace(
+            observation,
+            identity=replace(
+                observation.identity,
+                reference_state=State.of(decision.standard_state),
+            ),
+            notices=union_notices(observation.notices, (decision.notice,)),
+        )
+        converted = score_mod.fusion_comparison_reference(
+            selected, engine=Engine.ALPHAMELTS
+        )
+        assert converted.locator == observation.locator
+        assert observation.value == source_value
+        assert converted.identity.reference_state is not None
+        assert converted.identity.reference_state.is_value
+        assert (
+            converted.identity.reference_state.value.endmember.phase.value is Phase.L
+        )
+        assert any(
+            notice.reason.startswith(
+                f"{FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION};"
+            )
+            and quantity_token(observation.identity) in notice.affected_quantities
+            for notice in converted.notices
+        )
+        temperature_K = score_mod.temperature_of(observation.identity)
+        assert temperature_K is not None
+        fusion = score_mod._janaf_fusion_energy_for_scored_reference(
+            observation, converted, temperature_K
+        )
+        assert fusion.crystal_table == "Ca-028"
+        assert observation.value == source_value
+
+
+def test_shornikov_2000_previous_data_cao_rows_keep_liquid_fallback() -> None:
+    from simulator.battery.waypoints import (
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+        _registered_melt_activity_reference_default,
+    )
+
+    context = _migrated_extract_context("shornikov-2000-titania-melts.yaml")
+    observations = tuple(
+        observation
+        for observation in context.observations.values()
+        if observation.source_id == "shornikov-2000-titania-melts"
+        and observation.observation_id.split("::")[1].startswith(
+            "shornikov_2000_f2d_CaO_1933k"
+        )
+    )
+
+    assert len(observations) == 10
+    for observation in observations:
+        decision = _registered_melt_activity_reference_default(observation)
+        assert decision is not None and decision.standard_state is not None
+        assert decision.source_relation is None
+        assert decision.notice is not None
+        assert decision.notice.destination == (
+            _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+        )
+        assert decision.standard_state.endmember.phase.value is Phase.L
+        assert observation.identity.reference_state.is_unknown
 
 
 def test_score_store_refuses_unavailable_stolyarova_figure_only_rows() -> None:
@@ -20966,10 +21479,15 @@ def test_score_store_refuses_unavailable_stolyarova_figure_only_rows() -> None:
             if obs.observation_id in context.origins
         },
     )
+
+    def prediction_must_not_run(*_args, **_kwargs):
+        pytest.fail("unsupported figure observations must refuse before prediction")
+
     residuals, _ = score_store(
         figure_context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         include_diagnostics=True,
+        predict=prediction_must_not_run,
     )
 
     assert {residual.reference for residual in residuals} == {

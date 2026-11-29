@@ -275,8 +275,6 @@ def _reference_matches(
         and (
             state.component_basis in reported.component_bases
             or state.component_basis == state.endmember.formula
-            or state.component_basis
-            == ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER.value
         )
     )
     if not structural:
@@ -490,9 +488,7 @@ def melt_activity_requests(
         state = reference_default.standard_state
         defaulted_reference_route = {
             "authority": "assumed",
-            "flag_id": (
-                waypoints._REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
-            ),
+            "flag_id": reference_default.notice.destination,
             "notice_kind": reference_default.notice.kind.value,
             "notice": reference_default.notice.reason,
         }

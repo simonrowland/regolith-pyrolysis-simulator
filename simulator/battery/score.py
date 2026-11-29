@@ -628,6 +628,9 @@ FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
 _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT = (
     "registered_activity_reference_default"
 )
+_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING = (
+    "magemin_mgo_reference_conversion_pending_fusion_owner_fix"
+)
 
 
 @dataclass(frozen=True)
@@ -2213,12 +2216,20 @@ def _unverified_apparatus_notices(
             "derived",
         }
     )
+    numeric_activity = (
+        quantity is Quantity.ACTIVITY
+        and reference.value.kind is ValueKind.POINT
+        and reference.value.point is not None
+    )
     reference_state = identity.reference_state
-    typed_condensed_reference = (
-        reference_state is not None
-        and reference_state.is_value
-        and isinstance(reference_state.value, StandardState)
-        and phase_token(reference_state.value.endmember) in CONDENSED_PHASES
+    reference_can_be_assumed = (
+        reference_state is None
+        or reference_state.is_unknown
+        or (
+            reference_state.is_value
+            and isinstance(reference_state.value, StandardState)
+            and phase_token(reference_state.value.endmember) in CONDENSED_PHASES
+        )
     )
     figure_only_partial_pressure = (
         quantity is Quantity.P_PARTIAL
@@ -2228,9 +2239,8 @@ def _unverified_apparatus_notices(
     unknown_method_activity = (
         experiment.method.is_unknown
         and gates.reason is RefusalReason.METHOD_UNKNOWN
-        and quantity is Quantity.ACTIVITY
-        and author_reported_activity
-        and typed_condensed_reference
+        and numeric_activity
+        and reference_can_be_assumed
     )
     if not unknown_method_activity and (
         not experiment.method.is_value
@@ -2367,9 +2377,14 @@ def _unverified_apparatus_notices(
                 + (f" ({calibration_reason})" if calibration_reason else "")
             )
         elif fact == "method_unknown" and unknown_method_activity:
+            original_reason = (
+                experiment.method.reason
+                if experiment.method.is_unknown
+                else str(detail.get("reason") or "method is not stated")
+            )
             reason = (
-                "method_unknown: published activity has a typed condensed "
-                "reference but its experiment method is not stated"
+                "method_unknown: assumed method_agnostic_melt_activity_request; "
+                f"original_reason={original_reason}"
             )
         elif fact == "method_unknown":
             reason = "method_unknown: " + str(
@@ -2485,7 +2500,7 @@ def _classify_flagged_notice_facts(
     notices: Sequence[tuple[str, object]],
 ) -> tuple[str, ...]:
     from simulator.battery.waypoints import (
-        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS,
     )
 
     strata: list[str] = []
@@ -2493,9 +2508,8 @@ def _classify_flagged_notice_facts(
     if any(
         kind == NoticeKind.FALLBACK.value
         and isinstance(reason, str)
-        and reason.startswith(
-            _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID + ":"
-        )
+        and reason.partition(":")[0]
+        in _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS
         for kind, reason in notices
     ):
         strata.append(_FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT)
@@ -3771,6 +3785,40 @@ def _janaf_fusion_energy_for_scored_reference(
 
     phase = _inferred_reference_polymorph(comparison_reference.notices)
     if phase is None:
+        from simulator.battery import waypoints
+
+        reference_default = waypoints._registered_melt_activity_reference_default(
+            source_reference
+        )
+        if (
+            reference_default is not None
+            and reference_default.standard_state is not None
+        ):
+            selected_source = _apply_registered_activity_reference_default(
+                source_reference, reference_default
+            )
+            selected_state = reference_default.standard_state
+            if phase_token(selected_state.endmember) is Phase.CR:
+                return _janaf_fusion_energy_for_reference(
+                    selected_source, temperature_K
+                )
+
+            comparison_identity = comparison_reference.identity
+            if (
+                isinstance(comparison_identity, Identity)
+                and comparison_identity.reference_state is not None
+                and comparison_identity.reference_state.is_value
+                and phase_token(
+                    comparison_identity.reference_state.value.endmember
+                )
+                is Phase.CR
+            ):
+                # MAGEMin converts the assumed liquid source onto its native
+                # crystal standard. The fusion band follows that named engine
+                # frame; the stored row still has no reference state.
+                return _janaf_fusion_energy_for_reference(
+                    comparison_reference, temperature_K
+                )
         return _janaf_fusion_energy_for_reference(source_reference, temperature_K)
     identity = source_reference.identity
     if not isinstance(identity, Identity) or identity.reference_state is None:
@@ -4871,11 +4919,11 @@ def fusion_comparison_reference(
         return iron_saturated
 
     identity = reference.identity
+    quantity = quantity_token(identity) if isinstance(identity, Identity) else None
     if (
         reference.admission.status is AdmissionStatus.ADMITTED
         and isinstance(identity, Identity)
-        and quantity_token(identity)
-        in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        and quantity is Quantity.ACTIVITY
         and identity.reference_state is not None
         and identity.reference_state.is_value
         and isinstance(identity.reference_state.value, StandardState)
@@ -4903,7 +4951,7 @@ def fusion_comparison_reference(
     if (
         reference.admission.status is not AdmissionStatus.ADMITTED
         or not isinstance(identity, Identity)
-        or quantity_token(identity) is not Quantity.ACTIVITY
+        or quantity is not Quantity.ACTIVITY
         or identity.reference_state is None
         or not identity.reference_state.is_value
         or not isinstance(identity.reference_state.value, StandardState)
@@ -5048,6 +5096,44 @@ def fusion_comparison_reference(
         if magemin_source_polymorph is magemin_target_polymorph:
             # Guo's MgO measurement is already on the periclase standard.
             return reference
+
+    if (
+        engine is Engine.MAGEMIN
+        and formula == "MgO"
+        and observed_reference_phase is Phase.L
+    ):
+        from simulator.battery.waypoints import (
+            _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS,
+        )
+
+        default_notice = next(
+            (
+                notice
+                for notice in reference.notices
+                if notice.kind is NoticeKind.FALLBACK
+                and notice.reason.partition(":")[0]
+                in _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS
+            ),
+            None,
+        )
+        if default_notice is not None:
+            pending = Notice(
+                kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=(
+                    f"{_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING}: "
+                    "Mg-009 glass-transition branch selection awaits the "
+                    "corrected fusion owner; "
+                    f"original_reason={default_notice.reason}"
+                ),
+                origin=reference.observation_id,
+                destination="simulator.reference_data.janaf Mg-009 glass fix",
+                band="MAGEMin MgO default-reference conversion gated pending fusion-owner fix",
+            )
+            return replace(
+                reference,
+                notices=union_notices(reference.notices, (pending,)),
+            )
 
     def fusion_missing_input_notice(reason: str) -> Notice | None:
         if not any(
@@ -12937,6 +13023,9 @@ def predict_with_engine(
 ) -> EnginePrediction:
     """Dispatch one engine and close any handle opened for this call."""
 
+    prediction_observation, reference_notices = (
+        _prediction_observation_with_registered_reference(engine, observation)
+    )
     if isolated is None and engine is Engine.INTERNAL_ANALYTICAL:
         # Only an IA handle means the caller explicitly owns an in-process IA
         # backend. Other engines in the shared score cache do not suppress the
@@ -12945,9 +13034,9 @@ def predict_with_engine(
             handles and handles.get(Engine.INTERNAL_ANALYTICAL.value) is not None
         )
     if isinstance(handles, dict):
-        return _engine_prediction_or_unparseable_component(
+        prediction = _engine_prediction_or_unparseable_component(
             engine,
-            observation,
+            prediction_observation,
             handles=handles,
             isolated=isolated,
             experiment=experiment,
@@ -12956,13 +13045,16 @@ def predict_with_engine(
             phase_siblings=phase_siblings,
             phase_sibling_refusal=phase_sibling_refusal,
         )
+        return _carry_prediction_reference(
+            prediction, prediction_observation, reference_notices
+        )
 
     provided_handles = handles or {}
     resolved_handles = dict(provided_handles)
     try:
-        return _engine_prediction_or_unparseable_component(
+        prediction = _engine_prediction_or_unparseable_component(
             engine,
-            observation,
+            prediction_observation,
             handles=resolved_handles,
             isolated=isolated,
             experiment=experiment,
@@ -12970,6 +13062,9 @@ def predict_with_engine(
             fo2_mode=fo2_mode,
             phase_siblings=phase_siblings,
             phase_sibling_refusal=phase_sibling_refusal,
+        )
+        return _carry_prediction_reference(
+            prediction, prediction_observation, reference_notices
         )
     finally:
         from simulator.diagnostic_helpers.binary_pot_battery import (
@@ -12982,6 +13077,130 @@ def predict_with_engine(
             active_error=sys.exc_info()[1],
         )
 
+
+def _prediction_observation_with_registered_reference(
+    engine: Engine, observation: Observation
+) -> tuple[Observation, tuple[Notice, ...]]:
+    """Use the reference decision and fusion owner for a direct engine request."""
+
+    from simulator.battery import waypoints
+
+    if engine.value not in waypoints.MELT_ACTIVITY_ENGINES:
+        return observation, ()
+    reference_default = waypoints._registered_melt_activity_reference_default(
+        observation
+    )
+    selected = _apply_registered_activity_reference_default(
+        observation, reference_default
+    )
+    if selected is not observation:
+        selected = fusion_comparison_reference(selected, engine=engine)
+
+    pending_mgo_conversion = any(
+        notice.reason.startswith(_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING)
+        for notice in selected.notices
+    )
+    if pending_mgo_conversion and engine is Engine.MAGEMIN:
+        identity = selected.identity
+        if (
+            isinstance(identity, Identity)
+            and identity.species is not None
+            and identity.species.formula == "MgO"
+            and identity.reference_state is not None
+            and identity.reference_state.is_value
+            and isinstance(identity.reference_state.value, StandardState)
+            and phase_token(identity.reference_state.value.endmember) is Phase.L
+        ):
+            from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
+
+            native = MAGEMIN_NATIVE_MELT_ACTIVITIES.get("MgO")
+            if native is not None:
+                standard_state = identity.reference_state.value
+                selected = replace(
+                    selected,
+                    identity=replace(
+                        identity,
+                        reference_state=State.of(
+                            replace(
+                                standard_state,
+                                endmember=replace(
+                                    standard_state.endmember,
+                                    phase=Phase.CR,
+                                    polymorph=State.of(Polymorph(native[1])),
+                                ),
+                            )
+                        ),
+                    ),
+                )
+
+    effective_policy_notices = tuple(
+        notice
+        for notice in selected.notices
+        if (
+            notice.kind is NoticeKind.FALLBACK
+            and notice.reason.partition(":")[0]
+            in waypoints._REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS
+        )
+        or notice.reason.startswith(_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING)
+    )
+    conversion_notices = tuple(
+        notice for notice in selected.notices if notice not in observation.notices
+    )
+    return selected, union_notices(conversion_notices, effective_policy_notices)
+
+
+def _apply_registered_activity_reference_default(
+    observation: Observation, decision: object
+) -> Observation:
+    """Apply the waypoint owner's effective state and assumption to a row."""
+
+    from simulator.battery import waypoints
+
+    if not isinstance(decision, waypoints._RegisteredActivityReferenceDefault):
+        return observation
+    if (
+        decision.standard_state is None
+        or decision.notice is None
+        or not isinstance(observation.identity, Identity)
+    ):
+        return observation
+    species = observation.identity.species
+    if species is not None and decision.species_phase_default is not None:
+        species = replace(species, phase=decision.species_phase_default)
+    return replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            reference_state=State.of(decision.standard_state),
+            species=species,
+        ),
+        notices=union_notices(observation.notices, (decision.notice,)),
+    )
+
+
+def _carry_prediction_reference(
+    prediction: EnginePrediction,
+    observation: Observation,
+    reference_notices: Sequence[Notice],
+) -> EnginePrediction:
+    """Return the request's effective identity and its typed assumption."""
+
+    if not reference_notices or not isinstance(observation.identity, Identity):
+        return prediction
+    identity = prediction.identity or observation.identity
+    request_reference = observation.identity.reference_state
+    result_reference = identity.reference_state
+    if (
+        (result_reference is None or result_reference.is_unknown)
+        and request_reference is not None
+        and request_reference.is_value
+    ):
+        identity = replace(identity, reference_state=request_reference)
+    return replace(
+        prediction,
+        identity=identity,
+        notices=union_notices(prediction.notices, reference_notices),
+    )
 
 _BUILTIN_SCORE_PREDICTOR = predict_with_engine
 
@@ -17661,18 +17880,9 @@ def _compile_residual_with_lineage(
     reference_default = waypoints._registered_melt_activity_reference_default(
         source_reference
     )
-    if (
-        sample_phase_detail is None
-        and reference_default is not None
-        and reference_default.standard_state is not None
-        and isinstance(reference.identity, Identity)
-    ):
-        reference = replace(
-            reference,
-            identity=replace(
-                reference.identity,
-                reference_state=State.of(reference_default.standard_state),
-            ),
+    if sample_phase_detail is None:
+        reference = _apply_registered_activity_reference_default(
+            reference, reference_default
         )
     # A crystalline sample is not converted onto a melt reference. For an
     # assumed pure-liquid reference, the existing fusion owner moves the
@@ -18086,6 +18296,45 @@ def _compile_residual_with_lineage(
                 vapour_phase_detail,
                 execution=Execution(state=ExecutionState.NOT_PROBED),
             )
+    if (
+        (sample_phase_detail is not None or not gates.passed)
+        and quantity in MELT_ACTIVITY_QUANTITIES
+        and experiment is not None
+        and isinstance(identity, Identity)
+    ):
+        contract_observation = implied_alpha_reference or reference
+        contract_identity = contract_observation.identity
+        if isinstance(contract_identity, Identity):
+            _generated, contract_refusal = _activity_request_or_contract_refusal(
+                engine,
+                experiment=experiment,
+                observation=contract_observation,
+                identity=contract_identity,
+                channel=ENGINE_CHANNELS[engine],
+                sources=ENGINE_COEFFICIENT_SOURCES[engine],
+                fo2_mode=fo2_mode or Fo2Mode.SHARED_LADDER,
+            )
+            if (
+                contract_refusal is not None
+                and contract_refusal.refusal_reason is RefusalReason.INVALID_SOURCE
+            ):
+                return _refused(
+                    contract_refusal.refusal_reason or RefusalReason.INVALID_SOURCE,
+                    contract_refusal.refusal_detail
+                    or {"reason": RefusalReason.INVALID_SOURCE.value},
+                    execution=contract_refusal.execution,
+                )
+    if sample_phase_detail is not None:
+        # Validity gates do not read the row composition. The activity
+        # contract does. A malformed print is INVALID_SOURCE and wins.
+        # Any other contract gap stays behind this return: a crystalline
+        # sample is not a melt observable even when its reference also
+        # fails to match. The injected predictor is not the contract.
+        return _refused(
+            RefusalReason.UNSUPPORTED,
+            sample_phase_detail,
+            execution=Execution(state=ExecutionState.NOT_PROBED),
+        )
     if not gates.passed and not apparatus_flagged:
         refusal_detail: dict[str, object] = {
             "primary_check": gates.primary_check,
@@ -18169,41 +18418,6 @@ def _compile_residual_with_lineage(
                 execution=Execution(state=ExecutionState.NOT_PROBED),
                 exclusions=("source_reference_polymorph_printed",),
             )
-
-    if sample_phase_detail is not None:
-        # Validity gates do not read the row composition. The activity
-        # contract does. A malformed print is INVALID_SOURCE and wins.
-        # Any other contract gap stays behind this return: a crystalline
-        # sample is not a melt observable even when its reference also
-        # fails to match. The injected predictor is not the contract.
-        if experiment is not None and isinstance(identity, Identity):
-            contract_observation = implied_alpha_reference or reference
-            contract_identity = contract_observation.identity
-            if isinstance(contract_identity, Identity):
-                _generated, contract_refusal = _activity_request_or_contract_refusal(
-                    engine,
-                    experiment=experiment,
-                    observation=contract_observation,
-                    identity=contract_identity,
-                    channel=ENGINE_CHANNELS[engine],
-                    sources=ENGINE_COEFFICIENT_SOURCES[engine],
-                    fo2_mode=fo2_mode or Fo2Mode.SHARED_LADDER,
-                )
-                if (
-                    contract_refusal is not None
-                    and contract_refusal.refusal_reason is RefusalReason.INVALID_SOURCE
-                ):
-                    return _refused(
-                        RefusalReason.INVALID_SOURCE,
-                        contract_refusal.refusal_detail
-                        or {"reason": RefusalReason.INVALID_SOURCE.value},
-                        execution=contract_refusal.execution,
-                    )
-        return _refused(
-            RefusalReason.UNSUPPORTED,
-            sample_phase_detail,
-            execution=Execution(state=ExecutionState.NOT_PROBED),
-        )
 
     missing_fusion_input = next(
         (

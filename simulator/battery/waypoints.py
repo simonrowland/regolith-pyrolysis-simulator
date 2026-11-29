@@ -14,6 +14,7 @@ from simulator.battery.enums import (
     MethodToken,
     NoticeKind,
     Phase,
+    Polymorph,
     Quantity,
     ReferenceStateConvention,
     ValueKind,
@@ -1384,6 +1385,15 @@ def reference_state_value(observation: Observation | None) -> StandardState | No
 _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID = (
     "registered_raoultian_pure_liquid_target"
 )
+_SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID = (
+    "source_located_cao_crystal_reference_inference"
+)
+_REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS = frozenset(
+    {
+        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+        _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID,
+    }
+)
 
 
 @dataclass(frozen=True)
@@ -1391,6 +1401,42 @@ class _RegisteredActivityReferenceDefault:
     standard_state: StandardState | None
     notice: Notice | None
     refusal_reason: str | None = None
+    species_phase_default: Phase | None = None
+
+
+def _located_cao_pure_oxide_denominator_relation(
+    observation: Observation, formula: str
+) -> str | None:
+    """Return the reviewed source relation when CaO is divided by pure CaO."""
+
+    if formula != "CaO":
+        return None
+    local_id = observation.observation_id.partition("::")[2].partition("::")[0]
+    if (
+        observation.source_id == "kems-053-stolyarova-1991"
+        and local_id == "stolyarova_1991_cao_activity_eq2_1933k"
+    ):
+        return (
+            "Stolyarova 1991 Eq. [2a] compares the mixture Ca+ current with "
+            "the current over individual CaO at the experiment temperature"
+        )
+    if (
+        observation.source_id == "shornikov-1997-diopside-vaporization"
+        and local_id == "shornikov_1997_cao_activity_table3"
+    ):
+        return (
+            "Shornikov et al. 1997 Table 3 Method I compares Ca+ current with "
+            "the current over individual CaO at the experiment temperature"
+        )
+    if (
+        observation.source_id == "shornikov-2000-titania-melts"
+        and local_id.startswith("shornikov_2000_f2c_CaO_")
+    ):
+        return (
+            "Shornikov et al. 2000 Fig. 2c defines the individual-oxide "
+            "vapor pressure as the CaO activity denominator at the experiment temperature"
+        )
+    return None
 
 
 def _registered_melt_activity_reference_default(
@@ -1424,6 +1470,12 @@ def _registered_melt_activity_reference_default(
             notice=None,
             refusal_reason="activity reference default requires an identifiable species",
         )
+    species_phase_default = (
+        Phase.L if species.phase.is_unknown else None
+    )
+    species_phase_reason = (
+        species.phase.reason if species.phase.is_unknown else None
+    )
 
     from simulator.vapour_rail.melt_activity_resolver import (
         supercooled_liquid_target_standard_state,
@@ -1436,25 +1488,58 @@ def _registered_melt_activity_reference_default(
         component_basis=species.formula,
         reference_pressure_bar=Decimal(str(target.reference_pressure_bar)),
     )
+    source_relation = _located_cao_pure_oxide_denominator_relation(
+        observation, species.formula
+    )
+    policy_id = _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+    if source_relation is not None:
+        standard_state = replace(
+            standard_state,
+            endmember=replace(
+                standard_state.endmember,
+                phase=Phase.CR,
+                polymorph=State.of(Polymorph.LIME),
+            ),
+        )
+        policy_id = _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID
     source_reason = (
         source_state.reason
         if source_state is not None and source_state.is_unknown
         else "reference_state field absent"
     )
+    if source_relation is None:
+        reference_reason = (
+            f"{policy_id}: source reference-state evidence: {source_reason}; "
+            "assumed Raoultian pure-liquid oxide-endmember convention"
+        )
+    else:
+        locator_text = (
+            str(observation.locator)
+            if observation.locator is not None
+            else "source locator unavailable"
+        )
+        reference_reason = (
+            f"{policy_id}: source reference-state evidence: {source_reason}; "
+            "inferred crystalline CaO (lime) standard below the transition; "
+            f"source relation: {source_relation}; "
+            f"source locator: {locator_text}"
+        )
+    if species_phase_default is not None:
+        reference_reason += (
+            f"; assumed liquid activity species phase; "
+            f"original species-phase reason={species_phase_reason}"
+        )
     notice = Notice(
         kind=NoticeKind.FALLBACK,
         affected_quantities=(quantity,),
-        reason=(
-            f"{_REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID}: "
-            f"source reference-state evidence: {source_reason}; "
-            "assumed Raoultian pure-liquid oxide-endmember convention"
-        ),
+        reason=reference_reason,
         origin=observation.observation_id,
-        destination=_REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+        destination=policy_id,
     )
     return _RegisteredActivityReferenceDefault(
         standard_state=standard_state,
         notice=notice,
+        species_phase_default=species_phase_default,
     )
 
 

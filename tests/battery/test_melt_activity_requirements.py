@@ -780,6 +780,28 @@ def test_mismatched_reference_state_is_refused(convention, phase, basis, formula
     assert imcc.readiness.gaps[0].missing[1] == "raoultian_pure_liquid_oxide_parent"
 
 
+def test_raoultian_convention_token_is_not_admitted_as_component_basis() -> None:
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+    )
+    state = StandardState(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        Species("Na2O", Phase.L),
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER.value,
+        Decimal("1"),
+    )
+    observation = replace(
+        observation,
+        identity=replace(observation.identity, reference_state=State.of(state)),
+    )
+
+    results = _melt(experiment, bench, observation)
+
+    assert all(item.payload is None for item in results)
+    assert all(item.readiness.status is ReadinessStatus.NOT_APPLICABLE for item in results)
+    assert all(item.readiness.gaps[0].reason is GapReason.REFERENCE_STATE_MISMATCH for item in results)
+
+
 def test_accepted_reference_is_named_on_the_payload():
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
