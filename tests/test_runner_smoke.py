@@ -331,6 +331,47 @@ def test_success_payload_builds_per_hour_projection_once(monkeypatch):
     assert len(per_hour_conversion_calls) == 1
 
 
+def test_output_projection_preserves_green_execution_shape_in_both_envelopes(
+    monkeypatch,
+):
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    success_payload = {"status": "ok", "run_metadata": {"marker": "success"}}
+    failure_payload = {
+        "status": "failed",
+        "run_metadata": {"marker": "failure"},
+    }
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: success_payload,
+    )
+    monkeypatch.setattr(
+        run,
+        "_minimal_failure_output",
+        lambda _execution, **_kwargs: failure_payload,
+    )
+
+    success_execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+    )
+    failure_execution = SimpleNamespace(
+        envelope_detail_unavailable="detail unavailable",
+        status="failed",
+        error_message="primary failure",
+        reason="primary_failure",
+    )
+
+    assert run._build_output(success_execution) == success_payload
+    assert run._build_output(failure_execution) == failure_payload
+
+
 def test_failure_payload_builds_per_hour_projection_once(monkeypatch):
     per_hour_projection_calls = []
     project_per_hour = runner_module._execution_per_hour_summary
