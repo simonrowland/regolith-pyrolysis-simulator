@@ -5746,10 +5746,7 @@ def test_pt1_projected_indexability_mutation_reaches_sqlite(
         candidate_key: Mapping[str, Any],
         **kwargs: Any,
     ):
-        if (
-            kwargs.get("validate_distances") is False
-            and "physics_bucket" not in candidate_key
-        ):
+        if "physics_bucket" not in candidate_key:
             return None
         return production_indexability(
             candidate_key,
@@ -6195,7 +6192,7 @@ def test_subnormal_temperature_query_misses_pressure_only_row_before_read(
     ("bad_payload_checksum", "bad_repair_notices"),
     ((False, False), (True, False), (False, True)),
     ids=(
-        "valid-row-is-not-a-neighbor",
+        "unprojectable-stored-key-is-corrupt",
         "bad-payload-checksum-is-corrupt",
         "bad-notices-still-corrupt",
     ),
@@ -6209,7 +6206,13 @@ def test_pt1_ladder_subnormal_key_is_wrapped_by_row_admission(
     key = _freeze_gate_key()
     payload = _valid_test_gate_payload()
     capture = PT0DeterminismStore("capture", db_path=db_path)
-    capture._store("freeze_gate_curve", key, payload, law_disclosures=[])
+    _store_raw_replay_payload(
+        capture,
+        "freeze_gate_curve",
+        key,
+        payload,
+        law_disclosures=[],
+    )
     original_key_hash = _key_hash(key)
     corrupt_key = copy.deepcopy(rrd._json_ready(key))
     corrupt_key["controls"]["T_K"] = 5e-324
@@ -6273,13 +6276,72 @@ def test_pt1_ladder_subnormal_key_is_wrapped_by_row_admission(
                 query_key=key,
             )
     else:
-        assert PT1PersistentEquilibriumStore(db_path)._get_by_physics_ladder_bucket(
+        with pytest.raises(
+            PT1PersistentStoreCorrupt,
+            match="stored key cannot reproduce its indexes",
+        ):
+            PT1PersistentEquilibriumStore(db_path)._get_by_physics_ladder_bucket(
+                artifact="freeze_gate_curve",
+                rung_tag=rung_tag,
+                rung_key=rung_key,
+                rung_hash=rung_hash,
+                query_key=key,
+            )
+
+
+def test_pt1_ladder_subnormal_stored_composition_is_integrity_corruption(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "subnormal-stored-composition.sqlite"
+    key = _freeze_gate_key()
+    store = PT0DeterminismStore("capture", db_path=db_path)
+    _store_raw_replay_payload(
+        store,
+        "freeze_gate_curve",
+        key,
+        _valid_test_gate_payload(),
+        law_disclosures=[],
+    )
+    original_hash = _key_hash(key)
+    corrupt_key = copy.deepcopy(rrd._json_ready(key))
+    corrupt_key["composition_mol_fraction"][0][1] = 5e-324
+    corrupt_key_bytes = canonical_json_bytes(corrupt_key)
+    corrupt_key_hash = rrd._sha256(corrupt_key_bytes)
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    rung_hash = rrd._sha256(canonical_json_bytes(rung_key))
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? WHERE key_hash = ?",
+            (
+                corrupt_key_hash,
+                corrupt_key_hash,
+                sqlite3.Binary(corrupt_key_bytes),
+                original_hash,
+            ),
+        )
+        (stored_rung_hash,) = conn.execute(
+            f"SELECT {rrd._physics_ladder_hash_column(rung_tag)} "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (corrupt_key_hash,),
+        ).fetchone()
+    assert stored_rung_hash == rung_hash
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="stored key cannot reproduce its indexes",
+    ):
+        PT1PersistentEquilibriumStore(db_path)._get_by_physics_ladder_bucket(
             artifact="freeze_gate_curve",
             rung_tag=rung_tag,
             rung_key=rung_key,
             rung_hash=rung_hash,
             query_key=key,
-        ) is None
+        )
 
 
 def test_pt1_ladder_hit_ignores_unselected_sibling_distance(
@@ -10982,6 +11044,57 @@ def test_pt2_live_write_through_skips_unavailable_equilibrium_cells(
         _run_capped_c2a_with_equilibrium_counter(cached, fail_live=True)
 
 
+def test_pt2_subnormal_write_through_query_runs_live_without_cache_write(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "pt2-subnormal-query.sqlite"
+    store = PT0DeterminismStore("capture", db_path=db_path)
+    provider = _CountingSilicateEquilibriumProvider()
+    sim = _build_pt0_sim(store)
+
+    class AlphaMELTSBackend(RealBackendAuthority):
+        real_backend_family = RealBackendFamily.ALPHAMELTS
+
+        def is_available(self) -> bool:
+            return True
+
+        def get_engine_version(self) -> str:
+            return provider.engine_version
+
+    sim.backend = AlphaMELTSBackend()
+    sim.backend.equilibrate = lambda **_kwargs: pytest.fail(
+        "authoritative silicate equilibrium bypassed its registered provider"
+    )
+    sim._chem_registry.register(
+        provider,
+        [ChemistryIntent.SILICATE_EQUILIBRIUM],
+    )
+    make_key = store._equilibrium_key
+
+    def uncacheable_query_key(owner):
+        key = make_key(owner)
+        key["controls"]["T_K"] = 5e-324
+        return key
+
+    monkeypatch.setattr(store, "_equilibrium_key", uncacheable_query_key)
+
+    def fail_if_read():
+        pytest.fail("uncacheable write-through query read the PT1 store")
+
+    with monkeypatch.context() as patch:
+        patch.setattr(store.persistent_store, "_connect", fail_if_read)
+        result = sim._get_equilibrium()
+
+    assert result.status == "ok"
+    assert provider.calls == 1
+    assert not any(
+        entry.get("artifact") == "equilibrium_post_record"
+        for entry in store._entries.values()
+    )
+    assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 0
+
+
 def test_pt2_alphamelts_write_through_populates_then_exact_hits(
     tmp_path: Path,
 ) -> None:
@@ -13036,6 +13149,25 @@ def _run_real_cache_payload_recursive_mutations(
                 source_name,
             )
         ]
+        malformed_root_payloads = (
+            ("non-mapping", 7),
+            ("non-mapping-list", []),
+            ("null", None),
+            ("subnormal", 5e-324),
+            ("root-non-finite", math.inf),
+        )
+        mutation_paths.extend(
+            (
+                source_name,
+                mutation_baseline,
+                (),
+                None,
+                mutation,
+                replacement,
+            )
+            for source_name, mutation_baseline in mutation_sources
+            for mutation, replacement in malformed_root_payloads
+        )
         assert len(mutation_paths) <= 30
 
     def reset_reader_for_next_row() -> None:
@@ -13098,6 +13230,13 @@ def _run_real_cache_payload_recursive_mutations(
             reset_reader_for_next_row()
             before_disclosures = _accepted_hit_disclosures_for_test(reader)
             nonfinite_mutation = mutation == "non-finite"
+            malformed_root = not path and mutation in {
+                "non-mapping",
+                "non-mapping-list",
+                "null",
+                "subnormal",
+                "root-non-finite",
+            }
             typed_rejection = False
             try:
                 admitted = reader._lookup(
@@ -13108,7 +13247,7 @@ def _run_real_cache_payload_recursive_mutations(
             except PT0CacheMiss:
                 admitted = None
             except PT0NonFinitePayload as exc:
-                if persistent or not nonfinite_mutation:
+                if persistent or not (nonfinite_mutation or malformed_root):
                     failures.append(
                         f"{path_name} {mutation}: admission lookup raised "
                         f"{type(exc).__name__}: {exc}"
@@ -13117,7 +13256,7 @@ def _run_real_cache_payload_recursive_mutations(
                 admitted = None
                 typed_rejection = True
             except PT1PersistentStoreCorrupt as exc:
-                if not persistent or not nonfinite_mutation:
+                if not persistent or not (nonfinite_mutation or malformed_root):
                     failures.append(
                         f"{path_name} {mutation}: admission lookup raised "
                         f"{type(exc).__name__}: {exc}"
@@ -13131,9 +13270,9 @@ def _run_real_cache_payload_recursive_mutations(
                     f"{type(exc).__name__}: {exc}"
                 )
                 continue
-            if nonfinite_mutation and admitted is not None:
+            if (nonfinite_mutation or malformed_root) and admitted is not None:
                 failures.append(
-                    f"{path_name} {mutation}: non-finite payload was admitted"
+                    f"{path_name} {mutation}: malformed payload was admitted"
                 )
                 continue
             if admitted is None:
@@ -13683,19 +13822,30 @@ def test_strict_pt1_put_rejects_builtin_fallback_vapor_source(
     assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 0
 
 
+@pytest.mark.parametrize("artifact", ("equilibrium_post_record", "freeze_gate_curve"))
+@pytest.mark.parametrize("payload", (7, [], None), ids=("integer", "list", "null"))
 def test_strict_pt1_put_policy_refuses_checksum_valid_non_mapping_payload(
     tmp_path: Path,
+    artifact: str,
+    payload: Any,
 ) -> None:
-    key = _strict_vapor_key()
-    payload = []
+    key = (
+        _strict_vapor_key()
+        if artifact == "equilibrium_post_record"
+        else _freeze_gate_key()
+    )
+    if artifact == "freeze_gate_curve":
+        assert key.get("vapor_pressure_provider_selection") is None
     key_bytes = canonical_json_bytes(key)
     payload_bytes = canonical_json_bytes(payload)
-    db_path = tmp_path / "strict-pt1-non-mapping-write.sqlite"
+    db_path = tmp_path / (
+        f"strict-pt1-non-mapping-write-{artifact}-{type(payload).__name__}.sqlite"
+    )
     store = rrd.PT1PersistentEquilibriumStore(db_path, strict_vapor_gate=True)
 
-    with pytest.raises(GrindSourceGateError):
+    with pytest.raises(GrindSourceGateError, match="payload must be a mapping"):
         store.put(
-            artifact="equilibrium_post_record",
+            artifact=artifact,
             key=key,
             key_bytes=key_bytes,
             key_hash=hashlib.sha256(key_bytes).hexdigest(),
@@ -13704,7 +13854,7 @@ def test_strict_pt1_put_policy_refuses_checksum_valid_non_mapping_payload(
             payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
         )
 
-    assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 0
+    assert _persistent_artifact_count(db_path, artifact) == 0
 
 
 def test_strict_pt1_put_rejects_bad_checksum_before_fallback_policy(

@@ -217,7 +217,7 @@ class _AdmittedStoredRow:
     entry: dict[str, Any]
     decoded_payload: Any
     stored_columns: dict[str, Any] | None = None
-    physics_ladder_values: dict[str, dict[str, float | str]] | None = None
+    physics_ladder_values: dict[str, dict[str, float | str | None]] | None = None
     stale_payload_codec: bool = False
     strict_vapor_summary: dict[str, Any] | None = None
 
@@ -231,8 +231,7 @@ class _PT1KeyIndexValidation:
     bucket_key: Mapping[str, Any]
     bucket_bytes: bytes
     bucket_hash: str
-    ladder_values: dict[str, dict[str, float | str]]
-    selected_indexed_distance: Any
+    ladder_values: dict[str, dict[str, float | str | None]]
 
 
 @dataclasses.dataclass(frozen=True)
@@ -243,7 +242,7 @@ class _PT1DerivedKeyIndexes:
     bucket_bytes: bytes
     bucket_hash: str
     replay_scope_sha256: str
-    ladder_values: dict[str, dict[str, float | str]]
+    ladder_values: dict[str, dict[str, float | str | None]]
 
 
 _MAGEMIN_SHADOW_PROVIDER_ID = "magemin-shadow"
@@ -1410,13 +1409,18 @@ class PT0DeterminismStore:
             self._mark_uncacheable_capture(sim)
             return None
         key = self._equilibrium_key(sim)
-        payload = self._lookup_optional(
-            "equilibrium_post_record",
-            key,
-            physics_bucket_key=canonical_physics_bucket_key_from_replay_key(key),
-            sim=sim,
-            return_decoded=True,
-        )
+        try:
+            physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+            payload = self._lookup_optional(
+                "equilibrium_post_record",
+                key,
+                physics_bucket_key=physics_bucket_key,
+                sim=sim,
+                return_decoded=True,
+            )
+        except UncacheableKey:
+            self.last_cache_state = None
+            return None
         if payload is None:
             return None
         return self._equilibrium_from_payload(sim, payload)
@@ -2792,11 +2796,6 @@ def _validate_pt1_key_indexes(
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row {rung_tag} replay scope hash mismatch: {rung_hash}"
             )
-        selected_indexed_distance = row.get(
-            _physics_ladder_distance_column(rung_tag)
-        )
-    else:
-        selected_indexed_distance = None
     if expected_replay_scope_sha256 is not None and (
         row["replay_scope_sha256"] != expected_replay_scope_sha256
     ):
@@ -2863,7 +2862,10 @@ def _validate_pt1_key_indexes(
             row_hash=row_hash,
         )
     if derived_indexes is None:
-        derived_indexes = _derive_pt1_key_indexes(row_key)
+        derived_indexes = _derive_pt1_key_indexes(
+            row_key,
+            include_ladder_distances=False,
+        )
     elif (
         derived_indexes.key != row_key
         or derived_indexes.key_bytes != row_key_bytes
@@ -2874,7 +2876,6 @@ def _validate_pt1_key_indexes(
     if require_indexable:
         indexability_error = _ladder_indexability(
             row_key if key is None else key,
-            ladder_values=derived_indexes.ladder_values,
         )
         if indexability_error is not None:
             raise indexability_error
@@ -2969,10 +2970,10 @@ def _validate_pt1_key_indexes(
                 f"PT-1 row exact key does not reproduce {rung_tag} index: {rung_hash}"
             )
 
+    rung_indexes_to_validate: list[tuple[str, str, Any]] = []
     for stored_rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
-        if stored_rung_tag == rung_tag:
-            continue
-        if not validate_unselected_ladder_indexes:
+        selected_rung = stored_rung_tag == rung_tag
+        if not selected_rung and not validate_unselected_ladder_indexes:
             continue
         hash_column = _physics_ladder_hash_column(stored_rung_tag)
         distance_column = _physics_ladder_distance_column(stored_rung_tag)
@@ -2988,6 +2989,19 @@ def _validate_pt1_key_indexes(
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row {stored_rung_tag} physics bucket hash is missing: {row_hash}"
             )
+        if stored_rung_hash is not None and (
+            stored_rung_hash != ladder_values[stored_rung_tag]["sha256"]
+        ):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row exact key does not reproduce {stored_rung_tag} hash: {row_hash}"
+            )
+        rung_indexes_to_validate.append(
+            (stored_rung_tag, distance_column, stored_distance)
+        )
+
+    stored_ladder_distances: dict[str, float] = {}
+    for stored_rung_tag, distance_column, stored_distance in rung_indexes_to_validate:
+        selected_rung = stored_rung_tag == rung_tag
         if (
             stored_bucket_schema is not None
             and distance_column in row
@@ -2996,11 +3010,9 @@ def _validate_pt1_key_indexes(
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row {stored_rung_tag} distance is missing: {row_hash}"
             )
-        if stored_rung_hash is not None and (
-            stored_rung_hash != ladder_values[stored_rung_tag]["sha256"]
-        ):
+        if selected_rung and stored_distance is None:
             raise PT1PersistentStoreCorrupt(
-                f"PT-1 row exact key does not reproduce {stored_rung_tag} hash: {row_hash}"
+                f"PT-1 row {stored_rung_tag} distance is invalid: {row_hash}"
             )
         if stored_distance is not None:
             if isinstance(stored_distance, bool):
@@ -3013,15 +3025,25 @@ def _validate_pt1_key_indexes(
                 raise PT1PersistentStoreCorrupt(
                     f"PT-1 row {stored_rung_tag} distance is invalid: {row_hash}"
                 ) from exc
-            if not math.isfinite(row_distance):
+            if math.isnan(row_distance) or row_distance < 0.0:
                 raise PT1PersistentStoreCorrupt(
                     f"PT-1 row {stored_rung_tag} distance is invalid: {row_hash}"
                 )
-            derived_distance = float(ladder_values[stored_rung_tag]["distance"])
-            if math.isfinite(derived_distance) and row_distance != derived_distance:
-                raise PT1PersistentStoreCorrupt(
-                    f"PT-1 row {stored_rung_tag} distance mismatch: {row_hash}"
-                )
+            stored_ladder_distances[stored_rung_tag] = row_distance
+
+    # Do not evaluate distance arithmetic until every stored key and index hash
+    # has been reproduced from the canonical stored key bytes above.
+    if any(values.get("distance") is None for values in ladder_values.values()):
+        ladder_values = _physics_ladder_values_from_replay_key(
+            row_key,
+            bucket_key=bucket_key,
+        )
+    for stored_rung_tag, row_distance in stored_ladder_distances.items():
+        derived_distance = float(ladder_values[stored_rung_tag]["distance"])
+        if row_distance != derived_distance:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row {stored_rung_tag} distance mismatch: {row_hash}"
+            )
 
     return _PT1KeyIndexValidation(
         key=row_key,
@@ -3032,7 +3054,6 @@ def _validate_pt1_key_indexes(
         bucket_bytes=bucket_bytes,
         bucket_hash=bucket_hash,
         ladder_values=ladder_values,
-        selected_indexed_distance=selected_indexed_distance,
     )
 
 
@@ -3325,10 +3346,10 @@ def _admit_stored_row(
                 validate_physics_bucket_index=validate_physics_bucket_index,
                 validate_unselected_ladder_indexes=validate_unselected_ladder_indexes,
             )
-        except UncacheableKey:
-            if validate_source_metadata or rung_tag is None:
-                raise
-            return _AdmittedStoredRow(dict(row), None)
+        except UncacheableKey as exc:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row stored key cannot reproduce its indexes: {row_hash}"
+            ) from exc
         row_key_bytes = index_validation.key_bytes
         row_key = index_validation.key
         stored_bucket_bytes = index_validation.stored_bucket_bytes
@@ -3354,32 +3375,10 @@ def _admit_stored_row(
                 f"PT-1 cache source payload must be a mapping: {row_hash}"
             )
         if rung_tag is not None:
-            selected_distance = index_validation.selected_indexed_distance
-            if selected_distance is None or isinstance(selected_distance, bool):
-                raise PT1PersistentStoreCorrupt(
-                    f"PT-1 row {rung_tag} distance is invalid: {row_hash}"
-                )
-            try:
-                selected_indexed_distance = float(selected_distance)
-            except (TypeError, ValueError, OverflowError) as exc:
-                raise PT1PersistentStoreCorrupt(
-                    f"PT-1 row {rung_tag} distance is invalid: {row_hash}"
-                ) from exc
             derived_selected_distance = float(ladder_values[rung_tag]["distance"])
             nonfinite_requested_rung = not math.isfinite(
                 derived_selected_distance
             )
-            if not nonfinite_requested_rung:
-                # A non-finite derived distance is not a neighbour, so never
-                # compare its stored distance with the derived value.
-                if not math.isfinite(selected_indexed_distance):
-                    raise PT1PersistentStoreCorrupt(
-                        f"PT-1 row {rung_tag} distance is invalid: {row_hash}"
-                    )
-                if selected_indexed_distance != derived_selected_distance:
-                    raise PT1PersistentStoreCorrupt(
-                        f"PT-1 row {rung_tag} distance mismatch: {rung_hash}"
-                    )
         invalid_types = []
         if validate_source_metadata:
             for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS:
@@ -6270,7 +6269,6 @@ def canonical_physics_bucket_key_from_replay_key(
 ) -> dict[str, Any]:
     indexability_error = _ladder_indexability(
         key,
-        validate_distances=False,
     )
     if indexability_error is not None:
         raise indexability_error
@@ -6351,13 +6349,19 @@ def physics_ladder_bucket_distance_from_replay_key(
     rung_tag: str,
 ) -> float:
     sig_figs = _physics_ladder_sig_figs(rung_tag)
+    try:
+        rung_key = canonical_physics_ladder_bucket_key_from_replay_key(
+            key,
+            rung_tag,
+        )
+    except UncacheableKey:
+        return math.inf
     exact_composition = {
         species: float(fraction)
         for species, fraction in _composition_items(
             key.get("composition_mol_fraction", [])
         )
     }
-    rung_key = canonical_physics_ladder_bucket_key_from_replay_key(key, rung_tag)
     return _physics_ladder_bucket_distance_from_rung_key(
         key,
         rung_tag,
@@ -7880,16 +7884,21 @@ def _physics_ladder_values_from_replay_key(
     key: Mapping[str, Any],
     *,
     bucket_key: Mapping[str, Any] | None = None,
-) -> dict[str, dict[str, float | str]]:
+    include_distances: bool = True,
+) -> dict[str, dict[str, float | str | None]]:
     if bucket_key is None:
         bucket_key = canonical_physics_bucket_key_from_replay_key(key)
-    exact_composition = {
-        species: float(fraction)
-        for species, fraction in _composition_items(
-            key.get("composition_mol_fraction", [])
-        )
-    }
-    values: dict[str, dict[str, float | str]] = {}
+    exact_composition = (
+        {
+            species: float(fraction)
+            for species, fraction in _composition_items(
+                key.get("composition_mol_fraction", [])
+            )
+        }
+        if include_distances
+        else {}
+    )
+    values: dict[str, dict[str, float | str | None]] = {}
     for rung_tag, sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
         rung_key = _canonical_physics_ladder_bucket_key(
             bucket_key,
@@ -7898,18 +7907,26 @@ def _physics_ladder_values_from_replay_key(
         )
         values[rung_tag] = {
             "sha256": _sha256(canonical_json_bytes(rung_key)),
-            "distance": _physics_ladder_bucket_distance_from_rung_key(
-                key,
-                rung_tag,
-                rung_key,
-                sig_figs=sig_figs,
-                exact_composition=exact_composition,
+            "distance": (
+                _physics_ladder_bucket_distance_from_rung_key(
+                    key,
+                    rung_tag,
+                    rung_key,
+                    sig_figs=sig_figs,
+                    exact_composition=exact_composition,
+                )
+                if include_distances
+                else None
             ),
         }
     return values
 
 
-def _derive_pt1_key_indexes(key: Mapping[str, Any]) -> _PT1DerivedKeyIndexes:
+def _derive_pt1_key_indexes(
+    key: Mapping[str, Any],
+    *,
+    include_ladder_distances: bool = True,
+) -> _PT1DerivedKeyIndexes:
     key_bytes = canonical_json_bytes(key)
     bucket_key = canonical_physics_bucket_key_from_replay_key(key)
     bucket_bytes = canonical_json_bytes(bucket_key)
@@ -7924,6 +7941,7 @@ def _derive_pt1_key_indexes(key: Mapping[str, Any]) -> _PT1DerivedKeyIndexes:
         ladder_values=_physics_ladder_values_from_replay_key(
             key,
             bucket_key=bucket_key,
+            include_distances=include_ladder_distances,
         ),
     )
 
@@ -8030,15 +8048,11 @@ def _ladder_indexability(
     key: Mapping[str, Any],
     *,
     rung_tag: str | None = None,
-    ladder_values: Mapping[str, Mapping[str, Any]] | None = None,
     query_key: Mapping[str, Any] | None = None,
-    validate_distances: bool = True,
 ) -> UncacheableKey | None:
     if query_key is not None:
         source_indexability = _ladder_indexability(
             query_key,
-            ladder_values=ladder_values,
-            validate_distances=validate_distances,
         )
         if source_indexability is not None:
             return source_indexability
@@ -8100,25 +8114,6 @@ def _ladder_indexability(
                 and _sigfig_snap(controls[name], sig_figs) is None
             ):
                 return UncacheableKey(current_rung, f"controls.{name}")
-        if not validate_distances or (
-            projected_only
-            and rung_tag is not None
-            and current_rung != rung_tag
-        ):
-            continue
-        try:
-            distance = (
-                physics_ladder_bucket_distance_from_replay_key(
-                    key,
-                    current_rung,
-                )
-                if ladder_values is None
-                else float(ladder_values[current_rung]["distance"])
-            )
-        except (KeyError, OverflowError, TypeError, ValueError, ZeroDivisionError):
-            return UncacheableKey(current_rung, "distance")
-        if not math.isfinite(distance):
-            return UncacheableKey(current_rung, "distance")
     return None
 
 

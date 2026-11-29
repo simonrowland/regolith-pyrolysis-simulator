@@ -300,6 +300,10 @@ def assert_strict_vapor_pt1_row(
 
     artifact_name = str(artifact)
     row_context = context or f"PT-1 strict corpus {artifact_name}:{key_hash or '<unknown>'}"
+    if not isinstance(payload, Mapping):
+        raise GrindSourceGateError(
+            f"{row_context}: payload must be a mapping"
+        )
     vapor_active = _pt1_row_requires_vapor_source_provenance(artifact_name, payload)
 
     vapor_selection = key.get("vapor_pressure_provider_selection")

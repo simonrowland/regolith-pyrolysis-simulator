@@ -27,7 +27,7 @@ from tests.test_reduced_real_pt0_determinism import (
     _c3a_ladder_key,
     _lookup_c3a_payload,
     _put_c3a_payload,
-    _rewrite_pt1_key_and_derived_indexes,
+    _store_raw_replay_payload,
     _silicate_equilibrium_key,
 )
 
@@ -1378,58 +1378,40 @@ def test_subnormal_composition_is_not_a_ladder_neighbor_and_put_is_typed(
         liquid_fraction=0.8,
         sio_pa=8.0,
     )
-    source_hash = hashlib.sha256(canonical_json_bytes(source_key)).hexdigest()
-    key_bytes, key_hash, _bucket_key, _bucket_bytes = (
-        _rewrite_pt1_key_and_derived_indexes(
-            db_path,
-            source_hash,
-            key,
-        )
-    )
-
     persistent = rrd.PT1PersistentEquilibriumStore(db_path)
     rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
     rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-        key,
+        source_key,
         rung_tag,
     )
     rung_hash = hashlib.sha256(canonical_json_bytes(rung_key)).hexdigest()
-    with sqlite3.connect(db_path) as conn:
-        (stored_rung_hash,) = conn.execute(
-            f"SELECT {rrd._physics_ladder_hash_column(rung_tag)} "
-            f"FROM {rrd.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
-            (key_hash,),
-        ).fetchone()
-    assert stored_rung_hash == rung_hash
     assert math.isinf(
         rrd.physics_ladder_bucket_distance_from_replay_key(key, rung_tag)
     )
-    checked_rows = 0
-    entry_from_ladder_row = persistent._entry_from_physics_ladder_bucket_row
-
-    def count_row_admission(*args, **kwargs):
-        nonlocal checked_rows
-        checked_rows += 1
-        return entry_from_ladder_row(*args, **kwargs)
-
-    monkeypatch.setattr(
-        persistent,
-        "_entry_from_physics_ladder_bucket_row",
-        count_row_admission,
-    )
-    assert persistent._get_by_physics_ladder_bucket(
-        artifact=artifact,
-        rung_tag=rung_tag,
-        rung_key=rung_key,
-        rung_hash=rung_hash,
-        query_key=key,
-    ) is None
-    assert checked_rows == 0
+    bad_bucket_key = canonical_physics_bucket_key_from_replay_key(source_key)
+    bad_bucket_key["physics_bucket"]["composition_mol_fraction"][0][1] = 5e-324
+    bad_rung_key = copy.deepcopy(rung_key)
+    bad_rung_key["physics_bucket"]["composition_mol_fraction"][0][1] = 5e-324
 
     def fail_if_read():
         pytest.fail("unindexable query reached the PT1 store")
 
     monkeypatch.setattr(persistent, "_connect", fail_if_read)
+    bad_bucket_bytes = canonical_json_bytes(bad_bucket_key)
+    assert persistent.get_by_physics_bucket(
+        artifact=artifact,
+        physics_bucket_key=bad_bucket_key,
+        physics_bucket_bytes=bad_bucket_bytes,
+        physics_bucket_hash=rrd._sha256(bad_bucket_bytes),
+    ) is None
+    assert persistent.get_by_physics_ladder_bucket(
+        artifact=artifact,
+        rung_tag=rung_tag,
+        rung_key=bad_rung_key,
+        rung_hash=rung_hash,
+    ) is None
+    key_bytes = canonical_json_bytes(key)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
     assert persistent._get_with_decoded(
         artifact=artifact,
         key=key,
@@ -1984,21 +1966,30 @@ def test_interpolation_admission_rejects_null_stored_controls(
 ) -> None:
     query = _interpolation_key("query", feo_fraction=0.20, temperature_K=1500.0)
     db_path = tmp_path / "null-interpolation-controls.sqlite"
-    _put_interpolation_row(
-        db_path,
+    _store_raw_replay_payload(
+        PT0DeterminismStore("capture", db_path=db_path),
+        "equilibrium_post_record",
         query,
-        liquid_fraction=0.7,
-        sio_pa=7.0,
+        _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0),
     )
     original_hash = hashlib.sha256(canonical_json_bytes(query)).hexdigest()
     malformed_key = copy.deepcopy(query)
     malformed_key["controls"] = None
-    # Inject after a valid write so the row reader, rather than put(), sees it.
-    _rewrite_pt1_key_and_derived_indexes(
-        db_path,
-        original_hash,
-        malformed_key,
-    )
+    malformed_key_bytes = canonical_json_bytes(malformed_key)
+    malformed_hash = rrd._sha256(malformed_key_bytes)
+    # Keep the original selected indexes so admission validates the damaged
+    # key bytes against the row that those indexes select.
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? WHERE key_hash = ?",
+            (
+                malformed_hash,
+                malformed_hash,
+                sqlite3.Binary(malformed_key_bytes),
+                original_hash,
+            ),
+        )
 
     replay = PT0DeterminismStore("replay", db_path=db_path)
     with pytest.raises(
@@ -2041,36 +2032,57 @@ def test_interpolation_admission_keeps_large_finite_composition_non_neighbor(
     assert replay._lookup_interpolated("equilibrium_post_record", query) is None
 
 
-def test_pt1_ladder_unsnappable_stored_temperature_is_not_a_neighbor(
+def test_pt1_ladder_unsnappable_stored_temperature_is_integrity_corruption(
     tmp_path: Path,
 ) -> None:
     db_path = tmp_path / "unsnappable-stored-temperature.sqlite"
     key = _interpolation_key("stored", feo_fraction=0.20, temperature_K=1500.0)
-    _put_interpolation_row(db_path, key, liquid_fraction=0.7, sio_pa=7.0)
+    _store_raw_replay_payload(
+        PT0DeterminismStore("capture", db_path=db_path),
+        "equilibrium_post_record",
+        key,
+        _interpolation_payload(liquid_fraction=0.7, sio_pa=7.0),
+    )
     stored_key = copy.deepcopy(key)
-    stored_key["controls"]["T_K"] = float.fromhex("0x1.fffffffffffffp+1023")
+    stored_key["controls"]["T_K"] = 5e-324
     stored_hash = hashlib.sha256(canonical_json_bytes(key)).hexdigest()
-    _rewrite_pt1_key_and_derived_indexes(db_path, stored_hash, stored_key)
+    stored_key_bytes = canonical_json_bytes(stored_key)
+    stored_key_hash = rrd._sha256(stored_key_bytes)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? WHERE key_hash = ?",
+            (
+                stored_key_hash,
+                stored_key_hash,
+                sqlite3.Binary(stored_key_bytes),
+                stored_hash,
+            ),
+        )
 
     rung_tag = "h40"
     rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
-        stored_key,
+        key,
         rung_tag,
     )
-    rung_hash = hashlib.sha256(canonical_json_bytes(rung_key)).hexdigest()
+    rung_hash = rrd._sha256(canonical_json_bytes(rung_key))
     assert math.isinf(
         rrd.physics_ladder_bucket_distance_from_replay_key(stored_key, rung_tag)
     )
     indexability = rrd._ladder_indexability(stored_key, rung_tag=rung_tag)
     assert isinstance(indexability, rrd.UncacheableKey)
     assert indexability.rung_tag == rung_tag
-    assert PT1PersistentEquilibriumStore(db_path)._get_by_physics_ladder_bucket(
-        artifact="equilibrium_post_record",
-        rung_tag=rung_tag,
-        rung_key=rung_key,
-        rung_hash=rung_hash,
-        query_key=key,
-    ) is None
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="stored key cannot reproduce its indexes",
+    ):
+        PT1PersistentEquilibriumStore(db_path)._get_by_physics_ladder_bucket(
+            artifact="equilibrium_post_record",
+            rung_tag=rung_tag,
+            rung_key=rung_key,
+            rung_hash=rung_hash,
+            query_key=key,
+        )
 
 
 @pytest.mark.parametrize(
@@ -2281,8 +2293,8 @@ def test_pt1_write_gate_derives_key_indexes_once(
     def record_indexability(candidate_key, **kwargs):
         nonlocal indexability_calls
         indexability_calls += 1
-        if kwargs.get("validate_distances", True):
-            assert kwargs.get("ladder_values") is not None
+        assert "validate_distances" not in kwargs
+        assert "ladder_values" not in kwargs
         return original_indexability(candidate_key, **kwargs)
 
     monkeypatch.setattr(rrd, "_derive_pt1_key_indexes", record_derivation)
