@@ -716,6 +716,11 @@ function panelRegistry() {
 }
 
 function appendRunDiagnostics(container, artifact) {
+  const knownFlagCodes = new Set([
+    "run_hour_budget_exhausted_mid_campaign",
+    "campaign_time_cap_unconverged",
+    "c4_time_capped_without_na_endpoint",
+  ]);
   const metadata = artifact?.terminal?.run_metadata || {};
   const runFlags = Array.isArray(metadata.run_flags)
     ? metadata.run_flags
@@ -745,7 +750,7 @@ function appendRunDiagnostics(container, artifact) {
     const detail = flag && typeof flag === "object" && !Array.isArray(flag)
       ? flag.detail
       : null;
-    const text = code
+    const text = knownFlagCodes.has(code)
       ? `${code}${detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`
       : typeof flag === "string" ? flag : JSON.stringify(flag);
     item.textContent = campaign ? `${campaign} · ${text}` : text;

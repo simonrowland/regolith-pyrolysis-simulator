@@ -146,6 +146,7 @@ from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from simulator.recipe_io import RecipeIOError, load_recipe_patch
 from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.session import (
+    _merge_current_run_flags,
     SimSession,
     SimSessionConfig,
 )
@@ -1369,16 +1370,13 @@ class PyrolysisRun:
                 )
         run_metadata = output.get("run_metadata")
         if isinstance(run_metadata, dict):
-            if execution.run_flags:
-                existing_flags = run_metadata.get("run_flags")
-                if existing_flags is None:
-                    existing_flags = []
-                elif not isinstance(existing_flags, (list, tuple)):
-                    existing_flags = [existing_flags]
-                run_metadata["run_flags"] = [
-                    *existing_flags,
-                    *(_json_safe(dict(flag)) for flag in execution.run_flags),
-                ]
+            current_flags = _merge_current_run_flags(
+                run_metadata.get("run_flags"),
+                (_json_safe(dict(flag)) for flag in execution.run_flags),
+            )
+            if current_flags is not None:
+                run_metadata["run_flags"] = current_flags
+
             if execution.campaign_stops:
                 existing_stops = run_metadata.get("campaign_stops")
                 if existing_stops is None:
@@ -1387,8 +1385,13 @@ class PyrolysisRun:
                     existing_stops = [existing_stops]
                 run_metadata["campaign_stops"] = [
                     *existing_stops,
-                    *(_json_safe(dict(stop)) for stop in execution.campaign_stops),
+                    *(
+                        _json_safe(dict(stop))
+                        for stop in execution.campaign_stops
+                    ),
                 ]
+            elif "campaign_stops" in run_metadata:
+                run_metadata["campaign_stops"] = []
         return output
 
     def _minimal_failure_output(

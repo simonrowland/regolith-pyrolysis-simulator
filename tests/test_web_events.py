@@ -27,7 +27,7 @@ from simulator.config import load_config_bundle
 from simulator.melt_backend.base import InternalAnalyticalBackend
 from simulator.recipe_io import load_recipe_patch, read_recipe_metadata, write_recipe_patch
 from simulator.runner import PyrolysisRun, build_per_hour_summary
-from simulator.session import drive_auto_apply
+from simulator.session import DecisionPolicy, SimSession, drive_auto_apply
 from simulator.state import CampaignPhase, DecisionPoint, DecisionType, EvaporationFlux
 from web.events import (
     BackendUnavailableError,
@@ -3858,7 +3858,6 @@ def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
     sid = "test-hourly-ledger-capture"
     captured_payloads = []
     captured_tick_kwargs = []
-    drive_call_kwargs = []
 
     class Ledger:
         balances = {"process.cleaned_melt": {"SiO2": 1.25}}
@@ -3912,8 +3911,7 @@ def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
         decision_event=None,
     )
 
-    def drive_one(*_args, **kwargs):
-        drive_call_kwargs.append(kwargs)
+    def drive_one(*_args, **_kwargs):
         session.completed = True
         return iter([step_result])
 
@@ -3950,9 +3948,35 @@ def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
             "subprocess_temperature_below_minimum"
         )
         assert captured_tick_kwargs[0]["backend_authoritative"] is False
-        assert drive_call_kwargs[0]["finite_budget"] is False
     finally:
         _clear_simulation_state(sid)
+
+
+def test_real_web_hour_tick_does_not_emit_run_budget_flag():
+    run = PyrolysisRun(
+        feedstock_id="mars_basalt",
+        campaign="C2A",
+        hours=1,
+        additives_kg={"C": 30.0},
+        allow_fallback_vapor=True,
+        allow_unmeasured_alpha_fallback=True,
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+
+    results = list(web_events.drive_session(
+        session,
+        1,
+        DecisionPolicy.AUTO_APPLY,
+    ))
+
+    assert len(results) == 1
+    assert not any(
+        flag.get("code") == "run_hour_budget_exhausted_mid_campaign"
+        for flag in getattr(session, "_run_flags", ())
+    )
 
 
 @pytest.mark.parametrize(

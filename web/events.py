@@ -3182,7 +3182,6 @@ def _start_background_loop(
                         session,
                         1,
                         decision_policy,
-                        finite_budget=False,
                     ):
                         break
                     if step_result is None:
