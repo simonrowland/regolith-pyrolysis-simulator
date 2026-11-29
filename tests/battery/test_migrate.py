@@ -13600,14 +13600,17 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
 ) -> None:
     result = _migrate_real_extract(tmp_path, "kems-023-demaria-1973.yaml")
     assert result.validation is not None
-    # The 10017 and 12073 proxy totals (99.79 and 99.48 wt%) are in b-704's
-    # 95–102 interval, so the selected initials expose their source conflict.
-    issues = result.validation.hard_issues
-    assert len(issues) == 1
-    assert issues[0].reason is RefusalReason.INVALID_SOURCE
-    assert "initial_composition_conflict" in issues[0].detail
-    assert "lpi-compendium-10017" in issues[0].detail
-    assert "lpi-compendium-12073" in issues[0].detail
+    # Keep each sample's source-cited composition on its point rows. A single
+    # source-level experiment must not merge different Apollo charges.
+    assert result.validation.hard_issues == ()
+    assert len(result.benches) == 1
+    bench = next(iter(result.benches.values()))
+    assert bench.apparatus_family is not None
+    assert bench.apparatus_family.state.value == "Knudsen-cell mass spectrometry"
+    cell = bench.cell_material_and_liner
+    assert cell is not None and cell.state.is_unknown
+    assert cell.state.reason == "not_published"
+    assert cell.locator is not None and cell.locator.published_page == 175
     rows = [
         obs
         for obs in result.observations.values()
@@ -13653,6 +13656,89 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         assert condition.locator.published_page == 176
         assert condition.locator.pdf_page_index == 2
         assert obs.locator is not None and obs.locator.table == "1"
+        assert obs.admission.status is AdmissionStatus.ADMITTED
+
+        composition = obs.identity.composition
+        assert composition is not None and composition.is_value
+        assert composition.value.proxy_flag == "composition_from_sample_catalog"
+        sample = (obs.point_conditions or {})["run_id"].state.value.split(":")[1]
+        expected_source = {
+            "10017": "lpi-compendium-10017",
+            "12073": "lpi-compendium-12073",
+            "12022": "Smales et al. 1971",
+            "12065": "Smales et al. 1971",
+        }[sample]
+        assert expected_source in composition.value.proxy_source
+        assert composition.value.as_map()
+
+        run_id = (obs.point_conditions or {})["run_id"]
+        assert run_id.state.is_value
+        assert run_id.locator is not None and run_id.locator.table == "1"
+        assert run_id.state.value == (
+            f"demaria-1973:{sample}:T{int(temperature.value)}"
+        )
+        oxygen = (obs.point_conditions or {})["fO2_log"]
+        assert oxygen.state.is_unknown
+        assert oxygen.state.reason == "oxygen_condition_not_stated_for_table1_point"
+        assert oxygen.locator is not None and oxygen.locator.published_page == 176
+
+        phase_evidence = (obs.point_conditions or {}).get("phase_evidence")
+        if sample == "12022":
+            assert phase_evidence is not None and phase_evidence.state.is_value
+            assert (
+                phase_evidence.state.value["source_id"]
+                == "green-1971-apollo12-basalt-petrology"
+            )
+            assert (
+                phase_evidence.state.value["observation_id"]
+                == "green1971_12022_liquidus_figure_read"
+            )
+            assert phase_evidence.state.value["property_kind"] == "liquidus"
+            assert phase_evidence.state.value["method_class"] == "figure_only"
+            assert phase_evidence.locator is not None
+            assert phase_evidence.locator.published_page == 604
+            assert phase_evidence.locator.figure == "2"
+        elif sample == "12065":
+            assert phase_evidence is not None and phase_evidence.state.is_value
+            assert (
+                phase_evidence.state.value["source_id"]
+                == "green-1971-apollo12-basalt-petrology"
+            )
+            assert (
+                phase_evidence.state.value["observation_id"]
+                == "green1971_12065_liquidus"
+            )
+            assert phase_evidence.state.value["property_kind"] == "liquidus"
+            assert phase_evidence.state.value["method_class"] == "measured_direct"
+            assert phase_evidence.locator is not None
+            assert phase_evidence.locator.published_page == 605
+        else:
+            assert phase_evidence is None
+
+        condensed_form = (obs.provenance or {})["measured_condensed_form"]
+        assert condensed_form["state"] == {
+            "tag": "unknown",
+            "reason": "phase_not_stated_in_source",
+        }
+        assert condensed_form["locator"]["published_page"] == 176
+
+    pair_groups = {}
+    for obs in rows:
+        formula = obs.identity.species.formula
+        if formula not in {"Mg", "SiO"}:
+            continue
+        step_id = obs.point_conditions["run_id"].state.value
+        pair = pair_groups.setdefault(step_id, {})
+        assert formula not in pair
+        pair[formula] = obs
+
+    assert len(pair_groups) == 8
+    assert all(set(pair) == {"Mg", "SiO"} for pair in pair_groups.values())
+    for pair in pair_groups.values():
+        mg, sio = pair["Mg"], pair["SiO"]
+        assert mg.identity.temperature_K == sio.identity.temperature_K
+        assert mg.identity.composition.value.as_map() == sio.identity.composition.value.as_map()
+    assert sum(":10017:" in step or ":12073:" in step for step in pair_groups) == 4
 
 
 def test_demaria_fe_rows_use_the_pure_iron_reference_state(tmp_path: Path) -> None:
