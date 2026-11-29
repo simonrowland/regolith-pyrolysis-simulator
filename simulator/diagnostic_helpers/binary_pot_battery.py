@@ -42,7 +42,6 @@ from typing import Any, Callable, Mapping, Sequence
 
 from engines.alphamelts.domain import (
     MELTS_CAO_EXCHANGE_MU_FIELD,
-    MELTS_CASIO3_FUSION_CAVEAT_PHRASE,
 )
 from simulator.oxygen_buffers import metal_oxide_coexistence_log10_fO2_bar
 from simulator.scalar_boundary import finite_float
@@ -65,6 +64,7 @@ from simulator.melt_regime import (
     liquid_fraction_invalidity,
 )
 from simulator.battery.enums import NoticeKind
+from simulator.battery.notice_scope import is_casio3_fusion_notice
 from simulator.engine_pool import (
     EngineWorkerDied,
     EngineWorkerRemoteError,
@@ -309,6 +309,19 @@ class EngineHandle:
     supports_intrinsic_fo2: bool
     identity: Mapping[str, Any] = field(default_factory=dict)
     engine_settings: Mapping[str, Any] = field(default_factory=dict)
+
+
+def _post_equilibrium_timeout_reserve_s(handle: EngineHandle) -> float:
+    """Read a backend's bounded post-solve work reserve for outer wrappers."""
+
+    reserve = float(
+        getattr(handle.backend, "_post_equilibrium_timeout_reserve_s", 0.0)
+    )
+    if not math.isfinite(reserve) or reserve < 0.0:
+        raise ValueError(
+            "post-equilibrium timeout reserve must be finite and nonnegative"
+        )
+    return reserve
 
 
 def _cacheable_thermoengine_refusal_payload(
@@ -1705,11 +1718,13 @@ def _plain_data(value: Any) -> Any:
 def _is_cell_authority_notice(row: Mapping[str, Any]) -> bool:
     """Exclude the CaSiO3 fusion disclosure from whole-cell authority."""
 
-    reason = row.get("reason")
+    try:
+        kind = NoticeKind(str(row.get("kind") or ""))
+    except ValueError:
+        return True
     return not (
-        row.get("kind") == NoticeKind.OUT_OF_CERTIFIED_BAND.value
-        and isinstance(reason, str)
-        and MELTS_CASIO3_FUSION_CAVEAT_PHRASE in reason
+        kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        and is_casio3_fusion_notice(kind, row.get("origin"))
     )
 
 
@@ -1733,6 +1748,7 @@ def engine_flags_from_result(
     commissioning = diagnostics.get("commissioning_notice")
     if isinstance(commissioning, Mapping):
         row = _plain_data(commissioning)
+        row["_source"] = "commissioning_notice"
         notices.append(row)
         if row.get("authority"):
             authority = str(row["authority"])
@@ -4883,6 +4899,7 @@ def _run_cell_in_subprocess(
     temperature_K: float,
     po2: Po2Request,
     timeout_s: float,
+    post_equilibrium_timeout_reserve_s: float,
     qualification: bool,
     arm: str,
     notices: Sequence[Mapping[str, Any]],
@@ -4917,7 +4934,9 @@ def _run_cell_in_subprocess(
     try:
         raw = worker.request(
             payload,
-            timeout_s=float(timeout_s) + 2.0,
+            timeout_s=(
+                float(timeout_s) + post_equilibrium_timeout_reserve_s + 2.0
+            ),
         )
     except _IsolatedCellWorkerFailure as exc:
         return _crash_cell_from_returncode(
@@ -5427,6 +5446,7 @@ def _equilibrate_cell_uncached(
     """One pot × engine × T × pO2 call. Refusals are rows, never exceptions."""
 
     timeout = float(timeout_s or _ENGINE_OUTER_TIMEOUT_S.get(handle.name, 30.0))
+    post_equilibrium_reserve_s = _post_equilibrium_timeout_reserve_s(handle)
     use_isolated = isolated
     if use_isolated is None:
         use_isolated = bool(
@@ -5498,6 +5518,7 @@ def _equilibrate_cell_uncached(
             temperature_K=temperature_K,
             po2=po2,
             timeout_s=timeout,
+            post_equilibrium_timeout_reserve_s=post_equilibrium_reserve_s,
             qualification=qualification,
             arm=cell_arm,
             notices=notices,
@@ -5586,7 +5607,8 @@ def _equilibrate_cell_uncached(
                 # The bridge owns the cache seam; it times only its uncached solve.
                 return handle.backend.equilibrate(**kwargs)
             return _call_with_hard_timeout(
-                lambda: handle.backend.equilibrate(**kwargs), timeout
+                lambda: handle.backend.equilibrate(**kwargs),
+                timeout + post_equilibrium_reserve_s,
             )
 
         result = _call_cached_backend_equilibrate(

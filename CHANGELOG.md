@@ -18,7 +18,7 @@ so minor versions may carry significant changes.
   AlphaMELTS v4, and ThermoEngine v4; the checked-in AlphaMELTS and
   ThermoEngine probe digests are
   `3d6e809e84c119afc0341d5bcec193fd0c0886e027c16d0fcf247035f3547af4` and
-  `3db7ad76c46e3130880e2782b235e739a7de72b825180c84fa94f46ec68bfb53`.
+  `3db7ad76c46e3130880e2782b235e739a7de72b825180c84fa94e46ec68bfb53`.
   The train assigns max(target)+1 at landing.
   AlphaMELTS does not expose liquid/pWo pure-phase G0 for that fusion band, so
   its CaO activity carries a caveat and uses ThermoEngine's same-temperature

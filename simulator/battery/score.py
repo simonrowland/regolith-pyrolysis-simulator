@@ -8143,6 +8143,22 @@ def cell_notices(
 
     notices: list[Notice] = []
     raw_notices = list(getattr(cell, "notices", None) or [])
+
+    def notice_origin(row: Mapping[str, object]) -> str:
+        origin = row.get("origin")
+        if isinstance(origin, str):
+            return origin
+        if (
+            engine is Engine.THERMOENGINE
+            and row.get("_source") == "commissioning_notice"
+        ):
+            from engines.alphamelts.domain import (
+                THERMOENGINE_COMMISSIONING_NOTICE_ORIGIN,
+            )
+
+            return THERMOENGINE_COMMISSIONING_NOTICE_ORIGIN
+        return f"engine:{engine.value}"
+
     for row in raw_notices:
         if not isinstance(row, Mapping):
             continue
@@ -8180,7 +8196,7 @@ def cell_notices(
                     kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
                     affected_quantities=(quantity,),
                     reason=str(reason),
-                    origin=f"engine:{engine.value}",
+                    origin=notice_origin(row),
                     band=band,
                     authority=(
                         Authority.EXTRAPOLATED
@@ -8245,7 +8261,7 @@ def cell_notices(
                     kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                     affected_quantities=(quantity,),
                     reason=str(row.get("reason") or kind),
-                    origin=f"engine:{engine.value}",
+                    origin=notice_origin(row),
                     band=None if row.get("band") is None else str(row["band"]),
                 )
             )
@@ -8323,9 +8339,9 @@ def _cell_notices_scoped_to_cao_activity(
 ) -> tuple[Notice, ...]:
     """Keep CaSiO3 model caveats on the CaO activity derived from that cell."""
     from engines.alphamelts.domain import (
-        MELTS_CASIO3_FUSION_CAVEAT_PHRASE,
         MELTS_CASIO3_HHR_CAVEAT_PHRASE,
     )
+    from simulator.battery.notice_scope import is_casio3_fusion_notice
 
     notices = cell_notices(quantity, engine, cell)
     if (
@@ -8333,19 +8349,18 @@ def _cell_notices_scoped_to_cao_activity(
         or (quantity is Quantity.ACTIVITY and species_formula == "CaO")
     ):
         return notices
-    cao_model_reasons = (
-        MELTS_CASIO3_FUSION_CAVEAT_PHRASE,
-        MELTS_CASIO3_HHR_CAVEAT_PHRASE,
-    )
     return tuple(
         notice
         for notice in notices
         if not (
-            notice.kind in {
-                NoticeKind.ENGINE_MODEL_CAVEAT,
-                NoticeKind.OUT_OF_CERTIFIED_BAND,
-            }
-            and any(reason in notice.reason for reason in cao_model_reasons)
+            is_casio3_fusion_notice(notice.kind, notice.origin)
+            or (
+                notice.kind in {
+                    NoticeKind.ENGINE_MODEL_CAVEAT,
+                    NoticeKind.OUT_OF_CERTIFIED_BAND,
+                }
+                and MELTS_CASIO3_HHR_CAVEAT_PHRASE in notice.reason
+            )
         )
     )
 
@@ -17330,13 +17345,15 @@ def _predict_with_engine(
         qualification_notice = qualification_battery_notice(
             quantity, engine, gate
         )
+        from simulator.battery.notice_scope import (
+            is_thermoengine_commissioning_notice,
+        )
+
         notices = tuple(
             notice
             for notice in notices
-            if not (
-                notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
-                and notice.origin == f"engine:{engine.value}"
-                and notice.reason == qualification_notice.reason
+            if not is_thermoengine_commissioning_notice(
+                notice.kind, notice.origin
             )
         )
         notices = union_notices(

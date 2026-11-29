@@ -310,9 +310,9 @@ def test_thermoengine_casio3_hhr_contrasts_are_separate_and_disclosed() -> None:
             casio3_element_basis_mixed_kJ_mol(1400.0)
         )
         assert basis_shift_1000 == pytest.approx(0.2725, abs=0.0001)
-        assert basis_rounding_1000 == pytest.approx(0.018, abs=0.0005)
+        assert Decimal(str(basis_rounding_1000)) == Decimal('0.0175')
         assert basis_shift_1400 == pytest.approx(0.6471, abs=0.0001)
-        assert basis_rounding_1400 == pytest.approx(0.025, abs=0.0005)
+        assert Decimal(str(basis_rounding_1400)) == Decimal('0.0245')
         assert basis_shift_1400 > source_uncertainty_kJ_mol
 
         row_1000 = _hhr_casio3_row(source, 1000.0)
@@ -441,6 +441,7 @@ def test_casio3_fusion_fit_and_notice_read_one_source(monkeypatch) -> None:
 )
 def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> None:
     import yaml
+    from engines.alphamelts.domain import MELTS_CASIO3_FUSION_NOTICE_ORIGIN
     from simulator.melt_backend.pure_phase_janaf_score import (
         casio3_fusion_source_summary,
     )
@@ -485,7 +486,7 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
         # G0 values are Berman apparent energies for one mol CaSiO3. The
         # element terms cancel in the liquid-solid difference. Algebra removes
         # RT ln(a) from μ(CaSiO3), then compares G0(liquid)−G0(pWo) with
-        # ΔH_fus(1−T/Tfus)+∫ΔCp dT−T∫ΔCp/T dT. pWo structure is not confirmed.
+        # ΔH_fus(1−T/Tfus)+∫ΔCp dT−T∫ΔCp/T dT.
         # Units are J/mol before conversion to dex by RT ln(10). Sanity: the
         # signed residual remains a model systematic; this check never applies
         # it to the CaO chemical potential.
@@ -516,9 +517,12 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
         caveat = next(
             notice
             for notice in result.diagnostics['imcc_notices']
-            if 'CaSiO3(l)-pWo fusion residual' in notice['reason']
+            if notice['kind'] == 'engine_model_caveat'
         )
         assert caveat['kind'] == 'engine_model_caveat'
+        assert 'CaSiO3(l)-pWo fusion residual' in caveat['reason']
+        assert caveat['origin'] == MELTS_CASIO3_FUSION_NOTICE_ORIGIN
+        assert 'pWo structure' not in caveat['reason']
         assert casio3_fusion_source_summary() in caveat['reason']
         assert caveat['band'] == (
             f'{residual_dex:+.8g} dex at {temperature_K:g} K; source ΔG '
@@ -551,6 +555,9 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
     tmp_path,
     monkeypatch,
 ) -> None:
+    from engines.alphamelts.domain import (
+        THERMOENGINE_COMMISSIONING_NOTICE_ORIGIN,
+    )
     from scripts.source_battery_report import ROOT, _isolated_source_root
     from simulator.battery.enums import Engine, NoticeKind, Quantity
     from simulator.battery.identity import quantity_token
@@ -624,6 +631,14 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
     candidate = predictions.get(residual.candidate)
     assert candidate is not None and candidate.value.point is not None
     assert candidate.authority.value == 'bridge'
+    assert not any(
+        notice.origin == THERMOENGINE_COMMISSIONING_NOTICE_ORIGIN
+        for notice in candidate.notices
+    )
+    assert sum(
+        notice.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
+        for notice in candidate.notices
+    ) == 1
     raw_mu = raw_cell_mu_by_pot[f'obs:{residual.reference}']
     expected_activity, _ = cao_activity_from_melts_exchange_mu(
         raw_mu, 1933.0, phase='cr',
@@ -713,6 +728,7 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
     assert '1000 K: +0.2725 ±0.018 kJ/mol' in basis_flag.band
     assert '1400 K: +0.6471 ±0.025 kJ/mol' in basis_flag.band
     assert 'HHR Ca transitions 737/1123/1755 K' in basis_flag.reason
+    assert 'JANAF Ca transitions 716/1115/1773.658 K' in basis_flag.reason
     assert 'B1452 corrected reprint 720/1112/1755 K' in basis_flag.reason
     assert 'Si transition 1685 K agrees' in basis_flag.reason
     identity_flag = next(
@@ -801,6 +817,9 @@ def test_thermoengine_fusion_failure_is_disclosed_on_cao_activity(
     from simulator.battery.enums import Engine, NoticeKind, Quantity
     from simulator.battery.score import _cell_notices_scoped_to_cao_activity
     from simulator.melt_backend.thermoengine import ThermoEngineBackend
+    from simulator.melt_backend.thermoengine import (
+        CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S,
+    )
 
     temperature_K = 1933.0
     backend = ThermoEngineBackend()
@@ -819,7 +838,12 @@ def test_thermoengine_fusion_failure_is_disclosed_on_cao_activity(
             backend.transport, 'equilibrate', equilibrate_once,
         )
 
-        def fail_pwo_fusion_query(symbol, *, temperature_K, pressure_bar):
+        query_timeouts = []
+
+        def fail_pwo_fusion_query(
+            symbol, *, temperature_K, pressure_bar, timeout_s,
+        ):
+            query_timeouts.append(timeout_s)
             if symbol == 'pWo':
                 raise fusion_failure
             return backend.transport.pure_phase_properties(
@@ -829,7 +853,8 @@ def test_thermoengine_fusion_failure_is_disclosed_on_cao_activity(
             )
 
         monkeypatch.setattr(
-            backend, 'pure_phase_properties', fail_pwo_fusion_query,
+            backend, '_pure_phase_properties_with_timeout',
+            fail_pwo_fusion_query,
         )
         result = backend.equilibrate(
             temperature_C=temperature_K - CELSIUS_TO_KELVIN_OFFSET,
@@ -838,6 +863,7 @@ def test_thermoengine_fusion_failure_is_disclosed_on_cao_activity(
             pressure_bar=1.0,
         )
         assert result.status == 'ok', result.warnings
+        assert query_timeouts == [CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S]
         assert 'CaSiO3' in result.chem_potentials['Liquid']['components']
         raw_mu = result.diagnostics['mu_CaO_J_per_mol_melts_berman_apparent']
         activity, _ = cao_activity_from_melts_exchange_mu(
@@ -871,11 +897,14 @@ def test_thermoengine_fusion_failure_is_disclosed_on_cao_activity(
             in gap.reason
         )
 
-        def fail_with_name_error(symbol, *, temperature_K, pressure_bar):
+        def fail_with_name_error(
+            symbol, *, temperature_K, pressure_bar, timeout_s,
+        ):
             raise NameError('forced fusion implementation error')
 
         monkeypatch.setattr(
-            backend, 'pure_phase_properties', fail_with_name_error,
+            backend, '_pure_phase_properties_with_timeout',
+            fail_with_name_error,
         )
         with pytest.raises(
             RuntimeError,
@@ -1090,7 +1119,7 @@ def test_melts_cao_cell_model_caveats_do_not_leak_to_other_activity_species() ->
 
 
 def test_casio3_fusion_extrapolation_stays_quantity_scoped() -> None:
-    from engines.alphamelts.domain import MELTS_CASIO3_FUSION_CAVEAT_PHRASE
+    from engines.alphamelts.domain import MELTS_CASIO3_FUSION_NOTICE_ORIGIN
     from simulator.battery.enums import Authority, Engine, NoticeKind, Quantity
     from simulator.battery.score import (
         _cell_notices_scoped_to_cao_activity,
@@ -1103,8 +1132,9 @@ def test_casio3_fusion_extrapolation_stays_quantity_scoped() -> None:
 
     fusion_notice = {
         'kind': NoticeKind.OUT_OF_CERTIFIED_BAND.value,
+        'origin': MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
         'authority': 'extrapolated',
-        'reason': f'ThermoEngine {MELTS_CASIO3_FUSION_CAVEAT_PHRASE}: T=1933 K',
+        'reason': 'T=1933 K; source fit is out of range',
     }
     result = SimpleNamespace(
         diagnostics={'imcc_notices': [fusion_notice]},

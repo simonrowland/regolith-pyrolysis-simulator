@@ -138,8 +138,9 @@ MELTS_QUARTZ_ADJUSTMENT_KJ_MOL = -1.291
 # Its separately measured solid residuals are consistency disclosures, not
 # independent validation. Do not validate an engine against a compilation it
 # consumes: Berman (1988) used Haas/Hemingway data. The HHR row changes from
-# wollastonite to cyclowollastonite above 1398 K; whether MELTS Wo/pWo have those
-# structures is not confirmed from this seat's installed ThermoEngine package.
+# Wollastonite to cyclowollastonite above 1398 K. ThermoEngine's Berman records
+# identify Wo/Pseudowollastonite; only Wo's unstated 1T/2M polytype remains
+# open at the 1000 K comparison.
 # Preserve the 1400 K number only as a disclosure; never extend it to another T
 # or apply it to μ_CaO.
 CASIO3_HHR_PHASE_TRANSITION_K = 1398.0
@@ -164,8 +165,9 @@ CASIO3_HHR_1400_GIBBS_SOURCE_SPREAD_KJ_MOL = (
 # B1452 record 0016 (corrected reprint). Ca's phase boundaries differ; Si's do
 # not. Keep this source relation with the Route 2 element-basis owner.
 CASIO3_ELEMENT_TRANSITION_BASIS_NOTE = (
-    'HHR Ca transitions 737/1123/1755 K vs B1452 corrected reprint '
-    '720/1112/1755 K; Si transition 1685 K agrees.'
+    'JANAF Ca transitions 716/1115/1773.658 K; HHR Ca transitions '
+    '737/1123/1755 K vs B1452 corrected reprint 720/1112/1755 K; '
+    'Si transition 1685 K agrees.'
 )
 
 _CASIO3_ELEMENT_COUNTS = {'Ca': 1.0, 'Si': 1.0, 'O2': 1.5}

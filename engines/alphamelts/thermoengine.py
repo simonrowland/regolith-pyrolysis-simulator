@@ -1382,6 +1382,21 @@ print('ok')
         temperature_K: float,
         pressure_bar: float,
     ) -> PurePhaseProperties:
+        return self._pure_phase_properties_with_timeout(
+            symbol,
+            temperature_K=temperature_K,
+            pressure_bar=pressure_bar,
+            timeout_s=None,
+        )
+
+    def _pure_phase_properties_with_timeout(
+        self,
+        symbol: str,
+        *,
+        temperature_K: float,
+        pressure_bar: float,
+        timeout_s: float | None,
+    ) -> PurePhaseProperties:
         """Per-formula standard-state G/S/Cp/H of one Berman-database phase.
 
         Runs inside the isolated warm worker (same native-solver isolation
@@ -1411,7 +1426,11 @@ print('ok')
             'pressure_bar': float(pressure_bar),
         }
         try:
-            return self._worker.call(request)
+            if timeout_s is None:
+                return self._worker.call(request)
+            return self._worker.call(
+                request, timeout_s=max(0.001, float(timeout_s))
+            )
         except EngineWorkerRemoteError as exc:
             if exc.exc_name == 'PurePhaseUnknownSymbolError':
                 raise PurePhaseUnknownSymbolError(exc.detail) from exc

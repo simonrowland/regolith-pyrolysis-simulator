@@ -8,6 +8,7 @@ import warnings
 
 from engines.alphamelts.domain import (
     MELTS_CASIO3_FUSION_CAVEAT_PHRASE,
+    MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
     MELTS_CAO_EXCHANGE_MU_FIELD,
 )
 from engines.alphamelts.thermoengine import (
@@ -70,6 +71,8 @@ _COMMISSIONING_NOTICE_KEYS = (
     'authority',
     'certified_band',
 )
+CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S = 5.0
+THERMOENGINE_POST_EQUILIBRIUM_TIMEOUT_RESERVE_S = 6.0
 
 
 def _commissioning_notice_fields(
@@ -108,6 +111,9 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
     backend_name = 'thermoengine'
     real_backend_family = RealBackendFamily.THERMOENGINE
     supports_intrinsic_fO2 = True
+    _post_equilibrium_timeout_reserve_s = (
+        THERMOENGINE_POST_EQUILIBRIUM_TIMEOUT_RESERVE_S
+    )
 
     def __init__(self) -> None:
         super().__init__()
@@ -330,6 +336,23 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
             symbol,
             temperature_K=temperature_K,
             pressure_bar=pressure_bar,
+        )
+
+    def _pure_phase_properties_with_timeout(
+        self,
+        symbol: str,
+        *,
+        temperature_K: float,
+        pressure_bar: float,
+        timeout_s: float,
+    ) -> PurePhaseProperties:
+        if self._thermoengine_transport is None:
+            raise ImportError('ThermoEngine transport not initialized')
+        return self._thermoengine_transport._pure_phase_properties_with_timeout(
+            symbol,
+            temperature_K=temperature_K,
+            pressure_bar=pressure_bar,
+            timeout_s=timeout_s,
         )
 
     def is_available(self) -> bool:
@@ -623,7 +646,7 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                 # values use the same apparent Berman basis. Remove the
                 # activity term, then compare G0(l)−G0(pWo) with calorimetric
                 # fusion. The signed residual is a model caveat, never a
-                # correction to μ_CaO. pWo's structure is not confirmed here.
+                # correction to μ_CaO.
                 try:
                     mu_casio3 = float(components['CaSiO3'])
                     activity_casio3_value = (
@@ -676,6 +699,7 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                     cao_model_systematic_notices.append(
                         {
                             'kind': 'out_of_certified_band',
+                            'origin': MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
                             'authority': 'extrapolated',
                             'reason': (
                                 f'ThermoEngine {MELTS_CASIO3_FUSION_CAVEAT_PHRASE}: '
@@ -684,10 +708,11 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                             'band': extrapolation_reason,
                         }
                     )
-                    pwo = self.pure_phase_properties(
+                    pwo = self._pure_phase_properties_with_timeout(
                         'pWo',
                         temperature_K=temperature_K,
                         pressure_bar=solved_pressure_bar,
+                        timeout_s=CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S,
                     )
                     if pwo.G_J_mol is None:
                         raise ValueError('ThermoEngine pWo G is absent')
@@ -702,10 +727,11 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                     )
                     fusion_notice = {
                         'kind': 'engine_model_caveat',
+                        'origin': MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
                         'reason': (
                             f'ThermoEngine {MELTS_CASIO3_FUSION_CAVEAT_PHRASE} '
                             'against Adamkovičová et al. (1980), Eqs. (4), (7), '
-                            '(8); pWo structure is not confirmed; '
+                            '(8); '
                             + extrapolation_reason
                         ),
                         'band': (
@@ -741,6 +767,7 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                     cao_model_systematic_notices.append(
                         {
                             'kind': 'engine_model_caveat',
+                            'origin': MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
                             'reason': (
                                 f'ThermoEngine {MELTS_CASIO3_FUSION_CAVEAT_PHRASE} '
                                 'band could not be computed; '

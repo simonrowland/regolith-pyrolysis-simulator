@@ -49,6 +49,8 @@ MELTS_CAO_EXCHANGE_MU_FIELD = (
     'mu_CaO_J_per_mol_melts_berman_apparent'
 )
 MELTS_CASIO3_FUSION_CAVEAT_PHRASE = 'CaSiO3(l)-pWo fusion residual'
+MELTS_CASIO3_FUSION_NOTICE_ORIGIN = 'engine:thermoengine:casio3_fusion'
+THERMOENGINE_COMMISSIONING_NOTICE_ORIGIN = 'engine:thermoengine:commissioning'
 MELTS_CASIO3_HHR_CAVEAT_PHRASE = 'Berman-vs-HHR CaSiO3(cr) reassessment'
 MELTS_ACTIVITY_BRIDGE_REFERENCES = {
     'CaO': ('raoultian_pure_endmember', 'cr', 'CaO'),

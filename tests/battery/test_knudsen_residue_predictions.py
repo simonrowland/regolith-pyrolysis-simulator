@@ -1147,7 +1147,11 @@ def test_markova_bracket_top_callback_zeroes_recorded_al_omission(
     }
     legacy_fields = {name: value for name, value in vars(response).items() if name != "fe_redox_split"}
     with monkeypatch.context() as legacy:
-        legacy.setitem(engine_cache.ENGINE_CHEMISTRY_VERSION, engine_name, 3)
+        legacy.setitem(
+            engine_cache.ENGINE_CHEMISTRY_VERSION,
+            engine_name,
+            engine_cache.ENGINE_CHEMISTRY_VERSION[engine_name] - 1,
+        )
         engine_cache.cached_engine_call(
             engine_name, legacy_request,
             lambda: equilibrium_to_hot(legacy_fields, engine_id=engine_name),
