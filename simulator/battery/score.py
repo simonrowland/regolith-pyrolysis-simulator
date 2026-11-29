@@ -4948,10 +4948,25 @@ def fusion_comparison_reference(
                 reference,
                 notices=union_notices(reference.notices, (notice,)),
             )
+    source_selected_cao_coefficient = False
+    if quantity is Quantity.ACTIVITY_COEFFICIENT:
+        from simulator.battery.waypoints import (
+            _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID,
+        )
+
+        source_selected_cao_coefficient = any(
+            notice.kind is NoticeKind.FALLBACK
+            and notice.destination
+            == _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID
+            for notice in reference.notices
+        )
     if (
         reference.admission.status is not AdmissionStatus.ADMITTED
         or not isinstance(identity, Identity)
-        or quantity is not Quantity.ACTIVITY
+        or (
+            quantity is not Quantity.ACTIVITY
+            and not source_selected_cao_coefficient
+        )
         or identity.reference_state is None
         or not identity.reference_state.is_value
         or not isinstance(identity.reference_state.value, StandardState)
@@ -4962,7 +4977,7 @@ def fusion_comparison_reference(
         # Only the iron-saturated Fe(1-x)O(l) shape above has an owner path.
         notice = Notice(
             kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=(
                 "Temkin reference conversion requires a recorded iron-saturated "
                 "Fe(1-x)O(l) comparison path"
@@ -5016,7 +5031,7 @@ def fusion_comparison_reference(
         if engine.value not in MELT_ACTIVITY_ENGINES:
             notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     "solid/liquid reference conversion skipped: engine reference "
                     f"is unestablished for {engine.value}; measured "
@@ -5036,7 +5051,7 @@ def fusion_comparison_reference(
             return reference
         notice = Notice(
             kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=(
                 "fusion conversion missing input: activity observation has no "
                 "temperature_K"
@@ -5119,7 +5134,7 @@ def fusion_comparison_reference(
         if default_notice is not None:
             pending = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     f"{_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING}: "
                     "Mg-009 glass-transition branch selection awaits the "
@@ -5158,7 +5173,7 @@ def fusion_comparison_reference(
             return None
         return Notice(
             kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=f"fusion conversion missing input for {formula}: {reason}",
             origin=reference.observation_id,
             band=f"JANAF fusion data for {formula}: {reason}",
@@ -5254,7 +5269,7 @@ def fusion_comparison_reference(
         except (ValueError, JANAFFusionPolymorphUnavailable) as exc:
             notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     f"fusion conversion missing input for {formula}: MAGEMin "
                     f"native reference could not be resolved: {exc}"
@@ -5293,7 +5308,7 @@ def fusion_comparison_reference(
         native_identity = replace(identity, reference_state=State.of(native_state))
         conversion_notice = Notice(
             kind=NoticeKind.DERIVATION_USES_COMPILATION,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=(
                 "MAGEMin native solid-reference conversion; "
                 f"formula={formula}; source_reference={source_label}; "
@@ -5339,7 +5354,7 @@ def fusion_comparison_reference(
         except (ValueError, JANAFFusionPolymorphUnavailable) as exc:
             notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
                 reason=(
                     f"fusion conversion missing input for {formula}: MAGEMin "
                     f"source reference could not be resolved for liquid basis: {exc}"
@@ -5379,7 +5394,7 @@ def fusion_comparison_reference(
         )
         tridymite_notice = Notice(
             kind=NoticeKind.DERIVATION_USES_COMPILATION,
-            affected_quantities=(Quantity.ACTIVITY,),
+            affected_quantities=(quantity,),
             reason=(
                 f"B1259 tridymite→cristobalite offset applied; {original_reason}; "
                 f"DeltaG_cristobalite_minus_tridymite={delta_g_tr_J_per_mol} J/mol; "
@@ -5427,7 +5442,7 @@ def fusion_comparison_reference(
         if gap is not None:
             melts_notice = Notice(
                 kind=NoticeKind.DERIVATION_USES_COMPILATION,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     "MELTS liquid-endmember reference differs from the JANAF "
                     f"liquid reference; applied shift is approximate; {gap}; "
@@ -5453,7 +5468,7 @@ def fusion_comparison_reference(
             # reference; do not invent a polymorph for an unprinted source.
             magemin_above_crossing_notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     f"solid reference recorded at T={temperature_K} K >= "
                     f"JANAF T_fus={fusion.melting_temperature_K} K; "
@@ -5470,7 +5485,7 @@ def fusion_comparison_reference(
         else:
             domain_notice = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
-                affected_quantities=(Quantity.ACTIVITY,),
+                affected_quantities=(quantity,),
                 reason=(
                     f"solid reference recorded at T={temperature_K} K >= "
                     f"JANAF T_fus={fusion.melting_temperature_K} K; "
@@ -5521,7 +5536,7 @@ def fusion_comparison_reference(
         )
     notice = Notice(
         kind=NoticeKind.DERIVATION_USES_COMPILATION,
-        affected_quantities=(Quantity.ACTIVITY,),
+        affected_quantities=(quantity,),
         reason=(
             f"{FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION}; "
             "reference-state conversion (not model error); "
