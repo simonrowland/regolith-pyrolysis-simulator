@@ -717,63 +717,38 @@ function panelRegistry() {
 
 function appendRunDiagnostics(container, artifact) {
   const metadata = artifact?.terminal?.run_metadata || {};
-  const recognizedFlagCodes = new Set([
-    "run_hour_budget_exhausted_mid_campaign",
-    "campaign_time_cap_unconverged",
-    "c4_time_capped_without_na_endpoint",
-  ]);
-  const isRecognizedFlag = (flag) => flag !== null &&
-    typeof flag === "object" &&
-    !Array.isArray(flag) &&
-    typeof flag.code === "string" &&
-    recognizedFlagCodes.has(flag.code);
-  const textForUnrecognizedEntry = (entry) => {
-    const serialized = typeof entry === "string" ? entry : JSON.stringify(entry);
-    return serialized === undefined ? String(entry) : serialized;
-  };
   const runFlags = Array.isArray(metadata.run_flags)
     ? metadata.run_flags
-    : metadata.run_flags === undefined ? [] : [metadata.run_flags];
+    : metadata.run_flags == null ? [] : [metadata.run_flags];
   const campaignStops = Array.isArray(metadata.campaign_stops)
     ? metadata.campaign_stops
     : [];
-  const campaignFlags = campaignStops.flatMap((stop) =>
-    Array.isArray(stop?.flags)
-      ? stop.flags.map((flag) => ({ campaign: stop.campaign, flag }))
-      : []
-  );
-  if (!runFlags.length && !campaignFlags.length) return;
+  const entries = runFlags.map((flag) => ({ campaign: null, flag }));
+  for (const stop of campaignStops) {
+    for (const flag of Array.isArray(stop?.flags) ? stop.flags : []) {
+      entries.push({ campaign: stop.campaign, flag });
+    }
+  }
+  if (!entries.length) return;
 
   const sectionElement = document.createElement("section");
+  sectionElement.className = "card";
   const title = document.createElement("h2");
   title.textContent = "Run diagnostics";
   sectionElement.appendChild(title);
-
   const list = document.createElement("ul");
-  for (const flag of runFlags) {
+  for (const { campaign, flag } of entries) {
     const item = document.createElement("li");
-    if (!isRecognizedFlag(flag)) {
-      item.textContent = textForUnrecognizedEntry(flag);
-      list.appendChild(item);
-      continue;
-    }
-    const code = flag.code;
-    const detail = flag.detail === undefined ? "" : `: ${JSON.stringify(flag.detail)}`;
-    item.textContent = `${code}${detail}`;
-    list.appendChild(item);
-  }
-  for (const entry of campaignFlags) {
-    const item = document.createElement("li");
-    const campaign = String(entry.campaign || "campaign");
-    if (!isRecognizedFlag(entry.flag)) {
-      item.textContent = `${campaign} · ${textForUnrecognizedEntry(entry.flag)}`;
-    } else {
-      const code = entry.flag.code;
-      const detail = entry.flag.detail === undefined
-        ? ""
-        : `: ${JSON.stringify(entry.flag.detail)}`;
-      item.textContent = `${campaign} · ${code}${detail}`;
-    }
+    const code = flag && typeof flag === "object" && !Array.isArray(flag)
+      ? flag.code
+      : null;
+    const detail = flag && typeof flag === "object" && !Array.isArray(flag)
+      ? flag.detail
+      : null;
+    const text = code
+      ? `${code}${detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`
+      : typeof flag === "string" ? flag : JSON.stringify(flag);
+    item.textContent = campaign ? `${campaign} · ${text}` : text;
     list.appendChild(item);
   }
   sectionElement.appendChild(list);

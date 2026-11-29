@@ -5,7 +5,6 @@ from __future__ import annotations
 import copy
 from dataclasses import dataclass, field
 from enum import Enum
-from types import SimpleNamespace
 from typing import Any, Callable, Iterable, Mapping
 
 from simulator.backend_names import (
@@ -26,7 +25,6 @@ from simulator.backends import (
 )
 from simulator.core import CampaignPhase, PyrolysisSimulator
 from simulator.feedstock_guard import BlockedFeedstockError, assert_feedstock_loadable
-from simulator.json_safety import _json_safe
 from simulator.lab_schedule import LAB_SCHEDULE_OVERRIDE_KEY, normalize_lab_schedule
 from simulator.scalar_boundary import is_declared_real_scalar, require_finite_float as _finite_float
 from simulator.campaigns import parse_campaign_override_value
@@ -43,13 +41,6 @@ from simulator.state import (
 
 _ALLOWED_SESSION_TRACKS = frozenset({"pyrolysis", "mre_baseline"})
 _RUN_HOUR_BUDGET_FLAG_CODE = "run_hour_budget_exhausted_mid_campaign"
-_MISSING_RESULT_DOCUMENT_RUN_FLAGS = object()
-_CAMPAIGN_STOP_REASONS = frozenset({
-    "endpoint_met",
-    "time_cap",
-    "refused",
-    "stop_reason_unrecorded",
-})
 
 
 def _canonical_runtime_campaign_overrides(
@@ -293,11 +284,8 @@ class SimSession:
         self._step_results: list[StepResult] = []
         self._operator_decisions: list[dict[str, Any]] = []
         self._last_drive_stop: str | None = None
+        self._run_flags: list[dict[str, Any]] = []
         self._result_document: Mapping[str, Any] | None = None
-        self._result_document_raw_run_flags: Any = (
-            _MISSING_RESULT_DOCUMENT_RUN_FLAGS
-        )
-        self._pending_result_document_run_flags: tuple[int, Any] | None = None
         self._poisoned_error: RuntimeError | None = None
 
     @property
@@ -529,11 +517,8 @@ class SimSession:
         self._step_results = []
         self._operator_decisions = []
         self._last_drive_stop = None
+        self._run_flags = []
         self._result_document = None
-        self._result_document_raw_run_flags = (
-            _MISSING_RESULT_DOCUMENT_RUN_FLAGS
-        )
-        self._pending_result_document_run_flags = None
         self._poisoned_error = None
 
         sim.start_campaign(campaign_phase)
@@ -819,47 +804,11 @@ class SimSession:
         return self._require_sim()._make_snapshot()
 
     def result_document(self) -> Mapping[str, Any]:
-        has_cached_document = self._result_document is not None
-        if has_cached_document:
-            document = self._result_document
-        elif self._config and self._config.result_document_factory is not None:
-            document = self._config.result_document_factory(self)
-        else:
-            raise RuntimeError("no result document has been recorded")
-        if self._sim is None or not isinstance(document, Mapping):
-            return document
-        try:
-            payload = dict(document)
-            run_metadata = payload.get("run_metadata")
-            if isinstance(run_metadata, Mapping):
-                attached_metadata = dict(run_metadata)
-                if has_cached_document:
-                    # The cached builder output already includes one attachment;
-                    # every live read must start from the original stored value.
-                    raw_run_flags = self._result_document_raw_run_flags
-                    if raw_run_flags is _MISSING_RESULT_DOCUMENT_RUN_FLAGS:
-                        attached_metadata.pop("run_flags", None)
-                    else:
-                        attached_metadata["run_flags"] = raw_run_flags
-            elif run_metadata is None:
-                attached_metadata = {}
-            else:
-                attached_metadata = {}
-                _write_run_flags_to_metadata(
-                    attached_metadata,
-                    [
-                        _diagnostic_unresolved_run_flag(
-                            type(run_metadata).__name__
-                        )
-                    ],
-                )
-            _attach_execution_diagnostics(attached_metadata, self)
-            if isinstance(run_metadata, Mapping) or attached_metadata:
-                payload["run_metadata"] = attached_metadata
-        except Exception:
-            # Diagnostic staging must preserve the recorded green document.
-            return document
-        return payload
+        if self._result_document is not None:
+            return self._result_document
+        if self._config and self._config.result_document_factory is not None:
+            return self._config.result_document_factory(self)
+        raise RuntimeError("no result document has been recorded")
 
     def per_hour_summaries(self) -> list[dict[str, Any]]:
         return [result.per_hour_summary for result in self._step_results]
@@ -870,33 +819,7 @@ class SimSession:
     def _record_operator_decision(self, event: dict[str, Any]) -> None:
         self._operator_decisions.append(event)
 
-    def _remember_result_document_run_flags_source(
-        self,
-        run_metadata: Mapping[str, Any],
-    ) -> None:
-        """Pair raw flags with the output metadata about to be cached."""
-
-        self._pending_result_document_run_flags = (
-            id(run_metadata),
-            run_metadata.get("run_flags", _MISSING_RESULT_DOCUMENT_RUN_FLAGS),
-        )
-
     def _set_result_document(self, document: Mapping[str, Any]) -> None:
-        metadata = document.get("run_metadata")
-        pending_source = self._pending_result_document_run_flags
-        self._pending_result_document_run_flags = None
-        if isinstance(metadata, Mapping):
-            if pending_source is not None and pending_source[0] == id(metadata):
-                self._result_document_raw_run_flags = pending_source[1]
-            else:
-                self._result_document_raw_run_flags = metadata.get(
-                    "run_flags",
-                    _MISSING_RESULT_DOCUMENT_RUN_FLAGS,
-                )
-        else:
-            self._result_document_raw_run_flags = (
-                _MISSING_RESULT_DOCUMENT_RUN_FLAGS
-            )
         self._result_document = document
 
     def _require_sim(self) -> PyrolysisSimulator:
@@ -935,493 +858,6 @@ class SimSession:
         return build_per_hour_summary(sim, snapshot)
 
 
-def _merge_run_flags(
-    stored_flags: Any,
-    live_flag: Mapping[str, Any] | None,
-) -> Any:
-    """Replace recorded d-473 data while preserving unrelated stored flags."""
-
-    if not isinstance(stored_flags, list):
-        if _is_run_hour_budget_flag(stored_flags):
-            return live_flag
-        if live_flag is None:
-            return stored_flags
-        return [stored_flags, live_flag]
-
-    merged: list[Any] = []
-    saw_budget_flag = False
-    for flag in stored_flags:
-        if _is_run_hour_budget_flag(flag):
-            if not saw_budget_flag:
-                if live_flag is not None:
-                    merged.append(live_flag)
-                saw_budget_flag = True
-            continue
-        merged.append(flag)
-    if not saw_budget_flag and live_flag is not None:
-        merged.append(live_flag)
-    if merged == stored_flags:
-        return stored_flags
-    return merged
-
-
-def _is_run_hour_budget_flag(value: Any) -> bool:
-    return (
-        isinstance(value, Mapping)
-        and value.get("code") == _RUN_HOUR_BUDGET_FLAG_CODE
-    )
-
-
-def _without_run_hour_budget_flags(stored_flags: Any) -> Any:
-    if stored_flags is _MISSING_RESULT_DOCUMENT_RUN_FLAGS:
-        return stored_flags
-    if not isinstance(stored_flags, list):
-        return (
-            _MISSING_RESULT_DOCUMENT_RUN_FLAGS
-            if _is_run_hour_budget_flag(stored_flags)
-            else stored_flags
-        )
-    filtered = [
-        flag for flag in stored_flags
-        if not _is_run_hour_budget_flag(flag)
-    ]
-    return stored_flags if len(filtered) == len(stored_flags) else filtered
-
-
-def _diagnostic_unresolved_run_flag(error_type: str) -> dict[str, str]:
-    return {
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": error_type,
-    }
-
-
-def _has_diagnostic_unresolved_flag(
-    stored_flags: Any,
-    error_type: str,
-) -> bool:
-    candidates = (
-        stored_flags
-        if isinstance(stored_flags, (list, tuple))
-        else [stored_flags]
-    )
-    return any(
-        _diagnostic_unresolved_error_type(flag) == error_type
-        for flag in candidates
-    )
-
-
-def _diagnostic_unresolved_error_type(flag: Any) -> str | None:
-    if not isinstance(flag, Mapping):
-        return None
-    if (
-        flag.get("kind") != "run_diagnostic"
-        or flag.get("code") != "diagnostic_unresolved"
-    ):
-        return None
-    error_type = flag.get("error_type")
-    return error_type if isinstance(error_type, str) else None
-
-
-def _run_flags_with_unresolved(
-    stored_flags: Any,
-    error_type: str,
-    *,
-    remove_budget_flags: bool = False,
-) -> list[Any]:
-    if remove_budget_flags:
-        stored_flags = _without_run_hour_budget_flags(stored_flags)
-    unresolved = _diagnostic_unresolved_run_flag(error_type)
-    if stored_flags is _MISSING_RESULT_DOCUMENT_RUN_FLAGS:
-        return [unresolved]
-    if isinstance(stored_flags, list):
-        if _has_diagnostic_unresolved_flag(
-            stored_flags,
-            unresolved["error_type"],
-        ):
-            return stored_flags
-        return [*stored_flags, unresolved]
-    if _has_diagnostic_unresolved_flag(
-        stored_flags,
-        unresolved["error_type"],
-    ):
-        return [stored_flags]
-    return [stored_flags, unresolved]
-
-
-def _run_flags_for_export(
-    session: Any,
-) -> list[dict[str, Any]]:
-    """Return live run diagnostics without merging recorded metadata."""
-
-    sim = getattr(session, "_sim", None)
-    pending_decision: dict[str, Any] | None = None
-    should_add_budget_flag = False
-    budget_flag: dict[str, Any] | None = None
-    step_results = tuple(getattr(session, "_step_results", ()))
-    try:
-        if sim is not None:
-            should_add_budget_flag = (
-                getattr(session, "_last_drive_stop", None) == "hour_budget"
-            )
-            if should_add_budget_flag and not sim.is_complete():
-                pending = session.pending_decision()
-                pending_decision = (
-                    _decision_event(pending) if pending is not None else None
-                )
-                detail: dict[str, Any] = {}
-                if pending_decision is not None:
-                    detail["pending_decision"] = pending_decision
-
-                campaign = sim.melt.campaign
-                campaign_name = campaign.name
-                last_summary = (
-                    getattr(step_results[-1], "campaign_summary", None)
-                    if step_results
-                    else None
-                )
-                just_completed_campaign = (
-                    str(last_summary.get("campaign") or "")
-                    if isinstance(last_summary, Mapping)
-                    else None
-                )
-                at_campaign_boundary = just_completed_campaign is not None
-
-                phases, decision_dependent = _configured_campaign_walk(
-                    sim.campaign_mgr,
-                    campaign,
-                    sim.record,
-                    live_pending_decision=pending,
-                )
-                if not at_campaign_boundary or just_completed_campaign == campaign_name:
-                    phases = phases[1:]
-
-                manager = sim.campaign_mgr
-                campaign_config = manager._campaign_config(campaign)
-                campaign_overrides = manager._campaign_overrides(campaign)
-                configured_limits: dict[str, Any] = {}
-                if "max_hold_hr" in campaign_config:
-                    configured_limits["setpoint_max_hold_hr"] = copy.deepcopy(
-                        campaign_config["max_hold_hr"]
-                    )
-                if "max_hours" in campaign_overrides:
-                    configured_limits["max_hours_override"] = copy.deepcopy(
-                        campaign_overrides["max_hours"]
-                    )
-                configured_limits = _json_safe(configured_limits)
-
-                detail.update({
-                    "campaign": campaign_name,
-                    "hours_run_in_campaign": int(sim.melt.campaign_hour),
-                    "at_campaign_boundary": at_campaign_boundary,
-                    "just_completed_campaign": just_completed_campaign,
-                    "successors_not_reached": [phase.name for phase in phases],
-                    "configured_limits": configured_limits,
-                })
-                if decision_dependent is not None:
-                    detail["decision_dependent"] = decision_dependent
-                budget_flag = {
-                    "kind": "run_diagnostic",
-                    "code": _RUN_HOUR_BUDGET_FLAG_CODE,
-                    "detail": detail,
-                }
-    except Exception as exc:
-        if should_add_budget_flag:
-            budget_flag = _diagnostic_unresolved_run_flag(
-                type(exc).__name__
-            )
-
-    flags = [budget_flag] if budget_flag is not None else []
-    try:
-        for result in step_results:
-            summary = getattr(result, "campaign_summary", None)
-            if not isinstance(summary, Mapping):
-                continue
-            summary_flags = summary.get("flags", ())
-            if not isinstance(summary_flags, list):
-                continue
-            for flag in summary_flags:
-                error_type = _diagnostic_unresolved_error_type(flag)
-                if error_type is None:
-                    detail = (
-                        flag.get("detail")
-                        if isinstance(flag, Mapping)
-                        else None
-                    )
-                    error_type = (
-                        detail.get("error_type")
-                        if isinstance(detail, Mapping)
-                        and detail.get("unresolved") is True
-                        else None
-                    )
-                if (
-                    isinstance(error_type, str)
-                    and not _has_diagnostic_unresolved_flag(flags, error_type)
-                ):
-                    flags.append(_diagnostic_unresolved_run_flag(error_type))
-    except Exception as exc:
-        error_type = type(exc).__name__
-        if not _has_diagnostic_unresolved_flag(flags, error_type):
-            flags.append(_diagnostic_unresolved_run_flag(error_type))
-    return flags
-
-
-def _write_run_flags_to_metadata(
-    run_metadata: dict[str, Any],
-    run_flags: Any,
-) -> None:
-    if isinstance(run_flags, (list, tuple)):
-        run_metadata["run_flags"] = list(run_flags)
-    else:
-        run_metadata["run_flags"] = run_flags
-
-
-def campaign_stop_record(
-    summary: Mapping[str, Any] | None,
-) -> dict[str, Any] | None:
-    """Compact a campaign summary for ranking and canonical output."""
-
-    return _campaign_stop_record(summary, include_flags=True)
-
-
-def _campaign_stop_record(
-    summary: Mapping[str, Any] | None,
-    *,
-    include_flags: bool,
-    unresolved_errors: list[str] | None = None,
-) -> dict[str, Any] | None:
-    """Compact ranking record for one completed campaign.
-
-    Accepts a campaign summary (``stop_detail``) or an already compact
-    record (``detail``). A summary with no stop token returns None. It is
-    not stored as ``endpoint_met``. Canonical diagnostics include flags;
-    ranking projections omit them.
-    """
-
-    if not isinstance(summary, Mapping):
-        return None
-    reason = str(summary.get("stop_reason") or "")
-    if reason not in _CAMPAIGN_STOP_REASONS:
-        return None
-    record: dict[str, Any] = {
-        "campaign": str(summary.get("campaign") or ""),
-        "stop_reason": reason,
-        "duration_h": summary.get("duration_h"),
-    }
-    detail = summary.get("stop_detail", summary.get("detail"))
-    if detail:
-        record["detail"] = str(detail)
-    if include_flags:
-        flags = summary.get("flags")
-        if isinstance(flags, (list, tuple)):
-            try:
-                record["flags"] = [
-                    copy.deepcopy(dict(flag))
-                    for flag in flags
-                    if isinstance(flag, Mapping)
-                    and _diagnostic_unresolved_error_type(flag) is None
-                ]
-            except Exception as exc:
-                # Preserve the failure on a fallback copy, never the live
-                # campaign summary. A retry can still project valid flags if
-                # the copy failure was transient.
-                error_type = type(exc).__name__
-                fallback_summary = dict(summary)
-                fallback_flags = list(flags)
-                if not _has_diagnostic_unresolved_flag(
-                    fallback_flags,
-                    error_type,
-                ):
-                    fallback_flags.append(
-                        _diagnostic_unresolved_run_flag(error_type)
-                    )
-                fallback_summary["flags"] = fallback_flags
-                if (
-                    unresolved_errors is not None
-                    and error_type not in unresolved_errors
-                ):
-                    unresolved_errors.append(error_type)
-                try:
-                    record["flags"] = [
-                        copy.deepcopy(dict(flag))
-                        for flag in fallback_summary["flags"]
-                        if isinstance(flag, Mapping)
-                        and _diagnostic_unresolved_error_type(flag) is None
-                    ]
-                except Exception:
-                    record.pop("flags", None)
-    return record
-
-
-def _campaign_stops_for_trace(
-    run_execution: Any,
-    *,
-    execution_local: bool = False,
-    unresolved_errors: list[str] | None = None,
-) -> tuple[dict[str, Any], ...]:
-    """Project supplied execution stops or reconstruct the session history."""
-
-    session = getattr(run_execution, "session", run_execution)
-    local_stops = (
-        getattr(run_execution, "campaign_stops", None)
-        if execution_local
-        else None
-    )
-    has_execution_local_stops = isinstance(local_stops, (list, tuple))
-    if has_execution_local_stops:
-        stored = local_stops
-    else:
-        has_live_session = getattr(session, "_sim", None) is not None
-        if has_live_session or execution_local:
-            stored = None
-        else:
-            stored = getattr(run_execution, "campaign_stops", None)
-        if stored is None or not stored:
-            stored = [
-                getattr(result, "campaign_summary", None)
-                for result in getattr(session, "_step_results", ()) or ()
-            ]
-    records: list[dict[str, Any]] = []
-    for item in stored:
-        record = _campaign_stop_record(
-            item,
-            include_flags=not execution_local,
-            unresolved_errors=unresolved_errors,
-        )
-        if record is not None:
-            records.append(record)
-    return tuple(records)
-
-
-def _attach_execution_diagnostics(
-    run_metadata: dict[str, Any],
-    session: Any,
-) -> None:
-    """Attach flag and stop diagnostics independently under local guards."""
-
-    if getattr(session, "_sim", None) is None:
-        return
-
-    stored_run_flags = _MISSING_RESULT_DOCUMENT_RUN_FLAGS
-    had_recorded_campaign_stops = "campaign_stops" in run_metadata
-    campaign_stops: list[dict[str, Any]] | None = None
-    campaign_stop_errors: list[str] = []
-    try:
-        campaign_stops = _json_safe(
-            list(
-                _campaign_stops_for_trace(
-                    session,
-                    unresolved_errors=campaign_stop_errors,
-                )
-            )
-        )
-    except Exception as exc:
-        # A failed live projection must not revive a recorded stale list.
-        run_metadata.pop("campaign_stops", None)
-        current_run_flags = run_metadata.get(
-            "run_flags",
-            _MISSING_RESULT_DOCUMENT_RUN_FLAGS,
-        )
-        _write_run_flags_to_metadata(
-            run_metadata,
-            _run_flags_with_unresolved(
-                current_run_flags,
-                type(exc).__name__,
-            ),
-        )
-
-    try:
-        stored_run_flags = run_metadata.get(
-            "run_flags",
-            _MISSING_RESULT_DOCUMENT_RUN_FLAGS,
-        )
-        live_flags = _run_flags_for_export(session)
-        live_budget_flag = next(
-            (
-                flag for flag in live_flags
-                if flag.get("code") == _RUN_HOUR_BUDGET_FLAG_CODE
-            ),
-            None,
-        )
-        stored_for_merge = (
-            []
-            if stored_run_flags is _MISSING_RESULT_DOCUMENT_RUN_FLAGS
-            else stored_run_flags
-        )
-        run_flags = _merge_run_flags(stored_for_merge, live_budget_flag)
-        if stored_run_flags is _MISSING_RESULT_DOCUMENT_RUN_FLAGS:
-            if run_flags:
-                _write_run_flags_to_metadata(run_metadata, run_flags)
-        elif run_flags is not stored_run_flags:
-            if run_flags is None:
-                run_metadata.pop("run_flags", None)
-            else:
-                _write_run_flags_to_metadata(run_metadata, run_flags)
-        for flag in live_flags:
-            if flag.get("code") != "diagnostic_unresolved":
-                continue
-            current_run_flags = run_metadata.get(
-                "run_flags",
-                _MISSING_RESULT_DOCUMENT_RUN_FLAGS,
-            )
-            if not _has_diagnostic_unresolved_flag(
-                current_run_flags,
-                flag["error_type"],
-            ):
-                _write_run_flags_to_metadata(
-                    run_metadata,
-                    _run_flags_with_unresolved(
-                        current_run_flags,
-                        flag["error_type"],
-                    ),
-                )
-        for error_type in campaign_stop_errors:
-            current_run_flags = run_metadata.get(
-                "run_flags",
-                _MISSING_RESULT_DOCUMENT_RUN_FLAGS,
-            )
-            if not _has_diagnostic_unresolved_flag(
-                current_run_flags,
-                error_type,
-            ):
-                _write_run_flags_to_metadata(
-                    run_metadata,
-                    _run_flags_with_unresolved(current_run_flags, error_type),
-                )
-    except Exception as exc:
-        _write_run_flags_to_metadata(
-            run_metadata,
-            _run_flags_with_unresolved(
-                stored_run_flags,
-                type(exc).__name__,
-                remove_budget_flags=True,
-            ),
-        )
-
-    if (
-        campaign_stops is not None
-        and (
-            campaign_stops
-            or had_recorded_campaign_stops
-            or run_metadata.get("run_flags")
-        )
-    ):
-        try:
-            run_metadata["campaign_stops"] = campaign_stops
-        except Exception as exc:
-            run_metadata.pop("campaign_stops", None)
-            current_run_flags = run_metadata.get(
-                "run_flags",
-                _MISSING_RESULT_DOCUMENT_RUN_FLAGS,
-            )
-            _write_run_flags_to_metadata(
-                run_metadata,
-                _run_flags_with_unresolved(
-                    current_run_flags,
-                    type(exc).__name__,
-                ),
-            )
-
 def drive_auto_apply(
     session: SimSession,
     hours: int,
@@ -1431,34 +867,13 @@ def drive_auto_apply(
 ) -> Iterable[StepResult]:
     """AUTO_APPLY driver loop for batch-runner surfaces."""
 
-    return _drive_session_with_budget_intent(
+    return drive_session(
         session,
         hours,
         DecisionPolicy.AUTO_APPLY,
-        driver=drive_session,
-        finite_budget=True,
         operator_decisions=operator_decisions,
         stop_at_stage0_exit=stop_at_stage0_exit,
-    )
-
-
-def _drive_session_with_budget_intent(
-    session: SimSession,
-    hours: int,
-    policy: DecisionPolicy,
-    *,
-    driver: Any,
-    finite_budget: bool,
-    **kwargs: Any,
-) -> Iterable[StepResult]:
-    """Pass finite-budget intent into the lazy driver without session state."""
-
-    return driver(
-        session,
-        hours,
-        policy,
-        finite_budget=finite_budget,
-        **kwargs,
+        finite_budget=True,
     )
 
 
@@ -1482,7 +897,7 @@ def drive_session(
     operator_decisions: list[dict[str, Any]] | None = None,
     stop_at_stage0_exit: bool = False,
     until_campaign_complete: bool = False,
-    finite_budget: bool | None = None,
+    finite_budget: bool = True,
 ) -> Iterable[StepResult]:
     """Drive a session under a policy outside ``advance()``.
 
@@ -1490,72 +905,158 @@ def drive_session(
     ends by ``campaigns.py`` ``check_endpoint`` and the caps that module
     already reads from setpoints. C4 and C6 are end-criterion phases:
     this loop does not give them an hour budget.
+
+    Incremental callers that pass a per-tick slice instead of a run budget
+    disable ``finite_budget`` so a tick boundary is not reported as truncation.
     """
 
     if not is_declared_real_scalar(hours, allow_numeric_str=True):
         raise TypeError(f"hours must be numeric, not {type(hours).__name__}")
-    config = getattr(session, "_config", None)
-    if finite_budget is None:
-        finite_budget = int(getattr(config, "hours", 0) or 0) > 0
-    if not until_campaign_complete and int(hours) <= 0:
-        return
+    step_limit = int(hours)
+    if hasattr(session, "_last_drive_stop"):
+        session._last_drive_stop = None
+    if hasattr(session, "_run_flags"):
+        session._run_flags = []
     step_index = 0
-    advanced = False
+    can_record_run_flags = hasattr(session, "_run_flags")
+    simulated_hour_start = (
+        int(session.simulator.melt.hour)
+        if step_limit > 0 and finite_budget and can_record_run_flags
+        else 0
+    )
 
     def record_stop(reason: str) -> None:
-        if advanced and hasattr(session, "_last_drive_stop"):
+        if hasattr(session, "_last_drive_stop"):
             session._last_drive_stop = reason
 
-    try:
-        while True:
+    if not until_campaign_complete and step_limit <= 0:
+        record_stop("controller")
+        return
+
+    while True:
+        if session.is_complete():
+            record_stop("campaign_complete")
+            return
+        if not until_campaign_complete and step_index >= step_limit:
+            if finite_budget and step_index > 0:
+                if session.pending_decision() is not None:
+                    record_stop("pending_decision")
+                elif not can_record_run_flags:
+                    record_stop("controller")
+                else:
+                    sim = session.simulator
+                    flag = _hour_budget_flag(
+                        session,
+                        steps=step_index,
+                        limit=step_limit,
+                        simulated_hour_start=simulated_hour_start,
+                    )
+                    if flag is not None:
+                        session._run_flags.append(flag)
+                        record_stop("hour_budget")
+                    else:
+                        record_stop("unknown")
+            else:
+                record_stop("controller")
+            return
+        step_index += 1
+        if stop_at_stage0_exit and _at_stage0_exit(session):
+            record_stop("stage0_exit")
+            return
+        if until_campaign_complete:
+            _refuse_phase_without_an_end(session)
+        decision = session.pending_decision()
+        if stop_at_stage0_exit and _stage0_exit_decision(session):
+            record_stop("stage0_exit")
+            return
+        if decision is not None and policy is DecisionPolicy.OPERATOR:
+            record_stop("pending_decision")
+            return
+        if decision is not None and policy is DecisionPolicy.AUTO_APPLY:
+            choice = decision.recommendation or (
+                decision.options[0] if decision.options else ""
+            )
+            event = _operator_decision_event(session.simulator, decision, choice)
+            session._record_operator_decision(event)
+            if operator_decisions is not None:
+                operator_decisions.append(event)
+            session.decide(choice)
+            if stop_at_stage0_exit and _at_stage0_exit(session):
+                record_stop("stage0_exit")
+                return
             if session.is_complete():
                 record_stop("campaign_complete")
                 return
-            if not until_campaign_complete and step_index >= int(hours):
-                if step_index > 0 and finite_budget:
-                    record_stop("hour_budget")
-                else:
-                    record_stop("controller")
-                return
-            step_index += 1
-            if stop_at_stage0_exit and _at_stage0_exit(session):
-                record_stop("controller")
-                return
-            if until_campaign_complete:
-                _refuse_phase_without_an_end(session)
-            decision = session.pending_decision()
-            if stop_at_stage0_exit and _stage0_exit_decision(session):
-                record_stop("controller")
-                return
-            if decision is not None and policy is DecisionPolicy.OPERATOR:
-                record_stop("controller")
-                return
-            if decision is not None and policy is DecisionPolicy.AUTO_APPLY:
-                choice = decision.recommendation or (
-                    decision.options[0] if decision.options else ""
-                )
-                event = _operator_decision_event(session.simulator, decision, choice)
-                session._record_operator_decision(event)
-                if operator_decisions is not None:
-                    operator_decisions.append(event)
-                session.decide(choice)
-                if stop_at_stage0_exit and _at_stage0_exit(session):
-                    record_stop("controller")
-                    return
-                if session.is_complete():
-                    record_stop("campaign_complete")
-                    return
-            elif decision is not None:
-                raise ValueError(f"unsupported decision policy {policy!r}")
-            result = session.advance()
-            advanced = True
-            yield result
-            if stop_at_stage0_exit and _at_stage0_exit(session):
-                record_stop("controller")
-                return
-    except Exception:
-        record_stop("execution_failure")
-        raise
+        elif decision is not None:
+            raise ValueError(f"unsupported decision policy {policy!r}")
+        result = session.advance()
+        yield result
+        if stop_at_stage0_exit and _at_stage0_exit(session):
+            record_stop("stage0_exit")
+            return
+
+
+def _hour_budget_flag(
+    session: SimSession,
+    *,
+    steps: int,
+    limit: int,
+    simulated_hour_start: int,
+) -> dict[str, Any] | None:
+    sim = session.simulator
+    campaign = sim.melt.campaign
+    if campaign is CampaignPhase.COMPLETE:
+        return None
+
+    manager = sim.campaign_mgr
+    campaign_config = manager._campaign_config(campaign)
+    campaign_overrides = manager._campaign_overrides(campaign)
+    campaign_limits = {
+        "max_hold_hr": copy.deepcopy(campaign_config.get("max_hold_hr")),
+        "max_target_acquisition_hr": copy.deepcopy(
+            campaign_config.get("max_target_acquisition_hr")
+        ),
+        "max_hours_override": copy.deepcopy(campaign_overrides.get("max_hours")),
+    }
+
+    step_results = tuple(getattr(session, "_step_results", ()))
+    last_summary = (
+        getattr(step_results[-1], "campaign_summary", None)
+        if step_results
+        else None
+    )
+    just_completed_campaign = (
+        str(last_summary.get("campaign") or "")
+        if isinstance(last_summary, Mapping)
+        else None
+    )
+    at_campaign_boundary = (
+        just_completed_campaign is not None
+        and just_completed_campaign != campaign.name
+    )
+    route_manager = copy.copy(manager)
+    route_record = copy.copy(sim.record)
+    route_record.decisions = list(sim.record.decisions)
+    phases = route_manager.auto_apply_sequence(campaign, route_record)
+    if not at_campaign_boundary or just_completed_campaign == campaign.name:
+        phases = phases[1:]
+
+    detail: dict[str, Any] = {
+        "campaign": campaign.name,
+        "campaign_hours": int(sim.melt.campaign_hour),
+        "steps": steps,
+        "limit": limit,
+        # Derive elapsed hours from the simulator clock; keep the loop count
+        # and the simulated duration as separate measurements.
+        "simulated_hours": int(sim.melt.hour) - simulated_hour_start,
+        "campaign_limits": campaign_limits,
+        "successors_not_reached": [phase.name for phase in phases],
+    }
+    return {
+        "kind": "run_diagnostic",
+        "code": _RUN_HOUR_BUDGET_FLAG_CODE,
+        "detail": detail,
+    }
 
 
 def _at_stage0_exit(session: SimSession) -> bool:
@@ -1599,68 +1100,3 @@ def _operator_decision_event(
         "options": list(decision.options),
         "context": decision.context,
     }
-
-
-class _ConfiguredCampaignWalkCycle(RuntimeError):
-    """The configured transition walk repeated routing state or exceeded its bound."""
-
-
-def _configured_campaign_walk(
-    campaign_manager: Any,
-    campaign: CampaignPhase,
-    record: Any,
-    *,
-    live_pending_decision: DecisionPoint | None = None,
-) -> tuple[tuple[CampaignPhase, ...], dict[str, Any] | None]:
-    """Walk deterministic successors up to the first decision point."""
-
-    if live_pending_decision is not None:
-        return (), {
-            "decision_type": live_pending_decision.decision_type.name,
-            "recommendation": live_pending_decision.recommendation,
-        }
-
-    # The routing methods assign top-level pending overrides and record fields;
-    # isolate those writes without copying setpoints or hourly history.
-    manager = copy.copy(campaign_manager)
-    walk_record = SimpleNamespace(
-        track=record.track,
-        path=record.path,
-        branch=record.branch,
-        feedstock_key=record.feedstock_key,
-        decisions=[],
-    )
-    phases: list[CampaignPhase] = []
-    decision_dependent: dict[str, Any] | None = None
-    seen: set[tuple[CampaignPhase, str, str, str]] = set()
-    current: CampaignPhase | None = campaign
-    for _ in range(len(CampaignPhase) * 2):
-        if current is None or current is CampaignPhase.COMPLETE:
-            return tuple(phases), decision_dependent
-        route_state = (
-            current,
-            str(walk_record.track),
-            str(walk_record.path),
-            str(walk_record.branch),
-        )
-        if route_state in seen:
-            raise _ConfiguredCampaignWalkCycle(
-                "configured campaign walk repeated routing state"
-            )
-        seen.add(route_state)
-        phases.append(current)
-        next_campaign = manager.get_next_campaign(current, walk_record)
-        if next_campaign is None:
-            decision = manager.get_decision(current, walk_record)
-            decision_dependent = {
-                "decision_type": decision.decision_type.name,
-            }
-            return tuple(phases), decision_dependent
-        if next_campaign is CampaignPhase.COMPLETE:
-            return tuple(phases), decision_dependent
-        current = next_campaign
-    if current is not None and current is not CampaignPhase.COMPLETE:
-        raise _ConfiguredCampaignWalkCycle(
-            "configured campaign walk exceeded its phase bound"
-        )
-    return tuple(phases), decision_dependent

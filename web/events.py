@@ -2879,7 +2879,7 @@ def _available_runner_payload(
 ) -> dict[str, object]:
     """Return an honest reduced envelope when canonical projection is unavailable."""
     config = getattr(session, '_config', None)
-    sim = getattr(session, '_sim', None)
+    sim = getattr(session, 'simulator', None)
     metadata: dict[str, object] = {}
     if config is not None:
         metadata = {
@@ -2899,32 +2899,6 @@ def _available_runner_payload(
     if refusal_diagnostic:
         metadata['refusal_diagnostic'] = copy.deepcopy(
             dict(refusal_diagnostic)
-        )
-    recorded_document_getter = getattr(session, 'result_document', None)
-    try:
-        recorded_document = (
-            recorded_document_getter()
-            if callable(recorded_document_getter)
-            else None
-        )
-    except Exception:
-        recorded_document = None
-    recorded_metadata = (
-        recorded_document.get('run_metadata')
-        if isinstance(recorded_document, Mapping)
-        else None
-    )
-    if (
-        isinstance(recorded_metadata, Mapping)
-        and 'run_flags' in recorded_metadata
-    ):
-        metadata['run_flags'] = copy.deepcopy(recorded_metadata['run_flags'])
-    if (
-        isinstance(recorded_metadata, Mapping)
-        and 'campaign_stops' in recorded_metadata
-    ):
-        metadata['campaign_stops'] = copy.deepcopy(
-            recorded_metadata['campaign_stops']
         )
     for attach_notice in (
         _attach_engine_commissioning_notice,
@@ -3208,6 +3182,7 @@ def _start_background_loop(
                         session,
                         1,
                         decision_policy,
+                        finite_budget=False,
                     ):
                         break
                     if step_result is None:

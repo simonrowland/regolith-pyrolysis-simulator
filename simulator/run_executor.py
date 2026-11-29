@@ -27,7 +27,6 @@ from simulator.core import (
 )
 from simulator.electrolysis import MREElectrolysisInvalidInput
 from simulator.evaporation import EvaporationFluxRefusal
-from simulator.json_safety import _json_safe
 from simulator.melt_backend.melt_envelope import (
     MELT_EXTRAPOLATION_ENVELOPE_FIELDS,
     consume_melt_extrapolation_envelope,
@@ -38,9 +37,6 @@ from simulator.session import (
     SimSession,
     SimSessionConfig,
     _at_stage0_exit as _session_at_stage0_exit,
-    _drive_session_with_budget_intent,
-    _run_flags_for_export,
-    campaign_stop_record as campaign_stop_record,
     drive_session,
 )
 from simulator.scalar_boundary import is_declared_real_scalar
@@ -127,13 +123,42 @@ class RunExecution:
     failure_exception: BaseException | None = field(
         default=None, compare=False, repr=False
     )
-    # One compact record per completed campaign. Full typed stop flags are
-    # projected into canonical diagnostics under the attachment guard.
+    # One record per completed campaign: campaign, stop_reason, duration_h,
+    # and the cap or refusal name when the endpoint recorded one.
     campaign_stops: tuple[Mapping[str, Any], ...] = ()
+    run_flags: tuple[Mapping[str, Any], ...] = ()
 
-    @property
-    def run_flags(self) -> tuple[Any, ...]:
-        return tuple(_run_flags_for_export(self.session))
+
+_CAMPAIGN_STOP_REASONS = frozenset({
+    "endpoint_met",
+    "time_cap",
+    "refused",
+    "stop_reason_unrecorded",
+})
+
+
+def campaign_stop_record(summary: Mapping[str, Any] | None) -> dict[str, Any] | None:
+    """Compact ranking record for one completed campaign.
+
+    Accepts a campaign summary (``stop_detail``) or an already compact
+    record (``detail``). A summary with no stop token returns None. It is
+    not stored as ``endpoint_met``.
+    """
+
+    if not isinstance(summary, Mapping):
+        return None
+    reason = str(summary.get("stop_reason") or "")
+    if reason not in _CAMPAIGN_STOP_REASONS:
+        return None
+    record: dict[str, Any] = {
+        "campaign": str(summary.get("campaign") or ""),
+        "stop_reason": reason,
+        "duration_h": summary.get("duration_h"),
+    }
+    detail = summary.get("stop_detail", summary.get("detail"))
+    if detail:
+        record["detail"] = str(detail)
+    return record
 
 
 def _campaigns_elapsed_from_session_history(
@@ -273,6 +298,8 @@ class RunExecutor:
         ) = None,
     ) -> RunExecution:
         sim = session.simulator
+        session._last_drive_stop = None
+        session._run_flags = []
         condensation_model = getattr(sim, "_condensation_model", None)
         if condensation_model is not None:
             condensation_model.reset_run_sticking_authority()
@@ -290,7 +317,6 @@ class RunExecutor:
         )
         failure_exc: Exception | None = None
         hours = _coerce_nonnegative_hours(hours)
-
         snapshot_start = len(
             tuple(getattr(getattr(sim, "record", None), "snapshots", ()))
         )
@@ -311,15 +337,14 @@ class RunExecutor:
         try:
             if initial_refusal is not None:
                 raise initial_refusal
-            driver = iter(_drive_session_with_budget_intent(
+            driver = iter(drive_session(
                 session,
                 hours,
                 DecisionPolicy.AUTO_APPLY,
-                driver=drive_session,
-                finite_budget=hours > 0,
                 operator_decisions=operator_decisions,
                 stop_at_stage0_exit=bool(stop_at_stage0_exit),
                 until_campaign_complete=until_campaign_complete,
+                finite_budget=hours > 0,
             ))
             while True:
                 # A typed refusal is an infeasible point, not a partially
@@ -363,6 +388,16 @@ class RunExecutor:
                 campaign_summary = result.campaign_summary
                 recorded_stop = campaign_stop_record(campaign_summary)
                 if recorded_stop is not None:
+                    flags = (
+                        campaign_summary.get("flags")
+                        if isinstance(campaign_summary, Mapping)
+                        else None
+                    )
+                    if isinstance(flags, (list, tuple)):
+                        recorded_stop["flags"] = [
+                            dict(flag) for flag in flags
+                            if isinstance(flag, Mapping)
+                        ]
                     campaign_stops.append(recorded_stop)
                 c4_refusal = (
                     campaign_summary.get("c4_refusal_diagnostic")
@@ -448,6 +483,12 @@ class RunExecutor:
                 elif pending_decision is not None:
                     status = "partial"
                     reason = "pending_decision"
+                elif (
+                    not bool(getattr(sim, "is_complete", lambda: False)())
+                    and session._last_drive_stop in (None, "unknown")
+                ):
+                    status = "partial"
+                    reason = "unknown"
                 elif until_campaign_complete:
                     # Authored hours are not the stop. A finished campaign
                     # is ok even when melt.hour is under that budget. Still
@@ -574,6 +615,7 @@ class RunExecutor:
                 reason=reason,
                 refusal_diagnostic=refusal_diagnostic,
                 reduced_real_cache=reduced_real_cache,
+                run_flags=tuple(session._run_flags),
                 backend_status=backend_status,
                 backend_authoritative=backend_authoritative,
                 failure_exception=failure_exc,
@@ -661,6 +703,7 @@ class RunExecutor:
                 backend_status=backend_status,
                 backend_authoritative=backend_authoritative,
                 failure_exception=failure_exc,
+                run_flags=tuple(session._run_flags),
                 envelope_detail_unavailable=(
                     "envelope detail unavailable: "
                     f"{_safe_exception_text(envelope_exc)}"
@@ -989,3 +1032,30 @@ def _collect_reduced_real_cache_diagnostic(
         None,
     )
     return _json_safe(diagnostic)
+
+
+def _json_safe(value: Any) -> Any:
+    """Recursively convert ``value`` into a JSON-serialisable form.
+
+    Non-finite numeric telemetry exports as ``None`` so strict JSON consumers
+    see schema-compatible nulls instead of Python-only NaN/Infinity tokens or
+    stringified pseudo-numbers.
+    """
+
+    if isinstance(value, Mapping):
+        return {str(k): _json_safe(v) for k, v in value.items()}
+    if isinstance(value, (set, frozenset)):
+        return sorted((_json_safe(item) for item in value), key=repr)
+    if isinstance(value, (list, tuple)):
+        return [_json_safe(item) for item in value]
+    if isinstance(value, (str, bool)) or value is None:
+        return value
+    if isinstance(value, (int, float)):
+        if isinstance(value, float) and (math.isnan(value) or math.isinf(value)):
+            return None
+        return value
+    if dataclasses.is_dataclass(value):
+        return _json_safe(dataclasses.asdict(value))
+    # Enums, IntentResult-like wrappers -- fall back to repr so the
+    # shadow_trace stays informative without leaking object identity.
+    return repr(value)

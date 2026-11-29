@@ -8604,67 +8604,6 @@ def test_ranking_trace_keeps_each_step_stop_reason() -> None:
     assert refused["detail"] == "c6_hold_target_not_acquired"
 
 
-def test_campaign_stop_trace_reconstructs_session_history_exactly() -> None:
-    campaign_flag = {
-        "kind": "campaign_stop",
-        "code": "campaign_time_cap_unconverged",
-        "detail": {"duration_h": 62.0},
-    }
-    session = SimpleNamespace(
-        _step_results=(SimpleNamespace(
-            campaign_summary={
-                "campaign": "C4",
-                "stop_reason": "time_cap",
-                "duration_h": 62.0,
-                "stop_detail": "max_hold_no_signal",
-                "flags": [campaign_flag],
-            },
-        ),),
-    )
-    execution = SimpleNamespace(session=session, campaign_stops=())
-
-    assert evaluate_module._campaign_stops_for_trace(execution) == ({
-        "campaign": "C4",
-        "stop_reason": "time_cap",
-        "duration_h": 62.0,
-        "detail": "max_hold_no_signal",
-        "flags": [campaign_flag],
-    },)
-
-
-def test_ranking_trace_reconstructs_history_without_local_stop_carrier() -> None:
-    session = SimpleNamespace(
-        _sim=None,
-        _step_results=(SimpleNamespace(
-            campaign_summary={
-                "campaign": "C4",
-                "stop_reason": "time_cap",
-                "duration_h": 62.0,
-                "stop_detail": "max_hold_no_signal",
-            },
-        ),),
-    )
-    execution = _execution()
-    execution.session = session
-    assert not hasattr(execution, "campaign_stops")
-
-    result = evaluate(
-        _valid_patch(),
-        "lunar_mare_low_ti",
-        "fast",
-        profile=copy.deepcopy(PROFILE),
-        executor=FakeExecutor(execution),
-    )
-
-    assert result.run_reference is not None
-    assert result.run_reference.trace["campaign_stops"] == ({
-        "campaign": "C4",
-        "stop_reason": "time_cap",
-        "duration_h": 62.0,
-        "detail": "max_hold_no_signal",
-    },)
-
-
 def _stop_reasons(stops) -> list[str]:
     return [str(stop["stop_reason"]) for stop in stops]
 
