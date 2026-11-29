@@ -878,8 +878,10 @@ def test_recursive_campaign_config_is_unresolved_without_aborting_hour(
     run = _run(hours=1)
     session = _started_test_session(run)
     original_driver = drive_session
+    original_campaign_config = session.simulator.campaign_mgr._campaign_config
     recursive_config = {}
-    recursive_config["self"] = recursive_config
+    recursive_config["max_hold_hr"] = recursive_config
+    config_reads = 0
     pending = DecisionPoint(
         DecisionType.BRANCH_ONE_TWO,
         options=["two", "one"],
@@ -895,9 +897,15 @@ def test_recursive_campaign_config_is_unresolved_without_aborting_hour(
     def one_step_then_bad_config(target, *args, **kwargs):
         driver = original_driver(target, *args, **kwargs)
         yield next(driver)
-        target.simulator.campaign_mgr._campaign_config = (
-            lambda _campaign: recursive_config
-        )
+
+        def recursive_config_once(campaign):
+            nonlocal config_reads
+            config_reads += 1
+            if config_reads == 1:
+                return recursive_config
+            return original_campaign_config(campaign)
+
+        target.simulator.campaign_mgr._campaign_config = recursive_config_once
         return (yield from driver)
 
     monkeypatch.setattr(
@@ -938,15 +946,21 @@ def test_missing_campaign_config_is_unresolved_without_aborting_hour(
     run = _run(hours=1)
     session = _started_test_session(run)
     original_driver = drive_session
+    original_campaign_config = session.simulator.campaign_mgr._campaign_config
+    config_reads = 0
 
     def one_step_then_missing_config(target, *args, **kwargs):
         driver = original_driver(target, *args, **kwargs)
         yield next(driver)
 
-        def missing_config(_campaign):
-            raise AttributeError("campaign configuration unavailable")
+        def missing_config_once(campaign):
+            nonlocal config_reads
+            config_reads += 1
+            if config_reads == 1:
+                raise AttributeError("campaign configuration unavailable")
+            return original_campaign_config(campaign)
 
-        target.simulator.campaign_mgr._campaign_config = missing_config
+        target.simulator.campaign_mgr._campaign_config = missing_config_once
         return (yield from driver)
 
     monkeypatch.setattr(
@@ -981,14 +995,22 @@ def test_completion_read_failure_is_unresolved_without_changing_run(
 ) -> None:
     session = _started_test_session(_run(hours=1))
     sim = session.simulator
-    original_is_complete = sim.is_complete
+    original_driver = drive_session
 
-    def fail_after_committed_hour():
-        if sim.melt.hour:
+    def one_step_then_fail_completion(target, *args, **kwargs):
+        driver = original_driver(target, *args, **kwargs)
+        yield next(driver)
+
+        def fail_completion_read():
             raise RuntimeError("completion read unavailable")
-        return original_is_complete()
 
-    monkeypatch.setattr(sim, "is_complete", fail_after_committed_hour)
+        monkeypatch.setattr(target.simulator, "is_complete", fail_completion_read)
+        return (yield from driver)
+
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        one_step_then_fail_completion,
+    )
 
     execution = RunExecutor().execute_session(session, hours=1)
 

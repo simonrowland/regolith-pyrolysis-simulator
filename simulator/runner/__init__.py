@@ -1370,14 +1370,20 @@ class PyrolysisRun:
         run_metadata = output.get("run_metadata")
         if isinstance(run_metadata, dict):
             try:
-                run_flags = tuple(getattr(execution, "run_flags", ()) or ())
+                run_flags = tuple(getattr(execution, "run_flags", None) or ())
             except Exception:
                 run_flags = ()
             if run_flags:
                 run_metadata["run_flags"] = list(run_flags)
 
-            if execution.campaign_stops:
-                run_metadata["campaign_stops"] = list(execution.campaign_stops)
+            try:
+                campaign_stops = tuple(
+                    getattr(execution, "campaign_stops", None) or ()
+                )
+            except Exception:
+                campaign_stops = ()
+            if campaign_stops:
+                run_metadata["campaign_stops"] = list(campaign_stops)
         return output
 
     def _minimal_failure_output(
