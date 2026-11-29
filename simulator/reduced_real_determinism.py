@@ -609,16 +609,12 @@ def _admission_rejection(
         }
 
         def valid_activity_standard_state(value: Any) -> bool:
-            if not isinstance(value, Mapping) or any(
-                field_name not in value
-                for field_name in (
-                    "reference_pressure_bar",
-                    "reference_temperature_K",
-                )
+            if not isinstance(value, Mapping) or (
+                "reference_pressure_bar" not in value
             ):
                 return False
             pressure = value["reference_pressure_bar"]
-            temperature = value["reference_temperature_K"]
+            temperature = value.get("reference_temperature_K")
             return _is_finite_cache_number(pressure) and (
                 temperature is None
                 or _is_finite_cache_number(temperature)
@@ -669,13 +665,6 @@ def _admission_rejection(
                 )
             ):
                 return "diagnostic.activities"
-            activity_standard_state_required = (
-                isinstance(activities, Mapping) and bool(activities)
-            )
-            if activity_standard_state_required and (
-                "activities_standard_state" not in diagnostic
-            ):
-                return "diagnostic.activities_standard_state.missing"
             if (
                 "activities_standard_state" in diagnostic
                 and not valid_activity_standard_state(
@@ -3117,6 +3106,11 @@ def _admit_stored_row(
     )
 
     if store_kind == "pt0":
+        if not isinstance(raw_row, Mapping):
+            raise TypeError("PT-0 stored row envelope must be a mapping")
+        for required_field in ("key", "payload"):
+            if required_field not in raw_row:
+                raise KeyError(required_field)
         # Memory admission must validate the sidecar before a stale codec can
         # turn the row into a replaceable miss. Keep this outside the memory
         # row's corruption-to-miss handler below.
@@ -4242,12 +4236,13 @@ class PT1PersistentEquilibriumStore:
         query_key: Mapping[str, Any] | None = None,
         return_decoded: bool = False,
     ) -> Any | None:
-        if query_key is not None and _ladder_indexability(query_key) is not None:
+        if _ladder_indexability(
+            physics_bucket_key,
+            query_key=query_key,
+        ) is not None:
             return None
         bucket_fields = physics_bucket_key.get("physics_bucket")
-        if not isinstance(bucket_fields, Mapping) or _ladder_indexability(
-            bucket_fields,
-        ) is not None:
+        if not isinstance(bucket_fields, Mapping):
             return None
         query = f"""
             SELECT *
@@ -4401,13 +4396,14 @@ class PT1PersistentEquilibriumStore:
         query_key: Mapping[str, Any] | None = None,
         return_decoded: bool = False,
     ) -> Any | None:
-        if query_key is not None and _ladder_indexability(query_key) is not None:
+        if _ladder_indexability(
+            rung_key,
+            rung_tag=rung_tag,
+            query_key=query_key,
+        ) is not None:
             return None
         rung_fields = rung_key.get("physics_bucket")
-        if not isinstance(rung_fields, Mapping) or _ladder_indexability(
-            rung_fields,
-            rung_tag=rung_tag,
-        ) is not None:
+        if not isinstance(rung_fields, Mapping):
             return None
         hash_column = _physics_ladder_hash_column(rung_tag)
         distance_column = _physics_ladder_distance_column(rung_tag)
@@ -8004,7 +8000,38 @@ def _ladder_indexability(
     *,
     rung_tag: str | None = None,
     ladder_values: Mapping[str, Mapping[str, Any]] | None = None,
+    query_key: Mapping[str, Any] | None = None,
 ) -> UncacheableKey | None:
+    if query_key is not None:
+        source_indexability = _ladder_indexability(
+            query_key,
+            ladder_values=ladder_values,
+        )
+        if source_indexability is not None:
+            return source_indexability
+
+    projected_bucket = key.get("physics_bucket")
+    if isinstance(projected_bucket, Mapping):
+        replay_scope = key.get("replay_scope")
+        projected_key = dict(projected_bucket)
+        if isinstance(replay_scope, Mapping):
+            if "vapor_pressure_provider_selection" in replay_scope:
+                projected_key["vapor_pressure_provider_selection"] = replay_scope[
+                    "vapor_pressure_provider_selection"
+                ]
+        projected_controls = projected_key.get("controls")
+        if not isinstance(projected_controls, Mapping):
+            projected_controls = {}
+        if (
+            query_key is None
+            and rung_tag is not None
+            and _physics_ladder_coarsens_controls(rung_tag)
+            and _physics_bucket_consumes_pO2_bar(projected_key)
+            and projected_controls.get("pO2_bar") is None
+        ):
+            return UncacheableKey(rung_tag, "controls.pO2_bar")
+        key = projected_key
+
     composition, composition_error = _replay_key_composition_shape(key)
     first_rung = rung_tag or PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0]
     if composition_error is not None or composition is None:
