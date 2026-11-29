@@ -26,6 +26,12 @@ class NoticeKind(StrEnum):
     # A nonblocking limitation of an engine model or how it is applied. The
     # reason carries detail; it adds no stratum and does not change authority.
     ENGINE_MODEL_CAVEAT = "engine_model_caveat"
+    # A disclosed difference between source element reference functions; it
+    # does not alter the selected reference basis or the measured residual.
+    ELEMENT_BASIS_MIXED = "element_basis_mixed"
+    # The engine symbol's crystal structure could not be confirmed from its
+    # installed phase definition; same-phase comparison must not be asserted.
+    PHASE_STRUCTURE_UNCONFIRMED = "phase_structure_unconfirmed"
     METHOD_UNSTATED = "method_unstated"
     METHOD_INFERRED = "method_inferred"
     PHASE_INFERRED = "phase_inferred"

@@ -16,9 +16,12 @@ from simulator.engine_pool import EngineWorkerDied
 from simulator.melt_backend.pure_phase import PurePhaseAccessError
 from simulator.melt_backend.pure_phase_janaf_score import (
     ELEMENT_REFERENCE_TABLES,
-    MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL,
     casio3_fusion_delta_g_kJ_mol,
+    casio3_fusion_delta_g_dcp_zero_kJ_mol,
+    casio3_fusion_delta_g_uncertainty_kJ_mol,
     casio3_fusion_model_systematic_dex,
+    casio3_fusion_phase_extrapolation_distances_K,
+    casio3_element_basis_mixed_kJ_mol,
     cao_activity_from_melts_exchange_mu,
     element_reference_g_kJ_mol,
     formation_g_from_apparent_kJ_mol,
@@ -85,6 +88,29 @@ def test_cao_activity_conversion_uses_requested_janaf_reference() -> None:
     assert liquid_activity == pytest.approx(1.0, abs=1e-12)
     assert liquid_extrapolated
     assert extrapolated
+
+
+@pytest.mark.parametrize('temperature_K', [0.0, -1.0, math.nan, math.inf])
+def test_casio3_gibbs_helpers_reject_temperature_outside_function_domain(
+    temperature_K: float,
+) -> None:
+    with pytest.raises(
+        ValueError, match='temperature_K must be finite and positive',
+    ):
+        casio3_fusion_delta_g_kJ_mol(temperature_K)
+    with pytest.raises(
+        ValueError, match='temperature_K must be finite and positive',
+    ):
+        cao_activity_from_melts_exchange_mu(
+            0.0, temperature_K, phase='cr',
+        )
+
+
+def test_cao_activity_rejects_underflow_to_zero() -> None:
+    with pytest.raises(
+        ValueError, match='CaO activity is not positive and finite',
+    ):
+        cao_activity_from_melts_exchange_mu(-1e100, 1000.0, phase='cr')
 
 
 def test_cao_exchange_mu_survives_the_compact_cell_cache() -> None:
@@ -237,7 +263,7 @@ def test_thermoengine_sio2_liquid_g0_uses_janaf_o038_element_basis() -> None:
     not thermoengine_package_available(),
     reason='ThermoEngine runtime is not installed',
 )
-def test_thermoengine_named_solid_casio3_hhr_residual_is_disclosed_not_applied() -> None:
+def test_thermoengine_casio3_hhr_contrasts_are_separate_and_disclosed() -> None:
     from simulator.melt_backend.thermoengine import ThermoEngineBackend
 
     source = _hhr_casio3_source()
@@ -254,15 +280,13 @@ def test_thermoengine_named_solid_casio3_hhr_residual_is_disclosed_not_applied()
     if not backend.initialize({}):
         pytest.skip(backend.unavailable_reason())
     try:
-        # Premise: at 1400 K HHR names stable cyclowollastonite; at 1000 K it
-        # names wollastonite. Add identical Ca-001 + Si-001 + 3/2 O-029 terms
-        # to the phase-named ΔfG values before comparing to Berman. HHR is an
-        # engine_reference_input with scoring_eligible:false; Berman (1988)
-        # used Haas/Hemingway data, so these +3.15/+2.95 kJ/mol results are a
-        # consistency disclosure, never independent validation or a correction.
-        # Robie & Hemingway (1995), USGS B2131, is also in the corpus. J/kJ are
-        # converted explicitly; HHR's published ±0.608 kJ/mol uncertainty is
-        # the only tolerance used for these consistency comparisons.
+        # HHR changes from wollastonite to cyclowollastonite above 1398 K.
+        # Convert each phase-labelled ΔfG to the JANAF apparent basis at
+        # image-checked, 1 bar (pressure term zero). MELTS Wo/pWo structures
+        # are unconfirmed here, so these are separate numerical contrasts,
+        # never a same-phase assertion, trend, average, or validation. HHR is
+        # engine_reference_input/scoring_eligible:false and Berman used
+        # Haas/Hemingway data.
         row_1400 = _hhr_casio3_row(source, 1400.0)
         terms_1400 = _apparent_element_g_kJ_mol(1400.0)
         janaf_1400 = (
@@ -277,6 +301,18 @@ def test_thermoengine_named_solid_casio3_hhr_residual_is_disclosed_not_applied()
         assert residual_1400_kJ_mol == pytest.approx(
             3.151, abs=source_uncertainty_kJ_mol,
         ), 'HHR (1982), pp. 49–50: ΔfG uncertainty is ±0.608 kJ/mol'
+
+        basis_shift_1000, basis_rounding_1000 = (
+            casio3_element_basis_mixed_kJ_mol(1000.0)
+        )
+        basis_shift_1400, basis_rounding_1400 = (
+            casio3_element_basis_mixed_kJ_mol(1400.0)
+        )
+        assert basis_shift_1000 == pytest.approx(0.2725, abs=0.0001)
+        assert basis_rounding_1000 == pytest.approx(0.018, abs=0.0005)
+        assert basis_shift_1400 == pytest.approx(0.6471, abs=0.0001)
+        assert basis_rounding_1400 == pytest.approx(0.025, abs=0.0005)
+        assert basis_shift_1400 > source_uncertainty_kJ_mol
 
         row_1000 = _hhr_casio3_row(source, 1000.0)
         terms_1000 = _apparent_element_g_kJ_mol(1000.0)
@@ -294,14 +330,31 @@ def test_thermoengine_named_solid_casio3_hhr_residual_is_disclosed_not_applied()
         ), (
             'HHR (1982), pp. 49–50: ΔfG uncertainty is ±0.608 kJ/mol'
         )
-        row_temperature_K = 1933.0
-        residual_band_dex = (
-            MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL
-            / (GAS_CONSTANT * row_temperature_K * math.log(10.0))
-        )
-        assert residual_band_dex == pytest.approx(0.085, abs=0.001)
     finally:
         backend.close()
+
+
+def test_casio3_fusion_uncertainty_sensitivity_and_source_ranges() -> None:
+    expected = {
+        1400.0: (13.640998, 13.150303, 0.665548, -106.0, -429.0),
+        1817.0: (0.0, 0.0, 0.0, 37.0, -12.0),
+        1933.0: (-3.585859, -3.658118, 0.185140, 153.0, 0.0),
+    }
+    for temperature_K, values in expected.items():
+        model_g, dcp_zero_g, dh_uncertainty, solid_distance, liquid_distance = values
+        assert casio3_fusion_delta_g_kJ_mol(temperature_K) == pytest.approx(
+            model_g, abs=0.000001,
+        )
+        assert casio3_fusion_delta_g_dcp_zero_kJ_mol(
+            temperature_K,
+        ) == pytest.approx(dcp_zero_g, abs=0.000001)
+        assert casio3_fusion_delta_g_uncertainty_kJ_mol(
+            temperature_K,
+        ) == pytest.approx(dh_uncertainty, abs=0.000001)
+        assert casio3_fusion_phase_extrapolation_distances_K(temperature_K) == {
+            'pseudowollastonite_solid': solid_distance,
+            'liquid': liquid_distance,
+        }
 
 
 @pytest.mark.skipif(
@@ -348,10 +401,10 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
         # (Adamkovičová et al., 1980, p. 197, Eq. 8); Eq. (4), p. 196, gives
         # Cp(s), while the slope of the liquid Hrel fit Eq. (7), p. 197, gives
         # Cp(l). Premise: both
-        # G0 values are Berman apparent energies for one mol
-        # CaSiO3. Ca-001 + Si-001 + 3/2 O-029 cancel in the liquid-solid
-        # difference. Algebra removes RT ln(a) from μ(CaSiO3), then compares
-        # G0(liquid)−G0(pWo) with ΔH_fus(1−T/Tfus)+∫ΔCp dT−T∫ΔCp/T dT.
+        # G0 values are Berman apparent energies for one mol CaSiO3. The
+        # element terms cancel in the liquid-solid difference. Algebra removes
+        # RT ln(a) from μ(CaSiO3), then compares G0(liquid)−G0(pWo) with
+        # ΔH_fus(1−T/Tfus)+∫ΔCp dT−T∫ΔCp/T dT. pWo structure is not confirmed.
         # Units are J/mol before conversion to dex by RT ln(10). Sanity: the
         # signed residual remains a model systematic; this check never applies
         # it to the CaO chemical potential.
@@ -370,11 +423,14 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
             melts_delta_g_J_mol, temperature_K,
         )
         source_tolerance_kJ_mol = (
-            abs(1.0 - temperature_K / 1817.0) * 2.9 + 0.001
+            casio3_fusion_delta_g_uncertainty_kJ_mol(temperature_K) + 0.001
         )
         assert residual_kJ_mol == pytest.approx(
             -0.233, abs=source_tolerance_kJ_mol,
-        ), '±2.9 kJ/mol ΔH_fus uncertainty propagated to 1933 K, plus Cp token rounding'
+        ), (
+            '±2.9 kJ/mol ΔH_fus propagated at fixed Tfus; confidence level '
+            'not stated, plus Cp token rounding'
+        )
         assert math.isfinite(residual_dex)
         caveat = next(
             notice
@@ -383,8 +439,24 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
         )
         assert caveat['kind'] == 'engine_model_caveat'
         assert caveat['band'] == (
-            f'{residual_dex:+.8g} dex at {temperature_K:g} K'
+            f'{residual_dex:+.8g} dex at {temperature_K:g} K; source ΔG '
+            'uncertainty ±0.185140 kJ/mol'
         )
+        assert 'confidence level not stated by source' in caveat['reason']
+        assert 'Cp and Tfus uncertainties are unquantified' in caveat['reason']
+        assert 'pseudowollastonite solid fit range=[1506, 1780] K' in caveat['reason']
+        assert 'distance=+153 K (outside)' in caveat['reason']
+        assert 'liquid fit range=[1829, 1961] K distance=+0 K (within)' in (
+            caveat['reason']
+        )
+        assert 'dCp=0 sensitivity ΔG=-3.658118 kJ/mol' in caveat['reason']
+        extrapolated = next(
+            notice for notice in result.diagnostics['imcc_notices']
+            if notice['kind'] == 'out_of_certified_band'
+            and notice.get('authority') == 'extrapolated'
+        )
+        assert 'T=1933 K' in extrapolated['reason']
+        assert 'distance=+153 K' in extrapolated['reason']
     finally:
         backend.close()
 
@@ -491,23 +563,40 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
         if 'Berman-vs-HHR CaSiO3(cr) reassessment' in notice.reason
     )
     assert hhr_flag.affected_quantities == (Quantity.ACTIVITY,)
-    assert hhr_flag.band is not None and 'dex at 1933 K' in hhr_flag.band
+    assert hhr_flag.band is None
     assert 'cyclowollastonite' in hhr_flag.reason
     assert 'wollastonite' in hhr_flag.reason
-    assert 'HHR does not extend to the row temperature' in hhr_flag.reason
-    hhr_residual_dex = MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL / (
-        GAS_CONSTANT * 1933.0 * math.log(10.0)
+    assert 'No residual is inferred at other row temperatures' in hhr_flag.reason
+    assert 'image-checked, 1 bar' in hhr_flag.reason
+    basis_flag = next(
+        notice for notice in candidate.notices
+        if notice.kind is NoticeKind.ELEMENT_BASIS_MIXED
     )
-    assert hhr_flag.band == (
-        f'{hhr_residual_dex:+.8g} '
-        'dex at 1933 K from the measured +3.151 kJ/mol residual at 1400 K'
+    assert basis_flag.affected_quantities == (Quantity.ACTIVITY,)
+    assert basis_flag.band is not None
+    assert '1000 K: +0.2725 ±0.018 kJ/mol' in basis_flag.band
+    assert '1400 K: +0.6471 ±0.025 kJ/mol' in basis_flag.band
+    structure_flag = next(
+        notice for notice in candidate.notices
+        if notice.kind is NoticeKind.PHASE_STRUCTURE_UNCONFIRMED
     )
+    assert 'not claimed to have matching crystal structures' in structure_flag.reason
     fusion_flag = next(
         notice for notice in model_flags
         if 'CaSiO3(l)-pWo fusion residual' in notice.reason
     )
     assert fusion_flag.affected_quantities == (Quantity.ACTIVITY,)
     assert fusion_flag.band is not None and 'dex at 1933 K' in fusion_flag.band
+    extrapolated_flag = next(
+        notice for notice in candidate.notices
+        if notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        and notice.authority.value == 'extrapolated'
+        and 'CaSiO3(l)-pWo fusion residual' in notice.reason
+    )
+    assert 'pseudowollastonite solid fit range=[1506, 1780] K' in (
+        extrapolated_flag.reason
+    )
+    assert 'liquid fit range=[1829, 1961] K' in extrapolated_flag.reason
 
 
 @pytest.mark.skipif(
@@ -563,7 +652,7 @@ def test_thermoengine_ca_free_liquid_omits_fusion_disclosure() -> None:
 def test_thermoengine_fusion_failure_is_disclosed_on_cao_activity(
     monkeypatch, fusion_failure,
 ) -> None:
-    from simulator.battery.enums import Engine, Quantity
+    from simulator.battery.enums import Engine, NoticeKind, Quantity
     from simulator.battery.score import _cell_notices_scoped_to_cao_activity
     from simulator.melt_backend.thermoengine import ThermoEngineBackend
 
@@ -621,6 +710,16 @@ def test_thermoengine_fusion_failure_is_disclosed_on_cao_activity(
         )
         assert gap.affected_quantities == (Quantity.ACTIVITY,)
         assert gap.band is None
+        extrapolated = next(
+            notice for notice in activity_notices
+            if notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        )
+        assert extrapolated.authority.value == 'extrapolated'
+        assert 'T=1933 K' in extrapolated.reason
+        assert 'distance=+153 K' in extrapolated.reason
+        assert 'dCp=0 sensitivity ΔG=-3.658118 kJ/mol' in (
+            extrapolated.reason
+        )
         assert (
             f'{type(fusion_failure).__name__}: {fusion_failure}'
             in gap.reason
@@ -753,7 +852,17 @@ def test_alphamelts_cao_scoring_uses_raw_cell_exchange_and_scopes_hhr(
         and 'Berman-vs-HHR CaSiO3(cr) reassessment' in notice.reason
     )
     assert hhr_flag.affected_quantities == (Quantity.ACTIVITY,)
-    assert hhr_flag.band is not None and 'dex at 1933 K' in hhr_flag.band
+    assert hhr_flag.band is None
+    assert any(
+        notice.kind is NoticeKind.ELEMENT_BASIS_MIXED
+        and notice.band is not None
+        and '1400 K: +0.6471 ±0.025 kJ/mol' in notice.band
+        for notice in cao_candidate.notices
+    )
+    assert any(
+        notice.kind is NoticeKind.PHASE_STRUCTURE_UNCONFIRMED
+        for notice in cao_candidate.notices
+    )
     fusion_gap = next(
         notice for notice in cao_candidate.notices
         if notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
@@ -791,7 +900,13 @@ def test_melts_cao_cell_model_caveats_do_not_leak_to_other_activity_species() ->
         {
             'kind': 'engine_model_caveat',
             'reason': 'Berman-vs-HHR CaSiO3(cr) reassessment',
-            'band': '+0.085 dex at 1933 K',
+            'band': None,
+        },
+        {
+            'kind': 'out_of_certified_band',
+            'authority': 'extrapolated',
+            'reason': 'ThermoEngine CaSiO3(l)-pWo fusion residual: T=1817 K',
+            'band': 'solid +37 K; liquid -12 K',
         },
     ])
     cao_notices = _cell_notices_scoped_to_cao_activity(
@@ -803,11 +918,19 @@ def test_melts_cao_cell_model_caveats_do_not_leak_to_other_activity_species() ->
     non_activity_notices = _cell_notices_scoped_to_cao_activity(
         Quantity.P_SAT, Engine.THERMOENGINE, cell, 'CaO',
     )
-    assert len(cao_notices) == 2
+    assert len(cao_notices) == 3
     assert all(
         notice.affected_quantities == (Quantity.ACTIVITY,)
-        and notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        and notice.kind in {
+            NoticeKind.ENGINE_MODEL_CAVEAT,
+            NoticeKind.OUT_OF_CERTIFIED_BAND,
+        }
         for notice in cao_notices
     )
+    extrapolated = next(
+        notice for notice in cao_notices
+        if notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+    )
+    assert extrapolated.authority.value == 'extrapolated'
     assert silica_notices == ()
     assert non_activity_notices == ()

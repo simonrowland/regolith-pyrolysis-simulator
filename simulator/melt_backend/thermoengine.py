@@ -53,7 +53,12 @@ from simulator.melt_backend.pure_phase import (
     PurePhaseUnknownSymbolError,
 )
 from simulator.melt_backend.pure_phase_janaf_score import (
+    CASIO3_FUSION_LIQUID_RANGE_K,
+    CASIO3_FUSION_SOLID_RANGE_K,
+    casio3_fusion_delta_g_dcp_zero_kJ_mol,
     casio3_fusion_model_systematic_dex,
+    casio3_fusion_delta_g_uncertainty_kJ_mol,
+    casio3_fusion_phase_extrapolation_distances_K,
 )
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET, GAS_CONSTANT
 from simulator.melt_backend.vaporock import VapoRockBackend
@@ -613,12 +618,11 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                 # scopes the resulting notice to CaO. AlphaMELTS cells expose
                 # neither pure-phase value, so sharing this calculation with
                 # AlphaMELTS would require another worker/cache field.
-                # Premise: μ(CaSiO3)=G0(CaSiO3,l)+RT ln(a), and both the
-                # liquid component and named pWo standard state use the same
-                # apparent Berman basis. Remove the activity term, then compare
-                # G0(l)−G0(pWo) with calorimetric fusion. The signed residual is
-                # a model caveat, never a correction to μ_CaO. J/mol divided by
-                # RT ln(10) is dimensionless dex.
+                # Premise: μ(CaSiO3)=G0(CaSiO3,l)+RT ln(a), and both queried
+                # values use the same apparent Berman basis. Remove the
+                # activity term, then compare G0(l)−G0(pWo) with calorimetric
+                # fusion. The signed residual is a model caveat, never a
+                # correction to μ_CaO. pWo's structure is not confirmed here.
                 try:
                     mu_casio3 = float(components['CaSiO3'])
                     activity_casio3_value = (
@@ -637,6 +641,52 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                         or activity_casio3 <= 0.0
                     ):
                         raise ValueError('CaSiO3 activity is not positive')
+                    uncertainty_kJ_mol = (
+                        casio3_fusion_delta_g_uncertainty_kJ_mol(temperature_K)
+                    )
+                    dcp_zero_kJ_mol = casio3_fusion_delta_g_dcp_zero_kJ_mol(
+                        temperature_K
+                    )
+                    phase_distances_K = (
+                        casio3_fusion_phase_extrapolation_distances_K(
+                            temperature_K
+                        )
+                    )
+                    solid_distance_K = phase_distances_K[
+                        'pseudowollastonite_solid'
+                    ]
+                    liquid_distance_K = phase_distances_K['liquid']
+                    solid_range = CASIO3_FUSION_SOLID_RANGE_K
+                    liquid_range = CASIO3_FUSION_LIQUID_RANGE_K
+                    extrapolation_reason = (
+                        f'T={temperature_K:g} K; pseudowollastonite solid fit '
+                        f'range=[{solid_range[0]:g}, {solid_range[1]:g}] K '
+                        f'distance={solid_distance_K:+g} K '
+                        f'({"within" if solid_distance_K == 0.0 else "outside"}); '
+                        f'liquid fit range=[{liquid_range[0]:g}, '
+                        f'{liquid_range[1]:g}] K distance='
+                        f'{liquid_distance_K:+g} K '
+                        f'({"within" if liquid_distance_K == 0.0 else "outside"}); '
+                        'Cp rule: ΔCp(T)=0.14985−(0.06358+5.724e−5*T) '
+                        'kJ/(mol K), integrated from 1817 K; '
+                        f'dCp=0 sensitivity ΔG={dcp_zero_kJ_mol:+.6f} kJ/mol; '
+                        f'propagated ΔH uncertainty at fixed Tfus is '
+                        f'±{uncertainty_kJ_mol:.6f} kJ/mol. Source ΔH_fus is '
+                        '57.3 ± 2.9 kJ/mol at 1817 K (confidence level not '
+                        'stated by source); Cp and Tfus uncertainties are '
+                        'unquantified.'
+                    )
+                    cao_model_systematic_notices.append(
+                        {
+                            'kind': 'out_of_certified_band',
+                            'authority': 'extrapolated',
+                            'reason': (
+                                f'ThermoEngine {MELTS_CASIO3_FUSION_CAVEAT_PHRASE}: '
+                                + extrapolation_reason
+                            ),
+                            'band': extrapolation_reason,
+                        }
+                    )
                     pwo = self.pure_phase_properties(
                         'pWo',
                         temperature_K=temperature_K,
@@ -657,11 +707,14 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                         'kind': 'engine_model_caveat',
                         'reason': (
                             f'ThermoEngine {MELTS_CASIO3_FUSION_CAVEAT_PHRASE} '
-                            'against Adamkovičová et al. (1980), Eq. (8)'
+                            'against Adamkovičová et al. (1980), Eqs. (4), (7), '
+                            '(8); pWo structure is not confirmed; '
+                            + extrapolation_reason
                         ),
                         'band': (
                             f'{fusion_residual_dex:+.8g} dex at '
-                            f'{temperature_K:g} K'
+                            f'{temperature_K:g} K; source ΔG uncertainty '
+                            f'±{uncertainty_kJ_mol:.6f} kJ/mol'
                         ),
                     }
                     cao_model_systematic_notices.append(fusion_notice)

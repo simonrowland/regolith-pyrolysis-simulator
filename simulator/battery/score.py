@@ -167,6 +167,7 @@ from simulator.physical_constants import (
     ATM_PA_DECIMAL,
     GAS_CONSTANT,
     GAS_CONSTANT_DECIMAL,
+    J_PER_KJ,
     PA_PER_BAR,
 )
 
@@ -8183,8 +8184,7 @@ def cell_notices(
                     band=band,
                     authority=(
                         Authority.EXTRAPOLATED
-                        if kind == "openimcc_temperature_extrapolated"
-                        and row.get("authority") == AUTHORITY_EXTRAPOLATED
+                        if row.get("authority") == AUTHORITY_EXTRAPOLATED
                         else None
                     ),
                 )
@@ -8341,7 +8341,10 @@ def _cell_notices_scoped_to_cao_activity(
         notice
         for notice in notices
         if not (
-            notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+            notice.kind in {
+                NoticeKind.ENGINE_MODEL_CAVEAT,
+                NoticeKind.OUT_OF_CERTIFIED_BAND,
+            }
             and any(reason in notice.reason for reason in cao_model_reasons)
         )
     )
@@ -16993,7 +16996,12 @@ def _predict_with_engine(
             melts_endmember_to_parent_oxide_activity,
         )
         from simulator.melt_backend.pure_phase_janaf_score import (
+            CASIO3_HHR_GIBBS_UNCERTAINTY_KJ_MOL,
+            CASIO3_HHR_PHASE_TRANSITION_K,
+            CASIO3_HHR_PRESSURE_TERM_J_MOL,
+            MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL,
             MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL,
+            casio3_element_basis_mixed_kJ_mol,
             cao_activity_from_melts_exchange_mu,
         )
 
@@ -17072,9 +17080,11 @@ def _predict_with_engine(
                     )
                 if value is not None:
                     authority = Authority.BRIDGE
-                    hhr_residual_dex = (
-                        MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL
-                        / (GAS_CONSTANT * float(T) * math.log(10.0))
+                    basis_shift_1000_kJ_mol, basis_rounding_1000_kJ_mol = (
+                        casio3_element_basis_mixed_kJ_mol(1000.0)
+                    )
+                    basis_shift_1400_kJ_mol, basis_rounding_1400_kJ_mol = (
+                        casio3_element_basis_mixed_kJ_mol(1400.0)
                     )
                     notices = union_notices(
                         notices,
@@ -17083,31 +17093,84 @@ def _predict_with_engine(
                                 kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                                 affected_quantities=(Quantity.ACTIVITY,),
                                 reason=(
-                                    'Phase-specific '
+                                    'HHR phase-labelled contrasts '
                                     f'{MELTS_CASIO3_HHR_CAVEAT_PHRASE}: '
-                                    'raw residual +3.151 kJ/mol '
-                                    'at 1400 K for cyclowollastonite (HHR table '
-                                    'through 1800 K), and +2.947 kJ/mol at '
-                                    '1000 K for wollastonite (through 1398 K). '
-                                    'HHR does not extend to the row temperature; '
-                                    'the band is frozen at the 1400 K same-phase '
-                                    'residual. Consistency disclosure only: do '
-                                    'not validate an engine against a compilation '
-                                    'it consumes. HHR (1982) is marked '
-                                    'engine_reference_input/scoring_eligible:false; '
-                                    'Berman (1988) used Haas/Hemingway data. '
-                                    'HHR pp. 49–50 reports ±0.608 kJ/mol. '
-                                    'Robie & Hemingway (1995, USGS B2131) is '
-                                    'present in the corpus.'
+                                    'image-checked, 1 bar; pressure term is '
+                                    f'{CASIO3_HHR_PRESSURE_TERM_J_MOL:g} J/mol '
+                                    'because JANAF is 0.1 MPa and '
+                                    'MELTS is 1 bar. B1544 says Haas et al. '
+                                    'reported their related dataset at 1 atm; '
+                                    'that is not the B1544 pressure. HHR B1544 changes to '
+                                    f'cyclowollastonite above '
+                                    f'{CASIO3_HHR_PHASE_TRANSITION_K:g} K. '
+                                    'The separate contrasts are '
+                                    f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL / J_PER_KJ:+.3f} '
+                                    'kJ/mol at 1000 K (wollastonite) and '
+                                    f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL / J_PER_KJ:+.3f} '
+                                    'kJ/mol at 1400 K (cyclowollastonite), '
+                                    'separate temperatures '
+                                    'and phases, not a trend or average. The '
+                                    '1400 K element_basis_mixed shift is '
+                                    f'{basis_shift_1400_kJ_mol:+.4f} ±'
+                                    f'{basis_rounding_1400_kJ_mol:.3f} kJ/mol '
+                                    f'next to the '
+                                    f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL / J_PER_KJ:+.3f} '
+                                    'kJ/mol residual and exceeds HHR '
+                                    f'±{CASIO3_HHR_GIBBS_UNCERTAINTY_KJ_MOL:g} '
+                                    'kJ/mol; it is not added '
+                                    'to that residual. These are consistency '
+                                    'disclosures only: HHR is marked '
+                                    'engine_reference_input/scoring_eligible:false, '
+                                    'and Berman (1988) used Haas/Hemingway data. '
+                                    'No residual is inferred at other row '
+                                    'temperatures, including 1933 K where HHR '
+                                    'has no row. The '
+                                    f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL:.3f} '
+                                    'J/mol pin is '
+                                    'disclosure-only and never corrects μ_CaO.'
                                 ),
                                 origin=(
                                     'simulator.battery.score.'
                                     'd476_cao_activity_model_caveat'
                                 ),
+                                band=None,
+                            ),
+                            Notice(
+                                kind=NoticeKind.ELEMENT_BASIS_MIXED,
+                                affected_quantities=(Quantity.ACTIVITY,),
+                                reason=(
+                                    'element_basis_mixed: Route 2 uses HHR '
+                                    'ΔfG plus JANAF Ca+Si+1.5O2 apparent-G '
+                                    'terms at 1 bar; B1452-minus-JANAF element '
+                                    'terms are disclosed, not added to either '
+                                    'residual.'
+                                ),
+                                origin=(
+                                    'simulator.melt_backend.pure_phase_janaf_score.'
+                                    'casio3_element_basis_mixed_kJ_mol'
+                                ),
                                 band=(
-                                    f'{hhr_residual_dex:+.8g} dex at '
-                                    f'{float(T):g} K from the measured '
-                                    '+3.151 kJ/mol residual at 1400 K'
+                                    f'1000 K: {basis_shift_1000_kJ_mol:+.4f} '
+                                    f'±{basis_rounding_1000_kJ_mol:.3f} kJ/mol; '
+                                    f'1400 K: {basis_shift_1400_kJ_mol:+.4f} '
+                                    f'±{basis_rounding_1400_kJ_mol:.3f} kJ/mol'
+                                ),
+                            ),
+                            Notice(
+                                kind=NoticeKind.PHASE_STRUCTURE_UNCONFIRMED,
+                                affected_quantities=(Quantity.ACTIVITY,),
+                                reason=(
+                                    'phase_structure_unconfirmed: installed '
+                                    'ThermoEngine Berman phase definitions for '
+                                    'Wo/pWo could not be inspected in this seat; '
+                                    'HHR wollastonite/cyclowollastonite and MELTS '
+                                    'symbols are not claimed to have matching '
+                                    'crystal structures. Treat both numeric '
+                                    'contrasts as phase-identity-unconfirmed.'
+                                ),
+                                origin=(
+                                    'simulator.battery.score.'
+                                    'd476_cao_activity_model_caveat'
                                 ),
                             ),
                         ),

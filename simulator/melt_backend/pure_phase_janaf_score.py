@@ -80,7 +80,7 @@ from simulator.reference_data.janaf import (
     _interpolate_table_points,
     _missing_node_for_interpolation,
 )
-from simulator.physical_constants import GAS_CONSTANT
+from simulator.physical_constants import GAS_CONSTANT, J_PER_KJ
 from engines.alphamelts.domain import MELTS_CAO_EXCHANGE_MU_FIELD
 
 # Engine polymorph maps are imported from the engines' own modules so this
@@ -135,13 +135,83 @@ AL2SIO5_MULLITE_ABOVE_K = 1473.0
 MELTS_QUARTZ_ADJUSTMENT_KJ_MOL = -1.291
 
 # HHR (1982), pp. 49–50, is marked engine_reference_input / scoring_eligible:false.
-# Its named-phase solid comparison is therefore a consistency disclosure, not
+# Its separately measured solid residuals are consistency disclosures, not
 # independent validation. Do not validate an engine against a compilation it
-# consumes: Berman (1988) used Haas/Hemingway data. The raw
-# Berman-minus-HHR residual is +3151.241 J/mol at 1400 K and +2947.320 J/mol
-# at 1000 K after the same Ca-001, Si-001, and O-029 element terms. Preserve the
-# 1400 K value only as a model-systematic disclosure; never apply it to μ_CaO.
+# consumes: Berman (1988) used Haas/Hemingway data. The HHR row changes from
+# wollastonite to cyclowollastonite above 1398 K; whether MELTS Wo/pWo have those
+# structures is not confirmed from this seat's installed ThermoEngine package.
+# Preserve the 1400 K number only as a disclosure; never extend it to another T
+# or apply it to μ_CaO.
+CASIO3_HHR_PHASE_TRANSITION_K = 1398.0
+CASIO3_HHR_GIBBS_UNCERTAINTY_KJ_MOL = 0.608
+# HHR and JANAF use 1 bar / 0.1 MPa here, matching MELTS's 1 bar standard.
+CASIO3_HHR_PRESSURE_TERM_J_MOL = 0.0
+MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL = 2947.320
 MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL = 3151.241323
+
+_CASIO3_ELEMENT_COUNTS = {'Ca': 1.0, 'Si': 1.0, 'O2': 1.5}
+_CASIO3_B1452_NEG_G_MINUS_H_OVER_T_J_K_MOL = {
+    1000.0: {'Ca': 56.10, 'Si': 30.43, 'O2': 220.89},
+    1400.0: {'Ca': 65.99, 'Si': 36.67, 'O2': 229.16},
+}
+
+# Premise: route 2 keeps HHR ΔfG and adds JANAF [G(T)-H(298.15)] terms, while
+# B1452's image-read q=−[G−H(298.15)]/T gives a separate route-1 element sum.
+# Algebra: (B1452−JANAF) kJ/mol = −T/1000 Σν(q_B1452−q_JANAF), with ν=(1,1,1.5).
+# JANAF q=S−1000*ΔH/T is (56.438,30.387,220.875) at 1000 K, giving
+# −1000/1000*[−0.338+0.043+1.5*0.015]=+0.2725 kJ/mol. At 1400 K q is
+# (66.533429,36.591571,229.158143), giving
+# −1400/1000*[−0.543429+0.078429+1.5*0.001857]=+0.6471 kJ/mol.
+# Units: q is J/(mol K), so T*q/1000 is kJ/mol. Each printed q is rounded to
+# 0.01 J/(mol K): the summed rounding allowance is 0.005*T*(1+1+1.5)/1000,
+# or ±0.018 and ±0.025 kJ/mol. Sanity: the positive shifts mean route 1's
+# element sum is above route 2's, and +0.6471 exceeds HHR's ±0.608 at 1400 K;
+# neither shift is added to the measured residual.
+
+
+def casio3_element_basis_mixed_kJ_mol(
+    temperature_K: float,
+) -> tuple[float, float]:
+    """Return B1452-minus-JANAF element-term shift and print-rounding bound.
+
+    These image-read B1452 values are disclosure inputs, not replacements for
+    the JANAF element functions used in the route-2 HHR target.
+    """
+
+    temperature = float(temperature_K)
+    b1452_q = _CASIO3_B1452_NEG_G_MINUS_H_OVER_T_J_K_MOL[temperature]
+    shift_kJ_mol = 0.0
+    for element, count in _CASIO3_ELEMENT_COUNTS.items():
+        table_id = ELEMENT_REFERENCE_TABLES[element]
+        enthalpy_increment = _janaf_column_at(
+            table_id, 'enthalpy_increment', temperature,
+        )
+        entropy = _janaf_column_at(table_id, 'entropy', temperature)
+        # Convert JANAF's kJ/mol enthalpy increment to J/mol (SI kilo prefix).
+        janaf_q = entropy - J_PER_KJ * enthalpy_increment / temperature
+        shift_kJ_mol -= (
+            temperature * count * (b1452_q[element] - janaf_q) / J_PER_KJ
+        )
+    rounding_kJ_mol = (
+        0.005 * temperature * sum(_CASIO3_ELEMENT_COUNTS.values()) / J_PER_KJ
+    )
+    return shift_kJ_mol, rounding_kJ_mol
+
+
+CASIO3_FUSION_TEMPERATURE_K = 1817.0
+CASIO3_FUSION_ENTHALPY_UNCERTAINTY_KJ_MOL = 2.9
+CASIO3_FUSION_SOLID_RANGE_K = (1506.0, 1780.0)
+CASIO3_FUSION_LIQUID_RANGE_K = (1829.0, 1961.0)
+
+
+def _positive_finite_temperature(temperature_K: float) -> float:
+    """Validate T in the positive-temperature function domain."""
+
+    temperature = float(temperature_K)
+    # T must be positive because the Gibbs functions divide by T and use log(T).
+    if not math.isfinite(temperature) or temperature <= 0.0:
+        raise ValueError('temperature_K must be finite and positive')
+    return temperature
 
 
 def casio3_fusion_delta_g_kJ_mol(temperature_K: float) -> float:
@@ -150,13 +220,18 @@ def casio3_fusion_delta_g_kJ_mol(temperature_K: float) -> float:
     Eq. (8), p. 197, gives ΔH_fus(1817 K)=57.3 kJ/mol. Eq. (4), p. 196,
     gives Cp(s)=0.06358+5.724e−5*T; the slope of the liquid Hrel fit in
     Eq. (7), p. 197, gives Cp(l)=0.14985 kJ/(mol K). Integrating ΔCp from
-    the fusion point supplies the final two terms.
+    the fusion point supplies the final two terms. The fitted solid and liquid
+    ranges are 1506–1780 K and 1829–1961 K, so at least one phase is
+    extrapolated at every T; notices give both signed range distances, with no
+    hard cutoff. The source prints ΔH_fus=57.3 ± 2.9 kJ/mol at 1817 K and no
+    confidence level; at fixed Tfus its contribution to ΔG uncertainty is
+    2.9*|1−T/1817| kJ/mol. Cp and Tfus uncertainty are unquantified and are not
+    included in that propagated value. The dCp=0 sensitivity is
+    ΔG=57.3*(1−T/1817) kJ/mol, not the central model.
     """
 
-    temperature = float(temperature_K)
-    if not math.isfinite(temperature) or temperature <= 0.0:
-        raise ValueError('temperature_K must be finite and positive')
-    fusion_temperature = 1817.0
+    temperature = _positive_finite_temperature(temperature_K)
+    fusion_temperature = CASIO3_FUSION_TEMPERATURE_K
     delta_temperature = temperature - fusion_temperature
     delta_cp_intercept = 0.14985 - 0.06358
     delta_cp_slope = 5.724e-5
@@ -171,17 +246,60 @@ def casio3_fusion_delta_g_kJ_mol(temperature_K: float) -> float:
     )
 
 
+def casio3_fusion_delta_g_dcp_zero_kJ_mol(temperature_K: float) -> float:
+    """Return the stated ΔH(1−T/Tfus) sensitivity with ΔCp set to zero."""
+
+    temperature = _positive_finite_temperature(temperature_K)
+    return 57.3 * (1.0 - temperature / CASIO3_FUSION_TEMPERATURE_K)
+
+
+def casio3_fusion_delta_g_uncertainty_kJ_mol(
+    temperature_K: float,
+) -> float:
+    """Propagate the printed ΔH uncertainty with fixed Tfus; no CI implied."""
+
+    temperature = _positive_finite_temperature(temperature_K)
+    return CASIO3_FUSION_ENTHALPY_UNCERTAINTY_KJ_MOL * abs(
+        1.0 - temperature / CASIO3_FUSION_TEMPERATURE_K
+    )
+
+
+def casio3_fusion_phase_extrapolation_distances_K(
+    temperature_K: float,
+) -> dict[str, float]:
+    """Signed distance outside each calorimetry fit range (0 means inside).
+
+    Negative distance is below the lower bound; positive is above the upper.
+    """
+
+    temperature = _positive_finite_temperature(temperature_K)
+
+    def distance(bounds: tuple[float, float]) -> float:
+        lower, upper = bounds
+        if temperature < lower:
+            return temperature - lower
+        if temperature > upper:
+            return temperature - upper
+        return 0.0
+
+    return {
+        'pseudowollastonite_solid': distance(CASIO3_FUSION_SOLID_RANGE_K),
+        'liquid': distance(CASIO3_FUSION_LIQUID_RANGE_K),
+    }
+
+
 def casio3_fusion_model_systematic_dex(
     melts_delta_g_J_mol: float,
     temperature_K: float,
 ) -> float:
     """Signed MELTS-minus-calorimetry fusion residual, expressed in dex."""
 
-    temperature = float(temperature_K)
+    temperature = _positive_finite_temperature(temperature_K)
     model_delta_g = float(melts_delta_g_J_mol)
     if not math.isfinite(model_delta_g):
         raise ValueError('MELTS fusion Gibbs energy must be finite')
-    source_delta_g = casio3_fusion_delta_g_kJ_mol(temperature) * 1000.0
+    # Convert kJ/mol to J/mol under the SI kilo prefix before subtraction.
+    source_delta_g = casio3_fusion_delta_g_kJ_mol(temperature) * J_PER_KJ
     return (model_delta_g - source_delta_g) / (
         GAS_CONSTANT * temperature * math.log(10.0)
     )
@@ -325,22 +443,22 @@ def cao_activity_from_melts_exchange_mu(
     μ_CaO equals G0_ref, ln(a)=0 and the returned activity is exactly 1.
     """
 
-    temperature = float(temperature_K)
+    temperature = _positive_finite_temperature(temperature_K)
     mu = float(mu_cao_J_mol)
-    if not math.isfinite(temperature) or temperature <= 0.0:
-        raise ValueError('temperature_K must be finite and positive')
     if not math.isfinite(mu):
         raise ValueError(f'{MELTS_CAO_EXCHANGE_MU_FIELD} must be finite')
     g0_kJ_mol, extrapolated = melts_reference_g0_cao_kJ_mol(
         temperature, phase,
     )
-    ln_activity = (mu - g0_kJ_mol * 1000.0) / (
+    # Convert JANAF kJ/mol to μ's J/mol using the SI kilo prefix.
+    ln_activity = (mu - g0_kJ_mol * J_PER_KJ) / (
         GAS_CONSTANT * temperature
     )
     try:
         activity = math.exp(ln_activity)
     except OverflowError as exc:
         raise ValueError('CaO activity is outside finite numeric range') from exc
+    # Activity's logarithm requires a finite, strictly positive real value.
     if not math.isfinite(activity) or activity <= 0.0:
         raise ValueError('CaO activity is not positive and finite')
     return activity, extrapolated
@@ -645,7 +763,11 @@ def element_reference_g_kJ_mol(
     increment is 0, so g_ref = -T*S.
     """
 
-    return enthalpy_increment_kJ_mol - temperature_K * entropy_J_K_mol / 1000.0
+    # The entropy product is J/mol; divide by J_PER_KJ to return kJ/mol.
+    return (
+        enthalpy_increment_kJ_mol
+        - temperature_K * entropy_J_K_mol / J_PER_KJ
+    )
 
 
 def formation_g_from_apparent_kJ_mol(
@@ -691,7 +813,8 @@ def formation_g_from_apparent_kJ_mol(
 def enthalpy_increment_kJ_mol(H_T_J_mol: float, H_298_J_mol: float) -> float:
     """H(T) - H(298.15) in kJ/mol from two same-convention engine H values."""
 
-    return (H_T_J_mol - H_298_J_mol) / 1000.0
+    # J_PER_KJ applies the SI kilo prefix to the J/mol difference.
+    return (H_T_J_mol - H_298_J_mol) / J_PER_KJ
 
 
 def residual_pct(residual: float, reference: float) -> Optional[float]:
@@ -1250,7 +1373,8 @@ def build_reaction_row(
                 f'JANAF table {table_id} has no printed Delta_fG row at '
                 f'{temperature_K} K'
             )
-        engine_g_kJ = props.G_J_mol / 1000.0
+        # Convert the engine J/mol output to the JANAF kJ/mol unit.
+        engine_g_kJ = props.G_J_mol / J_PER_KJ
         details.append(
             ReactionTermDetail(
                 role=role,
