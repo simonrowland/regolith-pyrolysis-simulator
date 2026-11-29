@@ -27,7 +27,6 @@ from simulator.session import (
     SimSession,
     SimSessionConfig,
     StepResult,
-    drive_auto_apply,
     drive_session,
 )
 from simulator.state import CampaignPhase, DecisionPoint, DecisionType
@@ -450,23 +449,44 @@ def test_hour_budget_flag_reports_counts_and_active_campaign() -> None:
     assert detail["at_campaign_boundary"] is False
     assert detail["just_completed_campaign"] is None
     assert detail["successors_not_reached"] == ["C3_K", "C3_NA"]
-    assert detail["pending_decision"]["decision_type"] == "BRANCH_ONE_TWO"
+    assert detail["upcoming_decision"]["decision_type"] == "BRANCH_ONE_TWO"
+    assert detail["upcoming_decision"]["decision_dependent"] is True
+    assert detail["upcoming_decision"]["recommendation"]
     assert session.simulator.record.decisions == decisions_before
 
     payload = run._build_output(execution)
     assert payload["run_metadata"]["run_flags"] == list(run_flags)
 
 
-def test_drive_auto_apply_honors_caller_budget_when_config_hours_zero() -> None:
+def test_zero_hour_budget_reports_active_campaign_without_advancing() -> None:
+    run = _run(hours=0)
+    session = _started_test_session(run)
+
+    execution = RunExecutor().execute_session(session, hours=0)
+
+    assert execution.status == "ok"
+    assert execution.reason == ""
+    assert execution.snapshots == ()
+    assert session.simulator.melt.hour == 0
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    assert run_flags[0]["code"] == "run_hour_budget_exhausted_mid_campaign"
+    assert run_flags[0]["detail"]["campaign"] == "C2A"
+    assert run_flags[0]["detail"]["steps"] == 0
+    assert run_flags[0]["detail"]["limit"] == 0
+    assert run_flags[0]["detail"]["simulated_hours"] == 0
+
+
+def test_run_executor_uses_caller_budget_when_config_hours_zero() -> None:
     run = _run(hours=0)
     backend = InternalAnalyticalBackend()
     backend.initialize({})
     session = SimSession()
     session.start(run._session_config(), backend=backend)
 
-    list(drive_auto_apply(session, 1))
+    execution = RunExecutor().execute_session(session, hours=1)
 
-    flags = getattr(session, "_run_flags", [])
+    flags = getattr(execution, "run_flags", ())
     assert len(flags) == 1
     assert flags[0]["code"] == "run_hour_budget_exhausted_mid_campaign"
     assert flags[0]["detail"]["limit"] == 1
@@ -521,9 +541,12 @@ def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
     assert budget_flag["detail"]["at_campaign_boundary"] is True
     assert budget_flag["detail"]["just_completed_campaign"] == "C4"
     assert budget_flag["detail"]["successors_not_reached"] == []
-    assert budget_flag["detail"]["pending_decision"]["decision_type"] == (
+    assert budget_flag["detail"]["upcoming_decision"]["decision_type"] == (
         "C6_PROCEED"
     )
+    assert budget_flag["detail"]["upcoming_decision"][
+        "decision_dependent"
+    ] is True
 
     payload = run._build_output(execution)
     output_stop = next(
@@ -621,11 +644,11 @@ def test_budget_route_conflict_is_unresolved_without_aborting_hour(
     assert sim.melt.hour == 1
     assert len(execution.snapshots) == 1
     assert sim.melt.campaign is CampaignPhase.C2A
-    assert getattr(execution, "run_flags", ()) == ({
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "ValueError",
-    },)
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    assert run_flags[0]["kind"] == "run_diagnostic"
+    assert run_flags[0]["code"] == "diagnostic_unresolved"
+    assert run_flags[0]["error_type"] == "ValueError"
     assert run._build_output(execution)["run_metadata"]["run_flags"] == list(
         getattr(execution, "run_flags", ())
     )
@@ -664,301 +687,343 @@ def test_terminal_c6_time_cap_keeps_campaign_flag() -> None:
     assert c6_stop["stop_reason"] == "time_cap"
     assert c6_stop["flags"][0]["code"] == "campaign_time_cap_unconverged"
     assert c6_stop["flags"][0]["detail"]["successor"] is None
+    assert getattr(execution, "run_flags", ()) == ()
 
 
-def test_live_result_document_keeps_only_current_budget_flag() -> None:
-    old_budget_flag = {
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-        "detail": {"campaign": "C0", "steps": 9},
-    }
-    other_flag = {
-        "code": "operator_note",
-        "message": "retain this stored flag",
-    }
-    run = _run(
-        hours=1,
-        run_metadata_overrides={
-            "started_at_utc": "2026-05-30T00:00:00Z",
-            "kernel_commit_sha": "run-executor-fixture",
-            "run_flags": [old_budget_flag, other_flag],
-            "campaign_stops": [{"campaign": "stale"}],
-        },
-    )
+def _started_test_session(run: PyrolysisRun) -> SimSession:
     backend = InternalAnalyticalBackend()
     backend.initialize({})
     session = SimSession()
     session.start(run._session_config(), backend=backend)
+    return session
+
+
+def _one_step_then_return(session: SimSession, reason):
+    yield session.advance()
+    return reason
+
+
+@pytest.mark.parametrize(
+    "driver_return_reason",
+    [
+        "campaign_complete",
+        "pending_decision",
+        "stage0_exit",
+        "endpoint_met",
+        "time_cap",
+    ],
+)
+def test_non_hour_driver_return_does_not_create_budget_flag(
+    monkeypatch: pytest.MonkeyPatch,
+    driver_return_reason: str,
+) -> None:
+    session = _started_test_session(_run(hours=1))
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        lambda target, *_args, **_kwargs: _one_step_then_return(
+            target,
+            driver_return_reason,
+        ),
+    )
 
     execution = RunExecutor().execute_session(session, hours=1)
-    current_run_flags = tuple(getattr(execution, "run_flags", ()))
-    document = run._build_output(execution)
-    assert document["run_metadata"]["campaign_stops"] == []
-    assert document["run_metadata"]["run_flags"] == [
-        other_flag,
-        *(dict(flag) for flag in current_run_flags),
-    ]
 
-    # A cached live result can predate the current execution projection.
-    document["run_metadata"]["campaign_stops"] = [{"campaign": "stale"}]
-    document["run_metadata"]["run_flags"] = [old_budget_flag, other_flag]
-    session._set_result_document(document)
-
-    first_read = session.result_document()
-    first_metadata = first_read["run_metadata"]
-    assert first_metadata["campaign_stops"] == []
-    assert first_metadata["run_flags"] == [
-        other_flag,
-        *(dict(flag) for flag in current_run_flags),
-    ]
-
-    session.advance()
-    after_advance = session.result_document()["run_metadata"]
-    assert after_advance["campaign_stops"] == []
-    assert after_advance["run_flags"] == [other_flag]
-
-    session._run_flags = list(current_run_flags) or [{
-        "kind": "run_diagnostic",
-        "code": "run_hour_budget_exhausted_mid_campaign",
-        "detail": {"campaign": "C0", "steps": 9},
-    }]
-    session.simulator.melt.campaign = CampaignPhase.COMPLETE
-    after_completion = session.result_document()["run_metadata"]
-    assert after_completion["run_flags"] == [other_flag]
+    assert execution.snapshots
+    assert session.simulator.melt.hour == 1
+    assert execution.status == "ok"
+    assert execution.reason == ""
+    assert getattr(execution, "run_flags", ()) == ()
 
 
-class _BudgetDriveProbe:
-    def __init__(
-        self,
-        *,
-        campaign: CampaignPhase = CampaignPhase.C2A,
-        complete: bool = False,
-        complete_after_step: bool = False,
-        pending_after_step: bool = False,
-        pending_before_step: bool = False,
-        missing_campaign_config: bool = False,
-        stop_reason: str | None = None,
-        failure: Exception | None = None,
-    ) -> None:
-        self._config = SimpleNamespace(hours=1)
-        self._last_drive_stop = None
-        self._run_flags: list[dict] = []
-        self._budget_diagnostics_requested = True
-        self._step_results = []
-        self._complete = complete
-        self._complete_after_step = complete_after_step
-        self._pending_after_step = pending_after_step
-        self._pending = (
-            DecisionPoint(
-                DecisionType.BRANCH_ONE_TWO,
-                options=["two", "one"],
-                context="choose branch",
-            )
-            if pending_before_step
-            else None
-        )
-        self._stop_reason = stop_reason
-        self._failure = failure
-        campaign_manager = SimpleNamespace(
-            _campaign_overrides=lambda _campaign: {},
-            get_next_campaign=(
-                lambda _campaign, _record: CampaignPhase.COMPLETE
-            ),
-        )
-        if not missing_campaign_config:
-            campaign_manager._campaign_config = lambda _campaign: {}
-        self.simulator = SimpleNamespace(
-            melt=SimpleNamespace(hour=0, campaign_hour=0, campaign=campaign),
-            record=SimpleNamespace(),
-            campaign_mgr=campaign_manager,
-        )
-        self.simulator.record.decisions = []
+def test_hour_budget_flag_suppressed_for_until_campaign_complete(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _run(hours=1)
+    config = replace(run._session_config(), until_campaign_complete=True)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(config, backend=backend)
+    sim = session.simulator
+    original_is_complete = sim.is_complete
+    monkeypatch.setattr(
+        sim,
+        "is_complete",
+        lambda: sim.melt.hour > 0 or original_is_complete(),
+    )
 
-    def is_complete(self) -> bool:
-        return self._complete
+    execution = RunExecutor().execute_session(session, hours=1)
 
-    def pending_decision(self):
-        return self._pending
-
-    def advance(self):
-        if self._failure is not None:
-            raise self._failure
-        campaign = self.simulator.melt.campaign
-        self.simulator.melt.hour += 1
-        self.simulator.melt.campaign_hour += 1
-        if self._pending_after_step:
-            self._pending = DecisionPoint(
-                DecisionType.BRANCH_ONE_TWO,
-                options=["two", "one"],
-                context="boundary decision",
-            )
-        if self._complete_after_step:
-            self._complete = True
-            self.simulator.melt.campaign = CampaignPhase.COMPLETE
-        summary = None
-        if self._stop_reason is not None:
-            summary = {"campaign": campaign.name, "stop_reason": self._stop_reason}
-        result = SimpleNamespace(campaign_summary=summary)
-        self._step_results.append(result)
-        return result
-
-
-def test_hour_budget_flag_suppressed_for_until_campaign_complete() -> None:
-    session = _BudgetDriveProbe(complete_after_step=True)
-
-    list(drive_session(
-        session,
-        1,
-        DecisionPolicy.AUTO_APPLY,
-        until_campaign_complete=True,
-    ))
-
-    assert session._run_flags == []
+    assert len(execution.snapshots) == 1
+    assert sim.melt.hour == 1
+    assert execution.status == "ok"
+    assert getattr(execution, "run_flags", ()) == ()
 
 
 def test_hour_budget_flag_suppressed_for_refusal() -> None:
-    refusal = CampaignPressureSetpointRefusal({"reason_refused": "test"})
-    session = _BudgetDriveProbe(failure=refusal)
+    session = _started_test_session(_run(hours=1))
 
-    with pytest.raises(CampaignPressureSetpointRefusal):
-        list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
-
-    assert session._run_flags == []
-
-
-def test_hour_budget_flag_suppressed_for_endpoint() -> None:
-    session = _BudgetDriveProbe(
-        complete_after_step=True,
-        stop_reason="endpoint_met",
+    execution = RunExecutor().execute_session(
+        session,
+        hours=1,
+        initial_refusal=CampaignPressureSetpointRefusal(
+            {"reason_refused": "test"}
+        ),
     )
 
-    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
+    assert execution.status == "refused"
+    assert getattr(execution, "run_flags", ()) == ()
 
-    assert session._run_flags == []
 
+def test_hour_budget_flag_suppressed_for_pending_decision_before_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = _started_test_session(_run(hours=1))
 
-def test_hour_budget_flag_suppressed_for_campaign_time_cap() -> None:
-    session = _BudgetDriveProbe(
-        stop_reason="time_cap",
+    def pending_decision():
+        return DecisionPoint(
+            DecisionType.BRANCH_ONE_TWO,
+            options=["two", "one"],
+            recommendation="two",
+            context="operator choice required",
+        )
+
+    def operator_driver(target, hours, _policy, **kwargs):
+        return drive_session(
+            target,
+            hours,
+            DecisionPolicy.OPERATOR,
+            **kwargs,
+        )
+
+    monkeypatch.setattr(session, "pending_decision", pending_decision)
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        operator_driver,
     )
 
-    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
+    execution = RunExecutor().execute_session(session, hours=1)
 
-    assert session._run_flags == []
-
-
-def test_hour_budget_flag_suppressed_for_completion() -> None:
-    session = _BudgetDriveProbe(
-        campaign=CampaignPhase.COMPLETE,
-        complete=True,
-    )
-
-    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
-
-    assert session._run_flags == []
-
-
-def test_hour_budget_flag_reports_pending_decision_at_exact_boundary() -> None:
-    session = _BudgetDriveProbe(pending_after_step=True)
-
-    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
-
-    assert len(session._run_flags) == 1
-    detail = session._run_flags[0]["detail"]
-    assert detail["pending_decision"]["decision_type"] == "BRANCH_ONE_TWO"
-    assert detail["pending_decision"]["options"] == ["two", "one"]
-    assert detail["pending_decision"]["context"] == "boundary decision"
-
-
-def test_hour_budget_flag_suppressed_for_pending_decision_before_run() -> None:
-    session = _BudgetDriveProbe(pending_before_step=True)
-
-    list(drive_session(session, 1, DecisionPolicy.OPERATOR))
-
-    assert session._run_flags == []
-
-
-def test_missing_campaign_config_is_unresolved_without_aborting_driver() -> None:
-    session = _BudgetDriveProbe(missing_campaign_config=True)
-
-    results = list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
-
-    assert len(results) == 1
-    assert session.simulator.melt.hour == 1
-    assert session._run_flags == [{
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "AttributeError",
-    }]
-
-
-def test_bad_initial_hour_diagnostic_does_not_abort_driver() -> None:
-    class BadDiagnosticHour:
-        def __int__(self) -> int:
-            raise ValueError("hour counter unavailable")
-
-        def __add__(self, increment: int) -> int:
-            return increment
-
-    session = _BudgetDriveProbe()
-    session.simulator.melt.hour = BadDiagnosticHour()
-
-    results = list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
-
-    assert len(results) == 1
-    assert session.simulator.melt.hour == 1
-    assert session._run_flags == [{
-        "kind": "run_diagnostic",
-        "code": "diagnostic_unresolved",
-        "error_type": "ValueError",
-    }]
-
-
-def test_invalid_auto_apply_budget_does_not_mark_the_next_driver() -> None:
-    session = _BudgetDriveProbe()
-    session._budget_diagnostics_requested = False
-
-    with pytest.raises(TypeError, match="hours must be numeric"):
-        list(drive_auto_apply(session, True))
-
-    assert session._budget_diagnostics_requested is False
-    list(drive_session(session, 1, DecisionPolicy.AUTO_APPLY))
-    assert session._run_flags == []
+    assert execution.status == "partial"
+    assert execution.reason == "pending_decision"
+    assert execution.snapshots == ()
+    assert getattr(execution, "run_flags", ()) == ()
 
 
 def test_hour_budget_flag_suppressed_for_stage0_exit() -> None:
-    session = _BudgetDriveProbe()
+    session = _started_test_session(_run(hours=1))
 
-    list(drive_session(
+    execution = RunExecutor().execute_session(
         session,
-        1,
-        DecisionPolicy.AUTO_APPLY,
+        hours=1,
         stop_at_stage0_exit=True,
-    ))
+    )
 
-    assert session._run_flags == []
+    assert execution.status == "ok"
+    assert execution.reason == "stage0_exit"
+    assert getattr(execution, "run_flags", ()) == ()
+
+
+def test_until_campaign_complete_ignores_numeric_string_hour_limit(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = _started_test_session(_run(hours=1))
+    monkeypatch.setattr(session.simulator, "is_complete", lambda: True)
+    driver = drive_session(
+        session,
+        "1.0",
+        DecisionPolicy.AUTO_APPLY,
+        until_campaign_complete=True,
+    )
+    with pytest.raises(StopIteration) as stopped:
+        next(driver)
+    assert stopped.value.value in (None, "campaign_complete")
+
+
+def test_recursive_pending_context_is_unresolved_without_aborting_hour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _run(hours=1)
+    session = _started_test_session(run)
+    context = {}
+    context["self"] = context
+    pending = DecisionPoint(
+        DecisionType.BRANCH_ONE_TWO,
+        options=["two", "one"],
+        context=context,
+    )
+    monkeypatch.setattr(
+        session,
+        "pending_decision",
+        lambda: pending if session.simulator.melt.hour else None,
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "partial"
+    assert execution.reason == "pending_decision"
+    assert len(execution.snapshots) == 1
+    assert session.simulator.melt.hour == 1
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    assert run_flags[0]["code"] == "diagnostic_unresolved"
+    assert run_flags[0]["error_type"] == "ValueError"
+    payload = run._build_output(execution)
+    assert payload["run_metadata"]["run_flags"] == list(run_flags)
+
+
+def test_recursive_campaign_config_is_unresolved_without_aborting_hour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _run(hours=1)
+    session = _started_test_session(run)
+    original_driver = drive_session
+    recursive_config = {}
+    recursive_config["self"] = recursive_config
+    pending = DecisionPoint(
+        DecisionType.BRANCH_ONE_TWO,
+        options=["two", "one"],
+        recommendation="two",
+        context="boundary decision",
+    )
+    monkeypatch.setattr(
+        session,
+        "pending_decision",
+        lambda: pending if session.simulator.melt.hour else None,
+    )
+
+    def one_step_then_bad_config(target, *args, **kwargs):
+        driver = original_driver(target, *args, **kwargs)
+        yield next(driver)
+        target.simulator.campaign_mgr._campaign_config = (
+            lambda _campaign: recursive_config
+        )
+        return (yield from driver)
+
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        one_step_then_bad_config,
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "partial"
+    assert execution.reason == "pending_decision"
+    assert len(execution.snapshots) == 1
+    assert session.simulator.melt.hour == 1
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 2
+    budget_flag = next(
+        flag for flag in run_flags
+        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+    )
+    unresolved = next(
+        flag for flag in run_flags
+        if flag["code"] == "diagnostic_unresolved"
+    )
+    assert unresolved["kind"] == "run_diagnostic"
+    assert unresolved["error_type"] == "ValueError"
+    assert budget_flag["detail"]["campaign"] == "C2A"
+    assert budget_flag["detail"]["pending_decision"]["context"] == (
+        "boundary decision"
+    )
+    assert run._build_output(execution)["run_metadata"]["run_flags"] == list(
+        run_flags
+    )
+
+
+def test_missing_campaign_config_is_unresolved_without_aborting_hour(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _run(hours=1)
+    session = _started_test_session(run)
+    original_driver = drive_session
+
+    def one_step_then_missing_config(target, *args, **kwargs):
+        driver = original_driver(target, *args, **kwargs)
+        yield next(driver)
+
+        def missing_config(_campaign):
+            raise AttributeError("campaign configuration unavailable")
+
+        target.simulator.campaign_mgr._campaign_config = missing_config
+        return (yield from driver)
+
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        one_step_then_missing_config,
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    assert execution.reason == ""
+    assert len(execution.snapshots) == 1
+    assert session.simulator.melt.hour == 1
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 2
+    assert any(
+        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+        for flag in run_flags
+    )
+    unresolved = next(
+        flag for flag in run_flags
+        if flag["code"] == "diagnostic_unresolved"
+    )
+    assert unresolved["error_type"] == "AttributeError"
+    assert run._build_output(execution)["run_metadata"]["run_flags"] == list(
+        run_flags
+    )
+
+
+def test_completion_read_failure_is_unresolved_without_changing_run(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = _started_test_session(_run(hours=1))
+    sim = session.simulator
+    original_is_complete = sim.is_complete
+
+    def fail_after_committed_hour():
+        if sim.melt.hour:
+            raise RuntimeError("completion read unavailable")
+        return original_is_complete()
+
+    monkeypatch.setattr(sim, "is_complete", fail_after_committed_hour)
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "ok"
+    assert execution.reason == ""
+    assert len(execution.snapshots) == 1
+    assert sim.melt.hour == 1
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    assert run_flags[0]["code"] == "diagnostic_unresolved"
+    assert run_flags[0]["error_type"] == "RuntimeError"
 
 
 def test_unknown_mid_campaign_stop_is_reported_unknown_not_budget_flag(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    run = _run(hours=1)
-    backend = InternalAnalyticalBackend()
-    backend.initialize({})
-    session = SimSession()
-    session.start(run._session_config(), backend=backend)
-
-    def unexplained_return(target, *_args, **_kwargs):
-        target._last_drive_stop = "unknown"
-        return iter(())
-
-    monkeypatch.setattr("simulator.run_executor.drive_session", unexplained_return)
+    session = _started_test_session(_run(hours=1))
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        lambda target, *_args, **_kwargs: _one_step_then_return(target, None),
+    )
 
     execution = RunExecutor().execute_session(session, hours=1)
 
-    assert execution.status == "partial"
-    assert execution.reason == "unknown"
-    assert getattr(execution, "run_flags", ()) == ()
+    assert execution.status == "ok"
+    assert execution.reason == ""
+    assert len(execution.snapshots) == 1
+    assert session.simulator.melt.hour == 1
+    run_flags = getattr(execution, "run_flags", ())
+    assert len(run_flags) == 1
+    assert run_flags[0]["code"] == "run_end_cause_unknown"
+    assert not any(
+        flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+        for flag in run_flags
+    )
 
 
 def test_c4_refusal_is_non_resumable_under_auto_apply_and_decide() -> None:

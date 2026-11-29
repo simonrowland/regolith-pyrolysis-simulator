@@ -2,12 +2,14 @@
 
 from __future__ import annotations
 
+import copy
 import dataclasses
+import json
 import math
 from collections.abc import Mapping
 from copy import deepcopy
 from dataclasses import dataclass, field
-from typing import Any
+from typing import Any, Callable
 
 from engines.builtin.melt_effect_adjustment import CertifiedPointRefusedError
 from engines.builtin.vapor_pressure import VaporPressureRangeError
@@ -40,7 +42,8 @@ from simulator.session import (
     drive_session,
 )
 from simulator.scalar_boundary import is_declared_real_scalar
-from simulator.state import HourSnapshot
+from simulator.run_diagnostics import unresolved_run_diagnostic
+from simulator.state import CampaignPhase, HourSnapshot
 from simulator.trace import PhysicsTrace
 from simulator.transport_regime import TransportRegimeRefusal
 
@@ -137,7 +140,27 @@ _CAMPAIGN_STOP_REASONS = frozenset({
 })
 
 
-def campaign_stop_record(summary: Mapping[str, Any] | None) -> dict[str, Any] | None:
+def _guard_run_diagnostic(
+    build: Callable[[], Any],
+    *,
+    partial_diagnostic: Mapping[str, Any] | None = None,
+) -> Any:
+    try:
+        diagnostic = json.loads(json.dumps(build(), allow_nan=False))
+    except Exception as exc:  # noqa: BLE001 -- diagnostics never stop a run
+        unresolved = unresolved_run_diagnostic(exc)
+        if partial_diagnostic is not None:
+            unresolved = [dict(partial_diagnostic), unresolved]
+        return json.loads(json.dumps(unresolved, allow_nan=False))
+    return diagnostic
+
+
+def campaign_stop_record(
+    summary: Mapping[str, Any] | None,
+    *,
+    session: SimSession | None = None,
+    simulator: PyrolysisSimulator | None = None,
+) -> dict[str, Any] | None:
     """Compact ranking record for one completed campaign.
 
     Accepts a campaign summary (``stop_detail``) or an already compact
@@ -158,6 +181,75 @@ def campaign_stop_record(summary: Mapping[str, Any] | None) -> dict[str, Any] | 
     detail = summary.get("stop_detail", summary.get("detail"))
     if detail:
         record["detail"] = str(detail)
+    try:
+        flags = json.loads(
+            json.dumps(list(summary.get("flags", ()) or ()), allow_nan=False)
+        )
+    except Exception as exc:  # noqa: BLE001 -- stored diagnostics are optional
+        flags = json.loads(
+            json.dumps([unresolved_run_diagnostic(exc)], allow_nan=False)
+        )
+    if reason == "time_cap" and not flags:
+        def _time_cap_flag() -> dict[str, Any]:
+            campaign = str(summary.get("campaign") or "")
+            successor = None
+            pending_decision = None
+            if simulator is not None:
+                active = simulator.melt.campaign
+                if (
+                    active is not CampaignPhase.COMPLETE
+                    and active.name != campaign
+                ):
+                    successor = active.name
+            if session is not None:
+                pending = session.pending_decision()
+                if pending is not None:
+                    pending_decision = pending.decision_type.name
+            cap_detail: dict[str, Any] = {
+                "campaign": campaign,
+                "stop_detail": summary.get("stop_detail"),
+                "successor": successor,
+            }
+            if pending_decision is not None:
+                cap_detail["pending_decision"] = pending_decision
+            return {
+                "kind": "campaign_stop",
+                "code": "campaign_time_cap_unconverged",
+                "detail": cap_detail,
+            }
+
+        flags.append(_guard_run_diagnostic(_time_cap_flag))
+        if summary.get("campaign") == CampaignPhase.C4.name:
+            def _c4_time_cap_flag() -> dict[str, Any]:
+                termination = summary.get("c4_termination", {})
+                if not isinstance(termination, Mapping):
+                    raise TypeError("invalid C4 termination metadata")
+                residual = termination["residual_melt"]
+                if not isinstance(residual, Mapping):
+                    raise TypeError("invalid C4 residual metadata")
+                residual_na_kg = residual["Na_kg"]
+                threshold = termination["na_endpoint_threshold_atom_mol"]
+                for value in (residual_na_kg, threshold):
+                    if (
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not math.isfinite(value)
+                    ):
+                        raise TypeError(
+                            "C4 endpoint diagnostics must be finite numbers"
+                        )
+                return {
+                    "kind": "campaign_stop",
+                    "code": "c4_time_capped_without_na_endpoint",
+                    "detail": {
+                        "residual_Na_kg": residual_na_kg,
+                        "na_endpoint_threshold_atom_mol": threshold,
+                    },
+                }
+
+            flags.append(_guard_run_diagnostic(_c4_time_cap_flag))
+    if flags:
+        record["flags"] = flags
     return record
 
 
@@ -298,8 +390,6 @@ class RunExecutor:
         ) = None,
     ) -> RunExecution:
         sim = session.simulator
-        session._last_drive_stop = None
-        session._run_flags = []
         condensation_model = getattr(sim, "_condensation_model", None)
         if condensation_model is not None:
             condensation_model.reset_run_sticking_authority()
@@ -333,7 +423,20 @@ class RunExecutor:
             getattr(config, "until_campaign_complete", False)
         )
         campaign_stops: list[dict[str, Any]] = []
-        budget_diagnostics_marked = False
+        run_flags: list[dict[str, Any]] = []
+        driver_return_reason: Any = None
+        driver_finished = False
+        steps_run = 0
+        try:
+            diagnostic_start_hour = int(sim.melt.hour)
+            diagnostic_start_campaign = sim.melt.campaign
+            diagnostic_start_campaign_hour = int(sim.melt.campaign_hour)
+            diagnostic_start_error: Exception | None = None
+        except Exception as exc:  # noqa: BLE001 -- diagnostic-only state
+            diagnostic_start_hour = 0
+            diagnostic_start_campaign = None
+            diagnostic_start_campaign_hour = 0
+            diagnostic_start_error = exc
 
         try:
             if initial_refusal is not None:
@@ -353,12 +456,11 @@ class RunExecutor:
                 # roll the current hour back while retaining prior hours.
                 ledger_before_hour = _snapshot_atom_ledger(sim.atom_ledger)
                 melt_before_hour = deepcopy(sim.melt)
-                if not budget_diagnostics_marked:
-                    session._budget_diagnostics_requested = hours > 0
-                    budget_diagnostics_marked = True
                 try:
                     result = next(driver)
-                except StopIteration:
+                except StopIteration as stop:
+                    driver_return_reason = stop.value
+                    driver_finished = True
                     break
                 except _ALL_TYPED_PHYSICS_REFUSALS:
                     sim.atom_ledger = ledger_before_hour
@@ -370,6 +472,7 @@ class RunExecutor:
                 if cache_state is not None:
                     per_hour_summary["reduced_real_cache_state"] = str(cache_state)
                 per_hour.append(per_hour_summary)
+                steps_run += 1
                 o2_bubbler_refusal = getattr(
                     result.snapshot,
                     "o2_bubbler_diagnostic",
@@ -389,18 +492,12 @@ class RunExecutor:
                     failure_exc = RuntimeError(reason)
                     break
                 campaign_summary = result.campaign_summary
-                recorded_stop = campaign_stop_record(campaign_summary)
+                recorded_stop = campaign_stop_record(
+                    campaign_summary,
+                    session=session,
+                    simulator=sim,
+                )
                 if recorded_stop is not None:
-                    flags = (
-                        campaign_summary.get("flags")
-                        if isinstance(campaign_summary, Mapping)
-                        else None
-                    )
-                    if isinstance(flags, (list, tuple)):
-                        recorded_stop["flags"] = [
-                            dict(flag) for flag in flags
-                            if isinstance(flag, Mapping)
-                        ]
                     campaign_stops.append(recorded_stop)
                 c4_refusal = (
                     campaign_summary.get("c4_refusal_diagnostic")
@@ -486,12 +583,6 @@ class RunExecutor:
                 elif pending_decision is not None:
                     status = "partial"
                     reason = "pending_decision"
-                elif (
-                    not bool(getattr(sim, "is_complete", lambda: False)())
-                    and session._last_drive_stop in (None, "unknown")
-                ):
-                    status = "partial"
-                    reason = "unknown"
                 elif until_campaign_complete:
                     # Authored hours are not the stop. A finished campaign
                     # is ok even when melt.hour is under that budget. Still
@@ -543,6 +634,169 @@ class RunExecutor:
             failure_exc = exc
             status = "failed"
             error_message = _safe_exception_text(exc)
+
+        if driver_finished and (
+            steps_run or driver_return_reason == "hour_limit"
+        ):
+            if driver_return_reason == "hour_limit" and not until_campaign_complete:
+                def _budget_flag() -> dict[str, Any] | None:
+                    if diagnostic_start_error is not None:
+                        raise diagnostic_start_error
+                    campaign = sim.melt.campaign
+                    if campaign is CampaignPhase.COMPLETE or sim.is_complete():
+                        return None
+                    step_results = tuple(getattr(session, "_step_results", ()))
+                    last_summary = next(
+                        (
+                            result.campaign_summary
+                            for result in reversed(step_results)
+                            if getattr(result, "campaign_summary", None)
+                            is not None
+                        ),
+                        None,
+                    )
+                    pending = session.pending_decision()
+                    pending_detail = None
+                    if pending is not None:
+                        pending_detail = {
+                            "decision_type": pending.decision_type.name,
+                            "options": list(pending.options),
+                            "recommendation": pending.recommendation,
+                            "context": pending.context,
+                        }
+                        pending_detail = json.loads(
+                            json.dumps(pending_detail, allow_nan=False)
+                        )
+                    just_completed_campaign = (
+                        str(last_summary.get("campaign") or "")
+                        if isinstance(last_summary, Mapping)
+                        else None
+                    )
+                    detail: dict[str, Any] = {
+                        "campaign": campaign.name,
+                        # Every loop reaching hour_limit yielded one result;
+                        # decision application shares that loop, so this is
+                        # the driver's step count, not a clock measurement.
+                        "steps": steps_run,
+                        "limit": hours,
+                        "simulated_hours": (
+                            int(sim.melt.hour) - diagnostic_start_hour
+                        ),
+                        # The campaign clock resets on a transition. Use its
+                        # delta within the original campaign, or its current
+                        # value for the active successor.
+                        "hours_run_in_campaign": (
+                            int(sim.melt.campaign_hour)
+                            - diagnostic_start_campaign_hour
+                            if campaign is diagnostic_start_campaign
+                            else int(sim.melt.campaign_hour)
+                        ),
+                        "at_campaign_boundary": last_summary is not None,
+                        "just_completed_campaign": just_completed_campaign,
+                    }
+                    if pending_detail is not None:
+                        detail["pending_decision"] = pending_detail
+                    else:
+                        route_manager = copy.copy(sim.campaign_mgr)
+                        route_record = copy.copy(sim.record)
+                        route_record.decisions = list(sim.record.decisions)
+                        successors: list[str] = []
+                        current = campaign
+                        for _ in CampaignPhase:
+                            successor = route_manager.get_next_campaign(
+                                current,
+                                route_record,
+                            )
+                            if successor is None:
+                                upcoming = route_manager.get_decision(
+                                    current,
+                                    route_record,
+                                )
+                                upcoming_detail = {
+                                    "decision_type": upcoming.decision_type.name,
+                                    "options": list(upcoming.options),
+                                    "recommendation": upcoming.recommendation,
+                                    "context": upcoming.context,
+                                    "decision_dependent": True,
+                                }
+                                upcoming_detail = json.loads(
+                                    json.dumps(
+                                        upcoming_detail,
+                                        allow_nan=False,
+                                    )
+                                )
+                                detail["upcoming_decision"] = upcoming_detail
+                                break
+                            if successor is CampaignPhase.COMPLETE:
+                                break
+                            successors.append(successor.name)
+                            current = successor
+                        else:
+                            raise ValueError("campaign route did not terminate")
+                        detail["successors_not_reached"] = successors
+                    return {
+                        "kind": "run_diagnostic",
+                        "code": "run_hour_budget_exhausted_mid_campaign",
+                        "detail": detail,
+                    }
+
+                partial = _guard_run_diagnostic(_budget_flag)
+                if partial is None:
+                    diagnostic = None
+                elif partial.get("code") == "diagnostic_unresolved":
+                    diagnostic = partial
+                else:
+                    def _complete_budget_flag() -> dict[str, Any]:
+                        detail = dict(partial["detail"])
+                        manager = sim.campaign_mgr
+                        campaign = sim.melt.campaign
+                        campaign_config = manager._campaign_config(campaign)
+                        campaign_overrides = manager._campaign_overrides(
+                            campaign
+                        )
+                        detail["configured_limits"] = {
+                            "max_hold_hr": campaign_config.get("max_hold_hr"),
+                            "max_target_acquisition_hr": campaign_config.get(
+                                "max_target_acquisition_hr"
+                            ),
+                            "max_hours_override": campaign_overrides.get(
+                                "max_hours"
+                            ),
+                        }
+                        completed_flag = dict(partial)
+                        completed_flag["detail"] = detail
+                        return completed_flag
+
+                    diagnostic = _guard_run_diagnostic(
+                        _complete_budget_flag,
+                        partial_diagnostic=partial,
+                    )
+                if isinstance(diagnostic, list):
+                    run_flags.extend(diagnostic)
+                elif diagnostic is not None:
+                    run_flags.append(diagnostic)
+            elif driver_return_reason not in {
+                "stage0_exit",
+                "campaign_complete",
+                "pending_decision",
+                "hour_limit",
+                "endpoint_met",
+                "time_cap",
+                "refused",
+            }:
+                def _unknown_end_flag() -> dict[str, Any] | None:
+                    campaign = sim.melt.campaign
+                    if campaign is CampaignPhase.COMPLETE or sim.is_complete():
+                        return None
+                    return {
+                        "kind": "run_diagnostic",
+                        "code": "run_end_cause_unknown",
+                        "detail": {"campaign": campaign.name},
+                    }
+
+                diagnostic = _guard_run_diagnostic(_unknown_end_flag)
+                if diagnostic is not None:
+                    run_flags.append(diagnostic)
 
         try:
             unenriched_failure = (status, reason, error_message)
@@ -618,7 +872,7 @@ class RunExecutor:
                 reason=reason,
                 refusal_diagnostic=refusal_diagnostic,
                 reduced_real_cache=reduced_real_cache,
-                run_flags=tuple(session._run_flags),
+                run_flags=tuple(run_flags),
                 backend_status=backend_status,
                 backend_authoritative=backend_authoritative,
                 failure_exception=failure_exc,
@@ -706,7 +960,7 @@ class RunExecutor:
                 backend_status=backend_status,
                 backend_authoritative=backend_authoritative,
                 failure_exception=failure_exc,
-                run_flags=tuple(session._run_flags),
+                run_flags=tuple(run_flags),
                 envelope_detail_unavailable=(
                     "envelope detail unavailable: "
                     f"{_safe_exception_text(envelope_exc)}"
