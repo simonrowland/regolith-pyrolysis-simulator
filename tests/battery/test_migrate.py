@@ -14082,6 +14082,58 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         include_diagnostics=False,
         predict=test_prediction,
     )
+    def identity_signature(observation):
+        def state_signature(state):
+            if state is None:
+                return None
+            if state.is_value:
+                value = state.value
+                return (state.tag.value, getattr(value, "value", value))
+            return (state.tag.value, state.reason)
+
+        identity = observation.identity
+        species = identity.species
+        return {
+            "quantity": state_signature(identity.quantity),
+            "species_formula": None if species is None else species.formula,
+            "species_phase": (
+                None if species is None else state_signature(species.phase)
+            ),
+            "species_charge": (
+                None if species is None else state_signature(species.charge)
+            ),
+        }
+
+    unpaired_identity_pairs = {}
+    expected_unpaired_identity = {}
+    for (sample, _temperature), formula in expected_unpaired.items():
+        unpaired = unpaired_groups[(sample, _temperature)][formula]
+        paired = pair_groups[(sample, 1800)][formula]
+        expected = {
+            "quantity": ("value", "p_partial"),
+            "species_formula": formula,
+            "species_phase": ("value", "g"),
+            "species_charge": ("value", 0),
+        }
+        unpaired_identity_pairs[unpaired.observation_id] = {
+            "unpaired": identity_signature(unpaired),
+            "paired_1800": identity_signature(paired),
+        }
+        expected_unpaired_identity[unpaired.observation_id] = expected
+    assert {
+        observation_id: axes["unpaired"]
+        for observation_id, axes in unpaired_identity_pairs.items()
+    } == expected_unpaired_identity, (
+        "Unpaired Table I identity differs from the printed gas species and "
+        f"partial-pressure quantity; paired comparison shown: {unpaired_identity_pairs}"
+    )
+    assert {
+        observation_id: axes["paired_1800"]
+        for observation_id, axes in unpaired_identity_pairs.items()
+    } == expected_unpaired_identity, (
+        "Paired Table I identity differs from the printed gas species and "
+        f"partial-pressure quantity: {unpaired_identity_pairs}"
+    )
     other_laboratory_na = next(
         observation
         for observation in rows
@@ -14132,20 +14184,22 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
     }
     assert set(scored_unpaired) == unpaired_ids
     unscored_unpaired = {
-        reference: (
-            residual.status.value,
-            (
+        reference: {
+            "status": residual.status.value,
+            "refusal": (
                 residual.refusal.reason.value,
-                residual.refusal.detail.get("reason"),
+                residual.refusal.detail.get("fields"),
+                residual.refusal.detail.get("detail"),
             )
             if residual.refusal is not None
             else None,
-        )
+            "identity_axes": unpaired_identity_pairs.get(reference),
+        }
         for reference, residual in scored_unpaired.items()
         if residual.numeric is None or residual.status is ResidualStatus.REFUSED
     }
     assert not unscored_unpaired, (
-        "Unpaired rows were not scored (status/reason only): "
+        "Unpaired rows were not scored (status, refusal, structural identity only): "
         f"{unscored_unpaired}"
     )
     interlab_ids = {
