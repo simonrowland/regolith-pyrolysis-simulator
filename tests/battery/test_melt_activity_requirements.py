@@ -620,7 +620,9 @@ def test_stolyarova_untyped_reference_state_uses_registered_liquid_default():
     assert route["notice"] == default.notice.reason
 
 
-def test_unknown_reference_without_registered_liquid_target_refuses_typed_gap():
+def test_unknown_cao_reference_uses_liquid_default_for_supported_engines():
+    from simulator.battery.records import phase_token
+
     experiment, bench, observation = _case(
         composition=_composition(("CaO", "0.6"), ("SiO2", "0.4")),
         known_reference=False,
@@ -634,15 +636,22 @@ def test_unknown_reference_without_registered_liquid_target_refuses_typed_gap():
 
     default = _registered_melt_activity_reference_default(observation)
 
-    assert all(item.payload is None for item in results)
-    assert all(
-        item.readiness.status is ReadinessStatus.NOT_APPLICABLE for item in results
-    )
-    gap = results[0].readiness.gaps[0]
-    assert gap.waypoint == "reference_state"
-    assert gap.reason is GapReason.MISSING_EVIDENCE
-    assert _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID in gap.missing
-    assert default is not None and default.refusal_reason == gap.missing[-1]
+    assert default is not None and default.standard_state is not None
+    assert default.notice is not None
+    assert default.standard_state.endmember.formula == "CaO"
+    assert phase_token(default.standard_state.endmember) is Phase.L
+    for engine_name in ("internal-analytical", "openimcc"):
+        item = next(item for item in results if item.readiness.engine == engine_name)
+        assert item.readiness.status is ReadinessStatus.READY
+        assert item.payload is not None
+        route = item.provenance["output_routes"]["reference_state"]
+        assert route["authority"] == "assumed"
+        assert route["flag_id"] == _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+    magemin = next(item for item in results if item.readiness.engine == "magemin")
+    assert magemin.readiness.status is ReadinessStatus.NOT_APPLICABLE
+    assert magemin.readiness.gaps[0].reason is GapReason.REFERENCE_STATE_MISMATCH
+    assert magemin.readiness.gaps[0].missing[-1] == "raoultian_native_crystal_activity"
+    assert observation.identity.reference_state.is_unknown
 
 
 @pytest.mark.parametrize("oxide", ["TiO2", "Cr2O3", "MnO", "V2O3", "Eu2O3", "CeO2", "SO3", "Ga2O3"])

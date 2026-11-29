@@ -8636,7 +8636,6 @@ def _comparison_identity(
     identity: Identity,
     reference: Observation,
     prediction: EnginePrediction,
-    reference_default: _RegisteredActivityReferenceDefault | None = None,
 ) -> Identity:
     """Comparison identity with conditions used by the numeric prediction.
 
@@ -8646,9 +8645,9 @@ def _comparison_identity(
     fO2 on the prediction identity and its route/tier notices; a measured
     source-link notice records the physical selection rung. Comparison uses
     that selection rather than resolving oxygen from the source again.
-    An unknown activity reference is replaced only on this comparison identity
-    with the registered decision passed by the residual compiler. Oxygen
-    selection never supplies total pressure.
+    An unknown activity reference is resolved on the scorer's temporary
+    comparison observation before engine prediction. Oxygen selection never
+    supplies total pressure.
     """
 
     solved_oxygen_balance = has_own_engine_solved_oxygen_balance(
@@ -8682,10 +8681,6 @@ def _comparison_identity(
     knudsen_total_pressure = _knudsen_total_pressure_details(
         prediction.notices
     )
-    has_reference_default = (
-        reference_default is not None
-        and reference_default.standard_state is not None
-    )
     if (
         not resolved_oxygen
         and not shared_oxygen_condition
@@ -8695,14 +8690,9 @@ def _comparison_identity(
         and knudsen_total_pressure is None
         and melt_identity is identity
         and not fusion_polymorph_flag
-        and not has_reference_default
     ):
         return identity
     updates: dict[str, State] = {}
-    if has_reference_default:
-        assert reference_default is not None
-        assert reference_default.standard_state is not None
-        updates["reference_state"] = State.of(reference_default.standard_state)
     if melt_identity is not identity:
         updates["species"] = melt_identity.species
     if redox and isinstance(prediction.identity, Identity):
@@ -17666,8 +17656,27 @@ def _compile_residual_with_lineage(
         if isinstance(reference.identity, Identity)
         else None
     )
-    # A crystalline sample is not converted onto a liquid reference. That
-    # conversion is a melt comparison, and this row is not one.
+    from simulator.battery import waypoints
+
+    reference_default = waypoints._registered_melt_activity_reference_default(
+        source_reference
+    )
+    if (
+        sample_phase_detail is None
+        and reference_default is not None
+        and reference_default.standard_state is not None
+        and isinstance(reference.identity, Identity)
+    ):
+        reference = replace(
+            reference,
+            identity=replace(
+                reference.identity,
+                reference_state=State.of(reference_default.standard_state),
+            ),
+        )
+    # A crystalline sample is not converted onto a melt reference. For an
+    # assumed pure-liquid reference, the existing fusion owner moves the
+    # temporary comparison value and identity into the selected engine frame.
     if sample_phase_detail is None:
         reference = fusion_comparison_reference(reference, engine=engine)
     identity = reference.identity
@@ -17720,11 +17729,6 @@ def _compile_residual_with_lineage(
         None
         if experiment is None
         else _bench_for_score(experiment, context.benches)
-    )
-    from simulator.battery import waypoints
-
-    reference_default = waypoints._registered_melt_activity_reference_default(
-        source_reference
     )
     flagged_notices = _flagged_stratum_notices(reference, experiment, gates, bench)
     if reference_default is not None and reference_default.notice is not None:
@@ -18676,13 +18680,11 @@ def _compile_residual_with_lineage(
             compared_reference,
             reference,
             prediction,
-            reference_default=reference_default,
         )
         compared_candidate = _comparison_identity(
             compared_candidate,
             reference,
             prediction,
-            reference_default=reference_default,
         )
         if (
             point_composition_notice is not None

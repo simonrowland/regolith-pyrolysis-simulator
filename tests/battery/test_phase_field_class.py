@@ -21,6 +21,44 @@ SOURCE = "kems-053-stolyarova-1991"
 EXTRACT = "kems-053-stolyarova-1991.yaml"
 CLASS_S_X = frozenset({Decimal("0.33"), Decimal("0.25")})
 CONTESTED_X = frozenset({Decimal("0.36"), Decimal("0.38"), Decimal("0.39"), Decimal("0.40")})
+CONTESTED_ACTIVITY_IDS = frozenset(
+    {
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq2_1933k::T=1933.00:h=647647db890d",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq2_1933k::T=1933.00:h=4b29147f8faa",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq2_1933k::T=1933.00:h=aebe208aac37",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq5_1933k::T=1933.00:h=f4cedcf5adca",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq5_1933k::T=1933.00:h=28d62def9059",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq5_1933k::T=1933.00:h=8d5dcf476bfb",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq7_1933k::T=1933.00:h=bf8b84145466",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq7_1933k::T=1933.00:h=af244c945ed6",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq7_1933k::T=1933.00:h=6693afb4eadb",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq3_1933k::T=1933.00:h=0a9fc545e598",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq3_1933k::T=1933.00:h=1af25d1d445f",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq3_1933k::T=1933.00:h=2a3f3d5e5cf0",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq6_1933k::T=1933.00:h=4daadb8d7ed0",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq6_1933k::T=1933.00:h=b55ba56eb4be",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq6_1933k::T=1933.00:h=bcb81396fb29",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq8_1933k::T=1933.00:h=c3a2d3b5a754",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq8_1933k::T=1933.00:h=c8de798aaed9",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq8_1933k::T=1933.00:h=318b772d6665",
+    }
+)
+CONTESTED_ACTIVITY_WITH_APPARATUS_FLAGS = frozenset(
+    {
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq2_1933k::T=1933.00:h=647647db890d",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq2_1933k::T=1933.00:h=4b29147f8faa",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq2_1933k::T=1933.00:h=aebe208aac37",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq7_1933k::T=1933.00:h=bf8b84145466",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq7_1933k::T=1933.00:h=af244c945ed6",
+        "kems-053-stolyarova-1991::stolyarova_1991_cao_activity_eq7_1933k::T=1933.00:h=6693afb4eadb",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq3_1933k::T=1933.00:h=0a9fc545e598",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq3_1933k::T=1933.00:h=1af25d1d445f",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq3_1933k::T=1933.00:h=2a3f3d5e5cf0",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq8_1933k::T=1933.00:h=c3a2d3b5a754",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq8_1933k::T=1933.00:h=c8de798aaed9",
+        "kems-053-stolyarova-1991::stolyarova_1991_sio2_activity_eq8_1933k::T=1933.00:h=318b772d6665",
+    }
+)
 
 
 @pytest.fixture(scope="module")
@@ -97,6 +135,69 @@ def _printed_rows(migrated):
     ]
 
 
+def _contested_scored_rows(migrated, residuals):
+    return [
+        (
+            observation,
+            residuals[observation.observation_id],
+        )
+        for observation in _printed_rows(migrated)
+        if _x_sio2(observation) in CONTESTED_X
+    ]
+
+
+def _assert_contested_numeric_inventory(migrated, residuals):
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+        FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED,
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT,
+        flagged_strata,
+    )
+
+    scored = _contested_scored_rows(migrated, residuals)
+    numeric_rows = [
+        (observation, residual)
+        for observation, residual in scored
+        if residual.numeric is not None
+    ]
+    # The original 23 gas predictions remain the explicit control. The 18
+    # activity rows carry the new typed reference-default and liquidus flags.
+    assert len(numeric_rows) == 41
+    gas_rows = [
+        (observation, residual)
+        for observation, residual in numeric_rows
+        if quantity_token(observation.identity) is Quantity.P_PARTIAL
+    ]
+    assert len(gas_rows) == 23
+    activity_rows = [
+        (observation, residual)
+        for observation, residual in numeric_rows
+        if quantity_token(observation.identity) is Quantity.ACTIVITY
+    ]
+    assert {observation.observation_id for observation, _ in activity_rows} == (
+        CONTESTED_ACTIVITY_IDS
+    )
+    for observation, residual in activity_rows:
+        strata = set(flagged_strata(residual.notices))
+        assert {
+            _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT,
+            FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED,
+        } <= strata
+        apparatus_flags = {
+            FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+            FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        } <= strata
+        assert apparatus_flags == (
+            observation.observation_id in CONTESTED_ACTIVITY_WITH_APPARATUS_FLAGS
+        )
+    assert all(
+        residual.status is not ResidualStatus.REFUSED
+        for _observation, residual in numeric_rows
+    )
+    return scored, numeric_rows, activity_rows
+
+
 def test_stolyarova_1991_gas_rows_keep_phase_g(migrated) -> None:
     gas = [
         observation
@@ -151,11 +252,9 @@ def test_stolyarova_1991_x036_to_x040_rows_stay_numeric(
         if _x_sio2(observation) in CONTESTED_X
     ]
     assert len(contested) == 44
-    numeric = [
-        internal_analytical_residuals[observation.observation_id]
-        for observation in contested
-        if internal_analytical_residuals[observation.observation_id].numeric is not None
-    ]
+    _scored, numeric_rows, _activity_rows = _assert_contested_numeric_inventory(
+        migrated, internal_analytical_residuals
+    )
     # 14 of these were already numeric before the alias stack: Ca(g) matched
     # the exact key "Ca" (8 rows, both 1993 K series, x = 0.36/0.38/0.39/0.40)
     # and SiO(g) matched "SiO" (6 rows, both 1933 K series, x = 0.38/0.39/0.40).
@@ -165,8 +264,7 @@ def test_stolyarova_1991_x036_to_x040_rows_stay_numeric(
     # rows; oxide activity still ignores the suffix). The nine added rows are
     # CaO(g) via "CaO_gas" (8: both 1993 K series, the same four x) and
     # SiO2(g) via "SiO2_gas" (1: 1933 K ion comparison, x = 0.40).
-    assert len(numeric) == 23
-    assert all(residual.status is not ResidualStatus.REFUSED for residual in numeric)
+    assert len(numeric_rows) == 41
 
 
 def _locators(node):
@@ -345,15 +443,13 @@ def test_stolyarova_1991_contested_numeric_rows_are_flagged_out_of_certified_lin
         flagged_strata,
     )
 
-    contested = [
-        internal_analytical_residuals[observation.observation_id]
-        for observation in _printed_rows(migrated)
-        if _x_sio2(observation) in CONTESTED_X
-    ]
-    numeric = [residual for residual in contested if residual.numeric is not None]
-    # Same 23 as test_stolyarova_1991_x036_to_x040_rows_stay_numeric.
-    # The nine above the old pin of 14 are the CaO_gas and SiO2_gas rows.
-    assert len(numeric) == 23
+    scored, _numeric_rows, _activity_rows = _assert_contested_numeric_inventory(
+        migrated, internal_analytical_residuals
+    )
+    contested = [residual for _observation, residual in scored]
+    # Preserve the 23 gas control and enumerate all 18 activity rows. The nine
+    # CaO activities now run under the pure-liquid default after the old
+    # crystalline rail-target veto is removed.
     assert all(
         FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED in flagged_strata(residual.notices)
         for residual in contested

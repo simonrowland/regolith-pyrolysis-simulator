@@ -20605,12 +20605,14 @@ def _unknown_reference_activity_case(*, formula: str = "SiO2"):
     experiment = F.tabulation_experiment(
         "unknown-activity-reference-experiment", work.work_id
     )
+    components = (
+        (("CaO", Decimal("0.3")), ("MgO", Decimal("0.2")), ("SiO2", Decimal("0.5")))
+        if formula == "MgO"
+        else (("CaO", Decimal("0.5")), ("SiO2", Decimal("0.5")))
+    )
     composition = Composition(
         basis="ordered_complete_mole_inventory",
-        components=(
-            ("CaO", Decimal("0.5")),
-            ("SiO2", Decimal("0.5")),
-        ),
+        components=components,
         amount_basis=AmountBasis.MOLE_FRACTION,
     )
     identity = replace(
@@ -20628,7 +20630,7 @@ def _unknown_reference_activity_case(*, formula: str = "SiO2"):
         observation,
         evidence=replace(
             observation.evidence,
-            class_=State.unknown("method class not established"),
+            class_=State.of(EvidenceClass.MEASURED_TABULATED),
         ),
     )
     return _context(work, experiment, observation), observation
@@ -20637,7 +20639,7 @@ def _unknown_reference_activity_case(*, formula: str = "SiO2"):
 def _score_unknown_reference_activity_point():
     context, observation = _unknown_reference_activity_case()
     source_reference_state = observation.identity.reference_state
-    residuals, _candidates = score_store(
+    residuals, candidates = score_store(
         context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         include_diagnostics=True,
@@ -20646,7 +20648,8 @@ def _score_unknown_reference_activity_point():
     residual = residuals[0]
     assert residual.reference == observation.observation_id
     assert residual.numeric is not None, "registered reference default enables scoring"
-    return context, observation, residual, source_reference_state
+    candidate = candidates[residual.candidate or ""]
+    return context, observation, residual, source_reference_state, candidate
 
 
 def test_score_store_flags_synthetic_unknown_reference_activity_point() -> None:
@@ -20661,7 +20664,7 @@ def test_score_store_flags_synthetic_unknown_reference_activity_point() -> None:
         _registered_melt_activity_reference_default,
     )
 
-    context, observation, residual, source_reference_state = (
+    context, observation, residual, source_reference_state, candidate = (
         _score_unknown_reference_activity_point()
     )
 
@@ -20670,6 +20673,9 @@ def test_score_store_flags_synthetic_unknown_reference_activity_point() -> None:
     default = _registered_melt_activity_reference_default(observation)
     assert default is not None and default.notice is not None
     assert default.standard_state is not None
+    assert default.standard_state.endmember.formula == "SiO2"
+    assert default.standard_state.endmember.phase.value is Phase.L
+    assert default.standard_state.reference_pressure_bar == Decimal("1")
     assert default.notice in residual.notices
     assert default.notice.destination == _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
     assert default.notice.reason.startswith(
@@ -20687,9 +20693,16 @@ def test_score_store_flags_synthetic_unknown_reference_activity_point() -> None:
         ),
     }
     assert not _headline_payload_admits(payload_row, tier="all")
-    assert headline_rows(
-        (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
-    )[0]["n"] == 0
+    melt_activity_headlines = [
+        row
+        for row in headline_rows(
+            (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
+        )
+        if row["rail"] == "melt_activity"
+        and row["engine"] == Engine.INTERNAL_ANALYTICAL.value
+    ]
+    assert sum(int(row["n"]) for row in melt_activity_headlines) == 0
+    assert candidate.identity.reference_state == State.of(default.standard_state)
     assert context.observations[observation.observation_id] is observation
     assert context.observations[observation.observation_id].identity.reference_state == (
         source_reference_state
@@ -20723,7 +20736,6 @@ def test_comparison_identity_preserves_a_stored_known_reference_state() -> None:
         identity,
         observation,
         prediction,
-        reference_default=reference_default,
     )
 
     assert compared.reference_state == stored_reference
@@ -20733,25 +20745,61 @@ def test_comparison_identity_preserves_a_stored_known_reference_state() -> None:
 def test_unknown_activity_numeric_residual_depends_on_registered_default(
     monkeypatch,
 ) -> None:
-    from simulator.battery import score as score_module
+    from simulator.battery import waypoints
 
-    comparison_identity = score_module._comparison_identity
-
-    def drop_default(identity, reference, prediction, reference_default=None):
-        return comparison_identity(identity, reference, prediction)
-
-    monkeypatch.setattr(score_module, "_comparison_identity", drop_default)
+    monkeypatch.setattr(
+        waypoints, "_registered_melt_activity_reference_default", lambda _row: None
+    )
 
     with pytest.raises(AssertionError, match="registered reference default enables scoring"):
         _score_unknown_reference_activity_point()
 
 
-def test_unknown_reference_without_registered_target_has_typed_refusal() -> None:
-    from simulator.battery.waypoints import (
-        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
+def test_registered_reference_default_stratum_mutation_fails_typed_headline(
+    monkeypatch,
+) -> None:
+    from simulator.battery import score as score_module
+    from simulator.battery.score import headline_rows
+
+    def melt_activity_headline_count() -> int:
+        context, _observation, residual, _source_state, _candidate = (
+            _score_unknown_reference_activity_point()
+        )
+        return sum(
+            int(row["n"])
+            for row in headline_rows(
+                (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
+            )
+            if row["rail"] == "melt_activity"
+            and row["engine"] == Engine.INTERNAL_ANALYTICAL.value
+        )
+
+    assert melt_activity_headline_count() == 0
+    classify = score_module._classify_flagged_notice_facts
+    monkeypatch.setattr(
+        score_module,
+        "_classify_flagged_notice_facts",
+        lambda facts: tuple(
+            stratum
+            for stratum in classify(facts)
+            if stratum
+            != score_module._FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT
+        ),
+    )
+    with pytest.raises(AssertionError):
+        assert melt_activity_headline_count() == 0
+
+
+@pytest.mark.parametrize("formula", ["CaO", "MgO"])
+def test_unknown_cao_and_mgo_references_are_callable_with_liquid_default(
+    formula: str,
+) -> None:
+    from simulator.battery.score import (
+        _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT,
+        flagged_strata,
     )
 
-    context, observation = _unknown_reference_activity_case(formula="CaO")
+    context, observation = _unknown_reference_activity_case(formula=formula)
     residuals, _candidates = score_store(
         context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
@@ -20760,14 +20808,103 @@ def test_unknown_reference_without_registered_target_has_typed_refusal() -> None
 
     assert len(residuals) == 1
     residual = residuals[0]
+    assert residual.numeric is not None, residual.refusal
+    assert residual.refusal is None
+    assert _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT in flagged_strata(
+        residual.notices
+    )
+    assert not residual.score_eligible
+    assert observation.identity.reference_state.is_unknown
+
+
+def test_typed_candidate_crystal_reference_is_preserved_and_rejected_cross_frame() -> None:
+    from simulator.battery.waypoints import _registered_melt_activity_reference_default
+
+    context, observation = _unknown_reference_activity_case(formula="SiO2")
+    default = _registered_melt_activity_reference_default(observation)
+    assert default is not None and default.standard_state is not None
+    crystal_state = replace(
+        default.standard_state,
+        endmember=replace(default.standard_state.endmember, phase=Phase.CR),
+    )
+    prediction = EnginePrediction(
+        engine=Engine.INTERNAL_ANALYTICAL,
+        channel=score_mod.ENGINE_CHANNELS[Engine.INTERNAL_ANALYTICAL],
+        execution=Execution(state=ExecutionState.PRODUCED),
+        value=Decimal("0.4"),
+        unit=QUANTITY_UNITS[Quantity.ACTIVITY],
+        identity=replace(
+            observation.identity,
+            reference_state=State.of(crystal_state),
+        ),
+    )
+
+    residual, candidate = compile_residual(
+        observation,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+        prediction=prediction,
+    )
+
     assert residual.numeric is None
     assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert residual.refusal.detail["fields"] == ["reference_state"]
-    assert residual.refusal.detail["reason"].startswith(
-        _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID + ":"
+    assert residual.refusal.reason is RefusalReason.IDENTITY_MISMATCH
+    assert prediction.identity.reference_state == State.of(crystal_state)
+    assert candidate is not None
+    assert candidate.identity.reference_state == State.of(crystal_state)
+
+
+@pytest.mark.parametrize(
+    ("formula", "polymorph"),
+    [("MgO", Polymorph.PERICLASE), ("SiO2", Polymorph.QUARTZ)],
+)
+def test_unknown_liquid_default_converts_to_magemin_native_reference(
+    formula: str, polymorph: Polymorph
+) -> None:
+    from simulator.battery.score import _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT
+    from simulator.battery.waypoints import _registered_melt_activity_reference_default
+
+    context, observation = _unknown_reference_activity_case(formula=formula)
+    default = _registered_melt_activity_reference_default(observation)
+    assert default is not None and default.standard_state is not None
+    comparison = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            reference_state=State.of(default.standard_state),
+        ),
     )
-    assert "not a Raoultian pure-liquid target" in residual.refusal.detail["reason"]
+    converted = score_mod.fusion_comparison_reference(
+        comparison, engine=Engine.MAGEMIN
+    )
+    prediction = EnginePrediction(
+        engine=Engine.MAGEMIN,
+        channel=score_mod.ENGINE_CHANNELS[Engine.MAGEMIN],
+        execution=Execution(state=ExecutionState.PRODUCED),
+        value=Decimal("0.4"),
+        unit=QUANTITY_UNITS[Quantity.ACTIVITY],
+        identity=converted.identity,
+    )
+    residual, candidate = compile_residual(
+        observation,
+        Engine.MAGEMIN,
+        context=context,
+        prediction=prediction,
+    )
+
+    assert residual.numeric is not None, residual.refusal
+    assert residual.refusal is None
+    assert _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT in score_mod.flagged_strata(
+        residual.notices
+    )
+    assert any(
+        notice.reason.startswith("MAGEMin native solid-reference conversion;")
+        for notice in residual.notices
+    )
+    assert candidate is not None
+    standard = candidate.identity.reference_state.value
+    assert standard.endmember.phase.value is Phase.CR
+    assert standard.endmember.polymorph.value is polymorph
     assert observation.identity.reference_state.is_unknown
 
 

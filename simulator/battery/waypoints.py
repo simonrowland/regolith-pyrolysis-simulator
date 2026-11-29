@@ -1396,11 +1396,11 @@ class _RegisteredActivityReferenceDefault:
 def _registered_melt_activity_reference_default(
     observation: Observation | None,
 ) -> _RegisteredActivityReferenceDefault | None:
-    """Resolve an unknown melt-activity reference from its registered target.
+    """Resolve an unknown melt-activity reference to the pure-liquid convention.
 
     ``None`` means the observation is outside the melt-activity consumer or
     already has a typed reference. A returned decision without a standard
-    state names why the registry target cannot serve as an activity reference.
+    state names why a comparison default cannot be selected.
     """
 
     if (
@@ -1425,26 +1425,15 @@ def _registered_melt_activity_reference_default(
             refusal_reason="activity reference default requires an identifiable species",
         )
 
-    from simulator.vapour_rail.melt_activity_resolver import MeltActivityRegistry
+    from simulator.vapour_rail.melt_activity_resolver import (
+        supercooled_liquid_target_standard_state,
+    )
 
-    target = MeltActivityRegistry.load().target_standard_state(species.formula)
-    if (
-        target.convention != ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER.value
-        or target.phase != "liquid"
-    ):
-        return _RegisteredActivityReferenceDefault(
-            standard_state=None,
-            notice=None,
-            refusal_reason=(
-                f"registered target {target.identity_id} is "
-                f"{target.convention}/{target.phase}, not a Raoultian pure-liquid target"
-            ),
-        )
-
+    target = supercooled_liquid_target_standard_state(species.formula)
     standard_state = StandardState(
         convention=ReferenceStateConvention(target.convention),
         endmember=Species(target.component_id or species.formula, Phase.L),
-        component_basis=target.component_basis,
+        component_basis=species.formula,
         reference_pressure_bar=Decimal(str(target.reference_pressure_bar)),
     )
     source_reason = (
@@ -1458,7 +1447,7 @@ def _registered_melt_activity_reference_default(
         reason=(
             f"{_REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID}: "
             f"source reference-state evidence: {source_reason}; "
-            f"registry target {target.identity_id}"
+            "assumed Raoultian pure-liquid oxide-endmember convention"
         ),
         origin=observation.observation_id,
         destination=_REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID,
