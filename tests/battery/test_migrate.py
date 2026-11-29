@@ -13645,6 +13645,70 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
     )
     assert actual_row_counts == expected_row_counts
 
+    # Independent source values: compendium analyses for 10017 and 12073,
+    # Smales Table 2 for 12022/12065, with De Maria 1971 p. 1369 taking
+    # precedence for 12022 Na2O and K2O.
+    source_oxide_maps = {
+        "10017": {
+            "SiO2": 40.78,
+            "TiO2": 11.71,
+            "Al2O3": 8.12,
+            "FeO": 19.82,
+            "MnO": 0.22,
+            "MgO": 7.65,
+            "CaO": 10.55,
+            "Na2O": 0.51,
+            "K2O": 0.30,
+            "P2O5": 0.13,
+        },
+        "12073": {
+            "SiO2": 41.0,
+            "TiO2": 3.1,
+            "Al2O3": 15.0,
+            "FeO": 17.0,
+            "MnO": 0.13,
+            "MgO": 11.0,
+            "CaO": 11.5,
+            "Na2O": 0.5,
+            "K2O": 0.25,
+        },
+        "12022": {
+            "SiO2": 42.3,
+            "Al2O3": 8.2,
+            "FeO": 21.6,
+            "MgO": 11.9,
+            "CaO": 9.0,
+            "Na2O": 0.36,
+            "K2O": 0.068,
+            "TiO2": 4.9,
+            "MnO": 0.31,
+        },
+        "12065": {
+            "SiO2": 47.1,
+            "Al2O3": 9.8,
+            "FeO": 20.0,
+            "MgO": 9.2,
+            "CaO": 10.1,
+            "Na2O": 0.24,
+            "K2O": 0.063,
+            "TiO2": 3.1,
+            "MnO": 0.26,
+        },
+    }
+    from simulator.battery.migrate import _catalogue_composition_located_from_values
+
+    expected_compositions = {}
+    for sample, oxides in source_oxide_maps.items():
+        expected = _catalogue_composition_located_from_values(
+            {
+                "composition_from_sample_catalog": True,
+                "sample_oxide_composition_wt_pct": oxides,
+            },
+            None,
+        )
+        assert expected is not None and expected.state.is_value
+        expected_compositions[sample] = expected.state.value.as_map()
+
     for obs in rows:
         temperature = obs.identity.temperature_K
         assert temperature is not None and temperature.is_value
@@ -13662,6 +13726,7 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         assert composition is not None and composition.is_value
         assert composition.value.proxy_flag == "composition_from_sample_catalog"
         sample = (obs.point_conditions or {})["run_id"].state.value.split(":")[1]
+        assert composition.value.as_map() == expected_compositions[sample]
         expected_source = {
             "10017": "lpi-compendium-10017",
             "12073": "lpi-compendium-12073",
@@ -13669,7 +13734,6 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
             "12065": "Smales et al. 1971",
         }[sample]
         assert expected_source in composition.value.proxy_source
-        assert composition.value.as_map()
 
         run_id = (obs.point_conditions or {})["run_id"]
         assert run_id.state.is_value
@@ -13685,33 +13749,18 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         phase_evidence = (obs.point_conditions or {}).get("phase_evidence")
         if sample == "12022":
             assert phase_evidence is not None and phase_evidence.state.is_value
-            assert (
-                phase_evidence.state.value["source_id"]
-                == "green-1971-apollo12-basalt-petrology"
-            )
-            assert (
-                phase_evidence.state.value["observation_id"]
-                == "green1971_12022_liquidus_figure_read"
-            )
-            assert phase_evidence.state.value["property_kind"] == "liquidus"
-            assert phase_evidence.state.value["method_class"] == "figure_only"
-            assert phase_evidence.locator is not None
-            assert phase_evidence.locator.published_page == 604
-            assert phase_evidence.locator.figure == "2"
+            assert phase_evidence.state.value == {
+                "source_id": "green-1971-apollo12-basalt-petrology",
+                "observation_id": "green1971_12022_liquidus_figure_read",
+            }
+            assert phase_evidence.locator is None
         elif sample == "12065":
             assert phase_evidence is not None and phase_evidence.state.is_value
-            assert (
-                phase_evidence.state.value["source_id"]
-                == "green-1971-apollo12-basalt-petrology"
-            )
-            assert (
-                phase_evidence.state.value["observation_id"]
-                == "green1971_12065_liquidus"
-            )
-            assert phase_evidence.state.value["property_kind"] == "liquidus"
-            assert phase_evidence.state.value["method_class"] == "measured_direct"
-            assert phase_evidence.locator is not None
-            assert phase_evidence.locator.published_page == 605
+            assert phase_evidence.state.value == {
+                "source_id": "green-1971-apollo12-basalt-petrology",
+                "observation_id": "green1971_12065_liquidus",
+            }
+            assert phase_evidence.locator is None
         else:
             assert phase_evidence is None
 
@@ -13722,23 +13771,125 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         }
         assert condensed_form["locator"]["published_page"] == 176
 
+    green_observation_ids = {
+        row["observation_id"]
+        for row in _extract_observations("green-1971-apollo12-basalt-petrology.yaml")
+    }
+    assert {
+        "green1971_12022_liquidus_figure_read",
+        "green1971_12065_liquidus",
+    } <= green_observation_ids
+
     pair_groups = {}
     for obs in rows:
         formula = obs.identity.species.formula
         if formula not in {"Mg", "SiO"}:
             continue
-        step_id = obs.point_conditions["run_id"].state.value
-        pair = pair_groups.setdefault(step_id, {})
+        run_id = obs.point_conditions["run_id"].state.value
+        _prefix, sample, temperature = run_id.split(":")
+        key = (sample, int(temperature.removeprefix("T")))
+        pair = pair_groups.setdefault(key, {})
         assert formula not in pair
         pair[formula] = obs
 
-    assert len(pair_groups) == 8
-    assert all(set(pair) == {"Mg", "SiO"} for pair in pair_groups.values())
-    for pair in pair_groups.values():
+    samples = {"10017", "12073", "12022", "12065"}
+    expected_pair_keys = {
+        (sample, temperature)
+        for sample in samples
+        for temperature in (1800, 1900)
+    }
+    paired_keys = {
+        key for key, group in pair_groups.items() if set(group) == {"Mg", "SiO"}
+    }
+    assert paired_keys == expected_pair_keys
+    assert len(paired_keys) == 8
+    for key in expected_pair_keys:
+        pair = pair_groups[key]
         mg, sio = pair["Mg"], pair["SiO"]
         assert mg.identity.temperature_K == sio.identity.temperature_K
         assert mg.identity.composition.value.as_map() == sio.identity.composition.value.as_map()
-    assert sum(":10017:" in step or ":12073:" in step for step in pair_groups) == 4
+        assert (
+            mg.point_conditions["run_id"].state.value
+            == sio.point_conditions["run_id"].state.value
+        )
+
+    expected_unpaired = {
+        ("10017", 1700): "Mg",
+        ("12022", 1700): "Mg",
+        **{(sample, 2000): "SiO" for sample in samples},
+    }
+    unpaired_groups = {
+        key: group for key, group in pair_groups.items() if key not in paired_keys
+    }
+    assert {
+        key: next(iter(group)) for key, group in unpaired_groups.items()
+    } == expected_unpaired
+    unpaired_ids = {
+        observation.observation_id
+        for group in unpaired_groups.values()
+        for observation in group.values()
+    }
+    assert len(unpaired_ids) == 6
+    assert pair_groups[("12022", 1700)]["Mg"].observation_id == (
+        "kems-023-demaria-1973::demaria_1973_mg_psat_table1_quoted_demaria_1971"
+        "::T=1700.0:row=12022:h=b477761f9d29"
+    )
+    assert pair_groups[("10017", 1700)]["Mg"].observation_id == (
+        "kems-023-demaria-1973::demaria_1973_mg_psat_table1_this_work"
+        "::T=1700.0:row=10017:h=c51308d09647"
+    )
+
+    from simulator.battery.enums import Authority, ExecutionState, QUANTITY_UNITS
+    from simulator.battery.records import Execution
+    from simulator.battery.score import (
+        ENGINE_CHANNELS,
+        EnginePrediction,
+        ScoreContext,
+        score_store,
+    )
+
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=result.observations,
+        extract_review={"kems-023-demaria-1973": "reviewed"},
+        benches=result.benches,
+    )
+
+    def test_prediction(engine, observation, **_kwargs):
+        quantity = quantity_token(observation.identity)
+        assert quantity is not None
+        return EnginePrediction(
+            engine=engine,
+            channel=ENGINE_CHANNELS[engine],
+            execution=Execution(
+                state=ExecutionState.PRODUCED,
+                call_evidence="test:demaria-migration",
+            ),
+            value=Decimal("1e-10"),
+            unit=QUANTITY_UNITS[quantity],
+            authority=Authority.CERTIFIED,
+            lineage_complete=True,
+            identity=observation.identity,
+        )
+
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        include_diagnostics=False,
+        predict=test_prediction,
+    )
+    scored_unpaired = {
+        residual.reference: residual
+        for residual in residuals
+        if residual.reference in unpaired_ids
+    }
+    assert set(scored_unpaired) == unpaired_ids
+    assert all(
+        residual.numeric is not None
+        and residual.status is not ResidualStatus.REFUSED
+        for residual in scored_unpaired.values()
+    )
 
 
 def test_demaria_fe_rows_use_the_pure_iron_reference_state(tmp_path: Path) -> None:

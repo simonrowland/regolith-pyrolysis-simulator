@@ -456,8 +456,8 @@ species:
             FeO: 21.6
             MgO: 11.9
             CaO: 9.0
-            Na2O: 0.23
-            K2O: 0.061
+            Na2O: 0.36
+            K2O: 0.068
             TiO2: 4.9
             MnO: 0.31
           point_conditions:
@@ -473,17 +473,6 @@ species:
                 value:
                   source_id: green-1971-apollo12-basalt-petrology
                   observation_id: green1971_12022_liquidus_figure_read
-                  method_class: figure_only
-                  property_kind: liquidus
-                  temperature_K_range: [1553.15, 1563.15]
-                  temperature_C_visual_read: [1280, 1290]
-                  pressure_as_printed: 1 bar
-                  reading_note: Figure 2 visual read; interval expresses reading precision.
-              locator:
-                page: 4
-                published_page: 604
-                figure: '2'
-                note: Green et al. 1971; Apollo 12 sample 12022 experimental crystallization sequence.
         - T_K: 1400.0
           p_atm: 4.00e-07
           p_Pa: 0.04053
@@ -551,16 +540,6 @@ species:
                 value:
                   source_id: green-1971-apollo12-basalt-petrology
                   observation_id: green1971_12065_liquidus
-                  method_class: measured_direct
-                  property_kind: liquidus
-                  temperature_K: 1453.15
-                  temperature_C_as_printed: 1180
-                  pressure_as_printed: 1 atmosphere
-              locator:
-                page: 5
-                published_page: 605
-                section: Results
-                note: Green et al. 1971; Apollo 12 sample 12065 measured liquidus.
         - T_K: 1400.0
           p_atm: 8.30e-09
           p_Pa: 8.41e-04

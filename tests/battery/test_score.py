@@ -11101,6 +11101,47 @@ def test_unknown_sample_phase_vapour_has_no_subsolidus_domain_notice() -> None:
     )
 
 
+def test_recorded_unknown_phase_is_visible_on_numeric_vapour_score() -> None:
+    experiment, reference = _vapour_over_sample_form("condensed_liquid")
+    reference = replace(
+        reference,
+        provenance={
+            "measured_condensed_form": {
+                "state": {
+                    "tag": "unknown",
+                    "reason": "phase_not_stated_in_source",
+                },
+                "locator": {"published_page": 176},
+            }
+        },
+    )
+    baseline_reference = replace(reference, provenance=None)
+
+    residual, calls = _score_sample_phase_vapour(
+        reference, experiment, Engine.INTERNAL_ANALYTICAL
+    )
+    baseline, baseline_calls = _score_sample_phase_vapour(
+        baseline_reference, experiment, Engine.INTERNAL_ANALYTICAL
+    )
+
+    assert calls == baseline_calls == [reference.observation_id]
+    assert residual.numeric is not None
+    assert residual.numeric == baseline.numeric
+    assert residual.status is baseline.status
+    assert residual.score_eligible is baseline.score_eligible
+    (notice,) = tuple(
+        notice
+        for notice in residual.notices
+        if notice.reason == score_mod.SAMPLE_PHASE_NOT_STATED
+    )
+    assert notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+    assert notice.affected_quantities == (Quantity.P_PARTIAL,)
+    assert notice.origin == reference.observation_id
+    assert score_mod.flagged_strata(residual.notices) == score_mod.flagged_strata(
+        baseline.notices
+    )
+
+
 def test_crystalline_sample_vapour_is_out_of_domain_for_a_liquid_engine() -> None:
     """Vapour over a typed crystal does not test a liquid-engine score."""
 

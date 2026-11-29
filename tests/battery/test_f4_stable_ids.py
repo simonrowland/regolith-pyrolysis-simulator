@@ -144,6 +144,115 @@ def test_series_row_extra_ignores_duplicate_of_link() -> None:
     )
 
 
+def test_series_row_extra_ignores_source_cited_point_annotations() -> None:
+    from simulator.battery.stable_ids import series_point_id, series_row_extra
+
+    row = {
+        "T_K": 1300.0,
+        "p_atm": 8.50e-09,
+        "p_Pa": 8.61e-04,
+        "run": "12022",
+    }
+    annotated = {
+        **row,
+        "sample": "12022",
+        "admission_status": "admitted",
+        "composition_from_sample_catalog": True,
+        "composition_source_kind": "published_same_sample_bulk_analysis",
+        "composition_source_observation_id": "smales_12022_bulk",
+        "composition_basis": "same_sample_catalog",
+        "printed_composition": {"Na2O": 0.36, "K2O": 0.068},
+        "printed_composition_source": "De Maria et al. 1971, p. 1369",
+        "printed_composition_source_locator": {"published_page": 1369},
+        "composition_source": "Smales et al. 1971, p. 1254",
+        "composition_source_locator": {"published_page": 1254},
+        "sample_oxide_composition_wt_pct": {
+            "Na2O": 0.36,
+            "K2O": 0.068,
+        },
+        "point_conditions": {
+            "run_id": {
+                "state": {
+                    "tag": "value",
+                    "value": "demaria-1973:12022:T1300",
+                }
+            },
+            "fO2_log": {
+                "state": {
+                    "tag": "unknown",
+                    "reason": "oxygen_condition_not_stated_for_table1_point",
+                }
+            },
+            "phase_evidence": {
+                "source_id": "green-1971-apollo12-basalt-petrology",
+                "observation_id": "green1971_12022_liquidus_figure_read",
+            },
+        },
+    }
+
+    assert series_row_extra(annotated) == series_row_extra(row)
+    assert series_row_extra(annotated, include_locator=False) == series_row_extra(
+        row, include_locator=False
+    )
+    annotated_id = series_point_id(
+        "demaria-table1",
+        temperature=row["T_K"],
+        extra=series_row_extra(annotated),
+    )
+    bare_id = series_point_id(
+        "demaria-table1", temperature=row["T_K"], extra=series_row_extra(row)
+    )
+    assert annotated_id == bare_id
+
+    measured_fugacity = {
+        **row,
+        "point_conditions": {
+            "fO2_log": {"state": {"tag": "value", "value": -9.0}}
+        },
+    }
+    other_fugacity = {
+        **row,
+        "point_conditions": {
+            "fO2_log": {"state": {"tag": "value", "value": -10.0}}
+        },
+    }
+    assert series_row_extra(measured_fugacity) != series_row_extra(other_fugacity)
+    unrelated_unknown_fugacity = {
+        **row,
+        "point_conditions": {
+            "fO2_log": {
+                "state": {
+                    "tag": "unknown",
+                    "reason": "Table 1 does not report the sample oxygen fugacity.",
+                }
+            }
+        },
+    }
+    assert series_row_extra(unrelated_unknown_fugacity) != series_row_extra(row)
+
+    unrelated_run_unknown_fugacity = {
+        **row,
+        "point_conditions": {
+            "run_id": {
+                "state": {"tag": "value", "value": "other-source:run-1"}
+            },
+            "fO2_log": {
+                "state": {
+                    "tag": "unknown",
+                    "reason": "source_does_not_report_fugacity",
+                }
+            },
+        },
+    }
+    assert series_row_extra(unrelated_run_unknown_fugacity) != series_row_extra(row)
+
+    unrelated_composition_annotation = {
+        **row,
+        "sample_oxide_composition_wt_pct": {"Na2O": 0.23},
+    }
+    assert series_row_extra(unrelated_composition_annotation) != series_row_extra(row)
+
+
 def test_series_row_extra_uses_sample_and_content_fingerprint() -> None:
     from simulator.battery.stable_ids import series_point_id, series_row_extra
 
