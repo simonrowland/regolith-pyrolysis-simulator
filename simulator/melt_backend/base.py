@@ -229,7 +229,6 @@ def _cache_map(
     value: Any,
     *,
     positive: bool = False,
-    allow_zero: bool = False,
     pressure: bool = False,
 ) -> dict[str, float | None]:
     if not isinstance(value, Mapping):
@@ -242,9 +241,7 @@ def _cache_map(
                 result[str(key)] = number
             elif number is None or number < 0.0:
                 result[str(key)] = None
-        elif number is not None and (
-            not positive or number > 0.0 or (allow_zero and number == 0.0)
-        ):
+        elif number is not None and (not positive or number > 0.0):
             result[str(key)] = number
     return result
 
@@ -490,16 +487,6 @@ def equilibrium_cache_value(
     reported_coefficients = values.get('reported_activity_coefficients')
     if not isinstance(reported_coefficients, Mapping) or not reported_coefficients:
         reported_coefficients = diagnostics.get('reported_activity_coefficients')
-    # A live EquilibriumResult carries the source; an EquilibrateCell has
-    # already filtered zeros to the producer-qualified scorer map.
-    preserve_alpha_activity_zero = (
-        engine_id == 'alphamelts'
-        and (
-            not isinstance(values.get('diagnostics'), Mapping)
-            or diagnostics.get('diagnostic_activity_source')
-            == 'activity_coefficients_times_oxide_mole_fraction'
-        )
-    )
     hot = [
         status,
         liquid_fraction,
@@ -507,7 +494,6 @@ def equilibrium_cache_value(
         _cache_map(
             values.get('activity_coefficients'),
             positive=True,
-            allow_zero=preserve_alpha_activity_zero,
         ),
         _cache_map(reported_coefficients, positive=True),
         _activity_detail_pairs(values.get('activity_coefficient_details')),

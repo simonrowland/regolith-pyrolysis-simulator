@@ -1361,7 +1361,6 @@ def _match_reported_species_with_notices(
     reported: Mapping[str, float],
     *,
     oxide_activity: bool = False,
-    phase_composition: bool = False,
     species: Species | None = None,
     notice_field: str = "diagnostic_oxide_activities",
     notice_phase: str = "liquid",
@@ -1376,72 +1375,36 @@ def _match_reported_species_with_notices(
     the requested formula plus ``_gas``, and only when that stem's closed
     formula equals the target. ``SiO2_gas`` matches ``SiO2``. ``SiO2gas``,
     ``SiO2_gaseous``, and a stem that does not parse do not. An exact formula
-    hit in the first pass wins over the suffixed key for non-oxide quantities.
-    Oxide activity uses the shared canonical projection so the first reported
-    qualifying oxide alias wins, including when it has ``_Liq``.
-    Phase-composition amounts use ``phase_composition`` for an exact-formula
-    pass, preserving explicit zero values for the caller's domain refusal,
-    before the raw element guard and oxide-alias fallback.
+    hit in the first pass wins over the suffixed key. Oxide activity does
+    not use this alias.
     """
 
     target = parse_species_formula(formula, species=species)
     if target is None:
+        return None, ()
+    if oxide_activity and _is_raw_element_label(formula, species=species):
         return None, ()
     oxide_activities: Mapping[str, float] = {}
     repair_notices: tuple[str, ...] = ()
     if oxide_activity:
         from engines.alphamelts.domain import (
             _canonical_oxide_value_map_with_notices,
-            canonical_melt_oxide_activity_name,
         )
 
-        if phase_composition:
-            oxide_activities, repair_notices = (
-                _canonical_oxide_value_map_with_notices(
-                    reported,
-                    field=notice_field,
-                    phase=notice_phase,
-                )
+        oxide_activities, repair_notices = (
+            _canonical_oxide_value_map_with_notices(
+                reported,
+                field=notice_field,
+                phase=notice_phase,
             )
-    if phase_composition:
-        # Phase amounts retain the historical exact-formula pass. In
-        # particular, keep an explicit zero so the caller can issue the
-        # typed nonpositive_phase_amount refusal, and accept formula labels
-        # such as FeO(l) that are not oxide-activity aliases.
-        for name, value in reported.items():
-            if parse_species_formula(str(name), species=species) == target:
-                return (str(name), float(value)), repair_notices
-    if oxide_activity and _is_raw_element_label(formula, species=species):
-        return None, repair_notices
-    if oxide_activity:
-        # Components outside the parent-oxide basis (for example OpenIMCC's
-        # KO0.5 endmember) retain exact formula matching. Canonical oxide
-        # labels still go through the shared first-qualifying alias projection.
-        if (
-            not phase_composition
-            and canonical_melt_oxide_activity_name(formula) is None
-        ):
-            for name, value in reported.items():
-                if (
-                    canonical_melt_oxide_activity_name(name) is None
-                    and parse_species_formula(str(name), species=species) == target
-                ):
-                    return (str(name), float(value)), ()
-
-        if not phase_composition:
-            oxide_activities, repair_notices = (
-                _canonical_oxide_value_map_with_notices(
-                    reported,
-                    field=notice_field,
-                    phase=notice_phase,
-                )
-            )
-    if not oxide_activity and not phase_composition:
-        for name, value in reported.items():
-            parsed = parse_species_formula(str(name), species=species)
-            if parsed == target:
-                return (str(name), float(value)), repair_notices
-    if not oxide_activity and not phase_composition:
+        )
+    for name, value in reported.items():
+        if oxide_activity and _is_raw_element_label(str(name), species=species):
+            continue
+        parsed = parse_species_formula(str(name), species=species)
+        if parsed == target:
+            return (str(name), float(value)), repair_notices
+    if not oxide_activity:
         suffix = _GAS_PHASE_SUFFIX
         for name, value in reported.items():
             text = str(name)
@@ -1465,21 +1428,11 @@ def _oxide_projection_notices(
     quantity: Quantity | None,
     engine: Engine,
 ) -> tuple[Notice, ...]:
-    from engines.alphamelts.domain import (
-        _ALPHAMELTS_ACTIVITY_ALIAS_CONFLICT_NOTICE_PREFIX,
-    )
-
     if quantity is None:
         return ()
     return tuple(
         Notice(
-            kind=(
-                NoticeKind.ENGINE_MODEL_CAVEAT
-                if warning.startswith(
-                    _ALPHAMELTS_ACTIVITY_ALIAS_CONFLICT_NOTICE_PREFIX
-                )
-                else NoticeKind.INPUT_OMITTED
-            ),
+            kind=NoticeKind.INPUT_OMITTED,
             affected_quantities=(quantity,),
             reason=warning,
             origin=f"engine:{engine.value}",
@@ -12120,7 +12073,6 @@ def _component_wt(
         formula,
         phase_map,
         oxide_activity=oxide,
-        phase_composition=True,
         notice_field="phase_compositions",
         notice_phase=phase,
     )

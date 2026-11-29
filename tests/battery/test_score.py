@@ -4837,6 +4837,18 @@ def test_match_reported_species_does_not_bind_solid_to_liquid_identity() -> None
     ) == ("FeO(l)", 0.85)
 
 
+def test_base_oxide_matcher_keeps_element_guard_and_exact_liquid_formula() -> None:
+    assert score_mod.match_reported_species(
+        "Na", {"Na": 1.0}, oxide_activity=True
+    ) is None
+    assert score_mod.match_reported_species(
+        "SiO2",
+        {"SiO2(l)": 0.4},
+        oxide_activity=True,
+        species=Species("SiO2", Phase.L),
+    ) == ("SiO2(l)", 0.4)
+
+
 @pytest.mark.parametrize(
     ("label", "phase"),
     [
@@ -12143,6 +12155,7 @@ def test_equilibrium_phase_composition_is_retained_but_not_predicted() -> None:
     ("phase_components", "expected_result"),
     (
         pytest.param({"FeO": 0.0}, "nonpositive", id="explicit-zero"),
+        pytest.param({"FeO_Liq": 0.0}, "absent", id="zero-suffixed-is-absent"),
         pytest.param({"FeO(l)": 1.0}, "matched", id="liquid-formula"),
         pytest.param({"FeO_Liq": 1.0}, "matched", id="oxide-alias-fallback"),
     ),
@@ -12205,6 +12218,9 @@ def test_phase_composition_uses_exact_formula_then_oxide_alias_fallback(
     if expected_result == "nonpositive":
         assert prediction.refusal_reason is RefusalReason.METRIC_DOMAIN
         assert prediction.refusal_detail["reason"] == "nonpositive_phase_amount"
+    elif expected_result == "absent":
+        assert prediction.refusal_reason is RefusalReason.UNSUPPORTED
+        assert prediction.refusal_detail["reason"] == "phase_component_absent"
     else:
         assert prediction.execution.state is ExecutionState.PRODUCED
         assert prediction.value == Decimal("1.0")

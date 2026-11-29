@@ -535,8 +535,7 @@ def _canonical_oxide_activity_projection(
     values: Mapping[str, object] | None,
     *,
     include_liquid_endmembers: bool = False,
-    preserve_basis_zero: bool = True,
-    preserve_nonbasis_zero: bool = False,
+    include_unrecognized: bool = False,
 ) -> tuple[
     dict[str, float],
     tuple[tuple[str, str, float, str, float], ...],
@@ -547,14 +546,11 @@ def _canonical_oxide_activity_projection(
     In PetThermoTools ``gamma * x`` output, ``SiO2`` and ``SiO2_Liq`` map to
     the same liquid oxide and use the same liquid mole fraction. ``_Liq`` is
     a phase label, not a separately ranked standard state. No producer
-    contract ranks the two gamma labels, so keep the first positive value;
-    when no positive value exists, retain a zero only for an input path that
-    kept it on the base: ``gamma * x`` may yield zero for a basis oxide with
-    zero mole fraction, while subprocess activity output may print an
-    explicit zero for any species. Direct activity maps filter to positive
-    values. See ``_activities_from_coefficients`` and
-    ``_finite_activity_mapping`` in ``simulator/melt_backend/alphamelts.py``.
-    Conflicting later positive values are returned for notice emission.
+    contract ranks the two gamma labels, so keep the first finite, positive
+    value in report order. Zero, negative, nonfinite, and nonnumeric values
+    never enter the scorer-facing map; this matches the base scorer and
+    applies equally to direct activities and ``gamma * x``. Conflicting later
+    positive values are returned for notice emission.
     """
     candidates: dict[str, list[tuple[str, float]]] = {}
     conflicts: list[tuple[str, str, float, str, float]] = []
@@ -565,37 +561,32 @@ def _canonical_oxide_activity_projection(
             if include_liquid_endmembers
             else canonical_melt_oxide_activity_name(raw_name)
         )
+        recognized = oxide is not None
+        if oxide is None and include_unrecognized:
+            oxide = str(raw_name)
         if oxide is None:
             continue
         try:
             value = float(raw_value)
         except (TypeError, ValueError):
-            invalid.append((str(raw_name), raw_value, "nonnumeric"))
+            if recognized:
+                invalid.append((str(raw_name), raw_value, "nonnumeric"))
             continue
         if not math.isfinite(value):
-            invalid.append((str(raw_name), raw_value, "nonfinite"))
+            if recognized:
+                invalid.append((str(raw_name), raw_value, "nonfinite"))
             continue
-        if value < 0.0:
-            invalid.append((str(raw_name), raw_value, "nonpositive"))
+        if value <= 0.0:
+            if recognized:
+                invalid.append((str(raw_name), raw_value, "nonpositive"))
             continue
-        if value == 0.0:
-            invalid.append((str(raw_name), raw_value, "nonpositive"))
-            if not preserve_nonbasis_zero and (
-                not preserve_basis_zero or oxide not in _MELTS_OXIDE_SET
-            ):
-                continue
         candidates.setdefault(oxide, []).append((str(raw_name), value))
 
     activities: dict[str, float] = {}
     for oxide, rows in candidates.items():
-        positive_rows = [(label, value) for label, value in rows if value > 0.0]
-        selected_label, selected_value = (
-            positive_rows[0]
-            if positive_rows
-            else rows[0]
-        )
+        selected_label, selected_value = rows[0]
         activities[oxide] = selected_value
-        for label, value in positive_rows[1:]:
+        for label, value in rows[1:]:
             if value != selected_value:
                 conflicts.append(
                     (oxide, selected_label, selected_value, label, value)
@@ -730,8 +721,7 @@ def melts_endmember_to_parent_oxide_activity(
     CaO, MgO, FeO, and K2O are typed refusals even when the map
     contains their names. When ``SiO2`` and ``SiO2_Liq`` both report the
     same endmember, the shared activity projection keeps the first positive
-    reported value, or the first zero if no positive value exists. Typed
-    refusal otherwise, naming the compound carriers.
+    reported value. Typed refusal otherwise, naming the compound carriers.
     """
     parent = canonical_melt_activity_species_name(parent_oxide)
     if parent is None:

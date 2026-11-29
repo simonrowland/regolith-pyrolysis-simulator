@@ -6891,11 +6891,17 @@ def test_petthermotools_activity_alias_conflict_keeps_first_for_antoine_and_cach
         if warning.startswith('SR14:alphamelts_activity_alias_conflict ')
     )
     notices, _authority, _band = engine_flags_from_result(result)
-    assert notices == [{
-        'kind': NoticeKind.ENGINE_MODEL_CAVEAT.value,
-        'authority': None,
-        'reason': warning,
-    }]
+    assert len(notices) == 2
+    assert all(
+        notice['kind'] == NoticeKind.ENGINE_MODEL_CAVEAT.value
+        and notice['authority'] is None
+        for notice in notices
+    )
+    assert warning in {notice['reason'] for notice in notices}
+    assert any(
+        "field=reported_activity_coefficients" in notice['reason']
+        for notice in notices
+    )
     assert "kept_label='SiO2'" in warning
     assert 'kept_activity=0.4' in warning
     assert "conflicting_label='SiO2_Liq'" in warning
@@ -6966,14 +6972,14 @@ def test_suffix_first_oxide_alias_order_matches_score_and_antoine_consumers():
 
     assert result.activity_coefficients == {'SiO2': pytest.approx(0.6)}
     assert result.diagnostics['diagnostic_reported_activities'] == aliases
-    assert _canonical_activity_mapping(aliases) == {
+    assert _canonical_activity_mapping(result.activity_coefficients) == {
         'SiO2': pytest.approx(0.6)
     }
     assert match_reported_species(
-        'SiO2', aliases, oxide_activity=True
+        'SiO2', result.activity_coefficients, oxide_activity=True
     ) == ('SiO2', pytest.approx(0.6))
     scored_activity, reason = melts_endmember_to_parent_oxide_activity(
-        aliases,
+        result.activity_coefficients,
         'SiO2',
     )
     assert scored_activity == pytest.approx(0.6)
@@ -6981,7 +6987,7 @@ def test_suffix_first_oxide_alias_order_matches_score_and_antoine_consumers():
 
     pressures = backend._activities_times_antoine(
         1600.0,
-        aliases,
+        result.activity_coefficients,
         composition,
         pO2_bar=1e-9,
     )
@@ -7064,7 +7070,7 @@ liquid:    SiO2 TiO2 Al2O3 Fe2O3 Cr2O3 FeO
         ),
     )
 
-    assert result.activity_coefficients == {'H2O': pytest.approx(0.0)}
+    assert result.activity_coefficients == {}
     replayed = EquilibriumResult.from_hot(
         result.to_engine_cache_value(engine_id='alphamelts'),
         engine_id='alphamelts',
@@ -7110,7 +7116,7 @@ H2O_Liq H2O
     )[0] == pytest.approx(0.4)
 
 
-def test_zero_activity_is_preserved_only_for_gamma_times_zero_fraction():
+def test_zero_activity_is_filtered_from_every_alphamelts_scorer_map():
     backend = AlphaMELTSBackend()
     gamma_x_activities, _gammas = backend._activities_from_coefficients(
         {"SiO2_Liq": 1.0},
@@ -7155,9 +7161,19 @@ def test_zero_activity_is_preserved_only_for_gamma_times_zero_fraction():
         },
     )
 
-    assert base_gamma_x.activity_coefficients == {"SiO2": 0.0}
+    assert base_gamma_x.activity_coefficients == {}
     assert base_direct.activity_coefficients == {}
     assert water_free_gamma_x.activity_coefficients == {}
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        extract_reported_quantities,
+    )
+    from simulator.melt_backend.base import EquilibriumResult
+
+    assert extract_reported_quantities(base_gamma_x)[0] == {}
+    assert EquilibriumResult.from_hot(
+        base_gamma_x.to_engine_cache_value(engine_id="alphamelts"),
+        engine_id="alphamelts",
+    ).activity_coefficients == {}
     assert backend._activities_from_coefficients(
         {"H2O_Liq": 1.0}, {"SiO2": 100.0}
     )[0] == {}
@@ -7181,7 +7197,7 @@ Melt fraction = 1.0
         total_input_kg=100.0,
     )
 
-    assert result.activity_coefficients == {'H2O': pytest.approx(0.0)}
+    assert result.activity_coefficients == {}
     assert result.diagnostics.get('diagnostic_oxide_activities') in (None, {})
 
 
@@ -7400,7 +7416,7 @@ def test_t162_direct_melt_component_activities_remain_valid_vapor_inputs():
         0.41
     )
     assert backend._activity_for_vapor_species(
-        'SiO', {'SiO2_Liq': 0.41, 'Mg2SiO4': 0.5}
+        'SiO', {'SiO2': 0.41, 'Mg2SiO4': 0.5}
     ) == pytest.approx(0.41)
 
 

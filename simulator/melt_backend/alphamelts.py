@@ -51,6 +51,7 @@ from pathlib import Path
 from typing import Any, Dict, List, Mapping, Optional
 
 from engines.alphamelts.domain import (
+    _ALPHAMELTS_ACTIVITY_REPAIR_NOTICE_PREFIX,
     _activity_alias_conflict_notice,
     _canonical_oxide_activity_projection,
     _canonical_oxide_activity_map_with_notices,
@@ -2664,39 +2665,64 @@ class _MELTSBackendSupport(MeltBackend):
             if isinstance(reported_activity_provenance, Mapping)
             else reported_activities
         )
-        activity_diagnostics, activity_notices = (
-            self._activity_diagnostic_payload(
-                activity_source_values
-            )
-        )
+        activity_conflicts = ()
+        activity_invalid = ()
         if self.backend_name == 'alphamelts':
-            # Use the same species identity as the scorer, including liquid
-            # endmembers outside the 14-oxide bulk basis such as H2O. Resolve
-            # aliases here in report order before serialization can sort them.
-            activity_source = result_diagnostics.get(
-                'diagnostic_activity_source'
-            )
-            preserve_subprocess_zero = (
-                activity_source == 'subprocess_activity_output'
-            )
-            identity_activities, _conflicts, _invalid = (
+            reported_activities, activity_conflicts, activity_invalid = (
                 _canonical_oxide_activity_projection(
                     activity_source_values,
                     include_liquid_endmembers=True,
-                    preserve_basis_zero=(
-                        activity_source
-                        == 'activity_coefficients_times_oxide_mole_fraction'
-                    ),
-                    preserve_nonbasis_zero=preserve_subprocess_zero,
+                    include_unrecognized=True,
                 )
             )
-            reported_activities = {
-                str(label): float(value)
-                for label, value in activity_source_values.items()
-                if canonical_melt_activity_species_name(str(label)) is None
-                and (float(value) != 0.0 or preserve_subprocess_zero)
-            }
-            reported_activities.update(identity_activities)
+            raw_gammas = result_diagnostics.get(
+                'reported_activity_coefficients'
+            )
+            if isinstance(raw_gammas, Mapping):
+                canonical_gammas, gamma_conflicts, _gamma_invalid = (
+                    _canonical_oxide_activity_projection(
+                        raw_gammas,
+                        include_liquid_endmembers=True,
+                        include_unrecognized=True,
+                    )
+                )
+                raw_gamma_provenance: dict[str, float] = {}
+                for label, value in raw_gammas.items():
+                    try:
+                        number = float(value)
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(number) and number > 0.0:
+                        raw_gamma_provenance[str(label)] = number
+                result_diagnostics[
+                    'diagnostic_reported_activity_coefficients'
+                ] = raw_gamma_provenance
+                result_diagnostics['reported_activity_coefficients'] = (
+                    canonical_gammas
+                )
+            else:
+                gamma_conflicts = ()
+            activity_diagnostics, activity_notices = (
+                self._activity_diagnostic_payload(
+                    activity_source_values,
+                    reported_activities,
+                    activity_conflicts,
+                    activity_invalid,
+                )
+            )
+            gamma_notices = tuple(
+                _activity_alias_conflict_notice(
+                    *conflict,
+                    producer='reported',
+                    field='reported_activity_coefficients',
+                )
+                for conflict in gamma_conflicts
+            )
+            activity_notices += gamma_notices
+        else:
+            activity_diagnostics, activity_notices = (
+                self._activity_diagnostic_payload(activity_source_values)
+            )
         result_diagnostics.update(activity_diagnostics)
         result_warnings = list(warnings or [])
         result_warnings.extend(
@@ -3308,28 +3334,52 @@ class _MELTSBackendSupport(MeltBackend):
     def _activity_diagnostic_payload(
         self,
         values: Mapping[str, object],
+        canonical_activities: Mapping[str, float] | None = None,
+        conflicts: tuple[tuple[str, str, float, str, float], ...] = (),
+        invalid: tuple[tuple[str, object, str], ...] = (),
     ) -> tuple[dict[str, object], tuple[str, ...]]:
-        oxide_activities, basis_notices = (
-            _canonical_oxide_activity_map_with_notices(values)
-        )
-        _, basis_conflicts, _ = _canonical_oxide_activity_projection(values)
-        _, all_species_conflicts, _ = _canonical_oxide_activity_projection(
-            values,
-            include_liquid_endmembers=True,
-        )
-        extra_conflicts = tuple(
-            conflict
-            for conflict in all_species_conflicts
-            if conflict not in basis_conflicts
-        )
-        repair_notices = basis_notices + tuple(
-            _activity_alias_conflict_notice(
-                *conflict,
-                producer='reported',
-                field='diagnostic_oxide_activities',
+        if canonical_activities is None:
+            oxide_activities, basis_notices = (
+                _canonical_oxide_activity_map_with_notices(values)
             )
-            for conflict in extra_conflicts
-        )
+            _, basis_conflicts, _ = _canonical_oxide_activity_projection(values)
+            _, all_species_conflicts, _ = _canonical_oxide_activity_projection(
+                values,
+                include_liquid_endmembers=True,
+            )
+            extra_conflicts = tuple(
+                conflict
+                for conflict in all_species_conflicts
+                if conflict not in basis_conflicts
+            )
+            repair_notices = basis_notices + tuple(
+                _activity_alias_conflict_notice(
+                    *conflict,
+                    producer='reported',
+                    field='diagnostic_oxide_activities',
+                )
+                for conflict in extra_conflicts
+            )
+        else:
+            oxide_activities = {
+                name: value
+                for name, value in canonical_activities.items()
+                if canonical_melt_oxide_activity_name(name) == name
+            }
+            repair_notices = tuple(
+                f'{_ALPHAMELTS_ACTIVITY_REPAIR_NOTICE_PREFIX} '
+                f'{reason} diagnostic_oxide_activities field {raw_name!r} '
+                f'for phase liquid: {raw_value!r}'
+                for raw_name, raw_value, reason in invalid
+                if canonical_melt_oxide_activity_name(raw_name) is not None
+            ) + tuple(
+                _activity_alias_conflict_notice(
+                    *conflict,
+                    producer='reported',
+                    field='diagnostic_oxide_activities',
+                )
+                for conflict in conflicts
+            )
         reported: Dict[str, float] = {}
         label_map: Dict[str, dict[str, object]] = {}
         for raw_name, raw_value in dict(values or {}).items():
@@ -5094,20 +5144,25 @@ class _MELTSBackendSupport(MeltBackend):
             names
             and all(self._looks_like_activity_label(name) for name in names)
             and len(value_tokens) == len(names)
-            and all(self._is_number(token) for token in value_tokens)
         ):
-            return {
-                name: float(value)
-                for name, value in zip(names, value_tokens)
-            }
+            activities: Dict[str, float] = {}
+            for name, token in zip(names, value_tokens):
+                try:
+                    activities[name] = float(token)
+                except ValueError:
+                    continue
+            return activities
         return {}
 
     def _looks_like_activity_label(self, name: object) -> bool:
         label = str(name).strip().strip(',')
-        return bool(re.fullmatch(
-            r'(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+(?:_Liq)?',
-            label,
-        ))
+        return (
+            canonical_melt_activity_species_name(label) is not None
+            or bool(re.fullmatch(
+                r'(?:[A-Z][a-z]?\d*|\((?:[A-Z][a-z]?\d*)+\)\d*)+(?:_Liq)?',
+                label,
+            ))
+        )
 
     def _parse_single_point_stdout(self, output: str, *,
                                    requested_temperature_C: float,
@@ -7346,8 +7401,8 @@ class _MELTSBackendSupport(MeltBackend):
             notice['warning'] = resolved.warning
         return resolved.activity, notice
 
-    @staticmethod
     def _activity_for_vapor_species(
+        self,
         species: str,
         activities: Mapping[str, object],
     ) -> Optional[float]:
@@ -7360,12 +7415,13 @@ class _MELTSBackendSupport(MeltBackend):
         )
         if target_oxide is None:
             return None
-
-        canonical_activities, _conflicts, _invalid = (
-            _canonical_oxide_activity_projection(
-                activities,
+        lookup_activities = activities
+        if self.backend_name != 'alphamelts':
+            # Other MELTS-backed producers still emit native labels; only the
+            # AlphaMELTS result boundary guarantees canonical scorer keys.
+            lookup_activities, _conflicts, _invalid = (
+                _canonical_oxide_activity_projection(activities)
             )
-        )
 
         # A melt endmember activity cannot be converted into a pure-oxide
         # liquid activity without a matching standard-state definition.
@@ -7374,12 +7430,15 @@ class _MELTSBackendSupport(MeltBackend):
             if canonical_key not in {str(species), target_oxide}:
                 continue
             if canonical_key == target_oxide:
-                activity = canonical_activities.get(target_oxide)
-                if activity is not None:
+                try:
+                    activity = float(lookup_activities[target_oxide])
+                except (KeyError, TypeError, ValueError):
+                    continue
+                if math.isfinite(activity) and activity > 0.0:
                     return activity
                 continue
             try:
-                activity = float(activities[canonical_key])
+                activity = float(lookup_activities[canonical_key])
             except (KeyError, TypeError, ValueError):
                 continue
             if math.isfinite(activity):

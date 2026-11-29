@@ -27,7 +27,7 @@ from engines.antoine import (
 )
 from engines.alphamelts.domain import (
     AlphaMELTSDomainGate,
-    canonical_oxide_activity_map,
+    canonical_melt_oxide_activity_name,
 )
 from engines.vapor_limits import BUILTIN_VAPOR_BELOW_400K_LIMIT_K
 from engines.builtin.vapor_pressure import (
@@ -908,7 +908,18 @@ def _coerce_activity_sample(value: Any) -> dict[str, Any]:
 
 
 def _canonical_activity_mapping(values: Mapping[str, float]) -> dict[str, float]:
-    return canonical_oxide_activity_map(values)
+    result: dict[str, float] = {}
+    for raw_name, raw_value in dict(values or {}).items():
+        name = str(raw_name)
+        if canonical_melt_oxide_activity_name(name) != name:
+            continue
+        try:
+            value = float(raw_value)
+        except (TypeError, ValueError):
+            continue
+        if value > 0.0 and math.isfinite(value):
+            result[name] = value
+    return result
 
 
 def _finite_positive_mapping(values: Mapping[str, float]) -> dict[str, float]:

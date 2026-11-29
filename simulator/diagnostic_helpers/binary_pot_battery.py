@@ -1599,24 +1599,9 @@ def extract_reported_quantities(
     """
 
     activities: dict[str, float] = {}
-    diagnostics = getattr(result, "diagnostics", None)
-    preserve_basis_zero = (
-        isinstance(diagnostics, Mapping)
-        and diagnostics.get("backend_name") == "alphamelts"
-        and diagnostics.get("diagnostic_activity_source")
-        == "activity_coefficients_times_oxide_mole_fraction"
-    )
-    if preserve_basis_zero:
-        from engines.alphamelts.domain import canonical_melt_oxide_activity_name
-
     for name, value in dict(getattr(result, "activity_coefficients", None) or {}).items():
         number = finite_float(value)
-        is_basis_zero = (
-            preserve_basis_zero
-            and number == 0.0
-            and canonical_melt_oxide_activity_name(name) is not None
-        )
-        if number is not None and (number > 0.0 or is_basis_zero):
+        if number is not None and number > 0.0:
             activities[str(name)] = number
     raw_pressures = (
         getattr(result, "vaporock_full_speciation_Pa", None)
