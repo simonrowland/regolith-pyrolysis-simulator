@@ -1276,7 +1276,7 @@ def test_provider_published_log_slopes_follow_compiled_reactions(monkeypatch):
     request = dataclasses.replace(
         request,
         account_view=account_view,
-        control_inputs={"pO2_bar": 1.0e-3},
+        control_inputs={"pO2_bar": 1.0e-3, "process_phase": "stage0"},
     )
     catalog = provider._vapour_rail_catalog
     assert catalog is not None
@@ -1306,7 +1306,10 @@ def test_provider_published_log_slopes_follow_compiled_reactions(monkeypatch):
         activity_scale["value"] = scale
         scaled_request = dataclasses.replace(
             request,
-            control_inputs={"pO2_bar": pO2_bar},
+            control_inputs={
+                "pO2_bar": pO2_bar,
+                "process_phase": "stage0",
+            },
         )
         return provider.dispatch(scaled_request).diagnostic
 

@@ -3629,6 +3629,9 @@ def test_transport_po2_is_independent_of_shared_surface_po2(
     assert oxidized_diag["pO2_bar"] == pytest.approx(1e-6)
     reduced_surface_pO2 = reduced_diag["surface_oxygen_potential_bar"]
     oxidized_surface_pO2 = oxidized_diag["surface_oxygen_potential_bar"]
+    reduced_channel_pO2 = reduced_diag["surface_oxygen_potential_inputs_bar"]
+    assert reduced_channel_pO2
+    assert set(reduced_channel_pO2.values()) == {reduced_surface_pO2}
     assert reduced_surface_pO2 != oxidized_surface_pO2
     assert reduced_vp["SiO"] / oxidized_vp["SiO"] == pytest.approx(
         math.sqrt(oxidized_surface_pO2 / reduced_surface_pO2)
@@ -3654,6 +3657,9 @@ def test_transport_po2_is_independent_of_shared_surface_po2(
         lower_transport_diag["surface_oxygen_potential_bar"]
         == reduced_surface_pO2
     )
+    assert set(
+        lower_transport_diag["surface_oxygen_potential_inputs_bar"].values()
+    ) == {reduced_surface_pO2}
     assert lower_transport_vp["SiO"] == pytest.approx(reduced_vp["SiO"])
 
 
@@ -4256,9 +4262,16 @@ _REVIEWED_ADDITIVE_CARRIERS = {
     "Na2",
     "Na2O_gas",
     "NiO_gas",
+    # The provider keeps positive compiled source-reaction predictions even
+    # below the fallback's legacy 1e-10 activity omission point. These remain
+    # status-bearing predictions; parity is still enforced for every channel
+    # both paths emit.
+    "K",
+    "Na",
     "Si",
     "Si2",
     "Si3",
+    "SiO",
     "SiO2_gas",
 }
 

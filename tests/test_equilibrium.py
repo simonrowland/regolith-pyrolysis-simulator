@@ -820,6 +820,7 @@ def test_internal_analytical_surface_channel_inherits_floor_caveat(monkeypatch):
 def test_internal_analytical_every_channel_obeys_mass_action_exponents(
     monkeypatch,
 ):
+    from engines.builtin import vapor_pressure as vapor_pressure_module
     from simulator.vapour_rail.catalog import HotTrainInapplicable
 
     core = _markova_core(-5.344)
@@ -884,7 +885,9 @@ def test_internal_analytical_every_channel_obeys_mass_action_exponents(
     original_factor = equilibrium_module._oxide_liquid_standard_log10_factor_per_oxide
     original_floor_activities = equilibrium_module.activities_for_metal_saturation_floor
     original_melt_oxide_activity = equilibrium_module.melt_oxide_activity
-    original_physical_pO2 = equilibrium_module.physical_melt_dissociation_pO2_bar
+    original_physical_pO2 = (
+        vapor_pressure_module.physical_melt_dissociation_pO2_bar
+    )
     original_feo_activity = equilibrium_module.calphad_ferrous_feo_activity_diagnostic
     monkeypatch.setattr(
         equilibrium_module,
@@ -920,7 +923,7 @@ def test_internal_analytical_every_channel_obeys_mass_action_exponents(
             ),
         )
         monkeypatch.setattr(
-            equilibrium_module,
+            vapor_pressure_module,
             'physical_melt_dissociation_pO2_bar',
             lambda _fO2: (pO2, False),
         )
@@ -1023,10 +1026,14 @@ def test_internal_analytical_every_channel_obeys_mass_action_exponents(
         ('_oxide_liquid_standard_log10_factor_per_oxide', original_factor),
         ('activities_for_metal_saturation_floor', original_floor_activities),
         ('melt_oxide_activity', original_melt_oxide_activity),
-        ('physical_melt_dissociation_pO2_bar', original_physical_pO2),
         ('calphad_ferrous_feo_activity_diagnostic', original_feo_activity),
     ):
         monkeypatch.setattr(equilibrium_module, name, original)
+    monkeypatch.setattr(
+        vapor_pressure_module,
+        'physical_melt_dissociation_pO2_bar',
+        original_physical_pO2,
+    )
     real_result = EquilibriumMixin._internal_analytical_equilibrium(
         _markova_core(-100.0)
     )

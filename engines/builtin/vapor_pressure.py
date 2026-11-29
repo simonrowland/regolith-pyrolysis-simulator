@@ -118,6 +118,7 @@ from simulator.chemistry.ellingham_thermo import (  # noqa: E402
 )
 from simulator.chemistry.melt_activity import (  # noqa: E402
     ALPHAMELTS_CROSS_CHECK_STATUS,
+    MELT_OXIDE_CATIONS_PER_FORMULA,
     MELT_OXIDE_ACTIVITY_LIMITATION,
     MELT_OXIDE_ACTIVITY_TIER,
     melt_oxide_activity,
@@ -126,8 +127,8 @@ from simulator.chemistry.melt_activity import (  # noqa: E402
     single_cation_mole_fractions,
 )
 from simulator.metal_saturation_floor import (  # noqa: E402
-    METAL_SATURATION_FLOOR_OXIDES,
     apply_melt_metal_saturation_floor,
+    activities_for_metal_saturation_floor,
 )
 from simulator.melt_backend import openimcc_bridge  # noqa: E402
 from simulator.physical_constants import (  # noqa: E402
@@ -1698,39 +1699,6 @@ def _build_high_t_melt_activity_authority(
                 record["ln_gamma_last"] = math.log(gamma_last)
             certificates[parent] = record
     return base
-
-
-def _dissociation_metal_floor_activities(
-    composition_mol: Mapping[str, float],
-    *,
-    temperature_K: float,
-    authority: Mapping[str, Any] | None,
-    a_feo_stoich: float,
-) -> dict[str, float]:
-    """Activities the metal-saturation floor reads on this vapour path.
-
-    FeO is the Kress stoichiometric activity already evaluated at the
-    unfloored log. The other oxides use ``_high_t_activity_for_parent``,
-    the same owner the vapour partial pressures use, on the parent
-    formula basis. The floor module does not import this provider.
-    """
-
-    activities: dict[str, float] = {}
-    if math.isfinite(a_feo_stoich) and a_feo_stoich > 0.0:
-        activities["FeO"] = float(a_feo_stoich)
-    for _metal, oxide in METAL_SATURATION_FLOOR_OXIDES:
-        row = _high_t_activity_for_parent(
-            oxide,
-            composition_mol,
-            temperature_K=temperature_K,
-            authority=authority,
-        )
-        if row is None:
-            continue
-        activity = row.thermodynamic_parent_activity()
-        if math.isfinite(activity) and activity > 0.0:
-            activities[oxide] = float(activity)
-    return activities
 
 
 def _high_t_activity_for_parent(
@@ -3328,11 +3296,14 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             # would hide a collapsed shuttle state inside Kress. The common
             # surface owner applies the saturation floor only after these
             # liquid-standard activities have been resolved.
-            floor_activities = _dissociation_metal_floor_activities(
+            floor_activities = activities_for_metal_saturation_floor(
                 melt_account_mol,
-                temperature_K=T_K,
-                authority=vapour_activity_authority,
-                a_feo_stoich=float(below_cap_fe_activity),
+                T_K,
+                a_feo_stoich=float(
+                    feo_activity_diagnostic.get(
+                        "a_FeO_authoritative", 0.0
+                    ) or 0.0
+                ),
             )
 
         (
@@ -3459,6 +3430,37 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 return 1.0
             total_log10 = float(activity_exponent) * per_formula_log10
             return 10.0 ** total_log10
+
+        def _liquid_standard_formula_unit_exponent(
+            source_basis: Mapping[str, Any], parent_oxide: str
+        ) -> float:
+            """Express a source activity power in JANAF parent-oxide units.
+
+            JANAF fusion rows are per parent-oxide formula unit. When a source
+            reaction declares single-cation activity, c cation units make one
+            parent formula, so the conversion uses ``activity_exponent / c``
+            just as the fallback compiled rail does.
+            """
+
+            exponent = float(source_basis["activity_exponent"])
+            if exponent == 0.0:
+                return exponent
+            from simulator.vapour_rail.catalog import _strip_phase_suffix
+
+            component = _strip_phase_suffix(
+                str(source_basis.get("activity_component_id") or "")
+            )
+            if component == parent_oxide:
+                return exponent
+            if component == single_cation_component_formula(parent_oxide):
+                cations = float(
+                    MELT_OXIDE_CATIONS_PER_FORMULA.get(parent_oxide, 1.0)
+                )
+                return exponent / cations
+            raise VaporPressureComputationError(
+                f"source activity component {component!r} does not match "
+                f"parent oxide {parent_oxide!r} or its single-cation basis"
+            )
 
         surface_floor_standard_state_caveat = None
         if isinstance(metal_saturation_floor_notice, Mapping):
@@ -3786,6 +3788,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                     declared_phase = str(
                         activity_reference.get("phase") or ""
                     )
+                    formula_unit_exponent = (
+                        _liquid_standard_formula_unit_exponent(
+                            metal_source_basis, parent_oxide
+                        )
+                    )
                     conversion_applied = False
                     conversion_grounded = False
                     if K_phase == "crystalline":
@@ -3803,7 +3810,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                             K_reference_phase=(
                                 f"{K_formula_unit}; crystalline source K"
                             ),
-                            activity_exponent=activity_exponent,
+                            activity_exponent=formula_unit_exponent,
                         )
                         conversion_applied = (
                             activity_standard_state_flags.get(species)
@@ -3838,7 +3845,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                                 "the condensed K phase; its estimate is kept "
                                 "with an engine-model caveat."
                             ),
-                            activity_exponent=activity_exponent,
+                            activity_exponent=formula_unit_exponent,
                         )
                     else:
                         _standard_state_caveat(
@@ -3856,7 +3863,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                                 "provider liquid activity; the estimate is "
                                 "kept with an engine-model caveat."
                             ),
-                            activity_exponent=activity_exponent,
+                            activity_exponent=formula_unit_exponent,
                         )
                     compiled_metal_standard_state_audit = {
                         "source_reaction_id": metal_source_basis[
@@ -4074,7 +4081,10 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if _publishes_vapor_pressure(
                     P_eq_Pa,
-                    retain_subthreshold=retain_high_t_openimcc_carriers,
+                    retain_subthreshold=(
+                        retain_high_t_openimcc_carriers
+                        or metal_source_basis is not None
+                    ),
                 ):
                     vapor_pressures[species] = P_eq_Pa
                     source_label = (
@@ -4944,25 +4954,9 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 pO2_delta_exponent = (
                     pO2_exponent - compiled_evaluator.pO2_exponent
                 )
-                if name == "SiO" and pO2_exponent == -0.5:
-                    # Keep the established linear-space SiO expression. The
-                    # evaluator is still called above for its authority and
-                    # extrapolation receipt, but its log-space live pressure
-                    # differs by an ulp from P_ref * a * sqrt(p_ref / pO2).
-                    from simulator.chemistry.ellingham_graph import (
-                        _sio_oxygen_pressure_factor,
-                    )
-
-                    P_eq_Pa = (
-                        reference_evaluation.pressure_pa * activity_factor
-                    )
-                    P_eq_Pa *= _sio_oxygen_pressure_factor(
-                        evaluator_pO2_bar, pO2_reference_bar
-                    )
-                else:
-                    P_eq_Pa = evaluation.pressure_pa
-                    if activity_delta_exponent:
-                        P_eq_Pa *= activity_for_pressure ** activity_delta_exponent
+                P_eq_Pa = evaluation.pressure_pa
+                if activity_delta_exponent:
+                    P_eq_Pa *= activity_for_pressure ** activity_delta_exponent
                 if pO2_delta_exponent and not (
                     name == "SiO" and pO2_exponent == -0.5
                 ):
@@ -5121,17 +5115,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 if isinstance(notice, Mapping):
                     surface_oxygen_notice = dict(notice)
-                from simulator.chemistry.ellingham_graph import _sio_oxygen_pressure_factor
-
-                mass_action = _sio_oxygen_pressure_factor(
-                    sio_o2_potential.legacy_pO2_bar,
-                    sio_o2_potential.legacy_pO2_reference_bar,
-                )
-                P_eq_Pa = _require_finite_vapor_value(
-                    P_eq_Pa * mass_action,
-                    species=name,
-                    field="P_eq_mass_action",
-                )
                 pO2_scaled = True
 
             reaction = data.get('reaction')
@@ -5169,6 +5152,11 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                 )
                 conversion_applied = False
                 conversion_grounded = False
+                formula_unit_exponent = (
+                    _liquid_standard_formula_unit_exponent(
+                        compiled_source_basis, parent_oxide
+                    )
+                )
                 if K_phase == "crystalline":
                     # For q condensed units, JANAF contributes
                     # Δlog10(K)=q ΔG_fus°/(R T ln 10). The shared fallback
@@ -5183,7 +5171,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         K_reference_phase=(
                             f"{K_reference_formula_unit}; crystalline source K"
                         ),
-                        activity_exponent=activity_exponent,
+                        activity_exponent=formula_unit_exponent,
                     )
                     conversion_applied = (
                         f"{name}" not in activity_standard_state_flags
@@ -5217,7 +5205,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                             "used by its K; the estimate is retained with an "
                             "engine-model caveat."
                         ),
-                        activity_exponent=activity_exponent,
+                        activity_exponent=formula_unit_exponent,
                     )
                 elif K_phase is None:
                     _standard_state_caveat(
@@ -5232,7 +5220,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                             "condensed K phase; its estimate is retained without "
                             "a standard-state conversion."
                         ),
-                        activity_exponent=activity_exponent,
+                        activity_exponent=formula_unit_exponent,
                     )
                 else:
                     _standard_state_caveat(
@@ -5248,7 +5236,7 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                             "grounded JANAF conversion applies; the estimate "
                             "is retained."
                         ),
-                        activity_exponent=activity_exponent,
+                        activity_exponent=formula_unit_exponent,
                     )
                 compiled_standard_state_audit = {
                     "source_reaction_id": compiled_species.source_reaction_id,
@@ -5295,6 +5283,24 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
                         species=name,
                         field="P_eq_liquid_standard_state",
                     )
+
+            if name == "SiO":
+                from simulator.chemistry.ellingham_graph import (
+                    _sio_oxygen_pressure_factor,
+                )
+
+                sio_reference_bar = max(
+                    1e-30,
+                    float(
+                        data.get("pO2_reference_bar", vacuum_floor_bar)
+                        or vacuum_floor_bar
+                    ),
+                )
+                P_eq_Pa = P_reference_Pa * activity_factor
+                P_eq_Pa *= _sio_oxygen_pressure_factor(
+                    _surface_pO2_for_channel(name), sio_reference_bar
+                )
+                pO2_scaled = True
 
             retain_analytical_channel = (
                 compiled_evaluator is not None
