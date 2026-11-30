@@ -1093,37 +1093,84 @@ def _provenance_from_extract(
             if value is not None:
                 selected = dict(selected or {})
                 selected.setdefault(name, value)
-    method_text = next(
-        (
-            str(values[key])
-            for key in ("method_as_printed", "method", "experimental_method")
-            if values.get(key)
-        ),
-        "",
-    )
-    method_token = " ".join(
-        method_text.casefold()
-        .replace("_", " ")
-        .replace("-", " ")
-        .replace("–", " ")
-        .split()
-    )
-    integrated_ion_current_ratio = (
-        "integrat" in method_token
-        and (
-            "gibbs duhem" in method_token
-            or "ion current ratio" in method_token
+    method_texts: list[str] = []
+    printed_method_texts: list[str] = []
+    reduction_texts: list[str] = []
+    for payload in (obs, values):
+        for key in ("method_as_printed", "method", "experimental_method"):
+            candidate = payload.get(key)
+            if isinstance(candidate, str) and candidate.strip():
+                method_texts.append(candidate)
+                reduction_texts.append(candidate)
+                if key == "method_as_printed":
+                    printed_method_texts.append(candidate)
+
+    for payload in (obs, values):
+        derivation = payload.get("derivation")
+        if not isinstance(derivation, Mapping):
+            continue
+        derivation_method = derivation.get("method")
+        derivation_method_parts = []
+        if isinstance(derivation_method, Mapping):
+            method_locator = derivation_method.get("locator")
+            if isinstance(method_locator, Mapping):
+                method_note = method_locator.get("note")
+                if isinstance(method_note, str) and method_note.strip():
+                    derivation_method_parts.append(method_note)
+                    method_texts.append(method_note)
+            method_state = derivation_method.get("state")
+            if (
+                isinstance(method_state, Mapping)
+                and method_state.get("tag", "value") == "value"
+            ):
+                derivation_method = method_state.get("value")
+        if isinstance(derivation_method, str) and derivation_method.strip():
+            derivation_method_parts.append(derivation_method)
+            method_texts.append(derivation_method)
+            printed_method_texts.append(derivation_method)
+        if derivation_method_parts:
+            reduction_texts.append(" ".join(derivation_method_parts))
+        derivation_relation = derivation.get("relation")
+        if isinstance(derivation_relation, str) and derivation_relation.strip():
+            method_texts.append(derivation_relation)
+            reduction_texts.append(derivation_relation)
+
+    def normalize_method_text(text: str) -> str:
+        return " ".join(
+            text.casefold()
+            .replace("_", " ")
+            .replace("-", " ")
+            .replace("–", " ")
+            .split()
         )
+
+    method_token = normalize_method_text(" ".join(method_texts))
+    printed_method_token = normalize_method_text(" ".join(printed_method_texts))
+    integrated_ion_current_ratio = any(
+        ("integrat" in token or "integral" in token)
+        and "ion current ratio" in token
+        for token in map(normalize_method_text, reduction_texts)
     )
-    if quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT} and any(
+    explicit_comparison_method = any(
         token in method_token
         for token in (
             "ion current comparison",
             "ion comparison",
-            "ion current ratio",
             "comparison ratio",
         )
-    ) and not integrated_ion_current_ratio:
+    )
+    explicit_printed_comparison_method = any(
+        token in printed_method_token
+        for token in (
+            "ion current comparison",
+            "ion comparison",
+            "comparison ratio",
+        )
+    )
+    if quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT} and (
+        explicit_printed_comparison_method
+        or (explicit_comparison_method and not integrated_ion_current_ratio)
+    ):
         selected = dict(selected or {})
         selected.setdefault(
             "comparison_method",

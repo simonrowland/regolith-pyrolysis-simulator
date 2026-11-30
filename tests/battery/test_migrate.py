@@ -11,6 +11,7 @@ import os
 import re
 import subprocess
 import sys
+import time
 import unicodedata
 from collections import Counter
 from collections.abc import Mapping
@@ -116,6 +117,7 @@ from simulator.battery.migrate import (
     expand_queue_entries,
     group_queue_entries,
     migrate,
+    discover_extracts,
     observation_from_plain,
     migration_queue_document,
     reference_state_from_extract,
@@ -233,6 +235,20 @@ def test_activity_reduction_uses_one_row_method_and_excludes_both_integrations()
         assert integrated is None
 
 
+def test_generic_ion_current_ratio_label_does_not_create_comparison_provenance() -> None:
+    provenance = _provenance_from_extract(
+        {"derivation": {"relation": "a_MgO = p_Mg p_O/(p_Mg° p_O°), Eq. (27)."}},
+        {
+            "method": "Eq. (27) reduction of partial-pressure or ion-current ratios.",
+            "method_as_printed": "Activity a_MgO using Eq. (27).",
+        },
+        None,
+        quantity=Quantity.ACTIVITY,
+    )
+
+    assert provenance is None
+
+
 def test_vapour_provenance_keeps_explicit_condensed_form() -> None:
     condensed_form = {"state": "liquid_melt", "basis": "explicit_author"}
     provenance = _provenance_from_extract(
@@ -299,7 +315,7 @@ def test_comparison_ratio_kind_migration_golden_pin(
 
 
 def test_persisted_kems_activity_recovers_comparison_method_from_calibration(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch
 ) -> None:
     from tests.battery import factories as F
     from simulator.battery.records import State
@@ -315,7 +331,8 @@ def test_persisted_kems_activity_recovers_comparison_method_from_calibration(
             experiment.apparatus,
             calibration={
                 "method": F.located(
-                    "ion-current comparison using silver vapor pressure as standard"
+                    "ion-current comparison using silver vapor pressure as standard",
+                    note="Calibration pressure values are listed in Table 3.",
                 ),
                 "reference_substance": F.located("silver vapor"),
             },
@@ -356,21 +373,36 @@ def test_persisted_kems_activity_recovers_comparison_method_from_calibration(
         extracts_dir / "persisted-comparison.yaml",
     )
 
-    _works, _experiments, observations = load_migrated_store(tmp_path)
-    migrated = observations[observation.observation_id]
-    assert migrated.identity.species.phase.is_value
-    assert migrated.identity.species.phase.value is Phase.L
-    assert migrated.provenance is not None
-    assert migrated.provenance["melt_reference_pairing"]["kind"] == (
-        "same_effective_setup_assumed"
-    )
-    notice = next(
-        notice
-        for notice in migrated.notices
-        if notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
-    )
-    assert "assumes cancellation" in notice.reason
-    assert "same-cell pairing not printed" in notice.reason
+    def assert_persisted_comparison() -> None:
+        _works, _experiments, observations = load_migrated_store(tmp_path)
+        migrated = observations[observation.observation_id]
+        assert migrated.identity.species.phase.is_value
+        assert migrated.identity.species.phase.value is Phase.L
+        assert migrated.provenance is not None
+        assert migrated.provenance["melt_reference_pairing"]["kind"] == (
+            "same_effective_setup_assumed"
+        )
+        notice = next(
+            notice
+            for notice in migrated.notices
+            if notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+        )
+        assert "assumes cancellation" in notice.reason
+        assert "same-cell pairing not printed" in notice.reason
+
+    assert_persisted_comparison()
+    with monkeypatch.context() as mutation:
+        import simulator.battery.migrate as migration_module
+
+        mutation.setattr(
+            migration_module,
+            "_provenance_from_extract",
+            _provenance_classifier_at_revision(
+                "f5381de0d7586bf78ed2de558ac8f623e08fba27"
+            ),
+        )
+        with pytest.raises(AssertionError):
+            assert_persisted_comparison()
 
 
 def test_reference_phase_convention_notice_round_trips_and_legacy_notice_stays_valid() -> None:
@@ -619,6 +651,42 @@ def _provenance_classifier_at_revision(revision: str):
     return namespace["_provenance_from_extract"]
 
 
+_GREEN_MIGRATION_SHA = "0ef47e3c09508b4b7a04e2fa09ac8098f77fafca"
+_CORPUS_CENSUS_SHARDS = 128
+_APPROVED_CORPUS_SOURCE_IDS = frozenset(
+    {
+        "kems-055-kambayashi-1983",
+        "kambayashi-kato-1984-mgo-sio2-1973k",
+        "lopatin-2023-na-barium-borate-kems",
+        "shornikov-2020-cao-tio2-melts",
+        "kems-021-plante-1992-feo",
+        "shornikov-2018-spinel-solid-solutions",
+    }
+)
+_CHANGED_CORPUS_EXTRACT_SOURCE_IDS = _APPROVED_CORPUS_SOURCE_IDS - {
+    "shornikov-2020-cao-tio2-melts"
+}
+
+
+def _flatten_migration_payload(value, prefix=""):
+    if isinstance(value, Mapping):
+        if not value:
+            return {prefix: {}}
+        result = {}
+        for key, child in value.items():
+            path = f"{prefix}.{key}" if prefix else str(key)
+            result.update(_flatten_migration_payload(child, path))
+        return result
+    if isinstance(value, (list, tuple)):
+        if not value:
+            return {prefix: []}
+        result = {}
+        for index, child in enumerate(value):
+            result.update(_flatten_migration_payload(child, f"{prefix}[{index}]"))
+        return result
+    return {prefix: value}
+
+
 def _migrate_extract_path(path: Path):
     migrator = Migrator(root=REPO_ROOT, index={}, aliases={})
     migrator._migrate_extract(path)
@@ -626,12 +694,135 @@ def _migrate_extract_path(path: Path):
     return migrator.result.observations
 
 
-def test_real_row_migration_diff_from_green_changes_only_allowed_sources(
+def test_plante_eq4_method_locator_and_comparison_mutation(monkeypatch) -> None:
+    import simulator.battery.migrate as migration_module
+
+    path = REPO_ROOT / "data/literature/extracts/kems-021-plante-1992-feo.yaml"
+
+    def assert_integrated_rows_have_no_comparison() -> None:
+        observations = _migrate_extract_path(path)
+        rows = [
+            row
+            for row in observations.values()
+            if row.source_id == "kems-021-plante-1992-feo"
+            and row.identity.species.formula == "FeO"
+            and row.locator is not None
+            and row.locator.table == "2"
+        ]
+        assert len(rows) == 9
+        for row in rows:
+            assert row.identity.temperature_K.is_value
+            assert row.identity.temperature_K.value == Decimal("1973")
+            assert row.derivation is not None
+            method = row.derivation.method
+            assert method is not None
+            assert method.state.value == (
+                "Activity coefficients at 1973 K were calculated by analytical "
+                "integration of Eq. (4)."
+            )
+            assert method.locator is not None
+            assert method.locator.page == 2
+            assert method.locator.published_page == 1277
+            assert method.locator.pdf_page_index == 1
+            assert method.locator.equation == "4"
+            assert not any(
+                notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+                for notice in row.notices
+            )
+
+    assert_integrated_rows_have_no_comparison()
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migration_module,
+            "_provenance_from_extract",
+            _provenance_classifier_at_revision(
+                _GREEN_MIGRATION_SHA
+            ),
+        )
+        with pytest.raises(AssertionError):
+            assert_integrated_rows_have_no_comparison()
+
+
+def test_shornikov_2018_activity_methods_are_bound_to_equations_and_mutation(
+    monkeypatch,
+) -> None:
+    import simulator.battery.migrate as migration_module
+
+    path = (
+        REPO_ROOT
+        / "data/literature/extracts/shornikov-2018-spinel-solid-solutions.yaml"
+    )
+    methods = {
+        "eq27": ("27", 5, 1451, 4, "Activity a_MgO using Eq. (27)."),
+        "eq28": ("28", 5, 1451, 4, "Activity a_Al2O3 using Eq. (28)."),
+        "eq41": ("41", 7, 1453, 6, "Activity a_MgO using Eq. (41)."),
+        "eq42": ("42", 7, 1453, 6, "Activity a_Al2O3 using Eq. (42)."),
+        "t3_aal2o3_eq29": (
+            "29",
+            6,
+            1452,
+            5,
+            "Gibbs-Duhem integration, Eq. (29).",
+        ),
+    }
+
+    def assert_rows_are_not_comparisons() -> None:
+        observations = _migrate_extract_path(path)
+        for suffix, (
+            equation,
+            page,
+            published_page,
+            pdf_page,
+            printed_method,
+        ) in methods.items():
+            rows = [
+                row
+                for row in observations.values()
+                if row.source_id == "shornikov-2018-spinel-solid-solutions"
+                and f"_{suffix}" in row.observation_id
+            ]
+            assert len(rows) == 12, suffix
+            for row in rows:
+                assert row.identity.temperature_K.is_value
+                assert row.identity.temperature_K.value == Decimal("2100")
+                assert row.point_conditions is not None
+                pressure_kind = row.point_conditions["pressure_kind"]
+                assert pressure_kind.state.is_unknown
+                assert pressure_kind.locator is not None
+                oxygen = row.point_conditions["fO2_Pa"]
+                assert oxygen.state.is_value
+                assert oxygen.locator is not None
+                assert row.derivation is not None
+                method = row.derivation.method
+                assert method is not None
+                assert method.state.value == printed_method
+                assert method.locator is not None
+                assert method.locator.page == page
+                assert method.locator.published_page == published_page
+                assert method.locator.pdf_page_index == pdf_page
+                assert method.locator.equation == equation
+                assert not any(
+                    notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+                    for notice in row.notices
+                ), row.observation_id
+
+    assert_rows_are_not_comparisons()
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migration_module,
+            "_provenance_from_extract",
+            _provenance_classifier_at_revision(_GREEN_MIGRATION_SHA),
+        )
+        with pytest.raises(AssertionError):
+            assert_rows_are_not_comparisons()
+
+
+def test_selected_extract_migration_delta_examples(
     tmp_path: Path, monkeypatch
 ) -> None:
     import simulator.battery.migrate as migration_module
 
-    green = "0ef47e3c09508b4b7a04e2fa09ac8098f77fafca"
+    green = _GREEN_MIGRATION_SHA
     paths = (
         "data/literature/extracts/arutyunyan-2005-magnesium-silicate-activities.yaml",
         "data/literature/extracts/kems-055-kambayashi-1983.yaml",
@@ -666,20 +857,6 @@ def test_real_row_migration_diff_from_green_changes_only_allowed_sources(
     for relative_path in paths:
         candidate.update(_migrate_extract_path(REPO_ROOT / relative_path))
 
-    def flatten(value, prefix=""):
-        if isinstance(value, dict):
-            result = {}
-            for key, child in value.items():
-                path = f"{prefix}.{key}" if prefix else str(key)
-                result.update(flatten(child, path))
-            return result
-        if isinstance(value, (list, tuple)):
-            result = {}
-            for index, child in enumerate(value):
-                result.update(flatten(child, f"{prefix}[{index}]"))
-            return result
-        return {prefix: value}
-
     field_counts_by_source = {}
     changed_ids_by_source = {}
     for source_id in {row.source_id for row in (*baseline.values(), *candidate.values())}:
@@ -704,8 +881,8 @@ def test_real_row_migration_diff_from_green_changes_only_allowed_sources(
                 changed_fields["row_removed"] += 1
                 changed_ids.add(observation_id)
                 continue
-            left = flatten(before[observation_id])
-            right = flatten(after[observation_id])
+            left = _flatten_migration_payload(before[observation_id])
+            right = _flatten_migration_payload(after[observation_id])
             for field in left.keys() | right.keys():
                 if (
                     field not in left
@@ -747,6 +924,193 @@ def test_real_row_migration_diff_from_green_changes_only_allowed_sources(
     )
     for source_id, fields in sorted(field_counts_by_source.items()):
         print(f"REAL_ROW_DIFF {source_id}: {dict(sorted(fields.items()))}")
+
+
+@pytest.fixture(scope="session")
+def _corpus_migration_inputs(tmp_path_factory):
+    source_paths = {}
+    for path in discover_extracts(REPO_ROOT / "data/literature/extracts"):
+        document = yaml.safe_load(path.read_text(encoding="utf-8"))
+        source_id = (
+            str(document.get("source_id") or path.stem)
+            if isinstance(document, Mapping)
+            else path.stem
+        )
+        source_paths.setdefault(source_id, []).append(path)
+
+    changed_paths = set(
+        subprocess.run(
+            [
+                "git",
+                "diff",
+                "--name-only",
+                _GREEN_MIGRATION_SHA,
+                "--",
+                "data/literature/extracts",
+            ],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout.splitlines()
+    )
+    expected_changed_extract_paths = {
+        f"data/literature/extracts/{source_id}.yaml"
+        for source_id in _CHANGED_CORPUS_EXTRACT_SOURCE_IDS
+    }
+    assert changed_paths == expected_changed_extract_paths
+
+    green_directory = tmp_path_factory.mktemp("green-extracts")
+    green_overrides = {}
+    for relative_path in sorted(changed_paths):
+        source_text = subprocess.run(
+            ["git", "show", f"{_GREEN_MIGRATION_SHA}:{relative_path}"],
+            cwd=REPO_ROOT,
+            check=True,
+            capture_output=True,
+            text=True,
+        ).stdout
+        green_path = green_directory / Path(relative_path).name
+        green_path.write_text(source_text, encoding="utf-8")
+        green_document = yaml.safe_load(source_text)
+        green_source_id = (
+            str(green_document.get("source_id") or green_path.stem)
+            if isinstance(green_document, Mapping)
+            else green_path.stem
+        )
+        assert green_source_id in source_paths
+        green_overrides[relative_path] = green_path
+
+    sources_by_shard = {shard: [] for shard in range(_CORPUS_CENSUS_SHARDS)}
+    for source_id in sorted(source_paths):
+        shard = int.from_bytes(
+            hashlib.sha256(source_id.encode("utf-8")).digest(), "big"
+        )
+        sources_by_shard[shard % _CORPUS_CENSUS_SHARDS].append(source_id)
+
+    return source_paths, green_overrides, sources_by_shard
+
+
+def test_corpus_sources_partition_into_exactly_one_sha256_shard(
+    _corpus_migration_inputs,
+) -> None:
+    source_paths, _green_overrides, sources_by_shard = _corpus_migration_inputs
+    assignments = [
+        source_id
+        for shard_sources in sources_by_shard.values()
+        for source_id in shard_sources
+    ]
+    assert len(assignments) == len(set(assignments)) == len(source_paths)
+    assert set(assignments) == set(source_paths)
+    assert _APPROVED_CORPUS_SOURCE_IDS <= set(source_paths)
+    tip_sha = subprocess.run(
+        ["git", "rev-parse", "HEAD"],
+        cwd=REPO_ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    ).stdout.strip()
+    assert len(tip_sha) == 40
+    print(f"CORPUS_ARMS green={_GREEN_MIGRATION_SHA} tip={tip_sha}")
+
+
+@pytest.mark.parametrize("shard", range(_CORPUS_CENSUS_SHARDS))
+def test_fresh_migration_corpus_delta_is_within_approved_sources(
+    shard: int,
+    _corpus_migration_inputs,
+    monkeypatch,
+    capsys,
+) -> None:
+    import simulator.battery.migrate as migration_module
+
+    shard_cpu_start = time.process_time()
+    source_paths, green_overrides, sources_by_shard = _corpus_migration_inputs
+    source_ids = sources_by_shard[shard]
+    tip_paths = sorted(
+        path for source_id in source_ids for path in source_paths[source_id]
+    )
+    green_paths = [
+        green_overrides.get(path.relative_to(REPO_ROOT).as_posix(), path)
+        for path in tip_paths
+    ]
+
+    tip = Migrator(root=REPO_ROOT)
+    for path in tip_paths:
+        tip._migrate_extract(path)
+    tip.finalize()
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migration_module,
+            "_provenance_from_extract",
+            _provenance_classifier_at_revision(_GREEN_MIGRATION_SHA),
+        )
+        green = Migrator(root=REPO_ROOT)
+        for path in green_paths:
+            green._migrate_extract(path)
+        green.finalize()
+
+    assert green.result.works == tip.result.works
+    assert green.result.experiments == tip.result.experiments
+    assert set(green.result.observations) == set(tip.result.observations)
+
+    field_counts_by_source = {}
+    changed_ids_by_source = {}
+    for observation_id, before in green.result.observations.items():
+        after = tip.result.observations[observation_id]
+        left = _flatten_migration_payload(to_plain(before))
+        right = _flatten_migration_payload(to_plain(after))
+        changed_fields = [
+            field
+            for field in left.keys() | right.keys()
+            if field not in left or field not in right or left[field] != right[field]
+        ]
+        if not changed_fields:
+            continue
+        source_id = after.source_id or before.source_id
+        assert source_id is not None
+        field_counts_by_source.setdefault(source_id, Counter()).update(changed_fields)
+        changed_ids_by_source.setdefault(source_id, set()).add(observation_id)
+
+    assert set(field_counts_by_source) <= _APPROVED_CORPUS_SOURCE_IDS
+    for source_id in {
+        "kems-021-plante-1992-feo",
+        "shornikov-2018-spinel-solid-solutions",
+    }:
+        assert all(
+            field.startswith(("derivation.method", "provenance", "notices"))
+            for field in field_counts_by_source.get(source_id, {})
+        ), source_id
+    shornikov_2018_rows = changed_ids_by_source.get(
+        "shornikov-2018-spinel-solid-solutions", set()
+    )
+    unexpected_shornikov_2018_rows = sorted(
+        observation_id
+        for observation_id in shornikov_2018_rows
+        if not any(
+            f"_eq{equation}" in observation_id.casefold()
+            for equation in (27, 28, 29, 41, 42)
+        )
+    )
+    assert not unexpected_shornikov_2018_rows, unexpected_shornikov_2018_rows
+    shard_cpu_seconds = time.process_time() - shard_cpu_start
+    assert shard_cpu_seconds < 300, (shard, shard_cpu_seconds)
+    with capsys.disabled():
+        print(
+            f"CORPUS_SHARD {shard:03d}/{_CORPUS_CENSUS_SHARDS}: "
+            f"sources={len(source_ids)} changed={len(field_counts_by_source)} "
+            f"cpu_s={shard_cpu_seconds:.3f}"
+        )
+        for source_id, fields in sorted(field_counts_by_source.items()):
+            print(
+                f"CORPUS_DELTA {source_id}: fields={sum(fields.values())} "
+                f"{dict(sorted(fields.items()))}"
+            )
+            if source_id == "shornikov-2018-spinel-solid-solutions":
+                print(
+                    f"CORPUS_ROWS {source_id}: "
+                    f"{sorted(changed_ids_by_source[source_id])}"
+                )
 
 
 def test_fold_one_classifier_mutation_breaks_lopatin_and_shornikov_rows(
