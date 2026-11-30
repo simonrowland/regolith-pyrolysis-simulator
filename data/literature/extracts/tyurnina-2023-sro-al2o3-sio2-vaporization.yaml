@@ -363,7 +363,14 @@ species:
         table: '3'
         row_label: sample 10
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample number and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives 2.078380 Pa from the
+          printed SiO term alone,
+          with a printed-input rounding interval starting at 2.075368 Pa, above
+          the printed p(O)=2.07 Pa upper edge of 2.075000 Pa. The Sr cell is
+          blank and contributes no printed term. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:

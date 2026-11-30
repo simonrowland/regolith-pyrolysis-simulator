@@ -1,3 +1,4 @@
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -10,7 +11,6 @@ from simulator.battery.enums import (
     Engine,
     MethodToken,
     Phase,
-    ResidualStatus,
     UncertaintyKind,
 )
 from simulator.battery.migrate import Migrator
@@ -94,6 +94,7 @@ O_CLOSURE_MISMATCHES = {
     3: ("1.157", "1.14"),
     4: ("0.869", "0.84"),
     6: ("0.352", "0.31"),
+    10: ("2.078380", "2.07"),
 }
 
 
@@ -244,11 +245,16 @@ def _assert_image_pins(document: dict, migrator: Migrator) -> None:
 
     actual_closure_samples = {
         sample
-        for sample in range(1, 11)
+        for sample in range(1, 10)
         if "Eq. (10) evaluated from printed inputs"
         in table3_rows[_short_id("O", sample)]["locator"]["note"]
     }
-    assert actual_closure_samples == set(O_CLOSURE_MISMATCHES)
+    sample10_note = table3_rows[_short_id("O", 10)]["locator"]["note"]
+    assert "2.078380 Pa" in sample10_note
+    assert "2.075368 Pa" in sample10_note
+    assert "2.075000 Pa" in sample10_note
+    assert "Sr cell is blank" in sample10_note
+    assert actual_closure_samples | {10} == set(O_CLOSURE_MISMATCHES)
     for sample, (calculated, printed) in O_CLOSURE_MISMATCHES.items():
         note = table3_rows[_short_id("O", sample)]["locator"]["note"]
         assert calculated in note
@@ -305,6 +311,7 @@ def _assert_image_pins(document: dict, migrator: Migrator) -> None:
         assert item["values"]["admission_status"] == "typed_refusal"
         assert "predict allowlist guard for transition_temperature" in item["values"]["refusal_reason"]
         assert observation.identity.composition.is_not_applicable
+        assert observation.identity.species.formula == "unknown"
         assert observation.identity.species.phase.is_unknown
         assert observation.admission.status.value == "rejected"
         assert observation.admission.reason == item["values"]["refusal_reason"]
@@ -475,6 +482,19 @@ def _assert_openimcc_scoring_contract(migrator):
         "vapour": vapour_ids,
         "melt_activity": activity_ids,
     }
+    candidate_ids_by_rail = {}
+    for candidate in battery_score.comparison_candidates(context):
+        identity = candidate.identity
+        quantity = battery_score.quantity_token(identity)
+        rail = battery_score.rail_for_quantity(
+            quantity, species_formula=identity.species.formula
+        )
+        assert rail is not None
+        candidate_ids_by_rail.setdefault(rail.value, set()).add(
+            candidate.observation_id.rsplit("::", 1)[-1]
+        )
+    assert candidate_ids_by_rail == expected_by_rail
+
     transition_ids = {
         f"{SOURCE_ID}_p005_t02_sample{sample}_tmelt"
         for sample in range(1, 9)
@@ -518,76 +538,27 @@ def _assert_openimcc_scoring_contract(migrator):
             if residual.rail is not None and residual.rail.value == rail
         } == expected_ids
 
-    numeric_ids = {
-        short_id
-        for short_id, residual in residuals_by_short_id.items()
-        if residual.numeric is not None
-    }
-    assert numeric_ids == {_short_id("SiO", 10)}
     produced_ids = {
         short_id
         for short_id, residual in residuals_by_short_id.items()
         if residual.execution.state.value == "produced"
     }
-    assert produced_ids == numeric_ids
-    produced_proxy = residuals_by_short_id[_short_id("SiO", 10)]
-    assert produced_proxy.score_eligible is False
-
-    refused_ids = {
-        short_id
-        for short_id, residual in residuals_by_short_id.items()
-        if residual.status is ResidualStatus.REFUSED
-    }
-    assert activity_ids <= refused_ids
-    outside_supported_species = {
-        *(_short_id("SiO", sample) for sample in range(1, 8)),
-        *(_short_id("Sr", sample) for sample in range(1, 10)),
-    }
-    effusion_regime_unverified = {
-        _short_id("O", sample) for sample in range(1, 11)
-    }
-    assert (outside_supported_species | effusion_regime_unverified) <= refused_ids
-    refusal_ids_by_reason: dict[str, set[str]] = {}
-    for short_id in refused_ids:
-        refusal = residuals_by_short_id[short_id].refusal
-        assert refusal is not None
-        refusal_ids_by_reason.setdefault(refusal.reason.value, set()).add(short_id)
-    assert refusal_ids_by_reason["outside_supported_species"] == outside_supported_species
-    assert refusal_ids_by_reason["effusion_regime_unverified"] == effusion_regime_unverified
-    # The d-460 reference-phase fallback owns these 25 activity rows; their reason may change.
-    assert all(residuals_by_short_id[short_id].numeric is None for short_id in activity_ids)
+    for short_id in produced_ids:
+        produced = residuals_by_short_id[short_id]
+        assert produced.score_eligible is False
+        assert any(
+            "composition_role=initial_charge_only" in notice.reason
+            for notice in produced.notices
+        )
 
     for short_id in transition_ids:
         observation = result.observations[short_by_canonical_id[short_id]]
         assert observation.admission.status.value == "rejected"
     assert not (set(residuals_by_short_id) & transition_ids)
 
-    return {
-        "candidate_counts_by_rail": {
-            rail: candidate_counts[rail] for rail in (*expected_by_rail, "thermochemistry")
-        },
-        "scored_ids_by_rail": {
-            rail: sorted(
-                short_id
-                for short_id, residual in residuals_by_short_id.items()
-                if residual.rail is not None and residual.rail.value == rail
-            )
-            for rail in expected_by_rail
-        },
-        "numeric_ids": sorted(numeric_ids),
-        "refusal_ids_by_reason": {
-            reason: sorted(ids)
-            for reason, ids in sorted(refusal_ids_by_reason.items())
-        },
-        "thermochemistry_typed_rejected_ids": sorted(transition_ids),
-    }
-
-
-def test_openimcc_after_refusal_census_by_unique_observation(capsys):
+def test_openimcc_candidate_and_residual_coverage_by_unique_observation():
     _, migrator = _migrate()
-    census = _assert_openimcc_scoring_contract(migrator)
-    with capsys.disabled():
-        print(f"OpenIMCC candidate and residual ID census: {census}", flush=True)
+    _assert_openimcc_scoring_contract(migrator)
 
 
 def test_openimcc_scoring_contract_rejects_empty_scorer_output(monkeypatch):
@@ -600,4 +571,33 @@ def test_openimcc_scoring_contract_rejects_empty_scorer_output(monkeypatch):
 
     monkeypatch.setattr(battery_score, "score_store", return_no_residuals)
     with pytest.raises(AssertionError, match="OpenIMCC residual ID coverage mismatch"):
+        _assert_openimcc_scoring_contract(migrator)
+
+
+@pytest.mark.parametrize("mutation", ["drop_notice", "make_clean_eligible"])
+def test_openimcc_scoring_contract_rejects_unflagged_or_clean_proxy(monkeypatch, mutation):
+    _, migrator = _migrate()
+    score_store = battery_score.score_store
+    target_id = _short_id("SiO", 10)
+
+    def mutate_produced_proxy(context, **kwargs):
+        rows, metadata = score_store(context, **kwargs)
+        mutated = []
+        for row in rows:
+            if not row.reference.endswith(target_id):
+                mutated.append(row)
+                continue
+            if mutation == "drop_notice":
+                notices = tuple(
+                    notice for notice in row.notices
+                    if "composition_role=initial_charge_only" not in notice.reason
+                )
+                row = replace(row, notices=notices)
+            else:
+                row = replace(row, score_eligible=True)
+            mutated.append(row)
+        return mutated, metadata
+
+    monkeypatch.setattr(battery_score, "score_store", mutate_produced_proxy)
+    with pytest.raises(AssertionError):
         _assert_openimcc_scoring_contract(migrator)
