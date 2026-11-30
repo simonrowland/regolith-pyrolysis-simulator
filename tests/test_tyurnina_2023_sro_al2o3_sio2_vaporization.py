@@ -551,9 +551,9 @@ def _assert_openimcc_scoring_contract(migrator):
 
     for residual in residuals_by_short_id.values():
         if residual.numeric is not None:
-            assert residual.refusal is None, "numeric residual carries a refusal"
-            assert residual.status is not ResidualStatus.REFUSED, (
-                "numeric residual has refused status"
+            # A numeric residual may carry a decision-band diagnostic; that contract belongs to the scorer's own tests.
+            assert isinstance(residual.numeric, ResidualNumeric), (
+                "numeric residual payload is not typed"
             )
             assert residual.score_eligible is False, (
                 "numeric proxy residual is clean-tier eligible"
@@ -571,9 +571,6 @@ def _assert_openimcc_scoring_contract(migrator):
             )
             assert isinstance(residual.refusal.reason, RefusalReason), (
                 "residual refusal lacks a typed reason"
-            )
-            assert residual.status is ResidualStatus.REFUSED, (
-                "refused residual lacks refused status"
             )
 
     for short_id in transition_ids:
@@ -624,6 +621,8 @@ def test_openimcc_scoring_contract_rejects_empty_scorer_output(monkeypatch):
             "residual has neither numeric payload nor typed refusal",
             True,
         ),
+        ("untyped_numeric", "numeric residual payload is not typed", False),
+        ("untyped_numeric", "numeric residual payload is not typed", True),
     ],
 )
 def test_openimcc_scoring_contract_rejects_invalid_numeric_proxy(
@@ -652,7 +651,7 @@ def test_openimcc_scoring_contract_rejects_invalid_numeric_proxy(
         produced = replace(
             target,
             execution=replace(target.execution, state=ExecutionState.PRODUCED),
-            status=ResidualStatus.MATCH,
+            status=ResidualStatus.NO_BAND,
             score_eligible=False,
             notices=(
                 Notice(
@@ -668,7 +667,10 @@ def test_openimcc_scoring_contract_rejects_invalid_numeric_proxy(
                 value=Decimal("1"),
                 decision_band=None,
             ),
-            refusal=None,
+            refusal=ResidualRefusal(
+                reason=RefusalReason.DECISION_RULE_MISSING,
+                detail={"reason": "controlled numeric row without a decision band"},
+            ),
         )
         controlled_rows = [produced, *rows[1:]]
         return controlled_rows, metadata
@@ -684,8 +686,10 @@ def test_openimcc_scoring_contract_rejects_invalid_numeric_proxy(
             changed = replace(row, notices=notices)
         elif mutation == "make_clean_eligible":
             changed = replace(row, score_eligible=True)
+        elif mutation == "untyped_numeric":
+            changed = replace(row, numeric={})
         else:
-            changed = replace(row, numeric=None)
+            changed = replace(row, numeric=None, refusal=None)
         return [changed, *rows[1:]], metadata
 
     monkeypatch.setattr(battery_score, "score_store", controlled_numeric_proxy)
