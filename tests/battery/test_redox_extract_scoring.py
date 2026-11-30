@@ -2382,7 +2382,7 @@ def _borisov_score_context(*, vacuum=False, named_valence=False):
             experiment.pressure_environment,
             total_pressure_Pa=F.located(
                 Value.point_of(Decimal("1e-4")),
-                note="printed vacuum during run",
+                note="printed sample pressure during vacuum run",
             ),
         )
     experiment = replace(experiment, **changes)
@@ -2675,7 +2675,7 @@ def test_redox_dispatcher_types_named_valence_and_vacuum_substitution():
                     bound_operator="<=",
                     bound_value=Decimal("1e-4"),
                 ),
-                note="printed vacuum during run",
+                note="printed sample pressure during vacuum run",
             ),
         ),
     )
@@ -2814,7 +2814,8 @@ def test_vacuum_pressure_owner_is_called_once_with_printed_oxygen(monkeypatch):
         pressure_environment=replace(
             experiment.pressure_environment,
             total_pressure_Pa=F.located(
-                Value.point_of(Decimal("0.0001")), note="printed vacuum during run"
+                Value.point_of(Decimal("0.0001")),
+                note="printed sample pressure during vacuum run",
             ),
         ),
     )
@@ -3156,7 +3157,7 @@ def test_selected_pressure_prevents_notice_from_claiming_vacuum_fallback(monkeyp
                     bound_operator="<=",
                     bound_value=Decimal("0.0001"),
                 ),
-                note="printed vacuum during run",
+                note="printed sample pressure during vacuum run",
             ),
         ),
     )

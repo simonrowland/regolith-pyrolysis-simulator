@@ -461,9 +461,10 @@ def test_knudsen_chamber_vacuum_not_commanded_oxygen_for_melt_activity() -> None
 
     Film: FeO–SiO2 liquid activity, no stated sample oxygen, chamber total
     0.0001 Pa with a during-run vacuum locator. Chamber pressure stays on the
-    pressure_boundary waypoint. This activity has no effusion closure: it is
-    not a vapour quantity and its bench records no cell material. Under d-180,
-    the open sample therefore receives numeric tier-4 intrinsic fO2.
+    pressure_boundary waypoint and is not admitted as sample oxygen. This
+    activity has no effusion closure: it is not a vapour quantity and its
+    bench records no cell material. The recorded Knudsen vacuum uses the
+    flagged DP-019 sample-oxygen default.
     """
 
     from simulator.battery.enums import Quantity
@@ -480,6 +481,7 @@ def test_knudsen_chamber_vacuum_not_commanded_oxygen_for_melt_activity() -> None
         composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
         formula="SiO2",
     )
+    experiment = replace(experiment, method=State.of(MethodToken.KNUDSEN_EFFUSION))
     experiment = replace(
         experiment,
         pressure_environment=replace(
@@ -532,14 +534,15 @@ def test_knudsen_chamber_vacuum_not_commanded_oxygen_for_melt_activity() -> None
         quantity=Quantity.ACTIVITY,
     )
     assert resolved is not None
-    assert resolved.tier == 4
-    assert resolved.route == "fo2_vacuum_cell_proxy"
+    assert resolved.tier == 3
+    assert resolved.route == "dp019_vacuum_boundary"
     assert resolved.borrowed is False
+    assert resolved.policy is not None and resolved.policy.id == "DP-019"
     from simulator.battery.fo2_ladder import fo2_tier_notice
 
-    assert fo2_tier_notice(Quantity.ACTIVITY, resolved).kind is (
-        NoticeKind.FO2_VACUUM_CELL_PROXY
-    )
+    notice = fo2_tier_notice(Quantity.ACTIVITY, resolved)
+    assert notice is not None and notice.kind is NoticeKind.METHOD_IMPLIED
+    assert notice.policy is not None and notice.policy.id == "DP-019"
     melt = list(
         melt_activity_requests(
             inputs,
@@ -555,8 +558,8 @@ def test_knudsen_chamber_vacuum_not_commanded_oxygen_for_melt_activity() -> None
     ]
     assert commanded
     assert all(item["fO2_log"] == resolved.log10_fO2_bar for item in commanded)
-    assert all(item["fO2_tier"] == 4 for item in commanded)
-    assert all(item["fO2_route"] == "fo2_vacuum_cell_proxy" for item in commanded)
+    assert all(item["fO2_tier"] == 3 for item in commanded)
+    assert all(item["fO2_route"] == "dp019_vacuum_boundary" for item in commanded)
     assert all(item["fO2_borrowed"] is False for item in commanded)
     openimcc = activity_request_for_engine(experiment, observation, "openimcc")
     assert openimcc is not None
@@ -571,7 +574,7 @@ def test_non_knudsen_vacuum_bound_and_knudsen_row_oxygen_controls() -> None:
     from simulator.battery.waypoints import ReadinessStatus, oxygen_condition
     from tests.battery.test_melt_activity_requirements import _case, _composition
 
-    # Non-Knudsen (langmuir): chamber vacuum upper bound remains a usable oxygen route.
+    # Non-Knudsen (langmuir): sample-located vacuum bound remains usable.
     experiment, bench, observation = _case(
         composition=_composition(("FeO", "0.2"), ("SiO2", "0.8")),
         formula="SiO2",
@@ -583,7 +586,7 @@ def test_non_knudsen_vacuum_bound_and_knudsen_row_oxygen_controls() -> None:
             experiment.pressure_environment,
             total_pressure_Pa=f.located(
                 Value.point_of(_CHAMBER_PA),
-                note="printed vacuum during run",
+                note="printed sample pressure during vacuum run",
             ),
         ),
     )
@@ -599,7 +602,12 @@ def test_non_knudsen_vacuum_bound_and_knudsen_row_oxygen_controls() -> None:
     assert selected is not None
     assert selected.route == "vacuum_total_pressure_upper_bound"
     assert selected.value.point == Decimal("-9")
-    melt = melt_activity_requests(collect_consumer_inputs(experiment, bench, observation))
+    melt = melt_activity_requests(
+        collect_consumer_inputs(experiment, bench, observation),
+        experiment=experiment,
+        bench=bench,
+        observation=observation,
+    )
     applicable = [
         item for item in melt
         if item.readiness.status is not ReadinessStatus.NOT_APPLICABLE
@@ -621,6 +629,7 @@ def test_non_knudsen_vacuum_bound_and_knudsen_row_oxygen_controls() -> None:
     )
     knudsen = replace(
         knudsen,
+        method=State.of(MethodToken.KNUDSEN_EFFUSION),
         pressure_environment=replace(
             knudsen.pressure_environment,
             total_pressure_Pa=f.located(

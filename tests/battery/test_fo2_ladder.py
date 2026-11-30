@@ -1221,7 +1221,7 @@ def test_unsupported_container_uses_typed_vacuum_default_not_ambient() -> None:
         pressure_environment=replace(
             plain.pressure_environment,
             total_pressure_Pa=F.located(
-                Decimal("1e-6"), page=1, note="chamber vacuum"
+                Decimal("1e-6"), page=1, note="printed sample pressure during vacuum run"
             ),
         ),
     )

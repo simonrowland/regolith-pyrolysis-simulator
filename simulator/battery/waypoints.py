@@ -1691,6 +1691,13 @@ def _is_vacuum_pressure_method(experiment: Experiment | None) -> bool:
         MethodToken.SOLAR_FURNACE_PYROLYSIS,
     }:
         return False
+    return any(
+        _names_vacuum_fO2(description)
+        for description in _vacuum_method_descriptions(experiment)
+    )
+
+
+def _vacuum_method_descriptions(experiment: Experiment) -> tuple[str, ...]:
     descriptions = []
     note = experiment.pressure_environment.cell_internal_pressure_note
     if note is not None and note.state.is_value:
@@ -1701,48 +1708,113 @@ def _is_vacuum_pressure_method(experiment: Experiment | None) -> bool:
     container = experiment.sample.container
     if container is not None and container.state.is_value:
         descriptions.append(str(container.state.value).casefold())
-    return any(
-        "vacuum" in description or "evacuated" in description
-        for description in descriptions
-    )
+    return tuple(descriptions)
 
 
 def _is_vacuum_fO2_evidence(
-    experiment: Experiment | None, observation: Observation | None
+    experiment: Experiment | None,
+    observation: Observation | None,
+    *,
+    located_pressure_description: object | None = None,
 ) -> bool:
-    if experiment is not None and experiment.method.is_value:
-        method = experiment.method.value
-        if (
-            method is MethodToken.KNUDSEN_EFFUSION
-            or _is_vacuum_pressure_method(experiment)
-        ):
-            return True
-        method_text = getattr(method, "value", method)
-        if _names_vacuum_fO2(method_text):
-            return True
     atmosphere = (
         None
         if observation is None
         else (observation.point_conditions or {}).get("atmosphere")
     )
-    if atmosphere is None or not atmosphere.state.is_value:
+    if atmosphere is not None and atmosphere.state.is_value:
+        value = atmosphere.state.value
+        if isinstance(value, Value):
+            value = value.categorical if value.kind is ValueKind.CATEGORICAL else None
+        return _names_vacuum_fO2(value)
+    descriptions = (
+        () if experiment is None else _vacuum_method_descriptions(experiment)
+    )
+    pressure_descriptions = []
+    if experiment is not None:
+        pressure_descriptions.append(
+            experiment.pressure_environment.total_pressure_Pa
+        )
+    if observation is not None:
+        pressure_descriptions.append(
+            (observation.point_conditions or {}).get("total_pressure_Pa")
+        )
+    located_pressure_text = []
+    for located in pressure_descriptions:
+        if located is not None and located.locator is not None:
+            note = located.locator.note
+            if note is not None:
+                located_pressure_text.append(str(note))
+    if located_pressure_description is not None:
+        located_pressure_text.append(str(located_pressure_description))
+    descriptions = (*descriptions, *located_pressure_text)
+    if any(_disqualifies_vacuum_fO2(description) for description in descriptions):
         return False
-    value = atmosphere.state.value
-    if isinstance(value, Value):
-        value = value.categorical if value.kind is ValueKind.CATEGORICAL else None
-    return _names_vacuum_fO2(value)
+    if experiment is not None and experiment.fO2_control is not None:
+        channel = experiment.fO2_control.channel
+        if channel.is_value and channel.value is FO2Channel.GAS_MIX:
+            return False
+    if experiment is not None and experiment.method.is_value:
+        method = experiment.method.value
+        if method is MethodToken.KNUDSEN_EFFUSION or _is_vacuum_pressure_method(
+            experiment
+        ):
+            return True
+        method_text = getattr(method, "value", method)
+        if _names_vacuum_fO2(method_text):
+            return True
+    return any(_names_vacuum_fO2(description) for description in located_pressure_text)
 
 
 def _names_vacuum_fO2(value: object) -> bool:
     if not isinstance(value, str):
         return False
+    normalized, disqualified = _normalized_vacuum_fO2_text(value)
+    if disqualified:
+        return False
+    return re.search(
+        r"\b(?:vacuum|evacuated)\b",
+        normalized,
+    ) is not None
+
+
+def _disqualifies_vacuum_fO2(value: object) -> bool:
+    if not isinstance(value, str):
+        return False
+    return _normalized_vacuum_fO2_text(value)[1]
+
+
+def _normalized_vacuum_fO2_text(value: str) -> tuple[str, bool]:
     normalized = " ".join(
-        value.casefold().replace("-", " ").replace("_", " ").split()
+        value.casefold()
+        .replace("-", " ")
+        .replace("_", " ")
+        .replace("’", "'")
+        .split()
     )
-    return any(
-        marker in normalized
-        for marker in ("vacuum", "knudsen", "langmuir free evaporation")
+    disqualified = bool(
+        re.search(
+            r"\b(?:not|never|isn't|wasn't|weren't|is not|was not|were not)\b"
+            r".{0,30}\b(?:under|in|inside|a\s+)?\s*vacuum\b",
+            normalized,
+        )
+        or re.search(
+            r"\b(?:not|never|isn't|wasn't|weren't|is not|was not|were not)\s+evacuated\b",
+            normalized,
+        )
+        or re.search(
+            r"\bwithout\s+(?:being\s+)?(?:under|in)\s+(?:a\s+)?vacuum\b",
+            normalized,
+        )
+        or re.search(r"\bno\b.{0,20}\bvacuum\b", normalized)
+        or re.search(r"\bnon\s+vacuum\b", normalized)
+        or "vacuum free" in normalized
+        or any(
+            marker in normalized
+            for marker in ("historical", "historically", "previously", "formerly")
+        )
     )
+    return normalized, disqualified
 
 
 def effective_escape_area(experiment: Experiment, bench: Bench) -> WaypointResult:
@@ -2151,20 +2223,11 @@ def _decimal_state_pa(raw: object) -> Decimal | None:
     return None
 
 
-def vacuum_bound_pressure_pa(
+def _vacuum_pressure_candidate(
     experiment: Experiment,
     bench: Bench | None,
     observation: Observation | None,
-) -> Decimal | None:
-    """Printed vacuum upper bound in pascals when the row or note says vacuum.
-
-    The same predicate decides the vacuum waypoint and the score admission.
-    A unit conversion counts only when ``pressure_has_only_unit_conversion``
-    accepts it. Stored method or atmosphere evidence can qualify the pressure
-    bound when its locator note does not name vacuum. Apparatus ultimate vacuum
-    is not this bound.
-    """
-
+) -> tuple[Waypoint, Located, bool] | None:
     boundary = _prediction_pressure_waypoint(
         pressure_boundary(experiment, bench, observation), experiment.method
     )
@@ -2176,21 +2239,88 @@ def vacuum_bound_pressure_pa(
     located_pressure = experiment.pressure_environment.total_pressure_Pa
     if boundary.route == "observation_total_pressure_Pa" and observation is not None:
         located_pressure = (observation.point_conditions or {}).get("total_pressure_Pa")
-    locator_note = (
-        str(located_pressure.locator.note or "").lower()
-        if located_pressure is not None and located_pressure.locator is not None
-        else ""
-    )
     from simulator.battery.source_oxygen import pressure_has_only_unit_conversion
 
     if located_pressure is None or not pressure_has_only_unit_conversion(located_pressure):
         return None
-    locator_names_vacuum = any(
-        token in locator_note
-        for token in ("vacuum", "residual", "chamber pressure", "during evaporation")
+    note = (
+        str(located_pressure.locator.note or "").casefold()
+        if located_pressure.locator is not None
+        else ""
     )
-    if not locator_names_vacuum and not _is_vacuum_fO2_evidence(
-        experiment, observation
+    note = " ".join(note.replace("-", " ").replace("_", " ").split())
+    sample_pressure = bool(
+        re.search(
+            r"\b(?:total\s+)?pressure\b.{0,50}\b(?:at|near|around|in|within)\s+(?:the\s+)?(?:sample(?:\s+region)?|melt|crucible)\b",
+            note,
+        )
+        or re.search(
+            r"\b(?:sample(?:\s+region)?|melt|crucible)\s+(?:total\s+)?pressure\b",
+            note,
+        )
+        or re.search(
+            r"\b(?:gauge|chamber)\s+to\s+(?:the\s+)?sample\s+pressure\s+transfer\b",
+            note,
+        )
+        or (
+            "sample" in note
+            and any(
+                marker in note
+                for marker in (
+                    "conductance correction",
+                    "pressure ratio",
+                    "pressure transfer",
+                )
+            )
+        )
+    )
+    return boundary, located_pressure, sample_pressure
+
+
+def vacuum_pressure_limit_context(
+    experiment: Experiment,
+    bench: Bench | None,
+    observation: Observation | None,
+) -> str | None:
+    candidate = _vacuum_pressure_candidate(experiment, bench, observation)
+    if candidate is None:
+        return None
+    boundary, located_pressure, sample_pressure = candidate
+    if sample_pressure or boundary.value.kind is not ValueKind.BOUND:
+        return None
+    return (
+        "recorded total_pressure_Pa upper bound retained as context "
+        f"(value={boundary.value!r}, locator={located_pressure.locator!r}); "
+        "NOT IMAGE-CHECKED; locator does not establish sample pressure or "
+        "a sample-transfer basis, "
+        "so this bound is not used as sample oxygen"
+    )
+
+
+def vacuum_bound_pressure_pa(
+    experiment: Experiment,
+    bench: Bench | None,
+    observation: Observation | None,
+) -> Decimal | None:
+    """Sample-applicable printed vacuum upper bound in pascals.
+
+    Pressure applies only when its locator places it at the sample or records
+    a sample-transfer basis. Apparatus ultimate vacuum is not this bound.
+    """
+
+    candidate = _vacuum_pressure_candidate(experiment, bench, observation)
+    if candidate is None:
+        return None
+    boundary, located_pressure, sample_pressure = candidate
+    pressure_note = (
+        None
+        if located_pressure.locator is None
+        else located_pressure.locator.note
+    )
+    if not sample_pressure or not _is_vacuum_fO2_evidence(
+        experiment,
+        observation,
+        located_pressure_description=pressure_note,
     ):
         return None
     pressure = boundary.value
@@ -2735,8 +2865,10 @@ def oxygen_condition(
                 ),
             )
     if routes:
-        # A fired non-vacuum route is the decision. The vacuum bound is held
-        # until the unsupported-buffer and container checks below.
+        # A fired non-vacuum route remains first. Keep a qualified vacuum bound
+        # visible as a lower-priority alternative without replacing that route.
+        if vacuum_waypoint is not None:
+            routes.append(vacuum_waypoint)
         return _result(
             "oxygen_condition",
             routes,

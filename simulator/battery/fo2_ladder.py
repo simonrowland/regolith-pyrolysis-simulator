@@ -80,6 +80,7 @@ from simulator.battery.waypoints import (
     _is_vacuum_fO2_evidence,
     oxygen_condition,
     route_source_pressure_pa,
+    vacuum_pressure_limit_context,
 )
 from simulator.oxygen_buffers import log10_fo2_c_co_bar
 from simulator.physical_constants import ATM_PA_DECIMAL, BAR_PA_DECIMAL, PA_PER_BAR
@@ -216,6 +217,8 @@ def fo2_tier_notice(
             f"pO2/bar={resolved.po2_bar!r}; "
             f"log10(fO2/bar)={resolved.log10_fO2_bar:.12g}; {reason}"
         )
+        if resolved.original_reason is not None:
+            reason += f"; original_reason={resolved.original_reason}"
         policy = resolved.policy
         if policy is None:
             raise ValueError("vacuum fO2 is missing its DP-019 policy")
@@ -633,8 +636,15 @@ def _resolve_row_fo2(
     resolved_quantity = quantity or (
         None if identity is None else quantity_token(identity)
     )
+    if resolved_quantity is not None:
+        air = _air_oxygen_decision(
+            experiment, observation, identity, resolved_quantity
+        )
+        if air is not None:
+            return air
     # An unsupported printed apparatus is a gap. A vacuum route or vacuum
     # signal still selects the vacuum rung, with DP-019 as its flagged default.
+    # Located atmosphere was considered above: method defaults cannot override it.
     unsupported_print = (
         oxygen_result is not None
         and oxygen_result.absence is not None
@@ -656,6 +666,13 @@ def _resolve_row_fo2(
             if vacuum_pressure_pa.is_finite() and vacuum_pressure_pa > 0:
                 vacuum_bar = vacuum_pressure_pa / BAR_PA_DECIMAL
                 vacuum_log = math.log10(float(vacuum_bar))
+                pressure_context = (
+                    None
+                    if experiment is None
+                    else vacuum_pressure_limit_context(
+                        experiment, bench, observation
+                    )
+                )
                 return _with_policy_notice(
                     resolved_quantity,
                     ResolvedFo2(
@@ -666,14 +683,9 @@ def _resolve_row_fo2(
                         po2_bar=float(vacuum_bar),
                         pressure_pa=vacuum_pressure_pa,
                         policy=NoticePolicy(**vacuum.payload["policy"]),
+                        original_reason=pressure_context,
                     ),
                 )
-    if resolved_quantity is not None:
-        air = _air_oxygen_decision(
-            experiment, observation, identity, resolved_quantity
-        )
-        if air is not None:
-            return air
     if resolved_quantity is None:
         return None
     oxygen_pa = _DP010_AMBIENT_OXYGEN_ATM * ATM_PA_DECIMAL

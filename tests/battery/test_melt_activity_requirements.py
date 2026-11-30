@@ -345,6 +345,13 @@ def _case(
     return experiment, bench, observation
 
 
+def test_synthetic_activity_case_is_not_a_knudsen_experiment():
+    experiment, _, _ = _case(composition=None)
+
+    assert experiment.method.is_value
+    assert experiment.method.value is MethodToken.TABULATION
+
+
 def _melt(experiment, bench, observation):
     return melt_activity_requests(
         collect_consumer_inputs(experiment, bench, observation),

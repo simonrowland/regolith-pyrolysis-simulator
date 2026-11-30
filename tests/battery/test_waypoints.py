@@ -1767,7 +1767,7 @@ def test_readiness_report_passes_modelling_inputs_to_consumer_path(
     )
     pressure = factories.located(
         Value.point_of(Decimal("1")),
-        note="printed vacuum during run",
+        note="printed sample pressure during vacuum run",
     )
     experiment = replace(
         experiment,
@@ -1845,7 +1845,7 @@ def test_readiness_report_passes_modelling_inputs_to_consumer_path(
     assert all(item["flags"] == [] for item in printed["sources"][0]["engines"])
 
 
-def test_readiness_report_carries_vacuum_flag_for_real_source(
+def test_readiness_report_omits_unlocated_vacuum_bound_for_real_source(
     tmp_path, monkeypatch
 ) -> None:
     from pathlib import Path
@@ -1876,19 +1876,36 @@ def test_readiness_report_carries_vacuum_flag_for_real_source(
     observations = [
         observation_from_plain(item) for item in source_doc["observations"]
     ]
+    observation = None
+    experiment = None
+    condition = None
     for item in observations:
-        experiment = experiments.get(item.experiment_id)
-        if experiment is None:
+        candidate_experiment = experiments.get(item.experiment_id)
+        if candidate_experiment is None:
             continue
-        condition = oxygen_condition(experiment, bench, item)
+        pressure = candidate_experiment.pressure_environment.total_pressure_Pa
         if (
-            condition.selected is not None
-            and condition.selected.route == "vacuum_total_pressure_upper_bound"
+            pressure is None
+            or not pressure.state.is_value
+            or not isinstance(pressure.state.value, Value)
+            or pressure.state.value.kind is not ValueKind.BOUND
+        ):
+            continue
+        candidate_condition = oxygen_condition(candidate_experiment, bench, item)
+        if not any(
+            route.route == "vacuum_total_pressure_upper_bound"
+            for route in candidate_condition.routes
         ):
             observation = item
+            experiment = candidate_experiment
+            condition = candidate_condition
             break
-    else:
-        raise AssertionError("no Mendybaev observation selected for a matching experiment")
+    assert observation is not None and experiment is not None
+    assert condition is not None
+    assert not any(
+        route.route == "vacuum_total_pressure_upper_bound"
+        for route in condition.routes
+    )
     monkeypatch.setattr(
         module,
         "load_migrated_store",
@@ -1908,13 +1925,10 @@ def test_readiness_report_carries_vacuum_flag_for_real_source(
     engine = next(
         row for row in source["engines"] if row["engine"] == "internal-analytical"
     )
-    assert engine["status"] == ReadinessStatus.READY.value
-    assert len(engine["flags"]) == 1
-    flag = engine["flags"][0]
-    assert flag["waypoint"] == "oxygen_condition"
-    assert flag["authority"] == "extrapolated"
-    assert flag["flag_id"] == "vacuum_total_pressure_upper_bound"
-    assert "bound, not a measurement" in flag["notice"]
+    assert all(
+        flag["flag_id"] != "vacuum_total_pressure_upper_bound"
+        for flag in engine["flags"]
+    )
 
 
 def test_verdict_no_lead_is_not_an_apparatus_reference(tmp_path, monkeypatch) -> None:

@@ -202,7 +202,7 @@ def test_vacuum_total_pressure_supplies_flagged_oxygen_bound_to_engine():
         experiment.pressure_environment,
         total_pressure_Pa=f.located(
             Value(ValueKind.BOUND, bound_operator="<", bound_value=Decimal("1e-4")),
-            note="printed vacuum during run",
+            note="printed sample pressure during vacuum run",
         ),
     ))
     inputs = collect_consumer_inputs(experiment, bench, observation)
@@ -227,7 +227,7 @@ def _torr_vacuum(original: Decimal, factor: Decimal) -> Located:
     point = original * factor
     return Located(
         State.of(Value.point_of(point)),
-        locator=f.loc(note="printed vacuum during run"),
+        locator=f.loc(note="printed sample pressure during vacuum run"),
         inference=Derivation(
             "Torr_to_Pa",
             ("P_Pa = P_Torr × 101325 / 760", "original_unit=Torr"),
@@ -302,7 +302,7 @@ def test_approximate_printed_run_vacuum_stays_approximate():
             experiment.pressure_environment,
             total_pressure_Pa=f.located(
                 Value(ValueKind.POINT, point=Decimal("1e-5"), approximate=True),
-                note="printed vacuum during run",
+                note="printed sample pressure during vacuum run",
             ),
         ),
     )
@@ -328,7 +328,7 @@ def test_oxygen_precedence_keeps_printed_and_derived_routes_above_vacuum_bound()
                     bound_operator="<",
                     bound_value=Decimal("1e-4"),
                 ),
-                note="printed vacuum during run",
+                note="printed sample pressure during vacuum run",
             ),
         ),
     )
