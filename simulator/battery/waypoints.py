@@ -9,7 +9,15 @@ from collections.abc import Iterator, Mapping
 
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.battery.decimal_tokens import decimal_token
-from simulator.battery.enums import AmountBasis, MethodToken, Quantity, ValueKind
+from simulator.battery.enums import (
+    AmountBasis,
+    MethodToken,
+    NoticeKind,
+    Phase,
+    Quantity,
+    ReferenceStateConvention,
+    ValueKind,
+)
 from simulator.battery.composition import (
     excluded_component_notice_reason,
     partition_engine_components,
@@ -36,13 +44,16 @@ from simulator.battery.records import (
     Experiment,
     Located,
     Locator,
+    Notice,
     Observation,
+    Species,
     StandardState,
     State,
     ThermalSchedule,
     Value,
     as_decimal,
     nominal_pressure_pa,
+    union_notices,
 )
 from simulator.lab_schedule import LAB_SCHEDULE_PRESSURE_FLOOR_MBAR
 from simulator.physical_constants import BAR_PA_DECIMAL, GAS_CONSTANT_DECIMAL
@@ -222,6 +233,108 @@ MELT_ACTIVITY_ENGINES = (
 # Activity and activity coefficient only. Interaction parameters stay on
 # engine_point; they are not this observable.
 MELT_ACTIVITY_OBSERVABLES = frozenset({Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT})
+MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION = (
+    "registered_raoultian_pure_liquid_oxide_parent"
+)
+
+
+@dataclass(frozen=True)
+class MeltActivityReferenceDecision:
+    observation: Observation
+    notice: Notice
+
+
+def melt_activity_reference_decision(
+    observation: Observation | None,
+) -> MeltActivityReferenceDecision | None:
+    """Prepare only an unknown melt-activity reference axis for an engine request."""
+
+    if observation is None or not is_melt_activity_observation(observation):
+        return None
+    from simulator.battery.identity import Identity, quantity_token
+
+    identity = observation.identity
+    if not isinstance(identity, Identity) or identity.species is None:
+        return None
+    quantity = quantity_token(identity)
+    if quantity is None:
+        return None
+
+    source_state = identity.reference_state
+    nested_phase_unknown = (
+        source_state is not None
+        and source_state.is_value
+        and isinstance(source_state.value, StandardState)
+        and isinstance(source_state.value.endmember.phase, State)
+        and source_state.value.endmember.phase.is_unknown
+        and (
+            source_state.value.endmember.polymorph is None
+            or not source_state.value.endmember.polymorph.is_unknown
+        )
+        and not source_state.value.endmember.charge.is_unknown
+    )
+    # Source-typed frames stay byte-for-byte on their existing path.
+    if source_state is not None and source_state.is_value and not nested_phase_unknown:
+        return None
+    if not nested_phase_unknown and not (
+        source_state is None or source_state.is_unknown
+    ):
+        return None
+
+    formula = identity.species.formula
+    # CaO/MgO wait on the pending JANAF glass-branch fix.
+    if formula in {"CaO", "MgO"}:
+        return None
+
+    if nested_phase_unknown:
+        standard_state = source_state.value
+        original_reason = standard_state.endmember.phase.reason
+        defaulted_state = replace(
+            standard_state,
+            endmember=replace(standard_state.endmember, phase=Phase.L),
+        )
+        assumption = "assumed liquid endmember phase"
+    else:
+        from simulator.vapour_rail.melt_activity_resolver import (
+            ActivityTier,
+            MeltActivityRegistry,
+        )
+
+        registry = MeltActivityRegistry.load()
+        registry_row = registry.row_for_component(formula, tier=ActivityTier.A)
+        if registry_row is None:
+            return None
+        target = registry.row_standard_state(registry_row, "target_standard_state")
+        defaulted_state = StandardState(
+            convention=ReferenceStateConvention(target.convention),
+            endmember=Species(target.component_id, Phase.L),
+            # StandardState's engine-frame token is the registered component.
+            component_basis=target.component_id,
+            reference_pressure_bar=Decimal(str(target.reference_pressure_bar)),
+        )
+        original_reason = (
+            source_state.reason
+            if source_state is not None
+            else "reference_state field absent"
+        )
+        assumption = "assumed registered Raoultian pure-liquid oxide-parent standard"
+
+    notice = Notice(
+        kind=NoticeKind.FALLBACK,
+        affected_quantities=(quantity,),
+        reason=(
+            f"{MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION}: {assumption}; "
+            f"original reason={original_reason}"
+        ),
+        origin=observation.observation_id,
+        destination=MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+    effective_observation = replace(
+        observation,
+        identity=replace(identity, reference_state=State.of(defaulted_state)),
+        notices=union_notices(observation.notices, (notice,)),
+    )
+    return MeltActivityReferenceDecision(effective_observation, notice)
 
 
 def _result(

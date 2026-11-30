@@ -12,7 +12,7 @@ from simulator.battery.migrate import (
     wt_pct_to_mole_fraction_derivation,
 )
 
-from simulator.battery.enums import AmountBasis, BenchIdentityBasis, FO2Channel, MethodToken, ValueKind
+from simulator.battery.enums import AmountBasis, BenchIdentityBasis, FO2Channel, MethodToken, Phase, ValueKind
 from simulator.battery.records import (
     ApparatusGeometry,
     Bench,
@@ -25,6 +25,7 @@ from simulator.battery.records import (
     Sample,
     SweepGas,
     SweepGasComponent,
+    State,
     ThermalSchedule,
     ThermalRamp,
     ThermalSetpoint,
@@ -123,6 +124,248 @@ def test_nonfinite_printed_mass_component_refuses_charge_before_value_build() ->
     assert not result.by_species
     assert result.absence is not None
     assert result.absence.reason is GapReason.MISSING_EVIDENCE
+
+
+def _unknown_activity_observation(*, formula="SiO2", reference_state=None):
+    identity = factories.activity_identity(formula=formula, component_basis=formula)
+    identity = replace(identity, reference_state=reference_state)
+    return factories.observation(
+        f"unknown-reference-{formula}",
+        "activity-experiment",
+        identity,
+        Decimal("0.2"),
+    )
+
+
+@pytest.mark.parametrize("quantity", ("activity", "activity_coefficient"))
+@pytest.mark.parametrize("missing", (None, "typed unknown reference"))
+def test_unknown_activity_reference_uses_registered_liquid_parent_without_mutating_source(
+    quantity, missing
+) -> None:
+    from simulator.battery.enums import Quantity
+    from simulator.battery.waypoints import (
+        MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+        melt_activity_reference_decision,
+    )
+
+    source_state = None if missing is None else State.unknown(missing)
+    observation = _unknown_activity_observation(reference_state=source_state)
+    if quantity == "activity_coefficient":
+        observation = replace(
+            observation,
+            identity=replace(
+                observation.identity, quantity=Quantity.ACTIVITY_COEFFICIENT
+            ),
+        )
+
+    decision = melt_activity_reference_decision(observation)
+
+    assert decision is not None
+    assert observation.identity.reference_state is source_state
+    reference_state = decision.observation.identity.reference_state.value
+    assert reference_state.endmember.formula == "SiO2"
+    assert reference_state.endmember.phase is Phase.L
+    assert reference_state.convention.value == "raoultian_pure_endmember"
+    assert reference_state.component_basis == "SiO2"
+    assert reference_state.reference_pressure_bar == Decimal("1.0")
+    assert len(decision.observation.notices) == 1
+    notice = decision.notice
+    assert notice.kind.value == "fallback"
+    assert isinstance(notice.destination, str)
+    assert notice.destination == MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION
+    assert notice.reason.startswith(f"{MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION}:")
+    assert "original reason=" in notice.reason
+
+
+def _unknown_phase_activity_observation():
+    from simulator.battery.enums import ReferenceStateConvention
+
+    identity = factories.activity_identity(
+        formula="SiO2",
+        convention=ReferenceStateConvention.HENRIAN,
+        component_basis="wt_pct",
+    )
+    reference = identity.reference_state.value
+    printed_endmember = replace(
+        reference.endmember,
+        phase=State.unknown("phase not identified"),
+        polymorph=State.of("quartz"),
+    )
+    identity = replace(
+        identity,
+        reference_state=State.of(
+            replace(
+                reference,
+                endmember=printed_endmember,
+                reference_pressure_bar=Decimal("0.37"),
+            )
+        ),
+    )
+    return factories.observation(
+        "unknown-phase-activity", "activity-experiment", identity, Decimal("0.2")
+    )
+
+
+def _assert_unknown_phase_only_is_filled(observation):
+    from simulator.battery.waypoints import melt_activity_reference_decision
+
+    original = observation.identity.reference_state.value
+    decision = melt_activity_reference_decision(observation)
+    assert decision is not None
+    actual = decision.observation.identity.reference_state.value
+    assert actual.endmember.phase is Phase.L
+    assert actual.convention is original.convention
+    assert actual.endmember.formula == original.endmember.formula
+    assert actual.endmember.polymorph == original.endmember.polymorph
+    assert actual.component_basis == original.component_basis
+    assert actual.reference_pressure_bar == original.reference_pressure_bar
+    assert actual.iron_saturation_composition == original.iron_saturation_composition
+
+
+@pytest.mark.parametrize("quantity", ("activity", "activity_coefficient"))
+def test_unknown_activity_standard_phase_fills_phase_only(quantity) -> None:
+    from simulator.battery.enums import Quantity
+
+    observation = _unknown_phase_activity_observation()
+    if quantity == "activity_coefficient":
+        observation = replace(
+            observation,
+            identity=replace(
+                observation.identity, quantity=Quantity.ACTIVITY_COEFFICIENT
+            ),
+        )
+    _assert_unknown_phase_only_is_filled(observation)
+
+
+def test_unknown_activity_phase_is_not_filled_when_polymorph_is_also_unknown() -> None:
+    from simulator.battery.waypoints import melt_activity_reference_decision
+
+    observation = _unknown_phase_activity_observation()
+    identity = observation.identity
+    reference = identity.reference_state.value
+    observation = replace(
+        observation,
+        identity=replace(
+            identity,
+            reference_state=State.of(
+                replace(
+                    reference,
+                    endmember=replace(
+                        reference.endmember,
+                        polymorph=State.unknown("polymorph not identified"),
+                    ),
+                )
+            ),
+        ),
+    )
+    assert melt_activity_reference_decision(observation) is None
+
+
+def test_unknown_phase_field_overwrite_mutation_is_caught(monkeypatch) -> None:
+    import simulator.battery.waypoints as waypoints
+
+    original = waypoints.melt_activity_reference_decision
+
+    def overwrite_printed_convention(observation):
+        decision = original(observation)
+        if decision is None:
+            return None
+        identity = decision.observation.identity
+        state = identity.reference_state.value
+        changed = replace(state, convention=type(state.convention).RAOULTIAN_PURE_ENDMEMBER)
+        return replace(
+            decision,
+            observation=replace(
+                decision.observation,
+                identity=replace(
+                    identity, reference_state=State.of(changed)
+                ),
+            ),
+        )
+
+    monkeypatch.setattr(waypoints, "melt_activity_reference_decision", overwrite_printed_convention)
+    with pytest.raises(AssertionError):
+        _assert_unknown_phase_only_is_filled(_unknown_phase_activity_observation())
+
+
+@pytest.mark.parametrize("formula", ("CaO", "MgO"))
+def test_janaf_pending_components_keep_unknown_activity_reference_unchanged(formula) -> None:
+    from simulator.battery.waypoints import melt_activity_reference_decision
+
+    observation = _unknown_activity_observation(
+        formula=formula, reference_state=State.unknown("phase not printed")
+    )
+    assert melt_activity_reference_decision(observation) is None
+
+
+@pytest.mark.parametrize("formula", ("CaO", "MgO"))
+def test_removed_cao_mgo_exclusion_mutation_is_caught(monkeypatch, formula) -> None:
+    import simulator.battery.waypoints as waypoints
+
+    original = waypoints.melt_activity_reference_decision
+
+    def without_cao_mgo_exclusion(observation):
+        if observation.identity.species.formula != formula:
+            return original(observation)
+        species = replace(observation.identity.species, formula="NaO0.5")
+        proxy = replace(
+            observation,
+            identity=replace(observation.identity, species=species),
+        )
+        decision = original(proxy)
+        if decision is None:
+            return None
+        restored = replace(
+            decision.observation,
+            identity=replace(
+                decision.observation.identity,
+                species=observation.identity.species,
+            ),
+        )
+        return replace(decision, observation=restored)
+
+    monkeypatch.setattr(waypoints, "melt_activity_reference_decision", without_cao_mgo_exclusion)
+    with pytest.raises(AssertionError):
+        assert waypoints.melt_activity_reference_decision(
+            _unknown_activity_observation(
+                formula=formula,
+                reference_state=State.unknown("phase not printed"),
+            )
+        ) is None
+
+
+def _assert_activity_reference_codec_round_trip(observation):
+    from simulator.battery.migrate import observation_from_plain, to_plain
+    from simulator.battery.waypoints import melt_activity_reference_decision
+
+    decision = melt_activity_reference_decision(observation)
+    assert decision is not None
+    decoded = observation_from_plain(to_plain(decision.observation))
+    assert decoded.identity.reference_state == decision.observation.identity.reference_state
+    assert decoded.notices == decision.observation.notices
+    assert isinstance(decoded.notices[0].destination, str)
+    assert decoded.notices[0].destination == decision.notice.destination
+
+
+def test_activity_reference_fallback_notice_and_frame_survive_store_codec() -> None:
+    _assert_activity_reference_codec_round_trip(
+        _unknown_activity_observation(reference_state=State.unknown("not reported"))
+    )
+
+
+def test_codec_notice_loss_mutation_is_caught(monkeypatch) -> None:
+    import simulator.battery.migrate as migrate
+
+    original = migrate.observation_from_plain
+
+    def drop_notices(payload):
+        return replace(original(payload), notices=())
+
+    monkeypatch.setattr(migrate, "observation_from_plain", drop_notices)
+    with pytest.raises(AssertionError):
+        _assert_activity_reference_codec_round_trip(
+            _unknown_activity_observation(reference_state=State.unknown("not reported"))
+        )
 
 
 @pytest.mark.parametrize(

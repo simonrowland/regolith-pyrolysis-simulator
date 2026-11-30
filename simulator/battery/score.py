@@ -623,6 +623,7 @@ FLAGGED_STRATUM_REACTIVE_CELL_NOT_MODELLED = "reactive-cell-not-modelled"
 FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED = "liquidus-position-contested"
 FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
+FLAGGED_STRATUM_ACTIVITY_REFERENCE_DEFAULTED = "activity-reference-defaulted"
 FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
 
 
@@ -2480,6 +2481,10 @@ def flagged_strata(notices: Sequence[Notice]) -> tuple[str, ...]:
 def _classify_flagged_notice_facts(
     notices: Sequence[tuple[str, object]],
 ) -> tuple[str, ...]:
+    from simulator.battery.waypoints import (
+        MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+
     strata: list[str] = []
     kinds = {kind for kind, _reason in notices}
     unverified_apparatus = tuple(
@@ -2543,6 +2548,15 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND)
     if NoticeKind.OUT_OF_GAMMA_DOMAIN.value in kinds:
         strata.append(FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN)
+    if any(
+        kind == NoticeKind.FALLBACK.value
+        and isinstance(reason, str)
+        and reason.startswith(
+            f"{MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION}:"
+        )
+        for kind, reason in notices
+    ):
+        strata.append(FLAGGED_STRATUM_ACTIVITY_REFERENCE_DEFAULTED)
     if NoticeKind.QUENCH_ALTERED.value in kinds:
         strata.append(FLAGGED_STRATUM_QUENCH_ALTERED)
     return tuple(strata)
@@ -12918,6 +12932,20 @@ def predict_with_engine(
 ) -> EnginePrediction:
     """Dispatch one engine and close any handle opened for this call."""
 
+    from simulator.battery.waypoints import melt_activity_reference_decision
+
+    reference_decision = melt_activity_reference_decision(observation)
+    if reference_decision is not None:
+        observation = reference_decision.observation
+
+    def attach_reference_notice(prediction: EnginePrediction) -> EnginePrediction:
+        if reference_decision is None:
+            return prediction
+        return replace(
+            prediction,
+            notices=union_notices(prediction.notices, (reference_decision.notice,)),
+        )
+
     if isolated is None and engine is Engine.INTERNAL_ANALYTICAL:
         # Only an IA handle means the caller explicitly owns an in-process IA
         # backend. Other engines in the shared score cache do not suppress the
@@ -12926,31 +12954,35 @@ def predict_with_engine(
             handles and handles.get(Engine.INTERNAL_ANALYTICAL.value) is not None
         )
     if isinstance(handles, dict):
-        return _engine_prediction_or_unparseable_component(
-            engine,
-            observation,
-            handles=handles,
-            isolated=isolated,
-            experiment=experiment,
-            bench=bench,
-            fo2_mode=fo2_mode,
-            phase_siblings=phase_siblings,
-            phase_sibling_refusal=phase_sibling_refusal,
+        return attach_reference_notice(
+            _engine_prediction_or_unparseable_component(
+                engine,
+                observation,
+                handles=handles,
+                isolated=isolated,
+                experiment=experiment,
+                bench=bench,
+                fo2_mode=fo2_mode,
+                phase_siblings=phase_siblings,
+                phase_sibling_refusal=phase_sibling_refusal,
+            )
         )
 
     provided_handles = handles or {}
     resolved_handles = dict(provided_handles)
     try:
-        return _engine_prediction_or_unparseable_component(
-            engine,
-            observation,
-            handles=resolved_handles,
-            isolated=isolated,
-            experiment=experiment,
-            bench=bench,
-            fo2_mode=fo2_mode,
-            phase_siblings=phase_siblings,
-            phase_sibling_refusal=phase_sibling_refusal,
+        return attach_reference_notice(
+            _engine_prediction_or_unparseable_component(
+                engine,
+                observation,
+                handles=resolved_handles,
+                isolated=isolated,
+                experiment=experiment,
+                bench=bench,
+                fo2_mode=fo2_mode,
+                phase_siblings=phase_siblings,
+                phase_sibling_refusal=phase_sibling_refusal,
+            )
         )
     finally:
         from simulator.diagnostic_helpers.binary_pot_battery import (
@@ -17632,6 +17664,11 @@ def _compile_residual_with_lineage(
         table_diagnostics=condensed_frame_diagnostics,
     )
     source_reference = reference
+    from simulator.battery.waypoints import melt_activity_reference_decision
+
+    reference_decision = melt_activity_reference_decision(reference)
+    if reference_decision is not None:
+        reference = reference_decision.observation
     sample_phase_detail = (
         melt_activity_sample_phase_refusal(reference.identity)
         if isinstance(reference.identity, Identity)
@@ -20417,6 +20454,8 @@ def _e15_residual_point(
             residual_dex = as_decimal(numeric.get("value"))
         except (TypeError, ValueError, ArithmeticError):
             return None
+    if FLAGGED_STRATUM_ACTIVITY_REFERENCE_DEFAULTED in flags:
+        return None
     if not _reference_has_measured_evidence(observation):
         return None
     if (
@@ -23124,6 +23163,8 @@ def _all_numeric_fact(
     rail = str(row.get("rail") or "")
     if not rail or not isinstance(numeric, Mapping):
         return None
+    if FLAGGED_STRATUM_ACTIVITY_REFERENCE_DEFAULTED in _flagged_payload_strata(row):
+        return None
     if value is None:
         raw = numeric.get("value")
         if raw is None:
@@ -25277,6 +25318,7 @@ class _ScorePayloadAccumulator:
         # consumed by the all-numeric (A) owner rather than re-derived there.
         in_measured_headline = bool(
             measured
+            and FLAGGED_STRATUM_ACTIVITY_REFERENCE_DEFAULTED not in flags
             and _reference_has_measured_evidence(None, exclusions=exclusions)
             and rail
         )

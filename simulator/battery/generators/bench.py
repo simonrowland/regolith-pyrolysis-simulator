@@ -22,7 +22,7 @@ from simulator.battery.waypoints import (
     ConsumerReadiness, ReadinessStatus, ReadinessGap, GapReason,
     ENGINE_POINT_CONSUMERS, MELT_ACTIVITY_ENGINES, Waypoint, WaypointFlag,
     WaypointResult, _prediction_pressure_waypoint, pure_substance_engine_point_gap,
-    is_invalid_row_composition_gap,
+    is_invalid_row_composition_gap, melt_activity_reference_decision,
 )
 from simulator.physical_constants import BAR_PA_DECIMAL
 from simulator.melt_backend.base import multivalent_components
@@ -455,14 +455,19 @@ def melt_activity_requests(
         return tuple(_not_applicable(provenance, engine, (gap,)) for engine in MELT_ACTIVITY_ENGINES)
     if not inputs.melt_activity:
         return tuple(_not_applicable(provenance, engine) for engine in MELT_ACTIVITY_ENGINES)
-    if not inputs.reference_state_known or not isinstance(inputs.reference_state, StandardState):
+    reference_decision = melt_activity_reference_decision(observation)
+    state = inputs.reference_state
+    if reference_decision is not None:
+        effective_reference = reference_decision.observation.identity.reference_state
+        state = effective_reference.value if effective_reference is not None else None
+        provenance["activity_reference_notice"] = to_plain(reference_decision.notice)
+    if not isinstance(state, StandardState):
         # A vapour-referenced or untyped standard state is not a(oxide).
         # Excluded, not run with a guessed convention.
         gap = ReadinessGap(
             "reference_state", GapReason.MISSING_EVIDENCE, ("identity.reference_state",),
         )
         return tuple(_not_applicable(provenance, engine, (gap,)) for engine in MELT_ACTIVITY_ENGINES)
-    state = inputs.reference_state
     composition = _melt_composition(inputs)
     gaps: list[ReadinessGap] = []
     if composition.selected is not None and len(composition.selected.value) == 1:
@@ -665,6 +670,12 @@ def melt_activity_requests(
                     "engine_reports": reported,
                 },
             }
+            if reference_decision is not None:
+                routes["reference_state"].update(
+                    authority="assumed",
+                    flag_id="activity_reference_default",
+                    notice=to_plain(reference_decision.notice),
+                )
             if shared is not None:
                 payload["fO2_log"] = shared.log10_fO2_bar
                 payload["fO2_tier"] = shared.tier
