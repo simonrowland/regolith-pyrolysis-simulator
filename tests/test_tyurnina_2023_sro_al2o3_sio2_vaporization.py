@@ -1,9 +1,10 @@
-import hashlib
 from decimal import Decimal
 from pathlib import Path
 
 import pytest
 import yaml
+
+import simulator.battery.score as battery_score
 
 from simulator.battery.enums import (
     Engine,
@@ -13,7 +14,6 @@ from simulator.battery.enums import (
     UncertaintyKind,
 )
 from simulator.battery.migrate import Migrator
-from simulator.battery.score import ScoreContext, candidate_rail_census, score_store
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -88,6 +88,13 @@ TABLE3_VALUE_FIELD = {
     "Sr": "pressure_Pa", "SiO": "pressure_Pa", "O": "pressure_Pa",
     "SrO": "activity", "Al2O3": "activity", "SiO2": "activity",
 }
+O_CLOSURE_MISMATCHES = {
+    1: ("1.785", "1.77"),
+    2: ("1.305", "1.29"),
+    3: ("1.157", "1.14"),
+    4: ("0.869", "0.84"),
+    6: ("0.352", "0.31"),
+}
 
 
 def _short_id(species: str, sample: int) -> str:
@@ -128,6 +135,18 @@ def _assert_image_pins(document: dict, migrator: Migrator) -> None:
     }
     assert len(table3_rows) == 52
     assert document["skipped_empty_or_dash"]["total"] == 7
+    expected_condensed_ids = {
+        *(_short_id("SiO", sample) for sample in range(1, 8)),
+        *(_short_id("Sr", sample) for sample in range(1, 9)),
+        *(_short_id("O", sample) for sample in range(1, 9)),
+    }
+
+    activity_rows = [
+        item for item in table3_rows.values()
+        if item["values"]["quantity"] == "activity"
+    ]
+    assert sum(item["phase"] == "l" for item in activity_rows) == 22
+    assert sum(item["phase"] == "unknown" for item in activity_rows) == 3
 
     for species, cells in TABLE3_CELLS.items():
         for sample, printed_value in cells.items():
@@ -170,6 +189,19 @@ def _assert_image_pins(document: dict, migrator: Migrator) -> None:
             assert point_temperature.locator.table == "3"
             assert observation.identity.species.formula == species
 
+            if observation_id in expected_condensed_ids:
+                expected_condensed_form = {
+                    "state": "liquid_melt",
+                    "basis": "explicit_author",
+                    "note": "At 2000 K samples 1–8 belong to a homogeneous-melt region.",
+                    "locator": {"page": 6, "pdf_page_index": 5, "table": "3"},
+                }
+                assert item["condensed_form"] == expected_condensed_form
+                assert observation.provenance is not None
+                assert observation.provenance["measured_condensed_form"] == expected_condensed_form
+            else:
+                assert "condensed_form" not in item
+
             if item["values"]["quantity"] == "activity":
                 endmember_phase = item["standard_state"]["state"]["value"][
                     "endmember"
@@ -179,8 +211,27 @@ def _assert_image_pins(document: dict, migrator: Migrator) -> None:
                     "reason": "source does not state reference endmember phase",
                 }
                 assert "inferred" not in item["standard_state"]
+                reference_state = observation.identity.reference_state
+                assert reference_state.is_value
+                assert reference_state.value.convention.value == "raoultian_pure_endmember"
+                assert reference_state.value.endmember.formula == species
+                assert reference_state.value.endmember.phase.is_unknown
+                assert reference_state.value.component_basis == species
             if species == "O":
                 assert item["values"]["method_class"] == "measured_reduced"
+                assert observation.evidence.class_.value.value == "measured_reduced"
+                sample = int(item["locator"]["row_label"].split()[-1])
+                if sample == 10:
+                    expected_parents = [_short_id("SiO", sample)]
+                elif sample <= 7:
+                    expected_parents = [
+                        _short_id("Sr", sample),
+                        _short_id("SiO", sample),
+                    ]
+                else:
+                    expected_parents = [_short_id("Sr", sample)]
+                assert item["derived_from"] == expected_parents
+                assert [parent.rsplit("::", 1)[-1] for parent in observation.derived_from or ()] == expected_parents
 
             expected_phase = item["phase"]
             actual_phase = observation.identity.species.phase
@@ -190,6 +241,19 @@ def _assert_image_pins(document: dict, migrator: Migrator) -> None:
                 assert actual_phase.is_value
                 phase = {"gas": Phase.G, "l": Phase.L}[expected_phase]
                 assert actual_phase.value is phase
+
+    actual_closure_samples = {
+        sample
+        for sample in range(1, 11)
+        if "Eq. (10) evaluated from printed inputs"
+        in table3_rows[_short_id("O", sample)]["locator"]["note"]
+    }
+    assert actual_closure_samples == set(O_CLOSURE_MISMATCHES)
+    for sample, (calculated, printed) in O_CLOSURE_MISMATCHES.items():
+        note = table3_rows[_short_id("O", sample)]["locator"]["note"]
+        assert calculated in note
+        assert printed in note
+        assert "does not reproduce" in note
 
     audit = yaml.safe_load(AUDIT.read_text(encoding="utf-8"))
     assert audit["charge_compositions"]["sample_rows"] == {
@@ -212,6 +276,8 @@ def _assert_image_pins(document: dict, migrator: Migrator) -> None:
         and migrated[observation_id].identity.species.phase.value.value == "l"
     }
     assert actual_liquid_ids == expected_liquid_ids
+    assert len(actual_liquid_ids) == 22
+    assert len(activity_rows) - len(actual_liquid_ids) == 3
     for observation_id in expected_liquid_ids:
         assert "Table 2 high-temperature-microscope melting-point row" in raw[observation_id]["phase_as_measured"]
         assert "homogeneous melt region at 2000 K" in raw[observation_id]["phase_as_measured"]
@@ -305,6 +371,20 @@ def _assert_image_pins(document: dict, migrator: Migrator) -> None:
         {"sample": 6, "minus_delta_G": "62.3", "minus_delta_G_excess": "54.5"},
         {"sample": 7, "minus_delta_G": "65.4", "minus_delta_G_excess": "58.9"},
     ]
+    sr_boundary = document["species"]["SrO"]["context"][0]
+    assert sr_boundary["observation_id"] == _short_id("SrO", 10) + "_context"
+    assert sr_boundary["type"] == "activity_boundary"
+    assert sr_boundary["locator"] == {
+        "page": 6,
+        "pdf_page_index": 5,
+        "table": "3",
+        "row_label": "sample 10",
+        "column_header": "$a_i$  SrO",
+        "note": "Table 3 row bound to sample number and printed oxide mole percentages.",
+    }
+    assert sr_boundary["values"]["quantity"] == "activity"
+    assert sr_boundary["values"]["printed_value"] == 0
+    assert "Gibbs-Duhem boundary" in sr_boundary["values"]["reason"]
     mullite = next(
         row for row in document["species"]["unknown"]["context"]
         if row["observation_id"] == "tyurnina_2023_mullite_enthalpy_context"
@@ -346,77 +426,178 @@ def test_mutated_production_migration_fails_image_value_pin(monkeypatch):
 def test_selection_only_candidate_census_after_extract_repair(capsys):
     _, migrator = _migrate()
     result = migrator.result
-    context = ScoreContext(
+    context = battery_score.ScoreContext(
         works=result.works,
         experiments=result.experiments,
         observations=result.observations,
     )
-    rails, unassigned = candidate_rail_census(context)
+    rails, unassigned = battery_score.candidate_rail_census(context)
     by_rail = {row["rail"]: row for row in rails}
     counts = {
         rail: by_rail[rail]["candidates"]
-        for rail in ("SiO_evolution", "vapour", "melt_activity")
+        for rail in ("SiO_evolution", "vapour", "melt_activity", "thermochemistry")
     }
-    assert counts == {"SiO_evolution": 8, "vapour": 19, "melt_activity": 25}
+    assert counts == {
+        "SiO_evolution": 8,
+        "vapour": 19,
+        "melt_activity": 25,
+        "thermochemistry": 0,
+    }
     assert not unassigned
     with capsys.disabled():
         print(f"selection-only candidates by rail: {counts}; engine calls: 0", flush=True)
 
 
-def test_openimcc_after_refusal_census_by_unique_observation(capsys):
-    import openimcc
-
-    package_root = Path(openimcc.__file__).resolve().parent
-    source_files = sorted(package_root.rglob("*.py"))
-    source_hash_lines = [
-        f"{hashlib.sha1(path.read_bytes()).hexdigest()}  ./{path.relative_to(package_root).as_posix()}"
-        for path in source_files
-    ]
-    source_tree_hash = hashlib.sha1(
-        ("\n".join(source_hash_lines) + "\n").encode("utf-8")
-    ).hexdigest()
-    assert source_tree_hash.startswith("308672269d6e")
-    with capsys.disabled():
-        print(
-            f"openimcc.__file__={openimcc.__file__}; source_tree_sha1={source_tree_hash}",
-            flush=True,
-        )
-    _, migrator = _migrate()
+def _assert_openimcc_scoring_contract(migrator):
     result = migrator.result
-    context = ScoreContext(
+    context = battery_score.ScoreContext(
         works=result.works,
         experiments=result.experiments,
         observations=result.observations,
     )
-    residuals, _ = score_store(context, engines=(Engine.OPENIMCC,))
-    table3_raw_ids = {
-        observation_id
-        for observation_id, observation in _observations(
-            yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
-        ).items()
-        if observation["locator"].get("table") == "3"
+    si_o_ids = {_short_id("SiO", 10)} | {
+        _short_id("SiO", sample) for sample in range(1, 8)
     }
-    table3_ids = {
-        observation.observation_id
+    vapour_ids = {
+        _short_id("Sr", sample) for sample in range(1, 10)
+    } | {
+        _short_id("O", sample) for sample in range(1, 11)
+    }
+    activity_ids = {
+        _short_id("SrO", sample) for sample in range(1, 10)
+    } | {
+        _short_id(species, sample)
+        for species in ("Al2O3", "SiO2")
+        for sample in (*range(1, 8), 10)
+    }
+    expected_by_rail = {
+        "SiO_evolution": si_o_ids,
+        "vapour": vapour_ids,
+        "melt_activity": activity_ids,
+    }
+    transition_ids = {
+        f"{SOURCE_ID}_p005_t02_sample{sample}_tmelt"
+        for sample in range(1, 9)
+    }
+    expected_all_ids = set().union(*expected_by_rail.values(), transition_ids)
+    short_by_canonical_id = {
+        observation.observation_id.rsplit("::", 1)[-1]: observation.observation_id
         for observation in result.observations.values()
-        if observation.observation_id.split("::", 1)[1] in table3_raw_ids
     }
-    by_reason: dict[str, set[str]] = {}
+    assert set(short_by_canonical_id) == expected_all_ids
+
+    rails, unassigned = battery_score.candidate_rail_census(context)
+    candidate_counts = {row["rail"]: row["candidates"] for row in rails}
+    assert {
+        rail: candidate_counts[rail]
+        for rail in (*expected_by_rail, "thermochemistry")
+    } == {
+        "SiO_evolution": 8,
+        "vapour": 19,
+        "melt_activity": 25,
+        "thermochemistry": 0,
+    }
+    assert not unassigned
+
+    residuals, _ = battery_score.score_store(context, engines=(Engine.OPENIMCC,))
+    residuals_by_short_id = {}
     for residual in residuals:
-        if (
-            residual.reference in table3_ids
-            and residual.status is ResidualStatus.REFUSED
-            and residual.refusal is not None
-        ):
-            by_reason.setdefault(residual.refusal.reason.value, set()).add(
-                residual.reference
-            )
-    census = {
-        reason: sorted(observation_ids)
-        for reason, observation_ids in sorted(by_reason.items())
-    }
-    with capsys.disabled():
-        print(f"OpenIMCC post-repair refusal IDs: {census}", flush=True)
-    assert not any(
-        reason in by_reason for reason in ("method_unknown", "identity_incomplete")
+        short_id = residual.reference.rsplit("::", 1)[-1]
+        assert short_id in set().union(*expected_by_rail.values())
+        assert short_id not in residuals_by_short_id
+        residuals_by_short_id[short_id] = residual
+    expected_scored_ids = set().union(*expected_by_rail.values())
+    assert set(residuals_by_short_id) == expected_scored_ids, (
+        "OpenIMCC residual ID coverage mismatch"
     )
+
+    for rail, expected_ids in expected_by_rail.items():
+        assert {
+            short_id
+            for short_id, residual in residuals_by_short_id.items()
+            if residual.rail is not None and residual.rail.value == rail
+        } == expected_ids
+
+    numeric_ids = {
+        short_id
+        for short_id, residual in residuals_by_short_id.items()
+        if residual.numeric is not None
+    }
+    assert numeric_ids == {_short_id("SiO", 10)}
+    produced_ids = {
+        short_id
+        for short_id, residual in residuals_by_short_id.items()
+        if residual.execution.state.value == "produced"
+    }
+    assert produced_ids == numeric_ids
+    produced_proxy = residuals_by_short_id[_short_id("SiO", 10)]
+    assert produced_proxy.score_eligible is False
+
+    refused_ids = {
+        short_id
+        for short_id, residual in residuals_by_short_id.items()
+        if residual.status is ResidualStatus.REFUSED
+    }
+    assert activity_ids <= refused_ids
+    outside_supported_species = {
+        *(_short_id("SiO", sample) for sample in range(1, 8)),
+        *(_short_id("Sr", sample) for sample in range(1, 10)),
+    }
+    effusion_regime_unverified = {
+        _short_id("O", sample) for sample in range(1, 11)
+    }
+    assert (outside_supported_species | effusion_regime_unverified) <= refused_ids
+    refusal_ids_by_reason: dict[str, set[str]] = {}
+    for short_id in refused_ids:
+        refusal = residuals_by_short_id[short_id].refusal
+        assert refusal is not None
+        refusal_ids_by_reason.setdefault(refusal.reason.value, set()).add(short_id)
+    assert refusal_ids_by_reason["outside_supported_species"] == outside_supported_species
+    assert refusal_ids_by_reason["effusion_regime_unverified"] == effusion_regime_unverified
+    # The d-460 reference-phase fallback owns these 25 activity rows; their reason may change.
+    assert all(residuals_by_short_id[short_id].numeric is None for short_id in activity_ids)
+
+    for short_id in transition_ids:
+        observation = result.observations[short_by_canonical_id[short_id]]
+        assert observation.admission.status.value == "rejected"
+    assert not (set(residuals_by_short_id) & transition_ids)
+
+    return {
+        "candidate_counts_by_rail": {
+            rail: candidate_counts[rail] for rail in (*expected_by_rail, "thermochemistry")
+        },
+        "scored_ids_by_rail": {
+            rail: sorted(
+                short_id
+                for short_id, residual in residuals_by_short_id.items()
+                if residual.rail is not None and residual.rail.value == rail
+            )
+            for rail in expected_by_rail
+        },
+        "numeric_ids": sorted(numeric_ids),
+        "refusal_ids_by_reason": {
+            reason: sorted(ids)
+            for reason, ids in sorted(refusal_ids_by_reason.items())
+        },
+        "thermochemistry_typed_rejected_ids": sorted(transition_ids),
+    }
+
+
+def test_openimcc_after_refusal_census_by_unique_observation(capsys):
+    _, migrator = _migrate()
+    census = _assert_openimcc_scoring_contract(migrator)
+    with capsys.disabled():
+        print(f"OpenIMCC candidate and residual ID census: {census}", flush=True)
+
+
+def test_openimcc_scoring_contract_rejects_empty_scorer_output(monkeypatch):
+    _, migrator = _migrate()
+    score_store = battery_score.score_store
+
+    def return_no_residuals(context, **kwargs):
+        _, metadata = score_store(context, **kwargs)
+        return [], metadata
+
+    monkeypatch.setattr(battery_score, "score_store", return_no_residuals)
+    with pytest.raises(AssertionError, match="OpenIMCC residual ID coverage mismatch"):
+        _assert_openimcc_scoring_contract(migrator)

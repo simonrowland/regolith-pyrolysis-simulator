@@ -82,6 +82,14 @@ species:
         pressure_Pa: '2.96'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -116,6 +124,14 @@ species:
         pressure_Pa: '2.16'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -150,6 +166,14 @@ species:
         pressure_Pa: '1.91'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -184,6 +208,14 @@ species:
         pressure_Pa: '1.40'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -218,6 +250,14 @@ species:
         pressure_Pa: '0.64'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -252,6 +292,14 @@ species:
         pressure_Pa: '0.50'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -286,6 +334,14 @@ species:
         pressure_Pa: '0.19'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -346,7 +402,11 @@ species:
         table: '3'
         row_label: sample 1
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 1 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 1.785 Pa
+          versus printed p(O)=1.77 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
@@ -361,6 +421,14 @@ species:
         pressure_Pa: '1.77'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -385,7 +453,11 @@ species:
         table: '3'
         row_label: sample 2
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 2 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 1.305 Pa
+          versus printed p(O)=1.29 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
@@ -400,6 +472,14 @@ species:
         pressure_Pa: '1.29'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -424,7 +504,11 @@ species:
         table: '3'
         row_label: sample 3
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 3 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 1.157 Pa
+          versus printed p(O)=1.14 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
@@ -439,6 +523,14 @@ species:
         pressure_Pa: '1.14'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -463,7 +555,11 @@ species:
         table: '3'
         row_label: sample 4
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 4 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 0.869 Pa
+          versus printed p(O)=0.84 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
@@ -478,6 +574,14 @@ species:
         pressure_Pa: '0.84'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -517,6 +621,14 @@ species:
         pressure_Pa: '0.43'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -541,7 +653,11 @@ species:
         table: '3'
         row_label: sample 6
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 6 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 0.352 Pa
+          versus printed p(O)=0.31 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
@@ -556,6 +672,14 @@ species:
         pressure_Pa: '0.31'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -595,6 +719,14 @@ species:
         pressure_Pa: '0.52'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -634,6 +766,14 @@ species:
         pressure_Pa: '0.84'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -714,6 +854,14 @@ species:
         pressure_Pa: '0.0047'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -748,6 +896,14 @@ species:
         pressure_Pa: '0.0079'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -782,6 +938,14 @@ species:
         pressure_Pa: '0.015'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -816,6 +980,14 @@ species:
         pressure_Pa: '0.061'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -850,6 +1022,14 @@ species:
         pressure_Pa: '9.3e-2'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -884,6 +1064,14 @@ species:
         pressure_Pa: '0.12'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -918,6 +1106,14 @@ species:
         pressure_Pa: '0.93'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -952,6 +1148,14 @@ species:
         pressure_Pa: '1.96'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
