@@ -9,11 +9,22 @@ import simulator.battery.score as battery_score
 
 from simulator.battery.enums import (
     Engine,
+    MetricOperation,
     MethodToken,
+    NoticeKind,
     Phase,
+    Quantity,
+    RefusalReason,
+    ResidualStatus,
     UncertaintyKind,
 )
 from simulator.battery.migrate import Migrator
+from simulator.battery.records import (
+    ExecutionState,
+    Notice,
+    ResidualNumeric,
+    ResidualRefusal,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -538,18 +549,32 @@ def _assert_openimcc_scoring_contract(migrator):
             if residual.rail is not None and residual.rail.value == rail
         } == expected_ids
 
-    produced_ids = {
-        short_id
-        for short_id, residual in residuals_by_short_id.items()
-        if residual.execution.state.value == "produced"
-    }
-    for short_id in produced_ids:
-        produced = residuals_by_short_id[short_id]
-        assert produced.score_eligible is False
-        assert any(
-            "composition_role=initial_charge_only" in notice.reason
-            for notice in produced.notices
-        )
+    for residual in residuals_by_short_id.values():
+        if residual.numeric is not None:
+            assert residual.refusal is None, "numeric residual carries a refusal"
+            assert residual.status is not ResidualStatus.REFUSED, (
+                "numeric residual has refused status"
+            )
+            assert residual.score_eligible is False, (
+                "numeric proxy residual is clean-tier eligible"
+            )
+            assert any(
+                "composition_role=initial_charge_only" in notice.reason
+                for notice in residual.notices
+            ), "numeric proxy residual lacks initial_charge_only notice"
+        else:
+            assert residual.refusal is not None, (
+                "residual has neither numeric payload nor typed refusal"
+            )
+            assert isinstance(residual.refusal, ResidualRefusal), (
+                "residual refusal is not typed"
+            )
+            assert isinstance(residual.refusal.reason, RefusalReason), (
+                "residual refusal lacks a typed reason"
+            )
+            assert residual.status is ResidualStatus.REFUSED, (
+                "refused residual lacks refused status"
+            )
 
     for short_id in transition_ids:
         observation = result.observations[short_by_canonical_id[short_id]]
@@ -574,30 +599,97 @@ def test_openimcc_scoring_contract_rejects_empty_scorer_output(monkeypatch):
         _assert_openimcc_scoring_contract(migrator)
 
 
-@pytest.mark.parametrize("mutation", ["drop_notice", "make_clean_eligible"])
-def test_openimcc_scoring_contract_rejects_unflagged_or_clean_proxy(monkeypatch, mutation):
+@pytest.mark.parametrize(
+    ("mutation", "expected_message", "all_refused"),
+    [
+        (
+            "drop_notice",
+            "numeric proxy residual lacks initial_charge_only notice",
+            False,
+        ),
+        ("make_clean_eligible", "numeric proxy residual is clean-tier eligible", False),
+        (
+            "erase_numeric",
+            "residual has neither numeric payload nor typed refusal",
+            False,
+        ),
+        (
+            "drop_notice",
+            "numeric proxy residual lacks initial_charge_only notice",
+            True,
+        ),
+        ("make_clean_eligible", "numeric proxy residual is clean-tier eligible", True),
+        (
+            "erase_numeric",
+            "residual has neither numeric payload nor typed refusal",
+            True,
+        ),
+    ],
+)
+def test_openimcc_scoring_contract_rejects_invalid_numeric_proxy(
+    monkeypatch, mutation, expected_message, all_refused
+):
     _, migrator = _migrate()
     score_store = battery_score.score_store
-    target_id = _short_id("SiO", 10)
 
-    def mutate_produced_proxy(context, **kwargs):
+    def controlled_numeric_proxy(context, **kwargs):
         rows, metadata = score_store(context, **kwargs)
-        mutated = []
-        for row in rows:
-            if not row.reference.endswith(target_id):
-                mutated.append(row)
-                continue
-            if mutation == "drop_notice":
-                notices = tuple(
-                    notice for notice in row.notices
-                    if "composition_role=initial_charge_only" not in notice.reason
+        assert rows
+        if all_refused:
+            rows = [
+                replace(
+                    row,
+                    status=ResidualStatus.REFUSED,
+                    numeric=None,
+                    refusal=ResidualRefusal(
+                        reason=RefusalReason.UNSUPPORTED,
+                        detail={"reason": "controlled refused baseline"},
+                    ),
                 )
-                row = replace(row, notices=notices)
-            else:
-                row = replace(row, score_eligible=True)
-            mutated.append(row)
-        return mutated, metadata
+                for row in rows
+            ]
+        target = rows[0]
+        produced = replace(
+            target,
+            execution=replace(target.execution, state=ExecutionState.PRODUCED),
+            status=ResidualStatus.MATCH,
+            score_eligible=False,
+            notices=(
+                Notice(
+                    kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
+                    affected_quantities=(Quantity.P_SAT,),
+                    reason="composition_role=initial_charge_only",
+                    origin="controlled scoring contract test",
+                ),
+            ),
+            numeric=ResidualNumeric(
+                operation=MetricOperation.ABSOLUTE,
+                unit="1",
+                value=Decimal("1"),
+                decision_band=None,
+            ),
+            refusal=None,
+        )
+        controlled_rows = [produced, *rows[1:]]
+        return controlled_rows, metadata
 
-    monkeypatch.setattr(battery_score, "score_store", mutate_produced_proxy)
-    with pytest.raises(AssertionError):
+    def mutate_controlled_proxy(context, **kwargs):
+        rows, metadata = controlled_numeric_proxy(context, **kwargs)
+        row = rows[0]
+        if mutation == "drop_notice":
+            notices = tuple(
+                notice for notice in row.notices
+                if "composition_role=initial_charge_only" not in notice.reason
+            )
+            changed = replace(row, notices=notices)
+        elif mutation == "make_clean_eligible":
+            changed = replace(row, score_eligible=True)
+        else:
+            changed = replace(row, numeric=None)
+        return [changed, *rows[1:]], metadata
+
+    monkeypatch.setattr(battery_score, "score_store", controlled_numeric_proxy)
+    _assert_openimcc_scoring_contract(migrator)
+    monkeypatch.setattr(battery_score, "score_store", mutate_controlled_proxy)
+    with pytest.raises(AssertionError, match=expected_message):
         _assert_openimcc_scoring_contract(migrator)
