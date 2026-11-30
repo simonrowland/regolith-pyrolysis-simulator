@@ -1183,6 +1183,38 @@ def _checked_compiled_table_document(
     return dict(table), digest
 
 
+@lru_cache(maxsize=None)
+def _glass_liquid_transition_for_table(
+    table_id: str,
+) -> tuple[Decimal, str] | None:
+    """Return the printed glass-to-liquid marker from a checked JANAF table.
+
+    The marker is retained by the compiler as a parse ambiguity because it
+    has no Gibbs-function fields. Read its original line rather than inferring
+    the branch from neighboring numeric rows.
+    """
+
+    table, _digest = _checked_compiled_table_document(table_id)
+    ambiguities = table.get("parse_ambiguities")
+    if not isinstance(ambiguities, list):
+        return None
+    markers: list[tuple[Decimal, str]] = []
+    for ambiguity in ambiguities:
+        if not isinstance(ambiguity, Mapping):
+            continue
+        raw_line = ambiguity.get("raw_line")
+        if not isinstance(raw_line, str) or "GLASS <--> LIQUID" not in raw_line:
+            continue
+        temperature = raw_line.split("\t", 1)[0]
+        try:
+            marker_K = Decimal(temperature)
+        except (InvalidOperation, ValueError):
+            continue
+        if marker_K.is_finite():
+            markers.append((marker_K, raw_line))
+    return markers[0] if len(markers) == 1 else None
+
+
 def _interpolate_table_points(
     points: Sequence[tuple[Decimal, Decimal]],
     temperature_K: Decimal,

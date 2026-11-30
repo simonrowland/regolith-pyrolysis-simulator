@@ -628,9 +628,7 @@ FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
 _FLAGGED_STRATUM_REGISTERED_ACTIVITY_REFERENCE_DEFAULT = (
     "registered_activity_reference_default"
 )
-_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING = (
-    "magemin_mgo_reference_conversion_pending_fusion_owner_fix"
-)
+_FUSION_GLASS_BRANCH_PENDING = "fusion_glass_branch_pending"
 
 
 @dataclass(frozen=True)
@@ -2238,7 +2236,6 @@ def _unverified_apparatus_notices(
     )
     unknown_method_activity = (
         experiment.method.is_unknown
-        and gates.reason is RefusalReason.METHOD_UNKNOWN
         and numeric_activity
         and reference_can_be_assumed
     )
@@ -2385,6 +2382,20 @@ def _unverified_apparatus_notices(
             reason = (
                 "method_unknown: assumed method_agnostic_melt_activity_request; "
                 f"original_reason={original_reason}"
+            )
+            locator = reference.locator
+            locator_fields = (
+                ("page", None if locator is None else locator.page),
+                (
+                    "published_page",
+                    None if locator is None else locator.published_page,
+                ),
+                ("figure", None if locator is None else locator.figure),
+                ("table", None if locator is None else locator.table),
+                ("note", None if locator is None else locator.note),
+            )
+            reason += "; row_locator=" + "; ".join(
+                f"{name}={value}" for name, value in locator_fields
             )
         elif fact == "method_unknown":
             reason = "method_unknown: " + str(
@@ -4923,7 +4934,7 @@ def fusion_comparison_reference(
     if (
         reference.admission.status is AdmissionStatus.ADMITTED
         and isinstance(identity, Identity)
-        and quantity is Quantity.ACTIVITY
+        and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
         and identity.reference_state is not None
         and identity.reference_state.is_value
         and isinstance(identity.reference_state.value, StandardState)
@@ -4950,16 +4961,29 @@ def fusion_comparison_reference(
             )
     source_selected_cao_reference = False
     source_selected_cao_coefficient = False
+    car_selected_reference_policy = None
     if reference.notices:
         from simulator.battery.waypoints import (
-            _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID,
+            _RegisteredActivityReferencePolicy,
+            _registered_activity_reference_policy_for_notice,
         )
 
-        source_selected_cao_reference = any(
-            notice.kind is NoticeKind.FALLBACK
-            and notice.destination
-            == _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID
-            for notice in reference.notices
+        car_selected_reference_policy = next(
+            (
+                policy
+                for notice in reference.notices
+                if (
+                    policy := _registered_activity_reference_policy_for_notice(
+                        notice
+                    )
+                )
+                is not None
+            ),
+            None,
+        )
+        source_selected_cao_reference = (
+            car_selected_reference_policy
+            is _RegisteredActivityReferencePolicy.SOURCE_LOCATED_CAO_CRYSTAL
         )
         source_selected_cao_coefficient = (
             quantity is Quantity.ACTIVITY_COEFFICIENT
@@ -5073,12 +5097,14 @@ def fusion_comparison_reference(
         return replace(reference, notices=union_notices(reference.notices, (notice,)))
 
     from simulator.reference_data.janaf import (
+        _glass_liquid_transition_for_table,
         _janaf_fusion_energy_for_pair,
         janaf_fusion_energy,
     )
     from simulator.battery.generators.janaf import (
         JANAF_R_J_PER_MOL_K,
         JANAFFusionPolymorphUnavailable,
+        _fusion_table_pair,
         _janaf_eligible_pure_crystal_tables,
         _janaf_stable_crystal_set,
     )
@@ -5123,39 +5149,87 @@ def fusion_comparison_reference(
             # Guo's MgO measurement is already on the periclase standard.
             return reference
 
-    if (
-        engine is Engine.MAGEMIN
-        and formula == "MgO"
-        and observed_reference_phase is Phase.L
-    ):
-        from simulator.battery.waypoints import (
-            _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS,
+    reads_liquid_table = (
+        (
+            engine is not Engine.MAGEMIN
+            and observed_reference_phase is Phase.CR
         )
-
-        default_notice = next(
-            (
-                notice
-                for notice in reference.notices
-                if notice.kind is NoticeKind.FALLBACK
-                and notice.reason.partition(":")[0]
-                in _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS
-            ),
-            None,
+        or (
+            engine is Engine.MAGEMIN
+            and magemin_native_formula
+            and observed_reference_phase is Phase.L
         )
-        if default_notice is not None:
+    )
+    if reads_liquid_table and formula in {"CaO", "MgO"}:
+        table_polymorph = (
+            magemin_target_polymorph
+            if observed_reference_phase is Phase.L
+            else polymorph_token(standard_state.endmember)
+        )
+        try:
+            _solid_table, liquid_table = _fusion_table_pair(
+                formula, table_polymorph
+            )
+        except JANAFFusionPolymorphUnavailable:
+            liquid_table = None
+        liquid_transition = (
+            None
+            if liquid_table is None
+            else _glass_liquid_transition_for_table(liquid_table)
+        )
+        if (
+            car_selected_reference_policy is not None
+            and liquid_table is not None
+            and (
+                liquid_transition is None
+                or temperature_K < liquid_transition[0]
+            )
+        ):
+            marker_line = (
+                liquid_transition[1]
+                if liquid_transition is not None
+                else "glass-to-liquid marker not uniquely present in the checked table"
+            )
+            source_default_reason = next(
+                (
+                    notice.reason
+                    for notice in reference.notices
+                    if notice.kind is NoticeKind.FALLBACK
+                ),
+                "source reference state is crystalline",
+            )
             pending = Notice(
                 kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
                 affected_quantities=(quantity,),
                 reason=(
-                    f"{_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING}: "
-                    "Mg-009 glass-transition branch selection awaits the "
-                    "corrected fusion owner; "
-                    f"original_reason={default_notice.reason}"
+                    f"{_FUSION_GLASS_BRANCH_PENDING}: table="
+                    f"{liquid_table or 'unresolved'}; "
+                    f"request_temperature_K={temperature_K}; "
+                    f"printed_marker={marker_line}; "
+                    f"original_reason={source_default_reason}"
                 ),
                 origin=reference.observation_id,
-                destination="simulator.reference_data.janaf Mg-009 glass fix",
-                band="MAGEMin MgO default-reference conversion gated pending fusion-owner fix",
+                destination=(
+                    f"simulator.reference_data.janaf {liquid_table or formula}"
+                ),
+                band=f"{formula} reference conversion gated in JANAF glass branch",
             )
+            if engine is not Engine.MAGEMIN:
+                from simulator.battery.waypoints import (
+                    _melt_activity_engine_reference_state,
+                )
+
+                request_state = _melt_activity_engine_reference_state(
+                    standard_state, Phase.L
+                )
+                if request_state != standard_state:
+                    reference = replace(
+                        reference,
+                        identity=replace(
+                            identity,
+                            reference_state=State.of(request_state),
+                        ),
+                    )
             return replace(
                 reference,
                 notices=union_notices(reference.notices, (pending,)),
@@ -13122,11 +13196,11 @@ def _prediction_observation_with_registered_reference(
     if selected is not observation:
         selected = fusion_comparison_reference(selected, engine=engine)
 
-    pending_mgo_conversion = any(
-        notice.reason.startswith(_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING)
+    pending_glass_conversion = any(
+        notice.reason.startswith(_FUSION_GLASS_BRANCH_PENDING)
         for notice in selected.notices
     )
-    if pending_mgo_conversion and engine is Engine.MAGEMIN:
+    if pending_glass_conversion and engine is Engine.MAGEMIN:
         identity = selected.identity
         if (
             isinstance(identity, Identity)
@@ -13162,12 +13236,9 @@ def _prediction_observation_with_registered_reference(
     effective_policy_notices = tuple(
         notice
         for notice in selected.notices
-        if (
-            notice.kind is NoticeKind.FALLBACK
-            and notice.reason.partition(":")[0]
-            in waypoints._REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS
-        )
-        or notice.reason.startswith(_MAGEMIN_MGO_REFERENCE_CONVERSION_PENDING)
+        if waypoints._registered_activity_reference_policy_for_notice(notice)
+        is not None
+        or notice.reason.startswith(_FUSION_GLASS_BRANCH_PENDING)
     )
     conversion_notices = tuple(
         notice for notice in selected.notices if notice not in observation.notices
@@ -13200,7 +13271,7 @@ def _apply_registered_activity_reference_default(
             reference_state=State.of(decision.standard_state),
             species=species,
         ),
-        notices=union_notices(observation.notices, (decision.notice,)),
+        notices=union_notices(observation.notices, decision.notices),
     )
 
 

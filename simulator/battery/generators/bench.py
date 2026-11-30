@@ -606,19 +606,28 @@ def melt_activity_requests(
     gap_tuple = tuple(dict.fromkeys(gaps))
     results = []
     for engine in MELT_ACTIVITY_ENGINES:
+        reported_activity = _ENGINE_REPORTED_ACTIVITY[engine]
+        request_state = (
+            waypoints._melt_activity_engine_reference_state(
+                state,
+                reported_activity.phase,
+            )
+            if isinstance(state, StandardState)
+            else state
+        )
         if engine == "magemin" and inputs.activity_quantity != "activity":
             if (
                 inputs.activity_quantity == "activity_coefficient"
-                and state.endmember.formula == "FeO"
-                and phase_token(state.endmember) is Phase.L
+                and request_state.endmember.formula == "FeO"
+                and phase_token(request_state.endmember) is Phase.L
             ):
                 _reports_formula, engine_side = _engine_reports_formula(
-                    engine, state.endmember.formula,
+                    engine, request_state.endmember.formula,
                 )
                 results.append(_not_applicable(
                     provenance,
                     engine,
-                    (_reference_gap(state, engine_side),),
+                    (_reference_gap(request_state, engine_side),),
                 ))
                 continue
             results.append(_not_applicable(provenance, engine))
@@ -639,25 +648,26 @@ def melt_activity_requests(
             ReadinessStatus.GAP if engine_gaps else ReadinessStatus.READY
         )
         readiness = ConsumerReadiness("melt_activity", engine_status, engine_gaps, engine)
-        reported_activity = _ENGINE_REPORTED_ACTIVITY[engine]
         single_cation = (
             inputs.activity_quantity == "activity_coefficient"
             and engine == "openimcc"
-            and state.convention is ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
-            and phase_token(state.endmember) is Phase.L
-            and state.component_basis == state.endmember.formula
-            and state.endmember.formula in _IMCC_SINGLE_CATION_COMPONENTS
+            and request_state.convention is ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
+            and phase_token(request_state.endmember) is Phase.L
+            and request_state.component_basis == request_state.endmember.formula
+            and request_state.endmember.formula in _IMCC_SINGLE_CATION_COMPONENTS
         )
         if single_cation:
             reported_activity = replace(
                 reported_activity,
                 reported="raoultian_pure_liquid_endmember",
-                component_bases=frozenset({state.component_basis}),
+                component_bases=frozenset({request_state.component_basis}),
             )
             matches = True
             engine_side = reported_activity.reported
         else:
-            matches, engine_side = _reference_matches(state, reported_activity, engine)
+            matches, engine_side = _reference_matches(
+                request_state, reported_activity, engine
+            )
         if not matches:
             # Henrian, 1 wt%, a pure solid, a gas endmember, an unadmitted
             # single-cation basis, or an endmember formula this engine does not report.
@@ -665,21 +675,21 @@ def melt_activity_requests(
             results.append(_not_applicable(
                 provenance,
                 engine,
-                (_reference_gap(state, engine_side),),
+                (_reference_gap(request_state, engine_side),),
             ))
             continue
         if engine_status is not ReadinessStatus.READY:
             results.append(GeneratedInput(readiness, None, provenance))
             continue
         if (
-            inputs.measured_species != state.endmember.formula
+            inputs.measured_species != request_state.endmember.formula
         ):
             gap = ReadinessGap(
                 "reference_state",
                 GapReason.REFERENCE_STATE_MISMATCH,
                 (
                     f"species:{inputs.measured_species}",
-                    f"endmember:{state.endmember.formula}",
+                    f"endmember:{request_state.endmember.formula}",
                 ),
             )
             results.append(_not_applicable(provenance, engine, (gap,)))

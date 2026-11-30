@@ -9,6 +9,7 @@ from simulator.battery.enums import (
     Engine,
     FO2Channel,
     MethodToken,
+    NoticeKind,
     Phase,
     Rail,
     RefusalReason,
@@ -147,7 +148,9 @@ def test_printed_quench_equilibration_reaches_melt_activity_rows(
         )
 
 
-def test_rein_chipman_quote_keeps_unknown_method_refusal(tmp_path: Path) -> None:
+def test_rein_chipman_quote_uses_flagged_method_agnostic_request(
+    tmp_path: Path,
+) -> None:
     migrated = _migrate_real_extract(tmp_path, "kume-2000-cao-activities.yaml")
     observation = next(
         row
@@ -167,15 +170,16 @@ def test_rein_chipman_quote_keeps_unknown_method_refusal(tmp_path: Path) -> None
         context, rail=Rail.MELT_ACTIVITY, engines=(Engine.INTERNAL_ANALYTICAL,)
     )
     residual = next(row for row in residuals if row.reference == observation.observation_id)
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    # The quoted source method is still unknown, so validity refuses before
-    # a number. d-338 has already inferred the polymorph; that inference is
-    # not re-attached as a secondary identity refusal.
-    assert residual.refusal.reason is RefusalReason.METHOD_UNKNOWN
-    assert "fusion_source_reference_phase_unprinted" not in (
-        residual.refusal.detail.get("secondary_reasons") or ()
+    assert residual.numeric is not None
+    assert residual.score_eligible is False
+    method_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith("method_unknown:")
     )
+    assert "assumed method_agnostic_melt_activity_request" in method_notice.reason
+    assert f"original_reason={experiment.method.reason}" in method_notice.reason
     assert any(
         notice.reason.startswith("reference_polymorph_inferred_stable_phase:")
         for notice in residual.notices

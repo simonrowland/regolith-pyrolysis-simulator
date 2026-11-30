@@ -54,6 +54,7 @@ from simulator.battery.records import (
     Value,
     as_decimal,
     nominal_pressure_pa,
+    phase_token,
 )
 from simulator.lab_schedule import LAB_SCHEDULE_PRESSURE_FLOOR_MBAR
 from simulator.physical_constants import BAR_PA_DECIMAL, GAS_CONSTANT_DECIMAL
@@ -1382,11 +1383,16 @@ def reference_state_value(observation: Observation | None) -> StandardState | No
     return value if isinstance(value, StandardState) else None
 
 
+class _RegisteredActivityReferencePolicy(StrEnum):
+    REGISTERED_DEFAULT = "registered_raoultian_pure_liquid_target"
+    SOURCE_LOCATED_CAO_CRYSTAL = "source_located_cao_crystal_reference_inference"
+
+
 _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID = (
-    "registered_raoultian_pure_liquid_target"
+    _RegisteredActivityReferencePolicy.REGISTERED_DEFAULT
 )
 _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID = (
-    "source_located_cao_crystal_reference_inference"
+    _RegisteredActivityReferencePolicy.SOURCE_LOCATED_CAO_CRYSTAL
 )
 _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS = frozenset(
     {
@@ -1402,6 +1408,45 @@ class _RegisteredActivityReferenceDefault:
     notice: Notice | None
     refusal_reason: str | None = None
     species_phase_default: Phase | None = None
+    liquidus_notice: Notice | None = None
+    reference_policy: _RegisteredActivityReferencePolicy | None = None
+
+    @property
+    def notices(self) -> tuple[Notice, ...]:
+        return tuple(
+            notice
+            for notice in (self.notice, self.liquidus_notice)
+            if notice is not None
+        )
+
+
+def _melt_activity_engine_reference_state(
+    standard_state: StandardState,
+    engine_phase: Phase,
+) -> StandardState:
+    """Prepare crystalline CaO or MgO references in the engine frame.
+
+    The source route keeps crystalline lime for comparison. Engines that
+    report liquid activities receive a liquid request; the fusion owner
+    decides whether that comparison can be converted.
+    """
+
+    if (
+        standard_state.endmember.formula not in {"CaO", "MgO"}
+        or standard_state.convention
+        is not ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
+        or phase_token(standard_state.endmember) is not Phase.CR
+        or engine_phase is not Phase.L
+    ):
+        return standard_state
+    return replace(
+        standard_state,
+        endmember=replace(
+            standard_state.endmember,
+            phase=Phase.L,
+            polymorph=None,
+        ),
+    )
 
 
 def _located_cao_pure_oxide_denominator_relation(
@@ -1417,7 +1462,7 @@ def _located_cao_pure_oxide_denominator_relation(
         and local_id == "stolyarova_1991_cao_activity_eq2_1933k"
     ):
         return (
-            "Stolyarova 1991 Eq. [2a] compares the mixture Ca+ current with "
+            "Stolyarova 1991 Eq. [2a] compares the mixture CaO+ current with "
             "the current over individual CaO at the experiment temperature"
         )
     if (
@@ -1425,8 +1470,9 @@ def _located_cao_pure_oxide_denominator_relation(
         and local_id == "shornikov_1997_cao_activity_table3"
     ):
         return (
-            "Shornikov et al. 1997 Table 3 Method I compares Ca+ current with "
-            "the current over individual CaO at the experiment temperature"
+            "Shornikov et al. 1997 Table 3 Method I compares Ca+ current using "
+            "the stated calibration expression with the current over "
+            "individual CaO at the experiment temperature"
         )
     if (
         observation.source_id == "shornikov-2000-titania-melts"
@@ -1437,6 +1483,56 @@ def _located_cao_pure_oxide_denominator_relation(
             "vapor pressure as the CaO activity denominator at the experiment temperature"
         )
     return None
+
+
+def _shornikov_2000_cao_liquidus_notice(
+    observation: Observation, quantity: Quantity
+) -> Notice | None:
+    """Flag Fig. 2c bulk compositions above its located perovskite liquidus."""
+
+    local_id = observation.observation_id.partition("::")[2].partition("::")[0]
+    if (
+        observation.source_id != "shornikov-2000-titania-melts"
+        or not local_id.startswith("shornikov_2000_f2c_CaO_2100k")
+        or observation.identity.species is None
+        or observation.identity.species.formula != "CaO"
+    ):
+        return None
+    located = (observation.point_conditions or {}).get("composition")
+    composition = (
+        located.state.value
+        if located is not None
+        and located.state.is_value
+        and isinstance(located.state.value, Composition)
+        else None
+    )
+    if (
+        composition is None
+        or composition.basis != "printed_pseudobinary_mole_percent_x_TiO2"
+        or composition.amount_basis is not AmountBasis.MOLE_FRACTION
+        or located is None
+        or located.locator is None
+    ):
+        return None
+    titania = dict(composition.components).get("TiO2")
+    liquidus_upper_bound = Decimal("32.13")
+    if titania is None or titania * Decimal(100) <= liquidus_upper_bound:
+        return None
+    return Notice(
+        kind=NoticeKind.LIQUIDUS_POSITION_CONTESTED,
+        affected_quantities=(quantity,),
+        reason=(
+            "Shornikov et al. 2000 Fig. 2c reports bulk x(TiO2)="
+            f"{titania * Decimal(100)} mol%, above the "
+            f"{liquidus_upper_bound} mol% upper "
+            "bound of the perovskite liquidus (31.98 +/- 0.15 mol% TiO2 at "
+            "2100 K); the bulk is not the melt composition. "
+            f"bulk-composition locator={located.locator}; printed liquidus "
+            "locator=physical page 2, printed p. 1470; phase-diagram locator="
+            "physical page 3, printed p. 1471, Fig. 2a and caption"
+        ),
+        origin=observation.observation_id,
+    )
 
 
 def _registered_melt_activity_reference_default(
@@ -1461,7 +1557,17 @@ def _registered_melt_activity_reference_default(
     if quantity is None:
         return None
     source_state = observation.identity.reference_state
-    if source_state is not None and not source_state.is_unknown:
+    nested_unknown_phase = (
+        source_state is not None
+        and source_state.is_value
+        and isinstance(source_state.value, StandardState)
+        and source_state.value.endmember.phase.is_unknown
+    )
+    if (
+        source_state is not None
+        and not source_state.is_unknown
+        and not nested_unknown_phase
+    ):
         return None
     species = observation.identity.species
     if species is None or not species.formula.strip():
@@ -1491,7 +1597,7 @@ def _registered_melt_activity_reference_default(
     source_relation = _located_cao_pure_oxide_denominator_relation(
         observation, species.formula
     )
-    policy_id = _REGISTERED_MELT_ACTIVITY_REFERENCE_DEFAULT_POLICY_ID
+    reference_policy = _RegisteredActivityReferencePolicy.REGISTERED_DEFAULT
     if source_relation is not None:
         standard_state = replace(
             standard_state,
@@ -1501,15 +1607,22 @@ def _registered_melt_activity_reference_default(
                 polymorph=State.of(Polymorph.LIME),
             ),
         )
-        policy_id = _SOURCE_LOCATED_CAO_CRYSTAL_REFERENCE_POLICY_ID
+        reference_policy = (
+            _RegisteredActivityReferencePolicy.SOURCE_LOCATED_CAO_CRYSTAL
+        )
     source_reason = (
         source_state.reason
         if source_state is not None and source_state.is_unknown
-        else "reference_state field absent"
+        else (
+            "reference-state endmember phase is unknown: "
+            f"{source_state.value.endmember.phase.reason}"
+            if nested_unknown_phase and source_state is not None
+            else "reference_state field absent"
+        )
     )
     if source_relation is None:
         reference_reason = (
-            f"{policy_id}: source reference-state evidence: {source_reason}; "
+            f"{reference_policy}: source reference-state evidence: {source_reason}; "
             "assumed Raoultian pure-liquid oxide-endmember convention"
         )
     else:
@@ -1519,7 +1632,7 @@ def _registered_melt_activity_reference_default(
             else "source locator unavailable"
         )
         reference_reason = (
-            f"{policy_id}: source reference-state evidence: {source_reason}; "
+            f"{reference_policy}: source reference-state evidence: {source_reason}; "
             "inferred crystalline CaO (lime) standard below the transition; "
             f"source relation: {source_relation}; "
             f"source locator: {locator_text}"
@@ -1534,13 +1647,31 @@ def _registered_melt_activity_reference_default(
         affected_quantities=(quantity,),
         reason=reference_reason,
         origin=observation.observation_id,
-        destination=policy_id,
+        destination=reference_policy,
     )
     return _RegisteredActivityReferenceDefault(
         standard_state=standard_state,
         notice=notice,
         species_phase_default=species_phase_default,
+        liquidus_notice=_shornikov_2000_cao_liquidus_notice(
+            observation, quantity
+        ),
+        reference_policy=reference_policy,
     )
+
+
+def _registered_activity_reference_policy_for_notice(
+    notice: Notice,
+) -> _RegisteredActivityReferencePolicy | None:
+    """Read the typed waypoint policy marker carried with a prepared request."""
+
+    if (
+        notice.kind is NoticeKind.FALLBACK
+        and isinstance(notice.destination, _RegisteredActivityReferencePolicy)
+        and notice.destination in _REGISTERED_MELT_ACTIVITY_REFERENCE_POLICY_IDS
+    ):
+        return notice.destination
+    return None
 
 
 def is_melt_activity_observation(observation: Observation | None) -> bool:
