@@ -329,6 +329,13 @@ def test_legacy_ratio_only_method_mutation_breaks_the_migration_contract(monkeyp
         method = str(values.get("method_as_printed") or "")
         if "Gibbs–Duhem integration" in method:
             values = {**values, "method_as_printed": "measured ion-current ratio"}
+        if values.get("method_as_printed") == "measured ion-current ratio":
+            return original(
+                {},
+                {"method_as_printed": "ion-current comparison"},
+                inherited,
+                quantity=quantity,
+            )
         return original(obs, values, inherited, quantity=quantity)
 
     monkeypatch.setattr(

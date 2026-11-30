@@ -1054,6 +1054,13 @@ def _provenance_with_printed_phase(
     return selected
 
 
+_ION_CURRENT_COMPARISON_METHOD_TOKENS = (
+    "ion current comparison",
+    "ion comparison",
+    "comparison ratio",
+)
+
+
 def _provenance_from_extract(
     obs: Mapping[str, Any],
     values: Mapping[str, Any],
@@ -1095,28 +1102,28 @@ def _provenance_from_extract(
                 selected.setdefault(name, value)
     method_texts: list[str] = []
     printed_method_texts: list[str] = []
-    reduction_texts: list[str] = []
+    direct_method_texts: list[str] = []
+    row_reduction_texts: list[str] = []
     for payload in (obs, values):
         for key in ("method_as_printed", "method", "experimental_method"):
             candidate = payload.get(key)
             if isinstance(candidate, str) and candidate.strip():
                 method_texts.append(candidate)
-                reduction_texts.append(candidate)
                 if key == "method_as_printed":
                     printed_method_texts.append(candidate)
+                else:
+                    direct_method_texts.append(candidate)
 
     for payload in (obs, values):
         derivation = payload.get("derivation")
         if not isinstance(derivation, Mapping):
             continue
         derivation_method = derivation.get("method")
-        derivation_method_parts = []
         if isinstance(derivation_method, Mapping):
             method_locator = derivation_method.get("locator")
             if isinstance(method_locator, Mapping):
                 method_note = method_locator.get("note")
                 if isinstance(method_note, str) and method_note.strip():
-                    derivation_method_parts.append(method_note)
                     method_texts.append(method_note)
             method_state = derivation_method.get("state")
             if (
@@ -1125,15 +1132,12 @@ def _provenance_from_extract(
             ):
                 derivation_method = method_state.get("value")
         if isinstance(derivation_method, str) and derivation_method.strip():
-            derivation_method_parts.append(derivation_method)
             method_texts.append(derivation_method)
-            printed_method_texts.append(derivation_method)
-        if derivation_method_parts:
-            reduction_texts.append(" ".join(derivation_method_parts))
+            row_reduction_texts.append(derivation_method)
         derivation_relation = derivation.get("relation")
         if isinstance(derivation_relation, str) and derivation_relation.strip():
             method_texts.append(derivation_relation)
-            reduction_texts.append(derivation_relation)
+            row_reduction_texts.append(derivation_relation)
 
     def normalize_method_text(text: str) -> str:
         return " ".join(
@@ -1144,32 +1148,51 @@ def _provenance_from_extract(
             .split()
         )
 
+    def has_comparison_method(text: str) -> bool:
+        token = normalize_method_text(text)
+        return any(
+            method_token in token
+            for method_token in _ION_CURRENT_COMPARISON_METHOD_TOKENS
+        )
+
+    def is_integrated_reduction(text: str) -> bool:
+        token = normalize_method_text(text)
+        return "integrat" in token or "integral" in token
+
     method_token = normalize_method_text(" ".join(method_texts))
-    printed_method_token = normalize_method_text(" ".join(printed_method_texts))
-    integrated_ion_current_ratio = any(
-        ("integrat" in token or "integral" in token)
-        and "ion current ratio" in token
-        for token in map(normalize_method_text, reduction_texts)
+    row_reduction_decides = any(
+        has_comparison_method(text) or is_integrated_reduction(text)
+        for text in row_reduction_texts
     )
-    explicit_comparison_method = any(
-        token in method_token
-        for token in (
-            "ion current comparison",
-            "ion comparison",
-            "comparison ratio",
+    direct_method_decides = any(
+        has_comparison_method(text) or is_integrated_reduction(text)
+        for text in direct_method_texts
+    )
+    if row_reduction_decides:
+        row_method_texts = row_reduction_texts
+    elif direct_method_decides:
+        row_method_texts = direct_method_texts
+    else:
+        row_method_texts = []
+    if row_method_texts:
+        integrated_row_reduction = any(
+            is_integrated_reduction(text) for text in row_method_texts
         )
-    )
-    explicit_printed_comparison_method = any(
-        token in printed_method_token
-        for token in (
-            "ion current comparison",
-            "ion comparison",
-            "comparison ratio",
+        explicit_comparison_method = any(
+            has_comparison_method(text) for text in row_method_texts
+        ) and not integrated_row_reduction
+    else:
+        printed_clauses = [
+            clause for text in printed_method_texts for clause in text.split(";")
+        ]
+        explicit_comparison_method = any(
+            has_comparison_method(clause)
+            and not is_integrated_reduction(clause)
+            for clause in printed_clauses
         )
-    )
-    if quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT} and (
-        explicit_printed_comparison_method
-        or (explicit_comparison_method and not integrated_ion_current_ratio)
+    if (
+        quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        and explicit_comparison_method
     ):
         selected = dict(selected or {})
         selected.setdefault(
