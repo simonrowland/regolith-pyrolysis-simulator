@@ -595,6 +595,9 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
         residual_dex = casio3_fusion_model_systematic_dex(
             melts_delta_g_J_mol, temperature_K,
         )
+        # Exact live values pinned before the adapter-to-owner move.
+        assert residual_dex == -0.006294480373885237
+        assert residual_kJ_mol == -0.232938680769895
         source_tolerance_kJ_mol = (
             casio3_fusion_delta_g_uncertainty_kJ_mol(temperature_K) + 0.001
         )
