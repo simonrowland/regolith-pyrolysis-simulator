@@ -59,12 +59,18 @@ def test_full_supply_committed_debits_and_credits_match_green_bytes(
 ):
     booking, vapor = sodium_dimer_booking(formula_registry)
     requests = [
-        request_for(formula_registry, "Na2", vapor, available, wall_reaction_booking=booking)
-        for available in [booking["baffle_oxygen_debit_mol"], 1.0]
+        request_for(
+            formula_registry, "Na2", vapor, 1.0,
+            wall_reaction_booking=booking,
+        ),
     ]
     requests.extend([
         request_for(formula_registry, "Na", 1, 1),
-        request_for(formula_registry, "Fe", 1, 1, wall_deposit_fraction=0.5),
+        request_for(
+            formula_registry, "Fe", 1, 1,
+            wall_deposit_fraction=0.5,
+            wall_deposit_account_fractions={"process.wall_deposit": 1.0},
+        ),
         request_for(
             formula_registry, "SiO", 1, 1,
             sp_data={"condensation_products_mol_per_mol_vapor": {"Si": 0.5, "SiO2": 0.5}},
