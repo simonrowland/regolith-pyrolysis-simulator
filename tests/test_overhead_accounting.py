@@ -61,6 +61,13 @@ def _install_passthrough_vapour_batch(sim):
     return sim
 
 
+def _disable_test_surface_gas_film(sim):
+    series = sim.setpoints.setdefault("chemistry_kernel", {}).setdefault(
+        "evaporation_series_resistance", {}
+    )
+    series["gas_resistance_enabled"] = False
+
+
 def _gas_train_sim(mass_kg=100.0):
     backend = InternalAnalyticalBackend()
     backend.initialize({})
@@ -2155,7 +2162,7 @@ def test_c4_na_backpressure_closes_in_same_step():
         source_flux = evaporation_module.EvaporationMixin._calculate_surface_closed_evaporation(
             sim, equilibrium
         )
-    except EvaporationFluxRefusal as exc:
+    except evaporation_module.EvaporationFluxRefusal as exc:
         state = dict(exc.diagnostic.get("surface_backpressure", {}) or {})
         pytest.fail(
             f"{exc.reason}: detail={exc.diagnostic.get('detail')!r}, "
@@ -2247,6 +2254,7 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     sim.melt.atmosphere = Atmosphere.HARD_VACUUM
     _install_passthrough_vapour_batch(sim)
     _bypass_analytic_depletion(sim)
+    _disable_test_surface_gas_film(sim)
     batch_resolutions = []
     real_batch_resolver = sim._resolve_evaporation_vapour_batch
 
@@ -2263,10 +2271,32 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
         sim.overhead_model.solve_bounded_surface_partial_pressure
     )
     bounded_solve_calls = []
+    ledger_reads_inside_residual = []
+    in_residual = False
+    real_kg_by_account = sim.atom_ledger.kg_by_account
+
+    def _count_ledger_read(account):
+        if in_residual:
+            ledger_reads_inside_residual.append(account)
+        return real_kg_by_account(account)
+
+    monkeypatch.setattr(sim.atom_ledger, "kg_by_account", _count_ledger_read)
 
     def _spy_bounded_solve(**kwargs):
         bounded_solve_calls.append(kwargs)
-        return real_bounded_solve(**kwargs)
+        residual = kwargs["residual_at_partial"]
+
+        def _ledger_free_residual(partial):
+            nonlocal in_residual
+            in_residual = True
+            try:
+                return residual(partial)
+            finally:
+                in_residual = False
+
+        return real_bounded_solve(
+            **{**kwargs, "residual_at_partial": _ledger_free_residual}
+        )
 
     monkeypatch.setattr(
         sim.overhead_model,
@@ -2346,6 +2376,7 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     assert diagnostic["residual_Pa"] <= 1.0e-7
     assert len(bounded_solve_calls) >= 2
     assert len(batch_resolutions) == 1
+    assert not ledger_reads_inside_residual
     expected_kn = _knudsen_number(
         sum(sim._surface_backpressure_partials_Pa.values()),
         sim.melt.temperature_C + 273.15,
