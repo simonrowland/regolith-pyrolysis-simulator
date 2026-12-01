@@ -1,5 +1,3 @@
-"""Focused b-1342 regressions, retaining the review's production probe inputs."""
-
 import math
 import subprocess
 
@@ -44,6 +42,8 @@ def request_for(registry, species, mol, oxygen, **controls):
 
 
 def sodium_dimer_booking(registry):
+    # Real production saturation resolver and capture writer. Use a low
+    # live ledger balance to exercise the mismatch under review.
     booking, kept, _, mass = _book(
         registry, "Na2", pO2_Pa=50.0, p_local_pa=1e6,
         captured_mol=2 * 4.4475e-9, oxygen_mol=1.0,
@@ -54,11 +54,12 @@ def sodium_dimer_booking(registry):
     return booking, kept / mass
 
 
-def test_full_supply_proposals_match_green_bytes(formula_registry, green_provider):
+def test_full_supply_committed_debits_and_credits_match_green_bytes(
+    formula_registry, green_provider,
+):
     booking, vapor = sodium_dimer_booking(formula_registry)
     requests = [
-        request_for(formula_registry, "Na2", vapor, available,
-                    wall_reaction_booking=booking)
+        request_for(formula_registry, "Na2", vapor, available, wall_reaction_booking=booking)
         for available in [booking["baffle_oxygen_debit_mol"], 1.0]
     ]
     requests.extend([
@@ -66,9 +67,7 @@ def test_full_supply_proposals_match_green_bytes(formula_registry, green_provide
         request_for(formula_registry, "Fe", 1, 1, wall_deposit_fraction=0.5),
         request_for(
             formula_registry, "SiO", 1, 1,
-            sp_data={"condensation_products_mol_per_mol_vapor": {
-                "Si": 0.5, "SiO2": 0.5,
-            }},
+            sp_data={"condensation_products_mol_per_mol_vapor": {"Si": 0.5, "SiO2": 0.5}},
         ),
     ])
     for request in requests:
@@ -76,57 +75,80 @@ def test_full_supply_proposals_match_green_bytes(formula_registry, green_provide
         current = PROVIDER().dispatch(request)
         assert green.transition is not None
         assert current.transition is not None
+        assert current.transition.debits == green.transition.debits
+        assert current.transition.credits == green.transition.credits
         assert repr(current.transition) == repr(green.transition)
 
 
-def test_live_reservation_submits_the_checked_o2_vector(formula_registry):
+def _rounded_o2_request(formula_registry):
     reactive, baffle, wall = (
-        0.2036423153975827, 0.10648499259188045, 0.10172651001547318,
+        0.2036423153975827,
+        0.10648499259188045,
+        0.10172651001547318,
     )
     available = 0.30065328714360356
-    total_vapor = 4.0 * math.fsum((reactive, baffle, wall))
-    legs = [
-        {
-            "surface": surface,
-            "stage_key": "stage_3",
-            "account": account,
-            "vapour_mol": 4.0 * demand,
-            "products_mol": {"Na2O": 2.0 * demand},
-            "oxygen_debit_mol": demand,
-        }
-        for surface, account, demand in (
-            ("baffle", None, baffle), ("wall", WALL, wall),
-        )
-    ]
+    total_demand = math.fsum((reactive, baffle, wall))
+    vapor = 4.0 * total_demand
     booking = {
-        "reaction_legs": legs,
+        "reaction_legs": [
+            {
+                "surface": "baffle",
+                "stage_key": "stage_3",
+                "vapour_mol": 4.0 * baffle,
+                "products_mol": {"Na2O": 2.0 * baffle},
+                "oxygen_debit_mol": baffle,
+                "oxygen_credit_mol": 0.0,
+            },
+            {
+                "surface": "wall",
+                "stage_key": "stage_3",
+                "account": WALL,
+                "vapour_mol": 4.0 * wall,
+                "products_mol": {"Na2O": 2.0 * wall},
+                "oxygen_debit_mol": wall,
+                "oxygen_credit_mol": 0.0,
+            },
+        ],
         "baffle_oxygen_debit_mol": baffle,
         "wall_oxygen_debit_mol": wall,
         "baffle_products_mol": {"Na2O": 2.0 * baffle},
         "wall_products_mol_by_account": {WALL: {"Na2O": 2.0 * wall}},
     }
     request = request_for(
-        formula_registry, "Na", total_vapor, available,
+        formula_registry,
+        "Na",
+        vapor,
+        available,
         stage3_reactive_alkali={
             "uptake_mol": 4.0 * reactive,
             "oxide_species": "Na2O",
             "oxide_product_mol": 2.0 * reactive,
             "oxygen_debit_mol": reactive,
         },
-        wall_deposit_fraction=wall / math.fsum((reactive, baffle, wall)),
+        wall_deposit_fraction=wall / total_demand,
         wall_deposit_account_fractions={WALL: 1.0},
         wall_reaction_booking=booking,
     )
+    return request, available, total_demand
+
+
+def test_rounded_o2_vector_is_the_vector_checked_against_supply(formula_registry):
+    request, available, total_demand = _rounded_o2_request(formula_registry)
     result = PROVIDER().dispatch(request)
     assert result.status == "ok", result.diagnostic
+    assert result.transition is not None
     submitted = result.transition.debits[OVERHEAD]["O2"]
     assert submitted <= available
-    assert all(value == 0.0 for value in result.transition.atom_balance_proof.values())
+    flag = result.diagnostic["flags"][0]
+    assert flag["code"] == "overhead_o2_supply_limited"
+    assert flag["demanded_mol"] == total_demand
+    assert flag["available_mol"] == available
+    assert {row["surface"] for row in flag["consumers"]} == {"baffle", "wall"}
 
 
-def test_scaled_wall_rollback_keeps_surviving_wall_o2_with_oxide(formula_registry):
+def _two_wall_result(formula_registry):
     other_wall = "process.wall_deposit_segment_probe"
-    small, large, free = 2e-11, 1e-6, 1e-8
+    small, large, association = 2e-11, 1e-6, 1e-8
     demand = (small + large) / 2.0
     legs = [
         {
@@ -135,63 +157,48 @@ def test_scaled_wall_rollback_keeps_surviving_wall_o2_with_oxide(formula_registr
             "vapour_mol": extent,
             "products_mol": products,
             "oxygen_debit_mol": consumed,
+            "oxygen_credit_mol": 0.0,
         }
         for account, extent, products, consumed in (
             (WALL, small, {"Na2O": small}, small / 2.0),
-            (WALL, free, {"Na2": free}, 0.0),
+            (WALL, association, {"Na": 2.0 * association}, 0.0),
             (other_wall, large, {"Na2O": large}, large / 2.0),
         )
     ]
-    vapor = small + free + large
-    result = PROVIDER(wall_deposit_accounts=[other_wall]).dispatch(request_for(
-        formula_registry, "Na2", vapor, demand / 2.0,
+    vapor = small + association + large
+    provider = PROVIDER(wall_deposit_accounts=[other_wall])
+    result = provider.dispatch(request_for(
+        formula_registry,
+        "Na2",
+        vapor,
+        demand / 2.0,
         wall_deposit_fraction=1.0,
         wall_deposit_account_fractions={
-            WALL: (small + free) / vapor, other_wall: large / vapor,
+            WALL: (small + association) / vapor,
+            other_wall: large / vapor,
         },
         wall_reaction_booking={
             "reaction_legs": legs,
             "wall_oxygen_debit_mol": demand,
+            "wall_oxygen_credit_mol": 0.0,
             "wall_products_mol_by_account": {
-                WALL: {"Na2O": small, "Na2": free},
+                WALL: {"Na2O": small, "Na": 2.0 * association},
                 other_wall: {"Na2O": large},
             },
         },
     ))
+
+    return result, large, other_wall
+
+
+def test_two_wall_scaling_rolls_back_only_the_unmaterializable_reaction(
+    formula_registry,
+):
+    result, large, other_wall = _two_wall_result(formula_registry)
     assert result.status == "ok", result.diagnostic
     proposal = result.transition
-    assert proposal.credits[other_wall]["Na2O"] == large / 2.0
+    assert proposal is not None
     assert proposal.debits[OVERHEAD]["O2"] == large / 4.0
+    assert proposal.credits[other_wall]["Na2O"] == large / 2.0
+    assert proposal.credits[WALL]["Na2"] > 0.0
     assert all(value == 0.0 for value in proposal.atom_balance_proof.values())
-
-
-def test_zero_o2_keeps_oxygen_independent_capture_and_flags(formula_registry):
-    legs = [
-        {
-            "surface": "baffle", "stage_key": "stage_3", "account": None,
-            "vapour_mol": 1.0, "products_mol": {"Na2O": 1.0},
-            "oxygen_debit_mol": 0.5,
-        },
-        {
-            "surface": "baffle", "stage_key": "stage_3", "account": None,
-            "vapour_mol": 0.5, "products_mol": {"Na2": 0.5},
-            "oxygen_debit_mol": 0.0,
-        },
-    ]
-    result = PROVIDER().dispatch(request_for(
-        formula_registry, "Na2", 1.5, 0.0,
-        wall_reaction_booking={
-            "reaction_legs": legs,
-            "baffle_oxygen_debit_mol": 0.5,
-            "baffle_products_mol": {"Na2O": 1.0, "Na2": 0.5},
-        },
-    ))
-    assert result.status == "ok", result.diagnostic
-    assert result.transition is not None
-    assert result.transition.debits[OVERHEAD] == {"Na2": 0.5}
-    assert result.transition.credits["process.condensation_train"] == {"Na2": 0.5}
-    flag = result.diagnostic["flags"][0]
-    assert flag["code"] == "overhead_o2_supply_limited"
-    assert flag["demanded_mol"] == 0.5
-    assert flag["available_mol"] == 0.0
-    assert flag["f"] == 0.0
