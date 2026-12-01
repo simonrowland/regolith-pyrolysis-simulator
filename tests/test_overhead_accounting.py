@@ -2247,6 +2247,18 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     sim.melt.atmosphere = Atmosphere.HARD_VACUUM
     _install_passthrough_vapour_batch(sim)
     _bypass_analytic_depletion(sim)
+    batch_resolutions = []
+    real_batch_resolver = sim._resolve_evaporation_vapour_batch
+
+    def _count_batch_resolution(*args, **kwargs):
+        batch_resolutions.append(None)
+        return real_batch_resolver(*args, **kwargs)
+
+    monkeypatch.setattr(
+        sim,
+        "_resolve_evaporation_vapour_batch",
+        _count_batch_resolution,
+    )
     real_bounded_solve = (
         sim.overhead_model.solve_bounded_surface_partial_pressure
     )
@@ -2277,9 +2289,24 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
             * molar_mass_kg_mol
             * 3600.0
         )
+        resistance = (
+            sim.melt.melt_surface_area_m2
+            / (surface_K_mol_s_Pa * molar_mass_kg_mol)
+        )
         return types.SimpleNamespace(
             status="ok",
-            diagnostic={"evaporation_flux_kg_hr": {"SiO": rate_kg_hr}},
+            diagnostic={
+                "evaporation_flux_kg_hr": {"SiO": rate_kg_hr},
+                "evaporation_series_resistance": {
+                    "SiO": {
+                        "P_eq_Pa": equilibrium_Pa,
+                        "P_bulk_Pa": partials.get("SiO", 0.0),
+                        "r_interface": resistance,
+                        "r_gas": 0.0,
+                        "r_melt": 0.0,
+                    },
+                },
+            },
         )
 
     sim._dispatch_only = _dispatch
@@ -2318,6 +2345,7 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     assert provider_partials[-1]["O2"] == pytest.approx(stored_o2_Pa)
     assert diagnostic["residual_Pa"] <= 1.0e-7
     assert len(bounded_solve_calls) >= 2
+    assert len(batch_resolutions) == 1
     expected_kn = _knudsen_number(
         sum(sim._surface_backpressure_partials_Pa.values()),
         sim.melt.temperature_C + 273.15,
