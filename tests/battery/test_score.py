@@ -18014,11 +18014,6 @@ def test_magemin_crystal_conversion_residual_uses_both_pair_uncertainties() -> N
     converted, applied_pairs = _fusion_comparison_reference_with_verdict(
         reference, engine=Engine.MAGEMIN
     )
-    assert applied_pairs is not None
-    assert tuple(pair.table_pair for pair in applied_pairs) == (
-        ("O-035", "O-038"),
-        ("O-037", "O-038"),
-    )
     conversion_notice = next(
         notice
         for notice in converted.notices
@@ -18061,6 +18056,11 @@ def test_magemin_crystal_conversion_residual_uses_both_pair_uncertainties() -> N
         '{"printed_table_pairs": [["O-037", "O-038"]], '
         '"reason": "conversion_uncertainty_partially_unprinted", '
         '"unprinted_table_pairs": [["O-035", "O-038"]]}'
+    )
+    assert applied_pairs is not None
+    assert tuple(pair.table_pair for pair in applied_pairs) == (
+        ("O-035", "O-038"),
+        ("O-037", "O-038"),
     )
 
 
