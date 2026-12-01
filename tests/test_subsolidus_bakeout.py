@@ -758,13 +758,30 @@ def test_joint_release_stays_within_pipe_capacity():
         p_downstream_bar=downstream,
         effective_transport_capacity=held,
     )
-    headspace = sim._melt_headspace_composition_mbar
+    headspace = dict(sim._melt_headspace_composition_mbar)
     assert set(headspace) >= {"Fe", "SO2", "O2"}
     assert headspace["SO2"] > 0.0
     assert headspace["O2"] > 0.0
-    assert sum(headspace.values()) == pytest.approx(
-        combined_state["vapor_pressure_mbar"]
+
+    # The surface owner solves P = sum_i(p_sink_i + q_i/C_i(P)), so its
+    # committed vector is the actual flux-coupled surface pressure. In this
+    # case the owner returns 0.33469198 Pa = 0.0033469198 mbar. The Poiseuille
+    # capacity estimate reaches the 1 Pa allowed-pressure floor (0.01 mbar)
+    # at pipe capacity. That ceiling is not the species-balance pressure:
+    # as q_i -> 0, the surface pressure tends to its sinks while the ceiling
+    # remains 1 Pa. Keep the persisted vector tied to the balance owner.
+    expected_surface_partials_Pa = sim._surface_backpressure_vector_for_flux(
+        combined
     )
+    expected_headspace = {
+        species: pressure / 100.0
+        for species, pressure in expected_surface_partials_Pa.items()
+        if pressure > 0.0
+    }
+    assert headspace == pytest.approx(expected_headspace)
+    surface_pressure_mbar = sum(headspace.values())
+    assert surface_pressure_mbar < combined_state["vapor_pressure_mbar"]
+    assert combined_state["vapor_pressure_mbar"] == pytest.approx(0.01)
     assert combined_state["vapor_pressure_mbar"] != pytest.approx(
         ordinary_state["vapor_pressure_mbar"]
     )
