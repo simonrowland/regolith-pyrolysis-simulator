@@ -8,9 +8,9 @@ source:
   doi: 10.1134/S1087659622600909
   year: 2023
 extraction:
-  method: MinerU table 3 cell mapping with pdftotext-layout row and column reconciliation.
-  date: '2026-10-20'
-  worker: codex-fam33-1020
+  method: Table cells and method details transcribed and checked against rendered page images; MinerU and pdftotext used as locational leads only.
+  date: '2026-11-29'
+  worker: w1129tyurnina23
 review_status: draft
 skipped_empty_or_dash:
   total: 7
@@ -25,6 +25,7 @@ species:
   SiO:
     observations:
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r03_c06
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -38,6 +39,12 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0'
+          Al2O3: '0.6'
+          SiO2: '0.4'
         pressure_Pa: '3.45'
         T_K: '2000'
       phase: gas
@@ -51,25 +58,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 10
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.0'
-              - - Al2O3
-                - '0.6'
-              - - SiO2
-                - '0.4'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 10
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c06
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -83,9 +73,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.1'
+          Al2O3: '0.54'
+          SiO2: '0.36'
         pressure_Pa: '2.96'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -96,25 +100,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 1
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.1'
-              - - Al2O3
-                - '0.54'
-              - - SiO2
-                - '0.36'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 1
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c06
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -128,9 +115,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.2'
+          Al2O3: '0.48'
+          SiO2: '0.32'
         pressure_Pa: '2.16'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -141,25 +142,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 2
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.2'
-              - - Al2O3
-                - '0.48'
-              - - SiO2
-                - '0.32'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 2
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c06
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -173,9 +157,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.3'
+          Al2O3: '0.42'
+          SiO2: '0.28'
         pressure_Pa: '1.91'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -186,25 +184,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 3
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.3'
-              - - Al2O3
-                - '0.42'
-              - - SiO2
-                - '0.28'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 3
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c06
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -218,9 +199,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.4'
+          Al2O3: '0.36'
+          SiO2: '0.24'
         pressure_Pa: '1.40'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -231,25 +226,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 4
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.4'
-              - - Al2O3
-                - '0.36'
-              - - SiO2
-                - '0.24'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 4
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r08_c06
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -263,9 +241,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.5'
+          Al2O3: '0.3'
+          SiO2: '0.2'
         pressure_Pa: '0.64'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -276,25 +268,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 5
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.5'
-              - - Al2O3
-                - '0.3'
-              - - SiO2
-                - '0.2'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 5
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c06
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -308,9 +283,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.6'
+          Al2O3: '0.24'
+          SiO2: '0.16'
         pressure_Pa: '0.50'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -321,25 +310,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 6
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.6'
-              - - Al2O3
-                - '0.24'
-              - - SiO2
-                - '0.16'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 6
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r10_c06
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -353,9 +325,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.7'
+          Al2O3: '0.18'
+          SiO2: '0.12'
         pressure_Pa: '0.19'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -366,27 +352,10 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 7
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.7'
-              - - Al2O3
-                - '0.18'
-              - - SiO2
-                - '0.12'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 7
   O:
     observations:
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r03_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -394,12 +363,25 @@ species:
         table: '3'
         row_label: sample 10
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample number and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives 2.078380 Pa from the
+          printed SiO term alone,
+          with a printed-input rounding interval starting at 2.075368 Pa, above
+          the printed p(O)=2.07 Pa upper edge of 2.075000 Pa. The Sr cell is
+          blank and contributes no printed term. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0'
+          Al2O3: '0.6'
+          SiO2: '0.4'
         pressure_Pa: '2.07'
         T_K: '2000'
       phase: gas
@@ -413,30 +395,13 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 10
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.0'
-              - - Al2O3
-                - '0.6'
-              - - SiO2
-                - '0.4'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 10
       derived_from: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r03_c06]
       derivation:
         relation: Atomic oxygen partial pressure calculated from the same-sample Sr and SiO partial pressures using Eq. (10).
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r03_c06]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -444,38 +409,38 @@ species:
         table: '3'
         row_label: sample 1
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 1 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 1.785 Pa
+          versus printed p(O)=1.77 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.1'
+          Al2O3: '0.54'
+          SiO2: '0.36'
         pressure_Pa: '1.77'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 1
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.1'
-              - - Al2O3
-                - '0.54'
-              - - SiO2
-                - '0.36'
           locator:
             page: 6
             pdf_page_index: 5
@@ -487,6 +452,7 @@ species:
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c05, tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c06]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -494,38 +460,38 @@ species:
         table: '3'
         row_label: sample 2
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 2 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 1.305 Pa
+          versus printed p(O)=1.29 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.2'
+          Al2O3: '0.48'
+          SiO2: '0.32'
         pressure_Pa: '1.29'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 2
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.2'
-              - - Al2O3
-                - '0.48'
-              - - SiO2
-                - '0.32'
           locator:
             page: 6
             pdf_page_index: 5
@@ -537,6 +503,7 @@ species:
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c05, tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c06]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -544,38 +511,38 @@ species:
         table: '3'
         row_label: sample 3
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 3 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 1.157 Pa
+          versus printed p(O)=1.14 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.3'
+          Al2O3: '0.42'
+          SiO2: '0.28'
         pressure_Pa: '1.14'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 3
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.3'
-              - - Al2O3
-                - '0.42'
-              - - SiO2
-                - '0.28'
           locator:
             page: 6
             pdf_page_index: 5
@@ -587,6 +554,7 @@ species:
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c05, tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c06]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -594,38 +562,38 @@ species:
         table: '3'
         row_label: sample 4
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 4 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 0.869 Pa
+          versus printed p(O)=0.84 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.4'
+          Al2O3: '0.36'
+          SiO2: '0.24'
         pressure_Pa: '0.84'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 4
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.4'
-              - - Al2O3
-                - '0.36'
-              - - SiO2
-                - '0.24'
           locator:
             page: 6
             pdf_page_index: 5
@@ -637,6 +605,7 @@ species:
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c05, tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c06]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r08_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -650,32 +619,28 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.5'
+          Al2O3: '0.3'
+          SiO2: '0.2'
         pressure_Pa: '0.43'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 5
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.5'
-              - - Al2O3
-                - '0.3'
-              - - SiO2
-                - '0.2'
           locator:
             page: 6
             pdf_page_index: 5
@@ -687,6 +652,7 @@ species:
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r08_c05, tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r08_c06]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -694,38 +660,38 @@ species:
         table: '3'
         row_label: sample 6
         column_header: $p_i$ , Pa O
-        note: Table 3 row bound to sample number and printed oxide mole percentages.
+        note: >-
+          Table 3 row bound to sample 6 and printed oxide mole percentages.
+          Eq. (10) evaluated from printed inputs gives p(O) approximately 0.352 Pa
+          versus printed p(O)=0.31 Pa. The equation does not reproduce
+          the printed value from the published rounded inputs.
       units: Pa
       mineru_flags: []
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.6'
+          Al2O3: '0.24'
+          SiO2: '0.16'
         pressure_Pa: '0.31'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 6
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.6'
-              - - Al2O3
-                - '0.24'
-              - - SiO2
-                - '0.16'
           locator:
             page: 6
             pdf_page_index: 5
@@ -737,6 +703,7 @@ species:
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c05, tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c06]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r10_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -750,32 +717,28 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.7'
+          Al2O3: '0.18'
+          SiO2: '0.12'
         pressure_Pa: '0.52'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 7
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.7'
-              - - Al2O3
-                - '0.18'
-              - - SiO2
-                - '0.12'
           locator:
             page: 6
             pdf_page_index: 5
@@ -787,6 +750,7 @@ species:
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r10_c05, tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r10_c06]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r11_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -800,32 +764,28 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.8'
+          Al2O3: '0.12'
+          SiO2: '0.08'
         pressure_Pa: '0.84'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 8
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.8'
-              - - Al2O3
-                - '0.12'
-              - - SiO2
-                - '0.08'
           locator:
             page: 6
             pdf_page_index: 5
@@ -837,6 +797,7 @@ species:
         inputs: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r11_c05]
 
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r12_c07
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -850,6 +811,12 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.9'
+          Al2O3: '0.06'
+          SiO2: '0.04'
         pressure_Pa: '1.15'
         T_K: '2000'
       phase: gas
@@ -863,24 +830,6 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 9
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.9'
-              - - Al2O3
-                - '0.06'
-              - - SiO2
-                - '0.04'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 9
       derived_from: [tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r12_c05]
       derivation:
         relation: Atomic oxygen partial pressure calculated from the same-sample Sr and SiO partial pressures using Eq. (10).
@@ -889,6 +838,7 @@ species:
   Sr:
     observations:
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -902,9 +852,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.1'
+          Al2O3: '0.54'
+          SiO2: '0.36'
         pressure_Pa: '0.0047'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -915,25 +879,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 1
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.1'
-              - - Al2O3
-                - '0.54'
-              - - SiO2
-                - '0.36'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 1
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -947,9 +894,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.2'
+          Al2O3: '0.48'
+          SiO2: '0.32'
         pressure_Pa: '0.0079'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -960,25 +921,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 2
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.2'
-              - - Al2O3
-                - '0.48'
-              - - SiO2
-                - '0.32'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 2
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -992,9 +936,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.3'
+          Al2O3: '0.42'
+          SiO2: '0.28'
         pressure_Pa: '0.015'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -1005,25 +963,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 3
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.3'
-              - - Al2O3
-                - '0.42'
-              - - SiO2
-                - '0.28'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 3
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -1037,9 +978,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.4'
+          Al2O3: '0.36'
+          SiO2: '0.24'
         pressure_Pa: '0.061'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -1050,25 +1005,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 4
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.4'
-              - - Al2O3
-                - '0.36'
-              - - SiO2
-                - '0.24'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 4
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r08_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -1082,9 +1020,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.5'
+          Al2O3: '0.3'
+          SiO2: '0.2'
         pressure_Pa: '9.3e-2'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -1095,25 +1047,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 5
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.5'
-              - - Al2O3
-                - '0.3'
-              - - SiO2
-                - '0.2'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 5
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -1127,9 +1062,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.6'
+          Al2O3: '0.24'
+          SiO2: '0.16'
         pressure_Pa: '0.12'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -1140,25 +1089,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 6
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.6'
-              - - Al2O3
-                - '0.24'
-              - - SiO2
-                - '0.16'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 6
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r10_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -1172,9 +1104,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.7'
+          Al2O3: '0.18'
+          SiO2: '0.12'
         pressure_Pa: '0.93'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -1185,25 +1131,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 7
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.7'
-              - - Al2O3
-                - '0.18'
-              - - SiO2
-                - '0.12'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 7
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r11_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -1217,9 +1146,23 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.8'
+          Al2O3: '0.12'
+          SiO2: '0.08'
         pressure_Pa: '1.96'
         T_K: '2000'
       phase: gas
+      condensed_form:
+        state: liquid_melt
+        basis: explicit_author
+        note: At 2000 K samples 1–8 belong to a homogeneous-melt region.
+        locator:
+          page: 6
+          pdf_page_index: 5
+          table: '3'
       point_conditions:
         temperature_K:
           state:
@@ -1230,25 +1173,8 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 8
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.8'
-              - - Al2O3
-                - '0.12'
-              - - SiO2
-                - '0.08'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 8
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r12_c05
+      experiment: tyurnina-2023-sas-kems
       type: partial_pressure
       locator:
         page: 6
@@ -1262,6 +1188,12 @@ species:
       values:
         quantity: partial_pressure
         method_class: measured_direct
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.9'
+          Al2O3: '0.06'
+          SiO2: '0.04'
         pressure_Pa: '2.69'
         T_K: '2000'
       phase: gas
@@ -1275,27 +1207,10 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 9
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.9'
-              - - Al2O3
-                - '0.06'
-              - - SiO2
-                - '0.04'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 9
   SrO:
     observations:
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1311,43 +1226,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.1'
+          Al2O3: '0.54'
+          SiO2: '0.36'
         activity: '3e-06'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 1 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 1
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.1'
-              - - Al2O3
-                - '0.54'
-              - - SiO2
-                - '0.36'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1360,6 +1264,7 @@ species:
           (11).
         inputs: *id001
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1375,43 +1280,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.2'
+          Al2O3: '0.48'
+          SiO2: '0.32'
         activity: '8.6e-6'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 2 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 2
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.2'
-              - - Al2O3
-                - '0.48'
-              - - SiO2
-                - '0.32'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1424,6 +1318,7 @@ species:
           (11).
         inputs: *id002
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1439,43 +1334,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.3'
+          Al2O3: '0.42'
+          SiO2: '0.28'
         activity: '3.3e-05'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 3 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 3
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.3'
-              - - Al2O3
-                - '0.42'
-              - - SiO2
-                - '0.28'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1488,6 +1372,7 @@ species:
           (11).
         inputs: *id003
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1503,43 +1388,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.4'
+          Al2O3: '0.36'
+          SiO2: '0.24'
         activity: '0.00051'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 4 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 4
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.4'
-              - - Al2O3
-                - '0.36'
-              - - SiO2
-                - '0.24'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1552,6 +1426,7 @@ species:
           (11).
         inputs: *id004
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r08_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1567,43 +1442,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.5'
+          Al2O3: '0.3'
+          SiO2: '0.2'
         activity: '0.0012'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 5 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 5
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.5'
-              - - Al2O3
-                - '0.3'
-              - - SiO2
-                - '0.2'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1616,6 +1480,7 @@ species:
           (11).
         inputs: *id005
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1631,43 +1496,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.6'
+          Al2O3: '0.24'
+          SiO2: '0.16'
         activity: '0.002'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 6 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 6
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.6'
-              - - Al2O3
-                - '0.24'
-              - - SiO2
-                - '0.16'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1680,6 +1534,7 @@ species:
           (11).
         inputs: *id006
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r10_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1695,43 +1550,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.7'
+          Al2O3: '0.18'
+          SiO2: '0.12'
         activity: '0.12'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 7 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 7
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.7'
-              - - Al2O3
-                - '0.18'
-              - - SiO2
-                - '0.12'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1744,6 +1588,7 @@ species:
           (11).
         inputs: *id007
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r11_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1759,43 +1604,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.8'
+          Al2O3: '0.12'
+          SiO2: '0.08'
         activity: '0.53'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 8 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 8
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.8'
-              - - Al2O3
-                - '0.12'
-              - - SiO2
-                - '0.08'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1808,6 +1642,7 @@ species:
           (11).
         inputs: *id008
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r12_c08
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1823,17 +1658,21 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SrO
-              phase: {tag: value, value: cr}
-              polymorph: {tag: unknown, reason: JANAF phase is solid at 2000 K; a SrO polymorph token is not represented in the extract schema}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SrO
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure SrO reference is solid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.9'
+          Al2O3: '0.06'
+          SiO2: '0.04'
         activity: '1.00'
         T_K: '2000'
       phase: unknown
@@ -1842,24 +1681,6 @@ species:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 9
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.9'
-              - - Al2O3
-                - '0.06'
-              - - SiO2
-                - '0.04'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1891,6 +1712,7 @@ species:
   Al2O3:
     observations:
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r03_c09
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1906,17 +1728,21 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: value, value: cr}
-              polymorph: {tag: value, value: corundum}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: Al2O3
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure Al2O3 reference is solid corundum at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0'
+          Al2O3: '0.6'
+          SiO2: '0.4'
         activity: '0.50'
         T_K: '2000'
       phase: unknown
@@ -1925,24 +1751,6 @@ species:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 10
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.0'
-              - - Al2O3
-                - '0.6'
-              - - SiO2
-                - '0.4'
           locator:
             page: 6
             pdf_page_index: 5
@@ -1971,6 +1779,7 @@ species:
           measured SrO and SiO2 activity series, equations (13)–(14).
         inputs: *id010
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c09
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -1986,43 +1795,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: value, value: cr}
-              polymorph: {tag: value, value: corundum}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: Al2O3
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure Al2O3 reference is solid corundum at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.1'
+          Al2O3: '0.54'
+          SiO2: '0.36'
         activity: '0.25'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 1 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 1
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.1'
-              - - Al2O3
-                - '0.54'
-              - - SiO2
-                - '0.36'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2034,6 +1832,7 @@ species:
           measured SrO and SiO2 activity series, equations (13)–(14).
         inputs: *id010
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c09
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2049,43 +1848,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: value, value: cr}
-              polymorph: {tag: value, value: corundum}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: Al2O3
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure Al2O3 reference is solid corundum at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.2'
+          Al2O3: '0.48'
+          SiO2: '0.32'
         activity: '0.13'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 2 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 2
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.2'
-              - - Al2O3
-                - '0.48'
-              - - SiO2
-                - '0.32'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2097,6 +1885,7 @@ species:
           measured SrO and SiO2 activity series, equations (13)–(14).
         inputs: *id010
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c09
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2112,43 +1901,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: value, value: cr}
-              polymorph: {tag: value, value: corundum}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: Al2O3
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure Al2O3 reference is solid corundum at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.3'
+          Al2O3: '0.42'
+          SiO2: '0.28'
         activity: '2.2e-2'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 3 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 3
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.3'
-              - - Al2O3
-                - '0.42'
-              - - SiO2
-                - '0.28'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2160,6 +1938,7 @@ species:
           measured SrO and SiO2 activity series, equations (13)–(14).
         inputs: *id010
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c09
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2175,43 +1954,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: value, value: cr}
-              polymorph: {tag: value, value: corundum}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: Al2O3
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure Al2O3 reference is solid corundum at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.4'
+          Al2O3: '0.36'
+          SiO2: '0.24'
         activity: '0.0034'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 4 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 4
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.4'
-              - - Al2O3
-                - '0.36'
-              - - SiO2
-                - '0.24'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2223,6 +1991,7 @@ species:
           measured SrO and SiO2 activity series, equations (13)–(14).
         inputs: *id010
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r08_c09
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2238,43 +2007,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: value, value: cr}
-              polymorph: {tag: value, value: corundum}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: Al2O3
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure Al2O3 reference is solid corundum at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.5'
+          Al2O3: '0.3'
+          SiO2: '0.2'
         activity: '0.00018'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 5 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 5
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.5'
-              - - Al2O3
-                - '0.3'
-              - - SiO2
-                - '0.2'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2286,6 +2044,7 @@ species:
           measured SrO and SiO2 activity series, equations (13)–(14).
         inputs: *id010
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c09
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2301,43 +2060,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: value, value: cr}
-              polymorph: {tag: value, value: corundum}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: Al2O3
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure Al2O3 reference is solid corundum at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.6'
+          Al2O3: '0.24'
+          SiO2: '0.16'
         activity: '3.6e-06'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 6 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 6
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.6'
-              - - Al2O3
-                - '0.24'
-              - - SiO2
-                - '0.16'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2349,6 +2097,7 @@ species:
           measured SrO and SiO2 activity series, equations (13)–(14).
         inputs: *id010
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r10_c09
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2364,43 +2113,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: Al2O3
-              phase: {tag: value, value: cr}
-              polymorph: {tag: value, value: corundum}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: Al2O3
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The pure Al2O3 reference is solid corundum at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.7'
+          Al2O3: '0.18'
+          SiO2: '0.12'
         activity: '2e-10'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 7 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 7
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.7'
-              - - Al2O3
-                - '0.18'
-              - - SiO2
-                - '0.12'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2414,6 +2152,7 @@ species:
   SiO2:
     observations:
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r03_c10
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2429,17 +2168,21 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SiO2
-              phase: {tag: value, value: l}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SiO2
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The stable SiO2 reference is liquid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
-        note: 'Near-transition notice: 2000 K is within about 100 K of the high-cristobalite to liquid transition near 1999 K.'
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0'
+          Al2O3: '0.6'
+          SiO2: '0.4'
         activity: '0.41'
         T_K: '2000'
       phase: unknown
@@ -2453,24 +2196,6 @@ species:
             pdf_page_index: 5
             table: '3'
             row_label: sample 10
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.0'
-              - - Al2O3
-                - '0.6'
-              - - SiO2
-                - '0.4'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 10
       derived_from: &id011
       - tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r03_c06
       derivation:
@@ -2478,6 +2203,7 @@ species:
           equation (12).
         inputs: *id011
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c10
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2493,43 +2219,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SiO2
-              phase: {tag: value, value: l}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SiO2
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The stable SiO2 reference is liquid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
-        note: 'Near-transition notice: 2000 K is within about 100 K of the high-cristobalite to liquid transition near 1999 K.'
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.1'
+          Al2O3: '0.54'
+          SiO2: '0.36'
         activity: '0.30'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 1 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 1
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.1'
-              - - Al2O3
-                - '0.54'
-              - - SiO2
-                - '0.36'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2542,6 +2257,7 @@ species:
           equation (12).
         inputs: *id012
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c10
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2557,43 +2273,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SiO2
-              phase: {tag: value, value: l}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SiO2
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The stable SiO2 reference is liquid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
-        note: 'Near-transition notice: 2000 K is within about 100 K of the high-cristobalite to liquid transition near 1999 K.'
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.2'
+          Al2O3: '0.48'
+          SiO2: '0.32'
         activity: '0.16'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 2 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 2
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.2'
-              - - Al2O3
-                - '0.48'
-              - - SiO2
-                - '0.32'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2606,6 +2311,7 @@ species:
           equation (12).
         inputs: *id013
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c10
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2621,43 +2327,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SiO2
-              phase: {tag: value, value: l}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SiO2
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The stable SiO2 reference is liquid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
-        note: 'Near-transition notice: 2000 K is within about 100 K of the high-cristobalite to liquid transition near 1999 K.'
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.3'
+          Al2O3: '0.42'
+          SiO2: '0.28'
         activity: '0.125'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 3 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 3
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.3'
-              - - Al2O3
-                - '0.42'
-              - - SiO2
-                - '0.28'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2670,6 +2365,7 @@ species:
           equation (12).
         inputs: *id014
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c10
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2685,43 +2381,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SiO2
-              phase: {tag: value, value: l}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SiO2
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The stable SiO2 reference is liquid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
-        note: 'Near-transition notice: 2000 K is within about 100 K of the high-cristobalite to liquid transition near 1999 K.'
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.4'
+          Al2O3: '0.36'
+          SiO2: '0.24'
         activity: '0.067'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 4 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 4
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.4'
-              - - Al2O3
-                - '0.36'
-              - - SiO2
-                - '0.24'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2734,6 +2419,7 @@ species:
           equation (12).
         inputs: *id015
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r08_c10
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2749,43 +2435,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SiO2
-              phase: {tag: value, value: l}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SiO2
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The stable SiO2 reference is liquid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
-        note: 'Near-transition notice: 2000 K is within about 100 K of the high-cristobalite to liquid transition near 1999 K.'
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.5'
+          Al2O3: '0.3'
+          SiO2: '0.2'
         activity: '1.4e-2'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 5 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 5
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.5'
-              - - Al2O3
-                - '0.3'
-              - - SiO2
-                - '0.2'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2798,6 +2473,7 @@ species:
           equation (12).
         inputs: *id016
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c10
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2813,43 +2489,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SiO2
-              phase: {tag: value, value: l}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SiO2
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The stable SiO2 reference is liquid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
-        note: 'Near-transition notice: 2000 K is within about 100 K of the high-cristobalite to liquid transition near 1999 K.'
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.6'
+          Al2O3: '0.24'
+          SiO2: '0.16'
         activity: '0.0087'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 6 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 6
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.6'
-              - - Al2O3
-                - '0.24'
-              - - SiO2
-                - '0.16'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2862,6 +2527,7 @@ species:
           equation (12).
         inputs: *id017
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r10_c10
+      experiment: tyurnina-2023-sas-kems
       type: gibbs_table
       locator:
         page: 6
@@ -2877,43 +2543,32 @@ species:
             convention: raoultian_pure_endmember
             endmember:
               formula: SiO2
-              phase: {tag: value, value: l}
+              phase:
+                tag: unknown
+                reason: source does not state reference endmember phase
             component_basis: SiO2
-        inferred: true
-        inference: >-
-          Inferred under t-1372 stable-phase rule: The stable SiO2 reference is liquid at 2000 K. Basis is JANAF 4th edition phase stability and the pure-oxide standard used for the comparative vapor-pressure activity equations at 2000 K.
-        note: 'Near-transition notice: 2000 K is within about 100 K of the high-cristobalite to liquid transition near 1999 K.'
       units: dimensionless
       mineru_flags: []
       values:
         quantity: activity
         method_class: measured_reduced
+        composition_role: initial_charge_only
+        composition_mol_basis: printed_mole_percent_normalized_to_mole_fraction
+        composition_mol:
+          SrO: '0.7'
+          Al2O3: '0.18'
+          SiO2: '0.12'
         activity: '1.3e-3'
         T_K: '2000'
       phase: l
+      phase_as_measured: >-
+        Table 2 high-temperature-microscope melting-point row for sample 7 (published p. 45);
+        Table 3 states that samples 1–8 belong to the homogeneous melt region at 2000 K (published p. 46).
       point_conditions:
         temperature_K:
           state:
             tag: value
             value: '2000'
-          locator:
-            page: 6
-            pdf_page_index: 5
-            table: '3'
-            row_label: sample 7
-        composition:
-          state:
-            tag: value
-            value:
-              basis: printed_mole_fraction
-              amount_basis: mole_fraction
-              components:
-              - - SrO
-                - '0.7'
-              - - Al2O3
-                - '0.18'
-              - - SiO2
-                - '0.12'
           locator:
             page: 6
             pdf_page_index: 5
@@ -2942,8 +2597,15 @@ species:
         method_class: measured_direct
         property_kind: melting_point
         T_K: '1848'
+        T_m_uncertainty_K: '20'
         formula: unknown
         sample_id: '1'
+        admission_status: typed_refusal
+        refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample 1 but this row has no composition identity.
+      uncertainty:
+        confidence_level: not_stated
+        basis: Published p. 43 states that the temperature-determination error was ±20 K.
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample2_tmelt
       type: transition_point
       locator:
@@ -2959,8 +2621,15 @@ species:
         method_class: measured_direct
         property_kind: melting_point
         T_K: '1858'
+        T_m_uncertainty_K: '20'
         formula: unknown
         sample_id: '2'
+        admission_status: typed_refusal
+        refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample 2 but this row has no composition identity.
+      uncertainty:
+        confidence_level: not_stated
+        basis: Published p. 43 states that the temperature-determination error was ±20 K.
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample3_tmelt
       type: transition_point
       locator:
@@ -2976,8 +2645,15 @@ species:
         method_class: measured_direct
         property_kind: melting_point
         T_K: '1833'
+        T_m_uncertainty_K: '20'
         formula: unknown
         sample_id: '3'
+        admission_status: typed_refusal
+        refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample 3 but this row has no composition identity.
+      uncertainty:
+        confidence_level: not_stated
+        basis: Published p. 43 states that the temperature-determination error was ±20 K.
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample4_tmelt
       type: transition_point
       locator:
@@ -2993,8 +2669,15 @@ species:
         method_class: measured_direct
         property_kind: melting_point
         T_K: '1815'
+        T_m_uncertainty_K: '20'
         formula: unknown
         sample_id: '4'
+        admission_status: typed_refusal
+        refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample 4 but this row has no composition identity.
+      uncertainty:
+        confidence_level: not_stated
+        basis: Published p. 43 states that the temperature-determination error was ±20 K.
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample5_tmelt
       type: transition_point
       locator:
@@ -3010,8 +2693,15 @@ species:
         method_class: measured_direct
         property_kind: melting_point
         T_K: '1843'
+        T_m_uncertainty_K: '20'
         formula: unknown
         sample_id: '5'
+        admission_status: typed_refusal
+        refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample 5 but this row has no composition identity.
+      uncertainty:
+        confidence_level: not_stated
+        basis: Published p. 43 states that the temperature-determination error was ±20 K.
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample6_tmelt
       type: transition_point
       locator:
@@ -3027,8 +2717,15 @@ species:
         method_class: measured_direct
         property_kind: melting_point
         T_K: '1929'
+        T_m_uncertainty_K: '20'
         formula: unknown
         sample_id: '6'
+        admission_status: typed_refusal
+        refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample 6 but this row has no composition identity.
+      uncertainty:
+        confidence_level: not_stated
+        basis: Published p. 43 states that the temperature-determination error was ±20 K.
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample7_tmelt
       type: transition_point
       locator:
@@ -3044,8 +2741,15 @@ species:
         method_class: measured_direct
         property_kind: melting_point
         T_K: '1913'
+        T_m_uncertainty_K: '20'
         formula: unknown
         sample_id: '7'
+        admission_status: typed_refusal
+        refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample 7 but this row has no composition identity.
+      uncertainty:
+        confidence_level: not_stated
+        basis: Published p. 43 states that the temperature-determination error was ±20 K.
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
     - observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample8_tmelt
       type: transition_point
       locator:
@@ -3061,8 +2765,15 @@ species:
         method_class: measured_direct
         property_kind: melting_point
         T_K: '1898'
+        T_m_uncertainty_K: '20'
         formula: unknown
         sample_id: '8'
+        admission_status: typed_refusal
+        refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample 8 but this row has no composition identity.
+      uncertainty:
+        confidence_level: not_stated
+        basis: Published p. 43 states that the temperature-determination error was ±20 K.
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
     context:
     - observation_id: tyurnina_2023_table3_gibbs_energy_context
       type: thermodynamic_context
@@ -3115,14 +2826,62 @@ species:
         note: The paper prints no temperature for −6869; no temperature is inferred.
 experiments:
 - experiment_id: tyurnina-2023-sas-kems
+  method: knudsen_effusion
   locator:
-    page: 6
-    pdf_page_index: 5
-    table: '3'
-  apparatus_family: High-temperature differential mass spectrometry; double single-temperature
-    tungsten Knudsen chamber
-  conditions_note: Table 3 values at 2000 K. Table 1 compositions are synthesized
-    by 1523 K solid-state reaction.
+    page: 3
+    pdf_page_index: 2
+    published_page: 43
+    section: Experimental method
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: {kind: point, point: '2000'}
+      locator: {page: 6, pdf_page_index: 5, table: '3'}
+    fO2_Pa:
+      state: {tag: unknown, reason: not_published}
+      locator:
+        page: 6
+        pdf_page_index: 5
+        table: '3'
+        note: 'No experimental fO2 is reported; Table 3 p(O) values are calculated.'
+  apparatus:
+    cell_material_and_liner:
+      state:
+        tag: value
+        value: Double single-temperature Knudsen chamber made of tungsten; SrO or silicon oxide in the comparative cell.
+      locator: {page: 3, pdf_page_index: 2, published_page: 43}
+    geometry:
+      orifice_diameter_m:
+        state: {tag: unknown, reason: not_published}
+        locator: {page: 3, pdf_page_index: 2, published_page: 43, note: Orifice size is not given in the apparatus description.}
+      orifice_channel_length_m:
+        state: {tag: unknown, reason: not_published}
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
+    ionization:
+      ionizing_energy_eV:
+        state: {tag: value, value: '30'}
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
+    calibration:
+      reference_substance:
+        state: {tag: value, value: CaF2 vapor pressure}
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
+      method:
+        state: {tag: value, value: 'Preliminary equipment calibration against the vapor pressure of CaF2 [33].'}
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
+    temperature_measurement:
+      sensor:
+        state: {tag: value, value: EOP-66 optical pyrometer}
+        locator: {page: 3, pdf_page_index: 2, published_page: 43}
+  pressure_environment:
+    total_pressure_Pa:
+      state: {tag: unknown, reason: not_published}
+      locator: {page: 3, pdf_page_index: 2, published_page: 43}
+    sweep_gas:
+      state: {tag: unknown, reason: not_published}
+      locator: {page: 3, pdf_page_index: 2, published_page: 43}
+    regime:
+      regime_class: {tag: unknown, reason: not_published}
 fidelity_samples:
 - species: Sr
   observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c05

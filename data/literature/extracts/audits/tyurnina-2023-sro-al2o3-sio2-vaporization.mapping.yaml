@@ -3,33 +3,240 @@ source:
   citation: 'Tyurnina, N. G., Lopatin, S. I., Shugurov, S. M., Tyurnina, Z. G., Polyakova, I. G. & Balabanova, E. A. (2023). Vapor Formation and the Thermodynamic Properties of the SrO–Al2O3–SiO2 System. Glass Physics and Chemistry, 49(1), 41–49. DOI: 10.1134/S1087659622600909.'
   doi: 10.1134/S1087659622600909
   year: 2023
-extraction:
-  method: MinerU table 3 cell mapping with pdftotext-layout row and column reconciliation.
-  date: '2026-10-20'
-  worker: codex-fam33-1020
+  pdf_sha256: 77b2f6240b09a3ed3b432da37776211c17c36cd101b0fc69d7e95260a6883757
 review_status: draft
+image_check_status: all stored numerical cells and labels below were checked against the listed rendered page crops
+extraction:
+  method: Page-image transcription. OCR and pdftotext were used only as locational leads.
+  date: '2026-11-29'
+  worker: w1129tyurnina23
+page_images:
+  - ref: method-p43
+    pdf_page: 3
+    published_page: 43
+    crop_sha256: e8429578059343f469a63074af3e4301e05bb6dee8bf27009ebaebcfe1c5b598
+    checked: Measurement-system name, 30 eV ionizing energy, tungsten double single-temperature Knudsen chamber, comparative-cell description, EOP-66 optical pyrometer, CaF2 vapor-pressure calibration, and the temperature-determination error of ±20 K.
+  - ref: table1-p43
+    pdf_page: 3
+    published_page: 43
+    crop_sha256: 59f26678017a5928abe77b9e703adeb5ca5d1464c34aee4e7a6ed0a6a822b184
+    checked: Table 1 sample numbers 1–10 and all three printed oxide mol-% columns; these identify each initial charge.
+  - ref: depletion-p44
+    pdf_page: 4
+    published_page: 44
+    crop_sha256: acd5842efd78ce8e637e26070682debaf5816a4308bbf1c65ef7a08687d4dd22
+    checked: The qualitative decrease of Sr+ and SiO+ ion-current intensities during isothermal holding. No numeric mass loss or current-to-composition conversion is printed or inferred.
+  - ref: pressure-reduction-p45-left
+    pdf_page: 5
+    published_page: 45
+    crop_sha256: 70a414524fb7852bf285d62b84a9fc2d271656be2cb72facfb956d7f315adf5a
+    checked: Equations 6–7 for comparative-cell partial pressures and the adjacent explanatory text.
+  - ref: pressure-reduction-p45-right
+    pdf_page: 5
+    published_page: 45
+    crop_sha256: c5b96de000ce1c6299e4a6d9f2a5666988f6b5df0d89ad06c1c6c2d26cd53f51
+    checked: Equations 8–9 and the explicit statement that oxygen partial pressure was not experimentally measured.
+  - ref: table2-p45
+    pdf_page: 5
+    published_page: 45
+    crop_sha256: 83517fc57e2910ea5ee23d6c89400b974724a1eb62c5a9ee15505d14e1f59ef2
+    checked: Table 2 sample labels, phase-composition columns, all eight HTM melting-point cells, and the printed table caption.
+  - ref: table3-p46
+    pdf_page: 6
+    published_page: 46
+    crop_sha256: 232413310e28e1695685efe556467a9ee8d87a506abd9e8d44fc4c302b53cf59
+    checked: Every stored Table 3 composition, partial-pressure, activity, Gibbs-energy, and excess-Gibbs-energy cell listed below, including row labels and dashes; Eq. (10) below Table 3 in the left column.
+  - ref: phase-evidence-p46
+    pdf_page: 6
+    published_page: 46
+    crop_sha256: f89cca83ced03d8e651a5c72388ee578792454ba58077462b90a84d127eaa662
+    checked: Equations 11–14 and the statement that samples 1–8 belong to the homogeneous-melt region at 2000 K. The printed a(O2) in Eq. 12 is not substituted for Table 3's SiO2 activity column.
+  - ref: mullite-context-p47
+    pdf_page: 7
+    published_page: 47
+    crop_sha256: ef2e25c92820366543e8138d5612d4d4e0e0a64448333f87d872c01e78772d8f
+    checked: Every stored mullite-reaction, formation, and handbook-comparison value in the retained context row.
+locator_proofs:
+  - physical_page: 3
+    pdf_page_index: 2
+    published_page: 43
+    locator: experimental method
+    proof_strings:
+      - at an energy of ionizing electrons of 30 eV
+      - preliminarily calibrated against the vapor pressure of CaF2
+  - physical_page: 3
+    pdf_page_index: 2
+    published_page: 43
+    locator: temperature-determination error for HTM melting points
+    proof_strings:
+      - The temperature determination error was ±20 K.
+  - physical_page: 3
+    pdf_page_index: 2
+    published_page: 43
+    locator: Table 1, chemical composition of samples
+    proof_strings:
+      - The content of oxides, mol %
+      - sample nos. 1–10
+  - physical_page: 5
+    pdf_page_index: 4
+    published_page: 45
+    locator: Table 2, phase composition and melting points
+    proof_strings:
+      - their melting points (Tpl) according to the HTM
+      - 1848
+  - physical_page: 6
+    pdf_page_index: 5
+    published_page: 46
+    locator: Table 3, composition, partial pressures, activities, and Gibbs energies
+    proof_strings:
+      - Table 3. Partial pressures of molecular forms of vapor
+      - At a temperature of 2000 K, sample nos. 1–8
+      - belong to the region of a homogeneous melt
+  - physical_page: 7
+    pdf_page_index: 6
+    published_page: 47
+    locator: mullite thermochemistry discussion
+    proof_strings:
+      - −6869 ± 160 kJ/mol
+      - −6819.2 kJ/mol
+method:
+  token: knudsen_effusion
+  locator: {pdf_page: 3, published_page: 43, section: Experimental method}
+  printed_details:
+    instrument: SKB mass spectrometer of the Analytical Instrumentation of the USSR Academy of Sciences, Leningrad
+    cell: Double single-temperature tungsten Knudsen chamber; SrO or silicon oxide loaded into the comparative cell.
+    ionizing_energy_eV: '30'
+    temperature_sensor: EOP-66 optical pyrometer
+    calibration: Preliminary calibration against CaF2 vapor pressure [33].
+    orifice_diameter_m: {state: unknown, reason: not_published, locator: {pdf_page: 3, published_page: 43}}
+    orifice_channel_length_m: {state: unknown, reason: not_published, locator: {pdf_page: 3, published_page: 43}}
+    total_pressure_Pa: {state: unknown, reason: not_published, locator: {pdf_page: 3, published_page: 43}}
+    sweep_gas: {state: unknown, reason: not_published, locator: {pdf_page: 3, published_page: 43}}
+    regime: {state: unknown, reason: not_published, locator: {pdf_page: 3, published_page: 43}}
+  temperature_determination_error:
+    value: '20'
+    units: K
+    as_printed: ±20 K
+    applies_to: Table 2 high-temperature-microscope melting-point measurements
+    confidence_level: not_stated
+    locator: {pdf_page: 3, published_page: 43}
+charge_compositions:
+  locator: {table: '1', pdf_page: 3, published_page: 43}
+  basis_as_printed: mol percent
+  components_order: [SrO, Al2O3, SiO2]
+  sample_rows:
+    '1': ['10', '54', '36']
+    '2': ['20', '48', '32']
+    '3': ['30', '42', '28']
+    '4': ['40', '36', '24']
+    '5': ['50', '30', '20']
+    '6': ['60', '24', '16']
+    '7': ['70', '18', '12']
+    '8': ['80', '12', '8']
+    '9': ['90', '6', '4']
+    '10': ['0', '60', '40']
+  duplicate_table_check:
+    table: '3'
+    pdf_page: 6
+    published_page: 46
+    crop_ref: table3-p46
+    checked: Table 3 repeats the listed sample compositions. Values.composition_mol holds their normalized mole fractions as the initial charge; no post-evaporation composition is reported, so migration exposes the starting charge only as a flagged initial_charge_only proxy. Page 4 reports qualitative ion-current decrease during holding.
 tables:
+  - page: 5
+    published_page: 45
+    pdf_page_index: 4
+    table_index: 1
+    type: transition_point
+    quantity: transition_temperature
+    unit: K
+    evidence_class: measured_direct
+    crop_ref: table2-p45
+    sample_rows: ['1', '2', '3', '4', '5', '6', '7', '8']
+    temperature_uncertainty_K: '20'
+    values:
+      - {sample: '1', Tm_K: '1848', observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample1_tmelt}
+      - {sample: '2', Tm_K: '1858', observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample2_tmelt}
+      - {sample: '3', Tm_K: '1833', observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample3_tmelt}
+      - {sample: '4', Tm_K: '1815', observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample4_tmelt}
+      - {sample: '5', Tm_K: '1843', observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample5_tmelt}
+      - {sample: '6', Tm_K: '1929', observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample6_tmelt}
+      - {sample: '7', Tm_K: '1913', observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample7_tmelt}
+      - {sample: '8', Tm_K: '1898', observation_id: tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample8_tmelt}
+    identity_scope: Samples 1–8 are named, but their transition-temperature identities remain incomplete because composition is intentionally withheld pending the controller's separate predict allowlist guard ruling.
+    admission_status: typed_refusal
+    refusal_reason: Initial-charge composition is deliberately withheld pending a predict allowlist guard for transition_temperature; the source identifies sample numbers but these rows have no composition identity.
   - page: 6
+    published_page: 46
+    pdf_page_index: 5
     table_index: 2
     type: partial_pressure
     quantity: partial_pressure
     unit: Pa
-    evidence_class: measured_direct
+    crop_ref: table3-p46
     phase: gas
     temperature: {as_printed: '2000', unit: K}
+    composition_columns: {SrO: 2, Al2O3: 3, SiO2: 4, basis: mol_percent}
     values:
-      - {column: 5, species: Sr}
-      - {column: 6, species: SiO}
-      - {column: 7, species: O}
+      - {column: 5, species: Sr, rows_sample_1_to_9: ['4.7e-3', '7.9e-3', '1.5e-2', '6.1e-2', '9.3e-2', '0.12', '0.93', '1.96', '2.69']}
+      - {column: 6, species: SiO, rows_sample_10_1_to_7: ['3.45', '2.96', '2.16', '1.91', '1.40', '0.64', '0.50', '0.19']}
+      - {column: 7, species: O, rows_sample_10_to_9: ['2.07', '1.77', '1.29', '1.14', '0.84', '0.43', '0.31', '0.52', '0.84', '1.15']}
   - page: 6
+    published_page: 46
+    pdf_page_index: 5
     table_index: 2
-    type: gibbs_table
+    type: activity
     quantity: activity
     unit: dimensionless
     evidence_class: measured_reduced
-    phase: l
+    crop_ref: table3-p46
     temperature: {as_printed: '2000', unit: K}
     values:
-      - {column: 8, species: SrO}
-      - {column: 9, species: Al2O3}
-      - {column: 10, species: SiO2}
+      - {column: 8, species: SrO, rows_sample_1_to_9: ['3.0e-6', '8.6e-6', '3.3e-5', '5.1e-4', '1.2e-3', '2.0e-3', '0.12', '0.53', '1.00']}
+      - {column: 9, species: Al2O3, rows_sample_10_1_to_7: ['0.50', '0.25', '0.13', '2.2e-2', '3.4e-3', '1.8e-4', '3.6e-6', '2e-10']}
+      - {column: 10, species: SiO2, rows_sample_10_1_to_7: ['0.41', '0.30', '0.16', '0.125', '6.7e-2', '1.4e-2', '8.7e-3', '1.3e-3']}
+    phase_assignment:
+      liquid_rows: SrO samples 1–8; Al2O3 and SiO2 samples 1–7
+      unknown_phase_rows: SrO sample 9; Al2O3 and SiO2 sample 10
+      evidence: Table 2 HTM melting points on published p. 45 plus Table 3 homogeneous-melt statement at 2000 K on published p. 46.
+  - page: 6
+    published_page: 46
+    pdf_page_index: 5
+    table_index: 2
+    type: gibbs_table
+    quantity: thermodynamic_context
+    unit: kJ
+    crop_ref: table3-p46
+    values:
+      - {sample: '10', minus_delta_G: '12.9', minus_delta_G_excess: '1.7'}
+      - {sample: '1', minus_delta_G: '20.3', minus_delta_G_excess: '12.6'}
+      - {sample: '2', minus_delta_G: '32.3', minus_delta_G_excess: '23.6'}
+      - {sample: '3', minus_delta_G: '43.9', minus_delta_G_excess: '34.9'}
+      - {sample: '4', minus_delta_G: '47.6', minus_delta_G_excess: '38.7'}
+      - {sample: '5', minus_delta_G: '56.5', minus_delta_G_excess: '48.0'}
+      - {sample: '6', minus_delta_G: '62.3', minus_delta_G_excess: '54.5'}
+      - {sample: '7', minus_delta_G: '65.4', minus_delta_G_excess: '58.9'}
+  - page: 6
+    published_page: 46
+    pdf_page_index: 5
+    table_index: 2
+    type: SrO_activity_boundary_context
+    quantity: activity_boundary
+    unit: dimensionless
+    crop_ref: table3-p46
+    values:
+      - {sample: '10', species: SrO, activity: '0'}
+  - page: 7
+    published_page: 47
+    pdf_page_index: 6
+    type: thermochemical_context
+    quantity: thermochemical_context
+    unit: as printed
+    crop_ref: mullite-context-p47
+    values:
+      reaction_18_at_1995_K: '2108 ± 155 kJ'
+      reaction_18_at_298_K: '2143 ± 158 kJ'
+      formation_from_oxides_at_1995_K: '−96 ± 160 kJ/mol'
+      formation_from_oxides_at_298_K: '−20 ± 160 kJ/mol'
+      formation_enthalpy_mullite: '−6869 ± 160 kJ/mol'
+      handbook_comparison: '−6819.2 kJ/mol'
+numeric_corrections: []
