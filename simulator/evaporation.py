@@ -1579,8 +1579,33 @@ class EvaporationMixin:
             **state,
             'partial_pressures_Pa': dict(surface_partials),
             'committed_flux_balance': True,
+            'balance_flux_kg_hr': dict(balance_flux.species_kg_hr),
         }
         return surface_partials
+
+    def _surface_backpressure_vector_for_committed_flux(
+        self,
+        flux: EvaporationFlux,
+    ) -> dict[str, float]:
+        """Reuse the published vector only when it closes this exact flux."""
+
+        balance_flux = self._surface_backpressure_source_flux(flux)
+        partials = dict(
+            getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
+        )
+        diagnostic = dict(
+            getattr(self, '_surface_backpressure_diagnostic', {}) or {}
+        )
+        if (
+            partials
+            and (
+                diagnostic.get('capacity_shadow_balance')
+                or diagnostic.get('balance_flux_kg_hr')
+                == balance_flux.species_kg_hr
+            )
+        ):
+            return partials
+        return self._surface_backpressure_vector_for_flux(flux)
 
     def _calculate_surface_closed_evaporation(self, equilibrium: Any) -> EvaporationFlux:
         """Evaluate source flux on its same-step upstream surface balance."""
@@ -1642,6 +1667,7 @@ class EvaporationMixin:
                 'residual_Pa': 0.0,
                 'iterations': 1,
                 'status': 'ok',
+                'balance_flux_kg_hr': {},
                 'inactive_source_species': tuple(sorted(
                     str(species)
                     for species, pressure in equilibrium_pressures.items()
@@ -1958,6 +1984,9 @@ class EvaporationMixin:
             'residual_Pa': residual,
             'iterations': iterations,
             'status': 'ok',
+            'balance_flux_kg_hr': dict(
+                self._surface_backpressure_source_flux(flux).species_kg_hr
+            ),
         }
         return flux
 
