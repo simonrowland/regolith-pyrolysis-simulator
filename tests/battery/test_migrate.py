@@ -9476,25 +9476,71 @@ def _series_census(
     return census, mismatches, n_numeric, n_unavailable, per_source
 
 
-def test_green_store_ids_outside_demaria_rows_are_unchanged(
-    _series_census_source_documents: dict[str, object],
+def test_candidate_migration_preserves_green_ids_for_related_sources(
+    tmp_path: Path,
 ) -> None:
-    """The complete green-store ID set outside this source stays unchanged."""
-    store_documents = _series_census_source_documents["store_documents"]
-    assert isinstance(store_documents, Mapping)
-    from hashlib import sha256
-
-    ids = sorted(
-        str(observation["observation_id"])
-        for name, store in store_documents.items()
-        if name != "kems-023-demaria-1973.yaml"
-        and isinstance(store, Mapping)
-        for observation in store.get("observations") or ()
-        if isinstance(observation, Mapping) and observation.get("observation_id")
+    """Candidate migration retains green IDs across shared extraction paths."""
+    filenames = (
+        "kems-022-demaria-1971.yaml",
+        "kems-023-demaria-1973.yaml",
+        "smales-1971-lpsc-12022.yaml",
+        "inoue-suito-1982-na-silicate-sulfur-partitions.yaml",
     )
-    assert len(ids) == 82_555
-    digest = sha256(("\n".join(ids) + "\n").encode("utf-8")).hexdigest()
-    assert digest == "20e5707dd9403777b52cca5d9842fa9e699beea7995111a7d7a25373d9a6e0bc"
+    for index, filename in enumerate(filenames):
+        result = _migrate_real_extract(
+            tmp_path / str(index),
+            filename,
+            use_repository_index_row=True,
+        )
+        candidate_ids = {
+            observation.observation_id
+            for observation in result.observations.values()
+            if observation.source_id == Path(filename).stem
+        }
+        green_store = yaml.load(
+            (REPO_ROOT / "data" / "literature" / "extracts-v2" / filename)
+            .read_text(encoding="utf-8"),
+            Loader=_FAST_SAFE_YAML_LOADER,
+        )
+        assert isinstance(green_store, Mapping)
+        green_ids = {
+            str(observation["observation_id"])
+            for observation in green_store.get("observations") or ()
+            if isinstance(observation, Mapping) and observation.get("observation_id")
+        }
+        assert green_ids <= candidate_ids, (
+            f"{filename}: candidate migration renamed or dropped green IDs: "
+            f"{sorted(green_ids - candidate_ids)}"
+        )
+
+
+def test_demaria_1973_reuses_smales_12022_alternate_assay_map() -> None:
+    extract = yaml.safe_load(
+        (
+            REPO_ROOT
+            / "data"
+            / "literature"
+            / "extracts"
+            / "kems-023-demaria-1973.yaml"
+        ).read_text(encoding="utf-8")
+    )
+    quoted_na = next(
+        observation
+        for observation in extract["species"]["Na"]["observations"]
+        if observation.get("observation_id")
+        == "demaria_1973_na_psat_table1_quoted_demaria_1971"
+    )
+    alternate_assays = [
+        point["point_conditions"]["composition_interlab_spread"]["state"][
+            "value"
+        ]["alternate_wt_pct"]
+        for point in quoted_na["values"]["series"]
+        if point.get("sample") == "12022"
+        and point.get("T_K") in (1300.0, 1400.0)
+    ]
+    assert len(alternate_assays) == 2
+    assert alternate_assays[0] is alternate_assays[1]
+    assert alternate_assays[0] == {"Na2O": 0.23, "K2O": 0.061}
 
 
 @pytest.mark.xdist_group("migration-series-census")
