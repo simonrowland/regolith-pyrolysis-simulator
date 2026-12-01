@@ -1482,78 +1482,91 @@ class EvaporationMixin:
             )
             for species in species_ids
         }
-        converged = False
         state: dict[str, Any] = {}
-        try:
-            for iteration in range(48):
-                state = self.overhead_model.surface_backpressure_partials(
-                    balance_flux,
-                    self.melt,
-                    self.train,
-                    cover_partials_Pa=cover,
-                    partial_pressure_guess_Pa=guesses,
-                    vapor_pressure_data=self.vapor_pressures,
-                    species_formula_registry=self.species_formula_registry,
-                    species_ids=species_ids,
-                    carrier_gas=self._resolve_condensation_carrier_gas(),
-                )
-                if state['status'] == 'closed_line':
-                    break
-                next_guesses = {
-                    species: max(
-                        0.0,
-                        float(state['partial_pressures_Pa'].get(
-                            species,
-                            state['sink_pressures_Pa'].get(species, 0.0),
-                        )),
+
+        # For a fixed committed flux, the balance is scalar in total upstream
+        # pressure: each q_i fixes p_i = p_sink,i + q_i/C_i(P_total), and
+        # P_total = P_cover + sum(p_i). Solve that closure with the shared
+        # bounded solver; a raw fixed-point update can oscillate when C varies
+        # with pressure in transitional or continuum flow.
+        cover_pressure_Pa = sum(cover.values())
+
+        def _state_at_total_pressure(total_pressure_Pa: float) -> dict[str, Any]:
+            nonlocal state
+            state = self.overhead_model.surface_backpressure_partials(
+                balance_flux,
+                self.melt,
+                self.train,
+                cover_partials_Pa=cover,
+                partial_pressure_guess_Pa={
+                    species_ids[0]: max(
+                        0.0, float(total_pressure_Pa) - cover_pressure_Pa
                     )
-                    for species in species_ids
-                }
-                residual = max(
-                    (
-                        abs(next_guesses[species] - guesses.get(species, 0.0))
-                        for species in species_ids
-                    ),
-                    default=0.0,
+                },
+                vapor_pressure_data=self.vapor_pressures,
+                species_formula_registry=self.species_formula_registry,
+                species_ids=species_ids,
+                carrier_gas=self._resolve_condensation_carrier_gas(),
+            )
+            return state
+
+        def _total_pressure_residual(total_pressure_Pa: float) -> float:
+            resolved = _state_at_total_pressure(total_pressure_Pa)
+            return float(total_pressure_Pa) - cover_pressure_Pa - sum(
+                max(0.0, float(pressure))
+                for pressure in resolved['partial_pressures_Pa'].values()
+            )
+
+        try:
+            state = _state_at_total_pressure(cover_pressure_Pa)
+            if state['status'] == 'closed_line':
+                raise OverheadConfigurationError(
+                    'surface species escape conductance is zero'
                 )
-                if residual <= 1.0e-11:
-                    state = {
-                        **state,
-                        'iterations': iteration + 1,
-                        'residual_Pa': residual,
-                    }
-                    converged = True
+            pressure_span_Pa = max(1.0, 2.0 * sum(guesses.values()))
+            high_pressure_Pa = cover_pressure_Pa + pressure_span_Pa
+            high_residual_Pa = _total_pressure_residual(high_pressure_Pa)
+            for _ in range(48):
+                if high_residual_Pa >= 0.0:
                     break
-                guesses = next_guesses
+                pressure_span_Pa *= 2.0
+                high_pressure_Pa = cover_pressure_Pa + pressure_span_Pa
+                high_residual_Pa = _total_pressure_residual(high_pressure_Pa)
+            else:
+                raise OverheadConfigurationError(
+                    'fixed-flux total pressure did not bracket a surface balance'
+                )
+            root = self.overhead_model.solve_bounded_surface_partial_pressure(
+                sink_pressure_Pa=cover_pressure_Pa,
+                equilibrium_pressure_Pa=high_pressure_Pa,
+                residual_at_partial=_total_pressure_residual,
+                tolerance_Pa=1.0e-7,
+                max_iterations=80,
+            )
+            state = _state_at_total_pressure(root['partial_pressure_Pa'])
+            state = {
+                **state,
+                'iterations': int(root['iterations']),
+                'residual_Pa': float(root['residual_Pa']),
+            }
         except OverheadConfigurationError as exc:
             raise EvaporationFluxRefusal(
-                'surface_backpressure_input_unavailable',
+                (
+                    'surface_backpressure_closed_line'
+                    if state.get('status') == 'closed_line'
+                    else 'surface_backpressure_non_convergence'
+                ),
                 {
-                    'reason': 'surface_backpressure_input_unavailable',
+                    'reason': (
+                        'surface_backpressure_closed_line'
+                        if state.get('status') == 'closed_line'
+                        else 'surface_backpressure_non_convergence'
+                    ),
                     'detail': str(exc),
                     'evaporation_flux_kg_hr': dict(flux.species_kg_hr),
+                    'surface_backpressure': state,
                 },
             ) from exc
-        if state.get('status') == 'closed_line':
-            raise EvaporationFluxRefusal(
-                'surface_backpressure_closed_line',
-                {
-                    'reason': 'surface_backpressure_closed_line',
-                    'detail': 'surface species escape conductance is zero',
-                    'surface_backpressure': state,
-                    'evaporation_flux_kg_hr': {},
-                },
-            )
-        if not converged:
-            raise EvaporationFluxRefusal(
-                'surface_backpressure_non_convergence',
-                {
-                    'reason': 'surface_backpressure_non_convergence',
-                    'detail': 'fixed-flux surface balance did not converge',
-                    'surface_backpressure': state,
-                    'evaporation_flux_kg_hr': dict(flux.species_kg_hr),
-                },
-            )
         surface_partials = dict(cover)
         for species, pressure in state['partial_pressures_Pa'].items():
             surface_partials[str(species)] = (
