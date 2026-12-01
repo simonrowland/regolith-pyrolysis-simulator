@@ -2,7 +2,6 @@
 from __future__ import annotations
 
 import copy
-import math
 
 import pytest
 
@@ -79,6 +78,14 @@ def _reservation_remaining_mol(reservation, species_order):
         assert debit <= remaining
         remaining -= debit
     return remaining
+
+
+def _reserved_stage3_uptake_mol_by_species(reservation):
+    return {
+        str(consumer["species"]): 4.0 * float(consumer["reserved_mol"])
+        for consumer in reservation["consumers"]
+        if consumer["consumer"] == "stage3_reactive_alkali"
+    }
 
 
 @pytest.mark.parametrize("missing", [
@@ -231,9 +238,8 @@ def test_stage3_same_hour_forecast_oxygen_does_not_enter_committed_budget(sio_kg
     assert _reservation_remaining_mol(
         reservation, result.wall_route_species_order,
     ) >= 0.0
-    reserved_stage3_uptake_mol = math.fsum(
-        reaction["uptake_mol"] * reservation["f"]
-        for reaction in reactions.values()
+    reserved_stage3_uptake_mol = sum(
+        _reserved_stage3_uptake_mol_by_species(reservation).values()
     )
     assert reserved_stage3_uptake_mol <= 4 * retained + 1e-15
 
@@ -311,10 +317,10 @@ def test_stage3_shared_oxygen_split_is_order_independent(monkeypatch):
         )
         _assert_stage3_single_stream_oxygen_basis(model, result, oxygen_mol)
         results.append(result)
-    uptake_by_order = [{
-        sp: reaction["uptake_mol"] * result.overhead_o2_reservation["f"]
-        for sp, reaction in result.stage3_reactive_alkali_by_species.items()
-    } for result in results]
+    uptake_by_order = [
+        _reserved_stage3_uptake_mol_by_species(result.overhead_o2_reservation)
+        for result in results
+    ]
     assert set(uptake_by_order[0]) == {"Na", "K"}
     assert set(uptake_by_order[1]) == {"Na", "K"}
     for species, minimum_material_uptake_mol in (("Na", 1e-2), ("K", 1e-3)):
@@ -345,9 +351,12 @@ def test_stage3_shared_oxygen_split_is_order_independent(monkeypatch):
         oxygen_debit_mol = oxygen_mol - oxygen_remaining_mol
         assert oxygen_remaining_mol >= 0.0
         assert oxygen_debit_mol == pytest.approx(oxygen_mol, rel=1e-12)
-        for reaction in reactions.values():
-            assert reaction["oxygen_debit_mol"] * reservation["f"] < (
-                reaction["oxygen_debit_mol"]
+        reserved_stage3_uptake = _reserved_stage3_uptake_mol_by_species(
+            reservation,
+        )
+        for species, reaction in reactions.items():
+            assert reserved_stage3_uptake[species] < (
+                reaction["transport_uptake_mol"]
             )
             transport_abs_tolerance = 1e-12 * max(
                 abs(reaction["transport_uptake_mol"]), 1e-30,
@@ -479,10 +488,7 @@ def test_admitted_alkali_parcel_requires_reactive_stage3_uptake(oxygen_mol, monk
     _assert_stage3_single_stream_oxygen_basis(model, result, oxygen_mol)
     assert model.train.collection_route["stage3_route"] == "through"
     assert model.last_stage3_route_diagnostic["capture_purity"] >= 0.98
-    uptake_mol = {
-        sp: reaction["uptake_mol"] * reservation["f"]
-        for sp, reaction in result.stage3_reactive_alkali_by_species.items()
-    }
+    uptake_mol = _reserved_stage3_uptake_mol_by_species(reservation)
     if oxygen_mol == 0.0:
         assert sum(uptake_mol.values()) == 0.0
     elif oxygen_mol == 20.0:
@@ -490,8 +496,9 @@ def test_admitted_alkali_parcel_requires_reactive_stage3_uptake(oxygen_mol, monk
         # about 11.3 mol, so 20 mol also leaves a committed alkali budget.
         assert all(mol > 0.0 for mol in uptake_mol.values())
         assert sum(
-            reaction["oxygen_debit_mol"] * reservation["f"]
-            for reaction in result.stage3_reactive_alkali_by_species.values()
+            consumer["reserved_mol"]
+            for consumer in reservation["consumers"]
+            if consumer["consumer"] == "stage3_reactive_alkali"
         ) <= oxygen_mol
     else:
         # 4 M + O2 -> 2 M2O: one mol O2 can bind four mol alkali atoms.
@@ -571,6 +578,42 @@ def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mo
             assert debit_mol == pytest.approx(
                 credit_mol, rel=1e-12, abs=atom_abs_tolerance,
             )
+    if oxygen_mol == 1e-7:
+        reservation = result.overhead_o2_reservation
+        assert reservation is not None
+        assert 0.0 < reservation["f"] < 1.0
+        stage3_evidence = model.last_stage3_route_diagnostic[
+            "reactive_alkali_silica"
+        ]
+        operating_wall_bookings = model.operating_history[-1].get(
+            "wall_reaction_booking_by_species", {}
+        )
+        for species, reaction in result.stage3_reactive_alkali_by_species.items():
+            transition = next(
+                transition for transition in sim.atom_ledger.transitions[first_transition:]
+                if transition.name == f"condense_{species}"
+            )
+            overhead_lot = next(
+                lot for lot in transition.debits
+                if lot.account == "process.overhead_gas"
+            )
+            assert overhead_lot.meta["stage3_reactive_alkali"] == reaction
+            assert stage3_evidence[species] == reaction
+            supply_flag = next(
+                flag for flag in overhead_lot.meta["flags"]
+                if flag["code"] == "overhead_o2_supply_limited"
+            )
+            assert supply_flag["f"] == reservation["f"]
+            assert sim._transition_species_mol(
+                transition,
+                side="debits",
+                account="process.overhead_gas",
+                species="O2",
+            ) == reservation["submitted_o2_debit_mol_by_species"][species]
+            if species in result.wall_reaction_booking_by_species:
+                booking = result.wall_reaction_booking_by_species[species]
+                assert overhead_lot.meta["wall_reaction_booking"] == booking
+                assert operating_wall_bookings[species] == booking
     stage3 = sim.train.stages[3].collected_kg
     oxide_mol = sum(stage3.get(oxide, 0.0) / resolve_species_formula(
         oxide, registry).molar_mass_kg_per_mol() for oxide in ('Na2O', 'K2O'))
