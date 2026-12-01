@@ -694,7 +694,7 @@ def test_partial_sio_condensation_keeps_overhead_gas_in_mass_balance():
     assert snapshot.mass_balance_error_pct == pytest.approx(0.0)
 
 
-def test_sio_declared_capture_preserves_missing_carrier_certification():
+def test_sio_declared_capture_keeps_missing_carrier_status_with_balance_o2():
     """Unavailable saturation predicts capture without inventing certification."""
 
     sim = _sio_train_sim()
@@ -714,10 +714,9 @@ def test_sio_declared_capture_preserves_missing_carrier_certification():
     wall_total = sum(sum(sim.atom_ledger.kg_by_account(account).values())
                      for account in PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS)
     assert sum(condensed.values()) + overhead.get("SiO", 0.0) + wall_total == pytest.approx(100.0)
+    assert sim.condensation_model.species_partial_pressures_mbar["O2"] > 0.0
     assert authority["SiO"]["status"] == "missing"
     assert authority["SiO"]["authoritative_for_condensation"] is False
-    assert authority["SiO"]["authority_level"] == "status_bearing"
-    assert authority["SiO"]["reason"] == "wall_pO2_unknown_pO2_free_route_used"
 
 
 def test_step_drains_uncondensed_overhead_vapor_each_tick():

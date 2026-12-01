@@ -72,6 +72,7 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
     sim = SimpleNamespace(
         overhead_model=overhead,
         condensation_model=condensation,
+        _surface_backpressure_partials_Pa={"SiO": 100.0},
         melt=SimpleNamespace(
             stir_state=SimpleNamespace(radial=1.0),
             campaign=None,
