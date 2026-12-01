@@ -3987,6 +3987,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self.melt,
             **transport_kwargs,
         )
+        condensable_flux_species = {
+            str(species)
+            for species, rate in evap_flux.species_kg_hr.items()
+            if float(rate or 0.0) > 0.0
+        }
         # C0 can scale the solved melt flux after bakeout joins the pump
         # decision. Reuse the prior vector only when it closes these exact
         # rates; otherwise wall routing must see the revised inlet balance.
