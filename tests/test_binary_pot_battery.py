@@ -3178,7 +3178,7 @@ def test_thermoengine_nested_warm_hang_uses_cell_budget_and_times_out(
 
         assert cell.refusal_reason == REFUSAL_TIMEOUT
         assert cell.engine_reason == (
-            f"equilibrate exceeded hard timeout of {timeout_s:g}s"
+            f"nested test warm engine job exceeded hard timeout of {timeout_s:g}s"
         )
         assert request_timeouts == [pytest.approx(
             timeout_s + post_equilibrium_timeout_budget_s + 2.0
