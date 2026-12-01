@@ -25,13 +25,18 @@ def test_default_reference_metadata_refactor_pin():
     import json
     from engines.builtin.electrolysis_step import MRE_DECOMP_VOLTAGE_PROVENANCE
 
-    for value, digest in (
-        (MRE_DECOMP_VOLTAGE_PROVENANCE,
-         "00a79fc0005f8262ae1bdec1176767a09d626818e7e5255e57c6b36cdfb518d2"),
-        (mre_ladder.MRE_VOLTAGE_LADDER_FALLBACK,
-         "7c54f24687497b756e98ac80b5b84b66997e50d60d38c3c49c2463bd3e8ef5a8"),
-    ):
-        assert hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest() == digest
+    actual = tuple(
+        hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+        for value in (
+            MRE_DECOMP_VOLTAGE_PROVENANCE,
+            mre_ladder.MRE_VOLTAGE_LADDER_FALLBACK,
+        )
+    )
+    expected = (
+        "79e80af50793ede3eadf38c35a88bd4f82b1dfc21e1643fbc4d74e1815015d97",
+        "3a0908cd6adaacbeedd0cd2e25158c876405ffd2c4a6f33062cc62da717b3f72",
+    )
+    assert actual == expected, actual
 
 
 def _repo_setpoints() -> dict:

@@ -15943,10 +15943,10 @@ def test_sio2_quartz_printed_fusion_band_reaches_scored_conversion() -> None:
     # O-037 p. 37 (folio 1753) gives σ(dH_fus)=0.8 kJ/mol. The owner derives
     # σ(dS_fus)=0.471698... J/(mol K) and σ(dG_fus,1500 K)=0.0924528... kJ/mol.
     assert "dS_fus_sigma=0.4716981132075471698113207547 J/(mol K)" in (
-        conversion_notice.reason
+        conversion_notice.band
     )
     assert "dG_fus_sigma=0.09245283018867924528301886792 kJ/mol" in (
-        conversion_notice.reason
+        conversion_notice.band
     )
 
     residual, _candidate = score_module.compile_residual(
@@ -16041,9 +16041,14 @@ def test_solid_activity_fusion_conversion_reports_positive_offset(
         # O-038 prints high-cristobalite -> liquid at 1996 +/- 5 K, so its
         # accepted band is [1991, 2001] K. The owner crossing is inside it.
         assert "accepted_Tm_band=[1991,2001] K" in notice.band
-        assert f"JANAF_Tm={fusion.melting_temperature_K} K" in notice.reason
+        assert f"JANAF fusion crossing {fusion.melting_temperature_K} K" in (
+            notice.band
+        )
         assert "band_relation=inside" in notice.band
-        assert "JANAF table crossing is within the printed accepted melting-point band" in notice.reason
+        assert (
+            "mismatch_interpretation=JANAF table crossing is within the printed "
+            "accepted melting-point band" in notice.band
+        )
         assert "JANAF_from_accepted_Tm_band=" not in notice.band
 
         import simulator.reference_data.janaf as janaf_owner
@@ -16070,10 +16075,12 @@ def test_solid_activity_fusion_conversion_reports_positive_offset(
             for item in outside_band.notices
             if item.reason.startswith("reference_converted_via_fusion;")
         )
-        assert "JANAF_Tm=2002 K" in outside_notice.reason
+        assert "JANAF fusion crossing 2002 K" in outside_notice.band
         assert "accepted_Tm_band=[1991,2001] K" in outside_notice.band
         assert "JANAF_from_accepted_Tm_band=1 K" in outside_notice.band
-        assert "table/accepted melting-point mismatch" in outside_notice.reason
+        assert "mismatch_interpretation=table/accepted melting-point mismatch" in (
+            outside_notice.band
+        )
 
 
 def test_periclase_fusion_conversion_uses_restored_janaf_rows() -> None:
@@ -16960,10 +16967,8 @@ def test_inferred_solid_activity_above_crossing_is_converted_with_selected_pair(
         formula, selected_solid_table, liquid_table, temperature_K
     )
     expected_reason = (
-        f"solid reference recorded at T={temperature_K} K >= "
-        f"JANAF T_fus={selected_fusion.crossing_K} K; "
-        "no numeric reference-state conversion applied because "
-        f"{selected_fusion.mismatch_interpretation}"
+        f"solid reference recorded at T={temperature_K} K; "
+        "no numeric reference-state conversion applied"
     )
     expected_band = selected_fusion.band_diagnostic
     assert domain_notice.reason == expected_reason
@@ -17019,8 +17024,8 @@ def test_above_crossing_notice_includes_selected_pair_melting_band() -> None:
     assert "accepted_Tm_band=[1991,2001] K" in domain_notice.band
     assert "band_relation=inside" in domain_notice.band
     assert (
-        "JANAF table crossing is within the printed accepted melting-point band"
-        in domain_notice.reason
+        "mismatch_interpretation=JANAF table crossing is within the printed "
+        "accepted melting-point band" in domain_notice.band
     )
     assert "JANAF_from_accepted_Tm_band=" not in domain_notice.band
 
@@ -17379,9 +17384,9 @@ def test_natural_liquid_notice_uses_the_owner_verdict_for_mismatch_wording(
     )
 
     assert "JANAF_from_accepted_Tm_band=1 K" in notice.band
-    assert "natural-liquid reference" in notice.reason
+    assert "natural-liquid reference" in notice.band
     assert "liquid_status=natural" in notice.band
-    assert "metastable" not in notice.reason
+    assert "liquid_status=metastable" not in notice.band
 
 
 def test_fusion_verdict_mutation_reaches_every_shared_consumer(
@@ -18536,11 +18541,12 @@ def test_solid_activity_at_or_above_fusion_is_unshifted() -> None:
     comparison = fusion_comparison_reference(reference, engine=Engine.OPENIMCC)
     assert comparison.value.point == reference.value.point
     assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
-    assert any(
-        "no numeric reference-state conversion applied" in item.reason
-        and f"T_fus={fusion.melting_temperature_K} K" in item.reason
+    notice = next(
+        item
         for item in comparison.notices
+        if "no numeric reference-state conversion applied" in item.reason
     )
+    assert notice.band == fusion.band_diagnostic
 
 def test_solid_activity_at_missing_fusion_node_is_refused() -> None:
     from simulator.reference_data.janaf import janaf_fusion_energy
@@ -18569,11 +18575,12 @@ def test_solid_activity_at_missing_fusion_node_is_refused() -> None:
     fusion = janaf_fusion_energy("CaO", temperature)
     assert comparison.value.point == reference.value.point
     assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
-    assert any(
-        item.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
-        and fusion.mismatch_interpretation in item.reason
+    notice = next(
+        item
         for item in comparison.notices
+        if item.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
     )
+    assert notice.band == fusion.band_diagnostic
 
 
 @pytest.mark.parametrize(
@@ -19723,7 +19730,7 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         "distance_below_JANAF_Tm=266.528497409326424870466321"
         in alumina_notice.reason
     )
-    assert "accepted_Tm~2327 K" in alumina_notice.reason
+    assert alumina_notice.band == alumina_fusion.band_diagnostic
     assert any(
         notice.kind is NoticeKind.DERIVATION_USES_COMPILATION
         and notice.reason.startswith("reference_converted_via_fusion;")
@@ -19801,10 +19808,7 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         and "reference-state conversion (not model error)" in notice.reason
         and "offset_dex=+" in notice.reason
         and "distance_below_JANAF_Tm=1200" in notice.reason
-        and (
-            f"accepted_Tm~{fusion.accepted_melting_temperature_K} K"
-            in notice.reason
-        )
+        and fusion.band_diagnostic in (notice.band or "")
         and "tables=Ca-027/Ca-028" in (notice.band or "")
         for notice in residual.notices
     )
