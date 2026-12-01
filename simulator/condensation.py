@@ -8864,14 +8864,15 @@ def _assign_declared_wall_capture(
     these legs and Stage-3 alkali uptake using the exact batch-start ledger.
     Forecast O2 is not fed back to erase the transport response (d-402).
 
-    For n_v mol captured and a = ν_O2/ν_v mol O2 per mol vapour, an oxidative
-    leg records its full stoichiometric demand a*n_v. The shared reservation
-    applies one extent factor to that leg and every other O2 consumer in the
-    batch. A leg with ν_O2 <= 0 takes the remaining supersaturated vapor
-    without spending O2; an O2 credit adds |ν_O2/ν_v| mol O2 per mol vapour
-    to the ledger proposal, not to the spendable start balance. The next
-    reaction is reached only when it is itself supersaturated. Anything left
-    is unbooked vapor, not a deposit.
+    For n_v mol captured and a = ν_O2/ν_v mol O2 per mol vapour, this walk
+    takes min(n_remaining, n_O2/a) mol on an oxidative leg and books
+    n_take*a mol O2. The remaining vapor is offered to the next reaction only
+    when that reaction is also supersaturated. These booked legs join the
+    Stage-3 and other carrier demands in the batch reservation, which applies
+    one shared extent factor. A leg with ν_O2 <= 0 takes the remaining
+    supersaturated vapor without spending O2; an O2 credit adds
+    |ν_O2/ν_v| mol O2 per mol vapour to the ledger proposal (not to the
+    spendable start balance). Anything left is unbooked vapor, not a deposit.
 
     Units. Extents, O2 demand and availability are mol; the stoichiometric
     ratio is mol O2 per mol vapor, and the common extent factor is
