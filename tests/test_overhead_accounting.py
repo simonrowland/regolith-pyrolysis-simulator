@@ -2081,6 +2081,14 @@ def test_c4_na_backpressure_closes_in_same_step():
         total_kg_hr=0.009,
     )
     sim._surface_backpressure_partials_Pa = dict(cover)
+    sim._configure_condensation_operating_conditions(na_flux)
+    assert sim.condensation_model.species_partial_pressures_mbar[
+        "Na"
+    ] * 100.0 == pytest.approx(
+        low_rate["partial_pressures_Pa"]["Na"], rel=1.0e-6
+    )
+
+    sim._surface_backpressure_partials_Pa = dict(cover)
     sim._surface_backpressure_partials_Pa["Na"] = (
         low_rate["partial_pressures_Pa"]["Na"]
     )
