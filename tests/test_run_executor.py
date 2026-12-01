@@ -23,6 +23,7 @@ from simulator.run_executor import (
     RunExecutor,
     _aggregate_backend_status,
     _campaigns_elapsed_from_session_history,
+    campaign_stop_record,
 )
 from simulator.runner import PyrolysisRun
 from simulator.session import (
@@ -199,6 +200,51 @@ def test_campaign_count_uses_process_hours_for_c2a_staged_steps():
     ) == pytest.approx(15 / 16)
 
 
+def test_campaign_count_uses_winning_c2a_staged_cap_for_progress():
+    data_dir = Path(__file__).resolve().parents[1] / "data"
+    setpoints = yaml.safe_load((data_dir / "setpoints.yaml").read_text())
+    campaign_mgr = CampaignManager(setpoints)
+    campaign_mgr._process_dt_h = 2160.0 / 3600.0
+    campaign_mgr.overrides["C2A_STAGED"] = {"max_hours": 8.5}
+    session = SimpleNamespace(
+        _step_results=[SimpleNamespace(campaign_summary=None) for _ in range(14)],
+        simulator=SimpleNamespace(
+            melt=SimpleNamespace(campaign=CampaignPhase.C2A_STAGED),
+            campaign_mgr=campaign_mgr,
+        ),
+    )
+
+    assert _campaigns_elapsed_from_session_history(
+        session,
+        fallback=99.0,
+    ) == pytest.approx(14 / 15)
+
+
+def test_campaign_stop_record_preserves_c2a_staged_flags():
+    flags = [
+        {
+            "type": "campaign_duration_rounded_up_to_step_grid",
+            "configured_h": 9.0,
+            "actual_h": 6.6,
+        },
+        {
+            "type": "staged_duration_truncated_by_campaign_cap",
+            "stage_name": "sio_window",
+            "hours_lost": 6.0,
+        },
+    ]
+
+    record = campaign_stop_record({
+        "campaign": "C2A_STAGED",
+        "stop_reason": "time_cap",
+        "stop_detail": "max_hours",
+        "duration_h": 3.6,
+        "c2a_staged_termination": {"flags": flags},
+    })
+
+    assert record["flags"] == flags
+
+
 def test_campaign_count_resolves_structured_c3_duration():
     campaign_mgr = SimpleNamespace(
         _configured_max_hold_hr=lambda _campaign, phase, path: {
@@ -219,6 +265,26 @@ def test_campaign_count_resolves_structured_c3_duration():
         session,
         fallback=99.0,
     ) == pytest.approx(1.0 / 3.0)
+
+
+def test_campaign_count_keeps_fractional_c3_duration_at_hourly_dt():
+    campaign_mgr = SimpleNamespace(
+        _configured_max_hold_hr=lambda _campaign, _phase, _path: 2.5,
+        _campaign_overrides=lambda _campaign: {},
+    )
+    session = SimpleNamespace(
+        _step_results=[SimpleNamespace(campaign_summary=None)],
+        simulator=SimpleNamespace(
+            melt=SimpleNamespace(campaign=CampaignPhase.C3_K),
+            record=SimpleNamespace(path="B"),
+            campaign_mgr=campaign_mgr,
+        ),
+    )
+
+    assert _campaigns_elapsed_from_session_history(
+        session,
+        fallback=99.0,
+    ) == pytest.approx(1.0 / 2.5)
 
 
 def test_campaign_count_resolves_structured_c5_branch_max_hold():

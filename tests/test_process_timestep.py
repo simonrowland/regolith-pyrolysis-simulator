@@ -970,7 +970,9 @@ def test_subhour_c2a_duration_clamp_and_c4_window_use_process_hours():
         "depletion_log_slope_epsilon_per_hr"
     ] = 0.01
     depletion = CampaignManager(setpoints)
-    depletion._configured_staged_max_hold_hr = lambda _campaign: 100.0
+    depletion._configured_staged_max_hold_hr = (
+        lambda _campaign, **_kwargs: 100.0
+    )
     staged = _endpoint_melt(
         CampaignPhase.C2A_STAGED, 0, temperature_C=1250.0
     )

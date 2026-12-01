@@ -157,6 +157,11 @@ def campaign_stop_record(summary: Mapping[str, Any] | None) -> dict[str, Any] | 
     detail = summary.get("stop_detail", summary.get("detail"))
     if detail:
         record["detail"] = str(detail)
+    staged_termination = summary.get("c2a_staged_termination")
+    if isinstance(staged_termination, Mapping):
+        flags = staged_termination.get("flags")
+        if isinstance(flags, list):
+            record["flags"] = deepcopy(flags)
     return record
 
 
@@ -188,7 +193,6 @@ def _campaigns_elapsed_from_session_history(
         process_time_at_step = getattr(
             campaign_mgr, "_process_time_at_step", None
         )
-        process_step_limit = getattr(campaign_mgr, "_process_step_limit", None)
         active_campaign_hours = (
             float(process_time_at_step(active_campaign_steps))
             if callable(process_time_at_step)
@@ -197,12 +201,46 @@ def _campaigns_elapsed_from_session_history(
         if campaign_mgr is not None and campaign is not None:
             campaign_name = str(getattr(campaign, "name", ""))
             if campaign_name == "C2A_STAGED":
+                stage_plan_builder = getattr(
+                    campaign_mgr, "_c2a_staged_stage_plan", None
+                )
                 duration_steps = getattr(
                     campaign_mgr, "_c2a_staged_total_duration_steps", None
                 )
-                if callable(duration_steps) and callable(process_time_at_step):
+                if (
+                    callable(stage_plan_builder)
+                    and callable(duration_steps)
+                    and callable(process_time_at_step)
+                ):
+                    stage_plan = stage_plan_builder()
+                    total_duration_steps = duration_steps(stage_plan)
+                    overrides = getattr(
+                        campaign_mgr, "_campaign_overrides", None
+                    )
+                    winning_cap_steps = getattr(
+                        campaign_mgr,
+                        "_c2a_staged_winning_cap_steps",
+                        None,
+                    )
+                    if callable(overrides) and callable(winning_cap_steps):
+                        raw_max_hours = overrides(campaign).get("max_hours")
+                        if is_declared_real_scalar(
+                            raw_max_hours,
+                            allow_numeric_str=True,
+                        ):
+                            max_hours = float(raw_max_hours)
+                            if math.isfinite(max_hours) and max_hours > 0.0:
+                                cap_steps = winning_cap_steps(
+                                    stage_plan,
+                                    max_hours,
+                                )
+                                if cap_steps is not None:
+                                    total_duration_steps = min(
+                                        total_duration_steps,
+                                        cap_steps,
+                                    )
                     campaign_duration_h = float(
-                        process_time_at_step(duration_steps())
+                        process_time_at_step(total_duration_steps)
                     )
                 else:
                     duration = getattr(
@@ -258,10 +296,6 @@ def _campaigns_elapsed_from_session_history(
                 if callable(duration):
                     campaign_duration_h = float(duration(campaign))
         if campaign_duration_h is not None:
-            if callable(process_step_limit) and callable(process_time_at_step):
-                campaign_duration_h = float(
-                    process_time_at_step(process_step_limit(campaign_duration_h))
-                )
             if math.isfinite(campaign_duration_h) and campaign_duration_h > 0.0:
                 # The cumulative wall load includes every executed hour, so
                 # include the active campaign on the same time-complete basis.

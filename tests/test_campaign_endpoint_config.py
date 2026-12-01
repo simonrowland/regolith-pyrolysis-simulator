@@ -478,6 +478,36 @@ def test_c0_operator_max_hours_stays_an_incomplete_hold():
     )
 
 
+@pytest.mark.parametrize("dt_s", [3600.0, 1800.0])
+def test_c0_infinite_runtime_deadline_reaches_maximum_hold(dt_s: float):
+    manager = CampaignManager(_setpoints())
+    manager._process_dt_h = dt_s / 3600.0
+    manager.overrides["C0"] = {"max_hours": 2.0}
+    manager.c0_exit_prediction = {
+        "T_exit_C": 900.0,
+        "runtime_exit_window_hr": float("inf"),
+    }
+    melt = _melt(CampaignPhase.C0, 0, temperature_C=900.0)
+    dt_h = dt_s / 3600.0
+    expected_steps = int(2.0 / dt_h)
+
+    for step in range(expected_steps):
+        melt.campaign_hour = step * dt_h
+        ended = manager.check_endpoint(
+            melt,
+            _flux(),
+            CondensationTrain(),
+            BatchRecord(),
+        )
+        assert ended is (step == expected_steps - 1)
+
+    assert manager.last_c0_exit["backstop"] == "maximum_hold"
+    assert manager.last_campaign_stop == {
+        "stop_reason": "time_cap",
+        "detail": "maximum_hold",
+    }
+
+
 def test_c0_first_melt_beats_an_operator_max_hours_override():
     manager = CampaignManager(_setpoints())
     manager.overrides["C0"] = {"max_hours": 1.0}
