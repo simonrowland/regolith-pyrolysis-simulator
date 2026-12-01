@@ -255,3 +255,23 @@ def test_run_and_campaign_flags_render_as_text_content() -> None:
     assert "C4 · c4_time_capped_without_na_endpoint" in rendered["lines"][2]
     assert all(count == 0 for count in rendered["itemChildCounts"])
     assert rendered["itemHtml"] == [None, None, None]
+
+
+def test_malformed_stop_run_flag_is_visible_through_viewer_metadata_path() -> None:
+    artifact = _minimal_artifact()
+    artifact["timesteps"] = []
+    artifact["terminal"]["run_metadata"] = {
+        "run_flags": [{
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "TypeError",
+            "index": 1,
+        }],
+    }
+
+    rendered = _render_diagnostics(artifact)
+
+    assert rendered["lines"] == [
+        '{"kind":"run_diagnostic","code":"diagnostic_unresolved",'
+        '"error_type":"TypeError","index":1}'
+    ]

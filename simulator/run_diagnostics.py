@@ -18,6 +18,19 @@ def validated_diagnostic_flags(value: Any) -> list[Mapping[str, Any]]:
     return [dict(flag) for flag in value]
 
 
+def serialize_diagnostic_flag(value: Any, index: int) -> dict[str, Any]:
+    """Serialize one optional flag, retaining an unresolved entry on failure."""
+    try:
+        return json.loads(json.dumps(
+            validated_diagnostic_flags([value])[0],
+            allow_nan=False,
+        ))
+    except Exception as exc:  # noqa: BLE001 -- isolate each flag
+        unresolved = unresolved_run_diagnostic(exc)
+        unresolved["index"] = index
+        return unresolved
+
+
 def unresolved_run_diagnostic(error: Exception) -> dict[str, Any]:
     return {
         "kind": "run_diagnostic",

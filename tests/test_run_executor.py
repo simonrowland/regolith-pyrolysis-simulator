@@ -703,6 +703,15 @@ def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
                 "error_type": "ValueError",
             },
         }
+        payload = run._build_output(execution)
+        assert payload["run_metadata"]["run_flags"] == [
+            budget_flag,
+            {
+                "kind": "run_diagnostic",
+                "code": "diagnostic_unresolved",
+                "error_type": "ValueError",
+            },
+        ]
         return
 
     stale_flag = {"kind": "run_diagnostic", "code": "stale_flag"}
@@ -740,13 +749,63 @@ def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
     payload = run._build_output(execution)
 
     assert payload["run_metadata"]["marker"] == "fresh"
-    assert payload["run_metadata"]["run_flags"] == expected_flags
     assert payload["run_metadata"]["campaign_stops"] == [{
         "campaign": "C4",
         "stop_reason": "time_cap",
         "duration_h": 3,
         "flags": expected_flags,
     }]
+    assert payload["run_metadata"]["run_flags"] == [
+        *expected_flags,
+        expected_flags[1],
+    ]
+
+
+@pytest.mark.parametrize(
+    ("hours", "decision_key"),
+    [(1, "upcoming_decision"), (2, "pending_decision")],
+)
+def test_c0b_budget_decision_context_has_consistent_shape(
+    hours: int,
+    decision_key: str,
+) -> None:
+    run = _run(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0B",
+        hours=hours,
+        additives_kg={},
+    )
+    session = _started_test_session(run)
+    session.simulator.campaign_mgr.campaigns["C0B"]["max_hold_hr"] = 2
+
+    execution = RunExecutor().execute_session(session, hours=hours)
+
+    budget_flag = next(
+        flag for flag in getattr(execution, "run_flags", ())
+        if flag["code"] == "run_hour_budget_exhausted_mid_campaign"
+    )
+    detail = budget_flag["detail"]
+    decision = detail[decision_key]
+
+    assert execution.status == ("partial" if hours == 2 else "ok")
+    assert execution.reason == ("pending_decision" if hours == 2 else "")
+    assert detail["campaign"] == "C0B"
+    assert detail["successors_not_reached"] == []
+    assert decision["decision_type"] == "PATH_AB"
+    assert decision["decision_dependent"] is True
+    assert decision["options"] == ["A", "A_staged", "B"]
+    assert decision["recommendation"] == "A_staged"
+    assert set(detail) - {decision_key} == {
+        "campaign",
+        "steps",
+        "limit",
+        "simulated_hours",
+        "hours_run_in_campaign",
+        "configured_limits",
+        "at_campaign_boundary",
+        "just_completed_campaign",
+        "successors_not_reached",
+    }
 
 
 def test_fresh_runner_output_clears_stale_run_flags_override(
@@ -1284,7 +1343,10 @@ def test_recursive_pending_context_is_unresolved_without_aborting_hour(
         "error_type": "ValueError",
     }
     payload = run._build_output(execution)
-    assert payload["run_metadata"]["run_flags"] == list(run_flags)
+    assert payload["run_metadata"]["run_flags"] == [
+        *run_flags,
+        pending_detail["context"],
+    ]
 
 
 def test_recursive_campaign_config_is_unresolved_without_aborting_hour(
@@ -1567,6 +1629,33 @@ def test_c4_refusal_is_non_resumable_under_auto_apply_and_decide() -> None:
     )
     assert sim._c4_campaign_refused is True
     assert sim.campaign_endpoint_refused() is True
+    assert sim.campaign_mgr.last_c4_termination is None
+    c4_summary = next(
+        result.campaign_summary
+        for result in session._step_results
+        if isinstance(result.campaign_summary, dict)
+        and result.campaign_summary.get("campaign") == "C4"
+    )
+    assert c4_summary["c4_termination"] == {}
+    assert c4_summary["c4_refusal_diagnostic"] == (
+        sim._last_c4_refusal_diagnostic
+    )
+    assert not any(
+        flag["code"] == "diagnostic_unresolved"
+        for flag in c4_summary.get("flags", ())
+    )
+    unresolved = [
+        flag
+        for flag in getattr(execution, "run_flags", ())
+        if flag["code"] == "diagnostic_unresolved"
+    ]
+    unresolved.extend(
+        flag
+        for stop in getattr(execution, "campaign_stops", ())
+        for flag in stop.get("flags", ())
+        if flag["code"] == "diagnostic_unresolved"
+    )
+    assert unresolved == []
     assert sim.melt.campaign == CampaignPhase.C4
     assert sim.pending_decision is None
     assert sim.paused_for_decision is False

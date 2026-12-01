@@ -15670,12 +15670,19 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             summary['c7_product_report'] = dict(
                 getattr(self, '_c7_product_report', {}) or {})
         elif campaign_name == 'C4':
+            c4_refusal = dict(
+                getattr(self, '_last_c4_refusal_diagnostic', {}) or {})
+            if c4_refusal:
+                summary['c4_refusal_diagnostic'] = c4_refusal
+
             def _capture_c4_termination() -> dict[str, Any]:
                 termination = getattr(
                     self.campaign_mgr,
                     'last_c4_termination',
                     None,
                 )
+                if termination is None and c4_refusal:
+                    return {'termination': {}}
                 if not isinstance(termination, Mapping) or not termination:
                     raise TypeError('invalid C4 termination metadata')
                 return {'termination': copy.deepcopy(termination)}
@@ -15693,10 +15700,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             else:
                 summary['c4_termination'] = {}
                 c4_termination_unresolved = captured_termination
-            c4_refusal = dict(
-                getattr(self, '_last_c4_refusal_diagnostic', {}) or {})
-            if c4_refusal:
-                summary['c4_refusal_diagnostic'] = c4_refusal
         elif campaign_name == 'C6':
             summary['c6_refusal_diagnostic'] = dict(
                 getattr(self, '_last_c6_refusal_diagnostic', {}) or {})

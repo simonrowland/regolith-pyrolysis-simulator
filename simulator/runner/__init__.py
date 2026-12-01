@@ -61,7 +61,9 @@ from simulator.evaporation import EvaporationFluxRefusal
 from simulator.fidelity_vocabulary import canonicalize_fidelity_emission
 from simulator.feedstock_composition import iron_oxide_values
 from simulator.run_diagnostics import (
+    UNRESOLVED_RUN_DIAGNOSTIC_CODE,
     unresolved_run_diagnostic,
+    serialize_diagnostic_flag,
     validated_diagnostic_flags,
 )
 from simulator.campaigns import (
@@ -1373,96 +1375,103 @@ class PyrolysisRun:
                 )
         run_metadata = output.get("run_metadata")
         if isinstance(run_metadata, dict):
-            def _serialize_diagnostic_flag(
-                value: Any,
-                index: int,
-            ) -> Mapping[str, Any]:
-                try:
-                    return json.loads(json.dumps(
-                        validated_diagnostic_flags([value])[0],
-                        allow_nan=False,
-                    ))
-                except Exception as exc:  # noqa: BLE001 -- isolate flag
-                    unresolved = unresolved_run_diagnostic(exc)
-                    unresolved["index"] = index
-                    return unresolved
-
             def _optional_execution_diagnostics(
                 attribute: str,
             ) -> tuple[
                 list[Mapping[str, Any]],
-                Mapping[str, Any] | None,
+                list[Mapping[str, Any]],
             ]:
                 try:
                     value = getattr(execution, attribute, None)
                     if value is None:
-                        return [], None
+                        return [], []
                     if isinstance(value, (str, bytes, Mapping)):
                         raise TypeError(
                             f"execution.{attribute} must be a sequence of mappings"
                         )
                     values = list(value)
                 except Exception as exc:  # noqa: BLE001 -- optional field
-                    return [], unresolved_run_diagnostic(exc)
+                    return [], [unresolved_run_diagnostic(exc)]
 
                 projected = []
+                unresolved_entries = []
                 for index, value in enumerate(values):
+                    if attribute == "run_flags":
+                        projected.append(serialize_diagnostic_flag(value, index))
+                        continue
                     try:
-                        if attribute == "campaign_stops":
-                            if not isinstance(value, Mapping):
-                                raise TypeError(
-                                    "execution.campaign_stops must contain mappings"
-                                )
-                            item = dict(value)
-                            if "flags" in item:
-                                raw_flags = item["flags"]
-                                if isinstance(raw_flags, list):
-                                    item["flags"] = [
-                                        _serialize_diagnostic_flag(
-                                            flag,
-                                            flag_index,
-                                        )
-                                        for flag_index, flag in enumerate(
-                                            raw_flags
-                                        )
-                                    ]
-                                else:
-                                    try:
-                                        item["flags"] = validated_diagnostic_flags(
-                                            raw_flags
-                                        )
-                                    except Exception as exc:
-                                        item["flags"] = [
-                                            unresolved_run_diagnostic(exc)
-                                        ]
-                            value = item
-                        else:
-                            serialized = _serialize_diagnostic_flag(
-                                value,
-                                index,
+                        if not isinstance(value, Mapping):
+                            raise TypeError(
+                                "execution.campaign_stops must contain mappings"
                             )
-                            projected.append(serialized)
-                            continue
-                        serialized = json.loads(json.dumps(value, allow_nan=False))
+                        item = dict(value)
+                        if "flags" in item:
+                            raw_flags = item["flags"]
+                            if isinstance(raw_flags, list):
+                                item["flags"] = [
+                                    serialize_diagnostic_flag(flag, flag_index)
+                                    for flag_index, flag in enumerate(raw_flags)
+                                ]
+                            else:
+                                try:
+                                    validated_diagnostic_flags(raw_flags)
+                                except Exception as exc:
+                                    item["flags"] = [
+                                        unresolved_run_diagnostic(exc)
+                                    ]
+                        serialized = json.loads(json.dumps(item, allow_nan=False))
                     except Exception as exc:  # noqa: BLE001 -- isolate entry
                         serialized = unresolved_run_diagnostic(exc)
                         serialized["index"] = index
+                        unresolved_entries.append(serialized)
+                        continue
                     projected.append(serialized)
-                return projected, None
+                return projected, unresolved_entries
 
-            run_flags_result, run_flags_error = (
+            run_flags_result, run_flags_errors = (
                 _optional_execution_diagnostics("run_flags")
             )
-            campaign_stops_result, campaign_stops_error = (
+            campaign_stops_result, campaign_stops_errors = (
                 _optional_execution_diagnostics("campaign_stops")
             )
             run_flags = list(run_flags_result)
             campaign_stops = list(campaign_stops_result)
-            if run_flags_error is not None:
-                run_flags.append(run_flags_error)
-            if campaign_stops_error is not None:
-                run_flags.append(campaign_stops_error)
-                campaign_stops = []
+            run_flags.extend(run_flags_errors)
+            run_flags.extend(campaign_stops_errors)
+
+            def _nested_unresolved(value: Any) -> list[Mapping[str, Any]]:
+                if isinstance(value, Mapping):
+                    if value.get("code") == UNRESOLVED_RUN_DIAGNOSTIC_CODE:
+                        return [value]
+                    return [
+                        diagnostic
+                        for child in value.values()
+                        for diagnostic in _nested_unresolved(child)
+                    ]
+                if isinstance(value, (list, tuple)):
+                    return [
+                        diagnostic
+                        for child in value
+                        for diagnostic in _nested_unresolved(child)
+                    ]
+                return []
+
+            nested_run_flags = [
+                diagnostic
+                for flag in run_flags
+                if isinstance(flag, Mapping)
+                for key, value in flag.items()
+                if key != "code"
+                for diagnostic in _nested_unresolved(value)
+            ]
+            nested_campaign_stop_flags = [
+                diagnostic
+                for stop in campaign_stops
+                if isinstance(stop, Mapping)
+                for diagnostic in _nested_unresolved(stop.get("flags", []))
+            ]
+            run_flags.extend(nested_run_flags)
+            run_flags.extend(nested_campaign_stop_flags)
             run_metadata["run_flags"] = run_flags
             if campaign_stops:
                 run_metadata["campaign_stops"] = list(campaign_stops)
