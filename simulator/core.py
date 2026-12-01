@@ -16211,7 +16211,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                             live_effective_flux
                         ).species_kg_hr
                     ),
-                    'capacity_shadow_balance': True,
                 }
                 solved_rates = {
                     species: float(rate)
@@ -16401,32 +16400,23 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             transport_inlet_flux=inlet_flux,
             effective_transport_capacity=effective_transport_capacity,
         )
-        if capacity_result is not None:
-            # The finite-capacity solver owns this branch's coupled inventory
-            # closure. Its inventory partials exclude the declared cover, so
-            # the d-485 upstream total adds cover + source partials by species.
-            surface_partials_Pa = dict(capacity_surface_partials_Pa or {})
+        committed_species = tuple(
+            species
+            for species, rate in inlet_flux.species_kg_hr.items()
+            if float(rate or 0.0) > 0.0
+        )
+        if not committed_species:
+            surface_partials_Pa = (
+                self.overhead_model.surface_cover_partials_Pa(self.melt)
+            )
         else:
-            surface_partials_Pa = dict(
-                getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
-            )
-            committed_species = tuple(
-                species
-                for species, rate in inlet_flux.species_kg_hr.items()
-                if float(rate or 0.0) > 0.0
-            )
-            if not committed_species:
-                surface_partials_Pa = (
-                    self.overhead_model.surface_cover_partials_Pa(self.melt)
+            # Reuse the finite-capacity solution only when it closes the
+            # committed inlet rates; C0 can scale or add gas after that solve.
+            surface_partials_Pa = (
+                self._surface_backpressure_vector_for_committed_flux(
+                    inlet_flux
                 )
-            else:
-                # The next-hour vector also accounts for any admitted C0
-                # solid-host source added to the transport inlet this step.
-                surface_partials_Pa = (
-                    self._surface_backpressure_vector_for_committed_flux(
-                        inlet_flux
-                    )
-                )
+            )
         self._surface_backpressure_partials_Pa = dict(surface_partials_Pa)
         self._melt_headspace_composition_mbar = {
             species: pressure / 100.0
