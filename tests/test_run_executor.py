@@ -695,6 +695,7 @@ def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
         assert detail["hours_run_in_campaign"] == 1
         assert detail["pending_decision"] == {
             "decision_type": "BRANCH_ONE_TWO",
+            "decision_dependent": True,
             "options": ["two", "one"],
             "recommendation": "two",
             "context": {
@@ -776,7 +777,9 @@ def test_c0b_budget_decision_context_has_consistent_shape(
         additives_kg={},
     )
     session = _started_test_session(run)
-    session.simulator.campaign_mgr.campaigns["C0B"]["max_hold_hr"] = 2
+    session.simulator.campaign_mgr._campaign_config(
+        CampaignPhase.C0B
+    )["max_hold_hr"] = 2
 
     execution = RunExecutor().execute_session(session, hours=hours)
 
