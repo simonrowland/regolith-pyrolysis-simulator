@@ -616,120 +616,6 @@ def test_refusing_engine_yields_typed_refusal_row_not_exception() -> None:
     assert timeout_cell.refusal_reason == REFUSAL_TIMEOUT
 
 
-def test_post_equilibrium_reserve_keeps_slow_disclosure_inside_outer_deadline(
-) -> None:
-    import time
-    from types import SimpleNamespace
-
-    import simulator.diagnostic_helpers.binary_pot_battery as battery
-
-    class _BackendWithBoundedPostSolveDisclosure:
-        _post_equilibrium_timeout_reserve_s = 0.2
-
-        def equilibrate(self, **_kwargs):
-            time.sleep(0.07)
-            return SimpleNamespace(
-                status="ok",
-                diagnostics={},
-                warnings=[],
-                activity_coefficients={},
-                vapor_pressures_Pa={},
-                liquid_fraction=1.0,
-                phase_assemblage_available=True,
-            )
-
-    handle = EngineHandle(
-        name="thermoengine",
-        backend=_BackendWithBoundedPostSolveDisclosure(),
-        available=True,
-        unavailable_reason=None,
-        takes_fo2=True,
-        supports_intrinsic_fo2=True,
-    )
-    pot = BinaryPot(
-        pot_id="thermoengine_post_solve_timeout",
-        kato_1993_table4_system=None,
-        why="bounded post-equilibrium disclosure timeout regression",
-        composition_wt_pct={"SiO2": 50.0, "CaO": 50.0},
-    )
-    cell = battery._equilibrate_cell_uncached(
-        handle,
-        pot,
-        temperature_K=1600.0,
-        po2=Po2Request(mode="engine_default", po2_bar=None),
-        timeout_s=0.03,
-        _cache_engine_call=False,
-    )
-    assert cell.status == "ok"
-
-
-def test_isolated_response_deadline_includes_post_equilibrium_reserve(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    import simulator.diagnostic_helpers.binary_pot_battery as battery
-
-    handle = EngineHandle(
-        name="thermoengine",
-        backend=object(),
-        available=True,
-        unavailable_reason=None,
-        takes_fo2=True,
-        supports_intrinsic_fo2=True,
-    )
-    pot = BinaryPot(
-        pot_id="thermoengine_isolated_post_solve_timeout",
-        kato_1993_table4_system=None,
-        why="isolated response deadline reserve regression",
-        composition_wt_pct={"SiO2": 50.0, "CaO": 50.0},
-    )
-    po2 = Po2Request(mode="engine_default", po2_bar=None)
-    captured = {}
-
-    class _Worker:
-        def request(self, payload, *, timeout_s):
-            captured["payload_timeout_s"] = payload["timeout_s"]
-            captured["response_timeout_s"] = timeout_s
-            return EquilibrateCell(
-                pot_id=pot.pot_id,
-                engine="thermoengine",
-                temperature_K=1600.0,
-                po2=po2,
-                status="ok",
-                refusal_reason=None,
-                engine_status="ok",
-                engine_reason=None,
-                melt_activities={},
-                gas_partial_pressures_Pa={},
-                liquid_fraction=1.0,
-                wall_s=0.0,
-                cpu_s=0.0,
-                hostname="studio",
-            ).as_payload()
-
-        def retire(self):
-            raise AssertionError("successful worker should stay live")
-
-    monkeypatch.setattr(
-        battery, "_isolated_cell_worker", lambda *_args, **_kwargs: _Worker()
-    )
-    cell = battery._run_cell_in_subprocess(
-        handle,
-        pot,
-        temperature_K=1600.0,
-        po2=po2,
-        timeout_s=0.03,
-        post_equilibrium_timeout_reserve_s=0.2,
-        qualification=False,
-        arm="raw",
-        notices=(),
-        authority=None,
-        certified_band=None,
-    )
-    assert cell.status == "ok"
-    assert captured["payload_timeout_s"] == 0.03
-    assert captured["response_timeout_s"] == pytest.approx(2.23)
-
-
 def test_internal_analytical_outer_cap_refuses_a_hung_call_deterministically(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -3029,7 +2915,7 @@ def _run_fake_isolated_cell(
         temperature_K=1700.0,
         po2=Po2Request(mode="engine_default", po2_bar=None),
         timeout_s=timeout_s,
-        post_equilibrium_timeout_reserve_s=0.0,
+        post_equilibrium_timeout_budget_s=0.0,
         qualification=False,
         arm="headline",
         notices=(),

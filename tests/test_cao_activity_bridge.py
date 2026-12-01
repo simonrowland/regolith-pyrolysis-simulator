@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import json
 import math
+import threading
 from decimal import Decimal
 from pathlib import Path
 from types import SimpleNamespace
@@ -217,6 +218,20 @@ def _thermoengine_casio3_binary(temperature_K: float):
     )
     assert result.status == 'ok', result.warnings
     return backend, result
+
+
+def _hang_thermoengine_pwo_worker_request(transport, request, errlog):
+    if (
+        isinstance(request, dict)
+        and request.get('request_kind') == 'pure_phase'
+        and request.get('symbol') == 'pWo'
+    ):
+        threading.Event().wait()
+    from engines.alphamelts.thermoengine import (
+        _handle_thermoengine_worker_request,
+    )
+
+    return _handle_thermoengine_worker_request(transport, request, errlog)
 
 
 @pytest.mark.skipif(
@@ -627,6 +642,114 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
     not thermoengine_package_available(),
     reason='ThermoEngine runtime is not installed',
 )
+def test_thermoengine_pwo_timeout_uses_worker_budget_and_restarts(
+    monkeypatch,
+) -> None:
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        BinaryPot,
+        EngineHandle,
+        PO2_ENGINE_DEFAULT,
+        _equilibrate_cell_uncached,
+    )
+    from simulator.melt_backend import thermoengine as thermoengine_module
+    from simulator.melt_backend.thermoengine import ThermoEngineBackend
+
+    backend = ThermoEngineBackend()
+    if not backend.initialize({}):
+        pytest.skip(backend.unavailable_reason())
+    try:
+        worker = backend.transport._worker
+        query_timeout_s = (
+            thermoengine_module.CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S
+        )
+        assert backend._post_equilibrium_timeout_budget_s == (
+            worker._caller_future_timeout_s(
+                query_timeout_s,
+                worker.startup_timeout_s,
+                worker.watchdog_grace_s,
+            )
+        )
+
+        lookup_timeout_s = 0.05
+        monkeypatch.setattr(
+            thermoengine_module,
+            'CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S',
+            lookup_timeout_s,
+        )
+        production_handler = worker.handler
+        original_lookup = backend._pure_phase_properties_with_timeout
+        starts_before_lookup = worker.start_count
+
+        def cold_start_hung_pwo_lookup(
+            symbol, *, temperature_K, pressure_bar, timeout_s,
+        ):
+            if symbol == 'pWo':
+                worker.close()
+                worker.handler = _hang_thermoengine_pwo_worker_request
+            return original_lookup(
+                symbol,
+                temperature_K=temperature_K,
+                pressure_bar=pressure_bar,
+                timeout_s=timeout_s,
+            )
+
+        monkeypatch.setattr(
+            backend,
+            '_pure_phase_properties_with_timeout',
+            cold_start_hung_pwo_lookup,
+        )
+        handle = EngineHandle(
+            name='thermoengine',
+            backend=backend,
+            available=True,
+            unavailable_reason=None,
+            takes_fo2=True,
+            supports_intrinsic_fo2=True,
+        )
+        pot = BinaryPot(
+            pot_id='test-casio3-pwo-timeout',
+            kato_1993_table4_system=None,
+            why='CaO-SiO2 bridge worker lifecycle',
+            composition_wt_pct={'CaO': 48.27, 'SiO2': 51.73},
+        )
+        cell = _equilibrate_cell_uncached(
+            handle,
+            pot,
+            temperature_K=1933.0,
+            po2=Po2Request(mode=PO2_ENGINE_DEFAULT, po2_bar=None),
+            timeout_s=60.0,
+            qualification=False,
+            isolated=False,
+            _cache_engine_call=False,
+        )
+        assert cell.status == 'ok', cell.refusal_reason
+        assert worker.start_count == starts_before_lookup + 1
+        assert worker.process is None
+        gap = next(
+            notice for notice in cell.notices
+            if 'CaSiO3(l)-pWo fusion residual band could not be computed'
+            in notice.get('reason', '')
+        )
+        assert gap['kind'] == 'engine_model_caveat'
+        assert 'EngineWorkerTimeout' in gap['reason']
+
+        worker.handler = production_handler
+        recovered = original_lookup(
+            'pWo',
+            temperature_K=1933.0,
+            pressure_bar=1.0,
+            timeout_s=query_timeout_s,
+        )
+        assert recovered.G_J_mol is not None
+        assert worker.start_count == starts_before_lookup + 2
+    finally:
+        backend.close()
+
+
+@pytest.mark.skipif(
+    not thermoengine_package_available(),
+    reason='ThermoEngine runtime is not installed',
+)
 def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
     tmp_path,
     monkeypatch,
@@ -711,16 +834,18 @@ def test_thermoengine_cao_activity_uses_the_printed_solid_reference(
         notice.origin == THERMOENGINE_COMMISSIONING_NOTICE_ORIGIN
         for notice in candidate.notices
     )
-    assert not any(
-        notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
-        and notice.origin == f'engine:{engine.value}'
-        and notice.authority is None
-        for notice in candidate.notices
-    )
-    assert sum(
-        notice.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
-        for notice in candidate.notices
-    ) == 1
+    commissioning_domain_notices = [
+        notice for notice in candidate.notices
+        if notice.kind in {
+            NoticeKind.OUT_OF_CERTIFIED_BAND,
+            NoticeKind.OUT_OF_GAMMA_DOMAIN,
+        }
+        and notice.origin in {
+            f'engine:{engine.value}',
+            THERMOENGINE_COMMISSIONING_NOTICE_ORIGIN,
+        }
+    ]
+    assert len(commissioning_domain_notices) == 1
     raw_mu = raw_cell_mu_by_pot[f'obs:{residual.reference}']
     expected_activity, _ = cao_activity_from_melts_exchange_mu(
         raw_mu, 1933.0, phase='cr',
