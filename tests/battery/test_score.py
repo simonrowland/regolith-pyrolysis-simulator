@@ -17543,7 +17543,8 @@ def test_fusion_verdict_mutation_reaches_every_shared_consumer(
     changed_band = "accepted_Tm_band=[1596,1796] K"
     assert changed_band in changed[0].band
     assert changed_band in changed[1].band
-    assert "dG_fus_sigma=2 kJ/mol" in changed[1].reason
+    assert "dG_fus_sigma=2 kJ/mol" in changed[0].band
+    assert "dG_fus_sigma=2 kJ/mol" in changed[1].band
     assert baseline[0].band != changed[0].band
     assert baseline[1].band != changed[1].band
 
@@ -17816,17 +17817,18 @@ def test_single_table_cao_conversion_keeps_value_and_reports_unbanded_tables() -
         "oxide=CaO; source_activity_solid=0.3; "
         "converted_activity_liquid=0.03698396471321415622463886555; "
         "offset_dex=+0.9091077886543268821557037928; "
-        "DeltaG_fus=32.59870 kJ/mol; T=1873 K; JANAF_Tm=3200.0 K; "
-        "distance_below_JANAF_Tm=1327.0 K; accepted_Tm~2886 K; "
-        "table/accepted melting-point mismatch adds uncertainty to the "
-        "metastable-liquid reference; "
+        "DeltaG_fus=32.59870 kJ/mol; T=1873 K; "
+        "distance_below_JANAF_Tm=1327.0 K; "
         "source_sha256=b6a05e07aa1156d58ec9fa701a4c3e338dbbde38c0c6c16660a23c57aac7563d/"
         "44546e962fd516f7e9cf035429593916440008b7f81c06b5915da86b1203d072"
     )
     assert conversion_notice.band == (
         "JANAF fusion crossing 3200.0 K; JANAF_minus_accepted_Tm=314.0 K; "
         "accepted_Tm_band=unbanded; band_relation=unbanded; "
-        "liquid_status=metastable; tables=Ca-027/Ca-028"
+        "liquid_status=metastable; liquid_standard_certification=outside; "
+        "certified_band_K=[3200.0,4500.0]; "
+        "mismatch_interpretation=table/accepted melting-point mismatch adds "
+        "uncertainty to the metastable-liquid reference; tables=Ca-027/Ca-028"
     )
 
 
