@@ -1427,7 +1427,8 @@ class OverheadGasModel:
             )
         if f_low > tolerance_Pa or f_high < -tolerance_Pa:
             raise OverheadConfigurationError(
-                'surface balance residual does not bracket a root'
+                'surface balance residual does not bracket a root: '
+                f'f({low:g} Pa)={f_low:g}, f({high:g} Pa)={f_high:g}'
             )
         residual_history: list[float] = []
         bracket_width_history: list[float] = []
