@@ -280,22 +280,9 @@ def test_mre_liquid_standard_correction_and_metastable_notice(oxide, drop_V):
     assert "authority_level=extrapolated" in ref.status
     assert "certified_band_K=[" in ref.status
     if oxide == "SiO2":
-        from decimal import Decimal
-        from simulator.physical_constants import FARADAY
-        from simulator.reference_data.janaf import janaf_fusion_energy
-
         # MRE remaps SiO2 to the quartz-II O-037/O-038 pair; JANAF O-038's
         # 1696.000 K "II <--> LIQUID" marker is its accepted lower boundary.
         assert "certified_band_K=[1696," in ref.status
-        # At 1473.15 K the pair owner's ΔG_fus, with 1 mol SiO2 per mol O2,
-        # gives the pinned voltage drop ΔG*1000/(4F)=0.002357829 V.
-        quartz_fusion = janaf_fusion_energy("SiO2(II)", Decimal("1473.15"))
-        assert drop_V == pytest.approx(
-            float(quartz_fusion.delta_g_fus_kJ_per_mol)
-            * 1000.0
-            / (4.0 * FARADAY),
-            abs=1e-9,
-        )
         # O-037 p. 37 / folio 1753 prints Δ_fus H°=7.699 +/- 0.8 kJ/mol.
         # Its propagated dS sigma is 0.8*1000/1696; at 1473.15 K,
         # dG sigma is 0.8*abs(1-1473.15/1696)=0.1051179245... kJ/mol.

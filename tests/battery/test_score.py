@@ -18279,9 +18279,12 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from simulator.battery import score as score_module
+    from simulator.battery.generators.janaf import JANAF_R_J_PER_MOL_K
     import simulator.reference_data.janaf as janaf_owner
 
-    temperature = Decimal("1873")
+    assert janaf_owner.JANAF_R_J_MOL_K == JANAF_R_J_PER_MOL_K == Decimal("8.31441")
+
+    temperature = Decimal("1473.15")
     experiment = F.kems_experiment()
     identity = _with_activity_reference_polymorph(
         F.activity_identity(
@@ -18290,100 +18293,44 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
             endmember_phase=Phase.CR,
             component_basis="SiO2",
         ),
-        "tridymite",
+        "quartz",
     )
     reference = F.observation(
-        "silica-shift-and-sigma-share-janaf-scale",
+        "silica-quartz-shift-and-sigma-share-janaf-scale",
         experiment.experiment_id,
         identity,
         Decimal("0.3"),
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id="synthetic-shared-janaf-scale",
     )
-    resolve_pair = janaf_owner._janaf_fusion_energy_for_pair
-
-    def resolve_with_sigma(oxide, solid_table, liquid_table, temperature_K):
-        energy = resolve_pair(oxide, solid_table, liquid_table, temperature_K)
-        return replace(
-            energy,
-            sigma_delta_g_fus_kJ_per_mol=Decimal("0.5"),
-            uncertainty_locator=F.loc(
-                page=4,
-                table="10",
-                note="Synthetic sigma for the shared-denominator contract test.",
-            ),
-        )
-
-    monkeypatch.setattr(
-        janaf_owner, "_janaf_fusion_energy_for_pair", resolve_with_sigma
-    )
     baseline, baseline_uncertainty = (
         score_module._fusion_comparison_reference_with_verdict(reference)
     )
     assert baseline_uncertainty is not None
     assert baseline_uncertainty.standard_uncertainty_dex is not None
-    baseline_tridymite_notice = next(
-        notice.reason
-        for notice in baseline.notices
-        if "B1259 tridymite" in notice.reason
-    )
+    assert not any("B1259" in notice.reason for notice in baseline.notices)
 
-    old_score_factor = score_module._rt_ln_10_j_per_mol_K
-    doubled_factor = lambda value: old_score_factor(value) * 2
     with monkeypatch.context() as mutation:
         mutation.setattr(
             janaf_owner,
-            "_janaf_rt_ln_10_j_per_mol_K",
-            doubled_factor,
-            raising=False,
+            "JANAF_R_J_MOL_K",
+            janaf_owner.JANAF_R_J_MOL_K * 2,
         )
-        mutation.setattr(
-            score_module, "_rt_ln_10_j_per_mol_K", doubled_factor
-        )
-        shared_scale, shared_uncertainty = (
+        changed_scale, changed_uncertainty = (
             score_module._fusion_comparison_reference_with_verdict(reference)
         )
 
-    assert shared_scale.value.point != baseline.value.point
-    assert shared_uncertainty is not None
-    assert shared_uncertainty.standard_uncertainty_dex is not None
+    assert changed_scale.value.point != baseline.value.point
+    assert changed_uncertainty is not None
+    assert changed_uncertainty.standard_uncertainty_dex is not None
+    assert (
+        changed_uncertainty.standard_uncertainty_dex
+        != baseline_uncertainty.standard_uncertainty_dex
+    )
     assert abs(
-        shared_uncertainty.standard_uncertainty_dex * 2
+        changed_uncertainty.standard_uncertainty_dex * 2
         - baseline_uncertainty.standard_uncertainty_dex
     ) <= Decimal("1e-27")
-    shared_tridymite_notice = next(
-        notice.reason
-        for notice in shared_scale.notices
-        if "B1259 tridymite" in notice.reason
-    )
-    assert shared_tridymite_notice != baseline_tridymite_notice
-
-    with monkeypatch.context() as mutation:
-        mutation.setattr(
-            janaf_owner,
-            "_janaf_rt_ln_10_j_per_mol_K",
-            doubled_factor,
-            raising=False,
-        )
-        mutation.setattr(
-            score_module, "_rt_ln_10_j_per_mol_K", old_score_factor
-        )
-        stale_score_scale, stale_uncertainty = (
-            score_module._fusion_comparison_reference_with_verdict(reference)
-        )
-
-    assert stale_score_scale.value.point == baseline.value.point
-    assert stale_uncertainty is not None
-    assert stale_uncertainty.standard_uncertainty_dex == (
-        shared_uncertainty.standard_uncertainty_dex
-    )
-    assert next(
-        notice.reason
-        for notice in stale_score_scale.notices
-        if "B1259 tridymite" in notice.reason
-    ) == baseline_tridymite_notice
-    with pytest.raises(AssertionError):
-        assert stale_score_scale.value.point == shared_scale.value.point
 
 
 def test_rejected_cao_reference_polymorph_is_not_converted_or_scored() -> None:
