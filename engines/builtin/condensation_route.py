@@ -205,7 +205,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 and may_draw_o2(leg.get("oxygen_debit_mol"))
                 for leg in booking_input.get("reaction_legs") or ()
             )
-        if current_condensed_kg <= 1e-12 and not o2_draw_expected:
+
+        def below_floor_noop() -> IntentResult:
             return IntentResult(
                 intent=ChemistryIntent.CONDENSATION_ROUTE,
                 status="ok",
@@ -222,6 +223,9 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     "typed_retry_holdup_kg": float(retained_holdup_kg),
                 },
             )
+
+        if current_condensed_kg <= 1e-12 and not o2_draw_expected:
+            return below_floor_noop()
 
         declared_accounts = self._declared_accounts()
         refused_account = self._undeclared_wall_deposit_account(
@@ -403,6 +407,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 "f": factor,
                 "consumers": consumers_with_reservation,
             }
+        if current_condensed_kg <= 1e-12 and factor == 1.0:
+            return below_floor_noop()
 
         source_vapor_mol_adjustments: list[float] = []
         original_reactive_mol = reactive_mol
