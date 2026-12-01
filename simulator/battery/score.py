@@ -168,6 +168,7 @@ from simulator.battery.migrate import (
     REPO_ROOT,
     _COMPOSITION_COMPONENTS,
     _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT,
+    _CONVERSION_META,
     FERRIC_FRACTION_RELATION,
     canonicalize_rail,
     iter_observation_store_paths,
@@ -1061,6 +1062,19 @@ class _PrintedBandResolution:
     notice: Notice | None = None
     standard_uncertainty_dex: Decimal | None = None
     two_sigma_band: DecisionBand | None = None
+
+
+_PRESSURE_UNCERTAINTY_QUANTITIES = frozenset({
+    Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE, Quantity.FUGACITY,
+})
+_THERMOCHEMICAL_UNCERTAINTY_QUANTITIES = frozenset({
+    Quantity.DELTA_FG, Quantity.DELTA_FH, Quantity.H_MINUS_H298,
+    Quantity.CP, Quantity.S,
+})
+_CONVERTED_PRINTED_UNIT_QUANTITIES = (
+    _PRESSURE_UNCERTAINTY_QUANTITIES
+    | _THERMOCHEMICAL_UNCERTAINTY_QUANTITIES
+)
 
 
 @dataclass(frozen=True)
@@ -6353,9 +6367,10 @@ def _mapping_uncertainty_value(
 
 
 def _mapping_uncertainty_unit(mapping: Mapping[str, object]) -> str | None:
-    for key, value in mapping.items():
-        if str(key).casefold() in {"unit", "units", "basis_unit"} and isinstance(value, str):
-            return value
+    for field in ("unit", "units", "basis_unit", "basis"):
+        for key, value in mapping.items():
+            if str(key).casefold() == field and isinstance(value, str):
+                return value
     return None
 
 
@@ -6393,12 +6408,21 @@ def _printed_uncertainty_source(
 ) -> tuple[Decimal | tuple[Decimal, Decimal] | None, str, str | None]:
     raw = uncertainty.verbatim
     basis = uncertainty.basis or ""
-    unit = (
-        "dex" if "dex" in basis.casefold()
-        else "fraction" if basis.casefold() in {"relative", "fraction"}
-        else None
-    )
     value: object | None = uncertainty.value
+    has_typed_value = value is not None
+    unit = (
+        (
+            "dex" if "dex" in basis.casefold()
+            else "fraction" if basis.casefold() in {"relative", "fraction"}
+            else basis
+        )
+        if has_typed_value
+        else (
+            "dex" if "dex" in basis.casefold()
+            else "fraction" if basis.casefold() in {"relative", "fraction"}
+            else None
+        )
+    )
     shape = "scalar"
     if isinstance(value, tuple):
         shape = "range"
@@ -6418,7 +6442,7 @@ def _printed_uncertainty_source(
             shape = "range"
         else:
             value = _uncertainty_scalar_from_text(raw)
-    if isinstance(raw, Mapping):
+    if isinstance(raw, Mapping) and not has_typed_value:
         unit = unit or _mapping_uncertainty_unit(raw)
     if unit is None and isinstance(raw, str):
         raw_values = value if isinstance(value, (tuple, list)) else (value,)
@@ -6455,6 +6479,39 @@ def _printed_uncertainty_source(
     if not parsed.is_finite():
         return None, shape, unit
     return parsed, shape, unit
+
+
+def _point_conversion_metadata(
+    derivation: Derivation,
+) -> tuple[tuple[Decimal, str, str, str] | None, bool]:
+    """Return only a conversion attached to this point's relation or original."""
+
+    # The named original value is the only located parameter that describes
+    # the scored point's source; calibrations and other parameters are separate values.
+    parameters = getattr(derivation, "parameters", ())
+    original = next(
+        (value for name, value in parameters if name == "original"),
+        None,
+    )
+    candidates = (
+        derivation,
+        None if original is None else getattr(original, "inference", None),
+    )
+    for candidate in candidates:
+        if candidate is None:
+            continue
+        relation = getattr(candidate, "relation", None) or ""
+        relation_key = relation.partition(";")[0].strip()
+        metadata = _CONVERSION_META.get(relation_key)
+        claims_conversion = "_to_" in relation or "convert" in relation.casefold()
+        if metadata is not None:
+            output_unit = getattr(derivation, "output_unit", "")
+            if metadata[2].casefold() == str(output_unit).casefold():
+                return metadata, True
+            return None, True
+        if claims_conversion:
+            return None, True
+    return None, False
 
 
 def _temperature_envelope_value(
@@ -6511,87 +6568,107 @@ def _temperature_envelope_value(
     }, True
 
 
+def _explicit_uncertainty_unit(raw_unit: str | None) -> str | None:
+    if raw_unit is None:
+        return None
+    if raw_unit.strip().casefold() in {"relative", "fraction"}:
+        return "fraction"
+    # Leave unit tokens intact for the existing quantity-specific converters.
+    without_annotation = re.sub(
+        r"\s*\([^)]*(?:as printed|confidence[_\s]+level)[^)]*\)\s*$",
+        " ",
+        raw_unit,
+        flags=re.IGNORECASE,
+    )
+    if without_annotation.strip().casefold() in {"relative", "fraction"}:
+        return "fraction"
+    unit = re.sub(
+        r"\b(?:95\s*%?\s*(?:ci|confidence[_\s]+interval)|(?:ci|confidence[_\s]+interval)\s*95\s*%?|ci|confidence[_\s]+interval|(?:one|[12])[\s_-]*(?:sigma|σ)|sigma|standard[_\s]+(?:error|deviation)|relative|range|limits?|maximum[_\s]+(?:error|deviation)|as[_\s]+printed|confidence[_\s]+level)\b",
+        " ",
+        without_annotation,
+        flags=re.IGNORECASE,
+    )
+    unit = re.sub(r"\(\s*\)|\[\s*\]|\{\s*\}", " ", unit)
+    unit = unit.strip(" ,;:()[]{}")
+    return re.sub(r"\s+", " ", unit) or None
+
+
 def _uncertainty_unit(
     quantity: Quantity,
     uncertainty: Uncertainty,
     observation: Observation | None,
     mapped_unit: str | None,
     source_value: Decimal | tuple[Decimal, Decimal],
-    raw_text: str,
-) -> str:
-    if mapped_unit:
-        return mapped_unit
-    unit_texts = [raw_text]
-    if isinstance(uncertainty.verbatim, Mapping):
-        unit_texts = [
-            str(value)
-            for key, value in uncertainty.verbatim.items()
-            if key not in {"confidence_level", "locator", "parent", "k"}
-            and isinstance(value, str)
-        ] or [raw_text]
-    basis = uncertainty.basis or ""
-    if basis:
-        basis = basis.replace("_", " ")
-        unit_basis = re.sub(
-            r"\b(?:95\s*%?\s*(?:ci|confidence interval)|[12]\s*-?\s*sigma|standard error|standard deviation|range|limits?|maximum error|maximum deviation)\b",
-            " ",
-            basis,
-            flags=re.IGNORECASE,
-        ).strip(" ,;()")
-        if unit_basis and unit_basis.casefold() not in {"relative", "fraction"}:
-            return unit_basis
-        if basis.casefold() in {"relative", "fraction"}:
-            return basis
-    source_values = (
-        set(source_value)
-        if isinstance(source_value, tuple)
-        else {source_value}
-    )
-    if isinstance(source_value, tuple):
-        for text in unit_texts:
-            range_match = _UNCERTAINTY_RANGE_RE.search(text) or _UNCERTAINTY_PAIR_RE.search(text)
-            if range_match is not None:
-                unit = text[range_match.end() :].strip().strip(" ,;[]()")
-                unit = re.sub(
-                    r"\s*\(?\s*(?:95\s*%?\s*(?:ci|confidence interval)|[12]\s*-?\s*(?:sigma|σ)|range|limits?|maximum error|maximum deviation)\s*\)?\s*$",
-                    "",
-                    unit,
-                    flags=re.IGNORECASE,
-                ).strip()
-                if unit and re.search(r"[A-Za-z°µμ%]", unit):
-                    return unit
+) -> str | None:
+    # DEX uses width/reference, so an unstated width unit can follow only the
+    # scored point's unit when that point records its own conversion.
+    unit = _explicit_uncertainty_unit(mapped_unit)
+    if unit is not None:
+        return unit
+
+    raw = uncertainty.verbatim
+    if isinstance(raw, str):
+        unit_texts = (raw,)
+    elif isinstance(raw, Mapping):
+        unit_texts = tuple(
+            value
+            for key, value in raw.items()
+            if isinstance(value, str)
+            and str(key).casefold()
+            not in {"unit", "units", "basis", "basis_unit", "confidence_level", "locator", "parent", "k"}
+        )
+    else:
+        unit_texts = ()
+
     suffix_re = re.compile(r"(" + _UNCERTAINTY_NUMBER + r")\s*([^\d\s].*)$")
     for text in unit_texts:
-        unit_source = re.sub(
-            r"\s*\([^)]*(?:as printed|confidence level)[^)]*\)\s*$",
-            "",
-            text,
-            flags=re.IGNORECASE,
-        )
-        for suffix in reversed(tuple(suffix_re.finditer(unit_source))):
+        if isinstance(source_value, tuple):
+            range_match = _UNCERTAINTY_RANGE_RE.search(text) or _UNCERTAINTY_PAIR_RE.search(text)
+            if range_match is None:
+                continue
             try:
-                suffix_value = abs(as_decimal(suffix.group(1)))
+                raw_range = (as_decimal(range_match.group(1)), as_decimal(range_match.group(2)))
             except (TypeError, ValueError, ArithmeticError, InvalidOperation):
                 continue
-            if suffix_value not in source_values:
+            if raw_range != source_value:
                 continue
-            unit = suffix.group(2).strip().strip(" ,;[]()")
-            unit = re.sub(
-                r"\s*\(?\s*(?:95\s*%?\s*(?:ci|confidence interval)|[12]\s*-?\s*(?:sigma|σ)|range|limits?|maximum error|maximum deviation)\s*\)?\s*$",
-                "",
-                unit,
-                flags=re.IGNORECASE,
-            ).strip()
-            if unit and re.search(r"[A-Za-z°µμ%]", unit):
+            unit = _explicit_uncertainty_unit(text[range_match.end() :])
+            if unit is not None:
                 return unit
+            continue
+
+        for match in reversed(tuple(suffix_re.finditer(text))):
+            try:
+                value = abs(as_decimal(match.group(1)))
+            except (TypeError, ValueError, ArithmeticError, InvalidOperation):
+                continue
+            if value == source_value:
+                unit = _explicit_uncertainty_unit(match.group(2))
+                if unit is not None:
+                    return unit
+
     if observation is not None:
-        locator = observation.locator
-        note = None if locator is None else locator.note
-        unit_match = None if note is None else re.search(r"\bunit=['\"]([^'\"]+)['\"]", note)
+        locator = getattr(observation, "locator", None)
+        note = getattr(locator, "note", None)
+        unit_match = (
+            re.search(r"\bunit=['\"]([^'\"]+)['\"]", note)
+            if isinstance(note, str)
+            else None
+        )
         if unit_match is not None:
             return unit_match.group(1)
-        if observation.derivation is not None:
-            return observation.derivation.output_unit
+
+    if (
+        observation is not None
+        and observation.derivation is not None
+        and quantity in _CONVERTED_PRINTED_UNIT_QUANTITIES
+    ):
+        derivation = observation.derivation
+        conversion, claims_conversion = _point_conversion_metadata(derivation)
+        if conversion is not None:
+            return conversion[3]
+        if claims_conversion:
+            return None
     return QUANTITY_UNITS[quantity]
 
 
@@ -6679,7 +6756,7 @@ def _convert_uncertainty_width(
         return width / Decimal(100), "fraction"
     if unit == "dex":
         return width, "dex"
-    if quantity in {Quantity.P_SAT, Quantity.P_PARTIAL, Quantity.P_REFERENCE, Quantity.FUGACITY}:
+    if quantity in _PRESSURE_UNCERTAINTY_QUANTITIES:
         converted, _ = convert_pressure_to_pa(width, source_unit)
         return converted, expected
     if quantity is Quantity.TRANSITION_TEMPERATURE and unit in {"c", "°c", "degc", "kelvin", "k"}:
@@ -6687,10 +6764,7 @@ def _convert_uncertainty_width(
     if quantity is Quantity.MASS_LOSS_AREAL_DENSITY:
         converted, _ = convert_areal_mass_to_kg_per_m2(width, source_unit)
         return converted, expected
-    if quantity in {
-        Quantity.DELTA_FG, Quantity.DELTA_FH, Quantity.H_MINUS_H298,
-        Quantity.CP, Quantity.S,
-    }:
+    if quantity in _THERMOCHEMICAL_UNCERTAINTY_QUANTITIES:
         converted = _convert_compilation_amount(width, quantity, source_unit)
         return (None, expected) if converted is None else (converted[0], expected)
     return None, expected
@@ -7200,9 +7274,20 @@ def _printed_uncertainty_band(
         "dex"
         if log10_activity_sigma
         else _uncertainty_unit(
-            quantity, uncertainty, source_observation, mapped_unit, source_value, raw_text
+            quantity, uncertainty, source_observation, mapped_unit, source_value
         )
     )
+    if source_unit is None:
+        return _PrintedBandResolution(
+            refusal={
+                "reason": "printed_uncertainty_source_unit_missing",
+                "quantity": quantity.value,
+                "missing_field": (
+                    "uncertainty unit or observation.derivation.relation"
+                ),
+                "original": raw_text,
+            }
+        )
     if confidence_level in {"two_sigma", "ci95"}:
         kind = "printed_2sigma"
     elif confidence_level == "one_sigma":

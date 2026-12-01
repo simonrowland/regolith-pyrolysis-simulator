@@ -122,14 +122,12 @@ def _printed_fraction_sigma_r(observation):
         if isinstance(source_value, tuple)
         else source_value
     )
-    raw_text = score_module._uncertainty_original(uncertainty)
     source_unit = score_module._uncertainty_unit(
         Quantity.FE3_FE2_RATIO,
         uncertainty,
         observation,
         mapped_unit,
         source_value,
-        raw_text,
     )
     converted, converted_unit = score_module._convert_uncertainty_width(
         Quantity.FE3_FE2_RATIO,
