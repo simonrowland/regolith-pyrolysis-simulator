@@ -57,14 +57,12 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
             "stage_area_m2_by_stage": {},
             "stage_hydraulic_diameter_m_by_stage": {},
         },
-        species_partial_pressures=lambda _flux, vapor_pressure_mbar: {
-            "SiO": vapor_pressure_mbar
-        },
         resolve_pipe_segment_temperatures_C=lambda names, _melt: {
             name: 850.0 + index * 25.0
             for index, name in enumerate(names)
         },
     )
+    surface_partials_Pa = {"SiO": 100.0}
     condensation = SimpleNamespace(
         pipe_segments=(SimpleNamespace(name="duct_a"), SimpleNamespace(name="duct_b")),
         configure_operating_conditions=lambda **kwargs: configured.update(kwargs),
@@ -72,7 +70,10 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
     sim = SimpleNamespace(
         overhead_model=overhead,
         condensation_model=condensation,
-        _surface_backpressure_partials_Pa={"SiO": 100.0},
+        _surface_backpressure_partials_Pa=surface_partials_Pa,
+        _surface_backpressure_vector_for_committed_flux=(
+            lambda _flux: dict(surface_partials_Pa)
+        ),
         melt=SimpleNamespace(
             stir_state=SimpleNamespace(radial=1.0),
             campaign=None,
@@ -88,6 +89,8 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
 
     assert configured["gas_temperature_C"] == pytest.approx(1450.0)
     assert configured["wall_temperature_C"] == pytest.approx(900.0)
+    assert configured["overhead_pressure_mbar"] == pytest.approx(1.0)
+    assert configured["species_partial_pressures_mbar"] == {"SiO": 1.0}
     assert configured["pipe_segment_temperatures_C"] == {
         "duct_a": 850.0,
         "duct_b": 875.0,
