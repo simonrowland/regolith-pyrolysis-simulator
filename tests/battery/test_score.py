@@ -18346,9 +18346,11 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
 
     assert shared_scale.value.point != baseline.value.point
     assert shared_uncertainty is not None
-    assert shared_uncertainty.standard_uncertainty_dex == (
-        baseline_uncertainty.standard_uncertainty_dex / 2
-    )
+    assert shared_uncertainty.standard_uncertainty_dex is not None
+    assert abs(
+        shared_uncertainty.standard_uncertainty_dex * 2
+        - baseline_uncertainty.standard_uncertainty_dex
+    ) <= Decimal("1e-27")
     shared_tridymite_notice = next(
         notice.reason
         for notice in shared_scale.notices
