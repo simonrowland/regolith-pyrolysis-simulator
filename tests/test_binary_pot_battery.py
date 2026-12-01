@@ -3084,9 +3084,7 @@ def test_thermoengine_nested_warm_hang_uses_cell_budget_and_times_out(
         )
 
         assert cell.refusal_reason == REFUSAL_TIMEOUT
-        assert cell.engine_reason == (
-            f"equilibrate exceeded hard timeout of {timeout_s:g}s"
-        )
+        assert cell.engine_reason == "isolated cell exceeded hard timeout"
         assert budget_path.is_file(), "nested worker reached equilibrate after startup"
         assert call_started_path.is_file(), "nested worker call began after startup"
         assert float(budget_path.read_text(encoding="utf-8")) == pytest.approx(

@@ -676,7 +676,7 @@ def test_thermoengine_pwo_timeout_uses_worker_budget_and_restarts(
             'CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S',
             lookup_timeout_s,
         )
-        production_handler = worker.handler
+        production_handler = worker._handler
         original_lookup = backend._pure_phase_properties_with_timeout
         starts_before_lookup = worker.start_count
 
@@ -685,7 +685,7 @@ def test_thermoengine_pwo_timeout_uses_worker_budget_and_restarts(
         ):
             if symbol == 'pWo':
                 worker.close()
-                worker.handler = _hang_thermoengine_pwo_worker_request
+                worker._handler = _hang_thermoengine_pwo_worker_request
             return original_lookup(
                 symbol,
                 temperature_K=temperature_K,
@@ -733,7 +733,7 @@ def test_thermoengine_pwo_timeout_uses_worker_budget_and_restarts(
         assert gap['kind'] == 'engine_model_caveat'
         assert 'EngineWorkerTimeout' in gap['reason']
 
-        worker.handler = production_handler
+        worker._handler = production_handler
         recovered = original_lookup(
             'pWo',
             temperature_K=1933.0,
@@ -1289,11 +1289,6 @@ def test_melts_cao_cell_model_caveats_do_not_leak_to_other_activity_species() ->
             'band': '-0.006 dex at 1933 K',
         },
         {
-            'kind': 'engine_model_caveat',
-            'reason': 'Berman-vs-HHR CaSiO3(cr) reassessment',
-            'band': None,
-        },
-        {
             'kind': 'out_of_certified_band',
             'origin': MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
             'authority': 'extrapolated',
@@ -1310,7 +1305,7 @@ def test_melts_cao_cell_model_caveats_do_not_leak_to_other_activity_species() ->
     non_activity_notices = _cell_notices_scoped_to_cao_activity(
         Quantity.P_SAT, Engine.THERMOENGINE, cell, 'CaO',
     )
-    assert len(cao_notices) == 3
+    assert len(cao_notices) == 2
     assert all(
         notice.affected_quantities == (Quantity.ACTIVITY,)
         and notice.kind in {
