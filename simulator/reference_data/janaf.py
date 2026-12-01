@@ -1793,6 +1793,9 @@ class JANAFFusionEnergy:
             if offset_from_band is None
             else f"JANAF_from_accepted_Tm_band={offset_from_band} K; "
         )
+        liquid_band = self.liquid_standard_certified_band_K
+        uncertainty = self.uncertainty_diagnostic
+        uncertainty_text = "" if not uncertainty else f"; {uncertainty}"
         return (
             f"JANAF fusion crossing {self.crossing_K} K; "
             f"JANAF_minus_accepted_Tm={self.offset_from_nominal_K} K; "
@@ -1800,7 +1803,11 @@ class JANAFFusionEnergy:
             f"band_relation={self.band_relation}; "
             f"liquid_status={self.liquid_status}; "
             f"{offset_from_band_text}"
+            f"liquid_standard_certification={self.liquid_standard_certification}; "
+            f"certified_band_K=[{liquid_band[0]},{liquid_band[1]}]; "
+            f"mismatch_interpretation={self.mismatch_interpretation}; "
             f"tables={self.crystal_table}/{self.liquid_table}"
+            f"{uncertainty_text}"
         )
 
     @property
@@ -1832,6 +1839,22 @@ class JANAFFusionEnergy:
         """First temperature covered by the certified liquid standard."""
 
         return max(self.crossing_K, self.accepted_melting_temperature_K)
+
+    @property
+    def liquid_standard_certified_band_K(self) -> tuple[Decimal, Decimal]:
+        """Temperature range where this pair's liquid standard is certified."""
+
+        liquid, _ = _fusion_table_points(self.liquid_table)
+        return self.liquid_standard_low_K, liquid[-1][0]
+
+    @property
+    def liquid_standard_certification(self) -> Literal["inside", "outside"]:
+        low, high = self.liquid_standard_certified_band_K
+        return (
+            "inside"
+            if low <= self.temperature_K <= high
+            else "outside"
+        )
 
 _FUSION_TABLES = {
     "FeO": ("Fe-018", "Fe-019"),

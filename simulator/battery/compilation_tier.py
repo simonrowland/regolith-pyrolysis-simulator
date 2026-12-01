@@ -3804,21 +3804,13 @@ def predict_thermo_attempt(
                 fusion_verdict is not None
                 and temperature_K != fusion_verdict.crossing_K
             ):
-                uncertainty_detail = (
-                    ""
-                    if not fusion_verdict.uncertainty_diagnostic
-                    else f"; {fusion_verdict.uncertainty_diagnostic}"
-                )
                 notice_list.append(
                     Notice(
                         kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
                         affected_quantities=(quantity,),
                         reason="janaf_fusion_transition_off_equilibrium",
                         origin=origin,
-                        band=(
-                            f"{fusion_verdict.band_diagnostic}"
-                            f"{uncertainty_detail}"
-                        ),
+                        band=fusion_verdict.band_diagnostic,
                         authority=authority,
                     )
                 )
