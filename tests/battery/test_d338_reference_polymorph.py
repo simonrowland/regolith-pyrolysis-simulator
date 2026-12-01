@@ -11,6 +11,7 @@ from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
+import simulator.reference_data.janaf as janaf_owner
 from simulator.battery.enums import (
     Engine,
     EvidenceClass,
@@ -21,7 +22,6 @@ from simulator.battery.enums import (
 from simulator.battery.generators.janaf import (
     _fusion_table_points,
     _interpolate_formation_gibbs,
-    _janaf_fusion_energy_for_pair,
     _janaf_stable_crystal_set,
     janaf_fusion_energy,
     janaf_solid_stability_transitions,
@@ -36,7 +36,6 @@ from simulator.battery.score import (
     REFERENCE_POLYMORPH_NEAR_TRANSITION_REASON,
     REFERENCE_POLYMORPH_QUENCH_OR_METASTABLE_REASON,
     REFERENCE_SOLID_INFERRED_REASON,
-    _rt_ln_10_j_per_mol_K,
     flagged_strata,
     fusion_comparison_reference,
 )
@@ -125,7 +124,9 @@ def _table_sizing(formula: str, temperature: Decimal) -> tuple[object, str]:
         _interpolate_formation_gibbs(selected_points, temperature)
         - _interpolate_formation_gibbs(nearest_points, temperature)
     )
-    return stable, str(gap * Decimal(1000) / _rt_ln_10_j_per_mol_K(temperature))
+    return stable, str(
+        gap * Decimal(1000) / janaf_owner._janaf_rt_ln_10_j_per_mol_K(temperature)
+    )
 
 
 def _silica_identity_change():
@@ -338,7 +339,7 @@ def test_stolyarova_and_kambayashi_unnamed_silica_score_with_the_flag() -> None:
         rows = _migrated_omitted_activities(filename, "SiO2", temperature)
         assert len(rows) == count
         stable, sizing = _table_sizing("SiO2", temperature)
-        fusion = _janaf_fusion_energy_for_pair(
+        fusion = janaf_owner._janaf_fusion_energy_for_pair(
             "SiO2",
             stable.selected.table_id,
             janaf_fusion_energy("SiO2", temperature).liquid_table,
