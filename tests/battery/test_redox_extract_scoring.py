@@ -2226,13 +2226,13 @@ def test_melts_fe_redox_keeps_unrelated_cell_notice_without_cao_caveats(
             notices=[
                 {
                     "kind": "engine_model_caveat",
-                    "reason": "ThermoEngine CaSiO3(l)-pWo fusion residual",
+                    "reason": "unrelated liquid thermochemistry diagnostic",
                     "band": "-0.006 dex at 1502 K",
                     "origin": MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
                 },
                 {
                     "kind": "engine_model_caveat",
-                    "reason": "Berman-vs-HHR CaSiO3(cr) reassessment",
+                    "reason": "unrelated solid thermochemistry diagnostic",
                     "band": "+0.109 dex at 1502 K",
                     "origin": MELTS_CASIO3_HHR_NOTICE_ORIGIN,
                 },
@@ -2270,11 +2270,15 @@ def test_melts_fe_redox_keeps_unrelated_cell_notice_without_cao_caveats(
         for notice in prediction.notices
     )
     assert not any(
-        notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
-        and (
-            "CaSiO3(l)-pWo fusion residual" in notice.reason
-            or "Berman-vs-HHR CaSiO3(cr) reassessment" in notice.reason
-        )
+        notice.kind in {
+            NoticeKind.ENGINE_MODEL_CAVEAT,
+            NoticeKind.OUT_OF_CERTIFIED_BAND,
+        }
+        and notice.origin
+        in {
+            MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
+            MELTS_CASIO3_HHR_NOTICE_ORIGIN,
+        }
         for notice in prediction.notices
     )
 
