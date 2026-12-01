@@ -452,8 +452,11 @@ def test_hour_budget_flag_reports_counts_and_active_campaign() -> None:
     assert detail["just_completed_campaign"] is None
     assert detail["successors_not_reached"] == ["C3_K", "C3_NA"]
     assert detail["upcoming_decision"]["decision_type"] == "BRANCH_ONE_TWO"
-    assert detail["upcoming_decision"]["decision_dependent"] is True
-    assert detail["upcoming_decision"]["recommendation"]
+    assert detail["decision_dependent"] == {
+        "decision_id": "BRANCH_ONE_TWO",
+    }
+    assert "decision_dependent" not in detail["upcoming_decision"]
+    assert "recommendation" not in detail["upcoming_decision"]
     assert session.simulator.record.decisions == decisions_before
 
     payload = run._build_output(execution)
@@ -546,9 +549,15 @@ def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
     assert budget_flag["detail"]["upcoming_decision"]["decision_type"] == (
         "C6_PROCEED"
     )
-    assert budget_flag["detail"]["upcoming_decision"][
-        "decision_dependent"
-    ] is True
+    assert budget_flag["detail"]["decision_dependent"] == {
+        "decision_id": "C6_PROCEED",
+    }
+    assert "decision_dependent" not in budget_flag["detail"][
+        "upcoming_decision"
+    ]
+    assert "recommendation" not in budget_flag["detail"][
+        "upcoming_decision"
+    ]
 
     payload = run._build_output(execution)
     output_stop = next(
@@ -559,6 +568,36 @@ def test_c4_time_cap_flags_and_active_budget_successor_reach_output() -> None:
     assert payload["run_metadata"]["run_flags"] == list(
         getattr(execution, "run_flags", ())
     )
+
+
+def test_campaign_summary_capture_precedes_c4_routing_mutations(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    session = _started_test_session(_run(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C4",
+        hours=1,
+        additives_kg={},
+    ))
+    sim = session.simulator
+    sim.record.branch = "two"
+    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
+    initial_path = sim.record.path
+    initial_overrides = deepcopy(
+        sim.campaign_mgr._pending_post_mg_c2a_overrides
+    )
+
+    def fail_summary(_campaign_name: str) -> dict:
+        raise RuntimeError("campaign summary unavailable")
+
+    monkeypatch.setattr(sim, "_capture_campaign_summary", fail_summary)
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    assert execution.status == "failed"
+    assert sim.melt.campaign is CampaignPhase.C4
+    assert sim.record.path == initial_path
+    assert sim.campaign_mgr._pending_post_mg_c2a_overrides == initial_overrides
 
 
 @pytest.mark.parametrize(
@@ -695,7 +734,6 @@ def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
         assert detail["hours_run_in_campaign"] == 1
         assert detail["pending_decision"] == {
             "decision_type": "BRANCH_ONE_TWO",
-            "decision_dependent": True,
             "options": ["two", "one"],
             "recommendation": "two",
             "context": {
@@ -703,6 +741,10 @@ def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
                 "code": "diagnostic_unresolved",
                 "error_type": "ValueError",
             },
+        }
+        assert detail["decision_dependent"] == {
+            "decision_id": "BRANCH_ONE_TWO",
+            "recommendation": "two",
         }
         payload = run._build_output(execution)
         assert payload["run_metadata"]["run_flags"] == [
@@ -795,10 +837,18 @@ def test_c0b_budget_decision_context_has_consistent_shape(
     assert detail["campaign"] == "C0B"
     assert detail["successors_not_reached"] == []
     assert decision["decision_type"] == "PATH_AB"
-    assert decision["decision_dependent"] is True
     assert decision["options"] == ["A", "A_staged", "B"]
-    assert decision["recommendation"] == "A_staged"
-    assert set(detail) - {decision_key} == {
+    assert "decision_dependent" not in decision
+    if hours == 2:
+        assert decision["recommendation"] == "A_staged"
+        assert detail["decision_dependent"] == {
+            "decision_id": "PATH_AB",
+            "recommendation": "A_staged",
+        }
+    else:
+        assert "recommendation" not in decision
+        assert detail["decision_dependent"] == {"decision_id": "PATH_AB"}
+    assert set(detail) - {decision_key, "decision_dependent"} == {
         "campaign",
         "steps",
         "limit",
@@ -1285,6 +1335,20 @@ def test_hour_budget_flag_suppressed_for_stage0_exit() -> None:
     assert getattr(execution, "run_flags", ()) == ()
 
 
+def test_zero_hour_stage0_exit_does_not_emit_budget_flag() -> None:
+    session = _started_test_session(_run(hours=0))
+
+    execution = RunExecutor().execute_session(
+        session,
+        hours=0,
+        stop_at_stage0_exit=True,
+    )
+
+    assert execution.status == "ok"
+    assert execution.reason == "stage0_exit"
+    assert getattr(execution, "run_flags", ()) == ()
+
+
 def test_until_campaign_complete_ignores_numeric_string_hour_limit(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
@@ -1632,33 +1696,6 @@ def test_c4_refusal_is_non_resumable_under_auto_apply_and_decide() -> None:
     )
     assert sim._c4_campaign_refused is True
     assert sim.campaign_endpoint_refused() is True
-    assert sim.campaign_mgr.last_c4_termination is None
-    c4_summary = next(
-        result.campaign_summary
-        for result in session._step_results
-        if isinstance(result.campaign_summary, dict)
-        and result.campaign_summary.get("campaign") == "C4"
-    )
-    assert c4_summary["c4_termination"] == {}
-    assert c4_summary["c4_refusal_diagnostic"] == (
-        sim._last_c4_refusal_diagnostic
-    )
-    assert not any(
-        flag["code"] == "diagnostic_unresolved"
-        for flag in c4_summary.get("flags", ())
-    )
-    unresolved = [
-        flag
-        for flag in getattr(execution, "run_flags", ())
-        if flag["code"] == "diagnostic_unresolved"
-    ]
-    unresolved.extend(
-        flag
-        for stop in getattr(execution, "campaign_stops", ())
-        for flag in stop.get("flags", ())
-        if flag["code"] == "diagnostic_unresolved"
-    )
-    assert unresolved == []
     assert sim.melt.campaign == CampaignPhase.C4
     assert sim.pending_decision is None
     assert sim.paused_for_decision is False
@@ -1676,6 +1713,47 @@ def test_c4_refusal_is_non_resumable_under_auto_apply_and_decide() -> None:
     with pytest.raises(RuntimeError, match="non-resumable"):
         session.decide("yes")
     assert sim.melt.campaign == CampaignPhase.C4
+
+
+def test_typed_c4_refusal_keeps_empty_termination_without_unresolved_flag() -> None:
+    session = _started_test_session(_run(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C4",
+        hours=1,
+        additives_kg={},
+    ))
+    session.simulator.record.branch = "two"
+    session.simulator.campaign_mgr.setpoints.pop(
+        "outdoor_alkali_loss_limit_fraction_of_feed"
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+
+    sim = session.simulator
+    assert execution.status == "refused"
+    assert sim.campaign_mgr.last_c4_termination is None
+    c4_summary = next(
+        result.campaign_summary
+        for result in session._step_results
+        if isinstance(result.campaign_summary, dict)
+        and result.campaign_summary.get("campaign") == "C4"
+    )
+    assert c4_summary["c4_termination"] == {}
+    assert c4_summary["c4_refusal_diagnostic"] == (
+        sim._last_c4_refusal_diagnostic
+    )
+    unresolved = [
+        flag
+        for flag in getattr(execution, "run_flags", ())
+        if flag["code"] == "diagnostic_unresolved"
+    ]
+    unresolved.extend(
+        flag
+        for stop in getattr(execution, "campaign_stops", ())
+        for flag in stop.get("flags", ())
+        if flag["code"] == "diagnostic_unresolved"
+    )
+    assert unresolved == []
 
 
 def test_nonterminal_c6_refusal_does_not_mask_reporting_failure(

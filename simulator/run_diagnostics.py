@@ -53,3 +53,14 @@ def guard_run_diagnostic(
             unresolved = [dict(partial_diagnostic), unresolved]
         return json.loads(json.dumps(unresolved, allow_nan=False))
     return diagnostic
+
+
+def serialize_diagnostic_flags(value: Any) -> list[Mapping[str, Any]]:
+    """Normalize a diagnostic flag collection while preserving valid siblings."""
+    if isinstance(value, list):
+        return [
+            serialize_diagnostic_flag(flag, index)
+            for index, flag in enumerate(value)
+        ]
+    result = guard_run_diagnostic(lambda: validated_diagnostic_flags(value))
+    return result if isinstance(result, list) else [result]

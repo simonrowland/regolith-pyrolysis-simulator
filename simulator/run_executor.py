@@ -49,8 +49,7 @@ from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.run_diagnostics import (
     UNRESOLVED_RUN_DIAGNOSTIC_CODE,
     guard_run_diagnostic,
-    serialize_diagnostic_flag,
-    validated_diagnostic_flags,
+    serialize_diagnostic_flags,
 )
 from simulator.state import CampaignPhase, HourSnapshot
 from simulator.trace import PhysicsTrace
@@ -165,18 +164,9 @@ def campaign_stop_record(
     if detail:
         record["detail"] = str(detail)
     raw_flags = summary.get("flags", [])
-    if isinstance(raw_flags, list):
-        flags = [
-            serialize_diagnostic_flag(flag, index)
-            for index, flag in enumerate(raw_flags)
-        ]
-        if flags:
-            record["flags"] = flags
-    else:
-        flags = guard_run_diagnostic(
-            lambda: validated_diagnostic_flags(raw_flags)
-        )
-        record["flags"] = flags if isinstance(flags, list) else [flags]
+    flags = serialize_diagnostic_flags(raw_flags)
+    if flags or not isinstance(raw_flags, list):
+        record["flags"] = flags
     return record
 
 
@@ -566,6 +556,7 @@ class RunExecutor:
             if (
                 driver_return_is_hour_limit is True
                 and not until_campaign_complete
+                and reason != DRIVER_STOP_STAGE0_EXIT
             ):
                 def _budget_flag() -> dict[str, Any] | None:
                     if diagnostic_start_error is not None:
@@ -636,28 +627,41 @@ class RunExecutor:
                         def _decision_detail(
                             decision: Any,
                             *,
-                            decision_dependent: bool = False,
-                        ) -> dict[str, Any]:
+                            pending: bool,
+                        ) -> tuple[dict[str, Any], dict[str, Any]]:
                             detail = guard_run_diagnostic(lambda: {
                                 "decision_type": decision.decision_type.name,
                                 "options": list(decision.options),
-                                "recommendation": decision.recommendation,
+                                **(
+                                    {"recommendation": decision.recommendation}
+                                    if pending
+                                    else {}
+                                ),
                             })
-                            if decision_dependent:
-                                detail["decision_dependent"] = True
+                            decision_dependent = guard_run_diagnostic(
+                                lambda: {
+                                    "decision_id": decision.decision_type.name,
+                                    **(
+                                        {"recommendation": decision.recommendation}
+                                        if pending
+                                        else {}
+                                    ),
+                                }
+                            )
                             detail["context"] = guard_run_diagnostic(
                                 lambda: decision.context
                             )
-                            return detail
+                            return detail, decision_dependent
 
                         pending = session.pending_decision()
                         if pending is not None:
+                            pending_detail, decision_dependent = (
+                                _decision_detail(pending, pending=True)
+                            )
                             return {
                                 "successors_not_reached": [],
-                                "pending_decision": _decision_detail(
-                                    pending,
-                                    decision_dependent=True,
-                                ),
+                                "pending_decision": pending_detail,
+                                "decision_dependent": decision_dependent,
                             }
                         route_manager = copy.copy(sim.campaign_mgr)
                         route_record = copy.copy(sim.record)
@@ -675,9 +679,8 @@ class RunExecutor:
                                     current,
                                     route_record,
                                 )
-                                upcoming_detail = _decision_detail(
-                                    upcoming,
-                                    decision_dependent=True,
+                                upcoming_detail, decision_dependent = (
+                                    _decision_detail(upcoming, pending=False)
                                 )
                                 break
                             if successor is CampaignPhase.COMPLETE:
@@ -691,6 +694,7 @@ class RunExecutor:
                         }
                         if upcoming_detail is not None:
                             detail["upcoming_decision"] = upcoming_detail
+                            detail["decision_dependent"] = decision_dependent
                         return detail
 
                     budget_flag = dict(partial)
