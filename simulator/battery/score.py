@@ -340,6 +340,7 @@ from simulator.oxygen_buffers import feo_iw_log10_fO2_bar
 from simulator.diagnostic_helpers.species_rail import parse_formula_elements
 from simulator.reference_data.janaf import (
     _combine_independent_standard_uncertainties,
+    _janaf_rt_ln_10_j_per_mol_K as _rt_ln_10_j_per_mol_K,
     formula_composition,
 )
 
@@ -2675,12 +2676,6 @@ def _source_polymorph_is_unspecified(source_polymorph: State | None) -> bool:
     if not source_polymorph.is_unknown:
         return False
     return source_polymorph.rejection_kind is PolymorphRejectionKind.OMITTED
-
-
-def _rt_ln_10_j_per_mol_K(temperature_K: Decimal) -> Decimal:
-    from simulator.battery.generators.janaf import JANAF_R_J_PER_MOL_K
-
-    return JANAF_R_J_PER_MOL_K * temperature_K * Decimal(10).ln()
 
 
 def _source_polymorph_is_rejected(source_polymorph: State | None) -> bool:

@@ -149,6 +149,15 @@ PAGE_READ_SIGN_MAGNITUDE_MISMATCH_REASON = (
     "page-read sign magnitude does not match the text-layer magnitude"
 )
 JANAF_R_J_MOL_K = Decimal("8.31441")
+
+
+def _janaf_rt_ln_10_j_per_mol_K(temperature_K: Decimal) -> Decimal:
+    """Return JANAF R*T*ln(10), the Gibbs-to-dex denominator in J/mol."""
+
+    # ΔG (J/mol) divided by R*T*ln(10) (J/mol) gives a dimensionless dex value.
+    return JANAF_R_J_MOL_K * temperature_K * Decimal(10).ln()
+
+
 # Decimal subscripts are retained. Charge is optional.
 FORMULA_TOKEN_RE = re.compile(r"([A-Z][a-z]?)(\d+(?:\.\d+)?)?")
 CHARGE_RE = re.compile(r"[+-]$")
@@ -593,9 +602,8 @@ def _restore_whitespace_tail_signs(
     log_quantum = abs(
         Decimal(1).scaleb(Decimal(candidate.whitespace_tail[2]).as_tuple().exponent)
     )
-    ln10 = Decimal(10).ln()
     predicted_log_magnitude = gibbs_magnitude * Decimal(1000) / (
-        JANAF_R_J_MOL_K * temperature * ln10
+        _janaf_rt_ln_10_j_per_mol_K(temperature)
     )
     relation_miss = abs(predicted_log_magnitude - log_magnitude) / log_quantum
     allowed_miss = Decimal(2) + Decimal("3e-5") * log_magnitude / log_quantum
@@ -1915,11 +1923,7 @@ def _fusion_conversion_uncertainty_for_pairs(
             if sigma_delta_g is None
             else sigma_delta_g
             * Decimal(1000)
-            / (
-                JANAF_R_J_MOL_K
-                * pair.temperature_K
-                * Decimal(10).ln()
-            )
+            / _janaf_rt_ln_10_j_per_mol_K(pair.temperature_K)
         )
         components_list.append(
             JANAFFusionConversionUncertaintyComponent(
