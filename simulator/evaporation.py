@@ -6293,10 +6293,21 @@ class EvaporationMixin:
                 actual_booking
             )
             transition_meta['wall_reaction_booking'] = copy.deepcopy(actual_booking)
+            if self.condensation_model.operating_history:
+                reported_bookings = self.condensation_model.operating_history[-1].get(
+                    'wall_reaction_booking_by_species'
+                )
+                if isinstance(reported_bookings, dict):
+                    reported_bookings[species] = copy.deepcopy(actual_booking)
         reaction = dict(diagnostic.get('stage3_reactive_alkali') or {})
         if reaction:
             route_result.stage3_reactive_alkali_by_species[species] = reaction
             transition_meta['stage3_reactive_alkali'] = copy.deepcopy(reaction)
+            stage3_evidence = self.condensation_model.last_stage3_route_diagnostic.get(
+                'reactive_alkali_silica'
+            )
+            if isinstance(stage3_evidence, dict):
+                stage3_evidence[species] = copy.deepcopy(reaction)
         flags = tuple(diagnostic.get('flags') or ())
         if flags:
             transition_meta['flags'] = copy.deepcopy(flags)
