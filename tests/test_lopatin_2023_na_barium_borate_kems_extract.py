@@ -8,8 +8,11 @@ from pathlib import Path
 import pytest
 import yaml
 
-from simulator.battery.enums import MethodToken, Quantity
-from simulator.battery.validity import effusion_regime_unverified
+from simulator.battery.enums import MethodToken, NoticeKind, Quantity
+from simulator.battery.validity import (
+    comparison_method_cell_constant_cancels,
+    effusion_regime_unverified,
+)
 from tests.helpers.corpus_paths import regolith_corpus_root
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -153,6 +156,46 @@ def test_table2_points_migrate_with_compositions_and_deferred_figures(tmp_path: 
     assert len(observations) == 186
     assert all(row.value.kind.value == "point" for row in observations)
     assert all(row.identity.temperature_K.is_value and row.identity.temperature_K.value == Decimal("1330") for row in observations)
+    comparison_rows = [
+        row
+        for row in observations
+        if row.identity.species.formula in {"NaBO2", "B2O3"}
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value
+        in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+    ]
+    integrated_rows = [
+        row
+        for row in observations
+        if row.identity.species.formula == "BaB2O4"
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value
+        in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+    ]
+    assert len(comparison_rows) == 128
+    assert len(integrated_rows) == 58
+    assert all(comparison_method_cell_constant_cancels(row.provenance) for row in comparison_rows)
+    assert all(
+        row.provenance["common_knudsen_cell_constant"]["cancels"] is True
+        and row.provenance["melt_reference_pairing"]["kind"]
+        == "same_effective_setup_assumed"
+        for row in comparison_rows
+    )
+    assert all(
+        any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in row.notices
+        )
+        for row in comparison_rows
+    )
+    assert all(not comparison_method_cell_constant_cancels(row.provenance) for row in integrated_rows)
+    assert all(
+        not any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in row.notices
+        )
+        for row in integrated_rows
+    )
     for row in observations:
         assert "composition" in row.point_conditions
         assert row.point_conditions["composition"].state.is_value

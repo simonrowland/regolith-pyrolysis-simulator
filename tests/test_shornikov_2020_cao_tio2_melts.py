@@ -2,7 +2,7 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from simulator.battery.enums import Phase
+from simulator.battery.enums import NoticeKind, Phase, Quantity
 
 
 def test_shornikov_2020_extract_migrates_and_pins_printed_values(tmp_path) -> None:
@@ -42,3 +42,19 @@ def test_shornikov_2020_extract_migrates_and_pins_printed_values(tmp_path) -> No
     activity = rows["shornikov_2020_table5_tio2_eq22_2278k"]
     assert activity.identity.species.phase.value is Phase.L
     assert activity.identity.reference_state.value.endmember.phase.is_unknown
+    integrated_rows = [
+        row
+        for row in rows.values()
+        if row.identity.quantity.value is Quantity.ACTIVITY
+        and row.observation_id.split("::", 1)[-1].startswith(
+            "shornikov_2020_table5_tio2_eq22_"
+        )
+    ]
+    assert len(integrated_rows) == 15
+    assert all(
+        not any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in row.notices
+        )
+        for row in integrated_rows
+    )
