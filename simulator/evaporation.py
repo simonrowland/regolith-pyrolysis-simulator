@@ -1638,10 +1638,17 @@ def _append_vapour_batch_unresolved_notice(
 def _provider_resolved_flux_species(
     diagnostic: Mapping[str, Any],
     flux_overlay: Mapping[str, Any] | None = None,
+    *,
+    provider_status: Any,
 ) -> frozenset[str]:
-    """Return finite non-negative publisher rates and selector zero proofs."""
+    """Return ok-response rates and independent selector zero proofs."""
     projected = project_publisher_vapour_rates(diagnostic)
-    resolved = {str(species) for species in projected.supply_kg_hr}
+    status_name = str(provider_status or '').strip().lower()
+    resolved = (
+        {str(species) for species in projected.supply_kg_hr}
+        if status_name == 'ok'
+        else set()
+    )
     channel_states = (flux_overlay or {}).get('batch_channel_states', {})
     unavailable_species = {
         str(notice.get('species'))
@@ -1689,7 +1696,11 @@ def _record_unavailable_provider_flux_channels(
     computed_species = (
         frozenset(str(species) for species in resolved_species)
         if resolved_species is not None
-        else _provider_resolved_flux_species(diagnostic, overlay)
+        else _provider_resolved_flux_species(
+            diagnostic,
+            overlay,
+            provider_status=provider_status,
+        )
     )
     unavailable: dict[str, str] = {}
     candidates = {str(species) for species in expected_species}
@@ -2058,6 +2069,7 @@ def _capacity_provider_trial_decision(
             ),
         },
         overlay,
+        provider_status=status,
     )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
@@ -2650,7 +2662,11 @@ class EvaporationMixin:
             frozenset(str(species) for species in resolved_provider_species)
             if resolved_provider_species is not None
             else _provider_resolved_flux_species(
-                provider_diagnostic or {}, overlay
+                provider_diagnostic or {},
+                overlay,
+                provider_status=provider_diagnostic.get('status')
+                if isinstance(provider_diagnostic, Mapping)
+                else None,
             )
         )
         notices = [
@@ -3294,7 +3310,7 @@ class EvaporationMixin:
                 channel_states.get(species_id) == 'zero_by_physics'
                 and (admitted is None or species_id in admitted)
             ):
-                flux_pressures.setdefault(species_id, 0.0)
+                flux_pressures[species_id] = 0.0
 
     def _resolve_evaporation_batch_flux_state(
         self,
@@ -3343,6 +3359,7 @@ class EvaporationMixin:
         )
         self._last_vapour_batch_terminal_outcome = None
         self._last_vapour_batch_selector_overlay = None
+        self._last_vapour_batch_provider_control_overlay = None
         if interpolated_provenance is None:
             interpolated_provenance = _is_interpolated_vapour_equilibrium(
                 equilibrium,
@@ -3367,6 +3384,9 @@ class EvaporationMixin:
                 None,
                 effective_pressure_source=effective_pressure_source,
                 resolution_error=resolve_error,
+            )
+            self._last_vapour_batch_provider_control_overlay = copy.deepcopy(
+                flux_overlay_report
             )
             catalog = getattr(self, 'vapour_rail_catalog', None)
             ledger = getattr(self, 'atom_ledger', None)
@@ -3522,6 +3542,9 @@ class EvaporationMixin:
                 batch_flux_pressures_Pa=vapor_pressures,
                 resolution_error=resolve_error or None,
             )
+        )
+        self._last_vapour_batch_provider_control_overlay = copy.deepcopy(
+            flux_overlay_report
         )
         for species, reason in sorted(
             unresolved_notice_reasons.items(),
@@ -3735,6 +3758,15 @@ class EvaporationMixin:
                 if species in active_species
             }
             if not closure_failures:
+                if flux_overlay_report.get('net_driving_force_by_species'):
+                    EvaporationMixin._classify_hour_vapour_availability(
+                        self,
+                        equilibrium,
+                        vapor_pressures,
+                        flux_overlay_report,
+                        unresolved_notice_reasons,
+                        requested_species_ids=requested_species_ids,
+                    )
                 break
             if failed_root_diagnostic is None:
                 failed_root_diagnostic = langmuir_surface.as_diagnostic()
@@ -3772,6 +3804,18 @@ class EvaporationMixin:
             for species, pressure in published_pressures.items()
             if species in active_species
         }
+        if capacity_solve:
+            availability = _current_vapour_batch_hour_availability(self)
+            admitted_species = (
+                availability.get('admitted_member_species')
+                if isinstance(availability, Mapping)
+                else None
+            )
+            EvaporationMixin._include_cap_proven_zero_pressure_values(
+                vapor_pressures,
+                flux_overlay_report,
+                admitted_species=admitted_species,
+            )
         if initial_closure_outcome is None:
             initial_closure_outcome = (
                 EvaporationMixin._vapour_batch_resolution_outcome(
@@ -4060,15 +4104,17 @@ class EvaporationMixin:
                 if isinstance(pressure_diagnostic, Mapping)
                 else {}
             )
+        for species, reason in (observed_unavailable_by_species or {}).items():
+            unavailable.setdefault(str(species), str(reason))
         for species, state in channel_states.items():
-            if state == 'zero_by_physics':
+            if (
+                state == 'zero_by_physics'
+                and str(species) not in restarted_unavailable_species
+            ):
                 unavailable.pop(str(species), None)
         for species in unavailable:
             if species in member_species:
                 transport_eligibility[species] = 'unavailable'
-        for species, reason in (observed_unavailable_by_species or {}).items():
-            unavailable.setdefault(str(species), str(reason))
-            transport_eligibility[str(species)] = 'unavailable'
         for species, reason in unavailable.items():
             if species in member_species:
                 _append_vapour_batch_unresolved_notice(
@@ -4182,6 +4228,11 @@ class EvaporationMixin:
             return None
         if restart_used:
             return {}
+        cache = _current_vapour_batch_hour_availability(self)
+        if isinstance(cache, dict):
+            restarted.update(fresh)
+            cache['restarted_unavailable_species'] = tuple(sorted(restarted))
+            cache['late_unavailability_restart_used'] = True
         EvaporationMixin._classify_hour_vapour_availability(
             self,
             equilibrium,
@@ -4190,11 +4241,6 @@ class EvaporationMixin:
             {},
             observed_unavailable_by_species=fresh,
         )
-        cache = _current_vapour_batch_hour_availability(self)
-        if isinstance(cache, dict):
-            restarted.update(fresh)
-            cache['restarted_unavailable_species'] = tuple(sorted(restarted))
-            cache['late_unavailability_restart_used'] = True
         return fresh
 
     def _restart_or_refuse_capacity_members(
@@ -4426,6 +4472,7 @@ class EvaporationMixin:
         # VR-11: batch owns channel refusal, eligibility, and active membership.
         # Pre-RG effective values cross only the named typed seam below.
         self._last_vapour_batch_selector_overlay = None
+        self._last_vapour_batch_provider_control_overlay = None
         (
             vapor_pressures,
             flux_overlay_report,
@@ -4439,9 +4486,15 @@ class EvaporationMixin:
             overhead_partials_Pa=overhead_partials_override_Pa,
             interpolated_provenance=interpolated_provenance,
         )
+        provider_control_overlay = getattr(
+            self, '_last_vapour_batch_provider_control_overlay', None
+        )
+        self._last_vapour_batch_provider_control_overlay = None
         selector_flux_overlay = _take_vapour_batch_selector_overlay(
             self, flux_overlay_report
         )
+        if not isinstance(provider_control_overlay, Mapping):
+            provider_control_overlay = selector_flux_overlay
         outcome = _take_vapour_batch_terminal_outcome(self)
         if outcome is None:
             # Resolver test doubles retain the public six-value seam. The
@@ -4536,6 +4589,9 @@ class EvaporationMixin:
             if capacity_bound not in notices:
                 notices.append(capacity_bound)
         batch_report = serialize_vapour_batch(vapour_batch)
+        # Keep provider inputs at the serialized batch; the output report below
+        # carries the trial's reclassified zero proof.
+        provider_batch_report = copy.deepcopy(batch_report)
         if isinstance(batch_report, Mapping):
             channels = batch_report.get('channels_by_species')
             if isinstance(channels, Mapping):
@@ -4787,8 +4843,8 @@ class EvaporationMixin:
             overhead_partials_Pa=overhead_partials_Pa,
             overhead_pressure_pa=overhead_pressure_Pa,
             vapour_batch_flux_pressures_Pa=vapor_pressures,
-            vapour_batch_report=batch_report,
-            vapour_batch_flux_overlay=selector_flux_overlay,
+            vapour_batch_report=provider_batch_report,
+            vapour_batch_flux_overlay=provider_control_overlay,
         )
         control_inputs, molar_masses_kg_mol = control_result
         control_vapor_pressures = dict(
