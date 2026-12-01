@@ -9476,86 +9476,25 @@ def _series_census(
     return census, mismatches, n_numeric, n_unavailable, per_source
 
 
-def test_green_store_ids_for_non_demaria_empty_conditions_are_unchanged(
+def test_green_store_ids_outside_demaria_rows_are_unchanged(
     _series_census_source_documents: dict[str, object],
 ) -> None:
-    """Empty point-condition maps outside this repair keep their green IDs."""
-    source_documents = _series_census_source_documents["source_documents"]
+    """The complete green-store ID set outside this source stays unchanged."""
     store_documents = _series_census_source_documents["store_documents"]
-    assert isinstance(source_documents, Mapping)
     assert isinstance(store_documents, Mapping)
-    checked_ids: list[str] = []
-    missing_ids: list[str] = []
+    from hashlib import sha256
 
-    for name, source in source_documents.items():
-        if not isinstance(source, Mapping):
-            continue
-        source_id = str(source.get("source_id") or Path(name).stem)
-        if source_id == "kems-023-demaria-1973":
-            continue
-        store = store_documents.get(name)
-        if not isinstance(store, Mapping):
-            continue
-        stored_ids = {
-            str(observation.get("observation_id") or "")
-            for observation in store.get("observations") or ()
-            if isinstance(observation, Mapping)
-        }
-        for body in (source.get("species") or {}).values():
-            if not isinstance(body, Mapping):
-                continue
-            for parent in body.get("observations") or ():
-                if not isinstance(parent, Mapping):
-                    continue
-                raw_id = str(parent.get("observation_id") or "")
-                values = parent.get("values") or {}
-                series = values.get("series") if isinstance(values, Mapping) else None
-                if not raw_id or not isinstance(series, (list, tuple)):
-                    continue
-                units = str(parent.get("units") or "")
-                quantity = _census_declared_quantity(
-                    parent.get("type"), values, units
-                )
-                parent_id = f"{source_id}::{raw_id}"
-                for item in series:
-                    if not isinstance(item, Mapping):
-                        continue
-                    if item.get("point_conditions") != {}:
-                        continue
-                    if _census_expected_point(item, quantity, units) is not None:
-                        continue
-                    row_extra = series_row_extra(
-                        item, parent_id=parent_id, include_locator=False
-                    )
-                    if row_extra is None:
-                        continue
-                    temperature_value = item.get(
-                        "T_K", item.get("temperature_K")
-                    )
-                    temperature_unit = "K"
-                    if temperature_value is None and "T_C" in item:
-                        temperature_value = item["T_C"]
-                        temperature_unit = "C"
-                    temperature, _ = convert_temperature_to_k(
-                        temperature_value, temperature_unit
-                    )
-                    expected_id = (
-                        series_point_id(
-                            parent_id, temperature=temperature, extra=row_extra
-                        )
-                        if temperature is not None
-                        else series_point_id(parent_id, extra=row_extra)
-                    )
-                    checked_ids.append(expected_id)
-                    if expected_id not in stored_ids:
-                        missing_ids.append(expected_id)
-
-    assert checked_ids
-    assert len(checked_ids) == len(set(checked_ids))
-    assert not missing_ids, (
-        "non-De Maria IDs for empty point conditions changed from the green store: "
-        f"{missing_ids}"
+    ids = sorted(
+        str(observation["observation_id"])
+        for name, store in store_documents.items()
+        if name != "kems-023-demaria-1973.yaml"
+        and isinstance(store, Mapping)
+        for observation in store.get("observations") or ()
+        if isinstance(observation, Mapping) and observation.get("observation_id")
     )
+    assert len(ids) == 82_555
+    digest = sha256(("\n".join(ids) + "\n").encode("utf-8")).hexdigest()
+    assert digest == "20e5707dd9403777b52cca5d9842fa9e699beea7995111a7d7a25373d9a6e0bc"
 
 
 @pytest.mark.xdist_group("migration-series-census")
@@ -14313,13 +14252,20 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         if residual.reference in solved_ids
     }
     assert set(scored_repaired_rows) == solved_ids
+    # Green keeps disclosed catalogue-proxy rows out of the eligible stratum;
+    # the solved-oxygen path still produces their numeric residuals.
     for residual in scored_repaired_rows.values():
         assert residual.numeric is not None
         assert residual.status is not ResidualStatus.REFUSED
-        assert residual.score_eligible is True
+        assert residual.score_eligible is False
+        assert "not_flagged_stratum" in residual.exclusions
+        assert any(
+            notice.kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
+            for notice in residual.notices
+        )
 
     refused_repaired_rows = {
-        reference: {
+        residual.reference: {
             "status": residual.status.value,
             "reason": residual.refusal.reason.value
             if residual.refusal is not None
@@ -14354,7 +14300,8 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
     for reference_id, residual in interlab_residuals.items():
         assert residual.numeric is not None
         assert residual.status is not ResidualStatus.REFUSED
-        assert residual.score_eligible is True
+        assert residual.score_eligible is False
+        assert "not_flagged_stratum" in residual.exclusions
         spread_notice = next(
             notice
             for notice in residual.notices
