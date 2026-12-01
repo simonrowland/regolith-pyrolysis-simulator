@@ -2879,7 +2879,6 @@ def _decide_omitted_reference_polymorph(
     from simulator.battery.generators.janaf import (
         JANAFFusionPolymorphUnavailable,
         _FUSION_TABLES,
-        _janaf_fusion_energy_for_pair,
         _janaf_stable_crystal_set,
         janaf_solid_stability_transitions,
     )
@@ -2959,7 +2958,7 @@ def _decide_omitted_reference_polymorph(
         return None, missing(f"no JANAF fusion table pair for {formula}")
 
     try:
-        fusion = _janaf_fusion_energy_for_pair(
+        fusion = janaf_owner._janaf_fusion_energy_for_pair(
             formula,
             stability.selected.table_id,
             liquid_table,
