@@ -9,7 +9,14 @@ from collections.abc import Iterator, Mapping
 
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.battery.decimal_tokens import decimal_token
-from simulator.battery.enums import AmountBasis, MethodToken, Quantity, ValueKind
+from simulator.battery.enums import (
+    AmountBasis,
+    MethodToken,
+    NoticeKind,
+    Phase,
+    Quantity,
+    ValueKind,
+)
 from simulator.battery.composition import (
     excluded_component_notice_reason,
     partition_engine_components,
@@ -36,13 +43,17 @@ from simulator.battery.records import (
     Experiment,
     Located,
     Locator,
+    Notice,
     Observation,
     StandardState,
     State,
     ThermalSchedule,
     Value,
     as_decimal,
+    charge_value,
     nominal_pressure_pa,
+    phase_token,
+    union_notices,
 )
 from simulator.lab_schedule import LAB_SCHEDULE_PRESSURE_FLOOR_MBAR
 from simulator.physical_constants import BAR_PA_DECIMAL, GAS_CONSTANT_DECIMAL
@@ -222,6 +233,90 @@ MELT_ACTIVITY_ENGINES = (
 # Activity and activity coefficient only. Interaction parameters stay on
 # engine_point; they are not this observable.
 MELT_ACTIVITY_OBSERVABLES = frozenset({Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT})
+MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION = (
+    "registered_raoultian_pure_liquid_oxide_parent"
+)
+
+
+@dataclass(frozen=True)
+class MeltActivityReferenceDecision:
+    observation: Observation
+    notice: Notice
+
+
+def melt_activity_reference_decision(
+    observation: Observation | None,
+) -> MeltActivityReferenceDecision | None:
+    """Prepare only an unknown melt-activity reference axis for an engine request."""
+
+    if observation is None or not is_melt_activity_observation(observation):
+        return None
+    from simulator.battery.identity import Identity, quantity_token
+
+    identity = observation.identity
+    if not isinstance(identity, Identity) or identity.species is None:
+        return None
+    quantity = quantity_token(identity)
+    if quantity is None:
+        return None
+
+    source_state = identity.reference_state
+    # Absent and top-level unknown reference states stay on the green path.
+    # This owner only fills a nested phase when that is the sole unknown axis.
+    if (
+        source_state is None
+        or not source_state.is_value
+        or not isinstance(source_state.value, StandardState)
+    ):
+        return None
+    standard_state = source_state.value
+    endmember = standard_state.endmember
+    observed_species = identity.species
+    observed_phase = phase_token(observed_species)
+    nested_phase_unknown = (
+        isinstance(endmember.phase, State)
+        and endmember.phase.is_unknown
+        and endmember.polymorph is None
+        and not endmember.charge.is_unknown
+        and (
+            standard_state.reference_pressure_bar is None
+            or standard_state.reference_pressure_bar == Decimal("1")
+        )
+        and charge_value(observed_species) == 0
+        and observed_phase is not None
+        and observed_phase is not Phase.G
+    )
+    if not nested_phase_unknown:
+        return None
+
+    formula = observed_species.formula
+    # CaO/MgO wait on the pending JANAF glass-branch fix.
+    if formula in {"CaO", "MgO"}:
+        return None
+
+    original_reason = endmember.phase.reason
+    defaulted_state = replace(
+        standard_state,
+        endmember=replace(endmember, phase=Phase.L),
+    )
+
+    notice = Notice(
+        kind=NoticeKind.FALLBACK,
+        affected_quantities=(quantity,),
+        reason=(
+            f"{MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION}: "
+            "assumed liquid endmember phase; "
+            f"original reason={original_reason}"
+        ),
+        origin=observation.observation_id,
+        destination=MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+    effective_observation = replace(
+        observation,
+        identity=replace(identity, reference_state=State.of(defaulted_state)),
+        notices=union_notices(observation.notices, (notice,)),
+    )
+    return MeltActivityReferenceDecision(effective_observation, notice)
 
 
 def _result(

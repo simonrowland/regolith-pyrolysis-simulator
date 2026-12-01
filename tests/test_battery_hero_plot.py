@@ -1586,6 +1586,88 @@ def test_melt_activity_refusals_and_diagnostics_are_collected(
     assert "magemin 1" in svg
 
 
+def _activity_reference_default_hero_file(path: Path) -> None:
+    destination = "registered_raoultian_pure_liquid_oxide_parent"
+    flagged = _record(
+        engine="internal-analytical",
+        experiment="defaulted",
+        formula="SiO2",
+        temperature_K=1800,
+        residual=0.75,
+        rail="melt_activity",
+    )
+    flagged["notices"] = [
+        {
+            "kind": NoticeKind.FALLBACK.value,
+            "destination": destination,
+            "reason": f"{destination}: assumed liquid endmember phase; original reason=phase unknown",
+        }
+    ]
+    clean = _record(
+        engine="internal-analytical",
+        experiment="clean",
+        formula="SiO2",
+        temperature_K=1800,
+        residual=0.25,
+        rail="melt_activity",
+    )
+    flagged["reference"] = "defaulted"
+    clean["reference"] = "clean"
+    flagged_comparison = _record(
+        engine="vaporock",
+        experiment="defaulted",
+        formula="SiO2",
+        temperature_K=1800,
+        residual=0.5,
+        rail="melt_activity",
+    )
+    flagged_comparison["reference"] = "defaulted"
+    clean_comparison = _record(
+        engine="vaporock",
+        experiment="clean",
+        formula="SiO2",
+        temperature_K=1800,
+        residual=0.1,
+        rail="melt_activity",
+    )
+    clean_comparison["reference"] = "clean"
+    rows = (
+        {"kind": "battery_store_stamp", "revision": "activity-reference-default"},
+        flagged,
+        flagged_comparison,
+        clean,
+        clean_comparison,
+    )
+    path.write_text(
+        "".join(json.dumps(row) + "\n" for row in rows), encoding="utf-8"
+    )
+
+
+def _assert_activity_reference_default_stays_out_of_hero_headline(path: Path) -> None:
+    _activity_reference_default_hero_file(path)
+    data = read_scores(path, rails=("melt_activity",))
+    metrics = data.hero_all_numeric_metrics[("melt_activity", "internal-analytical")]
+    assert metrics["views"]["all"]["n"] == 1
+    assert data.hero_diagnostics[("melt_activity", "internal-analytical")][
+        "open_predict_and_flag_notice_counts_by_kind"
+    ] == {NoticeKind.FALLBACK.value: 1}
+    comparisons = data.hero_comparisons[("melt_activity", "internal-analytical")][
+        "comparisons"
+    ]
+    vaporock = next(item for item in comparisons if item["engine"] == "vaporock")
+    assert vaporock["n_shared"] == 1
+
+
+def test_activity_reference_default_is_diagnostic_but_not_hero_numeric(monkeypatch, tmp_path: Path) -> None:
+    residuals = tmp_path / "activity-reference-default.jsonl"
+    _assert_activity_reference_default_stays_out_of_hero_headline(residuals)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(hero_plot, "_all_numeric_fact", lambda *args, **kwargs: object())
+        with pytest.raises(AssertionError):
+            _assert_activity_reference_default_stays_out_of_hero_headline(residuals)
+
+
 def test_fingerprint_panels_leave_sparse_cells_blank(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

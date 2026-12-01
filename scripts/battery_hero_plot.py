@@ -112,6 +112,7 @@ from simulator.battery.score import (  # noqa: E402
     _battery_hero_deck_store_observations,
     _battery_hero_facet,
     _battery_hero_create_metric_rows,
+    _all_numeric_fact,
     _battery_hero_fingerprint_band,
     _battery_hero_minor_foulant_facets,
     _flagged_payload_strata,
@@ -629,6 +630,9 @@ def _hero_metric_rows_database(
             or numeric.get("value") is None
         ):
             continue
+        all_numeric_eligible = _all_numeric_fact(
+            row, engine=engine, observation=None, certified=False
+        ) is not None
         value = _hero_decimal(numeric["value"])
         if value is None:
             continue
@@ -645,13 +649,15 @@ def _hero_metric_rows_database(
                 _hero_exposure_status(row, exposure_policy)
                 if exposure_policy is not None
                 else "not_used",
+                int(all_numeric_eligible),
             )
         )
         if len(pending) >= 5000:
             database.executemany(
                 "INSERT INTO hero_rows "
                 "(rail, engine, reference, species, residual_text, temperature_text, "
-                "source_flag, exposure_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "source_flag, exposure_status, all_numeric_eligible) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 pending,
             )
             pending.clear()
@@ -659,7 +665,8 @@ def _hero_metric_rows_database(
         database.executemany(
             "INSERT INTO hero_rows "
             "(rail, engine, reference, species, residual_text, temperature_text, "
-            "source_flag, exposure_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+            "source_flag, exposure_status, all_numeric_eligible) "
+            "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
             pending,
         )
     return database
@@ -1047,6 +1054,9 @@ def read_scores(
                 numeric = row.get("numeric")
                 if not isinstance(numeric, Mapping) or numeric.get("value") is None:
                     continue
+                all_numeric_eligible = _all_numeric_fact(
+                    row, engine=engine, observation=None, certified=False
+                ) is not None
                 selected_rail = rail in selected
                 if rail not in retained_rails:
                     continue
@@ -1092,13 +1102,15 @@ def read_scores(
                                 None if metric_temperature is None else str(metric_temperature),
                                 int(_hero_source_disagreement_flagged(row)),
                                 metric_exposure,
+                                int(all_numeric_eligible),
                             )
                         )
                         if len(hero_rows_pending) >= 5000:
                             database.executemany(
                                 "INSERT INTO hero_rows "
                                 "(rail, engine, reference, species, residual_text, temperature_text, "
-                                "source_flag, exposure_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                                "source_flag, exposure_status, all_numeric_eligible) "
+                                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                                 hero_rows_pending,
                             )
                             hero_rows_pending.clear()
@@ -1259,7 +1271,8 @@ def read_scores(
             database.executemany(
                 "INSERT INTO hero_rows "
                 "(rail, engine, reference, species, residual_text, temperature_text, "
-                "source_flag, exposure_status) VALUES (?, ?, ?, ?, ?, ?, ?, ?)",
+                "source_flag, exposure_status, all_numeric_eligible) "
+                "VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)",
                 hero_rows_pending,
             )
         if deck_payloads_pending:

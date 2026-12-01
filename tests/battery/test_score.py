@@ -458,6 +458,470 @@ def test_prediction_refusal_reports_unknown_composition_component() -> None:
     assert prediction.refusal_detail["detail"] == reason
 
 
+def _unknown_reference_activity(
+    *,
+    formula="SiO2",
+    observed_formula=None,
+    observed_phase=Phase.L,
+    reference_pressure_bar=Decimal("1"),
+    endmember_polymorph=None,
+):
+    composition = Composition(
+        "test_mole_fraction",
+        (("SiO2", Decimal("0.6")), ("Na2O", Decimal("0.4"))),
+        AmountBasis.MOLE_FRACTION,
+    )
+    identity = F.activity_identity(
+        formula=formula,
+        component_basis=formula,
+        composition=composition,
+    )
+    reference_state = identity.reference_state.value
+    identity = replace(
+        identity,
+        species=Species(observed_formula or formula, observed_phase),
+        reference_state=State.of(
+            replace(
+                reference_state,
+                endmember=replace(
+                    reference_state.endmember,
+                    phase=State.unknown("source did not identify endmember phase"),
+                    polymorph=endmember_polymorph,
+                ),
+                reference_pressure_bar=reference_pressure_bar,
+            )
+        ),
+    )
+    return F.observation(
+        f"unknown-phase-reference-{formula}",
+        "activity-experiment",
+        identity,
+        Decimal("0.2"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+    )
+
+
+def _assert_prediction_has_reference_fallback(monkeypatch, observation):
+    from simulator.battery.waypoints import (
+        MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+
+    seen = []
+
+    def predict_defaulted(engine, effective, **kwargs):
+        seen.append(effective)
+        return _predict(Decimal("0.3"), effective.identity)
+
+    monkeypatch.setattr(
+        score_mod, "_engine_prediction_or_unparseable_component", predict_defaulted
+    )
+    prediction = predict_with_engine(
+        Engine.INTERNAL_ANALYTICAL, observation, handles={}
+    )
+    assert seen
+    assert seen[0].identity.reference_state.is_value
+    assert prediction.identity == seen[0].identity
+    assert any(
+        notice.kind is NoticeKind.FALLBACK
+        and isinstance(notice.destination, str)
+        and notice.destination == MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION
+        and notice.reason.startswith(f"{notice.destination}:")
+        for notice in prediction.notices
+    )
+
+
+def test_direct_predictor_uses_owner_frame_and_carries_fallback_notice(monkeypatch):
+    observation = _unknown_reference_activity()
+    _assert_prediction_has_reference_fallback(monkeypatch, observation)
+    assert observation.identity.reference_state.value.endmember.phase.is_unknown
+
+
+def test_dropped_prediction_notice_mutation_is_caught(monkeypatch):
+    observation = _unknown_reference_activity()
+    monkeypatch.setattr(score_mod, "union_notices", lambda existing, added: existing)
+    with pytest.raises(AssertionError):
+        _assert_prediction_has_reference_fallback(monkeypatch, observation)
+
+
+@pytest.mark.parametrize(
+    "invalid_frame",
+    ("five_bar", "quartz", "ion", "gas", "unknown_observed_phase"),
+)
+def test_nested_phase_guards_survive_real_residual_compilation(invalid_frame):
+    from simulator.battery.waypoints import (
+        MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+
+    kwargs = {}
+    if invalid_frame == "five_bar":
+        kwargs["reference_pressure_bar"] = Decimal("5")
+    elif invalid_frame == "quartz":
+        kwargs["endmember_polymorph"] = State.of("quartz")
+    elif invalid_frame == "ion":
+        kwargs["observed_formula"] = "SiO2+"
+    elif invalid_frame == "unknown_observed_phase":
+        kwargs["observed_phase"] = State.unknown("observed species phase not reported")
+    else:
+        kwargs["observed_phase"] = Phase.G
+    reference = _unknown_reference_activity(**kwargs)
+    experiment = F.tabulation_experiment(
+        experiment_id="unknown-phase-guard-experiment",
+        work_id="unknown-phase-guard-work",
+        T_K=Decimal("1643.15"),
+    )
+    reference = replace(reference, experiment_id=experiment.experiment_id)
+    context = _context(
+        F.work(experiment.work_id), experiment, reference, review="reviewed"
+    )
+
+    residual, _candidate = compile_residual(
+        reference, Engine.INTERNAL_ANALYTICAL, context=context
+    )
+
+    assert residual.numeric is None
+    assert residual.status is ResidualStatus.REFUSED
+    assert not any(
+        notice.kind is NoticeKind.FALLBACK
+        and notice.destination == MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION
+        for notice in residual.notices
+    )
+
+
+def test_source_typed_reference_frames_keep_fixed_green_observations(monkeypatch):
+    import simulator.battery.generators.bench as bench_module
+    import simulator.battery.waypoints as waypoints_module
+    from simulator.battery.waypoints import melt_activity_reference_decision
+    from simulator.battery.generators.bench import activity_request_for_engine
+    from simulator.battery.migrate import to_plain
+
+    context = _migrated_extract_context(
+        "kume-2000-cao-activities.yaml",
+        "kems-051-allibert-1981.yaml",
+        "guo-2021-mgo-activity-cmas-slag.yaml",
+        "mathieu-2009-sodium-solubility-thesis.yaml",
+    )
+    kume = context.observations[
+        "kume-2000-cao-activities::kume_2000_table1_sample_1_sio2_activity"
+    ]
+    allibert_rows = tuple(
+        sorted(
+            (
+                row
+                for row in context.observations.values()
+                if row.source_id == "kems-051-allibert-1981"
+                and row.observation_id.startswith(
+                    "kems-051-allibert-1981::"
+                    "allibert_1981_table2_alumina_activity_kems"
+                )
+            ),
+            key=lambda row: row.observation_id,
+        )
+    )
+    guo_rows = tuple(
+        sorted(
+            (
+                row
+                for row in context.observations.values()
+                if row.source_id == "guo-2021-mgo-activity-cmas-slag"
+                and row.observation_id.startswith(
+                    "guo-2021-mgo-activity-cmas-slag::"
+                    "guo_2021_table5_mgo_activities_1873k"
+                )
+            ),
+            key=lambda row: row.observation_id,
+        )
+    )
+    mathieu = context.observations[
+        "mathieu-2009-sodium-solubility-thesis::"
+        "mathieu_2009_t1_acms13_cms8_gamma_na2o"
+    ]
+
+    assert kume.value.point == Decimal("1")
+    assert kume.identity.reference_state.value.endmember.phase.value is Phase.CR
+    assert len(allibert_rows) == 8
+    assert len(guo_rows) == 8
+    assert all(
+        row.identity.reference_state.is_value
+        and row.identity.reference_state.value.endmember.phase.value is Phase.CR
+        for row in (*allibert_rows, *guo_rows)
+    )
+    assert all(
+        row.identity.reference_state.value.endmember.polymorph.is_value
+        for row in (*allibert_rows, *guo_rows)
+    )
+    assert mathieu.value.point == Decimal("2.87E-7")
+    assert mathieu.identity.reference_state.value.endmember.phase.value is Phase.L
+
+    fixed_green_rows = (kume, *allibert_rows, *guo_rows, mathieu)
+    for row in fixed_green_rows:
+        original_observation = json.dumps(
+            to_plain(row), sort_keys=True, separators=(",", ":")
+        ).encode("utf-8")
+        assert melt_activity_reference_decision(row) is None
+
+        def request_bytes():
+            experiment = context.experiments[row.experiment_id]
+            request = activity_request_for_engine(
+                experiment, row, Engine.INTERNAL_ANALYTICAL.value
+            )
+            return json.dumps(
+                to_plain(request), sort_keys=True, separators=(",", ":")
+            ).encode("utf-8")
+
+        prediction = _predict(row.value.point, row.identity)
+
+        def residual_bytes():
+            residual, candidate = compile_residual(
+                row,
+                Engine.INTERNAL_ANALYTICAL,
+                context=context,
+                prediction=prediction,
+            )
+            return dumps_residual_line(residual, candidate).encode("utf-8")
+
+        current_request = request_bytes()
+        current_residual = residual_bytes()
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                waypoints_module,
+                "melt_activity_reference_decision",
+                lambda _observation: None,
+            )
+            patch.setattr(
+                bench_module,
+                "melt_activity_reference_decision",
+                lambda _observation: None,
+            )
+            green_request = request_bytes()
+            green_residual = residual_bytes()
+        assert json.dumps(
+            to_plain(row), sort_keys=True, separators=(",", ":")
+        ).encode("utf-8") == original_observation
+        assert current_request == green_request
+        assert current_residual == green_residual
+
+
+def test_precomputed_prediction_scoring_uses_owner_and_retains_flag(monkeypatch):
+    from simulator.battery.waypoints import melt_activity_reference_decision
+
+    experiment = F.tabulation_experiment()
+    reference = _unknown_reference_activity()
+    reference = replace(reference, experiment_id=experiment.experiment_id)
+    decision = melt_activity_reference_decision(reference)
+    assert decision is not None
+    prediction = replace(
+        _predict(Decimal("0.3"), decision.observation.identity),
+        notices=(),
+    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
+
+    def predictor_must_not_run(*args, **kwargs):
+        raise AssertionError("precomputed result path called a predictor")
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+        prediction=prediction,
+        predict=predictor_must_not_run,
+    )
+
+    assert decision.notice in residual.notices
+    assert reference.identity.reference_state.value.endmember.phase.is_unknown
+    assert _candidate is not None
+    assert _candidate.notices.count(decision.notice) == 1
+
+    def predict_from_prepared_frame(engine, prepared, **kwargs):
+        return _predict(Decimal("0.3"), prepared.identity)
+
+    monkeypatch.setattr(
+        score_mod, "_engine_prediction_or_unparseable_component", predict_from_prepared_frame
+    )
+    _, fresh_candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+    )
+    assert fresh_candidate is not None
+    assert fresh_candidate.notices.count(decision.notice) == 1
+
+    original_union_notices = score_mod.union_notices
+
+    def drop_compiler_candidate_notice(*groups):
+        if len(groups) == 2 and groups[1] == (decision.notice,):
+            return groups[0]
+        return original_union_notices(*groups)
+
+    with monkeypatch.context() as patch:
+        patch.setattr(score_mod, "union_notices", drop_compiler_candidate_notice)
+        with pytest.raises(AssertionError):
+            _, mutant_candidate = compile_residual(
+                reference,
+                Engine.INTERNAL_ANALYTICAL,
+                context=context,
+                prediction=prediction,
+                predict=predictor_must_not_run,
+            )
+            assert mutant_candidate is not None
+            assert mutant_candidate.notices.count(decision.notice) == 1
+
+
+def _activity_fallback_payload():
+    from simulator.battery.waypoints import (
+        MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+
+    return {
+        "reference": "activity-reference-fallback-row",
+        "key": score_mod.residual_key(
+            reference_id="activity-reference-fallback-row",
+            quantity=Quantity.ACTIVITY,
+            engine=Engine.INTERNAL_ANALYTICAL,
+            rail=Rail.MELT_ACTIVITY,
+        ),
+        "rail": Rail.MELT_ACTIVITY.value,
+        "candidate_request": {"engine": Engine.INTERNAL_ANALYTICAL.value},
+        "source_relation": SourceRelation.INDEPENDENT.value,
+        "status": ResidualStatus.MATCH.value,
+        "score_eligible": True,
+        "numeric": {
+            "operation": MetricOperation.DEX.value,
+            "unit": "dex",
+            "value": "0.2",
+            "decision_band": {"value": "0.5", "unit": "dex", "rule": "fixture"},
+        },
+        "notices": [
+            {
+                "kind": NoticeKind.FALLBACK.value,
+                "reason": f"{MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION}: assumed liquid parent; original reason=not reported",
+                "destination": MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+            }
+        ],
+    }
+
+
+def _assert_fallback_payload_excluded_from_clean_headlines(row):
+    engines = (Engine.INTERNAL_ANALYTICAL,)
+    all_numeric = score_mod.all_numeric_payload_records((row,), engines=engines)
+    melt_numeric = next(item for item in all_numeric if item["rail"] == Rail.MELT_ACTIVITY.value)
+    assert melt_numeric["n_dex"] == 0
+    measured = headline_payloads((row,), engines, tier="measured")
+    melt_measured = next(item for item in measured if item["rail"] == Rail.MELT_ACTIVITY.value)
+    assert melt_measured["n"] == 0
+    assert melt_measured["n_candidates"] == 0
+    compilation = headline_payloads((row,), engines, tier="compilation")
+    melt_compilation = next(
+        item for item in compilation if item["rail"] == Rail.MELT_ACTIVITY.value
+    )
+    assert melt_compilation["n"] == 0
+    assert [
+        (item["stratum"], item["n"])
+        for item in flagged_stratum_payloads((row,), engines)
+    ] == [(score_mod.FLAGGED_STRATUM_ACTIVITY_REFERENCE_DEFAULTED, 1)]
+
+
+def test_defaulted_activity_residual_is_only_in_flagged_numeric_stratum():
+    from simulator.battery.waypoints import (
+        MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+
+    payload = _activity_fallback_payload()
+    _assert_fallback_payload_excluded_from_clean_headlines(payload)
+    experiment = F.tabulation_experiment(experiment_id="activity-experiment")
+    reference = _unknown_reference_activity()
+    notice = Notice(
+        kind=NoticeKind.FALLBACK,
+        affected_quantities=(Quantity.ACTIVITY,),
+        reason=payload["notices"][0]["reason"],
+        origin=reference.observation_id,
+        destination=MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+    typed_residual = F.residual(
+        key=score_mod.residual_key(
+            reference_id=reference.observation_id,
+            quantity=Quantity.ACTIVITY,
+            engine=Engine.INTERNAL_ANALYTICAL,
+            rail=Rail.MELT_ACTIVITY,
+        ),
+        reference=reference.observation_id,
+        candidate="engine-result",
+        status=ResidualStatus.MATCH,
+        rail=Rail.MELT_ACTIVITY,
+        score_eligible=True,
+        notices=(notice,),
+        numeric=ResidualNumeric(
+            MetricOperation.DEX,
+            "dimensionless",
+            Decimal("0.2"),
+            DecisionBand(Decimal("0.5"), "dimensionless", "fixture"),
+        ),
+        experiment_id=experiment.experiment_id,
+        quantity=Quantity.ACTIVITY,
+    )
+    context = _context(F.work(), experiment, reference)
+    accumulator = score_mod._ScorePayloadAccumulator(
+        context, (Engine.INTERNAL_ANALYTICAL,)
+    )
+    accumulator.add(residual_to_plain(typed_residual))
+    records = accumulator.headline_records()
+    typed_all_numeric = next(
+        item
+        for item in records
+        if item["tier"] == score_mod.ALL_NUMERIC_TIER
+        and item["rail"] == Rail.MELT_ACTIVITY.value
+    )
+    typed_measured = next(
+        item
+        for item in records
+        if item["tier"] == "measured" and item["rail"] == Rail.MELT_ACTIVITY.value
+    )
+    assert typed_all_numeric["n_dex"] == 0
+    assert typed_measured["n"] == 0
+    assert [
+        (item["stratum"], item["n"]) for item in accumulator.flagged_records()
+    ] == [(score_mod.FLAGGED_STRATUM_ACTIVITY_REFERENCE_DEFAULTED, 1)]
+    typed_all_numeric_rows = score_mod.headline_rows(
+        (typed_residual,),
+        context=context,
+        tier=score_mod.ALL_NUMERIC_TIER,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+    )
+    typed_measured_rows = score_mod.headline_rows(
+        (typed_residual,),
+        context=context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+    )
+    typed_all_numeric = next(
+        item for item in typed_all_numeric_rows if item["rail"] == Rail.MELT_ACTIVITY.value
+    )
+    typed_measured = next(
+        item for item in typed_measured_rows if item["rail"] == Rail.MELT_ACTIVITY.value
+    )
+    assert typed_all_numeric["n_dex"] == 0
+    assert typed_measured["n"] == 0
+    assert [
+        (item["stratum"], item["n"])
+        for item in score_mod.flagged_stratum_rows(
+            (typed_residual,), engines=(Engine.INTERNAL_ANALYTICAL,)
+        )
+    ] == [(score_mod.FLAGGED_STRATUM_ACTIVITY_REFERENCE_DEFAULTED, 1)]
+
+
+def test_all_numeric_headline_counting_mutation_is_caught(monkeypatch):
+    original = score_mod._all_numeric_fact
+
+    def count_even_when_flagged(row, **kwargs):
+        unflagged = dict(row)
+        unflagged["notices"] = ()
+        return original(unflagged, **kwargs)
+
+    monkeypatch.setattr(score_mod, "_all_numeric_fact", count_even_when_flagged)
+    with pytest.raises(AssertionError):
+        _assert_fallback_payload_excluded_from_clean_headlines(
+            _activity_fallback_payload()
+        )
+
+
 def test_feot_conversion_notice_reaches_scorer_residual() -> None:
     experiment = F.tabulation_experiment()
     identity = F.activity_identity()
@@ -7825,6 +8289,30 @@ def test_e15_report_rows_cover_three_stolyarova_sources() -> None:
     assert "level tied to the absolute p(Ca) and p(O) scales" in report
     assert "0.473 ± 0.031 | x(SiO2) | 9 |" in report
     assert "CaO(phase unspecified) -> Ca(g) + O(g)" in report
+
+    from simulator.battery.waypoints import (
+        MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+
+    fallback_rows = [dict(row) for row in rows]
+    fallback_row = next(
+        row
+        for row in fallback_rows
+        if row["reference"].startswith("kems-053-stolyarova-1991::")
+    )
+    fallback_row["notices"] = [
+        *(fallback_row.get("notices") or ()),
+        {
+            "kind": NoticeKind.FALLBACK.value,
+            "reason": (
+                f"{MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION}: test default"
+            ),
+        },
+    ]
+    fallback_aggregate = _ScorePayloadAccumulator.from_rows(
+        fallback_rows, context=context, engines=(Engine.OPENIMCC,)
+    )
+    assert len(fallback_aggregate.e15_points) == len(aggregate.e15_points) - 1
     assert (
         "not computed: reference phase not printed; binding has no CaO(cr) K at 1933 K"
         in report

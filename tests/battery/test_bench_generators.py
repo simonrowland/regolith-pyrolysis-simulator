@@ -130,6 +130,122 @@ def test_uncontrolled_oxygen_refuses_every_engine():
     assert all(any(gap.waypoint == "oxygen_condition" for gap in result.readiness.gaps) for result in results)
 
 
+def test_activity_readiness_fills_nested_unknown_phase_and_emits_its_flag():
+    from simulator.battery.waypoints import (
+        MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION,
+    )
+    from simulator.battery.generators.bench import activity_request_for_engine
+
+    experiment = f.tabulation_experiment(T_K=Decimal("1643.15"))
+    identity = f.activity_identity(formula="SiO2", component_basis="SiO2")
+    standard_state = identity.reference_state.value
+    identity = replace(
+        identity,
+        reference_state=State.of(
+            replace(
+                standard_state,
+                endmember=replace(
+                    standard_state.endmember,
+                    phase=State.unknown("phase not reported"),
+                    polymorph=None,
+                ),
+                reference_pressure_bar=Decimal("1"),
+            )
+        ),
+    )
+    observation = f.observation(
+        "activity-readiness-unknown-phase",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.2"),
+    )
+
+    request = activity_request_for_engine(
+        experiment, observation, "internal-analytical"
+    )
+
+    assert request is not None
+    assert request.payload is not None
+    route = request.provenance["output_routes"]["reference_state"]
+    assert route["authority"] == "assumed"
+    notice = route["notice"]
+    assert notice["destination"] == MELT_ACTIVITY_REFERENCE_FALLBACK_DESTINATION
+    assert notice["reason"].startswith(f"{notice['destination']}:")
+    assert any(
+        flag["flag_id"] == "activity_reference_default"
+        and flag["notice"] == notice
+        for flag in request.readiness.flags
+    )
+
+
+def test_activity_readiness_keeps_printed_henrian_frame_mismatch():
+    from simulator.battery.enums import ReferenceStateConvention
+    from simulator.battery.generators.bench import activity_request_for_engine
+
+    experiment = f.tabulation_experiment(T_K=Decimal("1643.15"))
+    identity = f.activity_identity(
+        formula="SiO2",
+        convention=ReferenceStateConvention.HENRIAN_LIQUID,
+        component_basis="SiO2",
+    )
+    original = identity.reference_state.value
+    identity = replace(
+        identity,
+        reference_state=State.of(
+            replace(
+                original,
+                endmember=replace(
+                    original.endmember,
+                    phase=State.unknown("phase not reported"),
+                ),
+            )
+        ),
+    )
+    observation = f.observation(
+        "activity-henrian-unknown-phase",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.2"),
+    )
+
+    request = activity_request_for_engine(
+        experiment, observation, "internal-analytical"
+    )
+
+    assert request is not None
+    assert request.payload is None
+    assert any(gap.waypoint == "reference_state" for gap in request.readiness.gaps)
+    assert observation.identity.reference_state.value.convention is ReferenceStateConvention.HENRIAN_LIQUID
+
+
+def test_activity_readiness_keeps_fully_typed_crystal_reference():
+    from simulator.battery.enums import Phase
+    from simulator.battery.generators.bench import activity_request_for_engine
+
+    experiment = f.tabulation_experiment(T_K=Decimal("2000"))
+    identity = f.activity_identity(
+        formula="CaO",
+        T_K=Decimal("2000"),
+        endmember_phase=Phase.CR,
+        component_basis="CaO",
+    )
+    observation = f.observation(
+        "activity-typed-crystal-reference",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.2"),
+    )
+
+    request = activity_request_for_engine(
+        experiment, observation, "internal-analytical"
+    )
+
+    assert request is not None
+    assert request.payload is None
+    assert any(gap.waypoint == "reference_state" for gap in request.readiness.gaps)
+    assert observation.identity.reference_state.value.endmember.phase.value is Phase.CR
+
+
 def test_lpi_trace_sulfur_is_excluded_from_engine_point_composition():
     from simulator.battery.migrate import Migrator, REPO_ROOT, wt_pct_to_mole_fraction
     from simulator.battery.waypoints import _engine_printed_oxides, normalized_composition
