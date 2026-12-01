@@ -4319,6 +4319,7 @@ def assess_qualification_gate(
 def qualification_notice(gate: Mapping[str, Any]) -> dict[str, Any]:
     return {
         "kind": "melts_domain_gate",
+        "qualification_gate": dict(gate),
         "authority": AUTHORITY_EXTRAPOLATED,
         "certified_band": dict(gate.get("certified_band") or {}),
         "gate_valid": bool(gate.get("valid")),
@@ -4370,7 +4371,7 @@ def _decorate_qualification_outcome(
     ]
     for notice in engine_notices:
         if notice.get("_source") == "commissioning_notice":
-            notice["gate_valid"] = gate["valid"]
+            notice["qualification_gate"] = dict(gate)
     has_native_thermoengine_commissioning_notice = (
         cell.engine == "thermoengine"
         and any(
@@ -6156,23 +6157,18 @@ def _residual_shift_in_vs_out_of_band(
     }
 
 
-def _qualification_notice_record(
+def _qualification_gate_record(
     cell: EquilibrateCell,
 ) -> Mapping[str, Any] | None:
     for notice in cell.notices:
+        gate = notice.get("qualification_gate")
         if (
-            notice.get("_source") == "commissioning_notice"
-            and isinstance(notice.get("gate_valid"), bool)
+            isinstance(gate, Mapping)
+            and isinstance(gate.get("valid"), bool)
+            and isinstance(gate.get("failed_constraints"), (list, tuple))
         ):
-            return notice
-    return next(
-        (
-            notice
-            for notice in cell.notices
-            if notice.get("kind") == "melts_domain_gate"
-        ),
-        None,
-    )
+            return gate
+    return None
 
 
 def qualification_section(
@@ -6205,18 +6201,18 @@ def qualification_section(
         ]
         gate_verdicts = []
         for cell in group:
-            notice = _qualification_notice_record(cell)
+            gate = _qualification_gate_record(cell)
             gate_verdicts.append(
                 {
                     "pot_id": cell.pot_id,
                     "temperature_K": cell.temperature_K,
                     "gate_valid": (
-                        None if notice is None else notice.get("gate_valid")
+                        None if gate is None else gate.get("valid")
                     ),
                     "failed_constraints": (
                         []
-                        if notice is None
-                        else notice.get("failed_constraints")
+                        if gate is None
+                        else list(gate.get("failed_constraints") or ())
                     ),
                     "returned_number": bool(
                         cell.status == "ok"
