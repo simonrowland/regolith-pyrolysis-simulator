@@ -60,6 +60,7 @@ from simulator.battery.records import (
     Value,
     phase_token,
 )
+import simulator.reference_data.janaf as janaf_owner
 from simulator.reference_data.janaf import (
     COMPILATION_ROLE,
     ELEMENT_SYMBOLS,
@@ -94,7 +95,6 @@ from simulator.reference_data.janaf import (
     _checked_fusion_table_rows,
     _fusion_missing_gibbs_temperatures,
     _fusion_table_points,
-    _janaf_fusion_energy_for_pair,
     janaf_fusion_energy,
 )
 from simulator.physical_constants import BAR_PA_DECIMAL
@@ -3044,7 +3044,7 @@ def _janaf_fusion_entropy_with_crossing_reason(
         - _interpolate_table_points(solid, temperature_K, extrapolate=True)
     )
     try:
-        verdict = _janaf_fusion_energy_for_pair(
+        verdict = janaf_owner._janaf_fusion_energy_for_pair(
             oxide, solid_id, liquid_id, temperature_K
         )
     except (KeyError, ValueError) as exc:
