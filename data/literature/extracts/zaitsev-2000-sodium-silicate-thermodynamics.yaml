@@ -352,7 +352,12 @@ species:
     observations:
       - observation_id: zaitsev_2000_table4_na2o_experimental_activity
         type: activity_coefficient
-        locator: {page: 7, published_page: 535, pdf_page_index: 6, table: '4'}
+        locator:
+          page: 7
+          published_page: 535
+          pdf_page_index: 6
+          table: '4'
+          note: 'Printed error-magnitude quote: “coincided within the experimental error (1-3%)” (PDF p. 3; published p. 531); covers Table 4 experimental Na2O (29 points), Table 5 this-work Na2O (19 points), and Table 5 model activity (3 points). Kept as source context pending a decision-band ruling.'
         phase: l
         units: dimensionless activity
         standard_state:
@@ -425,6 +430,7 @@ species:
           published_page: 537
           pdf_page_index: 8
           table: '5'
+          note: 'Printed error-magnitude quote: “coincided within the experimental error (1-3%)” (PDF p. 3; published p. 531); covers Table 4 experimental Na2O (29 points), Table 5 this-work Na2O (19 points), and Table 5 model activity (3 points). Kept as source context pending a decision-band ruling.'
         phase: l
         units: dimensionless activity
         standard_state: pure liquid Na2O
@@ -463,6 +469,7 @@ species:
           published_page: 537
           pdf_page_index: 8
           table: '5'
+          note: 'Printed error-magnitude quote: “coincided within the experimental error (1-3%)” (PDF p. 3; published p. 531); covers Table 4 experimental Na2O (29 points), Table 5 this-work Na2O (19 points), and Table 5 model activity (3 points). Kept as source context pending a decision-band ruling.'
         phase: l
         units: dimensionless activity
         standard_state: pure liquid Na2O

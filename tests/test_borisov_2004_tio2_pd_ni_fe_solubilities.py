@@ -11,8 +11,9 @@ from pathlib import Path
 import pytest
 import yaml
 
-from simulator.battery.enums import Phase, PhaseRole
+from simulator.battery.enums import Phase, PhaseRole, UncertaintyKind
 from tests.battery.test_migrate import _migrate_real_extract
+from tests.helpers.literature_extract import assert_measured_values_match_green
 
 ROOT = Path(__file__).resolve().parents[1]
 SID = "borisov-2004-tio2-pd-ni-fe-solubilities"
@@ -23,6 +24,14 @@ CORPUS = Path(
 )
 TEXT = CORPUS / "text" / SID / "pdftotext-layout.txt"
 OXIDES = ("SiO2", "TiO2", "Al2O3", "MgO", "CaO")
+FEO_ACTIVITY_IDS = tuple(
+    f"borisov2004_t2_feo_row{row:02d}_activity_coefficient"
+    for row in range(1, 7)
+)
+FEO_FIT_NOTE = (
+    "Equation 6; fitted present-work relation. The slope is printed as "
+    "−1.258 ± 0.019 (1σ) (PDF p. 5; published p. 568)."
+)
 
 # Independently transcribed from the 600 dpi render of physical PDF page 2.
 # Table 1 retains the literal ditto and dash marks as printed.
@@ -223,6 +232,40 @@ def test_independent_render_grid_binds_every_table_cell_and_mutations_fail():
         _assert_transcribed_grids(changed_extract, TABLE1_RENDER, TABLE2_RENDER)
 
 
+def test_feo_fit_term_sd_is_not_propagated_to_table2_activity_rows():
+    document = _document()
+    observations = _observations(document)
+    feo_rows = [observations[observation_id][1] for observation_id in FEO_ACTIVITY_IDS]
+    assert len(feo_rows) == 6
+    assert [row["locator"]["row"] for row in feo_rows] == [
+        str(row) for row in range(7, 13)
+    ]
+    assert all(
+        row["locator"]["page"] == 2
+        and row["locator"]["published_page"] == 565
+        and row["locator"]["table"] == "2"
+        and row.get("uncertainty") is None
+        for row in feo_rows
+    )
+    fit = next(
+        row
+        for row in document["species"]["FeO"]["context"]
+        if row["observation_id"] == "borisov2004_fit_gamma_feo_eq6"
+    )
+    assert fit["locator"]["page"] == 5
+    assert fit["locator"]["published_page"] == 568
+    assert fit["locator"]["note"] == FEO_FIT_NOTE
+    assert fit["values"]["equation_as_published"] == (
+        "log γFeO = −1.258 XTiO2 + 0.176"
+    )
+    assert_measured_values_match_green(
+        document,
+        extract_path=EXTRACT,
+        root=ROOT,
+        observation_ids=set(FEO_ACTIVITY_IDS),
+    )
+
+
 def test_isolated_migration_preserves_species_conditions_and_activity_standards(tmp_path):
     document = _document()
     result = _migrate_real_extract(tmp_path, EXTRACT_NAME)
@@ -235,6 +278,8 @@ def test_isolated_migration_preserves_species_conditions_and_activity_standards(
     }
     assert set(migrated) == set(raw)
     assert len(migrated) == 57
+    for observation_id in FEO_ACTIVITY_IDS:
+        assert migrated[observation_id].uncertainty.kind is UncertaintyKind.NONE
 
     for observation_id, (container, source_row) in raw.items():
         observation = migrated[observation_id]

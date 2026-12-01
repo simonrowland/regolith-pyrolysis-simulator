@@ -3,8 +3,11 @@ from pathlib import Path
 
 import yaml
 
-from simulator.battery.enums import Phase, ReferenceStateConvention
+from simulator.battery.enums import Phase, ReferenceStateConvention, UncertaintyKind
+from simulator.battery.identity import quantity_token
 from simulator.battery.migrate import Migrator
+from simulator.battery.score import _printed_uncertainty_band
+from tests.helpers.literature_extract import assert_measured_values_match_green
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -17,6 +20,71 @@ PRIMARY_EXTRACT = ROOT / "data/literature/extracts/zaitsev-1999-na2o-sio2-pccp.y
 
 def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    range_context = (
+        'Printed error-magnitude quote: “coincided within the experimental '
+        'error (1-3%)” (PDF p. 3; published p. 531); covers Table 4 '
+        'experimental Na2O (29 points), Table 5 this-work Na2O (19 points), '
+        'and Table 5 model activity (3 points). Kept as source context '
+        'pending a decision-band ruling.'
+    )
+    table4_na2o = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"] == "zaitsev_2000_table4_na2o_experimental_activity"
+    )
+    table5_this_work = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"] == "zaitsev_2000_table5_this_work_na2o_activity"
+    )
+    table5_model = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"] == "zaitsev_2000_table5_this_work_model_na2o_activity"
+    )
+    table5_ref39 = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"] == "zaitsev_2000_table5_ref39_na2o_activity"
+    )
+    assert table4_na2o.get("uncertainty") is None
+    assert table5_this_work.get("uncertainty") is None
+    assert table5_model.get("uncertainty") is None
+    assert table4_na2o["locator"]["note"] == range_context
+    assert table5_this_work["locator"]["note"] == range_context
+    assert table5_model["locator"]["note"] == range_context
+    assert table5_ref39.get("uncertainty") is None
+    assert [
+        point["row_as_printed"]
+        for point in table4_na2o["values"]["points"]
+        if not point.get("duplicate_of_observation_id")
+    ] == ["26", "27", "28", "29"]
+    assert len(table4_na2o["values"]["points"]) == 29
+    assert sum(
+        point.get("duplicate_of_observation_id") is not None
+        for point in table4_na2o["values"]["points"]
+    ) == 25
+    assert [
+        point["row_as_printed"]
+        for point in table5_this_work["values"]["points"]
+        if not point.get("duplicate_of_observation_id")
+    ] == ["x(Na2O)=0.254; T=1557 K; this work=8.348"]
+    assert len(table5_this_work["values"]["points"]) == 19
+    assert sum(
+        point.get("duplicate_of_observation_id") is not None
+        for point in table5_this_work["values"]["points"]
+    ) == 18
+    assert len(table5_model["values"]["points"]) == 3
+    assert_measured_values_match_green(
+        document,
+        extract_path=EXTRACT,
+        root=ROOT,
+        observation_ids={
+            table4_na2o["observation_id"],
+            table5_this_work["observation_id"],
+            table5_model["observation_id"],
+        },
+    )
     migrator = Migrator(
         root=ROOT,
         index={document["source_id"]: dict(document["source"])},
@@ -29,6 +97,32 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
     assert migrator.result.validation.ok
     assert migrator.result.validation.hard_issues == ()
     assert len(migrator.result.observations) == 110
+    for parent_id, expected_count in (
+        (table4_na2o["observation_id"], 29),
+        (table5_this_work["observation_id"], 19),
+        (table5_model["observation_id"], 3),
+    ):
+        descendants = [
+            observation
+            for observation in migrator.result.observations.values()
+            if observation.source_id == document["source_id"]
+            and observation.observation_id.split("::", 1)[1].startswith(
+                f"{parent_id}::"
+            )
+        ]
+        assert len(descendants) == expected_count
+        for observation in descendants:
+            assert observation.uncertainty.kind is UncertaintyKind.NONE
+            assert observation.value.point is not None
+            quantity = quantity_token(observation.identity)
+            assert quantity is not None
+            resolution = _printed_uncertainty_band(
+                quantity,
+                observation.uncertainty,
+                observation.value.point,
+                source_observation=observation,
+            )
+            assert resolution.band is None
     assert all(
         all(
             key in (observation.point_conditions or {})

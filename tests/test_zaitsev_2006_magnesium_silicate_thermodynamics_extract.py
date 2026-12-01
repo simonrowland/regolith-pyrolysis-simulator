@@ -5,8 +5,15 @@ from pathlib import Path
 import pytest
 import yaml
 
-from simulator.battery.enums import EvidenceClass, Phase, Quantity, ValueKind
+from simulator.battery.enums import (
+    EvidenceClass,
+    Phase,
+    Quantity,
+    UncertaintyKind,
+    ValueKind,
+)
 from simulator.battery.migrate import Migrator
+from tests.helpers.literature_extract import assert_measured_values_match_green
 
 ROOT = Path(__file__).resolve().parents[1]
 SOURCE_ID = "zaitsev-2006-magnesium-silicate-thermodynamics"
@@ -39,6 +46,12 @@ FROM_OXIDES_SCHEMA_GAP = (
     "No quantity token represents formation from simple oxides; "
     "delta_fG denotes formation from the elements."
 )
+TABLE2_ACTIVITY_UNCERTAINTY = {
+    "value": 1,
+    "unit": "percent",
+    "confidence_level": "not_stated",
+    "note": 'Printed quote: “results always coincided to within measurement errors (~1%)” (PDF p. 5; published p. 339); applies to all twelve Table 2 activities.',
+}
 
 
 def _source_observation(document: dict, observation_id: str) -> dict:
@@ -126,6 +139,17 @@ def test_zaitsev_2006_printed_rows_render_pins_and_isolated_migration():
             for row in table2
         }
     ) == 6
+    for row in table2:
+        assert row["uncertainty"] == TABLE2_ACTIVITY_UNCERTAINTY
+        assert row["locator"]["page"] == 4
+        assert row["locator"]["published_page"] == 338
+        assert row["locator"]["table"] == "2"
+    assert_measured_values_match_green(
+        document,
+        extract_path=EXTRACT,
+        root=ROOT,
+        observation_ids={row["observation_id"] for row in table2},
+    )
     _assert_table4_from_oxides_frame(document)
     mutated = deepcopy(document)
     _source_observation(
@@ -242,6 +266,10 @@ def test_zaitsev_2006_printed_rows_render_pins_and_isolated_migration():
         observation.observation_id.removeprefix(prefix): observation
         for observation in result.observations.values()
     }
+    for row in table2:
+        observation = migrated[row["observation_id"]]
+        assert observation.uncertainty.kind is UncertaintyKind.PRINTED
+        assert observation.uncertainty.verbatim == TABLE2_ACTIVITY_UNCERTAINTY
     quantity_unknown = {
         observation_id
         for observation_id, observation in migrated.items()
