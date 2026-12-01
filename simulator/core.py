@@ -3990,20 +3990,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self.melt,
             **transport_kwargs,
         )
-        species_formula_registry = getattr(
-            self, "species_formula_registry", {}
+        surface_partials_Pa = dict(
+            getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
         )
-        partial_pressure_args = (
-            (evap_flux, transport['vapor_pressure_mbar'], species_formula_registry)
-            if species_formula_registry
-            else (evap_flux, transport['vapor_pressure_mbar'])
-        )
+        if not surface_partials_Pa:
+            surface_partials_Pa = self._surface_backpressure_vector_for_flux(
+                evap_flux
+            )
+        surface_partials_mbar = {
+            str(species): max(0.0, float(pressure)) / 100.0
+            for species, pressure in surface_partials_Pa.items()
+            if float(pressure) > 0.0
+        }
         self.condensation_model.configure_operating_conditions(
             wall_temperature_C=transport['pipe_temperature_C'],
-            overhead_pressure_mbar=transport['pressure_mbar'],
-            species_partial_pressures_mbar=(
-                self.overhead_model.species_partial_pressures(*partial_pressure_args)
-            ),
+            overhead_pressure_mbar=sum(surface_partials_mbar.values()),
+            species_partial_pressures_mbar=surface_partials_mbar,
             pipe_diameter_m=self.overhead_model.pipe_diameter_m,
             # The upstream vapor is evaluated at the melt-side temperature used
             # by the conductance model; the independently scheduled pipe and
@@ -16469,7 +16471,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 effective_transport_capacity=effective_transport_capacity,
             )
             self._attribute_o2_bubbler_vented_from_bleed(bleed_result)
-            self._refresh_oxygen_reservoir_transport_pO2_for_vapor()
             bleed_diag = dict(bleed_result.diagnostic or {})
             melt_offgas_O2_kg_hr = (
                 float(bleed_diag.get('melt_o2_bled_mol', 0.0) or 0.0)
@@ -16515,59 +16516,32 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # the d-485 upstream total adds cover + source partials by species.
             surface_partials_Pa = dict(capacity_surface_partials_Pa or {})
         else:
-            surface_partials_Pa = self.overhead_model.surface_cover_partials_Pa(
-                self.melt
+            surface_partials_Pa = dict(
+                getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
             )
-            committed_species = tuple(sorted(
-                str(species)
+            committed_species = tuple(
+                species
                 for species, rate in inlet_flux.species_kg_hr.items()
                 if float(rate or 0.0) > 0.0
-            ))
-            if committed_species:
-                solved_partials = dict(
-                    getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
+            )
+            if not committed_species:
+                surface_partials_Pa = (
+                    self.overhead_model.surface_cover_partials_Pa(self.melt)
                 )
-                balance_flux = self._surface_backpressure_source_flux(inlet_flux)
-                if balance_flux.species_kg_hr.get(OXYGEN_SPECIES, 0.0) > 0.0:
-                    committed_species = tuple(sorted(
-                        set(committed_species) | {OXYGEN_SPECIES}
-                    ))
-                surface_guesses = {
-                    species: max(
-                        0.0,
-                        float(solved_partials.get(species, 0.0))
-                        - surface_partials_Pa.get(species, 0.0),
-                    )
-                    for species in committed_species
-                }
-                committed_state = self.overhead_model.surface_backpressure_partials(
-                    balance_flux,
-                    self.melt,
-                    self.train,
-                    cover_partials_Pa=surface_partials_Pa,
-                    partial_pressure_guess_Pa=surface_guesses,
-                    vapor_pressure_data=self.vapor_pressures,
-                    species_formula_registry=self.species_formula_registry,
-                    species_ids=committed_species,
-                    carrier_gas=self._resolve_condensation_carrier_gas(),
+            elif not surface_partials_Pa:
+                surface_partials_Pa = (
+                    self._surface_backpressure_vector_for_flux(inlet_flux)
                 )
-                for species, pressure in committed_state[
-                    'partial_pressures_Pa'
-                ].items():
-                    label = str(species)
-                    surface_partials_Pa[label] = (
-                        surface_partials_Pa.get(label, 0.0)
-                        + max(0.0, float(pressure))
-                    )
-                self._surface_backpressure_diagnostic[
-                    'committed_flux_reprojection'
-                ] = committed_state
         self._surface_backpressure_partials_Pa = dict(surface_partials_Pa)
         self._melt_headspace_composition_mbar = {
             species: pressure / 100.0
             for species, pressure in surface_partials_Pa.items()
             if pressure > 0.0
         }
+        if finite_headspace_enabled:
+            # The next-hour transport refresh consumes the exact partial vector
+            # committed above, including the jointly solved oxygen coproduct.
+            self._refresh_oxygen_reservoir_transport_pO2_for_vapor()
         if capacity_result is not None and effective_transport_capacity is None:
             self.overhead.transport_saturation_pct = (
                 capacity_result.saturation.combined * 100.0
