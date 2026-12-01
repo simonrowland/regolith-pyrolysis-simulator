@@ -402,18 +402,20 @@ def _admission_rejection(
     if not isinstance(payload, Mapping):
         return "payload.type"
 
-    def has_finite_json_numbers(value: Any) -> bool:
+    def has_encodable_json_numbers(value: Any) -> bool:
         if isinstance(value, Mapping):
             return all(
-                isinstance(key, str) and has_finite_json_numbers(item)
+                isinstance(key, str) and has_encodable_json_numbers(item)
                 for key, item in value.items()
             )
         if isinstance(value, (list, tuple)):
-            return all(has_finite_json_numbers(item) for item in value)
+            return all(has_encodable_json_numbers(item) for item in value)
         if isinstance(value, bool) or value is None or isinstance(value, str):
             return True
-        if isinstance(value, (int, float)):
-            return _is_finite_cache_number(value)
+        if isinstance(value, int):
+            return True
+        if isinstance(value, float):
+            return math.isfinite(value)
         return False
 
     def valid_string_sequence(value: Any) -> bool:
@@ -529,7 +531,7 @@ def _admission_rejection(
                 return False
         return True
 
-    if not has_finite_json_numbers(payload):
+    if not has_encodable_json_numbers(payload):
         return "payload.json_number"
     if artifact == "freeze_gate_curve":
         if not keys:
@@ -790,6 +792,8 @@ def _decode_payload_for_admission(
                     keys[0],
                     payload,
                 )
+            except _ReducedRealAuthoritySchemaInvalid:
+                return None
             except RuntimeError as exc:
                 # The caller decides whether a corrupt replay is a PT-0
                 # collision or a PT-1 persistent-store error.
@@ -990,6 +994,10 @@ class UncacheablePayload(ValueError):
             f"{artifact} payload is not replayable for cache key {key_hash}"
         )
         super().__init__(self.reason)
+
+
+class _ReducedRealAuthoritySchemaInvalid(RuntimeError):
+    """An invalid payload schema is a replay miss, not authority corruption."""
 
 
 def _authoritative_melt_fO2_log(sim: Any) -> float:
@@ -1381,11 +1389,6 @@ class PT0DeterminismStore:
         if not self._cached_real_binding_eligible(sim):
             self._mark_uncacheable_capture(sim)
             return
-        validate_reduced_real_equilibrium_record_key(
-            "equilibrium_post_record",
-            key,
-            payload,
-        )
         readback_policy_miss = False
         try:
             readback_policy_miss = self._store(
@@ -1898,14 +1901,7 @@ class PT0DeterminismStore:
             raise indexability_error
         incoming_disclosures = _resolve_law_disclosures(law_disclosures)
         key_bytes = canonical_json_bytes(key)
-        payload_bytes = canonical_json_bytes(payload)
-        payload_codec_version = _payload_codec_version(artifact)
-        repair_notices_json = encode_repair_notices_json(repair_notices)
         key_hash = _sha256(key_bytes)
-        payload_hash = _sha256(payload_bytes)
-        physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
-        physics_bucket_bytes = canonical_json_bytes(physics_bucket_key)
-        physics_bucket_hash = _sha256(physics_bucket_bytes)
         if self.strict_vapor_gate:
             assert_strict_vapor_pt1_row(
                 artifact=artifact,
@@ -1913,13 +1909,30 @@ class PT0DeterminismStore:
                 payload=payload,
                 key_hash=key_hash,
             )
+        payload_codec_version = _payload_codec_version(artifact)
+        if _admission_rejection(
+            artifact,
+            payload,
+            payload_codec_version=payload_codec_version,
+            keys=(key,),
+        ) == "payload.json_number":
+            raise UncacheablePayload(artifact, key_hash)
         decoded_payload = _decode_payload_for_admission(
             artifact,
             payload,
             payload_codec_version=payload_codec_version,
             keys=(key,),
         )
-        readback_policy_miss = False
+        try:
+            payload_bytes = canonical_json_bytes(payload)
+        except PT0NonFinitePayload as exc:
+            raise UncacheablePayload(artifact, key_hash) from exc
+        repair_notices_json = encode_repair_notices_json(repair_notices)
+        payload_hash = _sha256(payload_bytes)
+        physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+        physics_bucket_bytes = canonical_json_bytes(physics_bucket_key)
+        physics_bucket_hash = _sha256(physics_bucket_bytes)
+        readback_policy_miss = decoded_payload is None
         existing = self._entries.get(key_hash)
         existing_decoded = None
         if existing is not None:
@@ -1954,9 +1967,6 @@ class PT0DeterminismStore:
                 effective_notices_json = repair_notices_json
         else:
             effective_notices_json = repair_notices_json
-        if decoded_payload is None and self.persistent_store is None:
-            self.last_cache_state = None
-            return True
         self.capture_sequence.append(
             {
                 "artifact": artifact,
@@ -2010,17 +2020,20 @@ class PT0DeterminismStore:
             "key": copy.deepcopy(dict(key)),
             "key_hash": key_hash,
             "key_bytes": key_bytes.decode("utf-8"),
-            "payload": copy.deepcopy(dict(payload)),
+            "payload": copy.deepcopy(payload),
             "payload_hash": payload_hash,
             "payload_codec_version": payload_codec_version,
             "repair_notices_json": effective_notices_json,
             "law_disclosures": incoming_disclosures,
             "physics_bucket_key": copy.deepcopy(dict(physics_bucket_key)),
             "physics_bucket_hash": physics_bucket_hash,
-            "cache_state": "live_fill",
+            "cache_state": "live_fill" if decoded_payload is not None else None,
         }
         self._entries[key_hash] = entry
         self.physics_bucket_entries.setdefault(physics_bucket_hash, key_hash)
+        if decoded_payload is None:
+            self.last_cache_state = None
+            return True
         self.live_fills += 1
         self.last_cache_state = "live_fill"
         self._record_cache_event(artifact, "live_fill")
@@ -2350,6 +2363,7 @@ class PT0DeterminismStore:
         entry = self._entries.get(key_hash) if key_hash is not None else None
         checked_hashes: set[str] = set()
         if entry is not None:
+            entry = _pt0_stored_row_mapping(entry)
             checked_hashes.add(str(key_hash))
             if (
                 entry.get("artifact") == artifact
@@ -2375,6 +2389,7 @@ class PT0DeterminismStore:
         for candidate_hash, candidate in self._entries.items():
             if candidate_hash in checked_hashes:
                 continue
+            candidate = _pt0_stored_row_mapping(candidate)
             if (
                 candidate.get("artifact") != artifact
                 or candidate.get("physics_bucket_hash") != physics_bucket_hash
@@ -3101,6 +3116,14 @@ def _validate_pt1_equilibrium_key_dependency_fields(
         )
 
 
+def _pt0_stored_row_mapping(raw_row: Any) -> Mapping[str, Any]:
+    if not isinstance(raw_row, Mapping):
+        raise PT0CacheCollision(
+            "PT-0 stored row envelope must be a mapping"
+        )
+    return raw_row
+
+
 def _admit_stored_row(
     raw_row: Mapping[str, Any],
     *,
@@ -3146,10 +3169,7 @@ def _admit_stored_row(
     )
 
     if store_kind == "pt0":
-        if not isinstance(raw_row, Mapping):
-            raise PT0CacheCollision(
-                "PT-0 stored row envelope must be a mapping"
-            )
+        raw_row = _pt0_stored_row_mapping(raw_row)
         for required_field in ("key", "payload"):
             if required_field not in raw_row:
                 raise PT0CacheCollision(
@@ -6553,7 +6573,7 @@ def validate_reduced_real_equilibrium_record_key(
             "row authority metadata"
         )
     if authority.get("schema") != "reduced-real-authority-v1":
-        raise RuntimeError(
+        raise _ReducedRealAuthoritySchemaInvalid(
             "PT-1 reduced-real equilibrium_post_record rows require "
             "reduced-real-authority-v1 metadata"
         )

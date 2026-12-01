@@ -16,6 +16,7 @@ import simulator.reduced_real_determinism as rrd
 from simulator.chemistry.kernel import ChemistryIntent
 from simulator.melt_backend.base import EquilibriumResult
 from simulator.reduced_real_determinism import (
+    PT0CacheMiss,
     PT0DeterminismStore,
     PT1PersistentEquilibriumStore,
     canonical_json_bytes,
@@ -436,7 +437,7 @@ def test_pt1_put_writes_missing_authority_shape_then_reader_misses(
     ) is None
 
 
-def test_pt1_invalid_stored_authority_schema_is_corruption(
+def test_pt1_invalid_stored_authority_schema_misses_and_is_replaceable(
     tmp_path: Path,
 ) -> None:
     db_path = tmp_path / "invalid-authority-schema.sqlite"
@@ -463,16 +464,33 @@ def test_pt1_invalid_stored_authority_schema_is_corruption(
             (payload_bytes, hashlib.sha256(payload_bytes).hexdigest(), key_hash),
         )
 
-    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
-        PT1PersistentEquilibriumStore(db_path).get(
-            artifact="equilibrium_post_record",
-            key=key,
-            key_bytes=key_bytes,
-            key_hash=key_hash,
-        )
+    store = PT1PersistentEquilibriumStore(db_path)
+    assert store.get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is None
+
+    current_payload = _interpolation_payload(
+        liquid_fraction=0.7,
+        sio_pa=7.0,
+    )
+    PT0DeterminismStore("capture", db_path=db_path)._store(
+        "equilibrium_post_record",
+        key,
+        current_payload,
+        law_disclosures=[],
+    )
+    assert PT1PersistentEquilibriumStore(db_path).get(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
 
 
-def test_pt0_invalid_authority_on_well_shaped_payload_is_loud() -> None:
+def test_pt0_invalid_authority_schema_misses_and_is_replaceable() -> None:
     artifact = "equilibrium_post_record"
     key = _interpolation_key(
         "pt0-invalid-authority",
@@ -487,8 +505,11 @@ def test_pt0_invalid_authority_on_well_shaped_payload_is_loud() -> None:
     entry["payload"]["authority"]["schema"] = "invalid-schema"
     entry["payload_hash"] = rrd._sha256(canonical_json_bytes(entry["payload"]))
 
-    with pytest.raises(rrd.PT0CacheCollision):
+    with pytest.raises(PT0CacheMiss):
         store._lookup(artifact, key)
+
+    store._store(artifact, key, payload, law_disclosures=[])
+    assert store._lookup(artifact, key) == payload
 
 
 @pytest.mark.parametrize(
