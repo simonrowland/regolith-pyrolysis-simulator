@@ -630,6 +630,41 @@ def test_c2a_staged_operator_cap_truncates_last_stage_with_typed_flag():
     }]
 
 
+@pytest.mark.parametrize(
+    (
+        "dt_s",
+        "max_hours",
+        "expected_steps",
+        "expected_elapsed_h",
+        "stage",
+        "hours_lost",
+    ),
+    [
+        (3600.0, 8.0, 8, 8.0, "cool_for_na_shuttle", 1.0),
+        (3600.0, 4.0, 4, 4.0, "sio_window", 5.0),
+        (3600.0, 7.0, 7, 7.0, "fe_hot_hold", 2.0),
+        (2160.0, 8.0, 14, 8.4, "cool_for_na_shuttle", 1.2),
+    ],
+)
+def test_c2a_cap_on_stage_boundary_flags_first_stage_losing_time(
+    dt_s: float,
+    max_hours: float,
+    expected_steps: int,
+    expected_elapsed_h: float,
+    stage: str,
+    hours_lost: float,
+):
+    result = _run_staged_fixed_duration(dt_s, max_hours=max_hours)
+
+    assert result["steps"] == expected_steps
+    assert result["elapsed_h"] == pytest.approx(expected_elapsed_h)
+    assert result["termination"]["flags"] == [{
+        "type": "staged_duration_truncated_by_campaign_cap",
+        "stage_name": stage,
+        "hours_lost": pytest.approx(hours_lost),
+    }]
+
+
 def test_c2a_staged_depletion_rounding_flag_uses_executed_steps():
     result = _run_staged_depletion(2160.0)
 

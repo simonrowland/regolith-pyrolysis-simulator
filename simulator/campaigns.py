@@ -1972,6 +1972,8 @@ class CampaignManager:
         campaign_hour: float,
         stages: list[dict] | None = None,
         stage_plan: list[tuple[dict, int, int, bool]] | None = None,
+        *,
+        at_step_end: bool = False,
     ) -> dict | None:
         if stages is None:
             stages = self._c2a_staged_enabled_stages()
@@ -1979,13 +1981,40 @@ class CampaignManager:
             self._c2a_staged_depletion_flux_decay_fraction() <= 0.0
             and not self._c2a_staged_has_log_slope_depletion(stages)
         ):
+            if at_step_end:
+                # At cap evaluation, campaign_hour names the last interval's
+                # start. Advance its integer step index once to select the
+                # stage that first loses time; at hourly dt this is +1 h.
+                step = self._process_step_count_at_hour(campaign_hour) + 1
+                campaign_hour = self._process_time_at_step(step)
             return self._c2a_staged_stage_by_hour(
                 campaign_hour,
                 stages,
                 stage_plan,
             )
         idx = min(max(0, int(self._c2a_staged_stage_idx)), len(stages) - 1)
+        if at_step_end:
+            if stage_plan is None:
+                stage_plan = self._c2a_staged_stage_plan(stages)
+            stage_elapsed_steps = self._c2a_staged_stage_elapsed_steps(
+                campaign_hour
+            )
+            if stage_elapsed_steps >= stage_plan[idx][2]:
+                idx = min(idx + 1, len(stages) - 1)
         return stages[idx]
+
+    def _c2a_staged_stage_elapsed_steps(self, campaign_hour: float) -> int:
+        """Count this interval within the runtime-active C2A stage."""
+
+        # Completed-in-stage steps are (current start index - stage start
+        # index + current interval). Both counts are unitless step indices.
+        return (
+            self._process_step_count_at_hour(campaign_hour)
+            - self._process_step_count_at_hour(
+                self._c2a_staged_stage_start_hour
+            )
+            + 1
+        )
 
     @staticmethod
     def _c2a_staged_stage_label(stage: Mapping) -> str:
@@ -3267,6 +3296,7 @@ class CampaignManager:
                             melt.campaign_hour,
                             staged_stages,
                             stage_plan,
+                            at_step_end=True,
                         )
                         assert active_stage is not None
                         truncation_flag = self._c2a_staged_cap_truncation_flag(
@@ -3485,12 +3515,8 @@ class CampaignManager:
             endpoint = stage.get('endpoint', {})
             if not isinstance(endpoint, Mapping):
                 endpoint = {}
-            stage_elapsed_steps = (
-                self._process_step_count_at_hour(melt.campaign_hour)
-                - self._process_step_count_at_hour(
-                    self._c2a_staged_stage_start_hour
-                )
-                + 1
+            stage_elapsed_steps = self._c2a_staged_stage_elapsed_steps(
+                melt.campaign_hour
             )
             stage_elapsed_h = self._process_time_at_step(stage_elapsed_steps)
             duration_steps = stage_plan[stage_idx][2]
