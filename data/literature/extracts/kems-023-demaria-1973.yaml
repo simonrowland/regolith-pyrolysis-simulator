@@ -149,7 +149,7 @@ species:
           published_page: 175
           pdf_page_index: 1
           section: 'body'
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: silver-calibrated KEMS absolute partial pressures referred to previous paper; units
         atm in Table I
       regime: kems_effusion
@@ -230,7 +230,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Na(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -272,14 +272,16 @@ species:
           composition_source_kind: published_same_sample_bulk_analysis
           composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
           composition_source: &comp_source_10017 >-
-            Lunar Sample Compendium entry lpi-compendium-10017, Table 1a, Maxwell70 GSC complete bulk
-            analysis. Selection rule: use the first complete named whole-sample bulk-analysis column after
-            the reference summary, excluding component and clast analyses; do not average analyses. This
-            composition is a cross-source same-sample proxy, not a composition printed by DeMaria 1973.
+            Lunar Sample Compendium entry lpi-compendium-10017, Table 1a, Maxwell70 GSC whole-sample
+            assay. The source also prints elemental S = 0.22 wt% (0.0022 mass fraction); it is excluded
+            from the engine input because no sulfur-bearing species are in the engine feed. Selection rule:
+            use the first complete named whole-sample bulk-analysis column after the reference summary,
+            excluding component and clast analyses; do not average analyses. This composition is a
+            cross-source same-sample proxy, not a composition printed by DeMaria 1973.
           composition_source_locator: &comp_locator_10017
             source_id: lpi-compendium-10017
-            published_pages: 'PDF p. 7, Table 1a'
-            quote: Maxwell70 GSC complete bulk analysis for Apollo 10017
+            published_pages: 'PDF p. 7, Table 1a, S% row, Maxwell70 GSC column'
+            quote: 'Maxwell70 GSC Apollo 10017: S = 0.22 wt% (0.0022 mass fraction); image checked'
           sample_oxide_composition_wt_pct: &comp_oxides_10017
             SiO2: 40.78
             TiO2: 11.71
@@ -335,7 +337,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Na(g) over lunar sample 12073; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -433,7 +435,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Na(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -694,7 +696,7 @@ species:
           figure: '1'
           published_page: 177
           pdf_page_index: 3
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: lg P_Na (Atm.) as printed on Fig. 1; not digitised
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -745,7 +747,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Fe(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -894,7 +896,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Fe(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1083,7 +1085,7 @@ species:
           figure: '3'
           published_page: 177
           pdf_page_index: 3
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: lg P_Fe (Atm.) as printed on Fig. 3; not digitised
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1137,7 +1139,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Mg(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1268,7 +1270,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Mg(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1437,7 +1439,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of SiO(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1586,7 +1588,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of SiO(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1775,7 +1777,7 @@ species:
           figure: '2'
           published_page: 177
           pdf_page_index: 3
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: lg P_SiO (Atm.) as printed on Fig. 2; not digitised
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1825,7 +1827,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Ca(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1933,7 +1935,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Ca(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2072,7 +2074,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of TiO(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2153,7 +2155,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of TiO(g) over lunar sample 12073; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2234,7 +2236,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of TiO(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2353,7 +2355,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Al(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2408,7 +2410,7 @@ species:
           table: '1'
           published_page: 176
           pdf_page_index: 2
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Al(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2495,7 +2497,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of K(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2532,7 +2534,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of O(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2569,7 +2571,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Cr(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2606,7 +2608,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Mn(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2643,7 +2645,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of SiO2(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2680,7 +2682,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of O2(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2717,7 +2719,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of FeO(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2754,7 +2756,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of AlO(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2791,7 +2793,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Al2O(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -2828,7 +2830,7 @@ species:
         locator:
           published_page: 175
           pdf_page_index: 1
-          note: 'Page image checked; no condensed-sample phase is stated in this work (pp. 175-181).'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of TiO2(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)

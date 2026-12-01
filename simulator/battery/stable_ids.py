@@ -217,7 +217,10 @@ def series_row_extra(
         }
         if retained_conditions:
             residual["point_conditions"] = retained_conditions
-        else:
+        elif is_demaria_derived_step:
+            # Only this extract added point-condition annotations after its
+            # legacy IDs were minted. Other sources keep even an empty map in
+            # the content fingerprint, as they did at green.
             residual.pop("point_conditions")
     if residual:
         blob = json.dumps(residual, sort_keys=True, default=str, separators=(",", ":"))
