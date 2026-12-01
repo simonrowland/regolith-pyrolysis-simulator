@@ -18152,6 +18152,30 @@ def test_magemin_two_printed_pair_sigmas_pin_residual_band(
         residual.numeric.decision_band.value
     )
 
+    combine_pairs = janaf_owner._fusion_conversion_uncertainty_for_pairs
+
+    def combine_without_source(pairs):
+        return combine_pairs(pairs[-1:])
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            janaf_owner,
+            "_fusion_conversion_uncertainty_for_pairs",
+            combine_without_source,
+        )
+        mutated_residual, _candidate = score_module.compile_residual(
+            reference,
+            Engine.MAGEMIN,
+            context=_context(F.work(), experiment, reference, review="reviewed"),
+            prediction=prediction,
+        )
+        assert mutated_residual.numeric is not None
+        assert mutated_residual.numeric.decision_band is not None
+        with pytest.raises(AssertionError):
+            assert mutated_residual.numeric.decision_band.value == Decimal(
+                "0.1980261244948086299182499001"
+            )
+
 
 def test_magemin_noop_crystal_conversion_emits_no_fusion_notice() -> None:
     from simulator.battery.score import fusion_comparison_reference
@@ -19036,6 +19060,7 @@ def test_guo_mgo_periclase_reference_matches_magemin_native_basis() -> None:
     from simulator.battery.generators.bench import (
         _ENGINE_REPORTED_ACTIVITY,
         _reference_matches,
+        activity_request_for_engine,
     )
     from simulator.battery.score import fusion_comparison_reference
 
@@ -19045,6 +19070,9 @@ def test_guo_mgo_periclase_reference_matches_magemin_native_basis() -> None:
     reference = next(
         row for row in observations.values()
         if row.identity.species.formula == "MgO"
+        and row.identity.temperature_K is not None
+        and row.identity.temperature_K.is_value
+        and Decimal(str(row.identity.temperature_K.value)) == Decimal("1873")
     )
     converted = fusion_comparison_reference(reference, engine=Engine.MAGEMIN)
     standard = converted.identity.reference_state.value
@@ -19054,6 +19082,40 @@ def test_guo_mgo_periclase_reference_matches_magemin_native_basis() -> None:
     assert _reference_matches(
         standard, _ENGINE_REPORTED_ACTIVITY["magemin"], "magemin"
     ) == (True, "raoultian_native_crystal_activity")
+
+    measurement_band = Uncertainty(
+        kind=UncertaintyKind.PRINTED,
+        verbatim="±0.10 dex",
+        locator=F.loc(page=4, table="2"),
+        value=Decimal("0.10"),
+        basis="dex",
+    )
+    unset_reference = replace(
+        reference,
+        identity=_without_activity_reference_polymorph(reference.identity),
+        uncertainty=measurement_band,
+    )
+    inferred = fusion_comparison_reference(
+        unset_reference, engine=Engine.MAGEMIN
+    )
+
+    assert inferred.value.point == unset_reference.value.point
+    assert inferred.uncertainty == measurement_band
+    inferred_standard = inferred.identity.reference_state.value
+    assert inferred_standard.endmember.polymorph.value is Polymorph.PERICLASE
+    assert not any(
+        notice.reason.startswith("MAGEMin native solid-reference conversion;")
+        or "target_pair=" in (notice.band or "")
+        for notice in inferred.notices
+    )
+    readiness = activity_request_for_engine(
+        _experiments[reference.experiment_id],
+        inferred,
+        Engine.MAGEMIN.value,
+    )
+    assert readiness is not None
+    assert readiness.readiness.status.value == "ready", readiness.readiness.gaps
+    assert readiness.payload is not None
 
 
 def _raw_janaf_formation_gibbs_at(table_id: str, temperature_K: Decimal) -> Decimal:
