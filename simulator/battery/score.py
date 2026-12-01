@@ -2552,6 +2552,30 @@ def _is_calibration_not_grounded_reason(reason: object) -> bool:
     return isinstance(reason, str) and reason.startswith("calibration_not_grounded:")
 
 
+def _is_band_preserved_unverified_apparatus_notice(
+    notice: Notice | Mapping[str, object],
+) -> bool:
+    if isinstance(notice, Notice):
+        kind = notice.kind.value
+        reason = notice.reason
+    else:
+        kind = notice.get("kind")
+        reason = notice.get("reason")
+    return kind == NoticeKind.UNVERIFIED_APPARATUS.value and (
+        _is_calibration_not_grounded_reason(reason)
+        or (
+            isinstance(reason, str)
+            and reason.startswith(("method_unknown:", "apparatus_unverified:"))
+        )
+    )
+
+
+def _has_band_preserved_unverified_apparatus_flag(
+    notices: Iterable[Notice | Mapping[str, object]],
+) -> bool:
+    return any(_is_band_preserved_unverified_apparatus_notice(item) for item in notices)
+
+
 def _is_fusion_conversion_notice(notice: Notice) -> bool:
     return _is_fusion_conversion_reason(notice.reason)
 
@@ -5946,15 +5970,13 @@ def _observation_flagged_strata(
     )
 
 
-def _has_ungrounded_kems_partial_pressure_calibration(
-    observation: Observation,
+def _has_ungrounded_kems_calibration(
     experiment: Experiment | None,
 ) -> bool:
-    identity = observation.identity
+    """Detect empirical Knudsen rows that cannot donate calibration evidence."""
+
     if (
         experiment is None
-        or not isinstance(identity, Identity)
-        or quantity_token(identity) is not Quantity.P_PARTIAL
         or not experiment.method.is_value
         or experiment.method.value is not MethodToken.KNUDSEN_EFFUSION
     ):
@@ -5980,9 +6002,7 @@ def _kems_replicate_groups(
         if quantity is not Quantity.P_PARTIAL or not isinstance(identity, Identity):
             continue
         experiment = experiments.get(observation.experiment_id)
-        if _has_ungrounded_kems_partial_pressure_calibration(
-            observation, experiment
-        ):
+        if _has_ungrounded_kems_calibration(experiment):
             continue
         strata = _observation_flagged_strata(
             observation, experiments, point_observations_by_experiment, benches
@@ -6051,9 +6071,7 @@ def _derive_kems_partial_pressure_band(
         if quantity is not Quantity.P_PARTIAL or not isinstance(identity, Identity):
             continue
         experiment = experiments.get(observation.experiment_id)
-        if _has_ungrounded_kems_partial_pressure_calibration(
-            observation, experiment
-        ):
+        if _has_ungrounded_kems_calibration(experiment):
             continue
         strata = _observation_flagged_strata(
             observation, experiments, point_observations_by_experiment, benches
@@ -7457,6 +7475,9 @@ def _source_band_catalog(
     )
 
     comparison_ids = {row.observation_id for row in comparison_candidates(context)}
+    point_observations_by_experiment = _partial_pressure_observations_by_experiment(
+        context.observations.values()
+    )
     sources: dict[str, dict[str, dict[str, object]]] = defaultdict(dict)
     identities: dict[str, Identity] = {}
     group_keys: dict[str, dict[str, object]] = {}
@@ -7475,13 +7496,21 @@ def _source_band_catalog(
             continue
         identity = parent.identity
         experiment = context.experiments.get(parent.experiment_id)
-        if (
-            not compilation
-            and parent.observation_id in comparison_ids
-            and _has_ungrounded_kems_partial_pressure_calibration(
-                parent, experiment
+        if not compilation and parent.observation_id in comparison_ids:
+            if _has_ungrounded_kems_calibration(experiment):
+                continue
+            strata = _observation_flagged_strata(
+                parent,
+                context.experiments,
+                point_observations_by_experiment,
+                context.benches,
             )
-        ):
+        else:
+            strata = flagged_strata(parent.notices)
+        if {
+            FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+            FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        }.intersection(strata):
             continue
         alignment_template: dict[str, object] | None = None
         alignment_profile: object | None = None
@@ -19141,8 +19170,11 @@ def _compile_residual_with_lineage(
         and evidence_class.value is EvidenceClass.FIGURE_ONLY
     ):
         band_preserving_kinds.add(NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG)
+    # d-055 and d-488 preserve the printed band for the ruled apparatus facts.
     has_no_band_flag = any(
-        notice.kind not in band_preserving_kinds for notice in flagged_notices
+        notice.kind not in band_preserving_kinds
+        and not _is_band_preserved_unverified_apparatus_notice(notice)
+        for notice in flagged_notices
     ) or fusion_band_refusal is not None
     if has_no_band_flag:
         numeric = replace(numeric, decision_band=None)
@@ -20381,6 +20413,9 @@ def _e15_axis_component(observation: Observation, series: str) -> str | None:
 def _e15_residual_point(
     row: Residual | Mapping[str, object], observation: Observation | None
 ) -> _E15ResidualPoint | None:
+    notices = row.notices if isinstance(row, Residual) else row.get("notices") or ()
+    if _has_band_preserved_unverified_apparatus_flag(notices):
+        return None
     if (
         observation is None
         or observation.source_id not in _E15_LEVEL_BASIS
@@ -23122,7 +23157,11 @@ def _all_numeric_fact(
 
     numeric = row.get("numeric")
     rail = str(row.get("rail") or "")
-    if not rail or not isinstance(numeric, Mapping):
+    if (
+        not rail
+        or not isinstance(numeric, Mapping)
+        or _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
+    ):
         return None
     if value is None:
         raw = numeric.get("value")

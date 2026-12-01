@@ -322,6 +322,57 @@ def test_candidate_flag_spelling_drives_display_and_group_statistics() -> None:
     assert flagged["flags"] == ["unverified_apparatus"]
 
 
+@pytest.mark.parametrize(
+    "reason",
+    (
+        "calibration_not_grounded: no calibration is recorded",
+        "method_unknown: method is not stated",
+        "apparatus_unverified: geometry is not verified",
+    ),
+)
+def test_preserved_uapp_band_stays_out_of_unflagged_group_rms(
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+) -> None:
+    preserved = _residual("fe-calibration-preserved", predicted=10.0)
+    preserved["candidate_observation"]["identity"]["quantity"] = {
+        "tag": "value",
+        "value": "p_partial",
+    }
+    preserved["numeric"]["decision_band"] = {
+        "value": "0.01",
+        "unit": "dimensionless",
+        "rule": "printed_2sigma_reading",
+    }
+    preserved["notices"] = [
+        {
+            "kind": NoticeKind.UNVERIFIED_APPARATUS.value,
+            "reason": reason,
+        }
+    ]
+    ordinary = _residual("fe-unflagged", predicted=10.0**0.3)
+    rows = [ordinary, preserved]
+
+    def assert_only_ordinary_in_unflagged_rms(group_rows):
+        iron = next(row for row in group_rows["rows"] if row["species"] == "Fe")
+        assert iron["rms_unflagged_only"] == pytest.approx(0.3)
+        assert iron["flagged_n"] == 1
+
+    assert_only_ordinary_in_unflagged_rms(
+        leaderboard_module.leaderboard(rows, feedstock="all", level="group")
+    )
+
+    # Mutation probe: if the leaderboard drops the preserved row's flag, its
+    # residual enters rms_unflagged_only and breaks the invariant above.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(leaderboard_module, "_row_flags", lambda *_args, **_kwargs: [])
+        mutated = leaderboard_module.leaderboard(
+            rows, feedstock="all", level="group"
+        )
+        with pytest.raises(AssertionError):
+            assert_only_ordinary_in_unflagged_rms(mutated)
+
+
 def test_speciesless_refusals_count_and_are_marked_unattributed(
     tmp_path: Path,
 ) -> None:

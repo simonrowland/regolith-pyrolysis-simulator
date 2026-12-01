@@ -589,6 +589,98 @@ def test_source_band_catalog_preserves_series_cell_alignment_groups(
     assert all(band.value == _Z95 * _MAD_NORMAL_SCALE for band in bands.values())
 
 
+@pytest.mark.parametrize(
+    "apparatus_reason",
+    (
+        None,
+        "method_unknown: published activity has no stated method",
+        "apparatus_unverified: geometry is not verified",
+    ),
+)
+@pytest.mark.parametrize("tier", ("empirical", "compilation"))
+def test_preserved_uapp_rows_do_not_donate_to_derived_or_ratchet_bands(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    apparatus_reason: str | None,
+    tier: str,
+) -> None:
+    import simulator.battery.score as score_module
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+    )
+
+    experiment, rows, origins = _observations(
+        (Decimal("1"), Decimal("2"), Decimal("20")),
+        tier=tier,
+        source_ids=("clean-source-a", "clean-source-b", "flagged-source"),
+    )
+    ruled_reason = apparatus_reason or "calibration_not_grounded: no calibration"
+    flagged = replace(
+        rows[-1],
+        notices=(
+            Notice(
+                kind=NoticeKind.UNVERIFIED_APPARATUS,
+                affected_quantities=(Quantity.DELTA_FG,),
+                reason=ruled_reason,
+                origin=rows[-1].observation_id,
+            ),
+        ),
+    )
+    context = _context(tmp_path, (*rows[:2], flagged), origins, experiment)
+    flagged_source = flagged.source_id
+    assert flagged_source is not None
+    target_stratum = (
+        FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED
+        if apparatus_reason is None
+        else FLAGGED_STRATUM_UNVERIFIED_APPARATUS
+    )
+    if tier == "empirical":
+        actual_strata = score_module._observation_flagged_strata(
+            flagged, context.experiments, {}
+        )
+    else:
+        actual_strata = score_module.flagged_strata(flagged.notices)
+    assert target_stratum in actual_strata
+    bands, records, _no_band_reasons = _source_band_catalog(context, {})
+    assert len(bands) == 1
+    assert len(records) == 1
+    expected_sources = ["clean-source-a", "clean-source-b"]
+    assert records[0]["source_ids"] == expected_sources
+
+    assert update_decision_band_ratchet(context) == 1
+    ratchet_path = tmp_path / score_module.DECISION_BAND_RATCHET_RELATIVE_PATH
+    ratchet = yaml.safe_load(ratchet_path.read_text(encoding="utf-8"))
+    assert ratchet["groups"][0]["source_ids"] == expected_sources
+    assert flagged_source not in ratchet["groups"][0]["source_ids"]
+
+    # Mutation probe: if the flagged-stratum filter is removed, the flagged
+    # source donates to the derived-band record and changes the ratchet cohort.
+    def assert_unflagged_sources_only(mutated_records):
+        assert mutated_records[0]["source_ids"] == expected_sources
+
+    with monkeypatch.context() as mutation:
+        if tier == "empirical":
+            mutation.setattr(
+                score_module,
+                "_observation_flagged_strata",
+                lambda *_args, **_kwargs: (),
+            )
+        else:
+            mutation.setattr(score_module, "flagged_strata", lambda *_args: ())
+        _mutated_bands, mutated_records, _reasons = _source_band_catalog(
+            context, {}
+        )
+        with pytest.raises(AssertionError):
+            assert_unflagged_sources_only(mutated_records)
+        update_decision_band_ratchet(context)
+        mutated_ratchet = yaml.safe_load(
+            ratchet_path.read_text(encoding="utf-8")
+        )
+        with pytest.raises(AssertionError):
+            assert_unflagged_sources_only(mutated_ratchet["groups"])
+
+
 def test_valence_basis_is_part_of_source_alignment_key() -> None:
     first_basis = ValenceBasis(
         numerator_oxidation_states=(2,),
