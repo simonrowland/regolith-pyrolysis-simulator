@@ -57,12 +57,12 @@ from simulator.melt_backend.pure_phase_janaf_score import (
     CASIO3_FUSION_LIQUID_RANGE_K,
     CASIO3_FUSION_SOLID_RANGE_K,
     casio3_fusion_delta_g_dcp_zero_kJ_mol,
-    casio3_fusion_model_systematic_dex,
+    _casio3_fusion_model_systematic_dex_from_live_state,
     casio3_fusion_delta_g_uncertainty_kJ_mol,
     casio3_fusion_phase_extrapolation_distances_K,
     casio3_fusion_source_summary,
 )
-from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET, GAS_CONSTANT
+from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
 from simulator.melt_backend.vaporock import VapoRockBackend
 from simulator.scalar_boundary import is_declared_real_scalar
 
@@ -644,19 +644,10 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                 cao_exchange_mu is not None
                 and 'CaSiO3' in components
             ):
-                # Keep this dynamic fusion disclosure at the ThermoEngine
-                # cell boundary: it requires the live Berman G0(CaSiO3,l) and
-                # G0(pWo) query below. The existing diagnostics path reads
-                # imcc_notices into EquilibrateCell in
-                # binary_pot_battery.py:1708-1742, and score.py:8334-8352
-                # scopes the resulting notice to CaO. AlphaMELTS cells expose
-                # neither pure-phase value, so sharing this calculation with
-                # AlphaMELTS would require another worker/cache field.
-                # Premise: μ(CaSiO3)=G0(CaSiO3,l)+RT ln(a), and both queried
-                # values use the same apparent Berman basis. Remove the
-                # activity term, then compare G0(l)−G0(pWo) with calorimetric
-                # fusion. The signed residual is a model caveat, never a
-                # correction to μ_CaO.
+                # This live query is only available at the ThermoEngine cell
+                # boundary. The thermochemistry owner reconstructs the
+                # standard-state liquid Gibbs energy and compares the fusion
+                # residual; this adapter only displays that result.
                 try:
                     mu_casio3 = float(components['CaSiO3'])
                     activity_casio3_value = (
@@ -726,14 +717,13 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
                     )
                     if pwo.G_J_mol is None:
                         raise ValueError('ThermoEngine pWo G is absent')
-                    g0_casio3_liquid = (
-                        mu_casio3
-                        - GAS_CONSTANT * temperature_K
-                        * math.log(activity_casio3)
-                    )
-                    fusion_residual_dex = casio3_fusion_model_systematic_dex(
-                        g0_casio3_liquid - float(pwo.G_J_mol),
-                        temperature_K,
+                    fusion_residual_dex = (
+                        _casio3_fusion_model_systematic_dex_from_live_state(
+                            mu_casio3,
+                            activity_casio3,
+                            float(pwo.G_J_mol),
+                            temperature_K,
+                        )
                     )
                     fusion_notice = {
                         'kind': 'engine_model_caveat',

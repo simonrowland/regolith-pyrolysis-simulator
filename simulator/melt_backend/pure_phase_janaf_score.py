@@ -465,6 +465,23 @@ def casio3_fusion_model_systematic_dex(
         GAS_CONSTANT * temperature * math.log(10.0)
     )
 
+
+def _casio3_fusion_model_systematic_dex_from_live_state(
+    liquid_mu_J_mol: float,
+    liquid_activity: float,
+    pseudowollastonite_g_J_mol: float,
+    temperature_K: float,
+) -> float:
+    """Compare a live CaSiO3 liquid/pWo pair with the fusion source."""
+
+    temperature = float(temperature_K)
+    model_delta_g = (
+        float(liquid_mu_J_mol)
+        - GAS_CONSTANT * temperature * math.log(float(liquid_activity))
+        - float(pseudowollastonite_g_J_mol)
+    )
+    return casio3_fusion_model_systematic_dex(model_delta_g, temperature)
+
 # JANAF formation-reaction reference state for each element.  The ``ref``
 # table already switches crystal -> liquid -> gas at the printed markers
 # and keeps H-H(298.15) on the 298.15 K element zero.  The separate cr and

@@ -20,7 +20,7 @@ from simulator.melt_backend.pure_phase_janaf_score import (
     casio3_fusion_delta_g_kJ_mol,
     casio3_fusion_delta_g_dcp_zero_kJ_mol,
     casio3_fusion_delta_g_uncertainty_kJ_mol,
-    casio3_fusion_model_systematic_dex,
+    _casio3_fusion_model_systematic_dex_from_live_state,
     casio3_fusion_phase_extrapolation_distances_K,
     casio3_element_basis_mixed_kJ_mol,
     cao_activity_from_melts_exchange_mu,
@@ -570,34 +570,23 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
         components = result.chem_potentials['Liquid']['components']
         activity = float(result.activity_coefficients['CaSiO3'])
         assert activity > 0.0
-        # The source reports “ΔH_fus(1817 K) = 57.3 ± 2.9 kJ mol−1”
-        # (Adamkovičová et al., 1980, p. 197, Eq. 8); Eq. (4), p. 196, gives
-        # Cp(s), while the slope of the liquid Hrel fit Eq. (7), p. 197, gives
-        # Cp(l). Premise: both
-        # G0 values are Berman apparent energies for one mol CaSiO3. The
-        # element terms cancel in the liquid-solid difference. Algebra removes
-        # RT ln(a) from μ(CaSiO3), then compares G0(liquid)−G0(pWo) with
-        # ΔH_fus(1−T/Tfus)+∫ΔCp dT−T∫ΔCp/T dT.
-        # Units are J/mol before conversion to dex by RT ln(10). Sanity: the
-        # signed residual remains a model systematic; this check never applies
-        # it to the CaO chemical potential.
-        g0_liquid_J_mol = (
-            float(components['CaSiO3'])
-            - GAS_CONSTANT * temperature_K * math.log(activity)
-        )
         pWo = backend.pure_phase_properties(
             'pWo', temperature_K=temperature_K, pressure_bar=1.0,
         )
         assert pWo.G_J_mol is not None
-        melts_delta_g_J_mol = g0_liquid_J_mol - pWo.G_J_mol
-        source_delta_g_kJ_mol = casio3_fusion_delta_g_kJ_mol(temperature_K)
-        residual_kJ_mol = melts_delta_g_J_mol / 1000.0 - source_delta_g_kJ_mol
-        residual_dex = casio3_fusion_model_systematic_dex(
-            melts_delta_g_J_mol, temperature_K,
+        residual_dex = _casio3_fusion_model_systematic_dex_from_live_state(
+            float(components['CaSiO3']),
+            activity,
+            pWo.G_J_mol,
+            temperature_K,
+        )
+        residual_kJ_mol = (
+            residual_dex * GAS_CONSTANT * temperature_K * math.log(10.0)
+            / 1000.0
         )
         # Exact live values pinned before the adapter-to-owner move.
         assert residual_dex == -0.006294480373885237
-        assert residual_kJ_mol == -0.232938680769895
+        assert residual_kJ_mol == -0.23293868076989474
         source_tolerance_kJ_mol = (
             casio3_fusion_delta_g_uncertainty_kJ_mol(temperature_K) + 0.001
         )
