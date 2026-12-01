@@ -15614,13 +15614,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 consumed['consumed_C_reagent'] = required_kg
         return consumed
 
-    def _capture_campaign_summary(
-        self,
-        campaign_name: str,
-        *,
-        successor: CampaignPhase | None = None,
-        pending_decision: Any | None = None,
-    ) -> dict:
+    def _capture_campaign_summary(self, campaign_name: str) -> dict:
         """Capture a summary of what happened during the just-completed campaign."""
         from simulator.campaigns import (
             CAMPAIGN_STOP_ENDPOINT_MET,
@@ -15665,7 +15659,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             'species_extracted': species_extracted,
             'rump_expectation': rump_expectation,
         }
-        c4_termination_unresolved = None
         if campaign_name == 'C7_CA_ALUMINOTHERMIC':
             summary['c7_product_report'] = dict(
                 getattr(self, '_c7_product_report', {}) or {})
@@ -15674,32 +15667,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 getattr(self, '_last_c4_refusal_diagnostic', {}) or {})
             if c4_refusal:
                 summary['c4_refusal_diagnostic'] = c4_refusal
-
-            def _capture_c4_termination() -> dict[str, Any]:
-                termination = getattr(
-                    self.campaign_mgr,
-                    'last_c4_termination',
-                    None,
-                )
-                if termination is None and c4_refusal:
-                    return {'termination': {}}
-                if not isinstance(termination, Mapping) or not termination:
-                    raise TypeError('invalid C4 termination metadata')
-                return {'termination': copy.deepcopy(termination)}
-
-            captured_termination = guard_run_diagnostic(
-                _capture_c4_termination
-            )
-            if (
-                isinstance(captured_termination, Mapping)
-                and 'termination' in captured_termination
-            ):
-                summary['c4_termination'] = captured_termination[
-                    'termination'
-                ]
-            else:
-                summary['c4_termination'] = {}
-                c4_termination_unresolved = captured_termination
         elif campaign_name == 'C6':
             summary['c6_refusal_diagnostic'] = dict(
                 getattr(self, '_last_c6_refusal_diagnostic', {}) or {})
@@ -15751,6 +15718,49 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         summary['stop_reason'] = stop_reason
         if stop_detail:
             summary['stop_detail'] = str(stop_detail)
+        return summary
+
+    def _attach_campaign_stop_flags(
+        self,
+        summary: dict[str, Any],
+        campaign_name: str,
+        *,
+        successor: CampaignPhase | None,
+        pending_decision: Any | None,
+    ) -> None:
+        from simulator.campaigns import CAMPAIGN_STOP_TIME_CAP
+
+        c4_termination_unresolved = None
+        if campaign_name == 'C4':
+            c4_refusal = summary.get('c4_refusal_diagnostic', {})
+
+            def _capture_c4_termination() -> dict[str, Any]:
+                termination = getattr(
+                    self.campaign_mgr,
+                    'last_c4_termination',
+                    None,
+                )
+                if termination is None and c4_refusal:
+                    return {'termination': {}}
+                if not isinstance(termination, Mapping) or not termination:
+                    raise TypeError('invalid C4 termination metadata')
+                return {'termination': copy.deepcopy(termination)}
+
+            captured_termination = guard_run_diagnostic(
+                _capture_c4_termination
+            )
+            if (
+                isinstance(captured_termination, Mapping)
+                and 'termination' in captured_termination
+            ):
+                summary['c4_termination'] = captured_termination[
+                    'termination'
+                ]
+            else:
+                summary['c4_termination'] = {}
+                c4_termination_unresolved = captured_termination
+
+        stop_reason = summary.get('stop_reason')
         flags: list[dict[str, Any]] = []
         if stop_reason == CAMPAIGN_STOP_TIME_CAP:
             def _campaign_time_cap_flag() -> dict[str, Any]:
@@ -15816,7 +15826,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             flags.append(guard_run_diagnostic(_c4_time_cap_flag))
         if flags:
             summary['flags'] = flags
-        return summary
 
     def campaign_endpoint_refused(self) -> bool:
         """True when a typed C4 endpoint refusal latched this batch non-resumably.
@@ -16615,6 +16624,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         if campaign_done:
             finishing_campaign = self.melt.campaign.name
 
+            # Preserve the green ordering: the established summary capture
+            # runs before routing mutates the batch path or scoped overrides.
+            self._last_campaign_summary = self._capture_campaign_summary(
+                finishing_campaign,
+            )
+
             # C4 typed endpoint refusal is non-resumable: capture the
             # summary, never open a pending decision, and never start a
             # later campaign (C4 refusal must not AUTO_APPLY into C6).
@@ -16637,7 +16652,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         pending_decision = self.campaign_mgr.get_decision(
                             self.melt.campaign, self.record)
             finally:
-                self._last_campaign_summary = self._capture_campaign_summary(
+                self._attach_campaign_stop_flags(
+                    self._last_campaign_summary,
                     finishing_campaign,
                     successor=next_campaign,
                     pending_decision=pending_decision,

@@ -420,6 +420,59 @@ def test_malformed_execution_diagnostics_become_unresolved_run_flags(
     }]
 
 
+def test_runner_promotes_every_nested_unresolved_diagnostic(
+    monkeypatch,
+) -> None:
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: {"status": "ok", "run_metadata": {"marker": "ok"}},
+    )
+    first = {
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "TypeError",
+        "context": {
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "ValueError",
+        },
+    }
+    incomplete = {
+        "code": "diagnostic_unresolved",
+        "error_type": "LookupError",
+    }
+    outer = {
+        "kind": "run_diagnostic",
+        "code": "budget_flag",
+        "detail": {
+            "pending_decision": first,
+            "unrelated": incomplete,
+        },
+    }
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(outer,),
+        campaign_stops=(),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["run_flags"] == [
+        outer,
+        first,
+        first["context"],
+    ]
+
+
 @pytest.mark.parametrize(
     "bad_flags",
     [

@@ -64,7 +64,7 @@ from simulator.run_diagnostics import (
     UNRESOLVED_RUN_DIAGNOSTIC_CODE,
     unresolved_run_diagnostic,
     serialize_diagnostic_flag,
-    validated_diagnostic_flags,
+    serialize_diagnostic_flags,
 )
 from simulator.campaigns import (
     CampaignManager,
@@ -1406,19 +1406,9 @@ class PyrolysisRun:
                             )
                         item = dict(value)
                         if "flags" in item:
-                            raw_flags = item["flags"]
-                            if isinstance(raw_flags, list):
-                                item["flags"] = [
-                                    serialize_diagnostic_flag(flag, flag_index)
-                                    for flag_index, flag in enumerate(raw_flags)
-                                ]
-                            else:
-                                try:
-                                    validated_diagnostic_flags(raw_flags)
-                                except Exception as exc:
-                                    item["flags"] = [
-                                        unresolved_run_diagnostic(exc)
-                                    ]
+                            item["flags"] = serialize_diagnostic_flags(
+                                item["flags"]
+                            )
                         serialized = json.loads(json.dumps(item, allow_nan=False))
                     except Exception as exc:  # noqa: BLE001 -- isolate entry
                         serialized = unresolved_run_diagnostic(exc)
@@ -1441,13 +1431,21 @@ class PyrolysisRun:
 
             def _nested_unresolved(value: Any) -> list[Mapping[str, Any]]:
                 if isinstance(value, Mapping):
-                    if value.get("code") == UNRESOLVED_RUN_DIAGNOSTIC_CODE:
-                        return [value]
-                    return [
+                    found = []
+                    if (
+                        value.get("kind") == "run_diagnostic"
+                        and value.get("code")
+                        == UNRESOLVED_RUN_DIAGNOSTIC_CODE
+                        and isinstance(value.get("error_type"), str)
+                        and value.get("error_type")
+                    ):
+                        found.append(value)
+                    found.extend(
                         diagnostic
                         for child in value.values()
                         for diagnostic in _nested_unresolved(child)
-                    ]
+                    )
+                    return found
                 if isinstance(value, (list, tuple)):
                     return [
                         diagnostic
