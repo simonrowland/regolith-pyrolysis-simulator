@@ -33,10 +33,15 @@ def test_per_carrier_mutation_breaks_the_common_extent(
         sim, demands, vapor_mol, route, per_carrier=True,
     )
 
+    def overhead_o2(transition):
+        return next(
+            lot for lot in transition.debits if lot.account == OVERHEAD
+        ).species_moles_for()["O2"]
+
     with pytest.raises(AssertionError):
-        assert transitions["condense_Na"].debits[OVERHEAD]["O2"] == 0.05
+        assert overhead_o2(transitions["condense_Na"]) == 0.05
     with pytest.raises(AssertionError):
-        assert transitions["condense_K"].debits[OVERHEAD]["O2"] == 0.15
+        assert overhead_o2(transitions["condense_K"]) == 0.15
 
 
 def test_flat_fsum_then_sequential_submission_mutation_overdraws(
