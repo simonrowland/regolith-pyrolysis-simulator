@@ -37,6 +37,9 @@ benches:
       section: '3.1'
       pdf_page_index: 8
       note: University of Chicago high-temperature high-vacuum furnace
+      quote: >-
+        The vacuum evaporation experiments were run in a high-temperature high-vacuum furnace at the University of Chicago (see Hashimoto, 1990 for the furnace details).
+      image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
   method:
     state:
       tag: value
@@ -49,7 +52,10 @@ benches:
     locator:
       section: '3.1'
       pdf_page_index: 8
-      note: Furnace details deferred to Hashimoto (1990)
+      note: Furnace dimensions are referred to Hashimoto (1990) and not restated here.
+      quote: >-
+        The vacuum evaporation experiments were run in a high-temperature high-vacuum furnace at the University of Chicago (see Hashimoto, 1990 for the furnace details).
+      image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
   heating_method:
     state:
       tag: value
@@ -58,6 +64,9 @@ benches:
       section: '3.1'
       pdf_page_index: 8
       note: Experiment ended by cutting power to the heating elements
+      quote: >-
+        An experiment was ended by cutting the power to the heating elements (see Mendybaev et al., 2013a for the details).
+      image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
   detector:
     state:
       tag: value
@@ -69,18 +78,23 @@ benches:
 experiments:
 - experiment_id: func-evaporation-series
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: &mendy_method langmuir_free_evaporation
   locator:
     section: '3.1'
-    pdf_page_index: 8
+    pdf_page_index: 7
     note: 'Series-level FUNC evaporation summary; per-run experiments remain declared below'
+    quote: >-
+      The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO was evaporated in vacuum (<10^-9 bars) at 1900°C.
+    image_crop_sha256: 26253f728d4c3129884f6b645a4c7706d5398a7c5b0470f99c256d81c04bb414
 - experiment_id: func-5
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id002
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-5
+    quote: FUNC-5 | 0
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -97,8 +111,15 @@ experiments:
           Al2O3: '11.6'
           SiO2: '42.9'
           CaO: '7.6'
-      locator: *id002
-    initial_composition:
+      locator: &mendy_starting_locator
+        table: '1'
+        pdf_page_index: 38
+        paragraph: FUNC starting
+        note: Printed starting-material oxide wt% row, not a run-residue row
+        quote: >-
+          FUNC starting | 37.9 | 11.6 | 42.9 | 7.6
+        image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+    initial_composition: &mendy_initial_composition
       state:
         tag: value
         value:
@@ -109,7 +130,18 @@ experiments:
           - [Al2O3, '0.059763722349']
           - [SiO2, '0.375072728594']
           - [CaO, '0.071193218264']
-      locator: *id002
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: >-
+            Use the FUNC starting recipe only; Table 1 separately reports
+            measured run-residue analyses.
+      locator: *mendy_starting_locator
+      printed_basis_quote: >-
+        The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO was evaporated in vacuum (<10^-9 bars) at 1900°C.
+      printed_basis_locator:
+        section: '3.1'
+        pdf_page_index: 7
+      printed_basis_image_crop_sha256: 26253f728d4c3129884f6b645a4c7706d5398a7c5b0470f99c256d81c04bb414
       method_class: calculated
       inference:
         relation: wt_pct_to_mole_fraction
@@ -117,31 +149,70 @@ experiments:
         - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
         - "original_unit=wt_pct"
         output_unit: mole_fraction
-    form:
+    composition_role: &mendy_composition_role
+      value: initial_charge_only
+      locator:
+        section: '3.1'
+        pdf_page_index: 8
+        quote: >-
+          The evaporation residue was removed from a cold furnace and broken into several pieces for separate chemical and isotopic analysis.
+        image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
+    form: &mendy_sample_form
       state:
         tag: value
         value: Mixture loaded onto 2.5 mm diameter iridium wire loops
       locator:
         section: '3.1'
         pdf_page_index: 8
-    pretreatment:
+        quote: >-
+          Individual evaporation experiments were conducted on samples with 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops.
+        image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
+    pretreatment: &mendy_pretreatment
       state:
         tag: value
         value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
       locator:
         section: '3.1'
         pdf_page_index: 8
+        quote: >-
+          After the mixture was dried at room temperature, it was placed into a platinum crucible that was heated to 1000°C for ~10 h to drive off CO2 from the calcium carbonate.
+        image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
+    container: &mendy_sample_container
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        section: '3.1'
+        pdf_page_index: 8
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
+        quote: >-
+          Individual evaporation experiments were conducted on samples with 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops.
+        image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
   apparatus:
-    geometry:
-      cell_or_crucible_material:
+    geometry: &mendy_apparatus_geometry
+      exposed_area_m2:
         state:
-          tag: not_applicable
-          reason: not_applicable
+          tag: unknown
+          reason: not_published
         locator:
           section: '3.1'
           pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
+          quote: >-
+            Individual evaporation experiments were conducted on samples with 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops.
+          image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          section: '3.1'
+          pdf_page_index: 8
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+          quote: >-
+            The vacuum evaporation experiments were run in a high-temperature high-vacuum furnace at the University of Chicago (see Hashimoto, 1990 for the furnace details).
+          image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
+  pressure_environment: &mendy_pressure_environment
     total_pressure_Pa:
       state:
         tag: value
@@ -151,16 +222,21 @@ experiments:
           bound_value: '0.0001'
       locator:
         section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        pdf_page_index: 7
+        note: Printed <10^-9 bars; converted from bar to Pa without changing the bound.
+        quote: >-
+          The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO was evaporated in vacuum (<10^-9 bars) at 1900°C.
+        image_crop_sha256: 26253f728d4c3129884f6b645a4c7706d5398a7c5b0470f99c256d81c04bb414
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
         section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
+        pdf_page_index: 7
+        quote: >-
+          The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO was evaporated in vacuum (<10^-9 bars) at 1900°C.
+        image_crop_sha256: 26253f728d4c3129884f6b645a4c7706d5398a7c5b0470f99c256d81c04bb414
     regime:
       regime_class:
         tag: unknown
@@ -176,13 +252,22 @@ experiments:
         locator:
           section: '3.1'
           pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
+          quote: >-
+            After the sample was placed into the furnace at room temperature, it was pumped down to about 10^-7 bars, and the temperature was then raised to 1400°C at 20°C/min.
+          image_crop_sha256: ca4ba15981e79027cb147b9668ce50aba2647241d9ca2cf801286aedc2f29ee0
+  conditions: &mendy_run_conditions
     temperature_K:
       state:
         tag: value
         value: '2173.15'
-      locator: *id002
+      locator:
+        section: '3.1'
+        pdf_page_index: 7
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+        quote: >-
+          The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO was evaporated in vacuum (<10^-9 bars) at 1900°C.
+        image_crop_sha256: 26253f728d4c3129884f6b645a4c7706d5398a7c5b0470f99c256d81c04bb414
   thermal_schedule:
     total_duration_s:
       state:
@@ -193,11 +278,13 @@ experiments:
       locator: *id002
 - experiment_id: func-10
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id003
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-10
+    quote: FUNC-10 | 5
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -215,95 +302,15 @@ experiments:
           SiO2: 40.74
           CaO: 10.48
       locator: *id003
-    initial_composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mole_fraction
-          components:
-          - [MgO, '0.493970330792']
-          - [Al2O3, '0.059763722349']
-          - [SiO2, '0.375072728594']
-          - [CaO, '0.071193218264']
-      locator:
-        table: '1'
-        pdf_page_index: 39
-        paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue row
-      method_class: calculated
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
-        - "original_unit=wt_pct"
-        output_unit: mole_fraction
-    form:
-      state:
-        tag: value
-        value: Mixture loaded onto 2.5 mm diameter iridium wire loops
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-    pretreatment:
-      state:
-        tag: value
-        value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
+    initial_composition: *mendy_initial_composition
+    composition_role: *mendy_composition_role
+    form: *mendy_sample_form
+    pretreatment: *mendy_pretreatment
+    container: *mendy_sample_container
   apparatus:
-    geometry:
-      cell_or_crucible_material:
-        state:
-          tag: not_applicable
-          reason: not_applicable
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: bound
-          bound_operator: <
-          bound_value: '0.0001'
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
-    sweep_gas:
-      state:
-        tag: not_applicable
-        reason: not_applicable
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
-    regime:
-      regime_class:
-        tag: unknown
-        reason: not_published
-    pumping:
-      base_pressure_Pa:
-        state:
-          tag: value
-          value:
-            kind: point
-            point: '0.01'
-            approximate: true
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '2173.15'
-      locator: *id003
+    geometry: *mendy_apparatus_geometry
+  pressure_environment: *mendy_pressure_environment
+  conditions: *mendy_run_conditions
   thermal_schedule:
     total_duration_s:
       state:
@@ -314,11 +321,13 @@ experiments:
       locator: *id003
 - experiment_id: func-1
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id004
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-1
+    quote: FUNC-1 | 15
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -336,95 +345,15 @@ experiments:
           SiO2: 37.16
           CaO: 12.52
       locator: *id004
-    initial_composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mole_fraction
-          components:
-          - [MgO, '0.493970330792']
-          - [Al2O3, '0.059763722349']
-          - [SiO2, '0.375072728594']
-          - [CaO, '0.071193218264']
-      locator:
-        table: '1'
-        pdf_page_index: 39
-        paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue row
-      method_class: calculated
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
-        - "original_unit=wt_pct"
-        output_unit: mole_fraction
-    form:
-      state:
-        tag: value
-        value: Mixture loaded onto 2.5 mm diameter iridium wire loops
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-    pretreatment:
-      state:
-        tag: value
-        value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
+    initial_composition: *mendy_initial_composition
+    composition_role: *mendy_composition_role
+    form: *mendy_sample_form
+    pretreatment: *mendy_pretreatment
+    container: *mendy_sample_container
   apparatus:
-    geometry:
-      cell_or_crucible_material:
-        state:
-          tag: not_applicable
-          reason: not_applicable
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: bound
-          bound_operator: <
-          bound_value: '0.0001'
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
-    sweep_gas:
-      state:
-        tag: not_applicable
-        reason: not_applicable
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
-    regime:
-      regime_class:
-        tag: unknown
-        reason: not_published
-    pumping:
-      base_pressure_Pa:
-        state:
-          tag: value
-          value:
-            kind: point
-            point: '0.01'
-            approximate: true
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '2173.15'
-      locator: *id004
+    geometry: *mendy_apparatus_geometry
+  pressure_environment: *mendy_pressure_environment
+  conditions: *mendy_run_conditions
   thermal_schedule:
     total_duration_s:
       state:
@@ -435,11 +364,13 @@ experiments:
       locator: *id004
 - experiment_id: func-9
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id005
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-9
+    quote: FUNC-9 | 20
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -457,95 +388,15 @@ experiments:
           SiO2: 35.54
           CaO: 14.77
       locator: *id005
-    initial_composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mole_fraction
-          components:
-          - [MgO, '0.493970330792']
-          - [Al2O3, '0.059763722349']
-          - [SiO2, '0.375072728594']
-          - [CaO, '0.071193218264']
-      locator:
-        table: '1'
-        pdf_page_index: 39
-        paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue row
-      method_class: calculated
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
-        - "original_unit=wt_pct"
-        output_unit: mole_fraction
-    form:
-      state:
-        tag: value
-        value: Mixture loaded onto 2.5 mm diameter iridium wire loops
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-    pretreatment:
-      state:
-        tag: value
-        value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
+    initial_composition: *mendy_initial_composition
+    composition_role: *mendy_composition_role
+    form: *mendy_sample_form
+    pretreatment: *mendy_pretreatment
+    container: *mendy_sample_container
   apparatus:
-    geometry:
-      cell_or_crucible_material:
-        state:
-          tag: not_applicable
-          reason: not_applicable
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: bound
-          bound_operator: <
-          bound_value: '0.0001'
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
-    sweep_gas:
-      state:
-        tag: not_applicable
-        reason: not_applicable
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
-    regime:
-      regime_class:
-        tag: unknown
-        reason: not_published
-    pumping:
-      base_pressure_Pa:
-        state:
-          tag: value
-          value:
-            kind: point
-            point: '0.01'
-            approximate: true
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '2173.15'
-      locator: *id005
+    geometry: *mendy_apparatus_geometry
+  pressure_environment: *mendy_pressure_environment
+  conditions: *mendy_run_conditions
   thermal_schedule:
     total_duration_s:
       state:
@@ -556,11 +407,13 @@ experiments:
       locator: *id005
 - experiment_id: func-3
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id006
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-3
+    quote: FUNC-3 | 30
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -578,95 +431,15 @@ experiments:
           SiO2: 34.24
           CaO: 16.72
       locator: *id006
-    initial_composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mole_fraction
-          components:
-          - [MgO, '0.493970330792']
-          - [Al2O3, '0.059763722349']
-          - [SiO2, '0.375072728594']
-          - [CaO, '0.071193218264']
-      locator:
-        table: '1'
-        pdf_page_index: 39
-        paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue row
-      method_class: calculated
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
-        - "original_unit=wt_pct"
-        output_unit: mole_fraction
-    form:
-      state:
-        tag: value
-        value: Mixture loaded onto 2.5 mm diameter iridium wire loops
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-    pretreatment:
-      state:
-        tag: value
-        value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
+    initial_composition: *mendy_initial_composition
+    composition_role: *mendy_composition_role
+    form: *mendy_sample_form
+    pretreatment: *mendy_pretreatment
+    container: *mendy_sample_container
   apparatus:
-    geometry:
-      cell_or_crucible_material:
-        state:
-          tag: not_applicable
-          reason: not_applicable
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: bound
-          bound_operator: <
-          bound_value: '0.0001'
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
-    sweep_gas:
-      state:
-        tag: not_applicable
-        reason: not_applicable
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
-    regime:
-      regime_class:
-        tag: unknown
-        reason: not_published
-    pumping:
-      base_pressure_Pa:
-        state:
-          tag: value
-          value:
-            kind: point
-            point: '0.01'
-            approximate: true
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '2173.15'
-      locator: *id006
+    geometry: *mendy_apparatus_geometry
+  pressure_environment: *mendy_pressure_environment
+  conditions: *mendy_run_conditions
   thermal_schedule:
     total_duration_s:
       state:
@@ -677,11 +450,13 @@ experiments:
       locator: *id006
 - experiment_id: func-7
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id007
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-7
+    quote: FUNC-7 | 35
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -699,95 +474,15 @@ experiments:
           SiO2: 31.63
           CaO: 19.22
       locator: *id007
-    initial_composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mole_fraction
-          components:
-          - [MgO, '0.493970330792']
-          - [Al2O3, '0.059763722349']
-          - [SiO2, '0.375072728594']
-          - [CaO, '0.071193218264']
-      locator:
-        table: '1'
-        pdf_page_index: 39
-        paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue row
-      method_class: calculated
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
-        - "original_unit=wt_pct"
-        output_unit: mole_fraction
-    form:
-      state:
-        tag: value
-        value: Mixture loaded onto 2.5 mm diameter iridium wire loops
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-    pretreatment:
-      state:
-        tag: value
-        value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
+    initial_composition: *mendy_initial_composition
+    composition_role: *mendy_composition_role
+    form: *mendy_sample_form
+    pretreatment: *mendy_pretreatment
+    container: *mendy_sample_container
   apparatus:
-    geometry:
-      cell_or_crucible_material:
-        state:
-          tag: not_applicable
-          reason: not_applicable
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: bound
-          bound_operator: <
-          bound_value: '0.0001'
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
-    sweep_gas:
-      state:
-        tag: not_applicable
-        reason: not_applicable
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
-    regime:
-      regime_class:
-        tag: unknown
-        reason: not_published
-    pumping:
-      base_pressure_Pa:
-        state:
-          tag: value
-          value:
-            kind: point
-            point: '0.01'
-            approximate: true
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '2173.15'
-      locator: *id007
+    geometry: *mendy_apparatus_geometry
+  pressure_environment: *mendy_pressure_environment
+  conditions: *mendy_run_conditions
   thermal_schedule:
     total_duration_s:
       state:
@@ -798,11 +493,13 @@ experiments:
       locator: *id007
 - experiment_id: func-8
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id008
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-8
+    quote: FUNC-8 | 40
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -820,95 +517,15 @@ experiments:
           SiO2: 28.21
           CaO: 21.37
       locator: *id008
-    initial_composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mole_fraction
-          components:
-          - [MgO, '0.493970330792']
-          - [Al2O3, '0.059763722349']
-          - [SiO2, '0.375072728594']
-          - [CaO, '0.071193218264']
-      locator:
-        table: '1'
-        pdf_page_index: 39
-        paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue row
-      method_class: calculated
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
-        - "original_unit=wt_pct"
-        output_unit: mole_fraction
-    form:
-      state:
-        tag: value
-        value: Mixture loaded onto 2.5 mm diameter iridium wire loops
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-    pretreatment:
-      state:
-        tag: value
-        value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
+    initial_composition: *mendy_initial_composition
+    composition_role: *mendy_composition_role
+    form: *mendy_sample_form
+    pretreatment: *mendy_pretreatment
+    container: *mendy_sample_container
   apparatus:
-    geometry:
-      cell_or_crucible_material:
-        state:
-          tag: not_applicable
-          reason: not_applicable
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: bound
-          bound_operator: <
-          bound_value: '0.0001'
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
-    sweep_gas:
-      state:
-        tag: not_applicable
-        reason: not_applicable
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
-    regime:
-      regime_class:
-        tag: unknown
-        reason: not_published
-    pumping:
-      base_pressure_Pa:
-        state:
-          tag: value
-          value:
-            kind: point
-            point: '0.01'
-            approximate: true
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '2173.15'
-      locator: *id008
+    geometry: *mendy_apparatus_geometry
+  pressure_environment: *mendy_pressure_environment
+  conditions: *mendy_run_conditions
   thermal_schedule:
     total_duration_s:
       state:
@@ -919,11 +536,13 @@ experiments:
       locator: *id008
 - experiment_id: func-4
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id009
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-4
+    quote: FUNC-4 | 45
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -941,95 +560,15 @@ experiments:
           SiO2: 27.32
           CaO: 24.03
       locator: *id009
-    initial_composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mole_fraction
-          components:
-          - [MgO, '0.493970330792']
-          - [Al2O3, '0.059763722349']
-          - [SiO2, '0.375072728594']
-          - [CaO, '0.071193218264']
-      locator:
-        table: '1'
-        pdf_page_index: 39
-        paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue row
-      method_class: calculated
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
-        - "original_unit=wt_pct"
-        output_unit: mole_fraction
-    form:
-      state:
-        tag: value
-        value: Mixture loaded onto 2.5 mm diameter iridium wire loops
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-    pretreatment:
-      state:
-        tag: value
-        value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
+    initial_composition: *mendy_initial_composition
+    composition_role: *mendy_composition_role
+    form: *mendy_sample_form
+    pretreatment: *mendy_pretreatment
+    container: *mendy_sample_container
   apparatus:
-    geometry:
-      cell_or_crucible_material:
-        state:
-          tag: not_applicable
-          reason: not_applicable
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: bound
-          bound_operator: <
-          bound_value: '0.0001'
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
-    sweep_gas:
-      state:
-        tag: not_applicable
-        reason: not_applicable
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
-    regime:
-      regime_class:
-        tag: unknown
-        reason: not_published
-    pumping:
-      base_pressure_Pa:
-        state:
-          tag: value
-          value:
-            kind: point
-            point: '0.01'
-            approximate: true
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '2173.15'
-      locator: *id009
+    geometry: *mendy_apparatus_geometry
+  pressure_environment: *mendy_pressure_environment
+  conditions: *mendy_run_conditions
   thermal_schedule:
     total_duration_s:
       state:
@@ -1040,11 +579,13 @@ experiments:
       locator: *id009
 - experiment_id: func-6
   bench_id: chicago-high-vacuum-furnace
-  method: vacuum_pyrolysis
+  method: *mendy_method
   locator: &id010
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-6
+    quote: FUNC-6 | 55
+    image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   sample:
     mass_kg:
       state:
@@ -1062,95 +603,15 @@ experiments:
           SiO2: 22.16
           CaO: 26.75
       locator: *id010
-    initial_composition:
-      state:
-        tag: value
-        value:
-          basis: printed_oxides
-          amount_basis: mole_fraction
-          components:
-          - [MgO, '0.493970330792']
-          - [Al2O3, '0.059763722349']
-          - [SiO2, '0.375072728594']
-          - [CaO, '0.071193218264']
-      locator:
-        table: '1'
-        pdf_page_index: 39
-        paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue row
-      method_class: calculated
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - "x_i = (w_i / M_i) / Σ_j (w_j / M_j)"
-        - "original_unit=wt_pct"
-        output_unit: mole_fraction
-    form:
-      state:
-        tag: value
-        value: Mixture loaded onto 2.5 mm diameter iridium wire loops
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-    pretreatment:
-      state:
-        tag: value
-        value: Oxide mixture heated in platinum crucible at 1000 C for about 10 h to drive off CO2
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
+    initial_composition: *mendy_initial_composition
+    composition_role: *mendy_composition_role
+    form: *mendy_sample_form
+    pretreatment: *mendy_pretreatment
+    container: *mendy_sample_container
   apparatus:
-    geometry:
-      cell_or_crucible_material:
-        state:
-          tag: not_applicable
-          reason: not_applicable
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Sample was on an iridium wire loop, not in a cell or crucible during evaporation
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: bound
-          bound_operator: <
-          bound_value: '0.0001'
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
-    sweep_gas:
-      state:
-        tag: not_applicable
-        reason: not_applicable
-      locator:
-        section: '3.1'
-        pdf_page_index: 8
-        note: Vacuum evaporation
-    regime:
-      regime_class:
-        tag: unknown
-        reason: not_published
-    pumping:
-      base_pressure_Pa:
-        state:
-          tag: value
-          value:
-            kind: point
-            point: '0.01'
-            approximate: true
-        locator:
-          section: '3.1'
-          pdf_page_index: 8
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
-  conditions:
-    temperature_K:
-      state:
-        tag: value
-        value: '2173.15'
-      locator: *id010
+    geometry: *mendy_apparatus_geometry
+  pressure_environment: *mendy_pressure_environment
+  conditions: *mendy_run_conditions
   thermal_schedule:
     total_duration_s:
       state:
@@ -1167,7 +628,7 @@ fidelity_samples:
   value: 4.7
   locator:
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-5
     note: Table 1 FUNC-5 weight loss 4.7 %
 - species: FUNC
@@ -1177,7 +638,7 @@ fidelity_samples:
   value: 69.3
   locator:
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC-6
     note: Table 1 FUNC-6 weight loss 69.3 %
 - species: FUNC
@@ -1191,7 +652,7 @@ fidelity_samples:
     CaO: 7.6
   locator:
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: FUNC starting
     note: Table 1 FUNC starting oxide wt% (no 2-sigma printed)
 - species: FUNC
@@ -1201,7 +662,7 @@ fidelity_samples:
   value: 11.48
   locator:
     table: '1'
-    pdf_page_index: 39
+    pdf_page_index: 38
     paragraph: B133R-10
     note: Table 1 B133R-10 MgO 11.48 wt% (isotopic-standard glass, not a FUNC run)
 species:
@@ -1216,12 +677,17 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
+      condensed_form: &mendy_run_phase
         state: liquid_melt
         metastable: false
         basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+        note: Experimental temperature is above forsterite melting; forsterite observed in the residue formed during quenching.
+        quote: >-
+          The fact that the experimental temperature was above the melting temperature of forsterite (1890°C) and that forsterite was observed even in “zero-time” run residues (i.e., when the sample was quenched immediately after the furnace temperature reached 1900°C) indicates that forsterite is a product of the relatively slow quenching (~1000°C/min) of the molten Mg2SiO4-rich droplets rather than crystallization during the high-temperature phase of the experiments.
+        locator:
+          section: '4'
+          pdf_page_index: 11
+          image_crop_sha256: fdef9478f2b20203d12fc98eb0495641a3cf6c7e86e9fc4fe065870deea9df07
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -1231,7 +697,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -1253,7 +719,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -1274,7 +740,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -1400,6 +866,12 @@ species:
             | 0.9 ± 0.6 | 0.5 ± 0.3 | -1.4 ± 0.2 | -0.6 ± 0.1 | 12.7 ± 0.1
           T_C: 1900.0
           time_min: 0.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '0'
+              locator: *id002
           initial_mass_g: 0.0285
           final_weight_g: 0.0272
           mass_loss_pct: 4.7
@@ -1424,8 +896,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-5
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-5 | 0 | 1.000 | 0.0 ± 0.6 | 0.0 ± 0.3 | 1.000 | 0.0 ± 0.2 | 0.0 ± 0.1 | 1.000 | 0.0 ± 0.1 | 0.1 ±
               0.1
             f24Mg: 1.0
@@ -1485,12 +958,7 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
-        state: liquid_melt
-        metastable: false
-        basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+      condensed_form: *mendy_run_phase
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -1500,7 +968,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -1522,7 +990,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -1543,7 +1011,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -1669,6 +1137,12 @@ species:
             2.21 | 3.2 ± 0.7 | 1.6 ± 0.4 | 1.6 ± 0.1 | 0.8 ± 0.1 | 16.2 ± 0.1
           T_C: 1900.0
           time_min: 5.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '5'
+              locator: *id003
           initial_mass_g: 0.025
           final_weight_g: 0.0208
           mass_loss_pct: 16.6
@@ -1693,8 +1167,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-10
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-10 | 5 | 0.918 | 2.3 ± 0.7 | 1.2 ± 0.4 | 0.889 | 3.0 ± 0.1 | 1.4 ± 0.1 | 0.880 | 3.5 ± 0.1 | 1.9 ±
               0.1
             f24Mg: 0.918
@@ -1752,12 +1227,7 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
-        state: liquid_melt
-        metastable: false
-        basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+      condensed_form: *mendy_run_phase
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -1767,7 +1237,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -1789,7 +1259,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -1810,7 +1280,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -1936,6 +1406,12 @@ species:
             1.77 | 10.2 ± 0.6 | 5.2 ± 0.3 | 6.0 ± 0.2 | 3.0 ± 0.1 | [blank δ18O]
           T_C: 1900.0
           time_min: 15.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '15'
+              locator: *id004
           initial_mass_g: 0.0334
           final_weight_g: 0.0239
           mass_loss_pct: 28.6
@@ -1960,8 +1436,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-1
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-1 | 15 | 0.726 | 9.3 ± 0.6 | 4.8 ± 0.3 | 0.669 | 7.4 ± 0.2 | 3.7 ± 0.1 | 0.676 | [blank O isotopes]
             f24Mg: 0.726
             delta26Mg_t0_permil: 9.3
@@ -2017,12 +1494,7 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
-        state: liquid_melt
-        metastable: false
-        basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+      condensed_form: *mendy_run_phase
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -2032,7 +1504,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2054,7 +1526,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -2075,7 +1547,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -2201,6 +1673,12 @@ species:
             1.51 | 16.6 ± 0.5 | 8.5 ± 0.3 | 10.4 ± 0.2 | 5.3 ± 0.1 | 23.6 ± 0.1
           T_C: 1900.0
           time_min: 20.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '20'
+              locator: *id005
           initial_mass_g: 0.0276
           final_weight_g: 0.0167
           mass_loss_pct: 39.7
@@ -2225,8 +1703,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-9
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-9 | 20 | 0.626 | 15.7 ± 0.5 | 8.1 ± 0.3 | 0.592 | 11.8 ± 0.2 | 5.9 ± 0.1 | 0.578 | 10.9 ± 0.1 | 5.6
               ± 0.1
             f24Mg: 0.626
@@ -2284,12 +1763,7 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
-        state: liquid_melt
-        metastable: false
-        basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+      condensed_form: *mendy_run_phase
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -2299,7 +1773,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2321,7 +1795,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -2342,7 +1816,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -2468,6 +1942,12 @@ species:
             1.26 | 23.9 ± 0.5 | 12.2 ± 0.3 | 14.0 ± 0.2 | 7.1 ± 0.1 | [blank δ18O]
           T_C: 1900.0
           time_min: 30.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '30'
+              locator: *id006
           initial_mass_g: 0.0294
           final_weight_g: 0.0158
           mass_loss_pct: 46.3
@@ -2492,8 +1972,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-3
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-3 | 30 | 0.521 | 23.0 ± 0.5 | 11.8 ± 0.3 | 0.518 | 15.4 ± 0.2 | 7.7 ± 0.1 | 0.493 | [blank O isotopes]
             f24Mg: 0.521
             delta26Mg_t0_permil: 23.0
@@ -2549,12 +2030,7 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
-        state: liquid_melt
-        metastable: false
-        basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+      condensed_form: *mendy_run_phase
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -2564,7 +2040,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2586,7 +2062,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -2607,7 +2083,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -2733,6 +2209,12 @@ species:
             0.94 | 32.8 ± 0.4 | 16.8 ± 0.2 | 18.5 ± 0.2 | 9.4 ± 0.1 | 30.8 ± 0.1
           T_C: 1900.0
           time_min: 35.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '35'
+              locator: *id007
           initial_mass_g: 0.0342
           final_weight_g: 0.0155
           mass_loss_pct: 54.7
@@ -2757,8 +2239,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-7
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-7 | 35 | 0.387 | 31.9 ± 0.4 | 16.4 ± 0.2 | 0.410 | 19.9 ± 0.2 | 10.0 ± 0.1 | 0.383 | 18.1 ± 0.1 |
               9.2 ± 0.1
             f24Mg: 0.387
@@ -2816,12 +2299,7 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
-        state: liquid_melt
-        metastable: false
-        basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+      condensed_form: *mendy_run_phase
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -2831,7 +2309,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -2853,7 +2331,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -2874,7 +2352,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -3000,6 +2478,12 @@ species:
             0.61 | 46.5 ± 0.4 | 23.9 ± 0.2 | 22.8 ± 0.1 | 11.7 ± 0.1 | [blank δ18O]
           T_C: 1900.0
           time_min: 40.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '40'
+              locator: *id008
           initial_mass_g: 0.0361
           final_weight_g: 0.0139
           mass_loss_pct: 61.7
@@ -3024,8 +2508,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-8
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-8 | 40 | 0.250 | 45.5 ± 0.4 | 23.4 ± 0.2 | 0.296 | 24.2 ± 0.1 | 12.3 ± 0.1 | 0.276 | [blank O isotopes]
             f24Mg: 0.25
             delta26Mg_t0_permil: 45.5
@@ -3081,12 +2566,7 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
-        state: liquid_melt
-        metastable: false
-        basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+      condensed_form: *mendy_run_phase
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -3096,7 +2576,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -3118,7 +2598,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -3139,7 +2619,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -3265,6 +2745,12 @@ species:
             0.51 | 50.4 ± 0.5 | 25.9 ± 0.2 | 25.4 ± 0.2 | 12.9 ± 0.1 | 36.8 ± 0.1
           T_C: 1900.0
           time_min: 45.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '45'
+              locator: *id009
           initial_mass_g: 0.034
           final_weight_g: 0.0123
           mass_loss_pct: 63.9
@@ -3289,8 +2775,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-4
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-4 | 45 | 0.211 | 49.5 ± 0.5 | 25.5 ± 0.2 | 0.279 | 26.8 ± 0.2 | 13.5 ± 0.1 | 0.244 | 24.2 ± 0.1 |
               12.3 ± 0.1
             f24Mg: 0.211
@@ -3348,12 +2835,7 @@ species:
         materials and FUNC evaporation residues.
       T_C: 1900.0
       phase: silicate_melt_FUNC_forsterite_rich
-      condensed_form:
-        state: liquid_melt
-        metastable: false
-        basis: explicit_author
-        note: Experimental temperature 1900 C is above the melting temperature of forsterite (1890 C) as printed. Forsterite
-          in quenched residues is from slow quench (~1000 C/min), not crystallization during the 1900 C hold.
+      condensed_form: *mendy_run_phase
       standard_state: vacuum free evaporation of FUNC forsterite-rich CMAS melt on Ir wire loops (not a Knudsen cell)
       regime: langmuir_free_evaporation
       units: as published (run duration min; mass g; weight loss %; composition wt%; isotopes permil; 2-sigma)
@@ -3363,7 +2845,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         quantity: mass_loss_fraction
         method_class: measured_direct
@@ -3385,7 +2867,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
@@ -3406,7 +2888,7 @@ species:
             standard. No run duration, masses, or weight loss.
           locator:
             table: '1'
-            pdf_page_index: 39
+            pdf_page_index: 38
             paragraph: B133R-10
           composition_wt_pct:
             MgO: 11.48
@@ -3532,6 +3014,12 @@ species:
             0.27 | 69.0 ± 0.6 | 35.4 ± 0.3 | 31.5 ± 0.2 | 16.0 ± 0.1 | 41.8 ± 0.1
           T_C: 1900.0
           time_min: 55.0
+          point_conditions:
+            time_min:
+              state:
+                tag: value
+                value: '55'
+              locator: *id010
           initial_mass_g: 0.039
           final_weight_g: 0.012
           mass_loss_pct: 69.3
@@ -3556,8 +3044,9 @@ species:
           table2:
             locator:
               table: '2'
-              pdf_page_index: 39
+              pdf_page_index: 38
               paragraph: FUNC-6
+              image_crop_sha256: a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
             quote: FUNC-6 | 55 | 0.112 | 68.1 ± 0.6 | 35.0 ± 0.3 | 0.181 | 32.9 ± 0.2 | 16.6 ± 0.1 | 0.155 | 29.1 ± 0.1 |
               14.8 ± 0.1
             f24Mg: 0.112
@@ -3611,7 +3100,7 @@ species:
       class_tag: measured
       locator:
         table: '1'
-        pdf_page_index: 39
+        pdf_page_index: 38
         paragraph: FUNC-5
       quote: Table 1. Measured chemical bulk composition and magnesium, silicon and oxygen isotopic compositions of starting
         materials and FUNC evaporation residues.
@@ -3632,7 +3121,7 @@ species:
           is printed on the oxide and isotope cells. Weight-loss % has no printed uncertainty.
         locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
       values:
         B133R10_MgO_wt_pct: 11.48
         starting_glass_wt_pct:
@@ -3642,7 +3131,7 @@ species:
           CaO: 7.6
         starting_glass_locator:
           table: '1'
-          pdf_page_index: 39
+          pdf_page_index: 38
           paragraph: FUNC starting
         starting_glass_quote: The starting material containing 37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO
           was evaporated in vacuum (<10^{-9} bars) at 1900 C.
