@@ -157,11 +157,13 @@ def campaign_stop_record(summary: Mapping[str, Any] | None) -> dict[str, Any] | 
     detail = summary.get("stop_detail", summary.get("detail"))
     if detail:
         record["detail"] = str(detail)
-    staged_termination = summary.get("c2a_staged_termination")
-    if isinstance(staged_termination, Mapping):
-        flags = staged_termination.get("flags")
-        if isinstance(flags, list):
-            record["flags"] = deepcopy(flags)
+    flags = summary.get("flags")
+    if not isinstance(flags, list):
+        staged_termination = summary.get("c2a_staged_termination")
+        if isinstance(staged_termination, Mapping):
+            flags = staged_termination.get("flags")
+    if isinstance(flags, list):
+        record["flags"] = deepcopy(flags)
     return record
 
 

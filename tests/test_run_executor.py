@@ -243,6 +243,7 @@ def test_campaign_stop_record_preserves_c2a_staged_flags():
     })
 
     assert record["flags"] == flags
+    assert campaign_stop_record(record) == record
 
 
 def test_campaign_count_resolves_structured_c3_duration():
@@ -268,10 +269,11 @@ def test_campaign_count_resolves_structured_c3_duration():
 
 
 def test_campaign_count_keeps_fractional_c3_duration_at_hourly_dt():
-    campaign_mgr = SimpleNamespace(
-        _configured_max_hold_hr=lambda _campaign, _phase, _path: 2.5,
-        _campaign_overrides=lambda _campaign: {},
-    )
+    data_dir = Path(__file__).resolve().parents[1] / "data"
+    setpoints = yaml.safe_load((data_dir / "setpoints.yaml").read_text())
+    setpoints["campaigns"]["C3"]["max_hold_hr"]["C3_K"]["default"] = 2.5
+    campaign_mgr = CampaignManager(setpoints)
+    campaign_mgr._process_dt_h = 1.0
     session = SimpleNamespace(
         _step_results=[SimpleNamespace(campaign_summary=None)],
         simulator=SimpleNamespace(
