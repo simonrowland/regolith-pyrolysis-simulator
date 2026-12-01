@@ -80,6 +80,11 @@ from simulator.scalar_boundary import is_declared_real_scalar
 
 O2_KG_PER_MOL = MOLAR_MASS['O2'] / 1000.0  # kg/mol — O2 molar mass; g/mol -> kg/mol
 
+# Current PN2 recipes declare cover pressure and carrier identity, but no
+# sweep throughput. Use a stated engineering default and surface it as a typed
+# diagnostic; the default does not imply that the flow has been measured.
+DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S = 0.01
+
 # 0.5.4 W7 (CW5 historical-audit closure, 2026-05-28): default
 # mean molar mass for the pipe-conductance ideal-gas density when
 # the live species mixture is unavailable (e.g., zero-flux warmup
@@ -1471,9 +1476,10 @@ class OverheadGasModel:
     ) -> dict[str, Any]:
         """Build upstream surface partials from the species balance.
 
-        A declared carrier throughput uses the carrier/species molar balance.
-        Without one, each species escapes through the configured duct with
-        ``q_i = C_i (p_i - p_sink,i)``.  This is intentionally separate from
+        A carrier throughput uses the carrier/species molar balance. PN2
+        sweep recipes without a declared throughput use the explicit flagged
+        default. Other no-carrier paths use the duct balance
+        ``q_i = C_i (p_i - p_sink,i)``. This is intentionally separate from
         :meth:`species_partial_pressures`, whose mole-fraction projection is
         still the downstream residual report.
         """
@@ -1521,6 +1527,16 @@ class OverheadGasModel:
             )
 
         cover_pressure_Pa = sum(cover.values())
+        sweep_throughput_defaulted = False
+        if (
+            carrier_molar_flow_mol_s is None
+            and getattr(getattr(melt, 'atmosphere', None), 'name', '')
+            == 'PN2_SWEEP'
+        ):
+            carrier_molar_flow_mol_s = (
+                DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+            )
+            sweep_throughput_defaulted = True
         if carrier_molar_flow_mol_s is not None:
             carrier_flow = float(carrier_molar_flow_mol_s)
             if not math.isfinite(carrier_flow) or carrier_flow < 0.0:
@@ -1552,10 +1568,15 @@ class OverheadGasModel:
                 'regime': 'carrier_balance',
                 'knudsen_number': None,
                 'geometry_defaulted': False,
-                'flags': [],
+                'flags': (
+                    ['sweep_throughput_defaulted']
+                    if sweep_throughput_defaulted
+                    else []
+                ),
                 'status': 'ok',
                 'iterations': 0,
                 'residual_Pa': 0.0,
+                'carrier_molar_flow_mol_s': carrier_flow,
             }
 
         sinks: dict[str, float] = {}
