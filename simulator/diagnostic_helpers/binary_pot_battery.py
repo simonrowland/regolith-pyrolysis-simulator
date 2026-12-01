@@ -6159,15 +6159,25 @@ def _residual_shift_in_vs_out_of_band(
 
 def _qualification_gate_record(
     cell: EquilibrateCell,
-) -> Mapping[str, Any] | None:
+) -> tuple[bool, tuple[Any, ...]] | None:
     for notice in cell.notices:
-        gate = notice.get("qualification_gate")
-        if (
-            isinstance(gate, Mapping)
-            and isinstance(gate.get("valid"), bool)
-            and isinstance(gate.get("failed_constraints"), (list, tuple))
-        ):
-            return gate
+        if "qualification_gate" in notice:
+            gate = notice.get("qualification_gate")
+            if (
+                isinstance(gate, Mapping)
+                and isinstance(gate.get("valid"), bool)
+                and isinstance(gate.get("failed_constraints"), (list, tuple))
+            ):
+                return gate["valid"], tuple(gate["failed_constraints"])
+            continue
+        if notice.get("kind") == "melts_domain_gate":
+            gate_valid = notice.get("gate_valid")
+            failed_constraints = notice.get("failed_constraints")
+            if (
+                isinstance(gate_valid, bool)
+                and isinstance(failed_constraints, (list, tuple))
+            ):
+                return gate_valid, tuple(failed_constraints)
     return None
 
 
@@ -6201,19 +6211,16 @@ def qualification_section(
         ]
         gate_verdicts = []
         for cell in group:
-            gate = _qualification_gate_record(cell)
+            gate_pair = _qualification_gate_record(cell)
+            gate_valid, failed_constraints = (
+                (None, ()) if gate_pair is None else gate_pair
+            )
             gate_verdicts.append(
                 {
                     "pot_id": cell.pot_id,
                     "temperature_K": cell.temperature_K,
-                    "gate_valid": (
-                        None if gate is None else gate.get("valid")
-                    ),
-                    "failed_constraints": (
-                        []
-                        if gate is None
-                        else list(gate.get("failed_constraints") or ())
-                    ),
+                    "gate_valid": gate_valid,
+                    "failed_constraints": list(failed_constraints),
                     "returned_number": bool(
                         cell.status == "ok"
                         and (cell.melt_activities or cell.gas_partial_pressures_Pa)

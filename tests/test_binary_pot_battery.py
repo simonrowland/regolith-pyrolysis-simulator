@@ -2672,6 +2672,135 @@ def test_alphamelts_qualification_report_keeps_gate_constraints_with_verdict() -
     ]
 
 
+def _schema_v1_qualification_report() -> dict[str, Any]:
+    return {
+        "schema_version": 1,
+        "engines": {
+            "alphamelts": {
+                "available": False,
+                "takes_fo2": False,
+                "supports_intrinsic_fo2": False,
+                "identity": {},
+            }
+        },
+        "pots": [
+            {
+                "pot_id": "legacy-20-sio2",
+                "kato_1993_table4_system": None,
+                "why": "schema-v1 saved qualification cell",
+                "composition_wt_pct": {"SiO2": 20.0, "FeO": 80.0},
+            }
+        ],
+        "cells": [
+            {
+                "pot_id": "legacy-20-sio2",
+                "engine": "alphamelts",
+                "temperature_K": 1700.0,
+                "po2": {"mode": "engine_default", "po2_bar": None},
+                "status": "ok",
+                "refusal_reason": None,
+                "engine_status": "ok",
+                "engine_reason": None,
+                "melt_activities": {"SiO2": 0.2},
+                "gas_partial_pressures_Pa": {},
+                "liquid_fraction": 1.0,
+                "wall_s": 0.0,
+                "cpu_s": 0.0,
+                "hostname": "saved-schema-v1",
+                "arm": ARM_QUALIFICATION,
+                "notices": [
+                    {
+                        "kind": "melts_domain_gate",
+                        "gate_valid": True,
+                        "failed_constraints": ["silicate_network_band"],
+                    }
+                ],
+            }
+        ],
+    }
+
+
+def test_from_json_replay_preserves_schema_v1_qualification_pair(
+    tmp_path: Path,
+) -> None:
+    import simulator.diagnostic_helpers.binary_pot_battery as battery
+
+    saved_path = tmp_path / "schema-v1-report.json"
+    saved_path.write_text(
+        json.dumps(_schema_v1_qualification_report()), encoding="utf-8"
+    )
+    report = battery.recompute_residuals_from_report(
+        json.loads(saved_path.read_text(encoding="utf-8"))
+    )
+    verdict = report["qualification"]["per_engine"]["alphamelts"]
+    assert len(verdict["gate_verdicts"]) == 1
+    gate_verdict = verdict["gate_verdicts"][0]
+    assert gate_verdict["gate_valid"] is True
+    assert gate_verdict["failed_constraints"] == ["silicate_network_band"]
+
+
+def test_reuse_cells_replay_preserves_schema_v1_qualification_pair(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    import simulator.diagnostic_helpers.binary_pot_battery as battery
+
+    saved_path = tmp_path / "schema-v1-report.json"
+    saved_path.write_text(
+        json.dumps(_schema_v1_qualification_report()), encoding="utf-8"
+    )
+    saved_cells = battery.load_cells_from_report(saved_path)
+    saved_engine_blocks = battery.load_engine_blocks_from_report(saved_path)
+    pot = BinaryPot(
+        pot_id="legacy-20-sio2",
+        kato_1993_table4_system=None,
+        why="schema-v1 saved qualification cell",
+        composition_wt_pct={"SiO2": 20.0, "FeO": 80.0},
+    )
+    monkeypatch.setattr(
+        battery,
+        "_engine_arm_jobs",
+        lambda **_kwargs: (
+            [
+                battery._ArmJob(
+                    pot=pot,
+                    temperatures_K=(1700.0,),
+                    use_grid_po2=False,
+                    arm=ARM_QUALIFICATION,
+                    qualification=True,
+                )
+            ],
+            (pot,),
+        ),
+    )
+    report = battery.run_engine_arm(
+        engine_names=("alphamelts",),
+        handles={
+            "alphamelts": EngineHandle(
+                name="alphamelts",
+                backend=None,
+                available=False,
+                unavailable_reason="reused saved cell",
+                takes_fo2=False,
+                supports_intrinsic_fo2=False,
+            )
+        },
+        pots=(pot,),
+        grid=BatteryGrid(
+            temperatures_K=(1700.0,),
+            engine_default_po2=True,
+            commanded_po2_bar=(),
+        ),
+        qualification=True,
+        reuse_cells=saved_cells,
+        reuse_engine_blocks=saved_engine_blocks,
+    )
+    verdict = report["qualification"]["per_engine"]["alphamelts"]
+    assert verdict["gate_verdicts"][0]["gate_valid"] is True
+    assert verdict["gate_verdicts"][0]["failed_constraints"] == [
+        "silicate_network_band"
+    ]
+
+
 def test_qualification_report_ignores_unassessed_vaporock_notice() -> None:
     from engines.engine_commissioning import assess_engine_commissioning
     import simulator.diagnostic_helpers.binary_pot_battery as battery
