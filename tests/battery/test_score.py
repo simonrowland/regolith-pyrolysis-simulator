@@ -16980,7 +16980,6 @@ def test_inferred_solid_activity_above_crossing_is_converted_with_selected_pair(
 
 
 def test_above_crossing_notice_includes_selected_pair_melting_band() -> None:
-    from simulator.battery.generators.janaf import janaf_fusion_energy
     from simulator.battery.score import fusion_comparison_reference
 
     temperature = Decimal("1995")
@@ -17003,7 +17002,6 @@ def test_above_crossing_notice_includes_selected_pair_melting_band() -> None:
         source_id="synthetic-high-cristobalite-reference",
     )
 
-    fusion = janaf_fusion_energy("SiO2", temperature)
     comparison = fusion_comparison_reference(reference, engine=Engine.OPENIMCC)
     domain_notice = next(
         notice
@@ -17011,23 +17009,21 @@ def test_above_crossing_notice_includes_selected_pair_melting_band() -> None:
         if notice.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
     )
 
-    assert fusion.melting_temperature_K < temperature
     assert comparison.value.point == reference.value.point
     assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
-    assert "liquid_status=natural" in domain_notice.band
-    assert (
-        f"JANAF fusion crossing {fusion.melting_temperature_K} K"
-        in domain_notice.band
+    assert domain_notice.reason == (
+        "solid reference recorded at T=1995 K; no numeric reference-state "
+        "conversion applied"
     )
-    # O-038 prints 1996 +/- 5 K for high cristobalite -> liquid, so the
-    # independently sourced accepted band is [1996 - 5, 1996 + 5] = [1991, 2001] K.
-    assert "accepted_Tm_band=[1991,2001] K" in domain_notice.band
-    assert "band_relation=inside" in domain_notice.band
-    assert (
+    assert domain_notice.band == (
+        "JANAF fusion crossing 1994.469026548672566371681416 K; "
+        "JANAF_minus_accepted_Tm=-1.530973451327433628318584 K; "
+        "accepted_Tm_band=[1991,2001] K; band_relation=inside; "
+        "liquid_status=natural; liquid_standard_certification=outside; "
+        "certified_band_K=[1996,4500.0]; "
         "mismatch_interpretation=JANAF table crossing is within the printed "
-        "accepted melting-point band" in domain_notice.band
+        "accepted melting-point band; tables=O-035/O-038"
     )
-    assert "JANAF_from_accepted_Tm_band=" not in domain_notice.band
 
 
 def test_sio2_fusion_band_and_crossing_reach_every_notice_return_path(
@@ -17977,6 +17973,127 @@ def test_fusion_residual_uses_only_the_verdict_actually_applied() -> None:
     assert magemin_residual.numeric is not None
     assert magemin_residual.numeric.decision_band is not None
     assert magemin_residual.refusal is None
+
+
+def test_magemin_crystal_conversion_residual_uses_both_pair_uncertainties() -> None:
+    from simulator.battery.score import (
+        _fusion_comparison_reference_with_verdict,
+        compile_residual,
+    )
+
+    temperature = Decimal("1823")
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="SiO2",
+            T_K=temperature,
+            endmember_phase=Phase.CR,
+            component_basis="SiO2",
+        ),
+        "cristobalite_high",
+    )
+    uncertainty = Uncertainty(
+        kind=UncertaintyKind.PRINTED,
+        verbatim="±0.10 dex",
+        locator=F.loc(page=4, table="2"),
+        value=Decimal("0.10"),
+        basis="dex",
+    )
+    reference = replace(
+        F.observation(
+            "magemin-silica-crystal-reference-conversion-1823-K",
+            experiment.experiment_id,
+            identity,
+            Decimal("0.3"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="synthetic-high-cristobalite-reference",
+        ),
+        uncertainty=uncertainty,
+    )
+
+    converted, applied_pairs = _fusion_comparison_reference_with_verdict(
+        reference, engine=Engine.MAGEMIN
+    )
+    assert applied_pairs is not None
+    assert tuple(pair.table_pair for pair in applied_pairs) == (
+        ("O-035", "O-038"),
+        ("O-037", "O-038"),
+    )
+    conversion_notice = next(
+        notice
+        for notice in converted.notices
+        if notice.reason.startswith("MAGEMin native solid-reference conversion;")
+    )
+    assert conversion_notice.band is not None
+    target_detail, source_detail = conversion_notice.band.split("; source_pair=", 1)
+    assert target_detail.startswith(
+        "JANAF reference cristobalite_high to quartz; target_pair="
+    )
+    assert "tables=O-037/O-038" in target_detail
+    assert "dG_fus_sigma=" in target_detail
+    assert "tables=O-035/O-038" in source_detail
+    assert "dG_fus_sigma=" not in source_detail
+
+    prediction = replace(
+        _predict(converted.value.point, converted.identity),
+        engine=Engine.MAGEMIN,
+        channel="magemin",
+    )
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=_context(F.work(), experiment, reference, review="reviewed"),
+        prediction=prediction,
+    )
+    assert residual.numeric is not None
+    assert residual.numeric.decision_band is None
+    assert residual.refusal is not None
+    assert residual.refusal.detail["reason"] == (
+        "conversion_uncertainty_partially_unprinted"
+    )
+    uncertainty_flag = next(
+        notice
+        for notice in residual.notices
+        if notice.reason == "conversion_uncertainty_partially_unprinted"
+    )
+    assert uncertainty_flag.kind is NoticeKind.INPUT_OMITTED
+    assert uncertainty_flag.band == (
+        '{"printed_table_pairs": [["O-037", "O-038"]], '
+        '"reason": "conversion_uncertainty_partially_unprinted", '
+        '"unprinted_table_pairs": [["O-035", "O-038"]]}'
+    )
+
+
+def test_magemin_noop_crystal_conversion_emits_no_fusion_notice() -> None:
+    from simulator.battery.score import fusion_comparison_reference
+
+    experiment = F.kems_experiment()
+    identity = F.activity_identity(
+        formula="MgO",
+        T_K=Decimal("1873"),
+        endmember_phase=Phase.CR,
+        component_basis="MgO",
+    )
+    reference = F.observation(
+        "magemin-mgo-inferred-periclase-noop",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-mgo-reference",
+    )
+
+    comparison = fusion_comparison_reference(reference, engine=Engine.MAGEMIN)
+
+    assert comparison.value.point == reference.value.point
+    assert not any(
+        notice.reason.startswith("MAGEMin native solid-reference conversion;")
+        for notice in comparison.notices
+    )
+    assert not any(
+        "target_pair=" in (notice.band or "")
+        for notice in comparison.notices
+    )
 
 
 def test_rejected_cao_reference_polymorph_is_not_converted_or_scored() -> None:
