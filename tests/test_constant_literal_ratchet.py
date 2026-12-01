@@ -40,13 +40,6 @@ CEILINGS = {
 # path, bare numeric text, family, allowed count, reason
 EXCLUSIONS = (
     (
-        "simulator/battery/generators/janaf.py",
-        "8.31441",
-        "gas",
-        1,
-        "JANAF printed R; CODATA does not reproduce the printed log K",
-    ),
-    (
         "simulator/reference_data/janaf.py",
         "8.31441",
         "gas",
