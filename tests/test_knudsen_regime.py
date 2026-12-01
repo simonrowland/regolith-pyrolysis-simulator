@@ -13,6 +13,7 @@ from simulator.condensation import (
     KnudsenRegimeRefusal,
 )
 from simulator.core import PyrolysisSimulator
+from simulator.physical_constants import PA_PER_MBAR
 from simulator.state import CondensationTrain, EvaporationFlux, MeltState
 from simulator.state import Atmosphere, CampaignPhase
 from simulator.runner import PyrolysisRun
@@ -664,6 +665,14 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     monkeypatch.setattr(
         sim.overhead_model, "estimate_transport_state", low_pressure_transport
     )
+    # Condenser routing now gets its total pressure from the same-step surface
+    # vector, not estimate_transport_state.pressure_mbar. Keep the injected
+    # 1e-6 mbar regime on that actual diagnostic input too.
+    monkeypatch.setattr(
+        sim,
+        "_surface_backpressure_vector_for_committed_flux",
+        lambda _flux: {"SiO": 1.0e-6 * PA_PER_MBAR},
+    )
 
     document = run._run_session(session)
     diagnostic = document["run_metadata"]["knudsen_regime_diagnostic"]
@@ -671,6 +680,7 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     assert document["status"] in {"ok", "partial"}
     assert diagnostic["status"] == "warning"
     assert diagnostic["reason"] == "knudsen_outside_viscous_flow"
+    assert diagnostic["overhead_pressure_mbar"] == pytest.approx(1.0e-6)
     assert any(
         segment["regime"] == KnudsenRegime.FREE_MOLECULAR.value
         for segment in diagnostic["segments"]
