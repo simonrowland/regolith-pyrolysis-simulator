@@ -80,6 +80,43 @@ def test_full_supply_committed_debits_and_credits_match_green_bytes(
         assert repr(current.transition) == repr(green.transition)
 
 
+def test_full_supply_subfloor_o2_booking_keeps_green_noop(
+    formula_registry, green_provider,
+):
+    vapor_mol = 1e-11
+    oxygen_debit_mol = vapor_mol / 2.0
+    booking = {
+        "reaction_legs": [{
+            "surface": "baffle",
+            "stage_key": "stage_3",
+            "vapour_mol": vapor_mol,
+            "products_mol": {"Na2O": vapor_mol},
+            "oxygen_debit_mol": oxygen_debit_mol,
+            "oxygen_credit_mol": 0.0,
+        }],
+        "baffle_products_mol": {"Na2O": vapor_mol},
+        "baffle_products_mol_by_stage": {
+            "stage_3": {"Na2O": vapor_mol},
+        },
+        "baffle_oxygen_debit_mol": oxygen_debit_mol,
+        "baffle_oxygen_credit_mol": 0.0,
+        "wall_products_mol_by_account": {},
+        "wall_oxygen_debit_mol": 0.0,
+        "wall_oxygen_credit_mol": 0.0,
+    }
+    request = request_for(
+        formula_registry, "Na2", vapor_mol, 1.0,
+        wall_reaction_booking=booking,
+    )
+
+    green = green_provider.dispatch(request)
+    current = PROVIDER().dispatch(request)
+
+    assert green.status == current.status == "ok"
+    assert green.transition is current.transition is None
+    assert current.diagnostic == green.diagnostic
+
+
 def _rounded_o2_request(formula_registry):
     reactive, baffle, wall = (
         0.2036423153975827,
