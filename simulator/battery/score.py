@@ -3774,11 +3774,13 @@ def _janaf_fusion_energy_for_scored_reference(
         return None
     source_endmember = source_identity.reference_state.value.endmember
     comparison_endmember = comparison_identity.reference_state.value.endmember
-    if engine is Engine.MAGEMIN and comparison_endmember.phase is Phase.CR:
+    source_phase = phase_token(source_endmember)
+    comparison_phase = phase_token(comparison_endmember)
+    if engine is Engine.MAGEMIN and comparison_phase is Phase.CR:
         source_polymorph = polymorph_token(source_endmember)
         target_polymorph = polymorph_token(comparison_endmember)
         if target_polymorph is None or (
-            source_endmember.phase is Phase.CR
+            source_phase is Phase.CR
             and source_polymorph is target_polymorph
         ):
             return None
@@ -3786,20 +3788,21 @@ def _janaf_fusion_energy_for_scored_reference(
         phase = target_polymorph
     else:
         if (
-            source_endmember.phase is not Phase.CR
-            or comparison_endmember.phase is not Phase.L
+            source_phase is not Phase.CR
+            or comparison_phase is not Phase.L
         ):
             return None
-        phase = _inferred_reference_polymorph(comparison_reference.notices)
-        if phase is None:
-            phase = polymorph_token(source_endmember)
-        if phase is None:
-            return None
+        inferred_phase = _inferred_reference_polymorph(comparison_reference.notices)
+        if inferred_phase is None:
+            if polymorph_token(source_endmember) is None:
+                return None
+            return _janaf_fusion_energy_for_reference(
+                source_reference, temperature_K
+            )
+        phase = inferred_phase
         formula = comparison_endmember.formula
-    from simulator.battery.generators.janaf import (
-        _fusion_table_pair,
-        _janaf_fusion_energy_for_pair,
-    )
+    from simulator.battery.generators.janaf import _fusion_table_pair
+    from simulator.reference_data.janaf import _janaf_fusion_energy_for_pair
 
     solid_table, liquid_table = _fusion_table_pair(formula, phase)
     verdict = _janaf_fusion_energy_for_pair(

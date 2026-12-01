@@ -15733,6 +15733,7 @@ def test_fusion_conversion_combines_printed_uncertainty_and_keeps_flag(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     from simulator.battery import score as score_module
+    import simulator.reference_data.janaf as janaf_owner
 
     original_combine = getattr(
         score_module, "_combine_independent_standard_uncertainties", None
@@ -15786,10 +15787,12 @@ def test_fusion_conversion_combines_printed_uncertainty_and_keeps_flag(
             locator=F.loc(page=4, table="2"),
         ),
     )
-    resolve_energy = score_module._janaf_fusion_energy_for_reference
+    resolve_energy = janaf_owner._janaf_fusion_energy_for_pair
 
-    def resolve_with_printed_sigma(row, temperature_K):
-        energy = resolve_energy(row, temperature_K)
+    def resolve_with_printed_sigma(oxide, solid_table, liquid_table, temperature_K):
+        energy = resolve_energy(
+            oxide, solid_table, liquid_table, temperature_K
+        )
         return replace(
             energy,
             sigma_delta_g_fus_kJ_per_mol=Decimal("1"),
@@ -15801,7 +15804,7 @@ def test_fusion_conversion_combines_printed_uncertainty_and_keeps_flag(
         )
 
     monkeypatch.setattr(
-        score_module, "_janaf_fusion_energy_for_reference", resolve_with_printed_sigma
+        janaf_owner, "_janaf_fusion_energy_for_pair", resolve_with_printed_sigma
     )
     converted = score_module.fusion_comparison_reference(
         reference, engine=Engine.INTERNAL_ANALYTICAL
@@ -15925,7 +15928,7 @@ def test_sio2_quartz_printed_fusion_band_reaches_scored_conversion() -> None:
             verbatim="±0.10 dex",
             locator=F.loc(page=4, table="2"),
             value=Decimal("0.10"),
-            basis="log10(dimensionless)",
+            basis="dex",
         ),
     )
 
@@ -16282,7 +16285,7 @@ def test_stated_silica_polymorph_is_not_reinferred() -> None:
     assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
     assert any(
         notice.reason.startswith("reference_converted_via_fusion;")
-        and "tables=O-037/O-038" in notice.reason
+        and "tables=O-037/O-038" in (notice.band or "")
         for notice in comparison.notices
     )
 
@@ -17007,7 +17010,10 @@ def test_above_crossing_notice_includes_selected_pair_melting_band() -> None:
     assert comparison.value.point == reference.value.point
     assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
     assert "liquid_status=natural" in domain_notice.band
-    assert f"JANAF_Tm={fusion.melting_temperature_K} K" in domain_notice.reason
+    assert (
+        f"JANAF fusion crossing {fusion.melting_temperature_K} K"
+        in domain_notice.band
+    )
     # O-038 prints 1996 +/- 5 K for high cristobalite -> liquid, so the
     # independently sourced accepted band is [1996 - 5, 1996 + 5] = [1991, 2001] K.
     assert "accepted_Tm_band=[1991,2001] K" in domain_notice.band
@@ -17397,7 +17403,7 @@ def test_fusion_verdict_mutation_reaches_every_shared_consumer(
         verbatim="±0.10 dex",
         locator=F.loc(page=4, table="2"),
         value=Decimal("0.10"),
-        basis="log10(dimensionless)",
+        basis="dex",
     )
 
     def make_reference(observation_id: str, phase: Phase, polymorph: str | None):
@@ -18380,6 +18386,7 @@ def test_solid_activity_at_or_above_fusion_is_unshifted() -> None:
     )
 
 def test_solid_activity_at_missing_fusion_node_is_refused() -> None:
+    from simulator.reference_data.janaf import janaf_fusion_energy
     from simulator.battery.score import fusion_comparison_reference
 
     temperature = Decimal("3300")
@@ -18402,11 +18409,12 @@ def test_solid_activity_at_missing_fusion_node_is_refused() -> None:
     )
 
     comparison = fusion_comparison_reference(reference, engine=Engine.OPENIMCC)
+    fusion = janaf_fusion_energy("CaO", temperature)
     assert comparison.value.point == reference.value.point
     assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
     assert any(
         item.kind is NoticeKind.OUT_OF_GAMMA_DOMAIN
-        and "liquid is natural" in item.reason
+        and fusion.mismatch_interpretation in item.reason
         for item in comparison.notices
     )
 

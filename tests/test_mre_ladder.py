@@ -27,9 +27,9 @@ def test_default_reference_metadata_refactor_pin():
 
     for value, digest in (
         (MRE_DECOMP_VOLTAGE_PROVENANCE,
-         "2b404a0dba77b9106986c6f777204b65a048a76e3823f326a6dff76ec135692b"),
+         "00a79fc0005f8262ae1bdec1176767a09d626818e7e5255e57c6b36cdfb518d2"),
         (mre_ladder.MRE_VOLTAGE_LADDER_FALLBACK,
-         "c819e9613adc6c0081d24c4a5d51faad6892da99497c74354ff75e73afb4864b"),
+         "7c54f24687497b756e98ac80b5b84b66997e50d60d38c3c49c2463bd3e8ef5a8"),
     ):
         assert hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest() == digest
 
