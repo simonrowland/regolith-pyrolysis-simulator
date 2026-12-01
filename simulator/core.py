@@ -3990,25 +3990,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             self.melt,
             **transport_kwargs,
         )
-        surface_partials_Pa = dict(
-            getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
+        # C0 can scale the solved melt flux after bakeout joins the pump
+        # decision. Reuse the prior vector only when it closes these exact
+        # rates; otherwise wall routing must see the revised inlet balance.
+        surface_partials_Pa = (
+            self._surface_backpressure_vector_for_committed_flux(evap_flux)
         )
-        condensable_flux_species = {
-            str(species)
-            for species, rate in evap_flux.species_kg_hr.items()
-            if float(rate or 0.0) > 0.0
-        }
-        if (
-            not surface_partials_Pa
-            or not condensable_flux_species.issubset(surface_partials_Pa)
-        ):
-            # A species can turn on after the seed pressure vector changes.
-            # Reproject the final flux when its solved vector lacks a
-            # condensable inlet, so wall routing and next-hour storage share
-            # a complete same-step balance.
-            surface_partials_Pa = self._surface_backpressure_vector_for_flux(
-                evap_flux
-            )
         surface_partials_mbar = {
             str(species): max(0.0, float(pressure)) / 100.0
             for species, pressure in surface_partials_Pa.items()
@@ -16334,6 +16321,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 live_effective_flux = (
                     self._apply_analytic_evaporation_depletion(live_raw_flux)
                 )
+                self._surface_backpressure_diagnostic = {
+                    'partial_pressures_Pa': dict(capacity_surface_partials_Pa),
+                    'balance_flux_kg_hr': dict(
+                        self._surface_backpressure_source_flux(
+                            live_effective_flux
+                        ).species_kg_hr
+                    ),
+                    'capacity_shadow_balance': True,
+                }
                 solved_rates = {
                     species: float(rate)
                     for species, rate in (
@@ -16540,9 +16536,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 surface_partials_Pa = (
                     self.overhead_model.surface_cover_partials_Pa(self.melt)
                 )
-            elif not surface_partials_Pa:
+            else:
+                # The next-hour vector also accounts for any admitted C0
+                # solid-host source added to the transport inlet this step.
                 surface_partials_Pa = (
-                    self._surface_backpressure_vector_for_flux(inlet_flux)
+                    self._surface_backpressure_vector_for_committed_flux(
+                        inlet_flux
+                    )
                 )
         self._surface_backpressure_partials_Pa = dict(surface_partials_Pa)
         self._melt_headspace_composition_mbar = {
