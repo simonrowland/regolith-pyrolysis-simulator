@@ -62,6 +62,11 @@ species:
   Na2O:
     observations:
     - observation_id: sugawara_2013_t3_this_study_row_3_1473K
+      uncertainty:
+        value: 0.1
+        unit: dex
+        confidence_level: not_stated
+        note: 'Printed quote: “The average of the errors for all runs is ±2.7 kJ/mol. This corresponds to errors of ±0.1 in log a_Na2O.” (PDF p. 3; published p. 60); applies to the five This study Table 3 activities.'
       type: activity_coefficient
       locator: &id001
         page: 4
@@ -203,6 +208,11 @@ species:
           activity by Eq. (3).
       point_conditions: *id002
     - observation_id: sugawara_2013_t3_this_study_row_3_1573K
+      uncertainty:
+        value: 0.1
+        unit: dex
+        confidence_level: not_stated
+        note: 'Printed quote: “The average of the errors for all runs is ±2.7 kJ/mol. This corresponds to errors of ±0.1 in log a_Na2O.” (PDF p. 3; published p. 60); applies to the five This study Table 3 activities.'
       type: activity_coefficient
       locator: &id003
         page: 4
@@ -282,6 +292,11 @@ species:
           activity by Eq. (3).
       point_conditions: *id004
     - observation_id: sugawara_2013_t3_this_study_row_4_1473K
+      uncertainty:
+        value: 0.1
+        unit: dex
+        confidence_level: not_stated
+        note: 'Printed quote: “The average of the errors for all runs is ±2.7 kJ/mol. This corresponds to errors of ±0.1 in log a_Na2O.” (PDF p. 3; published p. 60); applies to the five This study Table 3 activities.'
       type: activity_coefficient
       locator: &id005
         page: 4
@@ -361,6 +376,11 @@ species:
           activity by Eq. (3).
       point_conditions: *id006
     - observation_id: sugawara_2013_t3_this_study_row_4_1573K
+      uncertainty:
+        value: 0.1
+        unit: dex
+        confidence_level: not_stated
+        note: 'Printed quote: “The average of the errors for all runs is ±2.7 kJ/mol. This corresponds to errors of ±0.1 in log a_Na2O.” (PDF p. 3; published p. 60); applies to the five This study Table 3 activities.'
       type: activity_coefficient
       locator: &id007
         page: 4
@@ -594,6 +614,11 @@ species:
       point_conditions: *id012
       attribution: Sugawara et al. [27]
     - observation_id: sugawara_2013_t3_this_study_row_6_1573K
+      uncertainty:
+        value: 0.1
+        unit: dex
+        confidence_level: not_stated
+        note: 'Printed quote: “The average of the errors for all runs is ±2.7 kJ/mol. This corresponds to errors of ±0.1 in log a_Na2O.” (PDF p. 3; published p. 60); applies to the five This study Table 3 activities.'
       type: activity_coefficient
       locator: &id013
         page: 4
