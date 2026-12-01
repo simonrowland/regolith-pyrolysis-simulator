@@ -553,10 +553,13 @@ class RunExecutor:
             )
         )
         if driver_finished:
+            # A zero-step hour_limit (as in web projections with hours=0)
+            # consumed no part of this execution's budget.
             if (
                 driver_return_is_hour_limit is True
                 and not until_campaign_complete
                 and reason != DRIVER_STOP_STAGE0_EXIT
+                and steps_run > 0
             ):
                 def _budget_flag() -> dict[str, Any] | None:
                     if diagnostic_start_error is not None:
@@ -566,9 +569,8 @@ class RunExecutor:
                         return None
                     detail: dict[str, Any] = {
                         "campaign": campaign.name,
-                        # Every loop reaching hour_limit yielded one result;
-                        # decision application shares that loop, so this is
-                        # the driver's step count, not a clock measurement.
+                        # Decision application shares a yielded loop, so this
+                        # is the driver's step count, not a clock measurement.
                         "steps": steps_run,
                         "limit": hours,
                         "simulated_hours": (

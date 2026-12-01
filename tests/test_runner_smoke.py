@@ -341,11 +341,11 @@ def test_output_projection_preserves_green_execution_shape_in_both_envelopes(
     )
     success_expected = {
         "status": "ok",
-        "run_metadata": {"marker": "success", "run_flags": []},
+        "run_metadata": {"marker": "success"},
     }
     failure_expected = {
         "status": "failed",
-        "run_metadata": {"marker": "failure", "run_flags": []},
+        "run_metadata": {"marker": "failure"},
     }
     monkeypatch.setattr(
         run,
@@ -471,6 +471,55 @@ def test_runner_promotes_every_nested_unresolved_diagnostic(
         first,
         first["context"],
     ]
+
+
+def test_runner_promotes_unresolved_diagnostic_from_deep_detail(
+    monkeypatch,
+) -> None:
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: {"status": "ok", "run_metadata": {"marker": "ok"}},
+    )
+
+    detail = {}
+    cursor = detail
+    for _ in range(550):
+        child = {}
+        cursor["child"] = child
+        cursor = child
+    cursor["unresolved"] = {
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "ValueError",
+    }
+    outer = {"kind": "run_diagnostic", "code": "budget_flag", "detail": detail}
+    sibling = {"kind": "run_diagnostic", "code": "sibling_flag"}
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(outer, sibling),
+        campaign_stops=(),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["status"] == "ok"
+    assert payload["run_metadata"]["marker"] == "ok"
+    flags = payload["run_metadata"]["run_flags"]
+    assert [flag["code"] for flag in flags] == [
+        "budget_flag",
+        "sibling_flag",
+        "diagnostic_unresolved",
+    ]
+    assert flags[-1]["error_type"] == "ValueError"
 
 
 @pytest.mark.parametrize(

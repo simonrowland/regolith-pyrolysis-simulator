@@ -1430,29 +1430,23 @@ class PyrolysisRun:
             run_flags.extend(campaign_stops_errors)
 
             def _nested_unresolved(value: Any) -> list[Mapping[str, Any]]:
-                if isinstance(value, Mapping):
-                    found = []
-                    if (
-                        value.get("kind") == "run_diagnostic"
-                        and value.get("code")
-                        == UNRESOLVED_RUN_DIAGNOSTIC_CODE
-                        and isinstance(value.get("error_type"), str)
-                        and value.get("error_type")
-                    ):
-                        found.append(value)
-                    found.extend(
-                        diagnostic
-                        for child in value.values()
-                        for diagnostic in _nested_unresolved(child)
-                    )
-                    return found
-                if isinstance(value, (list, tuple)):
-                    return [
-                        diagnostic
-                        for child in value
-                        for diagnostic in _nested_unresolved(child)
-                    ]
-                return []
+                found = []
+                stack = [value]
+                while stack:
+                    current = stack.pop()
+                    if isinstance(current, Mapping):
+                        if (
+                            current.get("kind") == "run_diagnostic"
+                            and current.get("code")
+                            == UNRESOLVED_RUN_DIAGNOSTIC_CODE
+                            and isinstance(current.get("error_type"), str)
+                            and current.get("error_type")
+                        ):
+                            found.append(current)
+                        stack.extend(reversed(tuple(current.values())))
+                    elif isinstance(current, (list, tuple)):
+                        stack.extend(reversed(current))
+                return found
 
             nested_run_flags = [
                 diagnostic
@@ -1470,9 +1464,14 @@ class PyrolysisRun:
             ]
             run_flags.extend(nested_run_flags)
             run_flags.extend(nested_campaign_stop_flags)
-            run_metadata["run_flags"] = run_flags
+            if run_flags:
+                run_metadata["run_flags"] = run_flags
+            else:
+                run_metadata.pop("run_flags", None)
             if campaign_stops:
                 run_metadata["campaign_stops"] = list(campaign_stops)
+            else:
+                run_metadata.pop("campaign_stops", None)
         return output
 
     def _minimal_failure_output(
