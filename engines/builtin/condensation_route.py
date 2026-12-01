@@ -436,8 +436,11 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         original_reactive_mol = reactive_mol
         if factor < 1.0 and original_reactive_mol > 0.0:
             reactive_mol *= factor
-            oxygen_mol *= factor
-            oxide_mol *= factor
+            # Keep the O2 debit and oxide credit derived from the same
+            # retained alkali extent. Independently multiplying all three
+            # rounded values can leave a one-ULP atom-balance gap.
+            oxygen_mol = reactive_mol / 4.0
+            oxide_mol = reactive_mol / 2.0
             reaction.update({
                 "uptake_mol": reactive_mol,
                 "oxygen_debit_mol": oxygen_mol,

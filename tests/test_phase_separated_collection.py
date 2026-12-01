@@ -2,6 +2,7 @@
 from __future__ import annotations
 
 import copy
+import math
 
 import pytest
 
@@ -68,6 +69,16 @@ def _assert_stage3_single_stream_oxygen_basis(model, result, committed_o2_mol):
             assert reaction["pO2_bar"] == pytest.approx(stream_po2_bar)
         if committed_o2_mol > 0.0:
             assert reaction["pO2_source"] == "stream_dalton_o2_partial"
+
+
+def _reservation_remaining_mol(reservation, species_order):
+    remaining = float(reservation["available_mol"])
+    submitted = reservation["submitted_o2_debit_mol_by_species"]
+    for species in species_order:
+        debit = float(submitted.get(species, 0.0))
+        assert debit <= remaining
+        remaining -= debit
+    return remaining
 
 
 @pytest.mark.parametrize("missing", [
@@ -202,6 +213,9 @@ def test_stage3_same_hour_forecast_oxygen_does_not_enter_committed_budget(sio_kg
     melt = MeltState(temperature_C=1750)
     melt.oxygen_reservoir.headspace_ledger_pO2_bar = 1e-8
     result = model.route(EvaporationFlux({"SiO": sio_kg, "Na": 0.0007, "K": 0.0001}), melt)
+    reservation = result.reserve_overhead_oxygen(
+        retained, species_order=result.wall_route_species_order,
+    )
     reactions = result.stage3_reactive_alkali_by_species
     _assert_stage3_single_stream_oxygen_basis(model, result, retained)
     # This real same-hour source projection is evidence only; it is not part
@@ -213,7 +227,15 @@ def test_stage3_same_hour_forecast_oxygen_does_not_enter_committed_budget(sio_kg
     for reaction in reactions.values():
         assert reaction["uptake_mol"] <= reaction["transport_uptake_mol"] + 1e-15
         assert reaction["oxygen_debit_mol"] == pytest.approx(reaction["uptake_mol"] / 4.0)
-    assert sum(r["uptake_mol"] for r in reactions.values()) <= 4 * retained + 1e-15
+    assert reservation["available_mol"] == retained
+    assert _reservation_remaining_mol(
+        reservation, result.wall_route_species_order,
+    ) >= 0.0
+    reserved_stage3_uptake_mol = math.fsum(
+        reaction["uptake_mol"] * reservation["f"]
+        for reaction in reactions.values()
+    )
+    assert reserved_stage3_uptake_mol <= 4 * retained + 1e-15
 
 
 def test_stage3_coproduct_pressure_uses_measured_vapor_carrier_dilution():
@@ -275,21 +297,22 @@ def test_stage3_shared_oxygen_split_is_order_independent(monkeypatch):
     for order in (("Na", "K"), ("K", "Na")):
         model = _model("through", hard_gate=False)
         # Premise: 4 M(g) + O2 -> 2 M2O, so combined reactive demand is
-        # (Na uptake + K uptake) / 4 mol O2. This parcel leaves about 0.00810
-        # mol O2 after the upstream SiO wall booking, below the ~0.00825 mol
-        # transport demand; both species therefore receive material uptake
-        # from a binding shared budget. At or above demand, uptake equals the
-        # transport extent; here the common budget factor is below one.
+        # (Na uptake + K uptake) / 4 mol O2. The upstream SiO booking and the
+        # Na/K walk share one batch factor; neither receives a first-come
+        # oxygen allocation.
         model.retained_vapor_mol = {"O2": oxygen_mol}
         model.pipe_segments = []
         melt = MeltState(temperature_C=1650)
         melt.oxygen_reservoir.headspace_ledger_pO2_bar = 1e-8
         rates = {"SiO": 1.0, **{sp: {"Na": 0.0007, "K": 0.0001}[sp] for sp in order}}
         result = model.route(EvaporationFlux(rates), melt)
+        result.reserve_overhead_oxygen(
+            oxygen_mol, species_order=result.wall_route_species_order,
+        )
         _assert_stage3_single_stream_oxygen_basis(model, result, oxygen_mol)
         results.append(result)
     uptake_by_order = [{
-        sp: reaction["uptake_mol"]
+        sp: reaction["uptake_mol"] * result.overhead_o2_reservation["f"]
         for sp, reaction in result.stage3_reactive_alkali_by_species.items()
     } for result in results]
     assert set(uptake_by_order[0]) == {"Na", "K"}
@@ -305,24 +328,27 @@ def test_stage3_shared_oxygen_split_is_order_independent(monkeypatch):
         )
     for result in results:
         reactions = result.stage3_reactive_alkali_by_species
+        reservation = result.overhead_o2_reservation
+        assert reservation["f"] < 1.0
+        for consumer in reservation["consumers"]:
+            assert consumer["reserved_mol"] == (
+                consumer["demanded_mol"] * reservation["f"]
+            )
         available_o2_mol = reactions["Na"]["available_oxygen_mol"]
         available_abs_tolerance = 1e-12 * max(abs(available_o2_mol), 1e-30)
         assert reactions["K"]["available_oxygen_mol"] == pytest.approx(
             available_o2_mol, rel=1e-12, abs=available_abs_tolerance,
         )
-        oxygen_debit_mol = sum(
-            reaction["oxygen_debit_mol"] for reaction in reactions.values()
+        oxygen_remaining_mol = _reservation_remaining_mol(
+            reservation, result.wall_route_species_order,
         )
-        debit_abs_tolerance = 1e-12 * max(abs(available_o2_mol), 1e-30)
-        assert oxygen_debit_mol == pytest.approx(
-            available_o2_mol, rel=1e-12, abs=debit_abs_tolerance,
-        )
-        transport_demand_o2_mol = sum(
-            reaction["transport_uptake_mol"] for reaction in reactions.values()
-        ) / 4.0
-        assert oxygen_debit_mol < transport_demand_o2_mol
+        oxygen_debit_mol = oxygen_mol - oxygen_remaining_mol
+        assert oxygen_remaining_mol >= 0.0
+        assert oxygen_debit_mol == pytest.approx(oxygen_mol, rel=1e-12)
         for reaction in reactions.values():
-            assert reaction["oxidant_limited"]
+            assert reaction["oxygen_debit_mol"] * reservation["f"] < (
+                reaction["oxygen_debit_mol"]
+            )
             transport_abs_tolerance = 1e-12 * max(
                 abs(reaction["transport_uptake_mol"]), 1e-30,
             )
@@ -447,11 +473,14 @@ def test_admitted_alkali_parcel_requires_reactive_stage3_uptake(oxygen_mol, monk
         EvaporationFlux({"SiO": 1.0, "Na": 0.0007, "K": 0.0001}),
         melt,
     )
+    reservation = result.reserve_overhead_oxygen(
+        oxygen_mol, species_order=result.wall_route_species_order,
+    )
     _assert_stage3_single_stream_oxygen_basis(model, result, oxygen_mol)
     assert model.train.collection_route["stage3_route"] == "through"
     assert model.last_stage3_route_diagnostic["capture_purity"] >= 0.98
     uptake_mol = {
-        sp: reaction["uptake_mol"]
+        sp: reaction["uptake_mol"] * reservation["f"]
         for sp, reaction in result.stage3_reactive_alkali_by_species.items()
     }
     if oxygen_mol == 0.0:
@@ -461,7 +490,7 @@ def test_admitted_alkali_parcel_requires_reactive_stage3_uptake(oxygen_mol, monk
         # about 11.3 mol, so 20 mol also leaves a committed alkali budget.
         assert all(mol > 0.0 for mol in uptake_mol.values())
         assert sum(
-            reaction["oxygen_debit_mol"]
+            reaction["oxygen_debit_mol"] * reservation["f"]
             for reaction in result.stage3_reactive_alkali_by_species.values()
         ) <= oxygen_mol
     else:
