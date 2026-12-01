@@ -6720,19 +6720,40 @@ class EvaporationMixin:
     def _stage_baffle_product_kg_from_credits(self, transition) -> dict:
         """Kg of baffle solids on the train and the chromia terminal.
 
-        Read the committed lots' kg projection. Wall accounts and overhead O2
-        are not stage condensate, so they are omitted.
+        Proposal credits are mol maps; committed transition credits are lots
+        with kg projections. Wall accounts and overhead O2 are not stage
+        condensate, so they are omitted.
         """
         out: dict[str, dict[str, float]] = {}
-        for lot in getattr(transition, "credits", ()) or ():
-            account = str(lot.account)
+        credits = getattr(transition, "credits", {}) or {}
+        if isinstance(credits, Mapping):
+            credit_rows = (
+                (account, products, True)
+                for account, products in credits.items()
+            )
+        else:
+            credit_rows = (
+                (lot.account, lot.species_kg, False)
+                for lot in credits
+            )
+        for account, product_values, values_are_mol in credit_rows:
+            account = str(account)
             if account not in _STAGE_BAFFLE_PRODUCT_ACCOUNTS:
                 continue
             product_kg = out.setdefault(account, {})
-            for product, kg in lot.species_kg.items():
+            for product, value in product_values.items():
                 if product == "O2":
                     continue
-                kg_f = float(kg)
+                value_f = float(value)
+                if values_are_mol:
+                    if not math.isfinite(value_f) or value_f <= 0.0:
+                        continue
+                    formula = resolve_species_formula(
+                        product, self.species_formula_registry,
+                    )
+                    kg_f = value_f * formula.molar_mass_kg_per_mol()
+                else:
+                    kg_f = value_f
                 if not math.isfinite(kg_f) or kg_f <= 1e-12:
                     continue
                 name = str(product)
@@ -6758,7 +6779,10 @@ class EvaporationMixin:
         bookings = getattr(
             route_result, "wall_reaction_booking_by_species", {},
         ) or {}
-        if species in bookings:
+        reactions = getattr(
+            route_result, "stage3_reactive_alkali_by_species", {},
+        ) or {}
+        if species in bookings or species in reactions:
             by_account = dict(
                 getattr(
                     self, "_last_condensation_baffle_product_kg_by_account", {},
@@ -6814,6 +6838,8 @@ class EvaporationMixin:
         scale = credited_condensed_kg / intended_condensed_kg
         reaction = route_result.stage3_reactive_alkali_by_species.get(species, {})
         reactive_vapor_kg = float(reaction.get('committed_vapor_kg', 0.0))
+        ordinary_committed_vapor_kg = credited_condensed_kg
+        reactive_oxide = None
         from simulator.condensation_routing import (
             K_TRAP_STAGE_NUMBER,
             K_TRAP_SUB_ORDER,
@@ -6823,26 +6849,34 @@ class EvaporationMixin:
             stage_list_index_for_destination,
         )
         stage3_key = STAGE_KEY_BY_NUMBER[3]
+        limited_reaction = bool(reaction.get('oxidant_limited'))
+        projection_floor_kg = 0.0 if limited_reaction else 1e-12
         if reaction.get('uptake_mol', 0.0) > 0.0:
+            ordinary_committed_vapor_kg = (
+                credited_condensed_kg - reactive_vapor_kg
+            )
+            reactive_oxide = reaction.get('oxide_species')
             ordinary_intended_kg = (
                 intended_condensed_kg
                 - route_result.condensed_by_stage_species.get(
                     stage3_key, {},
                 ).get(species, 0.0)
             )
-            scale = ((credited_condensed_kg - reactive_vapor_kg) / ordinary_intended_kg
+            scale = (ordinary_committed_vapor_kg / ordinary_intended_kg
                      if ordinary_intended_kg > 1e-12 else 0.0)
         product_scale = {
-            product: kg / credited_condensed_kg
+            product: kg / ordinary_committed_vapor_kg
             for product, kg in product_kg_by_species.items()
             if kg > 1e-12
+            and product != reactive_oxide
+            and ordinary_committed_vapor_kg > 0.0
         }
         def book(stage_idx, stage_products, is_impurity):
             if stage_idx is None:
                 return
             stage = self.train.stages[stage_idx]
             for product, stage_product_kg in stage_products.items():
-                if stage_product_kg <= 1e-12:
+                if stage_product_kg <= projection_floor_kg:
                     continue
                 delta_key = (int(stage.stage_number), product)
                 deltas = self._last_condensed_by_stage_species_delta
@@ -6898,7 +6932,10 @@ class EvaporationMixin:
                     )
                 else:
                     stage_products = scaled_products(vapor_kg * scale)
-                if not any(kg > 1e-12 for kg in stage_products.values()):
+                if not any(
+                    kg > projection_floor_kg
+                    for kg in stage_products.values()
+                ):
                     continue
                 stage_idx = stage_index_for_visit_identity(
                     self.train, stage_number, sub_order,
@@ -6967,7 +7004,10 @@ class EvaporationMixin:
                 )
                 else scaled_products(projected_kg)
             )
-            if not any(kg > 1e-12 for kg in stage_products.values()):
+            if not any(
+                kg > projection_floor_kg
+                for kg in stage_products.values()
+            ):
                 continue
             stage_idx = stage_list_index_for_destination(
                 self.train, str(stage_key),

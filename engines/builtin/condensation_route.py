@@ -441,9 +441,14 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 if row.get("consumer") == "stage3_reactive_alkali"
                 and row.get("species") == species
             )
-            # Use the reserved O2 vector entry as the one rounded extent.
-            # For 4 M + O2 -> 2 M2O, derive vapor and oxide from that entry so
-            # the submitted O2, unreacted vapor, and product lots stay coupled.
+            # Premise: overhead O2 is the shared limiting reagent for this
+            # batch, so every O2 consumer gets the common extent
+            # f=min(1, A/D), with A and D both measured in mol O2. For
+            # 4 M + O2 -> 2 M2O, M uptake = 4 O2 and oxide = 2 O2; these
+            # products therefore use the exact reserved mol-O2 entry, not a
+            # separately rescaled demand. Units are mol O2 -> mol M / mol M2O.
+            # At f -> 1 this branch is bypassed and green arithmetic is kept;
+            # at f -> 0 both oxidative products vanish while free capture stays.
             reactive_mol = oxygen_mol * 4.0
             oxide_mol = oxygen_mol * 2.0
             reaction.update({
@@ -768,6 +773,44 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     **({"flags": (o2_supply_flag,)} if o2_supply_flag else {}),
                 },
             )
+
+        if o2_supply_flag is not None and species in {"Na", "K"}:
+            # The overhead debit must follow the same scaled product vector
+            # that will be committed. Reconstructing it from the pre-reservation
+            # vapor mass and then applying a separate uptake delta can differ
+            # from baffle_mol + wall_mol by several ULPs. Sum the source metal
+            # atoms in current products, then remove atoms funded by the prior
+            # hold-up and by wall substrates. One atom of Na/K is one mol of
+            # the monatomic vapor, so the result is the exact current debit.
+            source_atom_terms: list[float] = []
+            product_rows = (
+                *credits.values(),
+                *wall_plan["product_mol_by_account"].values(),
+            )
+            for product_mol in product_rows:
+                for product_species, mol in product_mol.items():
+                    atom_count = resolve_species_formula(
+                        product_species, registry,
+                    ).atom_moles(1.0).get(species, 0.0)
+                    if atom_count:
+                        source_atom_terms.append(float(mol) * atom_count)
+            for product_mol in prior_credits.values():
+                for product_species, mol in product_mol.items():
+                    atom_count = resolve_species_formula(
+                        product_species, registry,
+                    ).atom_moles(1.0).get(species, 0.0)
+                    if atom_count:
+                        source_atom_terms.append(-float(mol) * atom_count)
+            for substrate_debit in wall_plan[
+                "substrate_debit_mol_by_account"
+            ].values():
+                for debit_species, mol in substrate_debit.items():
+                    atom_count = resolve_species_formula(
+                        debit_species, registry,
+                    ).atom_moles(1.0).get(species, 0.0)
+                    if atom_count:
+                        source_atom_terms.append(-float(mol) * atom_count)
+            current_condensed_mol = math.fsum(source_atom_terms)
 
         baffle_condensed_kg += retained_holdup_kg
 
