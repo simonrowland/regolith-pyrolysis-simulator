@@ -8851,16 +8851,17 @@ def _assign_declared_wall_capture(
     """Assign a transported capture to the saturation ladder.
 
     Returns None when the species has no wall-reaction block. Otherwise
-    ``(legs, unchanged_oxygen_mol, unbooked_mol)``.
+    ``(legs, oxygen_mol_remaining, unbooked_mol)``.
 
     Premise. The transport integral already used the lowest saturation
     pressure. This assigns that captured extent to the same reactions.
     It does not recompute K.
 
     Transport uses the minimum P_sat, often the near-zero oxidative route at
-    trace pO2. This walk assigns the captured extent to the winning saturated
-    reactions but does not spend a private oxygen budget. The complete tick
-    reservation later scales these legs together with Stage-3 alkali uptake.
+    trace pO2. This walk bounds each oxidative leg by the O2 already committed
+    to this route and lets the remaining vapor fall through the saturation
+    ladder. The complete tick reservation later applies one shared factor to
+    these legs and Stage-3 alkali uptake using the exact batch-start ledger.
     Forecast O2 is not fed back to erase the transport response (d-402).
 
     For n_v mol captured and a = ν_O2/ν_v mol O2 per mol vapour, an oxidative
@@ -8917,10 +8918,16 @@ def _assign_declared_wall_capture(
             break
         o2_per = float(reaction.o2_mol_per_mol_vapour)
         if o2_per > 0.0:
-            # Record full demand now; CondensationRouteResult reserves the
-            # resulting legs with every other consumer before ledger commits.
-            take = remaining
+            if oxygen_mol <= 0.0:
+                continue
+            capacity = oxygen_mol / o2_per
+            if capacity < remaining:
+                capacity = math.nextafter(capacity, 0.0)
+            take = min(remaining, max(0.0, capacity))
+            if take <= 0.0:
+                continue
             debit = take * o2_per
+            oxygen_mol -= debit
             credit = 0.0
         else:
             take = remaining
