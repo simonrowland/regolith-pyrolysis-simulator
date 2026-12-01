@@ -1646,12 +1646,12 @@ class EvaporationMixin:
         # which species can actually evaporate this tick before requiring
         # condenser saturation data for them; inactive equilibrium species do
         # not need a fabricated sink or conductance.
-        seed_flux = self._apply_analytic_evaporation_depletion(
-            self._calculate_evaporation(
-                equilibrium,
-                overhead_partials_override_Pa=_full_partials({}),
-            )
+        seed_raw_flux = self._calculate_evaporation(
+            equilibrium,
+            overhead_partials_override_Pa=_full_partials({}),
+            retain_resolved_batch_state=True,
         )
+        seed_flux = self._apply_analytic_evaporation_depletion(seed_raw_flux)
         species_ids = tuple(sorted(
             str(species)
             for species, rate in seed_flux.species_kg_hr.items()
@@ -1713,12 +1713,204 @@ class EvaporationMixin:
         sinks = dict(initial_state['sink_pressures_Pa'])
         candidate = dict(sinks)
 
-        def _evaluate(surface_partials: Mapping[str, float]):
-            raw_flux = self._calculate_evaporation(
-                equilibrium,
-                overhead_partials_override_Pa=_full_partials(surface_partials),
+        # The provider has resolved the chemistry batch once for this step.
+        # Its per-species resistance terms define the local linear source law;
+        # the root below changes only the physical film partials and total
+        # pressure. Cache the ledger-backed depletion inputs here too, so no
+        # residual reads inventory or resolves a second vapour batch.
+        batch_context = getattr(self, '_langmuir_flux_closure_context', None)
+        seed_diagnostic = dict(
+            getattr(self, '_last_evaporation_flux_diagnostic', {}) or {}
+        )
+        series_by_species = dict(
+            seed_diagnostic.get('evaporation_series_resistance', {}) or {}
+        )
+        if (
+            not isinstance(batch_context, Mapping)
+            or 'resolved_batch_flux_state' not in batch_context
+        ):
+            raise EvaporationFluxRefusal(
+                'surface_backpressure_batch_unavailable',
+                {
+                    'reason': 'surface_backpressure_batch_unavailable',
+                    'detail': 'the resolved vapour batch was not retained for the surface solve',
+                    'evaporation_flux_kg_hr': dict(seed_raw_flux.species_kg_hr),
+                },
             )
-            actual_flux = self._apply_analytic_evaporation_depletion(raw_flux)
+        try:
+            reference_film_pressure_Pa = float(
+                batch_context.get('film_pressure_Pa', 0.0) or 0.0
+            )
+        except (TypeError, ValueError):
+            reference_film_pressure_Pa = math.nan
+        depletion_overridden = (
+            getattr(
+                self._apply_analytic_evaporation_depletion,
+                '__func__',
+                None,
+            )
+            is not EvaporationMixin._apply_analytic_evaporation_depletion
+        )
+        if depletion_overridden:
+            phase_scalar = 1.0
+            cleaned_melt_kg: Mapping[str, float] = {}
+            available_o2_kg = 0.0
+        else:
+            phase_scalar = self._record_phase_context_diagnostic(
+                'evaporation_depletion', scalar_liquid_fraction=1.0
+            )
+            cleaned_melt_kg = self.atom_ledger.kg_by_account(
+                'process.cleaned_melt'
+            )
+            available_o2_kg = float(
+                self.atom_ledger.kg_by_account('process.overhead_gas').get(
+                    'O2', 0.0
+                )
+            )
+
+        def _frozen_depleted_flux(raw_rates: Mapping[str, float]) -> EvaporationFlux:
+            actual_rates = (
+                {
+                    str(species): max(0.0, float(rate))
+                    for species, rate in raw_rates.items()
+                }
+                if depletion_overridden
+                else self._analytic_evaporation_depletion_rates(
+                    raw_rates,
+                    dt_hr=1.0,
+                    phase_scalar=phase_scalar,
+                    cleaned_melt_kg=cleaned_melt_kg,
+                    available_o2_kg=available_o2_kg,
+                )
+            )
+            depleted = EvaporationFlux(species_kg_hr=actual_rates)
+            depleted.update_totals()
+            return depleted
+
+        def _evaluate(surface_partials: Mapping[str, float]):
+            physical_partials, film_pressure_Pa = self._langmuir_film(
+                _full_partials(surface_partials)
+            )
+            context = self._langmuir_flux_closure_context
+            langmuir_surface = self._closed_langmuir_pressures_for_partials(
+                context['publication_Pa'],
+                temperature_K=float(context['temperature_K']),
+                overhead_partials_Pa=physical_partials,
+                provenance_by_species=context.get('provenance_by_species'),
+                source_reaction_fO2_bar=context.get(
+                    'source_reaction_fO2_bar'
+                ),
+                transport_pO2_bar=context.get('transport_pO2_bar'),
+                melt_redox_capacity_mol_per_ln_fO2=context.get(
+                    'melt_redox_capacity_mol_per_ln_fO2'
+                ),
+                overhead_pressure_Pa=film_pressure_Pa,
+            )
+            current_vapor_pressures = (
+                dict(langmuir_surface.pressures_Pa)
+                if langmuir_surface.applied
+                else dict(context['publication_Pa'])
+            )
+            surface_oxygen_bound = bool(
+                langmuir_surface.applied
+                and langmuir_surface.surface_pO2_bar is not None
+            )
+            context['film_partials_Pa'] = dict(physical_partials)
+            context['film_pressure_Pa'] = film_pressure_Pa
+            context['root_closed'] = surface_oxygen_bound
+            if surface_oxygen_bound:
+                notice = langmuir_surface.as_diagnostic()
+                notice['overhead_partials_Pa'] = dict(physical_partials)
+                notice['overhead_pressure_Pa'] = film_pressure_Pa
+                self._last_langmuir_surface_oxygen = notice
+            elif hasattr(self, '_last_langmuir_surface_oxygen'):
+                del self._last_langmuir_surface_oxygen
+            self._last_evaporation_flux_pressures_Pa = dict(
+                current_vapor_pressures
+            )
+
+            # The one batch fixes each species' interface and melt
+            # resistances for this step. For J_i=K_i(P)(P_eq,i-p_i),
+            # K_i(P)=A*3600/(R_interface+R_melt+R_gas(P)). At fixed T,
+            # carrier and geometry, Chapman–Enskog gives D_AB(P)=D_AB(P_ref)
+            # *P_ref/P, so the gas-film resistance scales as
+            # R_gas(P)=R_gas(P_ref)*P/P_ref; the other resistances stay
+            # fixed. Each R has units m/s, so A[m²]*3600[s/h]*Δp[Pa]/R
+            # is kg/h. At P=P_ref the provider's cached resistance is
+            # recovered; as P→0, R_gas→0.
+            raw_rates: dict[str, float] = {}
+            area_m2 = float(self.melt.melt_surface_area_m2)
+            for species in species_ids:
+                series = dict(series_by_species.get(species, {}) or {})
+                if not series:
+                    raise EvaporationFluxRefusal(
+                        'surface_backpressure_series_unavailable',
+                        {
+                            'reason': 'surface_backpressure_series_unavailable',
+                            'detail': f'provider omitted resistance terms for {species}',
+                            'evaporation_flux_kg_hr': dict(seed_raw_flux.species_kg_hr),
+                        },
+                    )
+                try:
+                    P_eq_Pa = float(current_vapor_pressures.get(species, 0.0))
+                    P_bulk_Pa = float(
+                        physical_partials.get(species, 0.0) or 0.0
+                    )
+                    r_interface = float(series['r_interface'])
+                    r_melt = float(series['r_melt'])
+                    r_gas_reference = float(series['r_gas'])
+                    if not math.isfinite(r_gas_reference) or r_gas_reference < 0.0:
+                        raise ValueError('invalid cached gas resistance')
+                    if r_gas_reference > 0.0:
+                        if (
+                            not math.isfinite(reference_film_pressure_Pa)
+                            or reference_film_pressure_Pa <= 0.0
+                        ):
+                            raise ValueError(
+                                'positive gas resistance requires its reference pressure'
+                            )
+                        r_gas = (
+                            r_gas_reference
+                            * film_pressure_Pa
+                            / reference_film_pressure_Pa
+                        )
+                    else:
+                        r_gas = 0.0
+                    total_resistance = r_interface + r_melt + r_gas
+                    if (
+                        not all(
+                            math.isfinite(value)
+                            for value in (
+                                P_eq_Pa,
+                                P_bulk_Pa,
+                                r_interface,
+                                r_melt,
+                                r_gas,
+                                total_resistance,
+                            )
+                        )
+                        or P_eq_Pa < 0.0
+                        or P_bulk_Pa < 0.0
+                        or min(r_interface, r_melt, r_gas) < 0.0
+                        or total_resistance <= 0.0
+                    ):
+                        raise ValueError('invalid cached series resistance terms')
+                    raw_rates[species] = (
+                        area_m2
+                        * 3600.0
+                        * max(0.0, P_eq_Pa - max(0.0, P_bulk_Pa))
+                        / total_resistance
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise EvaporationFluxRefusal(
+                        'surface_backpressure_series_unavailable',
+                        {
+                            'reason': 'surface_backpressure_series_unavailable',
+                            'detail': f'invalid series terms for {species}: {exc}',
+                            'evaporation_flux_kg_hr': dict(seed_raw_flux.species_kg_hr),
+                        },
+                    ) from exc
+            actual_flux = _frozen_depleted_flux(raw_rates)
             balance_flux = self._surface_backpressure_source_flux(actual_flux)
             try:
                 state = self.overhead_model.surface_backpressure_partials(
@@ -1964,6 +2156,45 @@ class EvaporationMixin:
                         default=0.0,
                     ) <= tolerance_Pa:
                         break
+
+        if residual <= tolerance_Pa:
+            # Publish one final provider result from the same cached batch at
+            # the solved film. This keeps authority and notices on the normal
+            # provider path while leaving every bracket evaluation ledger-free.
+            full_partials = _full_partials(candidate)
+            raw_final_flux = self._calculate_evaporation(
+                equilibrium,
+                overhead_partials_override_Pa=full_partials,
+                reuse_resolved_batch_state=True,
+            )
+            flux = self._apply_analytic_evaporation_depletion(raw_final_flux)
+            balance_flux = self._surface_backpressure_source_flux(flux)
+            try:
+                state = self.overhead_model.surface_backpressure_partials(
+                    balance_flux,
+                    self.melt,
+                    self.train,
+                    cover_partials_Pa=cover,
+                    partial_pressure_guess_Pa=candidate,
+                    sink_pressures_Pa=sinks,
+                    vapor_pressure_data=self.vapor_pressures,
+                    species_formula_registry=self.species_formula_registry,
+                    species_ids=balance_species_ids,
+                    carrier_gas=self._resolve_condensation_carrier_gas(),
+                )
+            except OverheadConfigurationError as exc:
+                raise EvaporationFluxRefusal(
+                    'surface_backpressure_input_unavailable',
+                    {
+                        'reason': 'surface_backpressure_input_unavailable',
+                        'detail': str(exc),
+                        'evaporation_flux_kg_hr': dict(flux.species_kg_hr),
+                    },
+                ) from exc
+            residual = _residual_for(
+                candidate, state['partial_pressures_Pa']
+            )
+            iterations += 1
 
         if residual > tolerance_Pa:
             raise EvaporationFluxRefusal(
@@ -2369,6 +2600,8 @@ class EvaporationMixin:
         *,
         temperature_K: float,
         overhead_partials_Pa: Mapping[str, float] | None = None,
+        resolved_batch_flux_state: tuple | None = None,
+        retain_resolved_batch_state: bool = False,
     ) -> tuple[
         dict[str, float],
         dict[str, Any],
@@ -2403,38 +2636,52 @@ class EvaporationMixin:
         pressures stay the mass-action law; the shadow comparison above
         the closure still checks that provider seam.
         """
-        vapor_pressure_diagnostic = dict(
-            getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
-        )
-        effective_pressure_source = _pre_rg_effective_pressure_source(
-            self.vapor_pressures,
-            equilibrium,
-        )
-        live_vapor_pressures = _evaporation_legacy_shadow_pressure_map(
-            self.vapor_pressures,
-            vapor_pressure_diagnostic,
-        )
-        vapour_batch = self._resolve_evaporation_vapour_batch(
-            equilibrium,
-            temperature_K=temperature_K,
-            effective_pressure_source=effective_pressure_source,
-        )
-        resolve_error = dict(
-            getattr(self, '_last_vapour_batch_resolve_error', {}) or {}
-        )
-        vapor_pressures, flux_overlay_report = flux_pressures_from_batch(
-            vapour_batch,
-            effective_pressure_source=effective_pressure_source,
-            resolution_error=resolve_error or None,
-        )
-        flux_overlay_report.update(
-            compare_live_shadow_to_batch_flux(
-                batch=vapour_batch,
-                live_pressures_Pa=live_vapor_pressures,
-                batch_flux_pressures_Pa=vapor_pressures,
+        if resolved_batch_flux_state is None:
+            vapor_pressure_diagnostic = dict(
+                getattr(self, '_last_vapor_pressure_diagnostic', {}) or {}
+            )
+            effective_pressure_source = _pre_rg_effective_pressure_source(
+                self.vapor_pressures,
+                equilibrium,
+            )
+            live_vapor_pressures = _evaporation_legacy_shadow_pressure_map(
+                self.vapor_pressures,
+                vapor_pressure_diagnostic,
+            )
+            vapour_batch = self._resolve_evaporation_vapour_batch(
+                equilibrium,
+                temperature_K=temperature_K,
+                effective_pressure_source=effective_pressure_source,
+            )
+            resolve_error = dict(
+                getattr(self, '_last_vapour_batch_resolve_error', {}) or {}
+            )
+            vapor_pressures, flux_overlay_report = flux_pressures_from_batch(
+                vapour_batch,
+                effective_pressure_source=effective_pressure_source,
                 resolution_error=resolve_error or None,
             )
-        )
+            flux_overlay_report.update(
+                compare_live_shadow_to_batch_flux(
+                    batch=vapour_batch,
+                    live_pressures_Pa=live_vapor_pressures,
+                    batch_flux_pressures_Pa=vapor_pressures,
+                    resolution_error=resolve_error or None,
+                )
+            )
+        else:
+            (
+                vapor_pressures,
+                flux_overlay_report,
+                vapour_batch,
+                resolve_error,
+                vapor_pressure_diagnostic,
+                effective_pressure_source,
+            ) = resolved_batch_flux_state
+            vapor_pressures = dict(vapor_pressures)
+            flux_overlay_report = dict(flux_overlay_report)
+            resolve_error = dict(resolve_error)
+            vapor_pressure_diagnostic = dict(vapor_pressure_diagnostic)
         # Shadow equality is the unadjusted provider seam. The surface
         # balance below is the flux boundary both consumers must share.
         if hasattr(self, "_last_langmuir_surface_oxygen"):
@@ -2511,6 +2758,17 @@ class EvaporationMixin:
             "film_pressure_Pa": film_pressure,
             "root_closed": False,
         }
+        if retain_resolved_batch_state:
+            self._langmuir_flux_closure_context[
+                "resolved_batch_flux_state"
+            ] = (
+                dict(vapor_pressures),
+                dict(flux_overlay_report),
+                vapour_batch,
+                dict(resolve_error),
+                dict(vapor_pressure_diagnostic),
+                effective_pressure_source,
+            )
         langmuir_surface = (
             EvaporationMixin._closed_langmuir_pressures_for_partials(
                 self,
@@ -2608,6 +2866,8 @@ class EvaporationMixin:
         *,
         gate_authority: Any = _RESOLVE_EVAPORATION_GATE_AUTHORITY,
         overhead_partials_override_Pa: Mapping[str, float] | None = None,
+        reuse_resolved_batch_state: bool = False,
+        retain_resolved_batch_state: bool = False,
     ) -> EvaporationFlux:
         """
         Calculate evaporation flux using a series-resistance source.
@@ -2713,6 +2973,25 @@ class EvaporationMixin:
 
         # VR-11: batch owns channel refusal, eligibility, and active membership.
         # Pre-RG effective values cross only the named typed seam below.
+        resolved_batch_flux_state = None
+        if reuse_resolved_batch_state:
+            closure_context = getattr(
+                self, '_langmuir_flux_closure_context', None
+            )
+            if not isinstance(closure_context, Mapping) or not isinstance(
+                closure_context.get('resolved_batch_flux_state'), tuple
+            ):
+                raise EvaporationFluxRefusal(
+                    'surface_backpressure_batch_unavailable',
+                    {
+                        'reason': 'surface_backpressure_batch_unavailable',
+                        'detail': 'the final surface publication requires its already-resolved vapour batch',
+                        'evaporation_flux_kg_hr': {},
+                    },
+                )
+            resolved_batch_flux_state = closure_context[
+                'resolved_batch_flux_state'
+            ]
         (
             vapor_pressures,
             flux_overlay_report,
@@ -2724,6 +3003,8 @@ class EvaporationMixin:
             equilibrium,
             temperature_K=T_K,
             overhead_partials_Pa=overhead_partials_override_Pa,
+            resolved_batch_flux_state=resolved_batch_flux_state,
+            retain_resolved_batch_state=retain_resolved_batch_state,
         )
         self._last_evaporation_flux_pressures_Pa = dict(vapor_pressures)
         batch_report = serialize_vapour_batch(vapour_batch)
