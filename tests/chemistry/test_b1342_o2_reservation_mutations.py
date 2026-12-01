@@ -21,6 +21,7 @@ from tests.chemistry.test_b1342_review_probe import (
     _two_wall_result,
     request_for,
 )
+from tests.chemistry.test_wall_reaction_ledger import formula_registry
 
 
 def test_per_carrier_mutation_breaks_the_common_extent(

@@ -206,22 +206,44 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 for leg in booking_input.get("reaction_legs") or ()
             )
 
-        def below_floor_noop() -> IntentResult:
+        def below_floor_noop(
+            *,
+            flags: tuple[Mapping[str, Any], ...] = (),
+            clear_plan: bool = False,
+        ) -> IntentResult:
+            diagnostic = {
+                "credited_condensed_kg": 0.0,
+                "reason_skipped": "below numerical floor",
+                "retained_holdup_account": "process.overhead_gas",
+                "retained_holdup_kg": float(current_condensed_kg),
+                "retained_holdup_lifecycle": (
+                    "nonretryable_overhead_holdup_pending_typed_bleed"
+                ),
+                "typed_retry_holdup_kg": float(retained_holdup_kg),
+            }
+            if flags:
+                diagnostic["flags"] = [dict(flag) for flag in flags]
+            if clear_plan and isinstance(booking_input, Mapping):
+                empty_booking = {"reaction_legs": []}
+                empty_booking.update(_wall_reaction_booking_aggregates(()))
+                diagnostic["wall_reaction_booking"] = empty_booking
+            if clear_plan and isinstance(reaction_input, Mapping):
+                no_op_reaction = dict(reaction_input)
+                no_op_reaction.update({
+                    "uptake_mol": 0.0,
+                    "oxygen_debit_mol": 0.0,
+                    "oxide_product_mol": 0.0,
+                    "materialization_status": (
+                        "reactive_parcel_retained_below_numerical_floor"
+                    ),
+                })
+                diagnostic["stage3_reactive_alkali"] = no_op_reaction
             return IntentResult(
                 intent=ChemistryIntent.CONDENSATION_ROUTE,
                 status="ok",
                 transition=None,
                 control_audit=control_audit,
-                diagnostic={
-                    "credited_condensed_kg": 0.0,
-                    "reason_skipped": "below numerical floor",
-                    "retained_holdup_account": "process.overhead_gas",
-                    "retained_holdup_kg": float(current_condensed_kg),
-                    "retained_holdup_lifecycle": (
-                        "nonretryable_overhead_holdup_pending_typed_bleed"
-                    ),
-                    "typed_retry_holdup_kg": float(retained_holdup_kg),
-                },
+                diagnostic=diagnostic,
             )
 
         if current_condensed_kg <= 1e-12 and not o2_draw_expected:
@@ -408,7 +430,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 "consumers": consumers_with_reservation,
             }
         if current_condensed_kg <= 1e-12 and factor == 1.0:
-            return below_floor_noop()
+            return below_floor_noop(clear_plan=True)
 
         source_vapor_mol_adjustments: list[float] = []
         original_reactive_mol = reactive_mol
@@ -541,6 +563,11 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 *source_vapor_mol_adjustments,
             ))
             current_condensed_kg = current_condensed_mol * vapor_molar_mass
+        if current_condensed_kg <= 1e-12:
+            return below_floor_noop(
+                flags=(() if o2_supply_flag is None else (o2_supply_flag,)),
+                clear_plan=True,
+            )
         if booking is not None and rolled_back_wall_accounts:
             booking = self._remove_rolled_back_wall_reactions(
                 booking, rolled_back_wall_accounts,

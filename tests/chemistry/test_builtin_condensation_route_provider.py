@@ -935,20 +935,18 @@ def test_evaporation_caller_dispatches_condensation_floor_to_provider(
         remaining_by_species={"Na": rate_kg_hr - condensed_kg},
     )
     sim.condensation_model.route = lambda evap_flux, melt: route_result
-    original_dispatch_and_commit = sim._dispatch_and_commit
+    original_dispatch_only = sim._dispatch_only
     seen = []
 
-    def _spying_dispatch_and_commit(intent, *, control_inputs, transition_meta=None):
-        result = original_dispatch_and_commit(
-            intent,
-            control_inputs=control_inputs,
-            transition_meta=transition_meta,
+    def _spying_dispatch_only(intent, *, control_inputs, **kwargs):
+        result = original_dispatch_only(
+            intent, control_inputs=control_inputs, **kwargs,
         )
         if intent is ChemistryIntent.CONDENSATION_ROUTE:
             seen.append((dict(control_inputs), result))
         return result
 
-    sim._dispatch_and_commit = _spying_dispatch_and_commit
+    sim._dispatch_only = _spying_dispatch_only
     no_op_count_before = sim._chem_no_op_dispatch_count
 
     sim._route_to_condensation(
@@ -1646,20 +1644,18 @@ def test_subfloor_holdup_persists_one_tick_then_accumulates_and_drains(
     route_result = CondensationRouteResult()
     seen_diagnostics = []
     seen_transitions = []
-    original_dispatch_and_commit = sim._dispatch_and_commit
+    original_dispatch_only = sim._dispatch_only
 
-    def _capture(intent, *, control_inputs, transition_meta=None):
-        result = original_dispatch_and_commit(
-            intent,
-            control_inputs=control_inputs,
-            transition_meta=transition_meta,
+    def _capture(intent, *, control_inputs, **kwargs):
+        result = original_dispatch_only(
+            intent, control_inputs=control_inputs, **kwargs,
         )
         if intent is ChemistryIntent.CONDENSATION_ROUTE:
             seen_diagnostics.append(dict(result.diagnostic or {}))
             seen_transitions.append(result.transition)
         return result
 
-    sim._dispatch_and_commit = _capture
+    sim._dispatch_only = _capture
 
     first_credit_kg = sim._dispatch_condensation_route(
         "SiO",
@@ -1751,15 +1747,15 @@ def test_condensation_proposal_ignores_tier_one_phase_context_fields(
             CondensationRouteResult(remaining_by_species={"Na": 0.25e-6})
         )
         seen = []
-        original = sim._dispatch_and_commit
+        original = sim._dispatch_only
 
-        def _capture(intent, *, control_inputs, transition_meta=None):
-            result = original(intent, control_inputs=control_inputs, transition_meta=transition_meta)
+        def _capture(intent, *, control_inputs, **kwargs):
+            result = original(intent, control_inputs=control_inputs, **kwargs)
             if intent is ChemistryIntent.CONDENSATION_ROUTE:
                 seen.append((dict(control_inputs), result.transition))
             return result
 
-        sim._dispatch_and_commit = _capture
+        sim._dispatch_only = _capture
         sim._route_to_condensation(EvaporationFlux(
             species_kg_hr={"Na": rate_kg_hr}, total_kg_hr=rate_kg_hr,
         ))
