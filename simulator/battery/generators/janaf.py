@@ -63,6 +63,7 @@ from simulator.battery.records import (
 from simulator.reference_data.janaf import (
     COMPILATION_ROLE,
     ELEMENT_SYMBOLS,
+    JANAF_R_J_MOL_K,
     GRID_ORDER_REASON,
     GRID_RANGE_REASON,
     NIST_TAIL_DFH_ABSENCE_REPAIR,
@@ -108,8 +109,10 @@ STANDARD_PRESSURE_PA = BAR_PA_DECIMAL
 # J mol^-1 K^-1 (Cohen & Taylor 1973 / CODATA 1973). The same page's
 # right-hand column notes that tables issued since the Third Edition
 # use 1986 CODATA; the printed constants table, and the log Kf column
-# identity against it, keep 8.31441. Do not substitute CODATA 2018.
-JANAF_R_J_PER_MOL_K = Decimal("8.31441")
+# identity against it, keep 8.31441. Do not substitute CODATA 2018. The
+# literal is owned by reference_data.janaf; this module preserves its public
+# generator constant name as an alias.
+JANAF_R_J_PER_MOL_K = JANAF_R_J_MOL_K
 MERGED_FORMATION_REFUSAL_REASON = (
     "NIST's rendering drops minus signs in space-joined formation fields; "
     "a nonzero printed token is sign-ambiguous"

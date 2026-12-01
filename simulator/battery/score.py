@@ -338,9 +338,9 @@ from simulator.battery.validity import (
 )
 from simulator.oxygen_buffers import feo_iw_log10_fO2_bar
 from simulator.diagnostic_helpers.species_rail import parse_formula_elements
+import simulator.reference_data.janaf as janaf_owner
 from simulator.reference_data.janaf import (
     _combine_independent_standard_uncertainties,
-    _janaf_rt_ln_10_j_per_mol_K as _rt_ln_10_j_per_mol_K,
     formula_composition,
 )
 
@@ -2806,13 +2806,13 @@ def _hematite_magnetite_equilibrium_fO2_Pa(temperature_K: Decimal) -> Decimal:
     1657 K. A printed 10^-9 atm is far below either figure.
     """
 
-    from simulator.battery.generators.janaf import JANAF_R_J_PER_MOL_K
-
     delta_g_J = (
         4 * _janaf_formation_gibbs_J("Fe-032", temperature_K)
         - 6 * _janaf_formation_gibbs_J("Fe-030", temperature_K)
     )
-    fO2_bar = (-delta_g_J / (JANAF_R_J_PER_MOL_K * temperature_K)).exp()
+    fO2_bar = (
+        -delta_g_J / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
+    ).exp()
     return fO2_bar * PA_PER_BAR_DEC
 
 
@@ -3039,7 +3039,7 @@ def _decide_omitted_reference_polymorph(
         sizing_dex = str(
             abs(nearest_alternative.gibbs_kJ_per_mol - selected.gibbs_kJ_per_mol)
             * Decimal(1000)
-            / _rt_ln_10_j_per_mol_K(temperature_K)
+            / janaf_owner._janaf_rt_ln_10_j_per_mol_K(temperature_K)
         )
     else:
         sizing_dex = "not sized"
@@ -3529,7 +3529,6 @@ def _fusion_energy_when_polymorph_absent(
     )
     from simulator.battery.generators.janaf import (
         _JANAF_POLYMORPH_BY_TABLE,
-        JANAF_R_J_PER_MOL_K,
         JANAFFusionPolymorphUnavailable,
         _janaf_eligible_pure_crystal_tables,
         _janaf_stable_crystal_set,
@@ -3592,11 +3591,7 @@ def _fusion_energy_when_polymorph_absent(
                 (
                     abs(gibbs_kJ_per_mol - stable_gibbs_kJ_per_mol)
                     * Decimal(1000)
-                    / (
-                        JANAF_R_J_PER_MOL_K
-                        * temperature_K
-                        * Decimal(10).ln()
-                    ),
+                    / janaf_owner._janaf_rt_ln_10_j_per_mol_K(temperature_K),
                     table_id,
                     polymorph,
                     gibbs_kJ_per_mol,
@@ -4133,8 +4128,6 @@ def _feo_reference_factor(
     intercept_J: Decimal | None = None,
     slope_J_per_mol_K: Decimal | None = None,
 ) -> Decimal:
-    from simulator.battery.generators.janaf import JANAF_R_J_PER_MOL_K
-
     intercept = calibration.intercept_J if intercept_J is None else intercept_J
     slope = (
         calibration.slope_J_per_mol_K
@@ -4151,7 +4144,8 @@ def _feo_reference_factor(
     )
     delta_f_g = _janaf_formation_gibbs_J("Fe-019", temperature_K)
     return (
-        (delta_g - delta_f_g) / (JANAF_R_J_PER_MOL_K * temperature_K)
+        (delta_g - delta_f_g)
+        / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
     ).exp()
 
 
@@ -4509,12 +4503,10 @@ def _stoichiometric_standard(standard_state: StandardState) -> StandardState:
 def _iron_saturated_feo_calibration() -> tuple[
     _IronSaturatedFeOCalibration, tuple[Decimal, ...]
 ]:
-    from simulator.battery.generators.janaf import JANAF_R_J_PER_MOL_K
-
     ratios = _darken_gurry_iron_boundary_ratios()
     temperatures = tuple(temperature for temperature, _ratio in ratios)
     delta_g_w = tuple(
-        JANAF_R_J_PER_MOL_K * temperature * ratio.ln()
+        janaf_owner._janaf_rt_j_per_mol_K(temperature) * ratio.ln()
         + _janaf_formation_gibbs_J("C-095", temperature)
         - _janaf_formation_gibbs_J("C-093", temperature)
         for temperature, ratio in ratios
@@ -4959,7 +4951,6 @@ def _fusion_comparison_reference_with_verdict(
         janaf_fusion_energy,
     )
     from simulator.battery.generators.janaf import (
-        JANAF_R_J_PER_MOL_K,
         JANAFFusionPolymorphUnavailable,
         _janaf_eligible_pure_crystal_tables,
         _janaf_stable_crystal_set,
@@ -5163,7 +5154,7 @@ def _fusion_comparison_reference_with_verdict(
         ) * Decimal(1000)
         converted_activity = reference.value.point * (
             delta_g_source_minus_target_J_per_mol
-            / (JANAF_R_J_PER_MOL_K * temperature_K)
+            / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
         ).exp()
         applied_verdicts = (
             (target_pair,) if source_pair is None else (source_pair, target_pair)
@@ -5272,8 +5263,8 @@ def _fusion_comparison_reference_with_verdict(
         )
         # At equal chemical potential, G_cr + RT ln(a_cr) =
         # G_tr + RT ln(a_tr), so ln(a_cr/a_tr) = -ΔG_tr/(RT).
-        tridymite_offset_dex = -delta_g_tr_J_per_mol / _rt_ln_10_j_per_mol_K(
-            temperature_K
+        tridymite_offset_dex = -delta_g_tr_J_per_mol / (
+            janaf_owner._janaf_rt_ln_10_j_per_mol_K(temperature_K)
         )
         authority = Authority.EXTRAPOLATED if extrapolated else Authority.CERTIFIED
         band = f"B1259 common printed H/S band [{band_lo}, {band_hi}] K"
@@ -5299,7 +5290,9 @@ def _fusion_comparison_reference_with_verdict(
         )
 
     delta_g_fus_J_per_mol = fusion.delta_g_fus_kJ_per_mol * Decimal(1000)
-    offset_dex = delta_g_fus_J_per_mol / _rt_ln_10_j_per_mol_K(temperature_K)
+    offset_dex = delta_g_fus_J_per_mol / (
+        janaf_owner._janaf_rt_ln_10_j_per_mol_K(temperature_K)
+    )
     liquid_endmember = replace(
         standard_state.endmember,
         phase=Phase.L,
@@ -5404,7 +5397,8 @@ def _fusion_comparison_reference_with_verdict(
     # DeltaH_fus(1-T/Tm), with the JANAF crossing Tm=3200 K, gives 34.208 and
     # 32.966 kJ/mol at those temperatures.
     converted_activity = reference.value.point * (
-        -delta_g_fus_J_per_mol / (JANAF_R_J_PER_MOL_K * temperature_K)
+        -delta_g_fus_J_per_mol
+        / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
         + tridymite_offset_dex * Decimal(10).ln()
     ).exp()
     if fusion.liquid_status == "natural":

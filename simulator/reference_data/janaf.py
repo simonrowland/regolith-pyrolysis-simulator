@@ -151,11 +151,17 @@ PAGE_READ_SIGN_MAGNITUDE_MISMATCH_REASON = (
 JANAF_R_J_MOL_K = Decimal("8.31441")
 
 
+def _janaf_rt_j_per_mol_K(temperature_K: Decimal) -> Decimal:
+    """Return JANAF R*T in J/mol for a temperature in kelvin."""
+
+    return JANAF_R_J_MOL_K * temperature_K
+
+
 def _janaf_rt_ln_10_j_per_mol_K(temperature_K: Decimal) -> Decimal:
     """Return JANAF R*T*ln(10), the Gibbs-to-dex denominator in J/mol."""
 
     # ΔG (J/mol) divided by R*T*ln(10) (J/mol) gives a dimensionless dex value.
-    return JANAF_R_J_MOL_K * temperature_K * Decimal(10).ln()
+    return _janaf_rt_j_per_mol_K(temperature_K) * Decimal(10).ln()
 
 
 # Decimal subscripts are retained. Charge is optional.
