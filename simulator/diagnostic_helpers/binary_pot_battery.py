@@ -64,7 +64,7 @@ from simulator.melt_regime import (
     liquid_fraction_invalidity,
 )
 from simulator.battery.enums import NoticeKind
-from simulator.battery.notice_scope import is_casio3_fusion_notice
+from simulator.battery.notice_scope import is_casio3_activity_caveat
 from simulator.engine_pool import (
     EngineWorkerDied,
     EngineWorkerRemoteError,
@@ -1716,7 +1716,7 @@ def _plain_data(value: Any) -> Any:
 
 
 def _is_cell_authority_notice(row: Mapping[str, Any]) -> bool:
-    """Exclude the CaSiO3 fusion disclosure from whole-cell authority."""
+    """Exclude CaSiO3 activity caveats from whole-cell authority."""
 
     try:
         kind = NoticeKind(str(row.get("kind") or ""))
@@ -1724,7 +1724,7 @@ def _is_cell_authority_notice(row: Mapping[str, Any]) -> bool:
         return True
     return not (
         kind is NoticeKind.OUT_OF_CERTIFIED_BAND
-        and is_casio3_fusion_notice(kind, row.get("origin"))
+        and is_casio3_activity_caveat(kind, row.get("origin"))
     )
 
 
@@ -4368,6 +4368,13 @@ def _decorate_qualification_outcome(
         for notice in cell.notices
         if notice.get("kind") != "melts_domain_gate"
     ]
+    for notice in engine_notices:
+        failed_constraints = notice.get("failed_constraints")
+        if (
+            notice.get("_source") == "commissioning_notice"
+            and isinstance(failed_constraints, (list, tuple))
+        ):
+            notice["gate_valid"] = not failed_constraints
     has_native_thermoengine_commissioning_notice = (
         cell.engine == "thermoengine"
         and any(
@@ -4944,11 +4951,13 @@ def _run_cell_in_subprocess(
         payload["physical_pressure_bar"] = float(physical_pressure_bar)
     worker = _isolated_cell_worker(handle.name, engine_settings)
     try:
-        # The payload timeout is the solve deadline. Give the response wrapper
-        # the full post-solve worker lifecycle budget for optional disclosures.
+        # The child deadline covers the solve and optional post-solve worker
+        # lifecycle. The separate response margin lets it return at that wall.
         raw = worker.request(
             payload,
-            timeout_s=float(timeout_s) + post_equilibrium_timeout_budget_s,
+            timeout_s=(
+                float(timeout_s) + post_equilibrium_timeout_budget_s + 2.0
+            ),
         )
     except _IsolatedCellWorkerFailure as exc:
         return _crash_cell_from_returncode(
@@ -6151,6 +6160,22 @@ def _residual_shift_in_vs_out_of_band(
     }
 
 
+def _qualification_notice_record(
+    cell: EquilibrateCell,
+) -> Mapping[str, Any] | None:
+    for notice in cell.notices:
+        if notice.get("_source") == "commissioning_notice":
+            return notice
+    return next(
+        (
+            notice
+            for notice in cell.notices
+            if notice.get("kind") == "melts_domain_gate"
+        ),
+        None,
+    )
+
+
 def qualification_section(
     *,
     cells: Sequence[EquilibrateCell],
@@ -6179,27 +6204,20 @@ def qualification_section(
             if name in (row.get("engine_a"), row.get("engine_b"))
             and "vaporock" in (row.get("engine_a"), row.get("engine_b"))
         ]
-        per_engine[name] = {
-            **_qualification_engine_summary(group, (name,))[name],
-            "gate_verdicts": [
+        gate_verdicts = []
+        for cell in group:
+            notice = _qualification_notice_record(cell)
+            gate_verdicts.append(
                 {
                     "pot_id": cell.pot_id,
                     "temperature_K": cell.temperature_K,
-                    "gate_valid": next(
-                        (
-                            notice.get("gate_valid")
-                            for notice in cell.notices
-                            if notice.get("kind") == "melts_domain_gate"
-                        ),
-                        None,
+                    "gate_valid": (
+                        None if notice is None else notice.get("gate_valid")
                     ),
-                    "failed_constraints": next(
-                        (
-                            notice.get("failed_constraints")
-                            for notice in cell.notices
-                            if notice.get("kind") == "melts_domain_gate"
-                        ),
-                        [],
+                    "failed_constraints": (
+                        []
+                        if notice is None
+                        else notice.get("failed_constraints")
                     ),
                     "returned_number": bool(
                         cell.status == "ok"
@@ -6211,8 +6229,10 @@ def qualification_section(
                     "exit_code": cell.exit_code,
                     "authority": cell.authority,
                 }
-                for cell in group
-            ],
+            )
+        per_engine[name] = {
+            **_qualification_engine_summary(group, (name,))[name],
+            "gate_verdicts": gate_verdicts,
             "residuals_vs_imcc": rows_vs_imcc[:20],
             "residuals_vs_vaporock": rows_vs_vaporock[:20],
             "residual_shift_vs_vaporock": _residual_shift_in_vs_out_of_band(

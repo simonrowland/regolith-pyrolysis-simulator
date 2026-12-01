@@ -2461,6 +2461,62 @@ def test_qualification_cell_carries_gate_notice_and_extrapolated_authority() -> 
     assert rebuilt.notices == cell.notices
 
 
+def test_thermoengine_qualification_report_reads_native_commissioning_notice() -> None:
+    from engines.engine_commissioning import assess_engine_commissioning
+    import simulator.diagnostic_helpers.binary_pot_battery as battery
+
+    composition = scale_feo_mgo_for_sio2(
+        85.0, {"FeO": 30.0, "MgO": 20.0, "SiO2": 50.0}
+    )
+    assessment = assess_engine_commissioning(
+        "thermoengine", sio2_wt_pct=85.0, temperature_K=1700.0
+    )
+    assert assessment.notice is not None
+
+    class _ThermoEngineCommissioningBackend:
+        def equilibrate(self, **_kwargs):
+            return SimpleNamespace(
+                status="ok",
+                diagnostics={"commissioning_notice": assessment.notice},
+                warnings=[],
+                activity_coefficients={"SiO2": 0.2},
+                vapor_pressures_Pa={},
+                liquid_fraction=1.0,
+                phase_assemblage_available=True,
+            )
+
+    handle = EngineHandle(
+        name="thermoengine",
+        backend=_ThermoEngineCommissioningBackend(),
+        available=True,
+        unavailable_reason=None,
+        takes_fo2=True,
+        supports_intrinsic_fo2=True,
+    )
+    cell = battery._equilibrate_cell_uncached(
+        handle,
+        BinaryPot(
+            pot_id="thermoengine-out-of-band",
+            kato_1993_table4_system=None,
+            why="native commissioning report",
+            composition_wt_pct=composition,
+        ),
+        temperature_K=1700.0,
+        po2=Po2Request(mode="engine_default", po2_bar=None),
+        qualification=True,
+        isolated=False,
+        _cache_engine_call=False,
+    )
+    section = battery.qualification_section(
+        cells=(cell,), headline_residuals=(), engine_names=("thermoengine",)
+    )
+    verdict = section["per_engine"]["thermoengine"]["gate_verdicts"][0]
+
+    assert cell.status == "ok"
+    assert verdict["gate_valid"] is False
+    assert verdict["failed_constraints"] == list(assessment.failed_constraints)
+
+
 def test_qualification_temperature_below_and_above_published_band() -> None:
     pot = BinaryPot(
         pot_id="feo_mgo_sio2_30_20_50",
@@ -2894,6 +2950,7 @@ def _run_fake_isolated_cell(
     simulate_crash: str | None = None,
     why: str = "worker-test",
     timeout_s: float = 10.0,
+    post_equilibrium_timeout_budget_s: float = 0.0,
 ) -> EquilibrateCell:
     handle = EngineHandle(
         name=engine,
@@ -2915,7 +2972,7 @@ def _run_fake_isolated_cell(
         temperature_K=1700.0,
         po2=Po2Request(mode="engine_default", po2_bar=None),
         timeout_s=timeout_s,
-        post_equilibrium_timeout_budget_s=0.0,
+        post_equilibrium_timeout_budget_s=post_equilibrium_timeout_budget_s,
         qualification=False,
         arm="headline",
         notices=(),
@@ -3058,6 +3115,30 @@ def test_thermoengine_nested_warm_hang_uses_cell_budget_and_times_out(
     tmp_path: Path,
 ) -> None:
     import simulator.diagnostic_helpers.binary_pot_battery as battery
+    from tests.engine_availability import thermoengine_package_available
+    from simulator.melt_backend.thermoengine import ThermoEngineBackend
+
+    if not thermoengine_package_available():
+        pytest.skip("ThermoEngine runtime is not installed")
+
+    thermoengine_backend = ThermoEngineBackend()
+    if not thermoengine_backend.initialize({}):
+        pytest.skip(thermoengine_backend.unavailable_reason())
+    production_handle = EngineHandle(
+        name="thermoengine",
+        backend=thermoengine_backend,
+        available=True,
+        unavailable_reason=None,
+        takes_fo2=True,
+        supports_intrinsic_fo2=True,
+    )
+    try:
+        post_equilibrium_timeout_budget_s = (
+            battery._post_equilibrium_timeout_budget_s(production_handle)
+        )
+    finally:
+        thermoengine_backend.close()
+    assert post_equilibrium_timeout_budget_s > 0.0
 
     battery._close_isolated_cell_workers()
     budget_path = tmp_path / "nested-budget.txt"
@@ -3073,6 +3154,17 @@ def test_thermoengine_nested_warm_hang_uses_cell_budget_and_times_out(
             call_started_path=str(call_started_path),
         ),
     )
+    request_timeouts = []
+    original_request = battery._IsolatedCellWorker.request
+
+    def record_request_timeout(worker, payload, *, timeout_s):
+        if worker.engine == "thermoengine":
+            request_timeouts.append(timeout_s)
+        return original_request(worker, payload, timeout_s=timeout_s)
+
+    monkeypatch.setattr(
+        battery._IsolatedCellWorker, "request", record_request_timeout
+    )
     timeout_s = 0.8
     try:
         cell = _run_fake_isolated_cell(
@@ -3081,10 +3173,16 @@ def test_thermoengine_nested_warm_hang_uses_cell_budget_and_times_out(
             engine="thermoengine",
             why="nested-warm-timeout",
             timeout_s=timeout_s,
+            post_equilibrium_timeout_budget_s=post_equilibrium_timeout_budget_s,
         )
 
         assert cell.refusal_reason == REFUSAL_TIMEOUT
-        assert cell.engine_reason == "isolated cell exceeded hard timeout"
+        assert cell.engine_reason == (
+            f"equilibrate exceeded hard timeout of {timeout_s:g}s"
+        )
+        assert request_timeouts == [pytest.approx(
+            timeout_s + post_equilibrium_timeout_budget_s + 2.0
+        )]
         assert budget_path.is_file(), "nested worker reached equilibrate after startup"
         assert call_started_path.is_file(), "nested worker call began after startup"
         assert float(budget_path.read_text(encoding="utf-8")) == pytest.approx(

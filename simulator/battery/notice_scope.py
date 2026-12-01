@@ -9,13 +9,24 @@ from engines.alphamelts.domain import (
 from simulator.battery.enums import NoticeKind
 
 
-def is_casio3_fusion_notice(kind: NoticeKind, origin: str | None) -> bool:
+MELTS_CASIO3_HHR_NOTICE_ORIGIN = (
+    "simulator.battery.score.d476_cao_activity_model_caveat"
+)
+_CASIO3_ACTIVITY_CAVEAT_ORIGINS = frozenset(
+    {
+        MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
+        MELTS_CASIO3_HHR_NOTICE_ORIGIN,
+    }
+)
+
+
+def is_casio3_activity_caveat(kind: NoticeKind, origin: str | None) -> bool:
     return (
         kind in {
             NoticeKind.ENGINE_MODEL_CAVEAT,
             NoticeKind.OUT_OF_CERTIFIED_BAND,
         }
-        and origin == MELTS_CASIO3_FUSION_NOTICE_ORIGIN
+        and origin in _CASIO3_ACTIVITY_CAVEAT_ORIGINS
     )
 
 

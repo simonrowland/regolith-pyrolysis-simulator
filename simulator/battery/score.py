@@ -8338,7 +8338,7 @@ def _cell_notices_scoped_to_cao_activity(
     species_formula: str,
 ) -> tuple[Notice, ...]:
     """Keep CaSiO3 model caveats on the CaO activity derived from that cell."""
-    from simulator.battery.notice_scope import is_casio3_fusion_notice
+    from simulator.battery.notice_scope import is_casio3_activity_caveat
 
     notices = cell_notices(quantity, engine, cell)
     if (
@@ -8350,7 +8350,7 @@ def _cell_notices_scoped_to_cao_activity(
         notice
         for notice in notices
         if not (
-            is_casio3_fusion_notice(notice.kind, notice.origin)
+            is_casio3_activity_caveat(notice.kind, notice.origin)
         )
     )
 
@@ -17027,6 +17027,9 @@ def _predict_with_engine(
             casio3_hhr_route2_comparisons,
             cao_activity_from_melts_exchange_mu,
         )
+        from simulator.battery.notice_scope import (
+            MELTS_CASIO3_HHR_NOTICE_ORIGIN,
+        )
 
         if engine is Engine.ALPHAMELTS:
             _, activity_repair_warnings = (
@@ -17170,10 +17173,7 @@ def _predict_with_engine(
                                     'J/mol pin is '
                                     'disclosure-only and never corrects μ_CaO.'
                                 ),
-                                origin=(
-                                    'simulator.battery.score.'
-                                    'd476_cao_activity_model_caveat'
-                                ),
+                                origin=MELTS_CASIO3_HHR_NOTICE_ORIGIN,
                                 band=None,
                             ),
                             Notice(

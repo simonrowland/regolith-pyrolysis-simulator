@@ -2214,6 +2214,9 @@ def test_melts_fe_redox_uses_ferric_fraction_only_without_weights(monkeypatch):
 def test_melts_fe_redox_keeps_unrelated_cell_notice_without_cao_caveats(
     monkeypatch,
 ):
+    from engines.alphamelts.domain import MELTS_CASIO3_FUSION_NOTICE_ORIGIN
+    from simulator.battery.notice_scope import MELTS_CASIO3_HHR_NOTICE_ORIGIN
+
     row4 = _borisov_row4()
     calls = _patch_melts_cell(
         monkeypatch,
@@ -2225,11 +2228,13 @@ def test_melts_fe_redox_keeps_unrelated_cell_notice_without_cao_caveats(
                     "kind": "engine_model_caveat",
                     "reason": "ThermoEngine CaSiO3(l)-pWo fusion residual",
                     "band": "-0.006 dex at 1502 K",
+                    "origin": MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
                 },
                 {
                     "kind": "engine_model_caveat",
                     "reason": "Berman-vs-HHR CaSiO3(cr) reassessment",
                     "band": "+0.109 dex at 1502 K",
+                    "origin": MELTS_CASIO3_HHR_NOTICE_ORIGIN,
                 },
                 {
                     "kind": "fallback",
