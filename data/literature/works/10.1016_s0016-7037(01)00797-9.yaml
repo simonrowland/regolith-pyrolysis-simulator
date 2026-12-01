@@ -36,7 +36,128 @@ experiments:
   method:
     tag: unknown
     reason: source does not state method
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - MgO
+            - '0.4970564272226208519292849497'
+          - - SiO2
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Tachibana et al. (2002), Table 1
+          analysis_selection_rule: Use Table 1 Average (wt%) values only; do not substitute values attributed to Ito (1975).
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        table: '1'
+        note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '39.83'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60.04'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '0.12'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          MgO: '39.83'
+          SiO2: '60.04'
+          V2O5: '0.12'
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        table: '1'
+        note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+    form:
+      state:
+        tag: value
+        value: Prism-shaped enstatite single crystal with both pyramids on the sides perpendicular to the c-axis cut off.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    container:
+      state:
+        tag: value
+        value: Molybdenum-foil box set in the hot spot of a molybdenum crucible.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    characterization:
+      state:
+        tag: value
+        value: Synthesized orthoenstatite transformed to protoenstatite at the experimental temperatures and converted to
+          clinoenstatite during rapid cooling.
+      locator:
+        published_page: 716
+        pdf_page_index: 3
+        section: Samples and Evaporation Residue
   conditions:
     hydrogen_partial_pressure_bar:
       state:
@@ -46,19 +167,28 @@ experiments:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-  pressure_environment:
-    total_pressure_Pa:
+    sample_chamber_pressure_before_hydrogen_bar:
       state:
         tag: value
         value:
           kind: point
-          point: '0.2'
-          approximate: false
+          point: '0.000000005'
+          approximate: true
       locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        note: Printed p(H2) = 0.0000020 bar; 1 bar = 1e5 Pa
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+        note: Approximate chamber pressure before hydrogen flow.
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: total_pressure_during_hydrogen_flow_not_separately_published
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+        note: The source reports pre-flow chamber pressure and hydrogen pressure, not total pressure during hydrogen flow.
     sweep_gas:
       state:
         tag: value
@@ -68,8 +198,8 @@ experiments:
             tag: unknown
             reason: not_published
           partial_pressure_Pa:
-            tag: unknown
-            reason: represented_by_total_pressure_Pa
+            tag: value
+            value: '0.2'
       locator:
         published_page: 715
         pdf_page_index: 2
@@ -83,12 +213,170 @@ experiments:
     published_page: 715
     pdf_page_index: 2
     section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+  apparatus:
+    geometry:
+      orifice_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: No orifice is described for the two-chamber furnace.
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: No orifice is described for the two-chamber furnace.
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Sample preheated at approximately 500°C for a few hours, then heated to the desired temperature; the source
+          gives the ~15 min ramp and each run's hold duration separately.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    cooling_or_quench:
+      state:
+        tag: value
+        value: After heating, power was shut off; samples took a few minutes to cool below 1000°C.
+      locator:
+        published_page: 716
+        pdf_page_index: 3
 - experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   kind: literature
   method:
     tag: unknown
     reason: source does not state method
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - MgO
+            - '0.4970564272226208519292849497'
+          - - SiO2
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Tachibana et al. (2002), Table 1
+          analysis_selection_rule: Use Table 1 Average (wt%) values only; do not substitute values attributed to Ito (1975).
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        table: '1'
+        note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '39.83'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60.04'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '0.12'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          MgO: '39.83'
+          SiO2: '60.04'
+          V2O5: '0.12'
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        table: '1'
+        note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+    form:
+      state:
+        tag: value
+        value: Prism-shaped enstatite single crystal with both pyramids on the sides perpendicular to the c-axis cut off.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    container:
+      state:
+        tag: value
+        value: Molybdenum-foil box set in the hot spot of a molybdenum crucible.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    characterization:
+      state:
+        tag: value
+        value: Synthesized orthoenstatite transformed to protoenstatite at the experimental temperatures and converted to
+          clinoenstatite during rapid cooling.
+      locator:
+        published_page: 716
+        pdf_page_index: 3
+        section: Samples and Evaporation Residue
   conditions:
     hydrogen_partial_pressure_bar:
       state:
@@ -98,19 +386,28 @@ experiments:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-  pressure_environment:
-    total_pressure_Pa:
+    sample_chamber_pressure_before_hydrogen_bar:
       state:
         tag: value
         value:
           kind: point
-          point: '0.61'
-          approximate: false
+          point: '0.000000005'
+          approximate: true
       locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        note: Printed p(H2) = 0.0000061 bar; 1 bar = 1e5 Pa
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+        note: Approximate chamber pressure before hydrogen flow.
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: total_pressure_during_hydrogen_flow_not_separately_published
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+        note: The source reports pre-flow chamber pressure and hydrogen pressure, not total pressure during hydrogen flow.
     sweep_gas:
       state:
         tag: value
@@ -120,8 +417,8 @@ experiments:
             tag: unknown
             reason: not_published
           partial_pressure_Pa:
-            tag: unknown
-            reason: represented_by_total_pressure_Pa
+            tag: value
+            value: '0.61'
       locator:
         published_page: 715
         pdf_page_index: 2
@@ -135,12 +432,170 @@ experiments:
     published_page: 715
     pdf_page_index: 2
     section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+  apparatus:
+    geometry:
+      orifice_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: No orifice is described for the two-chamber furnace.
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: No orifice is described for the two-chamber furnace.
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Sample preheated at approximately 500°C for a few hours, then heated to the desired temperature; the source
+          gives the ~15 min ramp and each run's hold duration separately.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    cooling_or_quench:
+      state:
+        tag: value
+        value: After heating, power was shut off; samples took a few minutes to cool below 1000°C.
+      locator:
+        published_page: 716
+        pdf_page_index: 3
 - experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   kind: literature
   method:
     tag: unknown
     reason: source does not state method
-  sample: {}
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - MgO
+            - '0.4970564272226208519292849497'
+          - - SiO2
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Tachibana et al. (2002), Table 1
+          analysis_selection_rule: Use Table 1 Average (wt%) values only; do not substitute values attributed to Ito (1975).
+          input_provenance: printed_starting_bulk
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        table: '1'
+        note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_MgO_wt_pct
+          - state:
+              tag: value
+              value: '39.83'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_MgO_g_mol
+          - state:
+              tag: value
+              value: '40.304'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60.04'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - original_V2O5_wt_pct
+          - state:
+              tag: value
+              value: '0.12'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        - - M_V2O5_g_mol
+          - state:
+              tag: value
+              value: '181.878'
+            locator:
+              published_page: 715
+              pdf_page_index: 2
+              table: '1'
+              note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          MgO: '39.83'
+          SiO2: '60.04'
+          V2O5: '0.12'
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        table: '1'
+        note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+    form:
+      state:
+        tag: value
+        value: Prism-shaped enstatite single crystal with both pyramids on the sides perpendicular to the c-axis cut off.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    container:
+      state:
+        tag: value
+        value: Molybdenum-foil box set in the hot spot of a molybdenum crucible.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    characterization:
+      state:
+        tag: value
+        value: Synthesized orthoenstatite transformed to protoenstatite at the experimental temperatures and converted to
+          clinoenstatite during rapid cooling.
+      locator:
+        published_page: 716
+        pdf_page_index: 3
+        section: Samples and Evaporation Residue
   conditions:
     hydrogen_partial_pressure_bar:
       state:
@@ -150,19 +605,28 @@ experiments:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-  pressure_environment:
-    total_pressure_Pa:
+    sample_chamber_pressure_before_hydrogen_bar:
       state:
         tag: value
         value:
           kind: point
-          point: '0.072'
-          approximate: false
+          point: '0.000000005'
+          approximate: true
       locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
-        note: Printed p(H2) = 0.00000072 bar; 1 bar = 1e5 Pa
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+        note: Approximate chamber pressure before hydrogen flow.
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: total_pressure_during_hydrogen_flow_not_separately_published
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+        note: The source reports pre-flow chamber pressure and hydrogen pressure, not total pressure during hydrogen flow.
     sweep_gas:
       state:
         tag: value
@@ -172,8 +636,8 @@ experiments:
             tag: unknown
             reason: not_published
           partial_pressure_Pa:
-            tag: unknown
-            reason: represented_by_total_pressure_Pa
+            tag: value
+            value: '0.072'
       locator:
         published_page: 715
         pdf_page_index: 2
@@ -187,6 +651,43 @@ experiments:
     published_page: 715
     pdf_page_index: 2
     section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+  apparatus:
+    geometry:
+      orifice_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: No orifice is described for the two-chamber furnace.
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: No orifice is described for the two-chamber furnace.
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Sample preheated at approximately 500°C for a few hours, then heated to the desired temperature; the source
+          gives the ~15 min ramp and each run's hold duration separately.
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    cooling_or_quench:
+      state:
+        tag: value
+        value: After heating, power was shut off; samples took a few minutes to cool below 1000°C.
+      locator:
+        published_page: 716
+        pdf_page_index: 3
 context:
 - observation_id: tachibana_2002_equation6_arrhenius_fit
   type: model_parameter
