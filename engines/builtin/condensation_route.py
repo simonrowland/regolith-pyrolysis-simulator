@@ -1184,7 +1184,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 raise ValueError("O2 booking reaction leg is not a mapping")
             leg = dict(raw_leg)
             surface = str(leg.get("surface") or "")
-            if surface not in oxygen_by_surface:
+            if surface not in {"baffle", "wall"}:
                 raise ValueError(f"unsupported O2 booking surface: {surface!r}")
             oxygen_debit = float(leg.get("oxygen_debit_mol") or 0.0)
             oxygen_credit = float(leg.get("oxygen_credit_mol") or 0.0)
