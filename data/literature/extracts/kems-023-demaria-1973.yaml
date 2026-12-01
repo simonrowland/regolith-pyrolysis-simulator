@@ -491,13 +491,14 @@ species:
             published_pages: 'PDF p. 2 (published p. 1254), Table 2'
             quote: XRF major-oxide analysis for Apollo 12 sample 12022
           sample_oxide_composition_wt_pct: &comp_oxides_12022
+            <<: &smales_12022_alternate_alkali_assay_wt_pct
+              Na2O: 0.23
+              K2O: 0.061
             SiO2: 42.3
             Al2O3: 8.2
             FeO: 21.6
             MgO: 11.9
             CaO: 9.0
-            Na2O: 0.23
-            K2O: 0.061
             TiO2: 4.9
             MnO: 0.31
           composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
@@ -519,9 +520,7 @@ species:
                   primary_source: De Maria et al. 1971, p. 1369
                   primary_wt_pct: *demaria_12022_alkali_assay_wt_pct
                   alternate_source: Smales et al. 1971, Table 2, p. 1254
-                  alternate_wt_pct: &smales_12022_alternate_alkali_assay_wt_pct
-                    Na2O: 0.23
-                    K2O: 0.061
+                  alternate_wt_pct: *smales_12022_alternate_alkali_assay_wt_pct
               locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'The quoted 12022 Na pressure row uses the De Maria 1971 charge values; Smales 1971 is the alternate same-sample analysis.'}
             run_id:
               state: {tag: value, value: 'demaria-1973:12022:T1300'}
