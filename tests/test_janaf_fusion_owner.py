@@ -67,8 +67,12 @@ def test_sio2_quartz_pair_uses_its_accepted_melting_anchor():
     assert fusion.uncertainty_locator.page == 37
     assert fusion.uncertainty_locator.published_page == 1753
     assert fusion.uncertainty_locator.table == "O-037"
+    assert (
+        fusion.delta_s_fus_uncertainty_J_per_mol_K
+        == Decimal("0.4716981132075471698113207547")
+    )
     assert "dS_fus_sigma=0.4716981132075471698113207547 J/(mol K)" in (
-        fusion.uncertainty_locator.note or ""
+        fusion.uncertainty_diagnostic
     )
 
     at_accepted_anchor = _janaf_fusion_energy_for_pair(
