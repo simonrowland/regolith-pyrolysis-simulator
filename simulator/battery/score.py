@@ -5004,6 +5004,8 @@ def _fusion_comparison_reference_with_verdict(
             return reference, None
         magemin_target_polymorph = Polymorph(native[1])
         magemin_source_polymorph = polymorph_token(standard_state.endmember)
+        if magemin_source_polymorph is magemin_target_polymorph:
+            return reference, None
 
     def fusion_missing_input_notice(reason: str) -> Notice | None:
         if not any(
@@ -5177,9 +5179,9 @@ def _fusion_comparison_reference_with_verdict(
         native_state = replace(standard_state, endmember=native_endmember)
         native_identity = replace(identity, reference_state=State.of(native_state))
         if conversion_uncertainty.combination == "exact_pair_cancellation":
-            if native_identity == identity:
-                return reference, None
-            return replace(reference, identity=native_identity), None
+            if inferred_source and native_identity != identity:
+                return replace(reference, identity=native_identity), None
+            return reference, None
 
         pair_diagnostics = ["target_pair=" + target_pair.band_diagnostic]
         if source_pair is not None:
