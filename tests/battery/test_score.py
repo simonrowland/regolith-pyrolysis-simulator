@@ -18064,15 +18064,98 @@ def test_magemin_crystal_conversion_residual_uses_both_pair_uncertainties() -> N
     )
 
 
+def test_magemin_two_printed_pair_sigmas_pin_residual_band(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import score as score_module
+    import simulator.reference_data.janaf as janaf_owner
+
+    temperature = Decimal("1823")
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="SiO2",
+            T_K=temperature,
+            endmember_phase=Phase.CR,
+            component_basis="SiO2",
+        ),
+        "cristobalite_high",
+    )
+    reference = replace(
+        F.observation(
+            "magemin-silica-two-pair-sigmas-1823-K",
+            experiment.experiment_id,
+            identity,
+            Decimal("0.3"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="synthetic-high-cristobalite-reference",
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="±0.10 dex",
+            locator=F.loc(page=4, table="2"),
+            value=Decimal("0.10"),
+            basis="dex",
+        ),
+    )
+    resolve_energy = janaf_owner._janaf_fusion_energy_for_pair
+
+    def resolve_with_source_sigma(oxide, solid_table, liquid_table, temperature_K):
+        energy = resolve_energy(oxide, solid_table, liquid_table, temperature_K)
+        if (solid_table, liquid_table) == ("O-035", "O-038"):
+            return replace(
+                energy,
+                sigma_delta_g_fus_kJ_per_mol=Decimal("0.5"),
+                uncertainty_locator=F.loc(
+                    page=4,
+                    table="10",
+                    note="Synthetic printed source-pair uncertainty for this contract test.",
+                ),
+            )
+        return energy
+
+    monkeypatch.setattr(
+        janaf_owner,
+        "_janaf_fusion_energy_for_pair",
+        resolve_with_source_sigma,
+    )
+    converted = score_module.fusion_comparison_reference(
+        reference, engine=Engine.MAGEMIN
+    )
+    prediction = replace(
+        _predict(converted.value.point, converted.identity),
+        engine=Engine.MAGEMIN,
+        channel="magemin",
+    )
+    residual, _candidate = score_module.compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=_context(F.work(), experiment, reference, review="reviewed"),
+        prediction=prediction,
+    )
+
+    assert residual.numeric is not None
+    assert residual.numeric.decision_band is not None
+    assert residual.numeric.decision_band.band_basis == "fusion_combined_row_printed"
+    assert residual.numeric.decision_band.value == Decimal(
+        "0.1980261244948086299182499001"
+    ), (
+        residual.numeric.decision_band.value
+    )
+
+
 def test_magemin_noop_crystal_conversion_emits_no_fusion_notice() -> None:
     from simulator.battery.score import fusion_comparison_reference
 
     experiment = F.kems_experiment()
-    identity = F.activity_identity(
-        formula="MgO",
-        T_K=Decimal("1873"),
-        endmember_phase=Phase.CR,
-        component_basis="MgO",
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="MgO",
+            T_K=Decimal("1873"),
+            endmember_phase=Phase.CR,
+            component_basis="MgO",
+        ),
+        "periclase",
     )
     reference = F.observation(
         "magemin-mgo-inferred-periclase-noop",
