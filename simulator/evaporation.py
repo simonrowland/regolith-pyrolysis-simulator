@@ -6323,7 +6323,7 @@ class EvaporationMixin:
         if kernel_result.transition is None:
             self._chem_no_op_dispatch_count += 1
             return 0.0
-        self._commit_proposal(
+        committed_transition = self._commit_proposal(
             ChemistryIntent.CONDENSATION_ROUTE,
             kernel_result.transition,
             diagnostic=diagnostic,
@@ -6333,8 +6333,27 @@ class EvaporationMixin:
         self._record_wall_deposit_delta(species, diagnostic)
         self._record_wall_alkali_binding_diagnostic_state(diagnostic)
         self._last_condensation_baffle_product_kg_by_account = (
-            self._stage_baffle_product_kg_from_credits(kernel_result.transition)
+            self._stage_baffle_product_kg_from_credits(committed_transition)
         )
+        committed_reaction = route_result.stage3_reactive_alkali_by_species.get(
+            species
+        )
+        if committed_reaction and float(
+            committed_reaction.get("uptake_mol") or 0.0
+        ) > 0.0:
+            oxide = str(committed_reaction["oxide_species"])
+            train_products = self._last_condensation_baffle_product_kg_by_account.get(
+                "process.condensation_train", {}
+            )
+            oxide_kg = float(train_products.get(oxide, 0.0))
+            committed_reaction["committed_products_kg"] = (
+                {oxide: oxide_kg} if oxide_kg > 0.0 else {}
+            )
+            stage3_evidence = self.condensation_model.last_stage3_route_diagnostic.get(
+                "reactive_alkali_silica"
+            )
+            if isinstance(stage3_evidence, dict):
+                stage3_evidence[species] = copy.deepcopy(committed_reaction)
         return float(diagnostic.get('credited_condensed_kg', 0.0))
 
     def _apply_organic_tar_wall_deposit(self) -> None:
@@ -6698,33 +6717,28 @@ class EvaporationMixin:
     def _atom_moles_for_kg(self, species: str, kg: float) -> dict:
         return _atom_moles_for_kg(species, kg, self.species_formula_registry)
 
-    def _stage_baffle_product_kg_from_credits(self, proposal) -> dict:
+    def _stage_baffle_product_kg_from_credits(self, transition) -> dict:
         """Kg of baffle solids on the train and the chromia terminal.
 
-        The proposal stores mol. Wall accounts, overhead O2 and retained
-        holdup are not stage condensate, so they are omitted.
+        Read the committed lots' kg projection. Wall accounts and overhead O2
+        are not stage condensate, so they are omitted.
         """
-        credits = getattr(proposal, "credits", {}) or {}
         out: dict[str, dict[str, float]] = {}
-        for account, species_mol in credits.items():
+        for lot in getattr(transition, "credits", ()) or ():
+            account = str(lot.account)
             if account not in _STAGE_BAFFLE_PRODUCT_ACCOUNTS:
                 continue
-            product_kg: dict[str, float] = {}
-            for product, mol in species_mol.items():
+            product_kg = out.setdefault(account, {})
+            for product, kg in lot.species_kg.items():
                 if product == "O2":
                     continue
-                mol_f = float(mol)
-                if not math.isfinite(mol_f) or mol_f <= 0.0:
+                kg_f = float(kg)
+                if not math.isfinite(kg_f) or kg_f <= 1e-12:
                     continue
-                formula = resolve_species_formula(
-                    product, self.species_formula_registry,
-                )
-                kg = mol_f * formula.molar_mass_kg_per_mol()
-                if kg <= 1e-12:
-                    continue
-                product_kg[str(product)] = kg
-            if product_kg:
-                out[str(account)] = product_kg
+                name = str(product)
+                product_kg[name] = product_kg.get(name, 0.0) + kg_f
+            if not product_kg:
+                out.pop(account)
         return out
 
     def _project_routed_condensate(

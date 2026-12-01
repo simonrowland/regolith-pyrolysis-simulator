@@ -597,8 +597,19 @@ def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mo
                 lot for lot in transition.debits
                 if lot.account == "process.overhead_gas"
             )
-            assert overhead_lot.meta["stage3_reactive_alkali"] == reaction
+            committed_plan = overhead_lot.meta["stage3_reactive_alkali"]
+            for key in ("uptake_mol", "oxygen_debit_mol", "oxide_product_mol"):
+                assert committed_plan[key] == reaction[key]
             assert stage3_evidence[species] == reaction
+            oxide = reaction["oxide_species"]
+            committed_oxide_kg = sum(
+                lot.species_kg.get(oxide, 0.0)
+                for lot in transition.credits
+                if lot.account == "process.condensation_train"
+            )
+            assert reaction["committed_products_kg"] == {
+                oxide: committed_oxide_kg,
+            }
             supply_flag = next(
                 flag for flag in overhead_lot.meta["flags"]
                 if flag["code"] == "overhead_o2_supply_limited"
@@ -695,9 +706,23 @@ def test_reactive_stage3_kernel_commit_closes_atoms_and_projects_oxide(oxygen_mo
         assert stage3_oxygen_debit_mol == 0.0
         assert actual_stage3_o2_debit_mol == 0.0
     else:
-        assert oxide_mol == 0.0
-        assert actual_stage3_o2_debit_mol == 0.0
-        assert stage3_oxygen_debit_mol <= 1e-12 * oxygen_mol
+        stage3_debit_abs_tolerance = 1e-12 * max(
+            abs(actual_stage3_o2_debit_mol), abs(stage3_oxygen_debit_mol), 1e-30,
+        )
+        assert actual_stage3_o2_debit_mol == pytest.approx(
+            stage3_oxygen_debit_mol,
+            rel=1e-12,
+            abs=stage3_debit_abs_tolerance,
+        )
+        assert 0.0 < actual_stage3_o2_debit_mol <= oxygen_mol
+        oxide_debit_abs_tolerance = 1e-12 * max(
+            abs(oxide_mol * 0.5), abs(actual_stage3_o2_debit_mol), 1e-30,
+        )
+        assert oxide_mol * 0.5 == pytest.approx(
+            actual_stage3_o2_debit_mol,
+            rel=1e-12,
+            abs=oxide_debit_abs_tolerance,
+        )
 
 
 @pytest.mark.parametrize("carrier", ["Na", "K", "Na2", "K2O", "NaCl", "Na2O"])
