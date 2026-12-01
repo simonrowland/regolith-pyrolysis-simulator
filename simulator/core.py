@@ -3990,14 +3990,26 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         surface_partials_Pa = dict(
             getattr(self, '_surface_backpressure_partials_Pa', {}) or {}
         )
-        if not surface_partials_Pa:
+        condensable_flux_species = {
+            str(species)
+            for species, rate in evap_flux.species_kg_hr.items()
+            if float(rate or 0.0) > 0.0
+        }
+        if (
+            not surface_partials_Pa
+            or not condensable_flux_species.issubset(surface_partials_Pa)
+        ):
+            # A species can turn on after the seed pressure vector changes.
+            # Reproject the final flux when its solved vector lacks a
+            # condensable inlet, so wall routing and next-hour storage share
+            # a complete same-step balance.
             surface_partials_Pa = self._surface_backpressure_vector_for_flux(
                 evap_flux
             )
         surface_partials_mbar = {
             str(species): max(0.0, float(pressure)) / 100.0
             for species, pressure in surface_partials_Pa.items()
-            if float(pressure) > 0.0
+            if float(pressure) > 0.0 or str(species) in condensable_flux_species
         }
         self.condensation_model.configure_operating_conditions(
             wall_temperature_C=transport['pipe_temperature_C'],
