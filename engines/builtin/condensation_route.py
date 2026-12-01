@@ -435,12 +435,17 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         source_vapor_mol_adjustments: list[float] = []
         original_reactive_mol = reactive_mol
         if factor < 1.0 and original_reactive_mol > 0.0:
-            reactive_mol *= factor
-            # Keep the O2 debit and oxide credit derived from the same
-            # retained alkali extent. Independently multiplying all three
-            # rounded values can leave a one-ULP atom-balance gap.
-            oxygen_mol = reactive_mol / 4.0
-            oxide_mol = reactive_mol / 2.0
+            oxygen_mol = math.fsum(
+                float(row.get("reserved_mol") or 0.0)
+                for row in consumers_with_reservation
+                if row.get("consumer") == "stage3_reactive_alkali"
+                and row.get("species") == species
+            )
+            # Use the reserved O2 vector entry as the one rounded extent.
+            # For 4 M + O2 -> 2 M2O, derive vapor and oxide from that entry so
+            # the submitted O2, unreacted vapor, and product lots stay coupled.
+            reactive_mol = oxygen_mol * 4.0
+            oxide_mol = oxygen_mol * 2.0
             reaction.update({
                 "uptake_mol": reactive_mol,
                 "oxygen_debit_mol": oxygen_mol,
