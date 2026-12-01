@@ -18212,6 +18212,162 @@ def test_magemin_noop_crystal_conversion_emits_no_fusion_notice() -> None:
     )
 
 
+@pytest.mark.parametrize(
+    ("formula", "temperature", "polymorph"),
+    (
+        pytest.param("MgO", Decimal("1873"), "periclase", id="stated-periclase"),
+        pytest.param("SiO2", Decimal("2001"), "quartz", id="quartz-above-table"),
+    ),
+)
+def test_magemin_already_native_reference_bypasses_janaf_lookup(
+    formula: str,
+    temperature: Decimal,
+    polymorph: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import score as score_module
+    import simulator.reference_data.janaf as janaf_owner
+
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula=formula,
+            T_K=temperature,
+            endmember_phase=Phase.CR,
+            component_basis=formula,
+        ),
+        polymorph,
+    )
+    reference = F.observation(
+        f"magemin-native-noop-{formula}-{temperature}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-magemin-native-noop",
+    )
+
+    lookups: list[str] = []
+    resolve_energy = janaf_owner.janaf_fusion_energy
+    resolve_pair = janaf_owner._janaf_fusion_energy_for_pair
+
+    def track_energy(*args, **kwargs):
+        lookups.append("fusion")
+        return resolve_energy(*args, **kwargs)
+
+    def track_pair(*args, **kwargs):
+        lookups.append("pair")
+        return resolve_pair(*args, **kwargs)
+
+    monkeypatch.setattr(janaf_owner, "janaf_fusion_energy", track_energy)
+    monkeypatch.setattr(janaf_owner, "_janaf_fusion_energy_for_pair", track_pair)
+
+    comparison = score_module.fusion_comparison_reference(
+        reference, engine=Engine.MAGEMIN
+    )
+
+    assert comparison is reference
+    assert lookups == []
+    assert not any(
+        "fusion conversion missing input" in notice.reason
+        or "MAGEMin native solid-reference conversion" in notice.reason
+        for notice in comparison.notices
+    )
+
+
+def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import score as score_module
+    import simulator.reference_data.janaf as janaf_owner
+
+    temperature = Decimal("1873")
+    experiment = F.kems_experiment()
+    identity = _with_activity_reference_polymorph(
+        F.activity_identity(
+            formula="MgO",
+            T_K=temperature,
+            endmember_phase=Phase.CR,
+            component_basis="MgO",
+        ),
+        "periclase",
+    )
+    reference = F.observation(
+        "mgo-shift-and-sigma-share-janaf-scale",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-shared-janaf-scale",
+    )
+    resolve_pair = janaf_owner._janaf_fusion_energy_for_pair
+
+    def resolve_with_sigma(oxide, solid_table, liquid_table, temperature_K):
+        energy = resolve_pair(oxide, solid_table, liquid_table, temperature_K)
+        return replace(
+            energy,
+            sigma_delta_g_fus_kJ_per_mol=Decimal("0.5"),
+            uncertainty_locator=F.loc(
+                page=4,
+                table="10",
+                note="Synthetic sigma for the shared-denominator contract test.",
+            ),
+        )
+
+    monkeypatch.setattr(
+        janaf_owner, "_janaf_fusion_energy_for_pair", resolve_with_sigma
+    )
+    baseline, baseline_uncertainty = (
+        score_module._fusion_comparison_reference_with_verdict(reference)
+    )
+    assert baseline_uncertainty is not None
+    assert baseline_uncertainty.standard_uncertainty_dex is not None
+
+    old_score_factor = score_module._rt_ln_10_j_per_mol_K
+    doubled_factor = lambda value: old_score_factor(value) * 2
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            janaf_owner,
+            "_janaf_rt_ln_10_j_per_mol_K",
+            doubled_factor,
+            raising=False,
+        )
+        mutation.setattr(
+            score_module, "_rt_ln_10_j_per_mol_K", doubled_factor
+        )
+        shared_scale, shared_uncertainty = (
+            score_module._fusion_comparison_reference_with_verdict(reference)
+        )
+
+    assert shared_scale.value.point != baseline.value.point
+    assert shared_uncertainty is not None
+    assert shared_uncertainty.standard_uncertainty_dex == (
+        baseline_uncertainty.standard_uncertainty_dex / 2
+    )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            janaf_owner,
+            "_janaf_rt_ln_10_j_per_mol_K",
+            doubled_factor,
+            raising=False,
+        )
+        mutation.setattr(
+            score_module, "_rt_ln_10_j_per_mol_K", old_score_factor
+        )
+        stale_score_scale, stale_uncertainty = (
+            score_module._fusion_comparison_reference_with_verdict(reference)
+        )
+
+    assert stale_score_scale.value.point == baseline.value.point
+    assert stale_uncertainty is not None
+    assert stale_uncertainty.standard_uncertainty_dex == (
+        shared_uncertainty.standard_uncertainty_dex
+    )
+    with pytest.raises(AssertionError):
+        assert stale_score_scale.value.point == shared_scale.value.point
+
+
 def test_rejected_cao_reference_polymorph_is_not_converted_or_scored() -> None:
     from simulator.battery.score import fusion_comparison_reference
 
