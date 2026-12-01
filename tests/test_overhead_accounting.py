@@ -2294,15 +2294,19 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
         / (MOLAR_MASS["O2"] / 1000.0)
         / 3600.0
     )
+    sink_o2_Pa = diagnostic["sink_pressures_Pa"]["O2"]
     expected_o2_Pa = (
-        diagnostic["sink_pressures_Pa"]["O2"]
-        + q_o2_mol_s / diagnostic["conductance_mol_s_Pa"]["O2"]
+        sink_o2_Pa + q_o2_mol_s / diagnostic["conductance_mol_s_Pa"]["O2"]
     )
     stored_o2_Pa = sim._surface_backpressure_partials_Pa["O2"]
 
     assert flux.species_kg_hr["SiO"] > 0.0
     assert q_o2_mol_s > 0.0
-    assert stored_o2_Pa == pytest.approx(cover.get("O2", 0.0) + expected_o2_Pa)
+    assert sink_o2_Pa == pytest.approx(0.0)
+    assert expected_o2_Pa > sink_o2_Pa
+    assert stored_o2_Pa - cover.get("O2", 0.0) == pytest.approx(
+        expected_o2_Pa
+    )
     assert provider_partials[-1]["O2"] == pytest.approx(stored_o2_Pa)
     assert diagnostic["residual_Pa"] <= 1.0e-7
     assert len(bounded_solve_calls) >= 2
