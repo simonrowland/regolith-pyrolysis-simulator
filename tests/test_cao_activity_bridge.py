@@ -584,7 +584,7 @@ def test_thermoengine_casio3_liquid_fusion_residual_is_a_dex_systematic() -> Non
             residual_dex * GAS_CONSTANT * temperature_K * math.log(10.0)
             / 1000.0
         )
-        # Exact live values pinned before the adapter-to-owner move.
+        # Exact output archived from the pre-move adapter at 6db8403f68.
         assert residual_dex == -0.006294480373885237
         assert residual_kJ_mol == -0.23293868076989474
         source_tolerance_kJ_mol = (
