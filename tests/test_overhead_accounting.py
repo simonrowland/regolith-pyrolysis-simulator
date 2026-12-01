@@ -236,6 +236,7 @@ def test_provider_partition_projection_tracks_changes_on_both_runtime_paths(
 @pytest.mark.parametrize("finite_headspace_enabled", [True, False])
 def test_real_provider_partition_changes_across_two_ticks_on_both_paths(
     finite_headspace_enabled,
+    monkeypatch,
 ):
     # Unlike the synthetic-provider test above, this drives the REAL
     # OVERHEAD_BLEED provider through two full steps on each runtime path
@@ -255,6 +256,18 @@ def test_real_provider_partition_changes_across_two_ticks_on_both_paths(
     sim._calculate_evaporation = lambda equilibrium: next(fluxes)
     _bypass_analytic_depletion(sim)
     o2_kg_per_mol = MOLAR_MASS["O2"] / 1000.0
+    refreshed_surface_pO2_bar = []
+    real_transport_refresh = sim._headspace_transport_pO2_bar_from_ledger
+
+    def _capture_transport_refresh(surface_pO2_bar, **kwargs):
+        refreshed_surface_pO2_bar.append(surface_pO2_bar)
+        return real_transport_refresh(surface_pO2_bar, **kwargs)
+
+    monkeypatch.setattr(
+        sim,
+        "_headspace_transport_pO2_bar_from_ledger",
+        _capture_transport_refresh,
+    )
 
     def _terminal_o2_mol(account):
         return sim.atom_ledger.kg_by_account(account).get(
@@ -279,6 +292,10 @@ def test_real_provider_partition_changes_across_two_ticks_on_both_paths(
         assert sim.overhead.turbine_flow_mol_hr == pytest.approx(stored_delta)
         assert sim.overhead.O2_vented_mol_hr == pytest.approx(vented_delta)
         stored_deltas.append(stored_delta)
+        assert refreshed_surface_pO2_bar[-1] == pytest.approx(
+            sim._surface_backpressure_partials_Pa.get("O2", 0.0)
+            / PA_PER_BAR
+        )
 
     assert stored_deltas[0] > 0.0
     assert all(delta > 0.0 for delta in stored_deltas)
@@ -1832,33 +1849,29 @@ def test_next_tick_p_bulk_uses_upstream_headspace_after_near_total_capture(
     sim._get_equilibrium = lambda: object()
     sim._calculate_evaporation = lambda _equilibrium: flux
     _bypass_analytic_depletion(sim)
-    partial_pressure_registries = []
-    real_species_partial_pressures = sim.overhead_model.species_partial_pressures
+    configured_inlet_partials = []
+    real_configure = sim.condensation_model.configure_operating_conditions
 
-    def _capture_species_partial_pressures(
-        projected_flux,
-        vapor_pressure_mbar,
-        species_formula_registry=None,
-    ):
-        partial_pressure_registries.append(species_formula_registry)
-        return real_species_partial_pressures(
-            projected_flux,
-            vapor_pressure_mbar,
-            species_formula_registry,
+    def _capture_configure(**kwargs):
+        configured_inlet_partials.append(
+            dict(kwargs["species_partial_pressures_mbar"])
         )
+        return real_configure(**kwargs)
 
     monkeypatch.setattr(
-        sim.overhead_model,
-        "species_partial_pressures",
-        _capture_species_partial_pressures,
+        sim.condensation_model,
+        "configure_operating_conditions",
+        _capture_configure,
     )
 
     sim.step()
 
-    assert partial_pressure_registries
-    assert all(
-        registry is sim.species_formula_registry
-        for registry in partial_pressure_registries
+    assert configured_inlet_partials
+    assert configured_inlet_partials[-1]["Fe"] * 100.0 == pytest.approx(
+        sim._surface_backpressure_partials_Pa["Fe"]
+    )
+    assert sim.condensation_model.overhead_pressure_mbar == pytest.approx(
+        sum(configured_inlet_partials[-1].values())
     )
 
     # Both projections are mbar: the upstream value is not a converted
@@ -1936,6 +1949,45 @@ def test_controlled_o2_na_partial_uses_carrier_molar_flow():
         assert state["partial_pressures_Pa"].get("Na", 0.0) < 20.0
 
     assert expected_na_partial_Pa == 0.0
+
+
+def test_pn2_sweep_uses_flagged_default_carrier_throughput():
+    from simulator.overhead import DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+
+    sim = _gas_train_sim()
+    sim.melt.atmosphere = Atmosphere.PN2_SWEEP
+    sim.melt.p_total_mbar = 10.0
+    sim.melt.pO2_mbar = 0.0
+    cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+    flux = EvaporationFlux(
+        species_kg_hr={"Na": 0.009},
+        total_kg_hr=0.009,
+    )
+
+    state = sim.overhead_model.surface_backpressure_partials(
+        flux,
+        sim.melt,
+        sim.train,
+        cover_partials_Pa=cover,
+        species_formula_registry=sim.species_formula_registry,
+        species_ids=("Na",),
+    )
+    na_molar_flow_mol_s = (
+        0.009 / (MOLAR_MASS["Na"] / 1000.0) / 3600.0
+    )
+    expected_na_partial_Pa = 1000.0 * na_molar_flow_mol_s / (
+        DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+        + na_molar_flow_mol_s
+    )
+
+    assert state["regime"] == "carrier_balance"
+    assert state["carrier_molar_flow_mol_s"] == pytest.approx(
+        DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+    )
+    assert state["flags"] == ["sweep_throughput_defaulted"]
+    assert state["partial_pressures_Pa"]["Na"] == pytest.approx(
+        expected_na_partial_Pa
+    )
 
 
 def test_c4_na_backpressure_closes_in_same_step():
@@ -2023,6 +2075,27 @@ def test_c4_na_backpressure_closes_in_same_step():
     )
     assert high_rate["partial_pressures_Pa"]["Na"] == pytest.approx(
         10.0275578740, rel=1.0e-6
+    )
+
+    na_flux = EvaporationFlux(
+        species_kg_hr={"Na": 0.009},
+        total_kg_hr=0.009,
+    )
+    sim._surface_backpressure_partials_Pa = dict(cover)
+    sim._surface_backpressure_partials_Pa["Na"] = (
+        low_rate["partial_pressures_Pa"]["Na"]
+    )
+    sim._configure_condensation_operating_conditions(na_flux)
+    condenser_na_Pa = (
+        sim.condensation_model.species_partial_pressures_mbar["Na"] * 100.0
+    )
+    assert condenser_na_Pa == pytest.approx(
+        low_rate["partial_pressures_Pa"]["Na"], rel=1.0e-6
+    )
+    assert condenser_na_Pa == pytest.approx(1.0387119159, rel=1.0e-6)
+    assert condenser_na_Pa != pytest.approx(19.77)
+    assert sim.condensation_model.overhead_pressure_mbar == pytest.approx(
+        sum(sim._surface_backpressure_partials_Pa.values()) / 100.0
     )
 
     sim._apply_analytic_evaporation_depletion = lambda flux: flux
@@ -2144,6 +2217,103 @@ def test_c4_na_backpressure_closes_in_same_step():
             sim.species_formula_registry,
         )["Na"]
     )
+
+
+def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
+    monkeypatch,
+):
+    from simulator.condensation import _knudsen_number
+    from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
+
+    config = load_config_bundle(DEFAULT_DATA_DIR)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    sim = PyrolysisSimulator(
+        backend,
+        config.setpoints,
+        config.feedstocks,
+        config.vapor_pressures,
+    )
+    sim.load_batch("lunar_mare_low_ti", mass_kg=100.0)
+    sim._get_turbine_spec()
+    sim.melt.temperature_C = 1600.0
+    sim.melt.atmosphere = Atmosphere.HARD_VACUUM
+    _install_passthrough_vapour_batch(sim)
+    _bypass_analytic_depletion(sim)
+    real_bounded_solve = (
+        sim.overhead_model.solve_bounded_surface_partial_pressure
+    )
+    bounded_solve_calls = []
+
+    def _spy_bounded_solve(**kwargs):
+        bounded_solve_calls.append(kwargs)
+        return real_bounded_solve(**kwargs)
+
+    monkeypatch.setattr(
+        sim.overhead_model,
+        "solve_bounded_surface_partial_pressure",
+        _spy_bounded_solve,
+    )
+
+    equilibrium_Pa = 30.0
+    surface_K_mol_s_Pa = 1.0e-5
+    molar_mass_kg_mol = MOLAR_MASS["SiO"] / 1000.0
+    provider_partials = []
+
+    def _dispatch(_intent, *, control_inputs, redox_state=None):
+        del redox_state
+        partials = dict(control_inputs["overhead_partials_Pa"])
+        provider_partials.append(partials)
+        rate_kg_hr = (
+            surface_K_mol_s_Pa
+            * max(0.0, equilibrium_Pa - partials.get("SiO", 0.0))
+            * molar_mass_kg_mol
+            * 3600.0
+        )
+        return types.SimpleNamespace(
+            status="ok",
+            diagnostic={"evaporation_flux_kg_hr": {"SiO": rate_kg_hr}},
+        )
+
+    sim._dispatch_only = _dispatch
+    equilibrium = types.SimpleNamespace(
+        vapor_pressures_Pa={"SiO": equilibrium_Pa},
+        vapor_pressures_source={},
+        activity_coefficients={},
+        diagnostics={},
+        liquid_fraction=1.0,
+    )
+    flux = evaporation_module.EvaporationMixin._calculate_surface_closed_evaporation(
+        sim, equilibrium
+    )
+
+    balance_flux = sim._surface_backpressure_source_flux(flux)
+    diagnostic = sim._surface_backpressure_diagnostic
+    cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+    q_o2_mol_s = (
+        balance_flux.species_kg_hr["O2"]
+        / (MOLAR_MASS["O2"] / 1000.0)
+        / 3600.0
+    )
+    expected_o2_Pa = (
+        diagnostic["sink_pressures_Pa"]["O2"]
+        + q_o2_mol_s / diagnostic["conductance_mol_s_Pa"]["O2"]
+    )
+    stored_o2_Pa = sim._surface_backpressure_partials_Pa["O2"]
+
+    assert flux.species_kg_hr["SiO"] > 0.0
+    assert q_o2_mol_s > 0.0
+    assert stored_o2_Pa == pytest.approx(cover.get("O2", 0.0) + expected_o2_Pa)
+    assert provider_partials[-1]["O2"] == pytest.approx(stored_o2_Pa)
+    assert diagnostic["residual_Pa"] <= 1.0e-7
+    assert len(bounded_solve_calls) >= 2
+    expected_kn = _knudsen_number(
+        sum(sim._surface_backpressure_partials_Pa.values()),
+        sim.melt.temperature_C + 273.15,
+        sim.overhead_model.pipe_diameter_m,
+        carrier_gas=sim._resolve_condensation_carrier_gas(),
+    )
+    assert diagnostic["knudsen_number"] == pytest.approx(expected_kn)
 
 
 def test_uncommitted_evaporation_transition_is_removed_from_tick_flux(
