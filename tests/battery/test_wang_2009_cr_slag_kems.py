@@ -17,6 +17,7 @@ from simulator.battery.enums import (
     Phase,
     Quantity,
     RefusalReason,
+    UncertaintyKind,
     ValueKind,
 )
 from simulator.battery.records import State
@@ -93,6 +94,13 @@ _EXPECTED_TABLE5_ACTIVITIES = {
         ("1950", "0.002"), ("2035", "0.018")
     ),
 }
+_EXPECTED_TABLE5_UNCERTAINTY = {
+    "value": 10,
+    "unit": "percent",
+    "confidence_level": "not_stated",
+    "scope": "all series points",
+    "note": 'Printed quote: “activities were determined with an accuracy of about 10%” (PDF p. 4; published p. 2236); applies to both Table 5 activity temperatures for each sample.',
+}
 
 
 def _assert_table5_activity_cells(extract: dict) -> None:
@@ -105,6 +113,7 @@ def _assert_table5_activity_cells(extract: dict) -> None:
     for observation_id, expected_points in _EXPECTED_TABLE5_ACTIVITIES.items():
         row = activity_rows[observation_id]
         sample = int(observation_id.split("_sample_")[1][:2])
+        assert row["uncertainty"] == _EXPECTED_TABLE5_UNCERTAINTY
         assert row["units"] == "dimensionless activity as printed"
         assert (
             row["locator"]["page"],
@@ -360,6 +369,18 @@ def test_isolated_migration_keeps_conditions_and_only_refuses_fit_coefficients()
     }
     assert unavailable_ids == fit_ids
     assert actual_activity_points == expected_activity_points
+    table5_activity_observations = [
+        observation
+        for observation in rows
+        if observation.observation_id.split("::", 1)[1].startswith(
+            "wang_2009_table5_cr2o3_sample_"
+        )
+        and observation.value.kind is ValueKind.POINT
+    ]
+    assert len(table5_activity_observations) == 40
+    for observation in table5_activity_observations:
+        assert observation.uncertainty.kind is UncertaintyKind.PRINTED
+        assert observation.uncertainty.verbatim == _EXPECTED_TABLE5_UNCERTAINTY
     unknown_quantity_ids = {
         observation.observation_id.split("::", 1)[1]
         for observation in rows

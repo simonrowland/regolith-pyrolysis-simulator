@@ -13,6 +13,7 @@ from simulator.battery.enums import (
     Phase,
     Polymorph,
     ReferenceStateConvention,
+    UncertaintyKind,
     ValueKind,
 )
 from simulator.battery.migrate import migrate
@@ -55,6 +56,10 @@ TABLE_HEADERS = {
     "III": ("m/o Na2O", "-GM(i) Na2O", "-GM(i) SiO2", "HM(i) Na2O", "HM(i) SiO2", "SM(i) Na2O", "SM(i) SiO2", "-GM", "-HM", "SM"),
     "IV": ("NNa2O", "NCaO", "NNa+", "calculated by Eq. [8]", "experimental interpolated"),
 }
+FIT_TERM_SD_QUOTE = (
+    "The equations of these lines and the estimated standard deviations of the "
+    "various terms are given in Table I."
+)
 TABLES = {"I": TABLE_I, "II": TABLE_II, "III": TABLE_III, "IV": TABLE_IV}
 NA2O_LIQUID_STANDARD_STATE = {
     "convention": "raoultian_pure_endmember",
@@ -125,6 +130,7 @@ def _assert_mapped_numeric_activity_points(document: dict, points: dict[str, obj
     expected = {
         "neudorf_elliott_1980_abstract_log_a_na2o_25wt_1050c": {
             "formula": "Na2O",
+            "log10_activity": "-10.2",
             "phase": Phase.L,
             "composition": {"Na2O": "0.244", "SiO2": "0.756"},
             "printed_partial": {"Na2O": "0.244"},
@@ -142,6 +148,7 @@ def _assert_mapped_numeric_activity_points(document: dict, points: dict[str, obj
         },
         "neudorf_elliott_1980_abstract_log_a_na2o_40wt_1050c": {
             "formula": "Na2O",
+            "log10_activity": "-8.3",
             "phase": Phase.L,
             "composition": {"Na2O": "0.393", "SiO2": "0.607"},
             "printed_partial": {"Na2O": "0.393"},
@@ -173,6 +180,11 @@ def _assert_mapped_numeric_activity_points(document: dict, points: dict[str, obj
     for observation_id, pin in expected.items():
         source = source_rows[observation_id]
         source_values = source["values"]
+        if "log10_activity" in pin:
+            assert source_values["activity"] == pin["log10_activity"]
+            assert source_values["log10_activity_as_published"] == (
+                pin["log10_activity"]
+            )
         assert source["standard_state"] == pin["standard_state"]
         assert source["standard_state_as_printed"] == pin["standard_state_as_printed"]
         if pin["standard_state_locator"] is None:
@@ -438,6 +450,47 @@ def test_complete_table_transcription_counts_and_mutation_guard() -> None:
 
 def test_isolated_migration_preserves_identity_with_zero_hard_issues(tmp_path: Path) -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    abstract_ids = {
+        "neudorf_elliott_1980_abstract_log_a_na2o_25wt_1050c",
+        "neudorf_elliott_1980_abstract_log_a_na2o_40wt_1050c",
+    }
+    source_rows = _observations(document)
+    for observation_id in abstract_ids:
+        source = source_rows[observation_id]
+        assert source.get("uncertainty") is None
+        assert source["locator"]["page"] == 1
+        assert source["locator"]["published_page"] == 607
+        assert source["locator"]["section"] == "Abstract"
+    assert source_rows[
+        "neudorf_elliott_1980_abstract_log_a_na2o_25wt_1050c"
+    ]["derived_from"] == [
+        "neudorf_elliott_1980_table1_row1_log_activity_temperature_fit"
+    ]
+    assert source_rows[
+        "neudorf_elliott_1980_abstract_log_a_na2o_40wt_1050c"
+    ]["derived_from"] == [
+        "neudorf_elliott_1980_table1_row4_log_activity_temperature_fit"
+    ]
+    for fit_index, a_cell, b_cell in (
+        (1, "-7,650 ± 350", "-4.37 ± 0.27"),
+        (4, "-6,140 ± 610", "-3.67 ± 0.46"),
+    ):
+        fit = source_rows[
+            f"neudorf_elliott_1980_table1_row{fit_index}_log_activity_temperature_fit"
+        ]
+        assert fit["locator"]["page"] == 5
+        assert fit["locator"]["published_page"] == 611
+        assert fit["locator"]["table"] == "I"
+        assert fit["values"]["A_cell_as_printed"] == a_cell
+        assert fit["values"]["B_cell_as_printed"] == b_cell
+        assert fit["derivation"]["method"]["locator"]["page"] == 3
+        assert fit["derivation"]["method"]["locator"]["published_page"] == 609
+        assert fit["derivation"]["method"]["locator"]["section"] == (
+            "Na2O-SiO2 System"
+        )
+        assert fit["derivation"]["method"]["locator"]["note"] == (
+            f"Printed quote: “{FIT_TERM_SD_QUOTE}”"
+        )
     result = migrate(isolated_root(tmp_path, document), write=False)
     assert result.validation is not None
 
@@ -476,6 +529,8 @@ def test_isolated_migration_preserves_identity_with_zero_hard_issues(tmp_path: P
     assert points["neudorf_elliott_1980_sio2_activity_na_binary_at_1070c"].value.point == Decimal("0.24")
     abstract_25 = points["neudorf_elliott_1980_abstract_log_a_na2o_25wt_1050c"]
     abstract_40 = points["neudorf_elliott_1980_abstract_log_a_na2o_40wt_1050c"]
+    assert abstract_25.uncertainty.kind is UncertaintyKind.NONE
+    assert abstract_40.uncertainty.kind is UncertaintyKind.NONE
     silica_activity = points["neudorf_elliott_1980_sio2_activity_na_binary_at_1070c"]
     _assert_mapped_numeric_activity_points(document, points)
 
