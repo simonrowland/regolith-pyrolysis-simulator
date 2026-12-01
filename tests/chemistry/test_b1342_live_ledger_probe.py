@@ -3,6 +3,7 @@ import pytest
 from simulator.accounting.exceptions import OverdraftError
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.condensation import CondensationRouteResult
+from simulator.chemistry.kernel.errors import ProposalRejected
 from tests.chemistry.conftest import _build_sim
 from tests.chemistry.test_b1342_review_probe import (
     OVERHEAD,
@@ -51,8 +52,9 @@ def test_measured_dimer_booking_commits_and_revert_overdraws(
 
     with monkeypatch.context() as patch:
         patch.setattr(PROVIDER, "dispatch", lambda self, request: green_provider.dispatch(request))
-        with pytest.raises(OverdraftError, match=r"O2|overdrawn for O:"):
+        with pytest.raises(ProposalRejected, match=r"O2|overdrawn for O:") as rejected:
             run()
+        assert isinstance(rejected.value.__cause__, OverdraftError)
 
 
 def test_ample_supply_production_order_booking_commits(formula_registry, green_provider):
@@ -95,11 +97,12 @@ def test_unrelated_overhead_species_overdraw_still_refuses(
         "Na", sim.species_formula_registry,
     ).molar_mass_kg_per_mol()
 
-    with pytest.raises(OverdraftError, match="Na"):
+    with pytest.raises(ProposalRejected, match="Na") as rejected:
         sim._dispatch_condensation_route(
             "Na", (available_na + 1.0) * na_molar_mass, {},
             CondensationRouteResult(),
         )
+    assert isinstance(rejected.value.__cause__, OverdraftError)
 
 
 def _competing_carrier_case(
@@ -180,10 +183,22 @@ def test_competing_carriers_use_one_precomputed_extent(
     )
     transitions = _commit_competing_carriers(sim, demands, vapor_mol, route)
 
-    assert transitions["condense_Na"].debits[OVERHEAD]["O2"] == 0.05
-    assert transitions["condense_K"].debits[OVERHEAD]["O2"] == 0.15
-    assert transitions["condense_Na"].credits["process.condensation_train"]["Na2O"] == 0.1
-    assert transitions["condense_K"].credits["process.condensation_train"]["K2O"] == 0.3
+    assert next(
+        lot for lot in transitions["condense_Na"].debits
+        if lot.account == OVERHEAD
+    ).species_moles_for()["O2"] == 0.05
+    assert next(
+        lot for lot in transitions["condense_K"].debits
+        if lot.account == OVERHEAD
+    ).species_moles_for()["O2"] == 0.15
+    assert next(
+        lot for lot in transitions["condense_Na"].credits
+        if lot.account == "process.condensation_train"
+    ).species_moles_for()["Na2O"] == 0.1
+    assert next(
+        lot for lot in transitions["condense_K"].credits
+        if lot.account == "process.condensation_train"
+    ).species_moles_for()["K2O"] == 0.3
     assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) >= 0.0
 
 
@@ -224,7 +239,7 @@ def test_zero_supply_noop_keeps_the_typed_flag_on_route_result(
     assert flag["available_mol"] == 0.0
     assert flag["f"] == 0.0
     assert sim.atom_ledger.mol_by_account(OVERHEAD)["Na"] == 2.0
-    assert sim.atom_ledger.mol_by_account(OVERHEAD)["O2"] == 0.0
+    assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) == 0.0
 
 
 def test_zero_supply_flag_and_scaled_plan_are_on_committed_lot(
