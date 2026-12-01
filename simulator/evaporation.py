@@ -1814,10 +1814,6 @@ class EvaporationMixin:
                         iterations += 1
                         candidate.update(low_trial)
                         if species in species_ids:
-                            # A coproduct coordinate can change the provider's
-                            # effective equilibrium pressure. Refresh P_eq at
-                            # this lower bound under the current vector before
-                            # bracketing the source-species coordinate.
                             current_diagnostic = dict(
                                 getattr(
                                     self,
@@ -1833,14 +1829,17 @@ class EvaporationMixin:
                             species_series = dict(
                                 current_series.get(species, {}) or {}
                             )
+                            # The series diagnostic may report source
+                            # provenance P_eq rather than the active flux
+                            # pressure. The equilibrium resolver's map is the
+                            # pressure bound used to build this source flux.
+                            source_bound = equilibrium_pressures.get(
+                                species,
+                                species_series.get('P_eq_Pa', low),
+                            )
                             high = max(
                                 low,
-                                float(
-                                    species_series.get(
-                                        'P_eq_Pa',
-                                        equilibrium_pressures.get(species, low),
-                                    ) or low
-                                ),
+                                float(source_bound or low),
                             )
                         else:
                             high = max(
