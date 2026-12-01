@@ -2744,6 +2744,10 @@ def test_reuse_cells_replay_preserves_schema_v1_qualification_pair(
 ) -> None:
     import simulator.diagnostic_helpers.binary_pot_battery as battery
 
+    def fail_on_fresh_solve(*_args: object, **_kwargs: object) -> None:
+        pytest.fail("reuse-cells replay attempted a fresh equilibrate_cell solve")
+
+    monkeypatch.setattr(battery, "equilibrate_cell", fail_on_fresh_solve)
     saved_path = tmp_path / "schema-v1-report.json"
     saved_path.write_text(
         json.dumps(_schema_v1_qualification_report()), encoding="utf-8"
