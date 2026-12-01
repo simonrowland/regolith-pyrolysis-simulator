@@ -18285,15 +18285,15 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
     experiment = F.kems_experiment()
     identity = _with_activity_reference_polymorph(
         F.activity_identity(
-            formula="MgO",
+            formula="SiO2",
             T_K=temperature,
             endmember_phase=Phase.CR,
-            component_basis="MgO",
+            component_basis="SiO2",
         ),
-        "periclase",
+        "tridymite",
     )
     reference = F.observation(
-        "mgo-shift-and-sigma-share-janaf-scale",
+        "silica-shift-and-sigma-share-janaf-scale",
         experiment.experiment_id,
         identity,
         Decimal("0.3"),
@@ -18322,6 +18322,11 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
     )
     assert baseline_uncertainty is not None
     assert baseline_uncertainty.standard_uncertainty_dex is not None
+    baseline_tridymite_notice = next(
+        notice.reason
+        for notice in baseline.notices
+        if "B1259 tridymite" in notice.reason
+    )
 
     old_score_factor = score_module._rt_ln_10_j_per_mol_K
     doubled_factor = lambda value: old_score_factor(value) * 2
@@ -18344,6 +18349,12 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
     assert shared_uncertainty.standard_uncertainty_dex == (
         baseline_uncertainty.standard_uncertainty_dex / 2
     )
+    shared_tridymite_notice = next(
+        notice.reason
+        for notice in shared_scale.notices
+        if "B1259 tridymite" in notice.reason
+    )
+    assert shared_tridymite_notice != baseline_tridymite_notice
 
     with monkeypatch.context() as mutation:
         mutation.setattr(
@@ -18364,6 +18375,11 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
     assert stale_uncertainty.standard_uncertainty_dex == (
         shared_uncertainty.standard_uncertainty_dex
     )
+    assert next(
+        notice.reason
+        for notice in stale_score_scale.notices
+        if "B1259 tridymite" in notice.reason
+    ) == baseline_tridymite_notice
     with pytest.raises(AssertionError):
         assert stale_score_scale.value.point == shared_scale.value.point
 
