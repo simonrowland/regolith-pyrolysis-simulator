@@ -1596,13 +1596,16 @@ class EvaporationMixin:
         diagnostic = dict(
             getattr(self, '_surface_backpressure_diagnostic', {}) or {}
         )
+        balance_species = {
+            species
+            for species, rate in balance_flux.species_kg_hr.items()
+            if float(rate or 0.0) > 0.0
+        }
         if (
             partials
-            and (
-                diagnostic.get('capacity_shadow_balance')
-                or diagnostic.get('balance_flux_kg_hr')
-                == balance_flux.species_kg_hr
-            )
+            and balance_species.issubset(partials)
+            and diagnostic.get('balance_flux_kg_hr')
+            == balance_flux.species_kg_hr
         ):
             return partials
         return self._surface_backpressure_vector_for_flux(flux)
