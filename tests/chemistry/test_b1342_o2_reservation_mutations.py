@@ -117,7 +117,7 @@ def test_rollback_o2_only_mutation_leaves_an_unbalanced_survivor(
     result, large, _other_wall = _two_wall_result(formula_registry)
     assert result.status == "ok", result.diagnostic
     with pytest.raises(AssertionError):
-        assert result.transition.debits[OVERHEAD]["O2"] == large / 4.0
+        assert result.transition.debits[OVERHEAD].get("O2", 0.0) == large / 4.0
     with pytest.raises(AssertionError):
         assert result.transition.atom_balance_proof["O"] == 0.0
 

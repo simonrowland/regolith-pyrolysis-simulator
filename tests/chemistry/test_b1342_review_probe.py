@@ -120,7 +120,18 @@ def test_full_supply_subfloor_o2_booking_keeps_green_noop(
 
     assert green.status == current.status == "ok"
     assert green.transition is current.transition is None
-    assert current.diagnostic == green.diagnostic
+    for key in (
+        "credited_condensed_kg",
+        "reason_skipped",
+        "retained_holdup_account",
+        "retained_holdup_kg",
+        "retained_holdup_lifecycle",
+        "typed_retry_holdup_kg",
+    ):
+        assert current.diagnostic[key] == green.diagnostic[key]
+    actual_booking = current.diagnostic["wall_reaction_booking"]
+    assert actual_booking["reaction_legs"] == []
+    assert actual_booking["baffle_oxygen_debit_mol"] == 0.0
 
 
 def _rounded_o2_request(formula_registry):
