@@ -17536,9 +17536,6 @@ def test_fusion_verdict_mutation_reaches_every_shared_consumer(
     monkeypatch.setattr(
         janaf_owner, "_janaf_fusion_energy_for_pair", wider_band_and_sigma
     )
-    monkeypatch.setattr(
-        janaf_generator, "_janaf_fusion_energy_for_pair", wider_band_and_sigma
-    )
     changed = outputs()
 
     changed_band = "accepted_Tm_band=[1596,1796] K"
@@ -18275,9 +18272,11 @@ def test_magemin_already_native_reference_bypasses_janaf_lookup(
     )
 
 
-def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
+def test_janaf_owner_scale_mutation_reaches_fusion_path_siblings(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    import json
+
     from simulator.battery import score as score_module
     from simulator.battery.generators.janaf import JANAF_R_J_PER_MOL_K
     import simulator.reference_data.janaf as janaf_owner
@@ -18303,12 +18302,67 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id="synthetic-shared-janaf-scale",
     )
+    magemin_temperature = Decimal("1823")
+    magemin_identity = F.activity_identity(
+        formula="SiO2",
+        T_K=magemin_temperature,
+        endmember_phase=Phase.L,
+        component_basis="SiO2",
+    )
+    magemin_reference = F.observation(
+        "silica-liquid-to-magemin-quartz-shared-janaf-scale",
+        experiment.experiment_id,
+        magemin_identity,
+        Decimal("1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-shared-janaf-scale",
+    )
+    unset_identity = _without_activity_reference_polymorph(
+        F.activity_identity(
+            formula="SiO2",
+            T_K=magemin_temperature,
+            endmember_phase=Phase.CR,
+            component_basis="SiO2",
+        )
+    )
+    unset_reference = F.observation(
+        "silica-unset-polymorph-shared-janaf-scale",
+        experiment.experiment_id,
+        unset_identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-shared-janaf-scale",
+    )
+
+    def stability_bound(observation: Observation) -> Decimal:
+        comparison = score_module.fusion_comparison_reference(
+            observation, engine=Engine.OPENIMCC
+        )
+        inference = next(
+            notice
+            for notice in comparison.notices
+            if notice.reason.startswith(
+                "reference_polymorph_inferred_from_stability: "
+            )
+        )
+        detail = json.loads(inference.reason.split(": ", 1)[1])
+        assert detail["alternatives"]
+        return Decimal(detail["bound_dex"])
+
     baseline, baseline_uncertainty = (
         score_module._fusion_comparison_reference_with_verdict(reference)
     )
     assert baseline_uncertainty is not None
     assert baseline_uncertainty.standard_uncertainty_dex is not None
     assert not any("B1259" in notice.reason for notice in baseline.notices)
+    magemin_baseline = score_module.fusion_comparison_reference(
+        magemin_reference, engine=Engine.MAGEMIN
+    )
+    assert (
+        magemin_baseline.identity.reference_state.value.endmember.polymorph.value
+        is Polymorph.QUARTZ
+    )
+    baseline_stability_bound = stability_bound(unset_reference)
 
     with monkeypatch.context() as mutation:
         mutation.setattr(
@@ -18319,6 +18373,10 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
         changed_scale, changed_uncertainty = (
             score_module._fusion_comparison_reference_with_verdict(reference)
         )
+        changed_magemin = score_module.fusion_comparison_reference(
+            magemin_reference, engine=Engine.MAGEMIN
+        )
+        changed_stability_bound = stability_bound(unset_reference)
 
     assert changed_scale.value.point != baseline.value.point
     assert changed_uncertainty is not None
@@ -18330,6 +18388,11 @@ def test_janaf_gibbs_dex_factor_is_shared_by_activity_shift_and_sigma(
     assert abs(
         changed_uncertainty.standard_uncertainty_dex * 2
         - baseline_uncertainty.standard_uncertainty_dex
+    ) <= Decimal("1e-27")
+    assert changed_magemin.value.point != magemin_baseline.value.point
+    assert changed_stability_bound != baseline_stability_bound
+    assert abs(
+        changed_stability_bound * 2 - baseline_stability_bound
     ) <= Decimal("1e-27")
 
 
