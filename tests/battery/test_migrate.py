@@ -9476,6 +9476,88 @@ def _series_census(
     return census, mismatches, n_numeric, n_unavailable, per_source
 
 
+def test_green_store_ids_for_non_demaria_empty_conditions_are_unchanged(
+    _series_census_source_documents: dict[str, object],
+) -> None:
+    """Empty point-condition maps outside this repair keep their green IDs."""
+    source_documents = _series_census_source_documents["source_documents"]
+    store_documents = _series_census_source_documents["store_documents"]
+    assert isinstance(source_documents, Mapping)
+    assert isinstance(store_documents, Mapping)
+    checked_ids: list[str] = []
+    missing_ids: list[str] = []
+
+    for name, source in source_documents.items():
+        if not isinstance(source, Mapping):
+            continue
+        source_id = str(source.get("source_id") or Path(name).stem)
+        if source_id == "kems-023-demaria-1973":
+            continue
+        store = store_documents.get(name)
+        if not isinstance(store, Mapping):
+            continue
+        stored_ids = {
+            str(observation.get("observation_id") or "")
+            for observation in store.get("observations") or ()
+            if isinstance(observation, Mapping)
+        }
+        for body in (source.get("species") or {}).values():
+            if not isinstance(body, Mapping):
+                continue
+            for parent in body.get("observations") or ():
+                if not isinstance(parent, Mapping):
+                    continue
+                raw_id = str(parent.get("observation_id") or "")
+                values = parent.get("values") or {}
+                series = values.get("series") if isinstance(values, Mapping) else None
+                if not raw_id or not isinstance(series, (list, tuple)):
+                    continue
+                units = str(parent.get("units") or "")
+                quantity = _census_declared_quantity(
+                    parent.get("type"), values, units
+                )
+                parent_id = f"{source_id}::{raw_id}"
+                for item in series:
+                    if not isinstance(item, Mapping):
+                        continue
+                    if item.get("point_conditions") != {}:
+                        continue
+                    if _census_expected_point(item, quantity, units) is not None:
+                        continue
+                    row_extra = series_row_extra(
+                        item, parent_id=parent_id, include_locator=False
+                    )
+                    if row_extra is None:
+                        continue
+                    temperature_value = item.get(
+                        "T_K", item.get("temperature_K")
+                    )
+                    temperature_unit = "K"
+                    if temperature_value is None and "T_C" in item:
+                        temperature_value = item["T_C"]
+                        temperature_unit = "C"
+                    temperature, _ = convert_temperature_to_k(
+                        temperature_value, temperature_unit
+                    )
+                    expected_id = (
+                        series_point_id(
+                            parent_id, temperature=temperature, extra=row_extra
+                        )
+                        if temperature is not None
+                        else series_point_id(parent_id, extra=row_extra)
+                    )
+                    checked_ids.append(expected_id)
+                    if expected_id not in stored_ids:
+                        missing_ids.append(expected_id)
+
+    assert checked_ids
+    assert len(checked_ids) == len(set(checked_ids))
+    assert not missing_ids, (
+        "non-De Maria IDs for empty point conditions changed from the green store: "
+        f"{missing_ids}"
+    )
+
+
 @pytest.mark.xdist_group("migration-series-census")
 def test_j01_store_census_series_numeric_matches_declared_field(
     tmp_path: Path,
@@ -13860,6 +13942,20 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         assert source_point["sample_oxide_composition_wt_pct"] == source_oxide_maps[
             sample
         ]
+        if sample == "10017":
+            assert "S = 0.22 wt% (0.0022 mass fraction)" in source_point[
+                "composition_source"
+            ]
+            assert "no sulfur-bearing species are in the engine feed" in source_point[
+                "composition_source"
+            ]
+            assert "S% row, Maxwell70 GSC column" in source_point[
+                "composition_source_locator"
+            ]["published_pages"]
+            assert "image checked" in source_point["composition_source_locator"][
+                "quote"
+            ]
+            assert "S" not in source_point["sample_oxide_composition_wt_pct"]
         assert source_point.get("composition_overlay_wt_pct", {}) == composition_overlays[
             sample
         ]
@@ -14022,9 +14118,10 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
     )
 
     from simulator.battery.enums import Authority, ExecutionState, QUANTITY_UNITS
-    from simulator.battery.records import Execution
+    from simulator.battery.records import Execution, Notice
     from simulator.battery.score import (
         ENGINE_CHANNELS,
+        OXYGEN_BALANCE_NOTICE_PREFIX,
         EnginePrediction,
         ScoreContext,
         score_store,
@@ -14059,28 +14156,56 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         benches=result.benches,
     )
 
-    def test_prediction(engine, observation, **_kwargs):
-        quantity = quantity_token(observation.identity)
-        assert quantity is not None
-        return EnginePrediction(
-            engine=engine,
-            channel=ENGINE_CHANNELS[engine],
-            execution=Execution(
-                state=ExecutionState.PRODUCED,
-                call_evidence="test:demaria-migration",
-            ),
-            value=Decimal("1e-10"),
-            unit=QUANTITY_UNITS[quantity],
-            authority=Authority.CERTIFIED,
-            lineage_complete=True,
-            identity=observation.identity,
-        )
+    def prediction_for(solved_oxygen: bool):
+        def test_prediction(engine, observation, **_kwargs):
+            quantity = quantity_token(observation.identity)
+            assert quantity is not None
+            notices = (
+                (
+                    Notice(
+                        kind=NoticeKind.SOURCE_DISAGREEMENT,
+                        affected_quantities=(quantity,),
+                        reason=(
+                            OXYGEN_BALANCE_NOTICE_PREFIX
+                            + ' {"pO2_bar":0.12}'
+                        ),
+                        origin=f"engine:{engine.value}",
+                    ),
+                )
+                if solved_oxygen
+                else ()
+            )
+            return EnginePrediction(
+                engine=engine,
+                channel=ENGINE_CHANNELS[engine],
+                execution=Execution(
+                    state=ExecutionState.PRODUCED,
+                    call_evidence="test:demaria-migration",
+                ),
+                value=Decimal("1e-10"),
+                unit=QUANTITY_UNITS[quantity],
+                authority=Authority.CERTIFIED,
+                lineage_complete=True,
+                notices=notices,
+                identity=observation.identity,
+            )
+
+        return test_prediction
+
+    test_prediction = prediction_for(solved_oxygen=True)
+    prediction_without_solved_oxygen = prediction_for(solved_oxygen=False)
 
     residuals, _candidates = score_store(
         context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         include_diagnostics=False,
         predict=test_prediction,
+    )
+    residuals_without_solved_oxygen, _unresolved_candidates = score_store(
+        context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        include_diagnostics=False,
+        predict=prediction_without_solved_oxygen,
     )
     def identity_signature(observation):
         def state_signature(state):
@@ -14177,13 +14302,23 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         notice.reason.startswith("composition_from_other_laboratory: ")
         for notice in mutated_residual.notices
     )
-    scored_unpaired = {
+    interlab_ids = {
+        expected_na_ids_by_sample_temperature[("12022", 1300)],
+        expected_na_ids_by_sample_temperature[("12022", 1400)],
+    }
+    solved_ids = unpaired_ids | interlab_ids
+    scored_repaired_rows = {
         residual.reference: residual
         for residual in residuals
-        if residual.reference in unpaired_ids
+        if residual.reference in solved_ids
     }
-    assert set(scored_unpaired) == unpaired_ids
-    unpaired_refusals = {
+    assert set(scored_repaired_rows) == solved_ids
+    for residual in scored_repaired_rows.values():
+        assert residual.numeric is not None
+        assert residual.status is not ResidualStatus.REFUSED
+        assert residual.score_eligible is True
+
+    refused_repaired_rows = {
         reference: {
             "status": residual.status.value,
             "reason": residual.refusal.reason.value
@@ -14196,22 +14331,19 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
             if residual.refusal is not None
             else None,
         }
-        for reference, residual in scored_unpaired.items()
+        for residual in residuals_without_solved_oxygen
+        if residual.reference in solved_ids
     }
     # Green still requires identity.fO2_Pa for p_partial comparisons. b-1346
     # changes this to predict-and-flag with the intrinsic vacuum-rung default.
-    assert unpaired_refusals == {
+    assert refused_repaired_rows == {
         observation_id: {
             "status": "refused",
             "reason": "identity_unknown",
             "fields": ["fO2_Pa"],
             "detail": "",
         }
-        for observation_id in unpaired_ids
-    }
-    interlab_ids = {
-        expected_na_ids_by_sample_temperature[("12022", 1300)],
-        expected_na_ids_by_sample_temperature[("12022", 1400)],
+        for observation_id in solved_ids
     }
     interlab_residuals = {
         residual.reference: residual

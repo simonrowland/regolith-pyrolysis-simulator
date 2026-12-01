@@ -253,6 +253,15 @@ def test_series_row_extra_ignores_source_cited_point_annotations() -> None:
     assert series_row_extra(unrelated_composition_annotation) != series_row_extra(row)
 
 
+def test_non_demaria_empty_point_conditions_remain_in_stable_id_hash() -> None:
+    from simulator.battery.stable_ids import series_row_extra
+
+    row = {"run": "sample-7", "T_K": 1300, "p_atm": "1.2e-8"}
+    with_empty_conditions = {**row, "point_conditions": {}}
+
+    assert series_row_extra(with_empty_conditions) != series_row_extra(row)
+
+
 def test_series_row_extra_uses_sample_and_content_fingerprint() -> None:
     from simulator.battery.stable_ids import series_point_id, series_row_extra
 
