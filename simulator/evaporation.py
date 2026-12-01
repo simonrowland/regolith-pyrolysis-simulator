@@ -5846,6 +5846,18 @@ class EvaporationMixin:
                     self.species_formula_registry).get('O2', 0.0) > 0.0
             }
             species_order = tuple(sorted(species_order, key=lambda sp: sp not in source_species))
+        # Reserve from the exact ledger balance before any carrier transition
+        # in this evaporation batch commits. The PT-0 provider view is rounded
+        # for presentation and cannot own this shared stoichiometric limit.
+        overhead_o2_mol = float(
+            self.atom_ledger.mol_by_account('process.overhead_gas').get(
+                'O2', 0.0,
+            ) or 0.0
+        )
+        route_result.reserve_overhead_oxygen(
+            overhead_o2_mol,
+            species_order=species_order,
+        )
         residual_species_kg_hr = {
             species: max(0.0, float(rate_kg_hr) * phase_scalar)
             for species, rate_kg_hr in evap_flux.species_kg_hr.items()
@@ -6214,60 +6226,99 @@ class EvaporationMixin:
             wall_deposit_fraction = 0.0
             wall_deposit_account_fractions = {}
 
-        kernel_result = self._dispatch_and_commit(
-            ChemistryIntent.CONDENSATION_ROUTE,
-            transition_meta={
-                'condensation_authority': dict(
-                    getattr(route_result, 'condensation_authority_by_species', {})
-                    .get(species, {})
-                ),
-                **({'wall_reaction_booking': copy.deepcopy(
-                    route_result.wall_reaction_booking_by_species[species])}
-                   if species in route_result.wall_reaction_booking_by_species else {}),
-                **({'stage3_reactive_alkali': dict(
-                    route_result.stage3_reactive_alkali_by_species[species])}
-                   if species in route_result.stage3_reactive_alkali_by_species else {}),
+        reserve = getattr(route_result, 'overhead_o2_reservation', None)
+        reserve_route = getattr(route_result, 'reserve_overhead_oxygen', None)
+        if reserve is None and callable(reserve_route):
+            overhead_o2_mol = float(
+                self.atom_ledger.mol_by_account('process.overhead_gas').get(
+                    'O2', 0.0,
+                ) or 0.0
+            )
+            reserve = reserve_route(overhead_o2_mol)
+        transition_meta = {
+            'condensation_authority': dict(
+                getattr(route_result, 'condensation_authority_by_species', {})
+                .get(species, {})
+            ),
+            **({'wall_reaction_booking': copy.deepcopy(
+                route_result.wall_reaction_booking_by_species[species])}
+               if species in route_result.wall_reaction_booking_by_species else {}),
+            **({'stage3_reactive_alkali': dict(
+                route_result.stage3_reactive_alkali_by_species[species])}
+               if species in route_result.stage3_reactive_alkali_by_species else {}),
+        }
+        control_inputs = {
+            'species': species,
+            'condensed_kg': float(condensed_kg),
+            'sp_data': dict(sp_data or {}),
+            **({'stage3_reactive_alkali': dict(
+                route_result.stage3_reactive_alkali_by_species[species])}
+               if species in route_result.stage3_reactive_alkali_by_species else {}),
+            **({'wall_reaction_booking': copy.deepcopy(
+                route_result.wall_reaction_booking_by_species[species])}
+               if species in route_result.wall_reaction_booking_by_species else {}),
+            **({'overhead_o2_reservation': copy.deepcopy(reserve)}
+               if reserve is not None else {}),
+            'wall_deposit_fraction': wall_deposit_fraction,
+            'wall_deposit_account_fractions': wall_deposit_account_fractions,
+            'wall_temperature_K': (
+                float(self.condensation_model.wall_temperature_C) + CELSIUS_TO_KELVIN_OFFSET
+                if self.condensation_model.wall_temperature_C is not None else None
+            ),
+            'wall_deposit_account_temperatures_K': {
+                segment.wall_deposit_account: (
+                    float(segment.wall_temperature_C) + CELSIUS_TO_KELVIN_OFFSET
+                )
+                for segment in self.condensation_model.active_pipe_segments
+                if segment.name not in self.condensation_model.wall_temperature_input_refusals
             },
-            control_inputs={
-                'species': species,
-                'condensed_kg': float(condensed_kg),
-                'sp_data': dict(sp_data or {}),
-                **({'stage3_reactive_alkali': dict(
-                    route_result.stage3_reactive_alkali_by_species[species])}
-                   if species in route_result.stage3_reactive_alkali_by_species else {}),
-                **({'wall_reaction_booking': copy.deepcopy(
-                    route_result.wall_reaction_booking_by_species[species])}
-                   if species in route_result.wall_reaction_booking_by_species else {}),
-                'wall_deposit_fraction': wall_deposit_fraction,
-                'wall_deposit_account_fractions': wall_deposit_account_fractions,
-                'wall_temperature_K': (
-                    float(self.condensation_model.wall_temperature_C) + CELSIUS_TO_KELVIN_OFFSET
-                    if self.condensation_model.wall_temperature_C is not None else None
-                ),
-                'wall_deposit_account_temperatures_K': {
-                    segment.wall_deposit_account: (
-                        float(segment.wall_temperature_C) + CELSIUS_TO_KELVIN_OFFSET
-                    )
-                    for segment in self.condensation_model.active_pipe_segments
-                    if segment.name not in self.condensation_model.wall_temperature_input_refusals
-                },
-                'wall_alkali_binding_diagnostic_state_by_account': dict(
-                    getattr(
-                        self.condensation_model,
-                        'wall_alkali_binding_diagnostic_state_by_account',
-                        {},
-                    )
-                ),
-                'dt_hr': 1.0,
-            },
-        )
-        if kernel_result.transition is None:
-            return 0.0
+            'wall_alkali_binding_diagnostic_state_by_account': dict(
+                getattr(
+                    self.condensation_model,
+                    'wall_alkali_binding_diagnostic_state_by_account',
+                    {},
+                )
+            ),
+            'dt_hr': 1.0,
+        }
 
+        kernel_result = self._dispatch_only(
+            ChemistryIntent.CONDENSATION_ROUTE,
+            control_inputs=control_inputs,
+        )
         diagnostic = dict(kernel_result.diagnostic or {})
+        actual_booking = diagnostic.get('wall_reaction_booking')
+        if isinstance(actual_booking, Mapping):
+            route_result.wall_reaction_booking_by_species[species] = copy.deepcopy(
+                actual_booking
+            )
+            transition_meta['wall_reaction_booking'] = copy.deepcopy(actual_booking)
         reaction = dict(diagnostic.get('stage3_reactive_alkali') or {})
         if reaction:
             route_result.stage3_reactive_alkali_by_species[species] = reaction
+            transition_meta['stage3_reactive_alkali'] = copy.deepcopy(reaction)
+        flags = tuple(diagnostic.get('flags') or ())
+        if flags:
+            transition_meta['flags'] = copy.deepcopy(flags)
+            flag_map = getattr(
+                route_result, 'overhead_o2_supply_flags_by_species', None,
+            )
+            if isinstance(flag_map, dict):
+                flag_map[species] = copy.deepcopy(flags)
+                if self.condensation_model.operating_history:
+                    self.condensation_model.operating_history[-1][
+                        'overhead_o2_supply_flags_by_species'
+                    ] = copy.deepcopy(flag_map)
+        if kernel_result.transition is None:
+            self._chem_no_op_dispatch_count += 1
+            return 0.0
+        self._commit_proposal(
+            ChemistryIntent.CONDENSATION_ROUTE,
+            kernel_result.transition,
+            diagnostic=diagnostic,
+            control_inputs=control_inputs,
+            transition_meta=transition_meta,
+        )
         self._record_wall_deposit_delta(species, diagnostic)
         self._record_wall_alkali_binding_diagnostic_state(diagnostic)
         self._last_condensation_baffle_product_kg_by_account = (

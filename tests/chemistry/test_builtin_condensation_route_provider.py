@@ -356,14 +356,51 @@ def test_stage3_alkali_oxide_commit_uses_headspace_oxygen_only(
         species_formula_registry=sim.species_formula_registry))
     result = BuiltinCondensationRouteProvider().dispatch(request)
     if oxygen_available == 0.0:
-        assert result.status == 'refused'
+        assert result.status == 'ok'
         assert result.transition is None
+        flag = result.diagnostic['flags'][0]
+        assert flag['code'] == 'overhead_o2_supply_limited'
+        assert flag['demanded_mol'] == 0.5
+        assert flag['available_mol'] == 0.0
+        assert flag['f'] == 0.0
         return
     proposal = result.transition
     assert proposal.debits == {'process.overhead_gas': {species: 2.0, 'O2': 0.5}}
     assert proposal.credits == {'process.condensation_train': {oxide: 1.0}}
-    assert all(abs(value) < 1e-12 for value in proposal.atom_balance_proof.values())
+    assert all(value == 0.0 for value in proposal.atom_balance_proof.values())
     assert result.diagnostic['stage3_reactive_alkali']['silica_partner'].startswith('structural')
+
+
+def test_invalid_nan_oxygen_balance_is_not_treated_as_zero_supply(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from dataclasses import replace
+
+    sim = _build_sim(
+        'lunar_mare_low_ti', vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    request = _route_validation_request(sim, species='Na', controls={
+        'condensed_kg': 2.0 * resolve_species_formula(
+            'Na', sim.species_formula_registry,
+        ).molar_mass_kg_per_mol(),
+        'stage3_reactive_alkali': {
+            'uptake_mol': 2.0,
+            'oxide_species': 'Na2O',
+            'oxide_product_mol': 1.0,
+            'oxygen_debit_mol': 0.5,
+        },
+    })
+    request = replace(request, account_view=ProviderAccountView(
+        accounts={'process.overhead_gas': {'Na': 2.0, 'O2': math.nan}},
+        species_formula_registry=sim.species_formula_registry,
+    ))
+
+    result = BuiltinCondensationRouteProvider().dispatch(request)
+
+    assert result.status == 'refused'
+    assert result.transition is None
+    assert result.diagnostic['reason'] == 'invalid_overhead_o2_balance'
+    assert 'flags' not in result.diagnostic
 
 
 def test_route_scales_all_o2_consumers_from_one_overhead_reservation(
@@ -453,7 +490,7 @@ def test_route_scales_all_o2_consumers_from_one_overhead_reservation(
     assert proposal.debits["process.overhead_gas"]["Na"] == pytest.approx(0.8)
     assert proposal.credits["process.condensation_train"]["Na2O"] == pytest.approx(0.32)
     assert proposal.credits["process.wall_deposit"]["Na2O"] == pytest.approx(0.08)
-    assert all(abs(value) < 1e-12 for value in proposal.atom_balance_proof.values())
+    assert all(value == 0.0 for value in proposal.atom_balance_proof.values())
     limited_flag = next(
         flag
         for flag in limited.diagnostic["flags"]
@@ -466,9 +503,7 @@ def test_route_scales_all_o2_consumers_from_one_overhead_reservation(
         "stage3_reactive_alkali", "sodium_baffle", "sodium_wall",
     }
     for row in limited_flag["consumers"]:
-        assert row["reserved_mol"] == pytest.approx(
-            row["demanded_mol"] * limited_flag["f"], rel=0.0, abs=1e-18,
-        )
+        assert row["reserved_mol"] == row["demanded_mol"] * limited_flag["f"]
     assert limited.diagnostic["stage3_reactive_alkali"]["uptake_mol"] == pytest.approx(0.32)
     committed = limited_sim._chem_kernel.commit_batch(
         ChemistryIntent.CONDENSATION_ROUTE, proposal,

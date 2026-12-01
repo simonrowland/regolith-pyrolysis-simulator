@@ -80,7 +80,7 @@ from simulator.condensation_routing import (
 import copy
 import math
 import warnings
-from collections.abc import Mapping, MutableMapping, Sequence
+from collections.abc import Iterable, Mapping, MutableMapping, Sequence
 from functools import lru_cache
 from contextvars import ContextVar
 from dataclasses import dataclass, field, replace
@@ -2500,6 +2500,9 @@ class CondensationRouteResult:
     # static condensation map, or the vapour species itself, still applies.
     wall_reaction_booking_by_species: Dict[str, Dict[str, Any]] = field(
         default_factory=dict)
+    overhead_o2_reservation: Dict[str, Any] | None = None
+    overhead_o2_supply_flags_by_species: Dict[str, tuple[dict[str, Any], ...]] = field(
+        default_factory=dict)
     # Stage-4 sub_order 1 only. One record per species that reached the
     # alkali freeze-out cartridge: f_eq, NTU, vapour eta, aerosol eta.
     cartridge_capture_by_species: Dict[str, Dict[str, Any]] = field(
@@ -2510,6 +2513,162 @@ class CondensationRouteResult:
             stage_species.get(species, 0.0)
             for stage_species in self.condensed_by_stage_species.values()
         )
+
+    def reserve_overhead_oxygen(
+        self,
+        available_mol: float,
+        *,
+        species_order: Iterable[str] = (),
+    ) -> Dict[str, Any]:
+        """Reserve one exact overhead O2 balance across this route result."""
+
+        if self.overhead_o2_reservation is not None:
+            return self.overhead_o2_reservation
+
+        def store(reservation: Dict[str, Any]) -> Dict[str, Any]:
+            object.__setattr__(self, "overhead_o2_reservation", reservation)
+            return reservation
+
+        available = float(available_mol)
+        if not math.isfinite(available) or available < 0.0:
+            return store({
+                "status": "invalid",
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_balance",
+            })
+
+        carriers = tuple(species_order) or tuple(
+            self.wall_route_species_order or sorted(
+                set(self.stage3_reactive_alkali_by_species)
+                | set(self.wall_reaction_booking_by_species)
+            )
+        )
+        consumers: list[dict[str, Any]] = []
+        for carrier in carriers:
+            reaction = self.stage3_reactive_alkali_by_species.get(carrier, {})
+            reactive_debit = float(reaction.get("oxygen_debit_mol") or 0.0)
+            if reactive_debit > 0.0:
+                consumers.append({
+                    "consumer": "stage3_reactive_alkali",
+                    "species": carrier,
+                    "surface": "baffle",
+                    "demanded_mol": reactive_debit,
+                })
+            booking = self.wall_reaction_booking_by_species.get(carrier)
+            if not isinstance(booking, Mapping):
+                continue
+            for leg_index, leg in enumerate(booking.get("reaction_legs") or ()):
+                if not isinstance(leg, Mapping):
+                    continue
+                demanded = float(leg.get("oxygen_debit_mol") or 0.0)
+                if demanded <= 0.0:
+                    continue
+                surface = str(leg.get("surface") or "")
+                if surface not in {"baffle", "wall"}:
+                    continue
+                row = {
+                    "consumer": str(
+                        leg.get("reaction_id") or f"reaction_{leg_index}"
+                    ),
+                    "species": carrier,
+                    "surface": surface,
+                    "demanded_mol": demanded,
+                    "booking_leg_index": leg_index,
+                }
+                if leg.get("account") is not None:
+                    row["account"] = leg["account"]
+                consumers.append(row)
+
+        demanded = math.fsum(
+            float(row["demanded_mol"]) for row in consumers
+        )
+        if not math.isfinite(demanded) or demanded < 0.0:
+            return store({
+                "status": "invalid",
+                "demanded_mol": demanded,
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_demand",
+            })
+
+        factor = min(1.0, available / demanded) if demanded > 0.0 else 1.0
+
+        def submitted_by_species(extent: float) -> dict[str, float]:
+            submitted_by_carrier: dict[str, float] = {}
+            for carrier in carriers:
+                reaction = self.stage3_reactive_alkali_by_species.get(carrier, {})
+                reactive_debit = float(
+                    reaction.get("oxygen_debit_mol") or 0.0
+                ) * extent
+                booking = self.wall_reaction_booking_by_species.get(carrier)
+                booking_debit = 0.0
+                if isinstance(booking, Mapping):
+                    scaled_legs = []
+                    for leg in booking.get("reaction_legs") or ():
+                        if not isinstance(leg, Mapping):
+                            raise ValueError(
+                                "wall-reaction booking leg is not a mapping"
+                            )
+                        scaled_legs.append({
+                            "surface": leg.get("surface"),
+                            "products_mol": {},
+                            "oxygen_debit_mol": float(
+                                leg.get("oxygen_debit_mol") or 0.0
+                            ) * extent,
+                            "oxygen_credit_mol": float(
+                                leg.get("oxygen_credit_mol") or 0.0
+                            ) * extent,
+                        })
+                    aggregate = _wall_reaction_booking_aggregates(
+                        scaled_legs
+                    )
+                    booking_debit = float(
+                        aggregate["baffle_oxygen_debit_mol"]
+                    )
+                    if aggregate["wall_oxygen_debit_mol"] > 0.0:
+                        booking_debit += float(
+                            aggregate["wall_oxygen_debit_mol"]
+                        )
+                submitted = reactive_debit
+                if booking_debit > 0.0:
+                    submitted += booking_debit
+                submitted_by_carrier[carrier] = submitted
+            return submitted_by_carrier
+
+        # Premise: overhead O2 is one shared limiting reagent for this batch.
+        # Algebra: for total demand D=sum(d_i) mol O2 and start balance A mol
+        # O2, use f=min(1,A/D); then every vapor extent and its products use f,
+        # with product mol derived at the reaction's O2 stoichiometry. Unit
+        # check: A and D are mol O2, so f is dimensionless. The candidate
+        # rounded debit vector is checked in commit order against A; if float
+        # multiplication puts that same vector above A, move the one shared f
+        # to its next representable value below and rebuild the vector. No leg
+        # is clamped alone. Limits: f -> 1 preserves green bit-for-bit, while
+        # f -> 0 books no O2-consuming leg or dependent product.
+        planned = submitted_by_species(factor)
+        while True:
+            remaining = available
+            fits = True
+            for carrier in carriers:
+                debit = planned.get(carrier, 0.0)
+                if debit > remaining:
+                    fits = False
+                    break
+                remaining -= debit
+            if fits or factor <= 0.0:
+                break
+            factor = math.nextafter(factor, 0.0)
+            planned = submitted_by_species(factor)
+
+        for row in consumers:
+            row["reserved_mol"] = float(row["demanded_mol"]) * factor
+        return store({
+            "status": "ok",
+            "demanded_mol": demanded,
+            "available_mol": available,
+            "f": factor,
+            "consumers": consumers,
+            "submitted_o2_debit_mol_by_species": planned,
+        })
 
     def silica_capture_kg(self, stage_number: int | None = None) -> float:
         """SiO2 product from the existing 2SiO -> Si + SiO2 split."""
@@ -4318,27 +4477,13 @@ class CondensationModel:
                         )
                     stage_removed[species] = deposit
             if reactive_stage_capture_kg:
-                demand_mol = math.fsum(
-                    reactive_alkali[species]['transport_uptake_mol']
-                    for species in reactive_stage_capture_kg
-                )
-                # 4 M + O2 -> 2 M2O. All species share this step's oxygen
-                # budget: uptake is demand * min(1, 4*n_O2/sum(demand)).
-                # The ratio is dimensionless; the debit cannot exceed n_O2,
-                # and zero oxygen produces zero reactive capture.
-                uptake_scale = (
-                    min(1.0, 4.0 * oxygen_mol / demand_mol)
-                    if demand_mol > 0.0
-                    else 0.0
-                )
-                if 0.0 < uptake_scale < 1.0:
-                    # Round downward so species-to-mol projections cannot
-                    # exceed the shared oxygen inventory by one floating ULP.
-                    uptake_scale = math.nextafter(uptake_scale, 0.0)
+                # 4 M + O2 -> 2 M2O. Keep the transported extent at full
+                # demand; the route result applies one factor after every
+                # Stage-3 and wall consumer has been counted.
                 for species, transport_kg in reactive_stage_capture_kg.items():
                     reaction = reactive_alkali[species]
-                    uptake_mol = reaction['transport_uptake_mol'] * uptake_scale
-                    reactive_kg = transport_kg * uptake_scale
+                    uptake_mol = reaction['transport_uptake_mol']
+                    reactive_kg = transport_kg
                     stage_route = stage_route_by_species[species]
                     stage_route['reactive_kg'] += reactive_kg
                     # Same visit identity as an HKL deposit. Stage 3 is the
@@ -4356,7 +4501,7 @@ class CondensationModel:
                         uptake_mol=uptake_mol,
                         oxygen_debit_mol=uptake_mol / 4.0,
                         oxide_product_mol=uptake_mol / 2.0,
-                        oxidant_limited=uptake_scale < 1.0,
+                        oxidant_limited=False,
                     )
                     if reactive_kg > 1e-15:
                         stage_removed[species] = reactive_kg
@@ -8637,8 +8782,12 @@ def _species_declares_wall_reactions(
         return True
 
 
-def _empty_wall_reaction_booking() -> dict[str, Any]:
-    return {
+def _wall_reaction_booking_aggregates(
+    reaction_legs: Iterable[Mapping[str, Any]],
+) -> dict[str, Any]:
+    """Rebuild every wall-booking total from its ordered reaction legs."""
+
+    booking = {
         "baffle_products_mol": {},
         "baffle_products_mol_by_stage": {},
         "baffle_oxygen_debit_mol": 0.0,
@@ -8647,6 +8796,46 @@ def _empty_wall_reaction_booking() -> dict[str, Any]:
         "wall_oxygen_debit_mol": 0.0,
         "wall_oxygen_credit_mol": 0.0,
     }
+    for leg in reaction_legs:
+        surface = str(leg.get("surface") or "")
+        products = dict(leg.get("products_mol") or {})
+        debit = float(leg.get("oxygen_debit_mol") or 0.0)
+        credit = float(leg.get("oxygen_credit_mol") or 0.0)
+        if surface == "baffle":
+            stage_products = booking["baffle_products_mol_by_stage"].setdefault(
+                str(leg.get("stage_key")), {},
+            )
+            for product, mol in products.items():
+                value = float(mol)
+                if value > 0.0:
+                    key = str(product)
+                    booking["baffle_products_mol"][key] = (
+                        booking["baffle_products_mol"].get(key, 0.0) + value
+                    )
+                    stage_products[key] = stage_products.get(key, 0.0) + value
+            booking["baffle_oxygen_debit_mol"] += debit
+            booking["baffle_oxygen_credit_mol"] += credit
+        elif surface == "wall":
+            account = str(leg.get("account"))
+            account_products = booking["wall_products_mol_by_account"].setdefault(
+                account, {},
+            )
+            for product, mol in products.items():
+                value = float(mol)
+                if value > 0.0:
+                    key = str(product)
+                    account_products[key] = account_products.get(key, 0.0) + value
+            booking["wall_oxygen_debit_mol"] += debit
+            booking["wall_oxygen_credit_mol"] += credit
+        else:
+            raise ValueError(f"unsupported wall-reaction surface: {surface!r}")
+    return booking
+
+
+def _empty_wall_reaction_booking() -> dict[str, Any]:
+    booking = {"reaction_legs": []}
+    booking.update(_wall_reaction_booking_aggregates(()))
+    return booking
 
 
 def _assign_declared_wall_capture(
@@ -8662,38 +8851,32 @@ def _assign_declared_wall_capture(
     """Assign a transported capture to the saturation ladder.
 
     Returns None when the species has no wall-reaction block. Otherwise
-    ``(legs, oxygen_mol_remaining, unbooked_mol)``.
+    ``(legs, unchanged_oxygen_mol, unbooked_mol)``.
 
     Premise. The transport integral already used the lowest saturation
     pressure. This assigns that captured extent to the same reactions.
     It does not recompute K.
 
     Transport uses the minimum P_sat, often the near-zero oxidative route at
-    trace pO2; this split spends only committed O2 and sends an exhausted
-    remainder through a supersaturated pO2-free route. The coupling moves
-    f_eq by about 0.6% at the Stage-3 design peak; forecast O2 must not be fed
-    back to erase it (d-402: committed O2 only).
+    trace pO2. This walk assigns the captured extent to the winning saturated
+    reactions but does not spend a private oxygen budget. The complete tick
+    reservation later scales these legs together with Stage-3 alkali uptake.
+    Forecast O2 is not fed back to erase the transport response (d-402).
 
-    Oxygen is the committed parcel inventory, never a forecast coproduct.
-    For n_v mol captured and a = ν_O2/ν_v mol O2 per mol vapour,
-    n_oxidised = min(n_v, n_O2/a); n_free = n_v - n_oxidised.
-    Units: mol/(mol/mol) = mol. n_O2 = 0 leaves only the free route;
-    n_O2 >= a*n_v permits full oxidation. The residual uses the free
-    route only if supersaturated; otherwise it remains vapour.
+    For n_v mol captured and a = ν_O2/ν_v mol O2 per mol vapour, an oxidative
+    leg records its full stoichiometric demand a*n_v. The shared reservation
+    applies one extent factor to that leg and every other O2 consumer in the
+    batch. A leg with ν_O2 <= 0 takes the remaining supersaturated vapor
+    without spending O2; an O2 credit adds |ν_O2/ν_v| mol O2 per mol vapour
+    to the ledger proposal, not to the spendable start balance. The next
+    reaction is reached only when it is itself supersaturated. Anything left
+    is unbooked vapor, not a deposit.
 
-    Algebra. Walk the reactions in ascending Psat. A reaction takes
-    vapour only while ``Psat < p_local``. An oxidative leg takes
-    ``min(remaining, n_O2 / (ν_O2/ν_v))`` and debits that times
-    ``ν_O2/ν_v``. When the budget is short, the take is rounded down
-    by one ULP so the debit cannot exceed ``n_O2``. A leg with
-    ``ν_O2 <= 0`` takes the rest; a credit adds ``|ν_O2/ν_v|`` mol O2
-    per mol vapour to the ledger proposal (not the available budget).
-    The next reaction is reached
-    only when it is itself supersaturated. Anything left is unbooked
-    vapour, not a deposit.
-
-    Units. Extents and the oxygen budget are moles. Pressures are
-    pascals. Stoichiometry ratios are mol per mol of vapour.
+    Units. Extents, O2 demand and availability are mol; the stoichiometric
+    ratio is mol O2 per mol vapor, and the common extent factor is
+    dimensionless. Pressures are pascals. At zero available O2, the later
+    reservation keeps oxidative vapor unreacted while oxygen-independent
+    legs remain eligible.
     """
 
     from simulator.vapour_rail.nasa_cea import NasaCeaError, WallSaturationLawRefusal
@@ -8734,16 +8917,10 @@ def _assign_declared_wall_capture(
             break
         o2_per = float(reaction.o2_mol_per_mol_vapour)
         if o2_per > 0.0:
-            if oxygen_mol <= 0.0:
-                continue
-            capacity = oxygen_mol / o2_per
-            if capacity < remaining:
-                capacity = math.nextafter(capacity, 0.0)
-            take = min(remaining, max(0.0, capacity))
-            if take <= 0.0:
-                continue
+            # Record full demand now; CondensationRouteResult reserves the
+            # resulting legs with every other consumer before ledger commits.
+            take = remaining
             debit = take * o2_per
-            oxygen_mol -= debit
             credit = 0.0
         else:
             take = remaining
@@ -8783,10 +8960,12 @@ def _keep_declared_wall_deposit(
     stage_key: str | None = None,
     account: str | None = None,
 ) -> tuple[float, float]:
-    """Keep only the capture the oxygen budget can book.
+    """Assign captured vapor to its declared wall-reaction ladder.
 
-    A species with no wall block is unchanged. A declared reaction that
-    cannot take the extent returns that mass to the flowing vapour.
+    The returned oxygen balance is unchanged; the batch owner reserves all
+    recorded oxygen-consuming legs together before any route commits. A
+    species with no wall block is unchanged. A declared ladder that leaves
+    vapor unbooked returns that mass to the flowing stream.
     """
 
     from simulator.accounting.formulas import resolve_species_formula
@@ -8819,25 +8998,7 @@ def _keep_declared_wall_deposit(
             booking.setdefault("reaction_legs", []).append({
                 **leg, "surface": surface, "stage_key": stage_key, "account": account,
             })
-            products = leg["products_mol"]
-            if surface == "wall":
-                account_products = booking["wall_products_mol_by_account"].setdefault(
-                    str(account), {},
-                )
-                for product, mol in products.items():
-                    account_products[product] = account_products.get(product, 0.0) + mol
-                booking["wall_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
-                booking["wall_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
-            else:
-                baffle = booking["baffle_products_mol"]
-                by_stage = booking["baffle_products_mol_by_stage"].setdefault(
-                    str(stage_key), {},
-                )
-                for product, mol in products.items():
-                    baffle[product] = baffle.get(product, 0.0) + mol
-                    by_stage[product] = by_stage.get(product, 0.0) + mol
-                booking["baffle_oxygen_debit_mol"] += leg["oxygen_debit_mol"]
-                booking["baffle_oxygen_credit_mol"] += leg["oxygen_credit_mol"]
+        booking.update(_wall_reaction_booking_aggregates(booking["reaction_legs"]))
     kept_mol = max(0.0, captured_mol - unbooked_mol)
     return kept_mol * molar_mass, oxygen_mol
 
