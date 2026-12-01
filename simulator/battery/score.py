@@ -202,6 +202,7 @@ from simulator.battery.migrate import (
 from simulator.battery.redox_fields import FERRIC_FRACTION_FIELDS
 from simulator.battery.method_class_bands import select_method_class_band
 from simulator.battery.records import (
+    composition_proxy_notice,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
     SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX,
@@ -1610,6 +1611,7 @@ SAMPLE_PHASE_CRYSTALLINE_VS_LIQUID_ENGINE = (
     "sample_phase_crystalline_vs_liquid_engine"
 )
 SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN = "liquid_model_vs_subsolidus_sample"
+SAMPLE_PHASE_NOT_STATED = "sample_phase_not_stated"
 
 
 def crystalline_sample_detail(
@@ -1745,11 +1747,11 @@ def liquid_model_subsolidus_sample_notice(
     measured_sample_phase: object = None,
     origin: str,
 ) -> Notice | None:
-    """Nonblocking notice for a liquid model scored against a solid sample.
+    """Nonblocking phase caveat for a single-liquid vapour score.
 
-    ``ENGINE_MODEL_CAVEAT`` carries this reason because the existing domain
-    kinds add flagged strata, which would change headline membership. The
-    notice preserves the current prediction, status, and eligibility.
+    A crystalline sample gets the out-of-domain reason; an unknown phase gets
+    the not-stated reason. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
+    status, eligibility, and existing headline membership.
     """
 
     if engine not in SINGLE_LIQUID_ENGINES:
@@ -1778,6 +1780,28 @@ def liquid_model_subsolidus_sample_notice(
         reason=SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN,
     )
     if sample_phase_detail is None:
+        if sample_phase is None:
+            source_phase_unknown = any(
+                isinstance(record, Mapping)
+                and isinstance(record.get("state"), Mapping)
+                and record["state"].get("tag") == "unknown"
+                and record["state"].get("reason")
+                in {
+                    "phase_not_stated_in_source",
+                    "phase_not_stated_for_high_temperature_residuals",
+                }
+                and isinstance(record.get("locator"), Mapping)
+                and bool(record["locator"])
+                for record in (measured_condensed_form, measured_sample_phase)
+            )
+            if not source_phase_unknown:
+                return None
+            return Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason=SAMPLE_PHASE_NOT_STATED,
+                origin=origin,
+            )
         return None
     return Notice(
         kind=NoticeKind.ENGINE_MODEL_CAVEAT,
@@ -2011,28 +2035,57 @@ def point_magnitude(value: Value) -> Decimal | None:
     return None
 
 
-def _catalogue_composition_notice(reference: Observation) -> Notice | None:
+def _proxy_composition_notice(reference: Observation) -> Notice | None:
     identity = reference.identity
     if not isinstance(identity, Identity) or identity.composition is None:
         return None
     if not identity.composition.is_value or identity.composition.value is None:
         return None
     composition = identity.composition.value
-    if composition.proxy_flag != "composition_from_sample_catalog":
-        return None
     quantity = quantity_token(identity)
     if quantity is None:
         return None
+    return composition_proxy_notice(
+        composition,
+        quantity=quantity,
+        origin=reference.observation_id,
+    )
+
+
+def _composition_interlab_spread_notice(reference: Observation) -> Notice | None:
+    point = (reference.point_conditions or {}).get("composition_interlab_spread")
+    if (
+        not isinstance(point, Located)
+        or not point.state.is_value
+        or not isinstance(point.state.value, Mapping)
+    ):
+        return None
+    primary = point.state.value.get("primary_wt_pct")
+    alternate = point.state.value.get("alternate_wt_pct")
+    if not isinstance(primary, Mapping) or not isinstance(alternate, Mapping):
+        return None
+    identity = reference.identity
+    quantity = quantity_token(identity) if isinstance(identity, Identity) else None
+    if quantity is None:
+        return None
+    primary_source = str(
+        point.state.value.get("primary_source") or "primary source"
+    )
+    alternate_source = str(
+        point.state.value.get("alternate_source") or "alternate source"
+    )
     return Notice(
-        kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
+        kind=NoticeKind.SOURCE_DISAGREEMENT,
         affected_quantities=(quantity,),
         reason=(
-            "composition_from_sample_catalog: "
-            f"source={composition.proxy_source}; "
-            f"analysis_selection_rule={composition.analysis_selection_rule}"
+            "composition_interlab_spread: "
+            f"primary_source={primary_source}; primary_wt_pct="
+            f"{json.dumps(dict(primary), sort_keys=True, separators=(',', ':'))}; "
+            f"alternate_source={alternate_source}; alternate_wt_pct="
+            f"{json.dumps(dict(alternate), sort_keys=True, separators=(',', ':'))}"
         ),
         origin=reference.observation_id,
-        source=composition.proxy_source,
+        source=f"{primary_source}; {alternate_source}",
     )
 
 
@@ -2393,7 +2446,12 @@ def _flagged_stratum_notices(
     return union_notices(
         _unverified_apparatus_notices(reference, experiment, gates),
         _cell_apparatus_inference_notices(reference, experiment, bench),
-        (() if (notice := _catalogue_composition_notice(reference)) is None else (notice,)),
+        (() if (notice := _proxy_composition_notice(reference)) is None else (notice,)),
+        (
+            ()
+            if (notice := _composition_interlab_spread_notice(reference)) is None
+            else (notice,)
+        ),
         (
             ()
             if (notice := _initial_charge_composition_notice(reference)) is None
