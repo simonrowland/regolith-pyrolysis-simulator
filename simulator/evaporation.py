@@ -1829,13 +1829,27 @@ class EvaporationMixin:
                             species_series = dict(
                                 current_series.get(species, {}) or {}
                             )
-                            # The series diagnostic may report source
-                            # provenance P_eq rather than the active flux
-                            # pressure. The equilibrium resolver's map is the
-                            # pressure bound used to build this source flux.
-                            source_bound = equilibrium_pressures.get(
-                                species,
-                                species_series.get('P_eq_Pa', low),
+                            active_flux_pressures = dict(
+                                getattr(
+                                    self,
+                                    '_last_evaporation_flux_pressures_Pa',
+                                    {},
+                                )
+                                or {}
+                            )
+                            active_bound = active_flux_pressures.get(species)
+                            # Bracket against the pressure this provider
+                            # invocation actually used. The equilibrium
+                            # object's map can be below the batch-selected
+                            # pressure, leaving positive flux at the supposed
+                            # zero-flux endpoint and no valid root bracket.
+                            source_bound = (
+                                active_bound
+                                if active_bound is not None
+                                else species_series.get(
+                                    'P_eq_Pa',
+                                    equilibrium_pressures.get(species, low),
+                                )
                             )
                             high = max(
                                 low,
@@ -2558,6 +2572,7 @@ class EvaporationMixin:
         self._wall_supply_computed_kg_hr = {}
         self._wall_supply_interval_physical_zero = None
         self._last_partial_melt_offgassing_diagnostic = {}
+        self._last_evaporation_flux_pressures_Pa = {}
         if hasattr(self, "_last_langmuir_surface_oxygen"):
             del self._last_langmuir_surface_oxygen
 
@@ -2623,6 +2638,7 @@ class EvaporationMixin:
             temperature_K=T_K,
             overhead_partials_Pa=overhead_partials_override_Pa,
         )
+        self._last_evaporation_flux_pressures_Pa = dict(vapor_pressures)
         batch_report = serialize_vapour_batch(vapour_batch)
         if isinstance(batch_report, Mapping):
             channels = batch_report.get('channels_by_species')
