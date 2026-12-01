@@ -1856,6 +1856,144 @@ class JANAFFusionEnergy:
             else "outside"
         )
 
+
+@dataclass(frozen=True)
+class JANAFFusionConversionUncertaintyComponent:
+    role: Literal["fusion", "source", "target"]
+    table_pair: tuple[str, str]
+    sigma_delta_g_fus_kJ_per_mol: Decimal | None
+    standard_uncertainty_dex: Decimal | None
+
+
+@dataclass(frozen=True)
+class JANAFFusionConversionUncertaintyFlag:
+    reason: Literal[
+        "conversion_uncertainty_partially_unprinted",
+        "conversion_uncertainty_unprinted",
+    ]
+    unprinted_table_pairs: tuple[tuple[str, str], ...]
+    printed_table_pairs: tuple[tuple[str, str], ...]
+    crystal_table: str | None = None
+
+
+@dataclass(frozen=True)
+class JANAFFusionConversionUncertainty:
+    components: tuple[JANAFFusionConversionUncertaintyComponent, ...]
+    flags: tuple[JANAFFusionConversionUncertaintyFlag, ...]
+    combination: Literal[
+        "exact_pair_cancellation",
+        "single_component",
+        "independent_quadrature",
+        "unavailable",
+    ]
+    standard_uncertainty_dex: Decimal | None
+
+
+def _combine_independent_standard_uncertainties(
+    first: Decimal,
+    second: Decimal,
+) -> Decimal:
+    """Combine independent standard uncertainties by GUM quadrature."""
+    return (first**2 + second**2).sqrt()
+
+
+def _fusion_conversion_uncertainty_for_pairs(
+    pairs: Sequence[JANAFFusionEnergy],
+) -> JANAFFusionConversionUncertainty:
+    """Resolve cancellation, completeness, and combined sigma for one conversion."""
+
+    if len(pairs) not in {1, 2}:
+        raise ValueError("a JANAF conversion needs one or two fusion pairs")
+    roles: tuple[Literal["fusion", "source", "target"], ...] = (
+        ("source", "target") if len(pairs) == 2 else ("fusion",)
+    )
+    components_list: list[JANAFFusionConversionUncertaintyComponent] = []
+    for role, pair in zip(roles, pairs):
+        sigma_delta_g = pair.sigma_delta_g_fus_kJ_per_mol
+        sigma_dex = (
+            None
+            if sigma_delta_g is None
+            else sigma_delta_g
+            * Decimal(1000)
+            / (
+                JANAF_R_J_MOL_K
+                * pair.temperature_K
+                * Decimal(10).ln()
+            )
+        )
+        components_list.append(
+            JANAFFusionConversionUncertaintyComponent(
+                role=role,
+                table_pair=pair.table_pair,
+                sigma_delta_g_fus_kJ_per_mol=sigma_delta_g,
+                standard_uncertainty_dex=sigma_dex,
+            )
+        )
+    components = tuple(components_list)
+    if len(pairs) == 2 and pairs[0].table_pair == pairs[1].table_pair:
+        return JANAFFusionConversionUncertainty(
+            components=components,
+            flags=(),
+            combination="exact_pair_cancellation",
+            standard_uncertainty_dex=Decimal(0),
+        )
+
+    missing = tuple(
+        component for component in components
+        if component.standard_uncertainty_dex is None
+    )
+    printed = tuple(
+        component for component in components
+        if component.standard_uncertainty_dex is not None
+    )
+    if missing:
+        flags = (
+            JANAFFusionConversionUncertaintyFlag(
+                reason=(
+                    "conversion_uncertainty_partially_unprinted"
+                    if printed
+                    else "conversion_uncertainty_unprinted"
+                ),
+                unprinted_table_pairs=tuple(
+                    component.table_pair for component in missing
+                ),
+                printed_table_pairs=tuple(
+                    component.table_pair for component in printed
+                ),
+                crystal_table=(
+                    components[0].table_pair[0]
+                    if len(components) == 1
+                    else None
+                ),
+            ),
+        )
+        return JANAFFusionConversionUncertainty(
+            components=components,
+            flags=flags,
+            combination="unavailable",
+            standard_uncertainty_dex=None,
+        )
+
+    standard_uncertainty_dex = components[0].standard_uncertainty_dex
+    assert standard_uncertainty_dex is not None
+    combination: Literal["single_component", "independent_quadrature"] = (
+        "single_component"
+    )
+    if len(components) == 2:
+        second_sigma = components[1].standard_uncertainty_dex
+        assert second_sigma is not None
+        standard_uncertainty_dex = _combine_independent_standard_uncertainties(
+            standard_uncertainty_dex, second_sigma
+        )
+        combination = "independent_quadrature"
+    return JANAFFusionConversionUncertainty(
+        components=components,
+        flags=(),
+        combination=combination,
+        standard_uncertainty_dex=standard_uncertainty_dex,
+    )
+
+
 _FUSION_TABLES = {
     "FeO": ("Fe-018", "Fe-019"),
     "Cr2O3": ("Cr-014", "Cr-015"),

@@ -164,7 +164,7 @@ from simulator.physical_constants import (
 
 if TYPE_CHECKING:
     from simulator.diagnostic_helpers.binary_pot_battery import Po2Request
-    from simulator.reference_data.janaf import JANAFFusionEnergy
+    from simulator.reference_data.janaf import JANAFFusionConversionUncertainty
 from simulator.battery.migrate import (
     REPO_ROOT,
     _COMPOSITION_COMPONENTS,
@@ -338,7 +338,10 @@ from simulator.battery.validity import (
 )
 from simulator.oxygen_buffers import feo_iw_log10_fO2_bar
 from simulator.diagnostic_helpers.species_rail import parse_formula_elements
-from simulator.reference_data.janaf import formula_composition
+from simulator.reference_data.janaf import (
+    _combine_independent_standard_uncertainties,
+    formula_composition,
+)
 
 # Explicit closed set. openimcc is the only IMCC producer. Do not build this from
 # resolve_backend, BATTERY_ENGINE_NAMES, or any probe of installed backends.
@@ -4799,8 +4802,8 @@ def fusion_comparison_reference(
 
 def _fusion_comparison_reference_with_verdict(
     reference: Observation, *, engine: Engine | None = None
-) -> tuple[Observation, tuple[JANAFFusionEnergy, ...] | None]:
-    """Return the adjusted reference and exactly the JANAF verdicts applied.
+) -> tuple[Observation, JANAFFusionConversionUncertainty | None]:
+    """Return the adjusted reference and its JANAF conversion uncertainty.
 
     Crystal activities move onto the liquid endmember by the JANAF fusion
     energy. Ban-ya Fe_tO activities use the source's Fe_tO(l) -> FeO(R.S.)
@@ -4956,6 +4959,7 @@ def _fusion_comparison_reference_with_verdict(
         )
 
     from simulator.reference_data.janaf import (
+        _fusion_conversion_uncertainty_for_pairs,
         _janaf_fusion_energy_for_pair,
         janaf_fusion_energy,
     )
@@ -5005,9 +5009,6 @@ def _fusion_comparison_reference_with_verdict(
             return reference, None
         magemin_target_polymorph = Polymorph(native[1])
         magemin_source_polymorph = polymorph_token(standard_state.endmember)
-        if magemin_source_polymorph is magemin_target_polymorph:
-            # Guo's MgO measurement is already on the periclase standard.
-            return reference, None
 
     def fusion_missing_input_notice(reason: str) -> Notice | None:
         if not any(
@@ -5167,29 +5168,26 @@ def _fusion_comparison_reference_with_verdict(
             delta_g_source_minus_target_J_per_mol
             / (JANAF_R_J_PER_MOL_K * temperature_K)
         ).exp()
-        if (
-            source_pair is not None
-            and source_pair.table_pair == target_pair.table_pair
-        ):
-            return reference, None
-
+        applied_verdicts = (
+            (target_pair,) if source_pair is None else (source_pair, target_pair)
+        )
+        conversion_uncertainty = _fusion_conversion_uncertainty_for_pairs(
+            applied_verdicts
+        )
         native_endmember = replace(
             standard_state.endmember,
             phase=Phase.CR,
             polymorph=State.of(target_polymorph),
         )
-        pair_diagnostics = ["target_pair=" + target_pair.band_diagnostic]
-        if (
-            source_pair is not None
-            and source_pair.table_pair != target_pair.table_pair
-        ):
-            pair_diagnostics.append("source_pair=" + source_pair.band_diagnostic)
-        pair_detail = "; ".join(pair_diagnostics)
-        applied_verdicts = (
-            (target_pair,) if source_pair is None else (source_pair, target_pair)
-        )
         native_state = replace(standard_state, endmember=native_endmember)
         native_identity = replace(identity, reference_state=State.of(native_state))
+        if conversion_uncertainty.combination == "exact_pair_cancellation":
+            return reference, None
+
+        pair_diagnostics = ["target_pair=" + target_pair.band_diagnostic]
+        if source_pair is not None:
+            pair_diagnostics.append("source_pair=" + source_pair.band_diagnostic)
+        pair_detail = "; ".join(pair_diagnostics)
         conversion_notice = Notice(
             kind=NoticeKind.DERIVATION_USES_COMPILATION,
             affected_quantities=(Quantity.ACTIVITY,),
@@ -5217,7 +5215,7 @@ def _fusion_comparison_reference_with_verdict(
                 identity=native_identity,
                 notices=union_notices(reference.notices, (conversion_notice,)),
             ),
-            applied_verdicts,
+            conversion_uncertainty,
         )
 
     if engine is not Engine.MAGEMIN and magemin_native_reference:
@@ -5457,7 +5455,7 @@ def _fusion_comparison_reference_with_verdict(
             ),
             notices=union_notices(reference.notices, notices),
         ),
-        (fusion,),
+        _fusion_conversion_uncertainty_for_pairs((fusion,)),
     )
 
 
@@ -6708,14 +6706,6 @@ def _assumed_method_class_band(
             band_basis="method_class_assumed",
         ),
     }
-
-
-def _combine_independent_standard_uncertainties(
-    first: Decimal,
-    second: Decimal,
-) -> Decimal:
-    """Combine independent standard uncertainties by GUM quadrature."""
-    return (first**2 + second**2).sqrt()
 
 
 def _textual_printed_confidence_level(
@@ -17640,11 +17630,11 @@ def _compile_residual_with_lineage(
         if isinstance(reference.identity, Identity)
         else None
     )
-    applied_fusion_verdicts: tuple[JANAFFusionEnergy, ...] | None = None
+    applied_fusion_uncertainty: JANAFFusionConversionUncertainty | None = None
     # A crystalline sample is not converted onto a liquid reference. That
     # conversion is a melt comparison, and this row is not one.
     if sample_phase_detail is None:
-        reference, applied_fusion_verdicts = (
+        reference, applied_fusion_uncertainty = (
             _fusion_comparison_reference_with_verdict(reference, engine=engine)
         )
     identity = reference.identity
@@ -18867,7 +18857,9 @@ def _compile_residual_with_lineage(
             for notice in reference.notices
         )
         reference_phase_resolved = not source_phase_missing
-        fusion_energies = None if source_phase_missing else applied_fusion_verdicts
+        fusion_uncertainty = (
+            None if source_phase_missing else applied_fusion_uncertainty
+        )
         if source_phase_missing:
             fusion_band_refusal = {
                 "reason": next(
@@ -18876,36 +18868,19 @@ def _compile_residual_with_lineage(
                     if notice.reason in _REFERENCE_POLYMORPH_REFUSAL_REASONS
                 )
             }
-        elif fusion_energies is not None:
-            missing_sigma_pairs = tuple(
-                verdict
-                for verdict in fusion_energies
-                if verdict.sigma_delta_g_fus_kJ_per_mol is None
-            )
-            printed_sigma_pairs = tuple(
-                verdict
-                for verdict in fusion_energies
-                if verdict.sigma_delta_g_fus_kJ_per_mol is not None
-            )
-            if missing_sigma_pairs:
-                refusal_reason = (
-                    "conversion_uncertainty_partially_unprinted"
-                    if printed_sigma_pairs
-                    else "conversion_uncertainty_unprinted"
-                )
-                fusion_band_refusal = {"reason": refusal_reason}
-                if len(fusion_energies) == 1:
-                    fusion_band_refusal["crystal_table"] = (
-                        fusion_energies[0].crystal_table
-                    )
+        elif fusion_uncertainty is not None:
+            if fusion_uncertainty.flags:
+                flag = fusion_uncertainty.flags[0]
+                fusion_band_refusal = {"reason": flag.reason}
+                if flag.crystal_table is not None:
+                    fusion_band_refusal["crystal_table"] = flag.crystal_table
                 else:
                     fusion_band_refusal["unprinted_table_pairs"] = [
-                        list(verdict.table_pair) for verdict in missing_sigma_pairs
+                        list(pair) for pair in flag.unprinted_table_pairs
                     ]
-                    if printed_sigma_pairs:
+                    if flag.printed_table_pairs:
                         fusion_band_refusal["printed_table_pairs"] = [
-                            list(verdict.table_pair)
-                            for verdict in printed_sigma_pairs
+                            list(pair) for pair in flag.printed_table_pairs
                         ]
             elif printed.refusal is not None:
                 fusion_band_refusal = dict(printed.refusal)
@@ -18914,35 +18889,10 @@ def _compile_residual_with_lineage(
                     "reason": "fusion_measurement_uncertainty_unprinted_or_not_1sigma"
                 }
             else:
-                sigma_conversion_dex: Decimal | None = None
-                for verdict in fusion_energies:
-                    sigma_delta_g = verdict.sigma_delta_g_fus_kJ_per_mol
-                    assert sigma_delta_g is not None
-                    pair_sigma_dex = (
-                        sigma_delta_g
-                        * Decimal(1000)
-                        / _rt_ln_10_j_per_mol_K(T)
-                    )
-                    sigma_conversion_dex = (
-                        pair_sigma_dex
-                        if sigma_conversion_dex is None
-                        else _combine_independent_standard_uncertainties(
-                            sigma_conversion_dex, pair_sigma_dex
-                        )
-                    )
+                sigma_conversion_dex = (
+                    fusion_uncertainty.standard_uncertainty_dex
+                )
                 assert sigma_conversion_dex is not None
-                # Treat the printed row/method sigma and every applied JANAF
-                # pair sigma as independent standard uncertainties (GUM
-                # quadrature); a crystal-to-crystal shift has both source and
-                # target contributions.
-                # From dG_fus = R*T*ln(10)*delta(log10(a)),
-                # sigma_conv = sigma_dG_fus/(R*T*ln(10)); J/mol divided by
-                # J/(mol K)*K is dimensionless dex. This code consumes sigma_dG_fus.
-                # If sigma_dH_fus is 10% of 9.6 kJ/mol, then
-                # sigma_dG_fus = sigma_dH_fus*(1 - 1703/1996) ~= 0.14 kJ/mol,
-                # giving 0.14*1000 J/kJ / (8.31441 J/(mol K)*1703 K*ln(10))
-                # ~= 0.004 dex. Taking 10% of dH_fus directly would instead
-                # give sigma_dG_fus=0.96 kJ/mol and ~= 0.029 dex.
                 sigma_total_dex = _combine_independent_standard_uncertainties(
                     printed.standard_uncertainty_dex,
                     sigma_conversion_dex,

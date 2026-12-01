@@ -18011,7 +18011,7 @@ def test_magemin_crystal_conversion_residual_uses_both_pair_uncertainties() -> N
         uncertainty=uncertainty,
     )
 
-    converted, applied_pairs = _fusion_comparison_reference_with_verdict(
+    converted, applied_uncertainty = _fusion_comparison_reference_with_verdict(
         reference, engine=Engine.MAGEMIN
     )
     conversion_notice = next(
@@ -18057,10 +18057,19 @@ def test_magemin_crystal_conversion_residual_uses_both_pair_uncertainties() -> N
         '"reason": "conversion_uncertainty_partially_unprinted", '
         '"unprinted_table_pairs": [["O-035", "O-038"]]}'
     )
-    assert applied_pairs is not None
-    assert tuple(pair.table_pair for pair in applied_pairs) == (
+    assert applied_uncertainty is not None
+    assert tuple(
+        component.table_pair for component in applied_uncertainty.components
+    ) == (
         ("O-035", "O-038"),
         ("O-037", "O-038"),
+    )
+    assert tuple(
+        component.role for component in applied_uncertainty.components
+    ) == ("source", "target")
+    assert applied_uncertainty.combination == "unavailable"
+    assert applied_uncertainty.flags[0].reason == (
+        "conversion_uncertainty_partially_unprinted"
     )
 
 
