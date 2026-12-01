@@ -143,8 +143,7 @@ def test_ion_current_comparison_provenance_assumes_unreported_pairing() -> None:
     )
 
     values = {
-        "method": "ion current comparison with thermodynamic activity reduction",
-        "method_as_printed": "comparison against the individual pure-oxide standard",
+        "method_as_printed": "ion current comparison against the individual pure-oxide standard",
     }
     provenance = _provenance_from_extract(
         {}, values, None, quantity=Quantity.ACTIVITY
@@ -175,18 +174,27 @@ def test_ion_current_comparison_provenance_assumes_unreported_pairing() -> None:
         None,
         quantity=Quantity.ACTIVITY,
     )
-    assert integrated is not None
-    assert integrated["comparison_method"]["kind"] == "comparison_ratio"
-    assert integrated["melt_reference_pairing"]["kind"] == (
-        "same_effective_setup_assumed"
+    assert integrated is None
+
+    gibbs_duhem_integrated = _provenance_from_extract(
+        {},
+        {
+            "method_as_printed": (
+                "Activities calculated by Gibbs–Duhem integration of the "
+                "measured ion-current ratio and composition data."
+            )
+        },
+        None,
+        quantity=Quantity.ACTIVITY,
     )
+    assert gibbs_duhem_integrated is None
 
     different = _provenance_from_extract(
         {},
         {
             **values,
             "method_as_printed": (
-                "sample and standard measured in different cell geometries"
+                "ion current comparison; sample and standard measured in different cell geometries"
             ),
         },
         None,
@@ -197,6 +205,79 @@ def test_ion_current_comparison_provenance_assumes_unreported_pairing() -> None:
         "different_cells_or_geometry"
     )
     assert not comparison_method_cell_constant_cancels(different)
+
+
+def test_activity_reduction_uses_one_row_method_and_excludes_both_integrations() -> None:
+    from simulator.battery.validity import comparison_method_cell_constant_cancels
+
+    comparison = _provenance_from_extract(
+        {
+            "derivation": {
+                "method": {
+                    "state": {
+                        "tag": "value",
+                        "value": "Ion-current comparison against the row's oxide standard.",
+                    },
+                    "locator": {"page": 2, "equation": "4"},
+                },
+            },
+        },
+        {
+            "method_as_printed": (
+                "Gibbs-Duhem integration of ion-current ratios for the BaB2O4 series."
+            ),
+        },
+        None,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert comparison is not None
+    assert comparison["comparison_method"]["kind"] == "comparison_ratio"
+    assert comparison_method_cell_constant_cancels(comparison)
+
+    for method in (
+        "Gibbs-Duhem integration of measured ion-current ratios",
+        "Ion-current ratio integration Eq. (22)",
+    ):
+        integrated = _provenance_from_extract(
+            {}, {"method_as_printed": method}, None, quantity=Quantity.ACTIVITY
+        )
+        assert integrated is None
+
+
+def test_located_integration_overrides_printed_comparison() -> None:
+    located_integration = _provenance_from_extract(
+        {
+            "derivation": {
+                "method": {
+                    "state": {
+                        "tag": "value",
+                        "value": "Gibbs-Duhem integration of measured ion-current ratios.",
+                    },
+                    "locator": {"page": 2, "equation": "4"},
+                },
+            },
+        },
+        {
+            "method_as_printed": "Ion-current comparison against an oxide standard.",
+        },
+        None,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert located_integration is None
+
+
+def test_generic_ion_current_ratio_label_does_not_create_comparison_provenance() -> None:
+    provenance = _provenance_from_extract(
+        {"derivation": {"relation": "a_MgO = p_Mg p_O/(p_Mg° p_O°), Eq. (27)."}},
+        {
+            "method": "Eq. (27) reduction of partial-pressure or ion-current ratios.",
+            "method_as_printed": "Activity a_MgO using Eq. (27).",
+        },
+        None,
+        quantity=Quantity.ACTIVITY,
+    )
+
+    assert provenance is None
 
 
 def test_vapour_provenance_keeps_explicit_condensed_form() -> None:
@@ -265,7 +346,7 @@ def test_comparison_ratio_kind_migration_golden_pin(
 
 
 def test_persisted_kems_activity_recovers_comparison_method_from_calibration(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch
 ) -> None:
     from tests.battery import factories as F
     from simulator.battery.records import State
@@ -281,7 +362,8 @@ def test_persisted_kems_activity_recovers_comparison_method_from_calibration(
             experiment.apparatus,
             calibration={
                 "method": F.located(
-                    "ion-current comparison using silver vapor pressure as standard"
+                    "ion-current comparison using silver vapor pressure as standard",
+                    note="Calibration pressure values are listed in Table 3.",
                 ),
                 "reference_substance": F.located("silver vapor"),
             },
@@ -322,21 +404,42 @@ def test_persisted_kems_activity_recovers_comparison_method_from_calibration(
         extracts_dir / "persisted-comparison.yaml",
     )
 
-    _works, _experiments, observations = load_migrated_store(tmp_path)
-    migrated = observations[observation.observation_id]
-    assert migrated.identity.species.phase.is_value
-    assert migrated.identity.species.phase.value is Phase.L
-    assert migrated.provenance is not None
-    assert migrated.provenance["melt_reference_pairing"]["kind"] == (
-        "same_effective_setup_assumed"
-    )
-    notice = next(
-        notice
-        for notice in migrated.notices
-        if notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
-    )
-    assert "assumes cancellation" in notice.reason
-    assert "same-cell pairing not printed" in notice.reason
+    def assert_persisted_comparison() -> None:
+        _works, _experiments, observations = load_migrated_store(tmp_path)
+        migrated = observations[observation.observation_id]
+        assert migrated.identity.species.phase.is_value
+        assert migrated.identity.species.phase.value is Phase.L
+        assert migrated.provenance is not None
+        assert migrated.provenance["melt_reference_pairing"]["kind"] == (
+            "same_effective_setup_assumed"
+        )
+        notice = next(
+            notice
+            for notice in migrated.notices
+            if notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+        )
+        assert "assumes cancellation" in notice.reason
+        assert "same-cell pairing not printed" in notice.reason
+
+    assert_persisted_comparison()
+    with monkeypatch.context() as mutation:
+        import simulator.battery.migrate as migration_module
+
+        original = migration_module._provenance_from_extract
+
+        def locator_note_overrides_method(obs, values, inherited, *, quantity):
+            note = values.get("method_as_printed")
+            if isinstance(note, str) and note.strip():
+                values = {"method": note}
+            return original(obs, values, inherited, quantity=quantity)
+
+        mutation.setattr(
+            migration_module,
+            "_provenance_from_extract",
+            locator_note_overrides_method,
+        )
+        with pytest.raises(AssertionError):
+            assert_persisted_comparison()
 
 
 def test_reference_phase_convention_notice_round_trips_and_legacy_notice_stays_valid() -> None:
@@ -552,6 +655,249 @@ def _migrate_real_extract(
     )
     (extracts / name).write_text(extract_text, encoding="utf-8")
     return migrate(root, write=write)
+
+
+def _migrate_extract_path(path: Path):
+    migrator = Migrator(root=REPO_ROOT, index={}, aliases={})
+    migrator._migrate_extract(path)
+    migrator.finalize()
+    return migrator.result.observations
+
+
+def _legacy_ratio_only_provenance(original):
+    """Restore the old rule that treated any ion-current ratio as comparison evidence."""
+
+    def classify(obs, values, inherited, *, quantity):
+        method_text = " ".join(
+            str(values.get(key) or "")
+            for key in ("method", "experimental_method", "method_as_printed")
+        ).casefold().replace("-", " ").replace("–", " ")
+        if (
+            quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+            and "ion current ratio" in method_text
+        ):
+            return original(
+                {},
+                {"method_as_printed": "ion-current comparison"},
+                inherited,
+                quantity=quantity,
+            )
+        return original(obs, values, inherited, quantity=quantity)
+
+    return classify
+
+
+def test_plante_eq4_method_locator_and_comparison_mutation(monkeypatch) -> None:
+    import simulator.battery.migrate as migration_module
+
+    path = REPO_ROOT / "data/literature/extracts/kems-021-plante-1992-feo.yaml"
+
+    def assert_integrated_rows_have_no_comparison() -> None:
+        observations = _migrate_extract_path(path)
+        rows = [
+            row
+            for row in observations.values()
+            if row.source_id == "kems-021-plante-1992-feo"
+            and row.identity.species.formula == "FeO"
+            and row.locator is not None
+            and row.locator.table == "2"
+        ]
+        assert len(rows) == 9
+        for row in rows:
+            assert row.identity.temperature_K.is_value
+            assert row.identity.temperature_K.value == Decimal("1973")
+            assert row.derivation is not None
+            method = row.derivation.method
+            assert method is not None
+            assert method.state.value == (
+                "Activity coefficients at 1973 K were calculated by analytical "
+                "integration of Eq. (4)."
+            )
+            assert method.locator is not None
+            assert method.locator.page == 2
+            assert method.locator.published_page == 1277
+            assert method.locator.pdf_page_index == 1
+            assert method.locator.equation == "4"
+            assert not any(
+                notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+                for notice in row.notices
+            )
+
+    assert_integrated_rows_have_no_comparison()
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migration_module,
+            "_provenance_from_extract",
+            _legacy_ratio_only_provenance(
+                migration_module._provenance_from_extract
+            ),
+        )
+        with pytest.raises(AssertionError):
+            assert_integrated_rows_have_no_comparison()
+
+
+def test_shornikov_2018_activity_methods_are_bound_to_equations_and_mutation(
+    monkeypatch,
+) -> None:
+    import simulator.battery.migrate as migration_module
+
+    path = (
+        REPO_ROOT
+        / "data/literature/extracts/shornikov-2018-spinel-solid-solutions.yaml"
+    )
+    methods = {
+        "eq27": ("27", 5, 1451, 4, "Activity a_MgO using Eq. (27)."),
+        "eq28": ("28", 5, 1451, 4, "Activity a_Al2O3 using Eq. (28)."),
+        "eq41": ("41", 7, 1453, 6, "Activity a_MgO using Eq. (41)."),
+        "eq42": ("42", 7, 1453, 6, "Activity a_Al2O3 using Eq. (42)."),
+        "t3_aal2o3_eq29": (
+            "29",
+            6,
+            1452,
+            5,
+            "Gibbs-Duhem integration, Eq. (29).",
+        ),
+    }
+
+    def assert_rows_are_not_comparisons() -> None:
+        observations = _migrate_extract_path(path)
+        for suffix, (
+            equation,
+            page,
+            published_page,
+            pdf_page,
+            printed_method,
+        ) in methods.items():
+            rows = [
+                row
+                for row in observations.values()
+                if row.source_id == "shornikov-2018-spinel-solid-solutions"
+                and f"_{suffix}" in row.observation_id
+            ]
+            assert len(rows) == 12, suffix
+            for row in rows:
+                assert row.identity.temperature_K.is_value
+                assert row.identity.temperature_K.value == Decimal("2100")
+                assert row.point_conditions is not None
+                pressure_kind = row.point_conditions["pressure_kind"]
+                assert pressure_kind.state.is_unknown
+                assert pressure_kind.locator is not None
+                oxygen = row.point_conditions["fO2_Pa"]
+                assert oxygen.state.is_value
+                assert oxygen.locator is not None
+                assert row.derivation is not None
+                method = row.derivation.method
+                assert method is not None
+                assert method.state.value == printed_method
+                assert method.locator is not None
+                assert method.locator.page == page
+                assert method.locator.published_page == published_page
+                assert method.locator.pdf_page_index == pdf_page
+                assert method.locator.equation == equation
+                assert not any(
+                    notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+                    for notice in row.notices
+                ), row.observation_id
+
+    assert_rows_are_not_comparisons()
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migration_module,
+            "_provenance_from_extract",
+            _legacy_ratio_only_provenance(
+                migration_module._provenance_from_extract
+            ),
+        )
+        with pytest.raises(AssertionError):
+            assert_rows_are_not_comparisons()
+
+
+def test_fold_one_classifier_mutation_breaks_lopatin_and_shornikov_rows(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import simulator.battery.migrate as migration_module
+
+    original = migration_module._provenance_from_extract
+
+    def legacy_gibbs_duhem_precedence(obs, values, inherited, *, quantity):
+        method_text = " ".join(
+            str(values.get(key) or "")
+            for key in ("method", "experimental_method", "method_as_printed")
+        ).casefold().replace("_", " ").replace("-", " ").replace("–", " ")
+        legacy_comparison_tokens = (
+            *migration_module._ION_CURRENT_COMPARISON_METHOD_TOKENS,
+            "ion current ratio",
+        )
+        has_comparison = any(
+            token in method_text for token in legacy_comparison_tokens
+        )
+        if (
+            quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+            and has_comparison
+        ):
+            method = (
+                "Gibbs-Duhem integration of ion-current ratios"
+                if "gibbs duhem" in method_text and "integrat" in method_text
+                else "ion-current comparison"
+            )
+            return original(
+                {}, {"method_as_printed": method}, inherited, quantity=quantity
+            )
+        return original(obs, values, inherited, quantity=quantity)
+
+    monkeypatch.setattr(
+        migration_module, "_provenance_from_extract", legacy_gibbs_duhem_precedence
+    )
+    lopatin = yaml.safe_load(
+        (REPO_ROOT / "data/literature/extracts/lopatin-2023-na-barium-borate-kems.yaml")
+        .read_text(encoding="utf-8")
+    )
+    mixed_method = (
+        "KEMS ion-current comparison with pure sodium borate and boron oxide standards; "
+        "BaB2O4 activity by graphical Gibbs–Duhem integration."
+    )
+    for formula in ("NaBO2", "B2O3"):
+        for row in lopatin["species"][formula]["observations"]:
+            method = row["values"].get("method_as_printed", "")
+            if "KEMS ion-current comparison with pure" in method:
+                row["values"]["method_as_printed"] = mixed_method
+    lopatin_result = _migrate_real_extract(
+        tmp_path / "lopatin", "lopatin-2023-na-barium-borate-kems.yaml", extract_doc=lopatin
+    )
+    lost_comparisons = [
+        row
+        for row in lopatin_result.observations.values()
+        if row.source_id == "lopatin-2023-na-barium-borate-kems"
+        and row.identity.species.formula in {"NaBO2", "B2O3"}
+        and not any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in row.notices
+        )
+    ]
+    with pytest.raises(AssertionError):
+        assert not lost_comparisons
+
+    shornikov_result = _migrate_real_extract(
+        tmp_path / "shornikov", "shornikov-2020-cao-tio2-melts.yaml"
+    )
+    integrated_ids = {
+        row.observation_id
+        for row in shornikov_result.observations.values()
+        if row.source_id == "shornikov-2020-cao-tio2-melts"
+        and row.identity.species.formula == "TiO2"
+        and row.identity.quantity.value is Quantity.ACTIVITY
+        and "eq22" in row.observation_id.casefold()
+    }
+    falsely_compared = [
+        observation_id
+        for observation_id in integrated_ids
+        if any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in shornikov_result.observations[observation_id].notices
+        )
+    ]
+    with pytest.raises(AssertionError):
+        assert not falsely_compared
 
 
 def test_norris_2016_table_5_7_migrates_all_retention_rows_with_conditions(

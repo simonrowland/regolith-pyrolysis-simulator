@@ -1741,13 +1741,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=203425e0c49a
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -1824,17 +1818,18 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=2c3db276d5f2
   experiment_id: 10.2355/isijinternational.32.1276::experiment::feo-mgo-sio2-series
@@ -1944,13 +1939,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=2c3db276d5f2
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -2027,17 +2016,18 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=3ece95ba231b
   experiment_id: 10.2355/isijinternational.32.1276::experiment::feo-mgo-sio2-series
@@ -2147,13 +2137,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=3ece95ba231b
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -2230,17 +2214,18 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=4a41f8e70ac7
   experiment_id: 10.2355/isijinternational.32.1276::experiment::feo-mgo-sio2-series
@@ -2350,13 +2335,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=4a41f8e70ac7
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -2433,17 +2412,18 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=5964925aba53
   experiment_id: 10.2355/isijinternational.32.1276::experiment::feo-mgo-sio2-series
@@ -2553,13 +2533,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=5964925aba53
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -2636,17 +2610,18 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=6065a7e8eac4
   experiment_id: 10.2355/isijinternational.32.1276::experiment::feo-mgo-sio2-series
@@ -2756,13 +2731,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=6065a7e8eac4
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -2839,17 +2808,18 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=67a779b910df
   experiment_id: 10.2355/isijinternational.32.1276::experiment::feo-mgo-sio2-series
@@ -2959,13 +2929,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=67a779b910df
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -3042,17 +3006,18 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=8c95eb5c0882
   experiment_id: 10.2355/isijinternational.32.1276::experiment::feo-mgo-sio2-series
@@ -3162,13 +3127,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=8c95eb5c0882
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -3245,17 +3204,18 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=c309034fdbdc
   experiment_id: 10.2355/isijinternational.32.1276::experiment::feo-mgo-sio2-series
@@ -3365,13 +3325,7 @@ observations:
         published_page: 1278
         pdf_page_index: 2
         table: '2'
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kems-021-plante-1992-feo::plante_1992_table2_feo_activity_coefficient_1973k::T=1973:h=c309034fdbdc
+  notices: []
   source_id: kems-021-plante-1992-feo
   locator:
     page: 3
@@ -3448,15 +3402,16 @@ observations:
     - kems-021-plante-1992-feo::plante_1992_table1_xfeo_0p90::rows:h=85cdfbdee3ac
     parameters: []
     output_unit: as_published
+    method:
+      state:
+        tag: value
+        value: Activity coefficients at 1973 K were calculated by analytical integration of Eq. (4).
+      locator:
+        page: 2
+        published_page: 1277
+        pdf_page_index: 1
+        equation: '4'
+        note: Eq. (4) integrates the Fe+/Mg+ and Fe+/SiO+ ion-current ratios.
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l

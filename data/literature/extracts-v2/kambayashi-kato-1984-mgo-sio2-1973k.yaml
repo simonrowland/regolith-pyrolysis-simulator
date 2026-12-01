@@ -4863,7 +4863,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -4924,12 +4924,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=2
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c02
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.795 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c02
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -5014,15 +5015,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c03
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -5130,12 +5122,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=2
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c03
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.795 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c03
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -5220,15 +5213,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c06
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -5276,7 +5260,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -5336,13 +5320,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=2
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c06
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -5427,15 +5405,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c07
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -5542,13 +5511,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=2
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r02_c07
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -5633,15 +5596,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c02
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -5689,7 +5643,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -5750,12 +5704,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=3
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c02
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.795 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c02
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -5840,15 +5795,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c03
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -5956,12 +5902,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=3
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c03
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.795 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c03
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -6046,15 +5993,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c06
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -6102,7 +6040,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -6161,21 +6099,17 @@ observations:
         published_page: 246
         pdf_page_index: 5
         table: '2'
-        note: No numeric uncertainty is printed for the activity cell.; row=3
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c06
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.442b (footnote b): The effusion cell was
+          made of (Pt + Rh) alloy; the other cells were made of (Pt + Ir) alloy.; row=3'
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
     published_page: 246
     pdf_page_index: 5
     table: '2'
-    note: No numeric uncertainty is printed for the activity cell.; row=3
+    note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.442b (footnote b): The effusion cell was made
+      of (Pt + Rh) alloy; the other cells were made of (Pt + Ir) alloy.; row=3'
   read_from: pdf:kambayashi-kato-1984-mgo-sio2-1973k
   point_conditions:
     temperature_K:
@@ -6187,7 +6121,8 @@ observations:
         published_page: 246
         pdf_page_index: 5
         table: '2'
-        note: No numeric uncertainty is printed for the activity cell.; row=3
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.442b (footnote b): The effusion cell was
+          made of (Pt + Rh) alloy; the other cells were made of (Pt + Ir) alloy.; row=3'
     composition:
       state:
         tag: value
@@ -6253,15 +6188,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c07
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -6367,21 +6293,17 @@ observations:
         published_page: 246
         pdf_page_index: 5
         table: '2'
-        note: No numeric uncertainty is printed for the activity cell.; row=3
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r03_c07
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.442b (footnote b): The effusion cell was
+          made of (Pt + Rh) alloy; the other cells were made of (Pt + Ir) alloy.; row=3'
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
     published_page: 246
     pdf_page_index: 5
     table: '2'
-    note: No numeric uncertainty is printed for the activity cell.; row=3
+    note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.442b (footnote b): The effusion cell was made
+      of (Pt + Rh) alloy; the other cells were made of (Pt + Ir) alloy.; row=3'
   read_from: pdf:kambayashi-kato-1984-mgo-sio2-1973k
   point_conditions:
     temperature_K:
@@ -6393,7 +6315,8 @@ observations:
         published_page: 246
         pdf_page_index: 5
         table: '2'
-        note: No numeric uncertainty is printed for the activity cell.; row=3
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.442b (footnote b): The effusion cell was
+          made of (Pt + Rh) alloy; the other cells were made of (Pt + Ir) alloy.; row=3'
     composition:
       state:
         tag: value
@@ -6459,15 +6382,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c02
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -6515,7 +6429,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -6576,12 +6490,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=4
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c02
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.631 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c02
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -6666,15 +6581,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c03
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -6782,12 +6688,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=4
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c03
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.631 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c03
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -6872,15 +6779,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c06
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -6928,7 +6826,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -6988,13 +6886,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=4
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c06
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -7079,15 +6971,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c07
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -7194,13 +7077,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=4
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r04_c07
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -7285,15 +7162,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c02
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -7341,7 +7209,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -7401,13 +7269,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=5
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c02
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -7492,15 +7354,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c03
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -7607,13 +7460,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=5
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c03
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -7698,15 +7545,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c06
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -7754,7 +7592,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -7815,12 +7653,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=5
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c06
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.415 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c06
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -7905,15 +7744,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c07
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -8021,12 +7851,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=5
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c07
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.415 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r05_c07
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -8111,15 +7942,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c02
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -8167,7 +7989,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -8226,21 +8048,17 @@ observations:
         published_page: 246
         pdf_page_index: 5
         table: '2'
-        note: No numeric uncertainty is printed for the activity cell.; row=6
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c02
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.547a (footnote a): The orifice diameter
+          was about 0.2 mm; the diameter of the other orifices was about 0.4 mm.; row=6'
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
     published_page: 246
     pdf_page_index: 5
     table: '2'
-    note: No numeric uncertainty is printed for the activity cell.; row=6
+    note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.547a (footnote a): The orifice diameter was
+      about 0.2 mm; the diameter of the other orifices was about 0.4 mm.; row=6'
   read_from: pdf:kambayashi-kato-1984-mgo-sio2-1973k
   point_conditions:
     temperature_K:
@@ -8252,7 +8070,8 @@ observations:
         published_page: 246
         pdf_page_index: 5
         table: '2'
-        note: No numeric uncertainty is printed for the activity cell.; row=6
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.547a (footnote a): The orifice diameter
+          was about 0.2 mm; the diameter of the other orifices was about 0.4 mm.; row=6'
     composition:
       state:
         tag: value
@@ -8318,15 +8137,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c03
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -8432,21 +8242,17 @@ observations:
         published_page: 246
         pdf_page_index: 5
         table: '2'
-        note: No numeric uncertainty is printed for the activity cell.; row=6
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c03
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.547a (footnote a): The orifice diameter
+          was about 0.2 mm; the diameter of the other orifices was about 0.4 mm.; row=6'
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
     published_page: 246
     pdf_page_index: 5
     table: '2'
-    note: No numeric uncertainty is printed for the activity cell.; row=6
+    note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.547a (footnote a): The orifice diameter was
+      about 0.2 mm; the diameter of the other orifices was about 0.4 mm.; row=6'
   read_from: pdf:kambayashi-kato-1984-mgo-sio2-1973k
   point_conditions:
     temperature_K:
@@ -8458,7 +8264,8 @@ observations:
         published_page: 246
         pdf_page_index: 5
         table: '2'
-        note: No numeric uncertainty is printed for the activity cell.; row=6
+        note: 'No numeric uncertainty is printed for the activity cell. Table 2 x=0.547a (footnote a): The orifice diameter
+          was about 0.2 mm; the diameter of the other orifices was about 0.4 mm.; row=6'
     composition:
       state:
         tag: value
@@ -8524,15 +8331,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c06
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -8580,7 +8378,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -8641,12 +8439,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=6
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c06
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.348 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c06
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -8731,15 +8530,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c07
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -8847,12 +8637,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=6
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c07
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.348 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r06_c07
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -8937,15 +8728,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c02
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -8993,7 +8775,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -9053,13 +8835,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=7
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c02
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -9144,15 +8920,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c03
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -9259,13 +9026,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=7
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c03
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -9350,15 +9111,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c06
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -9406,7 +9158,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -9467,12 +9219,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=7
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c06
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.348 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c06
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -9557,15 +9310,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c07
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -9673,12 +9417,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=7
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c07
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.348 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r07_c07
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -9763,15 +9508,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c02
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -9819,7 +9555,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -9879,13 +9615,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=8
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c02
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -9970,15 +9700,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c03
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -10085,13 +9806,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=8
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c03
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -10176,15 +9891,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c06
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -10232,7 +9938,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -10293,12 +9999,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=8
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c06
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c06
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -10383,15 +10090,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c07
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -10499,12 +10197,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=8
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c07
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r08_c07
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -10589,15 +10288,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c02
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -10645,7 +10335,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -10705,13 +10395,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=9
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c02
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -10796,15 +10480,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c03
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -10911,13 +10586,7 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=9
-  notices:
-  - kind: comparison_method_cell_constant_cancels
-    affected_quantities:
-    - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c03
+  notices: []
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -11002,15 +10671,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c06
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -11058,7 +10718,7 @@ observations:
             value: cr
           polymorph:
             tag: unknown
-            reason: The paper prints pure SiO2(s) but does not name its polymorph.
+            reason: source does not state polymorph
             rejection_kind: omitted
           charge:
             tag: value
@@ -11119,12 +10779,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=9
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c06
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c06
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -11209,15 +10870,6 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
 - observation_id: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c07
   experiment_id: 10.1016/0021-9614(84)90085-5::experiment::kambayashi_1984_kems_mgo_sio2
@@ -11325,12 +10977,13 @@ observations:
         table: '2'
         note: No numeric uncertainty is printed for the activity cell.; row=9
   notices:
-  - kind: comparison_method_cell_constant_cancels
+  - kind: out_of_certified_band
     affected_quantities:
     - activity
-    reason: normalized comparison-method activity assumes cancellation of the common Knudsen-cell constant (same instrument;
-      same-cell pairing not printed)
-    origin: kambayashi-kato-1984-mgo-sio2-1973k::kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c07
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.426 to 0.606
+      at 1973 K (PDF page 4, published page 244, PDF index 3).'
+    origin: kambayashi_kato_1984_mgo_sio2_1973k_p006_t02_r09_c07
+    band: outside_published_liquid_phase_window
   source_id: kambayashi-kato-1984-mgo-sio2-1973k
   locator:
     page: 6
@@ -11415,13 +11068,4 @@ observations:
     output_unit: dimensionless activity
     references: []
   provenance:
-    comparison_method:
-      kind: comparison_ratio
-      basis: source-declared ion-comparison method
-    common_knudsen_cell_constant:
-      cancels: true
-      basis: same-instrument comparison ratio; common setup assumed
-    melt_reference_pairing:
-      kind: same_effective_setup_assumed
-      basis: same instrument; same-cell pairing is not printed
     printed_phase: l
