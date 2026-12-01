@@ -791,9 +791,12 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             wall_o2_debit = float(
                 booking.get("wall_oxygen_debit_mol") or 0.0
             )
+            wall_o2_credit = float(
+                booking.get("wall_oxygen_credit_mol") or 0.0
+            )
             if wall_o2_debit > 0.0:
                 booking_o2_debit += wall_o2_debit
-                o2_credit += float(booking.get("wall_oxygen_credit_mol") or 0.0)
+            o2_credit += wall_o2_credit
             if booking_o2_debit > 0.0:
                 if submitted_o2_debit_mol > 0.0:
                     submitted_o2_debit_mol += booking_o2_debit
