@@ -390,6 +390,78 @@ def test_casio3_phase_identity_citations_and_polytype_scope() -> None:
     assert not any('polytype' in notice.reason.lower() for notice in at_1400_k)
 
 
+def test_casio3_phase_identity_output_is_pinned_before_owner_move() -> None:
+    from simulator.battery.score import _casio3_phase_identity_notices
+
+    expected_identity_reason = (
+        'phase_identity_by_species_name: at ThermoEngine pin '
+        'df7a5f4609116a83bf40a5a352a19e3826a822d9, '
+        'thermoengine/data/databases/BermanPurePhases.csv '
+        '(SHA-256 '
+        'c8f4071575670cbe1f4d5852f99c6cb5c32689935635926092b2f4693b86e56f) '
+        'lines 69-70 read "Wo,Wollastonite," and '
+        '"pWo,Pseudowollastonite,". The cited source for both phase '
+        'records is Berman (1988), "Thermodynamic data for minerals," '
+        'Journal of Petrology 29(2), 445-522: Table 1, pp. 457-458, '
+        'lists Wollastonite/Wo and Pseudowollastonite/pWo with formula '
+        'CaSiO3; Table 2, p. 459, gives their standard-state data. '
+        'ThermoEngine Berman enumeration returns (63, Wollastonite, '
+        'CaSiO3) and (64, Pseudowollastonite, CaSiO3). '
+        'USGS Open-File 80-908, printed p. 99 identifies '
+        '"Cyclowollastonite (=Pseudowollastonite, triclinic, '
+        'dimorphous with Wollastonite)". '
+        'Yang & Prewitt (1999), American Mineralogist 84, p. 1902, '
+        'describes "alternate stacking of layers of ternary '
+        '(Si3O9) tetrahedral rings" for pseudowollastonite. '
+        'Prewitt & Buerger (1963), MSA Special Paper 1, p. 293, '
+        'confirms wollastonite triclinic cells and states that '
+        '"the silicate chains have repeat units of three tetrahedra". '
+        'Thus HHR wollastonite and MELTS Wo are the same species at '
+        '1000 K, and HHR cyclowollastonite and MELTS pWo '
+        '(pseudowollastonite) are the same species at 1400 K.'
+    )
+    expected_polytype_reason = (
+        'wollastonite_polytype_unstated: the 1000 K HHR '
+        'Wollastonite and MELTS Wo comparison is same-species, '
+        'but neither dataset states whether its Gibbs energy is '
+        'for triclinic 1T or monoclinic 2M (parawollastonite). '
+        'Their Gibbs energies are close but not identical; this '
+        'polytype disclosure applies only to the 1000 K '
+        'Wollastonite comparison.'
+    )
+    at_1000_k = _casio3_phase_identity_notices(1000.0)
+    at_1400_k = _casio3_phase_identity_notices(1400.0)
+
+    assert tuple(
+        (notice.kind.value, notice.reason, notice.origin, notice.band)
+        for notice in at_1000_k
+    ) == (
+        (
+            'phase_identity_by_species_name',
+            expected_identity_reason,
+            'simulator.battery.score._casio3_phase_identity_notices',
+            None,
+        ),
+        (
+            'wollastonite_polytype_unstated',
+            expected_polytype_reason,
+            'simulator.battery.score._casio3_phase_identity_notices',
+            None,
+        ),
+    )
+    assert tuple(
+        (notice.kind.value, notice.reason, notice.origin, notice.band)
+        for notice in at_1400_k
+    ) == (
+        (
+            'phase_identity_by_species_name',
+            expected_identity_reason,
+            'simulator.battery.score._casio3_phase_identity_notices',
+            None,
+        ),
+    )
+
+
 def test_casio3_fusion_uncertainty_sensitivity_and_source_ranges() -> None:
     expected = {
         1400.0: (13.640998, 13.150303, 0.665548, -106.0, -429.0),
