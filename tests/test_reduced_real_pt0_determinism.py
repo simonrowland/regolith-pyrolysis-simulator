@@ -3582,6 +3582,32 @@ def test_pt0_bucket_admission_hashes_the_stored_key_bytes() -> None:
         )
 
 
+@pytest.mark.parametrize("route", ("selected", "scan"))
+@pytest.mark.parametrize("entry", (["bad row"], 7), ids=("list", "scalar"))
+def test_pt0_bucket_routes_reject_non_mapping_entries(
+    route: str,
+    entry: Any,
+) -> None:
+    store = PT0DeterminismStore("capture")
+    key = _freeze_gate_key()
+    key_hash = _key_hash(key)
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_hash = _key_hash(bucket_key)
+    store._entries[key_hash] = entry
+    if route == "selected":
+        store.physics_bucket_entries[bucket_hash] = key_hash
+
+    with pytest.raises(
+        rrd.PT0CacheCollision,
+        match="stored row envelope must be a mapping",
+    ):
+        store._entry_for_physics_bucket(
+            "freeze_gate_curve",
+            bucket_key,
+            query_key=key,
+        )
+
+
 def test_pt2_persistent_physics_bucket_hit_is_not_cached_exact(tmp_path: Path) -> None:
     class AlphaMELTSBackend(RealBackendAuthority):
         real_backend_family = RealBackendFamily.ALPHAMELTS
@@ -8102,25 +8128,32 @@ def _store_unadmitted_test_payload(
     law_disclosures=(),
 ) -> None:
     if store.persistent_store is None:
-        try:
-            store._store(
-                artifact,
-                key,
-                payload,
-                law_disclosures=law_disclosures,
-            )
-        except rrd.PT0NonFinitePayload:
-            finite_payload = _replace_nonfinite_test_values(payload)
-            store._store(
-                artifact,
-                key,
-                finite_payload,
-                law_disclosures=law_disclosures,
-            )
-            store._entries[_key_hash(key)]["payload"] = copy.deepcopy(payload)
-            store._entries[_key_hash(key)]["payload_hash"] = rrd._sha256(
-                rrd._payload_integrity_bytes(payload)
-            )
+        key_bytes = rrd.canonical_json_bytes(key)
+        key_hash = rrd._sha256(key_bytes)
+        payload_bytes = rrd._payload_integrity_bytes(payload)
+        bucket_key = rrd.canonical_physics_bucket_key_from_replay_key(key)
+        bucket_bytes = rrd.canonical_json_bytes(bucket_key)
+        bucket_hash = rrd._sha256(bucket_bytes)
+        store._entries[key_hash] = {
+            "artifact": artifact,
+            "key": copy.deepcopy(key),
+            "key_hash": key_hash,
+            "key_bytes": key_bytes.decode("utf-8"),
+            "payload": copy.deepcopy(payload),
+            "payload_hash": rrd._sha256(payload_bytes),
+            "payload_codec_version": rrd._payload_codec_version(artifact),
+            "repair_notices_json": rrd.encode_repair_notices_json(()),
+            "law_disclosures": rrd._resolve_law_disclosures(
+                law_disclosures
+            ),
+            "physics_bucket_key": copy.deepcopy(bucket_key),
+            "physics_bucket_hash": bucket_hash,
+            "cache_state": "live_fill",
+        }
+        store.physics_bucket_entries[bucket_hash] = key_hash
+        assert rrd._payload_integrity_bytes(
+            store._entries[key_hash]["payload"]
+        ) == payload_bytes
     else:
         _store_raw_replay_payload(
             store,
@@ -8129,19 +8162,6 @@ def _store_unadmitted_test_payload(
             payload,
             law_disclosures=law_disclosures,
         )
-
-
-def _replace_nonfinite_test_values(value: Any) -> Any:
-    if isinstance(value, Mapping):
-        return {
-            key: _replace_nonfinite_test_values(item)
-            for key, item in value.items()
-        }
-    if isinstance(value, (list, tuple)):
-        return [_replace_nonfinite_test_values(item) for item in value]
-    if isinstance(value, float) and not math.isfinite(value):
-        return 0.0
-    return value
 
 
 def _assert_corrupt_cache_row_misses_and_replaces(
@@ -8173,6 +8193,12 @@ def _assert_corrupt_cache_row_misses_and_replaces(
         corrupt_payload,
         law_disclosures=[],
     )
+    if persistent:
+        assert _persistent_artifact_count(db_path, artifact) == 1
+    else:
+        assert rrd._payload_integrity_bytes(
+            capture._entries[_key_hash(key)]["payload"]
+        ) == rrd._payload_integrity_bytes(corrupt_payload)
     replay = (
         PT0DeterminismStore("replay", db_path=db_path)
         if persistent
@@ -9307,18 +9333,19 @@ def test_empty_gate_curve_capture_is_a_reader_miss_and_can_be_replaced(
     )
 
     key = capture.capture_sequence[-1]["key"]
-    assert len(capture._entries) == 1
-    assert capture.last_cache_state == "live_fill"
+    assert capture.last_cache_state is None
     if persistent:
+        assert capture._entries == {}
         assert _persistent_artifact_count(db_path, "freeze_gate_curve") == 1
+    else:
+        assert capture._entries[_key_hash(key)]["payload"] == {
+            "curve": rrd._curve_payload(curve)
+        }
     assert capture._lookup_optional("freeze_gate_curve", key) is None
     notices = getattr(sim, rrd.REPAIR_NOTICE_COLLECTOR_ATTRIBUTE, None)
-    if persistent:
-        assert isinstance(notices, list)
-        assert len(notices) == 1
-        assert notices[0]["kind"] == "reduced_real_cache_capture_readback_miss"
-    else:
-        assert notices is None
+    assert isinstance(notices, list)
+    assert len(notices) == 1
+    assert notices[0]["kind"] == "reduced_real_cache_capture_readback_miss"
 
     replacement_curve = {**curve, "path": ((1200.0, 0.0), (1300.0, 1.0))}
     seed_gate_curve_memo_record(sim, replacement_curve)
@@ -9329,6 +9356,7 @@ def test_empty_gate_curve_capture_is_a_reader_miss_and_can_be_replaced(
         repair_notices=[],
         law_disclosures=[],
     )
+    key = capture.capture_sequence[-1]["key"]
     assert capture._lookup("freeze_gate_curve", key) == {
         "curve": rrd._curve_payload(replacement_curve)
     }
@@ -10778,8 +10806,8 @@ def test_gate_capture_keeps_live_result_on_postwrite_policy_miss(
     notices = getattr(sim, rrd.REPAIR_NOTICE_COLLECTOR_ATTRIBUTE)
     assert len(notices) == 1
     assert notices[0]["kind"] == "reduced_real_cache_capture_readback_miss"
-    assert capture.last_cache_state == "live_fill"
-    assert sim._last_reduced_real_cache_state == "live_fill"
+    assert capture.last_cache_state is None
+    assert sim._last_reduced_real_cache_state is None
     assert _persistent_artifact_count(db_path, "freeze_gate_curve") == 1
 
 
@@ -10809,8 +10837,8 @@ def test_equilibrium_capture_keeps_live_result_on_postwrite_policy_miss(
     notices = getattr(sim, rrd.REPAIR_NOTICE_COLLECTOR_ATTRIBUTE)
     assert len(notices) == 1
     assert notices[0]["kind"] == "reduced_real_cache_capture_readback_miss"
-    assert capture.last_cache_state == "live_fill"
-    assert sim._last_reduced_real_cache_state == "live_fill"
+    assert capture.last_cache_state is None
+    assert sim._last_reduced_real_cache_state is None
     assert _persistent_artifact_count(db_path, "equilibrium_post_record") == 1
 
     capture.capture_equilibrium(sim, result)
@@ -13479,6 +13507,9 @@ def _assert_pt0_store_writer_admission_boundaries(
     disallowed_payload["last_vapor_pressures_source"] = {
         "Na": "builtin_fallback"
     }
+    disallowed_payload["authority"]["vapor_pressure"][
+        "fallback_allowed"
+    ] = False
     for persistent_enabled in (False, True):
         db_path = (
             tmp_path / f"strict-writer-admission-{persistent_enabled}.sqlite"
@@ -13509,8 +13540,9 @@ def _assert_pt0_store_writer_admission_boundaries(
 
     memory = PT0DeterminismStore("capture")
     assert memory._store(artifact, key, 7, law_disclosures=[]) is True
-    assert memory.entries == {}
+    assert memory.entries[_key_hash(dict(key))]["payload"] == 7
     assert memory.live_fills == 0
+    assert memory.last_cache_state is None
 
     db_path = tmp_path / "non-strict-scalar-writer-admission.sqlite"
     persistent = PT0DeterminismStore("capture", db_path=db_path)
@@ -13526,6 +13558,136 @@ def _assert_pt0_store_writer_admission_boundaries(
         key_bytes=key_bytes,
         key_hash=rrd._sha256(key_bytes),
     ) is None
+
+
+@pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
+def test_pt0_fresh_write_categories_match_r81_for_both_stores(
+    tmp_path: Path,
+    persistent: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    artifact = "equilibrium_post_record"
+    db_path = (
+        tmp_path / f"r81-fresh-payload-{persistent}.sqlite"
+        if persistent
+        else None
+    )
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    key = capture._equilibrium_key(sim)
+    original_projection = rrd.canonical_replay_output_projection
+    valid_payload = original_projection(artifact, sim, result)
+
+    invalid_authority = copy.deepcopy(valid_payload)
+    invalid_authority["authority"]["schema"] = "invalid-schema"
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rrd,
+            "canonical_replay_output_projection",
+            lambda *_args: copy.deepcopy(invalid_authority),
+        )
+        capture.capture_equilibrium(sim, result)
+
+    if persistent:
+        assert _persistent_artifact_count(db_path, artifact) == 1
+        assert capture.entries == {}
+    else:
+        assert capture.entries[_key_hash(key)]["payload"] == invalid_authority
+    assert capture.last_cache_state is None
+    assert capture._lookup_optional(artifact, key) is None
+
+    capture.capture_equilibrium(sim, result)
+    assert capture._lookup_optional(artifact, key) == valid_payload
+
+    nonfinite_store = PT0DeterminismStore(
+        "capture",
+        db_path=(
+            tmp_path / f"r81-nonfinite-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+    )
+    nonfinite_sim, nonfinite_result = _pt0_equilibrium_capture_context(
+        nonfinite_store
+    )
+    nonfinite_key = nonfinite_store._equilibrium_key(nonfinite_sim)
+    nonfinite_payload = original_projection(
+        artifact,
+        nonfinite_sim,
+        nonfinite_result,
+    )
+    nonfinite_payload["equilibrium_result"]["vapor_pressures_Pa"][
+        "SiO"
+    ] = math.inf
+    with pytest.raises(rrd.UncacheablePayload):
+        nonfinite_store._store(
+            artifact,
+            nonfinite_key,
+            nonfinite_payload,
+            law_disclosures=[],
+        )
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rrd,
+            "canonical_replay_output_projection",
+            lambda *_args: copy.deepcopy(nonfinite_payload),
+        )
+        nonfinite_store.capture_equilibrium(
+            nonfinite_sim,
+            nonfinite_result,
+        )
+    assert nonfinite_store.entries == {}
+    assert nonfinite_store.capture_sequence == []
+    assert nonfinite_store.last_cache_state is None
+    if persistent:
+        assert _persistent_artifact_count(
+            nonfinite_store.persistent_path,
+            artifact,
+        ) == 0
+    skipped_notice = getattr(
+        nonfinite_sim,
+        rrd.REPAIR_NOTICE_COLLECTOR_ATTRIBUTE,
+    )[0]
+    assert skipped_notice["kind"] == "reduced_real_cache_write_skipped"
+    assert skipped_notice["category"] == "invalid-payload"
+
+    strict_store = PT0DeterminismStore(
+        "capture",
+        db_path=(
+            tmp_path / f"r81-strict-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+        strict_vapor_gate=True,
+    )
+    strict_sim, strict_result = _pt0_equilibrium_capture_context(strict_store)
+    strict_payload = original_projection(
+        artifact,
+        strict_sim,
+        strict_result,
+    )
+    strict_payload["last_vapor_pressures_source"] = {
+        "Na": "builtin_fallback"
+    }
+    strict_payload["authority"]["vapor_pressure"][
+        "fallback_allowed"
+    ] = False
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rrd,
+            "canonical_replay_output_projection",
+            lambda *_args: copy.deepcopy(strict_payload),
+        )
+        with pytest.raises(GrindSourceGateError, match="builtin_fallback"):
+            strict_store.capture_equilibrium(strict_sim, strict_result)
+    assert strict_store.entries == {}
+    assert strict_store.capture_sequence == []
+    assert strict_store.last_cache_state is None
+    if persistent:
+        assert _persistent_artifact_count(
+            strict_store.persistent_path,
+            artifact,
+        ) == 0
 
 
 class _MemoryInterpolationCandidates:
