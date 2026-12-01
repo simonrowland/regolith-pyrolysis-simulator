@@ -10,6 +10,11 @@ import re
 import subprocess
 from pathlib import Path
 
+from simulator.accounting.run_artifact import build_run_artifact
+from simulator.melt_backend.base import InternalAnalyticalBackend
+from simulator.runner import PyrolysisRun
+from simulator.session import SimSession
+
 
 ROOT = Path(__file__).resolve().parents[1]
 VIEWER = ROOT / "web" / "report_viewer"
@@ -90,11 +95,16 @@ const makeNode = (tagName) => ({
   innerHTML: undefined,
   className: "",
   appendChild(child) { this.children.push(child); },
+  addEventListener() {},
 });
 const root = makeNode("root");
 const context = {
   console,
-  document: { querySelector: () => root, createElement: makeNode },
+  document: {
+    querySelector: () => root,
+    querySelectorAll: () => [],
+    createElement: makeNode,
+  },
   fetch: () => new Promise(() => {}),
   URLSearchParams,
   window: { location: { search: "" } },
@@ -275,3 +285,53 @@ def test_malformed_stop_run_flag_is_visible_through_viewer_metadata_path() -> No
         '{"kind":"run_diagnostic","code":"diagnostic_unresolved",'
         '"error_type":"TypeError","index":1}'
     ]
+
+
+def test_real_run_diagnostics_survive_artifact_and_viewer() -> None:
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C4",
+        hours=1,
+        mass_kg=1000,
+        backend_name="internal-analytical",
+        setpoints_patch={"furnace_max_T_C": 1200},
+        allow_fallback_vapor=True,
+        allow_unmeasured_alpha_fallback=True,
+        run_metadata_overrides={
+            "started_at_utc": "2026-12-01T00:00:00Z",
+            "kernel_commit_sha": "diagnostic-artifact-viewer-test",
+        },
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(run._session_config(), backend=backend)
+    session.simulator.record.branch = "two"
+    session.simulator.campaign_mgr.campaigns["C4"][
+        "max_target_acquisition_hr"
+    ] = 1.0
+
+    runner_payload = run._run_session(session)
+    runner_metadata = runner_payload["run_metadata"]
+    runner_codes = {
+        flag.get("code")
+        for flag in runner_metadata.get("run_flags", [])
+    }
+    runner_codes.update(
+        flag.get("code")
+        for stop in runner_metadata.get("campaign_stops", [])
+        for flag in stop.get("flags", [])
+    )
+    expected_codes = {
+        "campaign_time_cap_unconverged",
+        "run_hour_budget_exhausted_mid_campaign",
+    }
+    assert expected_codes <= runner_codes
+
+    artifact = build_run_artifact(runner_payload, run_id="diagnostic-run")
+    artifact_metadata = artifact["terminal"]["run_metadata"]
+    assert artifact_metadata == runner_metadata
+    rendered = _render_diagnostics(artifact)
+    visible_lines = "\n".join(rendered["lines"])
+    for code in expected_codes:
+        assert code in visible_lines
