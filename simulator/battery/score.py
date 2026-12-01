@@ -2789,30 +2789,6 @@ def _reference_polymorph_notice(
     )
 
 
-def _fusion_band_comparison_notice_detail(
-    comparison: Any, *, crystal_table: str, liquid_table: str
-) -> str:
-    """Format the JANAF owner's typed crossing/band verdict for notices."""
-
-    accepted_band = comparison.accepted_band_K
-    if accepted_band is None:
-        return (
-            f"JANAF fusion crossing {comparison.crossing_K} K; "
-            f"tables={crystal_table}/{liquid_table}"
-        )
-    band_detail = (
-        f"accepted_Tm_band=[{accepted_band[0]},{accepted_band[1]}] K"
-    )
-    return (
-        f"JANAF fusion crossing {comparison.crossing_K} K; "
-        f"JANAF_minus_accepted_Tm={comparison.offset_from_nominal_K} K; "
-        f"{band_detail}; "
-        f"band_relation={comparison.relation}; "
-        f"liquid_status={comparison.liquid_status}; "
-        f"tables={crystal_table}/{liquid_table}"
-    )
-
-
 def _hematite_magnetite_equilibrium_fO2_Pa(temperature_K: Decimal) -> Decimal:
     """Oxygen pressure where pure hematite and pure magnetite are in equilibrium.
 
@@ -2908,10 +2884,6 @@ def _decide_omitted_reference_polymorph(
         _janaf_stable_crystal_set,
         janaf_solid_stability_transitions,
     )
-    from simulator.reference_data.janaf import (
-        _compare_fusion_crossing_to_accepted_band,
-    )
-
     if identity_axis == "species":
         endmember = identity.species
         assert endmember is not None
@@ -2997,23 +2969,16 @@ def _decide_omitted_reference_polymorph(
     except (ValueError, JANAFFusionPolymorphUnavailable) as exc:
         return None, missing(str(exc))
 
-    fusion_band_comparison = _compare_fusion_crossing_to_accepted_band(
-        fusion, temperature_K
-    )
-    fusion_band_notice_detail = _fusion_band_comparison_notice_detail(
-        fusion_band_comparison,
-        crystal_table=fusion.crystal_table,
-        liquid_table=fusion.liquid_table,
-    )
+    fusion_band_notice_detail = fusion.band_diagnostic
 
-    if fusion_band_comparison.liquid_status == "natural":
+    if fusion.liquid_status == "natural":
         return None, _reference_polymorph_notice(
             reference,
             kind=NoticeKind.INPUT_OMITTED,
             reason=REFERENCE_POLYMORPH_ABOVE_MELTING_REASON,
             band=(
                 f"T={temperature_K} K >= JANAF T_fus="
-                f"{fusion_band_comparison.crossing_K} K; "
+                f"{fusion.crossing_K} K; "
                 f"{fusion_band_notice_detail}"
             ),
             quantity=quantity,
@@ -3024,7 +2989,7 @@ def _decide_omitted_reference_polymorph(
     except JANAFFusionPolymorphUnavailable as exc:
         return None, missing(
             "incomplete JANAF stability candidate set: "
-            f"{exc}; {fusion_band_notice_detail}"
+            f"{exc}; {fusion.band_diagnostic}"
         )
     near = [
         item
@@ -3787,43 +3752,69 @@ def _janaf_fusion_energy_for_scored_reference(
     source_reference: Observation,
     comparison_reference: Observation,
     temperature_K: Decimal,
+    *,
+    engine: Engine,
 ):
-    """Fusion pair for the band.
+    """Resolve the pair record that produced this scored reference conversion.
 
-    The stored row still says the polymorph is unknown. When this owner
-    inferred one, the conversion notice names that crystal and the band must
-    use the same pair. A named source keeps ``_janaf_fusion_energy_for_reference``.
+    Pair selection follows the actual source and comparison identities. For an
+    omitted polymorph, the conversion's inference notice supplies the selected
+    crystal; the notice text does not decide whether uncertainty enters a band.
     """
 
-    phase = _inferred_reference_polymorph(comparison_reference.notices)
-    if phase is None:
-        return _janaf_fusion_energy_for_reference(source_reference, temperature_K)
-    identity = source_reference.identity
-    if not isinstance(identity, Identity) or identity.reference_state is None:
-        from simulator.battery.generators.janaf import JANAFFusionPolymorphUnavailable
-
-        raise JANAFFusionPolymorphUnavailable(
-            "source reference polymorph is not stated"
-        )
-    formula = identity.reference_state.value.endmember.formula
+    source_identity = source_reference.identity
     comparison_identity = comparison_reference.identity
     if (
-        isinstance(comparison_identity, Identity)
-        and comparison_identity.reference_state is not None
-        and comparison_identity.reference_state.is_value
+        not isinstance(source_identity, Identity)
+        or source_identity.reference_state is None
+        or not isinstance(comparison_identity, Identity)
+        or comparison_identity.reference_state is None
+        or not comparison_identity.reference_state.is_value
     ):
-        # A one-cation row is scored on the dimer crystal. The stored
-        # species stays as printed; the working endmember carries the dimer.
-        formula = comparison_identity.reference_state.value.endmember.formula
+        return None
+    source_endmember = source_identity.reference_state.value.endmember
+    comparison_endmember = comparison_identity.reference_state.value.endmember
+    if engine is Engine.MAGEMIN and comparison_endmember.phase is Phase.CR:
+        source_polymorph = polymorph_token(source_endmember)
+        target_polymorph = polymorph_token(comparison_endmember)
+        if target_polymorph is None or (
+            source_endmember.phase is Phase.CR
+            and source_polymorph is target_polymorph
+        ):
+            return None
+        formula = comparison_endmember.formula
+        phase = target_polymorph
+    else:
+        if (
+            source_endmember.phase is not Phase.CR
+            or comparison_endmember.phase is not Phase.L
+        ):
+            return None
+        phase = _inferred_reference_polymorph(comparison_reference.notices)
+        if phase is None:
+            phase = polymorph_token(source_endmember)
+        if phase is None:
+            return None
+        formula = comparison_endmember.formula
     from simulator.battery.generators.janaf import (
         _fusion_table_pair,
         _janaf_fusion_energy_for_pair,
     )
 
     solid_table, liquid_table = _fusion_table_pair(formula, phase)
-    return _janaf_fusion_energy_for_pair(
+    verdict = _janaf_fusion_energy_for_pair(
         formula, solid_table, liquid_table, temperature_K
     )
+    # A natural liquid returned by the ordinary solid-to-liquid path is a
+    # domain decision with no numeric fusion correction. Tridymite is the one
+    # path that still applies its separate B1259 correction before fusion.
+    if (
+        engine is not Engine.MAGEMIN
+        and verdict.liquid_status == "natural"
+        and phase is not Polymorph.TRIDYMITE
+    ):
+        return None
+    return verdict
 
 
 def _score_eligibility_notices(notices: Sequence[Notice]) -> tuple[Notice, ...]:
@@ -5025,7 +5016,6 @@ def fusion_comparison_reference(
         return replace(reference, notices=union_notices(reference.notices, (notice,)))
 
     from simulator.reference_data.janaf import (
-        _compare_fusion_crossing_to_accepted_band,
         _janaf_fusion_energy_for_pair,
         janaf_fusion_energy,
     )
@@ -5230,47 +5220,22 @@ def fusion_comparison_reference(
             phase=Phase.CR,
             polymorph=State.of(target_polymorph),
         )
-        target_pair_comparison = _compare_fusion_crossing_to_accepted_band(
-            target_pair, temperature_K
-        )
-        pair_diagnostics = []
-        if target_pair_comparison.accepted_band_K is not None:
-            pair_diagnostics.append(
-                "target_pair="
-                + _fusion_band_comparison_notice_detail(
-                    target_pair_comparison,
-                    crystal_table=target_pair.crystal_table,
-                    liquid_table=target_pair.liquid_table,
-                )
-            )
+        pair_diagnostics = ["target_pair=" + target_pair.band_diagnostic]
         uncertainty_notes = []
-        if target_pair.uncertainty_locator is not None:
-            uncertainty_note = target_pair.uncertainty_locator.note
-            if uncertainty_note:
-                uncertainty_notes.append(uncertainty_note)
-        if source_pair is not None:
-            source_pair_comparison = _compare_fusion_crossing_to_accepted_band(
-                source_pair, temperature_K
+        if target_pair.uncertainty_diagnostic:
+            uncertainty_notes.append(
+                "target_pair_uncertainty=" + target_pair.uncertainty_diagnostic
             )
-            if source_pair_comparison.accepted_band_K is not None:
-                pair_diagnostics.append(
-                    "source_pair="
-                    + _fusion_band_comparison_notice_detail(
-                        source_pair_comparison,
-                        crystal_table=source_pair.crystal_table,
-                        liquid_table=source_pair.liquid_table,
-                    )
+        if source_pair is not None:
+            pair_diagnostics.append("source_pair=" + source_pair.band_diagnostic)
+            if source_pair.uncertainty_diagnostic:
+                uncertainty_notes.append(
+                    "source_pair_uncertainty=" + source_pair.uncertainty_diagnostic
                 )
-            if source_pair.uncertainty_locator is not None:
-                uncertainty_note = source_pair.uncertainty_locator.note
-                if uncertainty_note:
-                    uncertainty_notes.append(uncertainty_note)
         uncertainty_detail = "" if not uncertainty_notes else (
             "; " + "; ".join(uncertainty_notes)
         )
         pair_detail = "; ".join(pair_diagnostics)
-        pair_detail_reason = "" if not pair_detail else f"; {pair_detail}"
-        pair_detail_band = "" if not pair_detail else f"; {pair_detail}"
         native_state = replace(standard_state, endmember=native_endmember)
         native_identity = replace(identity, reference_state=State.of(native_state))
         conversion_notice = Notice(
@@ -5285,12 +5250,12 @@ def fusion_comparison_reference(
                 f"delta_g_source_minus_target={delta_g_source_minus_target_J_per_mol} J/mol; "
                 f"source_table={source_table}; target_table={target_tables[0]}; "
                 f"inferred_source_polymorph={inferred_source}"
-                f"{pair_detail_reason}{uncertainty_detail}"
+                f"{uncertainty_detail}"
             ),
             origin=reference.observation_id,
             band=(
                 f"JANAF reference {source_label} to {target_polymorph.value}"
-                f"{pair_detail_band}"
+                f"; {pair_detail}"
             ),
             authority=Authority.CERTIFIED,
             certification="NIST-JANAF crystal Gibbs energies compared at T",
@@ -5424,69 +5389,16 @@ def fusion_comparison_reference(
                 band="MELTS/JANAF liquid reference gap",
             )
 
-    # Compare the table crossing with the selected pair's accepted band
-    # before any natural-liquid early return can omit the printed band.
-    band_comparison = _compare_fusion_crossing_to_accepted_band(
-        fusion, temperature_K
-    )
-    band_notice_detail = _fusion_band_comparison_notice_detail(
-        band_comparison,
-        crystal_table=fusion.crystal_table,
-        liquid_table=fusion.liquid_table,
-    )
-    accepted_tm_band_detail: str | None = None
-    liquid_reference_label = f"{band_comparison.liquid_status}-liquid reference"
-    if band_comparison.accepted_band_K is None:
-        accepted_tm_detail = (
-            f"JANAF_minus_accepted_Tm={band_comparison.offset_from_nominal_K} K; "
-        )
-        if band_comparison.liquid_status == "natural":
-            fusion_reference_note = "liquid is stable above the JANAF fusion crossing"
-        else:
-            fusion_reference_note = (
-                "table/accepted melting-point mismatch adds uncertainty to the "
-                f"{liquid_reference_label}"
-            )
-    else:
-        accepted_tm_low, accepted_tm_high = band_comparison.accepted_band_K
-        accepted_tm_band_detail = (
-            f"accepted_Tm_band=[{accepted_tm_low},{accepted_tm_high}] K"
-        )
-        accepted_tm_detail = (
-            f"JANAF_minus_accepted_Tm={band_comparison.offset_from_nominal_K} K; "
-            f"{accepted_tm_band_detail}; band_relation={band_comparison.relation}; "
-        )
-        if band_comparison.relation == "inside":
-            fusion_reference_note = (
-                "JANAF table crossing is within the printed "
-                "accepted melting-point band"
-            )
-        else:
-            mismatch_from_band = band_comparison.offset_from_band_K
-            assert mismatch_from_band is not None
-            accepted_tm_detail += (
-                f"JANAF_from_accepted_Tm_band={mismatch_from_band} K; "
-            )
-            fusion_reference_note = (
-                "table/accepted melting-point mismatch adds uncertainty to the "
-                f"{liquid_reference_label}"
-            )
+    band_notice_detail = fusion.band_diagnostic
+    fusion_interpretation = fusion.mismatch_interpretation
     fusion_uncertainty_detail = (
         ""
-        if fusion.uncertainty_locator is None
-        or not fusion.uncertainty_locator.note
-        else f"; {fusion.uncertainty_locator.note}"
+        if not fusion.uncertainty_diagnostic
+        else f"; {fusion.uncertainty_diagnostic}"
     )
-    accepted_tm_diagnostic = (
-        ""
-        if accepted_tm_band_detail is None
-        else (
-            f"; JANAF_Tm={fusion.melting_temperature_K} K; "
-            f"accepted_Tm~{fusion.accepted_melting_temperature_K} K; "
-            f"{accepted_tm_detail}{fusion_reference_note}"
-            f"{fusion_uncertainty_detail}"
-        )
-    )
+    # The selected-pair diagnostic appears once in Notice.band. This reason
+    # contains the owner interpretation and uncertainty plus observation data.
+    accepted_tm_diagnostic = f"{fusion_interpretation}{fusion_uncertainty_detail}"
     # For tridymite above the O-035 crossing, first use B1259 to move the
     # reported solid activity to cristobalite, then JANAF ΔG_fus=G_l−G_cr to
     # move it to liquid. Since μ=G°+RT ln(a), each step multiplies activity
@@ -5494,7 +5406,7 @@ def fusion_comparison_reference(
     # H/S are held beyond that limit (dCp=0) and the notice marks extrapolation.
     magemin_above_crossing_notice: Notice | None = None
     if (
-        band_comparison.liquid_status == "natural"
+        fusion.liquid_status == "natural"
         and not tridymite_to_cristobalite
     ):
         if magemin_native_reference:
@@ -5508,7 +5420,6 @@ def fusion_comparison_reference(
                     f"JANAF T_fus={fusion.melting_temperature_K} K; "
                     "MAGEMin native solid-reference activity converted numerically; "
                     "its explicit polymorph table supplies the source standard; "
-                    f"liquid is {band_comparison.liquid_status}"
                     f"{accepted_tm_diagnostic}"
                 ),
                 origin=reference.observation_id,
@@ -5520,9 +5431,8 @@ def fusion_comparison_reference(
                 affected_quantities=(Quantity.ACTIVITY,),
                 reason=(
                     f"solid reference recorded at T={temperature_K} K >= "
-                    f"JANAF T_fus={band_comparison.crossing_K} K; "
+                    f"JANAF T_fus={fusion.crossing_K} K; "
                     "no numeric reference-state conversion applied because "
-                    f"liquid is {band_comparison.liquid_status}"
                     f"{accepted_tm_diagnostic}"
                 ),
                 origin=reference.observation_id,
@@ -5552,24 +5462,14 @@ def fusion_comparison_reference(
         -delta_g_fus_J_per_mol / (JANAF_R_J_PER_MOL_K * temperature_K)
         + tridymite_offset_dex * Decimal(10).ln()
     ).exp()
-    if band_comparison.liquid_status == "natural":
+    if fusion.liquid_status == "natural":
         fusion_distance = (
-            f"distance_above_JANAF_Tm={temperature_K - band_comparison.crossing_K} K"
+            f"distance_above_JANAF_Tm={temperature_K - fusion.crossing_K} K"
         )
     else:
         fusion_distance = (
-            f"distance_below_JANAF_Tm={band_comparison.crossing_K - temperature_K} K"
+            f"distance_below_JANAF_Tm={fusion.crossing_K - temperature_K} K"
         )
-    fusion_band_reason_detail = (
-        "; "
-        + _fusion_band_comparison_notice_detail(
-            band_comparison,
-            crystal_table=fusion.crystal_table,
-            liquid_table=fusion.liquid_table,
-        )
-        if band_comparison.accepted_band_K is not None
-        else ""
-    )
     notice = Notice(
         kind=NoticeKind.DERIVATION_USES_COMPILATION,
         affected_quantities=(Quantity.ACTIVITY,),
@@ -5580,20 +5480,14 @@ def fusion_comparison_reference(
             f"converted_activity_liquid={converted_activity}; "
             f"offset_dex=+{offset_dex}; "
             f"DeltaG_fus={fusion.delta_g_fus_kJ_per_mol} kJ/mol; T={temperature_K} K; "
-            f"JANAF_Tm={band_comparison.crossing_K} K; {fusion_distance}; "
-            f"accepted_Tm~{fusion.accepted_melting_temperature_K} K; "
-            f"{accepted_tm_detail}"
-            f"{fusion_reference_note}{fusion_uncertainty_detail}"
-            f"{fusion_band_reason_detail}; "
+            f"JANAF_Tm={fusion.crossing_K} K; {fusion_distance}; "
+                    f"accepted_Tm~{fusion.accepted_melting_temperature_K} K; "
+                    f"{accepted_tm_diagnostic}; "
             f"source_sha256={fusion.source_sha256[0]}/"
             f"{fusion.source_sha256[1]}"
         ),
         origin=reference.observation_id,
-        band=(
-            band_notice_detail
-            if band_comparison.accepted_band_K is not None
-            else None
-        ),
+        band=band_notice_detail,
     )
     notices = (notice,)
     if inferred_reference_notice is not None:
@@ -19021,9 +18915,11 @@ def _compile_residual_with_lineage(
             for notice in reference.notices
         )
         reference_phase_resolved = not source_phase_missing
-        fusion_conversion = any(
-            _is_fusion_conversion_notice(notice) for notice in reference.notices
-        )
+        fusion_energy = None
+        if not source_phase_missing and T is not None:
+            fusion_energy = _janaf_fusion_energy_for_scored_reference(
+                source_reference, reference, T, engine=engine
+            )
         if source_phase_missing:
             fusion_band_refusal = {
                 "reason": next(
@@ -19032,11 +18928,7 @@ def _compile_residual_with_lineage(
                     if notice.reason in _REFERENCE_POLYMORPH_REFUSAL_REASONS
                 )
             }
-        elif fusion_conversion:
-            assert T is not None
-            fusion_energy = _janaf_fusion_energy_for_scored_reference(
-                source_reference, reference, T
-            )
+        elif fusion_energy is not None:
             if fusion_energy.sigma_delta_g_fus_kJ_per_mol is None:
                 fusion_band_refusal = {
                     "reason": "conversion_uncertainty_unprinted",

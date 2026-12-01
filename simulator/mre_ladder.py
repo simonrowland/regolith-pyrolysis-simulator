@@ -207,13 +207,12 @@ def mre_decomposition_voltage_reference(
                         and f"{oxide}(l)" not in segment.phase_basis
                     ):
                         fusion = janaf_fusion_energy(fusion_key, T_K)
-                        if (
-                            fusion.uncertainty_locator is not None
-                            and fusion.uncertainty_locator.note
-                        ):
-                            fusion_uncertainty_note = (
-                                "JANAF fusion uncertainty: "
-                                f"{fusion.uncertainty_locator.note}"
+                        fusion_verdict_detail = fusion.band_diagnostic
+                        if fusion.uncertainty_diagnostic:
+                            fusion_uncertainty_note = fusion.uncertainty_diagnostic
+                            fusion_verdict_detail = (
+                                f"{fusion_verdict_detail}; "
+                                f"{fusion.uncertainty_diagnostic}"
                             )
                         # Premise: mu_l = mu_cr + dG_fus on the pure-liquid
                         # activity standard. For n_ox mol oxide per mol O2,
@@ -230,17 +229,14 @@ def mre_decomposition_voltage_reference(
                         # Below the stable-liquid band, this is a metastable
                         # liquid-standard extension, not certified liquid data.
                         liquid_points, _ = _fusion_table_points(fusion.liquid_table)
-                        liquid_low = max(
-                            fusion.melting_temperature_K,
-                            fusion.accepted_melting_temperature_K,
-                        )
+                        liquid_low = fusion.liquid_standard_low_K
                         if T_K < liquid_low:
                             authoritative = False
                             status = (
                                 "out_of_domain:metastable_liquid_standard;"
                                 "authority_level=extrapolated;"
                                 f"certified_band_K=[{liquid_low},{liquid_points[-1][0]}];"
-                                f"tables={fusion.crystal_table}/{fusion.liquid_table}"
+                                f"{fusion_verdict_detail}"
                             )
                 except ValueError as exc:
                     # The liquid-standard term cannot be computed. d-019
@@ -278,8 +274,11 @@ def mre_decomposition_voltage_reference(
                         "authority_level=unresolved;certified_band_K=none"
                     )
                     status = notice if status == "ok" else f"{status};{notice}"
-                if fusion_uncertainty_note is not None:
-                    status = f"{status} ({fusion_uncertainty_note})"
+                if (
+                    fusion_uncertainty_note is not None
+                    and T_K >= fusion.liquid_standard_low_K
+                ):
+                    status = f"{status} ({fusion_verdict_detail})"
                 return MREDecompositionVoltageReference(
                     oxide=oxide,
                     voltage=voltage,

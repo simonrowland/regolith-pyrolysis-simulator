@@ -1670,31 +1670,168 @@ def harvest_era(document: Mapping[str, Any]) -> str:
 
 @dataclass(frozen=True)
 class JANAFFusionEnergy:
+    """One pair-specific JANAF fusion verdict and its source values.
+
+    The accepted melting marker, band relation, liquid status, and diagnostics
+    stay together so consumers cannot silently choose different anchors or
+    reconstruct different prose from the same pair.
+    """
+
     delta_g_fus_kJ_per_mol: Decimal
     melting_temperature_K: Decimal
     accepted_melting_temperature_K: Decimal
     crystal_table: str
     liquid_table: str
     source_sha256: tuple[str, str]
+    temperature_K: Decimal
     accepted_melting_temperature_uncertainty_K: Decimal | None = None
+    delta_h_fus_uncertainty_kJ_per_mol: Decimal | None = None
+    delta_s_fus_uncertainty_J_per_mol_K: Decimal | None = None
     sigma_delta_g_fus_kJ_per_mol: Decimal | None = None
     uncertainty_locator: Locator | None = None
 
     def __post_init__(self) -> None:
-        if self.sigma_delta_g_fus_kJ_per_mol is None:
-            if self.uncertainty_locator is not None:
-                raise ValueError("JANAF fusion uncertainty locator requires a printed uncertainty")
-            return
-        sigma = Decimal(str(self.sigma_delta_g_fus_kJ_per_mol))
-        if not sigma.is_finite() or sigma < 0:
-            raise ValueError("JANAF fusion uncertainty must be finite and non-negative")
-        if self.uncertainty_locator is None or not (
-            self.uncertainty_locator.page
-            or self.uncertainty_locator.published_page
-            or self.uncertainty_locator.table
+        uncertainty_fields = (
+            "accepted_melting_temperature_uncertainty_K",
+            "delta_h_fus_uncertainty_kJ_per_mol",
+            "delta_s_fus_uncertainty_J_per_mol_K",
+            "sigma_delta_g_fus_kJ_per_mol",
+        )
+        for name in uncertainty_fields:
+            value = getattr(self, name)
+            if value is None:
+                continue
+            uncertainty = Decimal(str(value))
+            if not uncertainty.is_finite() or uncertainty < 0:
+                raise ValueError("JANAF fusion uncertainty must be finite and non-negative")
+            object.__setattr__(self, name, uncertainty)
+        if any(
+            getattr(self, name) is not None
+            for name in uncertainty_fields[1:]
         ):
-            raise ValueError("JANAF fusion uncertainty requires a page/table locator")
-        object.__setattr__(self, "sigma_delta_g_fus_kJ_per_mol", sigma)
+            if self.uncertainty_locator is None or not (
+                self.uncertainty_locator.page
+                or self.uncertainty_locator.published_page
+                or self.uncertainty_locator.table
+            ):
+                raise ValueError("JANAF fusion uncertainty requires a page/table locator")
+        elif self.uncertainty_locator is not None:
+            raise ValueError("JANAF fusion uncertainty locator requires a printed uncertainty")
+
+    @property
+    def table_pair(self) -> tuple[str, str]:
+        return self.crystal_table, self.liquid_table
+
+    @property
+    def crossing_K(self) -> Decimal:
+        return self.melting_temperature_K
+
+    @property
+    def accepted_band_K(self) -> tuple[Decimal, Decimal] | None:
+        half_width = self.accepted_melting_temperature_uncertainty_K
+        if half_width is None:
+            return None
+        return (
+            self.accepted_melting_temperature_K - half_width,
+            self.accepted_melting_temperature_K + half_width,
+        )
+
+    @property
+    def band_relation(self) -> Literal["unbanded", "below", "inside", "above"]:
+        band = self.accepted_band_K
+        if band is None:
+            return "unbanded"
+        if self.crossing_K < band[0]:
+            return "below"
+        if self.crossing_K > band[1]:
+            return "above"
+        return "inside"
+
+    @property
+    def liquid_status(self) -> Literal["natural", "metastable"]:
+        return "natural" if self.temperature_K >= self.crossing_K else "metastable"
+
+    @property
+    def offset_from_nominal_K(self) -> Decimal:
+        return self.crossing_K - self.accepted_melting_temperature_K
+
+    @property
+    def offset_from_band_K(self) -> Decimal | None:
+        band = self.accepted_band_K
+        if band is None:
+            return None
+        if self.band_relation == "below":
+            return self.crossing_K - band[0]
+        if self.band_relation == "above":
+            return self.crossing_K - band[1]
+        return None
+
+    @property
+    def mismatch_interpretation(self) -> str:
+        """JANAF-owned interpretation of the crossing relative to its marker."""
+
+        if self.band_relation == "inside":
+            return "JANAF table crossing is within the printed accepted melting-point band"
+        if self.band_relation == "unbanded" and self.liquid_status == "natural":
+            return "liquid is stable above the JANAF fusion crossing"
+        return (
+            "table/accepted melting-point mismatch adds uncertainty to the "
+            f"{self.liquid_status}-liquid reference"
+        )
+
+    @property
+    def band_diagnostic(self) -> str:
+        band = self.accepted_band_K
+        band_text = (
+            "unbanded"
+            if band is None
+            else f"[{band[0]},{band[1]}] K"
+        )
+        offset_from_band = self.offset_from_band_K
+        offset_from_band_text = (
+            ""
+            if offset_from_band is None
+            else f"JANAF_from_accepted_Tm_band={offset_from_band} K; "
+        )
+        return (
+            f"JANAF fusion crossing {self.crossing_K} K; "
+            f"JANAF_minus_accepted_Tm={self.offset_from_nominal_K} K; "
+            f"accepted_Tm_band={band_text}; "
+            f"band_relation={self.band_relation}; "
+            f"liquid_status={self.liquid_status}; "
+            f"{offset_from_band_text}"
+            f"tables={self.crystal_table}/{self.liquid_table}"
+        )
+
+    @property
+    def uncertainty_diagnostic(self) -> str:
+        parts = []
+        if self.delta_h_fus_uncertainty_kJ_per_mol is not None:
+            parts.append(
+                "dH_fus_sigma="
+                f"{self.delta_h_fus_uncertainty_kJ_per_mol} kJ/mol"
+            )
+        if self.delta_s_fus_uncertainty_J_per_mol_K is not None:
+            parts.append(
+                "dS_fus_sigma="
+                f"{self.delta_s_fus_uncertainty_J_per_mol_K} J/(mol K)"
+            )
+        if self.sigma_delta_g_fus_kJ_per_mol is not None:
+            parts.append(
+                "dG_fus_sigma="
+                f"{self.sigma_delta_g_fus_kJ_per_mol} kJ/mol"
+            )
+        if self.uncertainty_locator is not None:
+            source = self.uncertainty_locator.note
+            if source:
+                parts.append(source)
+        return "; ".join(parts)
+
+    @property
+    def liquid_standard_low_K(self) -> Decimal:
+        """First temperature covered by the certified liquid standard."""
+
+        return max(self.crossing_K, self.accepted_melting_temperature_K)
 
 _FUSION_TABLES = {
     "FeO": ("Fe-018", "Fe-019"),
@@ -1762,61 +1899,6 @@ _ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K_BY_TABLE_PAIR = {
 _FUSION_ENTHALPY_UNCERTAINTY_KJ_PER_MOL_BY_TABLE_PAIR = {
     _FUSION_TABLES["SiO2(II)"]: Decimal("0.8")
 }
-
-
-@dataclass(frozen=True)
-class _JANAFFusionBandComparison:
-    crossing_K: Decimal
-    accepted_band_K: tuple[Decimal, Decimal] | None
-    relation: Literal["unbanded", "below", "inside", "above"]
-    liquid_status: Literal["natural", "metastable"]
-    offset_from_nominal_K: Decimal
-    offset_from_band_K: Decimal | None
-
-
-def _compare_fusion_crossing_to_accepted_band(
-    fusion: JANAFFusionEnergy,
-    temperature_K: Decimal,
-) -> _JANAFFusionBandComparison:
-    """Classify one selected JANAF pair's crossing against its printed Tm band."""
-
-    crossing = fusion.melting_temperature_K
-    temperature_K = Decimal(str(temperature_K))
-    liquid_status: Literal["natural", "metastable"] = (
-        "natural" if temperature_K >= crossing else "metastable"
-    )
-    offset_from_nominal = crossing - fusion.accepted_melting_temperature_K
-    uncertainty = fusion.accepted_melting_temperature_uncertainty_K
-    if uncertainty is None:
-        return _JANAFFusionBandComparison(
-            crossing_K=crossing,
-            accepted_band_K=None,
-            relation="unbanded",
-            liquid_status=liquid_status,
-            offset_from_nominal_K=offset_from_nominal,
-            offset_from_band_K=None,
-        )
-
-    low = fusion.accepted_melting_temperature_K - uncertainty
-    high = fusion.accepted_melting_temperature_K + uncertainty
-    band = (low, high)
-    if crossing < low:
-        relation: Literal["below", "inside", "above"] = "below"
-        offset_from_band = crossing - low
-    elif crossing > high:
-        relation = "above"
-        offset_from_band = crossing - high
-    else:
-        relation = "inside"
-        offset_from_band = None
-    return _JANAFFusionBandComparison(
-        crossing_K=crossing,
-        accepted_band_K=band,
-        relation=relation,
-        liquid_status=liquid_status,
-        offset_from_nominal_K=offset_from_nominal,
-        offset_from_band_K=offset_from_band,
-    )
 
 
 @lru_cache(maxsize=2 * len(_FUSION_TABLES))
@@ -1945,16 +2027,12 @@ def _janaf_fusion_energy_for_pair(
     if fusion_enthalpy_uncertainty is not None:
         # O-037 p. 37 (folio 1753) prints Δ_fus H°=7.699 +/- 0.8 kJ/mol
         # and T_fus=1696 +/- 50 K for high quartz -> liquid. From
-        # dS_fus=dH_fus/T_fus, sigma_dS=0.8*1000/1696=0.471698... J/(mol K).
-        # Because both terms come from the same dH reading,
+        # dS_fus=dH_fus/T_fus, and both terms come from the same dH reading,
         # sigma_dG(T)=sigma_dH*|1-T/T_fus|; do not combine those correlated
         # terms as independent uncertainties. The existing JANAF sigma field
         # carries sigma_dG into the scorer's fusion-conversion decision band.
         from simulator.battery.records import Locator
 
-        sigma_delta_s_J_per_mol_K = (
-            fusion_enthalpy_uncertainty * Decimal(1000) / accepted_tm
-        )
         sigma_delta_g = abs(
             fusion_enthalpy_uncertainty
             * (Decimal(1) - temperature_K / accepted_tm)
@@ -1963,12 +2041,7 @@ def _janaf_fusion_energy_for_pair(
             page=37,
             published_page=1753,
             table="O-037",
-            note=(
-                "O-037 p. 37 (folio 1753) high-quartz fusion: "
-                "Δ_fus H°=7.699 +/- 0.8 kJ/mol; "
-                f"dS_fus_sigma={sigma_delta_s_J_per_mol_K} J/(mol K); "
-                f"dG_fus_sigma={sigma_delta_g} kJ/mol at T={temperature_K} K"
-            ),
+            note="O-037 p. 37 (folio 1753) high-quartz fusion; printed Δ_fus H°=7.699 +/- 0.8 kJ/mol",
         )
     crystal_table = solid_table
     crystal, crystal_sha = _fusion_table_points(solid_table)
@@ -2030,8 +2103,15 @@ def _janaf_fusion_energy_for_pair(
         crystal_table=crystal_table,
         liquid_table=liquid_table,
         source_sha256=(crystal_sha, liquid_sha),
+        temperature_K=temperature_K,
         accepted_melting_temperature_uncertainty_K=(
             _ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K_BY_TABLE_PAIR.get(pair)
+        ),
+        delta_h_fus_uncertainty_kJ_per_mol=fusion_enthalpy_uncertainty,
+        delta_s_fus_uncertainty_J_per_mol_K=(
+            None
+            if fusion_enthalpy_uncertainty is None
+            else fusion_enthalpy_uncertainty * Decimal(1000) / accepted_tm
         ),
         sigma_delta_g_fus_kJ_per_mol=sigma_delta_g,
         uncertainty_locator=uncertainty_locator,

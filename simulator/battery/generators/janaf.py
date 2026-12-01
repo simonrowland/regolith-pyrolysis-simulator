@@ -88,7 +88,6 @@ from simulator.reference_data.janaf import (
 from simulator.reference_data.janaf import (
     JANAFFusionEnergy,
     _bracketed_signed_roots,
-    _ACCEPTED_MELTING_K,
     _FUSION_NODE_SET_SHA256,
     _FUSION_TABLES,
     _checked_fusion_table_rows,
@@ -3011,16 +3010,16 @@ def janaf_fusion_entropy(
 ) -> tuple[Decimal, Decimal | None]:
     """Return ΔS_fus(T) and its Gibbs crossing when it can be determined."""
 
-    delta_s, crossing, _crossing_error = _janaf_fusion_entropy_with_crossing_reason(
+    delta_s, verdict, _crossing_error = _janaf_fusion_entropy_with_crossing_reason(
         oxide, temperature_K, polymorph
     )
-    return delta_s, crossing
+    return delta_s, None if verdict is None else verdict.crossing_K
 
 
 def _janaf_fusion_entropy_with_crossing_reason(
     oxide: str, temperature_K: Decimal, polymorph: Polymorph | None = None
-) -> tuple[Decimal, Decimal | None, str | None]:
-    """Return ΔS_fus(T), its crossing when available, and any failure reason."""
+) -> tuple[Decimal, JANAFFusionEnergy | None, str | None]:
+    """Return ΔS_fus(T), its fusion verdict when available, and any failure."""
 
     solid_id, liquid_id = _fusion_table_pair(oxide, polymorph)
     solid, _solid_sha, solid_missing = _fusion_entropy_points(solid_id)
@@ -3042,12 +3041,12 @@ def _janaf_fusion_entropy_with_crossing_reason(
         - _interpolate_table_points(solid, temperature_K, extrapolate=True)
     )
     try:
-        crossing = _janaf_fusion_energy_for_pair(
+        verdict = _janaf_fusion_energy_for_pair(
             oxide, solid_id, liquid_id, temperature_K
-        ).melting_temperature_K
+        )
     except (KeyError, ValueError) as exc:
         return delta_s, None, str(exc)
-    return delta_s, crossing, None
+    return delta_s, verdict, None
 
 
 @dataclass(frozen=True)
