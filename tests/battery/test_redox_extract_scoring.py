@@ -2218,6 +2218,12 @@ def test_melts_fe_redox_keeps_unrelated_cell_notice_without_cao_caveats(
     from simulator.battery.notice_scope import MELTS_CASIO3_HHR_NOTICE_ORIGIN
 
     row4 = _borisov_row4()
+    hhr_notice = {
+        "kind": "engine_model_caveat",
+        "reason": "unrelated solid thermochemistry diagnostic",
+        "band": "+0.109 dex at 1502 K",
+        "origin": MELTS_CASIO3_HHR_NOTICE_ORIGIN,
+    }
     calls = _patch_melts_cell(
         monkeypatch,
         lambda _handle: _ok_cell(
@@ -2230,12 +2236,7 @@ def test_melts_fe_redox_keeps_unrelated_cell_notice_without_cao_caveats(
                     "band": "-0.006 dex at 1502 K",
                     "origin": MELTS_CASIO3_FUSION_NOTICE_ORIGIN,
                 },
-                {
-                    "kind": "engine_model_caveat",
-                    "reason": "unrelated solid thermochemistry diagnostic",
-                    "band": "+0.109 dex at 1502 K",
-                    "origin": MELTS_CASIO3_HHR_NOTICE_ORIGIN,
-                },
+                hhr_notice,
                 {
                     "kind": "fallback",
                     "reason": "unrelated redox cell fallback",
@@ -2250,6 +2251,14 @@ def test_melts_fe_redox_keeps_unrelated_cell_notice_without_cao_caveats(
             ],
         ),
     )
+
+    translated_hhr_notice = score_module.cell_notices(
+        Quantity.ACTIVITY,
+        Engine.THERMOENGINE,
+        SimpleNamespace(notices=[hhr_notice]),
+    )
+    assert len(translated_hhr_notice) == 1
+    assert translated_hhr_notice[0].origin == MELTS_CASIO3_HHR_NOTICE_ORIGIN
 
     prediction = predict_with_engine(
         Engine.THERMOENGINE, row4, isolated=False,
