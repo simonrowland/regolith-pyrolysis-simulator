@@ -2462,7 +2462,10 @@ def test_qualification_cell_carries_gate_notice_and_extrapolated_authority() -> 
 
 
 def test_thermoengine_qualification_report_reads_native_commissioning_notice() -> None:
-    from engines.engine_commissioning import assess_engine_commissioning
+    from engines.engine_commissioning import (
+        CONSTRAINT_SILICATE_NETWORK_BAND,
+        assess_engine_commissioning,
+    )
     import simulator.diagnostic_helpers.binary_pot_battery as battery
 
     composition = scale_feo_mgo_for_sio2(
@@ -2472,6 +2475,9 @@ def test_thermoengine_qualification_report_reads_native_commissioning_notice() -
         "thermoengine", sio2_wt_pct=85.0, temperature_K=1700.0
     )
     assert assessment.notice is not None
+    gate = assess_qualification_gate(composition, 1700.0)
+    assert gate["valid"] is True
+    assert CONSTRAINT_SILICATE_NETWORK_BAND in gate["failed_constraints"]
 
     class _ThermoEngineCommissioningBackend:
         def equilibrate(self, **_kwargs):
@@ -2513,8 +2519,118 @@ def test_thermoengine_qualification_report_reads_native_commissioning_notice() -
     verdict = section["per_engine"]["thermoengine"]["gate_verdicts"][0]
 
     assert cell.status == "ok"
-    assert verdict["gate_valid"] is False
+    assert verdict["gate_valid"] is gate["valid"]
     assert verdict["failed_constraints"] == list(assessment.failed_constraints)
+
+
+@pytest.mark.parametrize("sio2_wt_pct", [20.0, 85.0])
+def test_alphamelts_qualification_report_keeps_band_miss_valid(
+    sio2_wt_pct: float,
+) -> None:
+    from engines.engine_commissioning import (
+        CONSTRAINT_SILICATE_NETWORK_BAND,
+        assess_engine_commissioning,
+    )
+    import simulator.diagnostic_helpers.binary_pot_battery as battery
+
+    temperature_K = 1700.0
+    composition = scale_feo_mgo_for_sio2(
+        sio2_wt_pct, {"FeO": 30.0, "MgO": 20.0, "SiO2": 50.0}
+    )
+    assessment = assess_engine_commissioning(
+        "alphamelts",
+        sio2_wt_pct=sio2_wt_pct,
+        temperature_K=temperature_K,
+    )
+    assert assessment.notice is not None
+    gate = assess_qualification_gate(composition, temperature_K)
+    assert gate["valid"] is True
+    assert CONSTRAINT_SILICATE_NETWORK_BAND in gate["failed_constraints"]
+
+    class _AlphaMELTSCommissioningBackend:
+        def equilibrate(self, **_kwargs):
+            return SimpleNamespace(
+                status="ok",
+                diagnostics={"commissioning_notice": assessment.notice},
+                warnings=[],
+                activity_coefficients={"SiO2": 0.2},
+                vapor_pressures_Pa={},
+                liquid_fraction=1.0,
+                phase_assemblage_available=True,
+            )
+
+    handle = EngineHandle(
+        name="alphamelts",
+        backend=_AlphaMELTSCommissioningBackend(),
+        available=True,
+        unavailable_reason=None,
+        takes_fo2=True,
+        supports_intrinsic_fo2=False,
+    )
+    cell = battery._equilibrate_cell_uncached(
+        handle,
+        BinaryPot(
+            pot_id=f"alphamelts-out-of-band-{sio2_wt_pct:g}",
+            kato_1993_table4_system=None,
+            why="native commissioning report",
+            composition_wt_pct=composition,
+        ),
+        temperature_K=temperature_K,
+        po2=Po2Request(mode="engine_default", po2_bar=None),
+        qualification=True,
+        isolated=False,
+        _cache_engine_call=False,
+    )
+    section = battery.qualification_section(
+        cells=(cell,), headline_residuals=(), engine_names=("alphamelts",)
+    )
+    verdict = section["per_engine"]["alphamelts"]["gate_verdicts"][0]
+
+    assert cell.status == "ok"
+    assert verdict["gate_valid"] is gate["valid"]
+    assert verdict["failed_constraints"] == list(assessment.failed_constraints)
+    assert CONSTRAINT_SILICATE_NETWORK_BAND in verdict["failed_constraints"]
+
+
+def test_qualification_report_ignores_unassessed_vaporock_notice() -> None:
+    from engines.engine_commissioning import assess_engine_commissioning
+    import simulator.diagnostic_helpers.binary_pot_battery as battery
+
+    assessment = assess_engine_commissioning(
+        "vaporock", sio2_wt_pct=50.0, temperature_K=2600.0
+    )
+    assert assessment.notice is not None
+    notices, _, _ = battery.engine_flags_from_result(
+        SimpleNamespace(
+            diagnostics={"commissioning_notice": assessment.notice},
+            warnings=[],
+        )
+    )
+    cell = EquilibrateCell(
+        pot_id="vaporock-out-of-band",
+        engine="vaporock",
+        temperature_K=2600.0,
+        po2=Po2Request(mode="engine_default", po2_bar=None),
+        status="ok",
+        refusal_reason=None,
+        engine_status="ok",
+        engine_reason=None,
+        melt_activities={},
+        gas_partial_pressures_Pa={},
+        liquid_fraction=1.0,
+        wall_s=0.0,
+        cpu_s=0.0,
+        hostname="test",
+        arm=ARM_QUALIFICATION,
+        notices=notices,
+    )
+    section = battery.qualification_section(
+        cells=(cell,), headline_residuals=(), engine_names=("vaporock",)
+    )
+    verdict = section["per_engine"]["vaporock"]["gate_verdicts"][0]
+
+    assert verdict["gate_valid"] is None
+    assert verdict["failed_constraints"] == []
 
 
 def test_qualification_temperature_below_and_above_published_band() -> None:

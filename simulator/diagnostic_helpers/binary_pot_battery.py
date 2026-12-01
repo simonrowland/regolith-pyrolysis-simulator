@@ -4369,12 +4369,8 @@ def _decorate_qualification_outcome(
         if notice.get("kind") != "melts_domain_gate"
     ]
     for notice in engine_notices:
-        failed_constraints = notice.get("failed_constraints")
-        if (
-            notice.get("_source") == "commissioning_notice"
-            and isinstance(failed_constraints, (list, tuple))
-        ):
-            notice["gate_valid"] = not failed_constraints
+        if notice.get("_source") == "commissioning_notice":
+            notice["gate_valid"] = gate["valid"]
     has_native_thermoengine_commissioning_notice = (
         cell.engine == "thermoengine"
         and any(
@@ -6164,7 +6160,10 @@ def _qualification_notice_record(
     cell: EquilibrateCell,
 ) -> Mapping[str, Any] | None:
     for notice in cell.notices:
-        if notice.get("_source") == "commissioning_notice":
+        if (
+            notice.get("_source") == "commissioning_notice"
+            and isinstance(notice.get("gate_valid"), bool)
+        ):
             return notice
     return next(
         (
