@@ -14,7 +14,10 @@ benches:
     identity: {basis: described_in_this_work}
     apparatus_family:
       state: {tag: value, value: CO2-laser boiling chamber}
-      locator: &apparatus_locator {page: 3, section: Apparatus}
+      locator: &apparatus_locator
+        page: 3
+        section: Apparatus
+        note: 'Quote: "A cw-CO2 laser"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     method:
       state: {tag: value, value: cw-CO2 laser heating with inert-gas cooling}
       locator: *apparatus_locator
@@ -26,6 +29,12 @@ benches:
         height_m:
           state: {tag: value, value: {kind: point, point: '0.310'}}
           locator: {page: 3, section: Apparatus, note: 'Printed 310 mm H; unit conversion only'}
+      orifice_diameter_m:
+        state: {tag: unknown, reason: not_published}
+        locator:
+          page: 3
+          section: Apparatus
+          note: 'The apparatus description gives the chamber and gas handling but states no orifice; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     heating_method:
       state: {tag: value, value: 'cw-CO2 laser, 10.6 um, 20-210 W'}
       locator: *apparatus_locator
@@ -47,24 +56,24 @@ benches:
         unit: as_published
         value:
           state: {tag: value, value: {kind: categorical, categorical: 'Ar 0.3 bar; H2 0.01 bar; total stated 0.3 bar'}}
-          locator: {page: 3, section: Apparatus, note: 'Printed operands retained without deriving a combined pressure.'}
+          locator: {page: 3, section: Apparatus, note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; printed operands retained without deriving a combined pressure; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
 experiments:
   - &nakano_laser_common
     experiment_id: allende-laser-boiling
     bench_id: co2-laser-boiling-chamber
     method: laser_boiling
-    locator: {page: 3, section: 'Experimental methods; Apparatus', note: 'Allende charges in the own laser-heating and inert-gas-cooling experiments.'}
+    locator: {page: 3, section: 'Experimental methods; Apparatus', note: 'Allende initial charges in the laser-heating and inert-gas-cooling experiments; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
     sample:
-      mass_kg:
+      mass_kg: &nakano_sample_mass
         state: {tag: value, value: {kind: point, point: '0.000015', approximate: true}}
-        locator: {page: 3, section: 'Experimental methods', note: 'Printed approximately 15 mg; unit conversion only'}
+        locator: {page: 3, section: 'Experimental methods', note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
       printed_composition:
         state: {tag: value, value: Allende meteorite powder}
         locator: {page: 2, table: '1', note: 'Label retained; numeric mol% of MOx in initial_composition; Total row omitted'}
       initial_composition:
         state:
           tag: value
-          value:
+          value: &nakano_allende_initial_composition
             basis: printed_oxides
             amount_basis: mole_fraction
             components:
@@ -78,23 +87,26 @@ experiments:
             - [CrO1.5, '0.0039']
             - [MnO, '0.0015']
             - [FeO, '0.2460']
-        locator:
+        locator: &nakano_allende_initial_locator
           page: 2
           table: '1'
-          note: 'Allende row; mol% of MOx as printed (NaO0.5 0.84, MgO 35.19, AlO1.5 3.40, SiO2 32.82, KO0.5 0.04, CaO 2.47, TiO2 0.10, CrO1.5 0.39, MnO 0.15, FeO 24.60, Total 100); stored as mole_fraction by /100 unit conversion only; not renormalised; later evaporation-product tables not used as the charge'
-      form:
-        state: {tag: value, value: cylindrical pressed and fired charge}
-        locator: {page: 3, section: 'Experimental methods'}
+          note: 'Allende row; mol% of MOx as printed (NaO0.5 0.84, MgO 35.19, AlO1.5 3.40, SiO2 32.82, KO0.5 0.04, CaO 2.47, TiO2 0.10, CrO1.5 0.39, MnO 0.15, FeO 24.60, Total 100); quote: "The bulk chemical compositions of starting materials (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+      form: &nakano_sample_form
+        state: {tag: value, value: 'cylindrical pressed and fired charge; approximately 3 mm high and 2.3 mm in diameter'}
+        locator: {page: 3, section: 'Experimental methods', note: 'Quote: "adjusted for their shape and weight to ~3 mm in height ~2.3 mm in diameter"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
+      container: &nakano_container_unknown
+        state: {tag: unknown, reason: not_published}
+        locator: {page: 3, section: Apparatus, note: 'The paper describes a Re wire and graphite disk as the holder but names no sample container; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
       pretreatment:
         state: {tag: value, value: 'Fired 12 h at 1000 C in H2/CO2 = 1/2'}
         locator: {page: 2, section: 'Experimental methods'}
     pressure_environment:
       total_pressure_Pa:
         state: {tag: value, value: {kind: point, point: '30000'}}
-        locator: {page: 3, section: Apparatus, note: 'Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.'}
+        locator: {page: 3, section: Apparatus, note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; 0.3 bar is printed as total; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
       sweep_gas:
-        state: {tag: unknown, reason: not_published}
-        locator: {page: 3, section: Apparatus, note: 'The registry SweepGas shape cannot represent the printed two-gas mixture without selecting one species.'}
+        state: {tag: unknown, reason: not_representable_as_single_sweep_gas}
+        locator: {page: 3, section: Apparatus, note: 'The printed mixture is carried as point-condition atmosphere text; SweepGas cannot represent both "Ar gas" and "H2 gas" as one species; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
       regime:
         regime_class: {tag: unknown, reason: not_published}
       pumping:
@@ -113,18 +125,16 @@ experiments:
         locator: {page: 4, section: 'Experimental methods'}
   - <<: *nakano_laser_common
     experiment_id: lsil-laser-boiling
-    locator: {page: 3, section: 'Experimental methods; Apparatus', note: 'Synthetic Lsil charges in the own laser-heating and inert-gas-cooling experiments.'}
+    locator: {page: 3, section: 'Experimental methods; Apparatus', note: 'Synthetic Lsil initial charges in the laser-heating and inert-gas-cooling experiments; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
     sample:
-      mass_kg:
-        state: {tag: value, value: {kind: point, point: '0.000015', approximate: true}}
-        locator: {page: 3, section: 'Experimental methods', note: 'Printed approximately 15 mg; unit conversion only'}
+      mass_kg: *nakano_sample_mass
       printed_composition:
         state: {tag: value, value: synthetic Lsil}
         locator: {page: 2, table: '1', note: 'Label retained; numeric mol% of MOx in initial_composition; Total row omitted'}
       initial_composition:
         state:
           tag: value
-          value:
+          value: &nakano_lsil_initial_composition
             basis: printed_oxides
             amount_basis: mole_fraction
             components:
@@ -138,13 +148,12 @@ experiments:
             - [CrO1.5, '0.0041']
             - [MnO, '0.0046']
             - [FeO, '0.1248']
-        locator:
+        locator: &nakano_lsil_initial_locator
           page: 2
           table: '1'
-          note: 'Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2 0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); stored as mole_fraction by /100 unit conversion only; not renormalised; later evaporation-product tables not used as the charge'
-      form:
-        state: {tag: value, value: cylindrical pressed and fired charge}
-        locator: {page: 3, section: 'Experimental methods'}
+          note: 'Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2 0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); quote: "The bulk chemical compositions of starting materials (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+      form: *nakano_sample_form
+      container: *nakano_container_unknown
       pretreatment:
         state: {tag: value, value: 'Fired 12 h at 1100 C in H2/CO2 = 1'}
         locator: {page: 2, section: 'Experimental methods'}
@@ -152,15 +161,12 @@ experiments:
     experiment_id: laser-boiling-series
     locator: {page: 3, section: 'Experimental methods; Apparatus', note: 'Mixed Allende and Lsil observation bags; no single-charge oxide map assigned here'}
     sample:
-      mass_kg:
-        state: {tag: value, value: {kind: point, point: '0.000015', approximate: true}}
-        locator: {page: 3, section: 'Experimental methods', note: 'Printed approximately 15 mg; unit conversion only'}
+      mass_kg: *nakano_sample_mass
       printed_composition:
         state: {tag: value, value: 'Allende meteorite powder or synthetic Lsil'}
         locator: {page: 2, table: '1', note: 'Label retained on the mixed series; numeric maps live on allende-laser-boiling and lsil-laser-boiling'}
-      form:
-        state: {tag: value, value: cylindrical pressed and fired charge}
-        locator: {page: 3, section: 'Experimental methods'}
+      form: *nakano_sample_form
+      container: *nakano_container_unknown
       pretreatment:
         state: {tag: value, value: 'Fired 12 h at 1100 C (Lsil) or 1000 C (Allende) in H2/CO2'}
         locator: {page: 2, section: 'Experimental methods'}
@@ -214,23 +220,142 @@ species:
       - observation_id: nakano_2020_mass_loss_selected_runs
         experiment: laser-boiling-series
         type: rate_series
-        locator: {page: 6, table: '2'}
+        locator: {page: 6, table: '2', note: 'Table 2 experimental rows; the printed phase is supported by the page 4 quote "After melting, the sample charge keeps its single rounded liquid body"; rendered p. 4 crop SHA-256: e8f02310730e5d4ec70556491d9139f213ba789dfd15890c3c8dca309361165e'}
         phase: boiling_silicate_melt
         regime: laser_boiling_with_inert_gas_cooling
         units: wt_pct_mass_loss
         values:
           quantity: assembly_mass_loss_relative_to_initial_mass
+          composition_role:
+            value: initial_charge_only
+            locator: {page: 3, section: 'Experimental methods', note: 'Quote: "Using the two different, initial compositions in experiments"; Table 1 caption calls them starting materials; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
           note: 'Mass loss includes sample, Re wire, and graphite disk; ? and >100 are retained as printed.'
           runs:
-            - {run: 114, group: L200, material: Lsil, laser_power_W: 200, ambient_gas: '0.3Ar + 0.01H2 bar', Tmax_C: 2603, heating_duration_s: 14, sample_initial_weight_g: 0.01480, mass_loss_wt_pct: 9.3}
-            - {run: 115, group: L200, material: Lsil, laser_power_W: 200, ambient_gas: '0.3Ar + 0.01H2 bar', Tmax_C: 2928, heating_duration_s: 20, sample_initial_weight_g: 0.01407, mass_loss_wt_pct: '?'}
-            - {run: 132, group: L200, material: Lsil, laser_power_W: 200, ambient_gas: '0.3Ar + 0.01H2 bar', Tmax_C: 2183, heating_duration_s: 8, sample_initial_weight_g: 0.01497, mass_loss_wt_pct: 97.4}
-            - {run: 138, group: L200, material: Lsil, laser_power_W: 200, ambient_gas: '0.3Ar bar', Tmax_C: 2799, heating_duration_s: 24, sample_initial_weight_g: 0.01501, mass_loss_wt_pct: 104.0}
-            - {run: 117, group: L50, material: Lsil, laser_power_W: 50, ambient_gas: '0.3Ar + 0.01H2 bar', Tmax_C: 2613, heating_duration_s: 31, sample_initial_weight_g: 0.01508, mass_loss_wt_pct: 32.7}
-            - {run: 123, group: L50, material: Lsil, laser_power_W: 50, ambient_gas: '0.3Ar + 0.01H2 bar', Tmax_C: 2695, heating_duration_s: 140, sample_initial_weight_g: 0.01481, mass_loss_wt_pct: 41.9}
-            - {run: 91, group: A200, material: Allende, laser_power_W: 200, ambient_gas: '0.3Ar + 0.01H2 bar', Tmax_C: 2608, heating_duration_s: 8, sample_initial_weight_g: 0.01437, mass_loss_wt_pct: 117.0}
-            - {run: 103, group: A50, material: Allende, laser_power_W: 50, ambient_gas: '0.3Ar + 0.01H2 bar', Tmax_C: 2177, heating_duration_s: 34, sample_initial_weight_g: 0.01429, mass_loss_wt_pct: 23.1}
-            - {run: 109, group: A50, material: Allende, laser_power_W: 50, ambient_gas: '0.3Ar + 0.01H2 bar', Tmax_C: 2559, heating_duration_s: 417, sample_initial_weight_g: 0.01419, mass_loss_wt_pct: 53.1}
+            - run: 114
+              group: L200
+              material: Lsil
+              laser_power_W: 200
+              ambient_gas: '0.3Ar + 0.01H2 bar'
+              Tmax_C: 2603
+              heating_duration_s: 14
+              sample_initial_weight_g: 0.01480
+              mass_loss_wt_pct: 9.3
+              locator: {page: 6, table: '2', record: 'Run 114', note: 'Quote: Tmax cell "2603" and Heating Duration cell "14"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'}
+              point_conditions:
+                composition: &nakano_lsil_charge_condition
+                  state: {tag: value, value: *nakano_lsil_initial_composition}
+                  locator: *nakano_lsil_initial_locator
+                atmosphere: &nakano_standard_run_atmosphere
+                  state: {tag: value, value: '0.3Ar + 0.01H2 bar'}
+                  locator: {page: 3, section: Apparatus, note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
+            - run: 115
+              group: L200
+              material: Lsil
+              laser_power_W: 200
+              ambient_gas: '0.3Ar + 0.01H2 bar'
+              Tmax_C: 2928
+              heating_duration_s: 20
+              sample_initial_weight_g: 0.01407
+              mass_loss_wt_pct: '?'
+              locator: {page: 6, table: '2', record: 'Run 115', note: 'Quote: Tmax cell "2928" and Heating Duration cell "20"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'}
+              point_conditions:
+                composition: *nakano_lsil_charge_condition
+                atmosphere: *nakano_standard_run_atmosphere
+            - run: 132
+              group: L200
+              material: Lsil
+              laser_power_W: 200
+              ambient_gas: '0.3Ar + 0.01H2 bar'
+              Tmax_C: 2183
+              heating_duration_s: 8
+              sample_initial_weight_g: 0.01497
+              mass_loss_wt_pct: 97.4
+              locator: {page: 6, table: '2', record: 'Run 132', note: 'Quote: Tmax cell "2183" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'}
+              point_conditions:
+                composition: *nakano_lsil_charge_condition
+                atmosphere: *nakano_standard_run_atmosphere
+            - run: 138
+              group: L200
+              material: Lsil
+              laser_power_W: 200
+              ambient_gas: '0.3Ar bar'
+              Tmax_C: 2799
+              heating_duration_s: 24
+              sample_initial_weight_g: 0.01501
+              mass_loss_wt_pct: 104.0
+              locator: {page: 6, table: '2', record: 'Run 138', note: 'Quote: Tmax cell "2799"; Heating Duration cell "24"; Ambient Gas cell "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'}
+              point_conditions:
+                composition: *nakano_lsil_charge_condition
+                atmosphere:
+                  state: {tag: value, value: '0.3Ar bar'}
+                  locator: {page: 6, table: '2', record: 'Run 138', note: 'Ambient Gas (bar) cell reads "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'}
+            - run: 117
+              group: L50
+              material: Lsil
+              laser_power_W: 50
+              ambient_gas: '0.3Ar + 0.01H2 bar'
+              Tmax_C: 2613
+              heating_duration_s: 31
+              sample_initial_weight_g: 0.01508
+              mass_loss_wt_pct: 32.7
+              locator: {page: 6, table: '2', record: 'Run 117', note: 'Quote: Tmax cell "2613" and Heating Duration cell "31"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'}
+              point_conditions:
+                composition: *nakano_lsil_charge_condition
+                atmosphere: *nakano_standard_run_atmosphere
+            - run: 123
+              group: L50
+              material: Lsil
+              laser_power_W: 50
+              ambient_gas: '0.3Ar + 0.01H2 bar'
+              Tmax_C: 2695
+              heating_duration_s: 140
+              sample_initial_weight_g: 0.01481
+              mass_loss_wt_pct: 41.9
+              locator: {page: 6, table: '2', record: 'Run 123', note: 'Quote: Tmax cell "2695" and Heating Duration cell "140"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'}
+              point_conditions:
+                composition: *nakano_lsil_charge_condition
+                atmosphere: *nakano_standard_run_atmosphere
+            - run: 91
+              group: A200
+              material: Allende
+              laser_power_W: 200
+              ambient_gas: '0.3Ar + 0.01H2 bar'
+              Tmax_C: 2608
+              heating_duration_s: 8
+              sample_initial_weight_g: 0.01437
+              mass_loss_wt_pct: 117.0
+              locator: {page: 6, table: '2', record: 'Run 91', note: 'Quote: Tmax cell "2608" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'}
+              point_conditions:
+                composition: &nakano_allende_charge_condition
+                  state: {tag: value, value: *nakano_allende_initial_composition}
+                  locator: *nakano_allende_initial_locator
+                atmosphere: *nakano_standard_run_atmosphere
+            - run: 103
+              group: A50
+              material: Allende
+              laser_power_W: 50
+              ambient_gas: '0.3Ar + 0.01H2 bar'
+              Tmax_C: 2177
+              heating_duration_s: 34
+              sample_initial_weight_g: 0.01429
+              mass_loss_wt_pct: 23.1
+              locator: {page: 7, table: '2', record: 'Run 103', note: 'Quote: Tmax cell "2177" and Heating Duration cell "34"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'}
+              point_conditions:
+                composition: *nakano_allende_charge_condition
+                atmosphere: *nakano_standard_run_atmosphere
+            - run: 109
+              group: A50
+              material: Allende
+              laser_power_W: 50
+              ambient_gas: '0.3Ar + 0.01H2 bar'
+              Tmax_C: 2559
+              heating_duration_s: 417
+              sample_initial_weight_g: 0.01419
+              mass_loss_wt_pct: 53.1
+              locator: {page: 7, table: '2', record: 'Run 109', note: 'Quote: Tmax cell "2559" and Heating Duration cell "417"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'}
+              point_conditions:
+                composition: *nakano_allende_charge_condition
+                atmosphere: *nakano_standard_run_atmosphere
       - observation_id: nakano_2020_corrected_temperature_groups
         experiment: laser-boiling-series
         type: transition_point
@@ -276,7 +401,7 @@ species:
           note: 'Parenthesized values are negative values as printed; they are not replaced with zero.'
       - observation_id: nakano_2020_apparatus_and_run_conditions
         type: rate_series
-        locator: {page: 3, section: Experimental methods, figure: '1'}
+        locator: {page: 3, section: Experimental methods, figure: '1', note: 'Holder quote: "with a Re wire (0.5 mm in diameter) inserted halfway through the charge" and "backed up by a graphite disk with a 0.5-1 mm space between them"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'}
         phase: boiling_silicate_melt
         regime: laser_boiling_with_inert_gas_cooling
         units: as_published

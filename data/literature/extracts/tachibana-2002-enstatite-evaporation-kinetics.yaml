@@ -67,27 +67,42 @@ experiments:
       Enstatite crystals were heated in hydrogen gas in a two-chamber furnace
       under continuous evacuation; weight change was measured before and after
       heating.
+    method_quote_as_printed: &tachibana_h2_method_quote
+      quote: >-
+        Furnace 2 was used in experiments in hydrogen gas because hydrogen gas
+        could be flowed through the sample chamber.
+      image_crop_sha256: 7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3
+      locator:
+        published_page: 715
+        pdf_page_index: 2
+        section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
     locator:
       published_page: 715
       pdf_page_index: 2
       section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
     pressure_environment:
       total_pressure_Pa:
-        state: {tag: value, value: {kind: point, point: '0.61'}}
+        state:
+          tag: unknown
+          reason: total_pressure_during_hydrogen_flow_not_separately_published
         locator:
-          published_page: 721
-          pdf_page_index: 8
-          table: '3'
-          note: Printed p(H2) = 0.0000061 bar; 1 bar = 1e5 Pa
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: The source reports pre-flow chamber pressure and hydrogen pressure, not total pressure during hydrogen flow.
       sweep_gas:
         state:
           tag: value
           value:
             species: H2
             flow_sccm: {tag: unknown, reason: not_published}
-            partial_pressure_Pa:
-              tag: unknown
-              reason: represented_by_total_pressure_Pa
+            partial_pressure_Pa: {tag: value, value: '0.61'}
+        quote: &tachibana_h2_pressure_quote >-
+          The hydrogen pressure in the chamber was kept constant (7.2 × 10^-7,
+          2.0 × 10^-6, or 6.1 × 10^-6 bar) by adjusting the flow rate of
+          hydrogen gas by a microvalve during experiments under continuous
+          evacuation.
+        image_crop_sha256: &tachibana_h2_pressure_crop 7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3
         locator:
           published_page: 715
           pdf_page_index: 2
@@ -102,6 +117,187 @@ experiments:
           pdf_page_index: 8
           table: '3'
           row: p(H2) = 6.1 × 10^-6 bar
+      sample_chamber_pressure_before_hydrogen_bar: &tachibana_h2_preflow_pressure
+        state:
+          tag: value
+          value: {kind: point, point: '0.000000005', approximate: true}
+        quote: The hydrogen gas was flowed into the sample chamber after the pressure in the chamber reached ~5 × 10^-9 bar.
+        image_crop_sha256: 7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: Approximate chamber pressure before hydrogen flow.
+    sample: &tachibana_h2_sample
+      composition_role: &tachibana_h2_charge_role
+        value: initial_charge_only
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          table: '1'
+        quote: >-
+          In the experiments in hydrogen gas, a prism-shaped enstatite crystal
+          was prepared by cutting off both the pyramids on the sides perpendicular
+          to the c-axis.
+        image_crop_sha256: 7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3
+      initial_composition:
+        state:
+          tag: value
+          value:
+            basis: printed_oxides
+            amount_basis: mass_percent
+            components:
+            - [MgO, '39.83']
+            - [SiO2, '60.04']
+            - [V2O5, '0.12']
+            proxy_flag: initial_charge_only
+            proxy_source: Tachibana et al. (2002), Table 1
+            analysis_selection_rule: >-
+              Use Table 1 Average (wt%) values only; do not substitute values
+              attributed to Ito (1975).
+        quote: >-
+          Table 1, Average (wt%) values: MgO 39.83; SiO2 60.04; V2O5 0.12;
+          MoO3 ND; Li2O —; Total 99.99.
+        image_crop_sha256: 98299ecb8a71b584bf71c958af1c64ea4ad88261ef9c34d40254388ed11d709e
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          table: '1'
+          note: Average column for 20 analyses of synthesized orthoenstatite crystals.
+      composition_component_status_as_printed:
+        MoO3:
+          state: {tag: unknown, reason: not_detected_by_electron_microprobe}
+          locator:
+            published_page: 715
+            pdf_page_index: 2
+            table: '1'
+          quote: Molybdenum was not detected by the electron microprobe analyses.
+          image_crop_sha256: 98299ecb8a71b584bf71c958af1c64ea4ad88261ef9c34d40254388ed11d709e
+        Li2O:
+          state: {tag: unknown, reason: not_measured}
+          locator:
+            published_page: 715
+            pdf_page_index: 2
+            table: '1'
+          quote: Although the lithium content was not measured.
+          image_crop_sha256: 98299ecb8a71b584bf71c958af1c64ea4ad88261ef9c34d40254388ed11d709e
+      form:
+        state:
+          tag: value
+          value: >-
+            Prism-shaped enstatite single crystal with both pyramids on the
+            sides perpendicular to the c-axis cut off.
+        quote: >-
+          In the experiments in hydrogen gas, a prism-shaped enstatite crystal
+          was prepared by cutting off both the pyramids on the sides
+          perpendicular to the c-axis.
+        image_crop_sha256: 7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+      container:
+        state:
+          tag: value
+          value: Molybdenum-foil box set in the hot spot of a molybdenum crucible.
+        quote: >-
+          The sample was put in a box made of molybdenum foil and set in a hot
+          spot of the molybdenum crucible.
+        image_crop_sha256: 7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+      geometry_as_printed:
+        value: >-
+          Surface area of the prism was measured by image analysis assuming
+          a perfect prism with flat surfaces; uncertainty was estimated at
+          approximately 30%. Table 3 gives each run's initial c-axis length
+          and surface area.
+        quote: >-
+          The surface area of an enstatite prism (S) was measured by image
+          analyses, assuming a perfect prism with flat surfaces. The uncertainty
+          of the measurement of the surface area was estimated to be ~30%.
+        image_crop_sha256: 7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+      characterization:
+        state:
+          tag: value
+          value: >-
+            Synthesized orthoenstatite transformed to protoenstatite at the
+            experimental temperatures and converted to clinoenstatite during
+            rapid cooling.
+        quote: >-
+          Protoenstatite, which was transformed from orthoenstatite at
+          experimental temperatures, converted into brittle, polysynthetically
+          twinned clinoenstatite by rapid cooling.
+        image_crop_sha256: 55046df5f9e181aed0a50a9f4abf83f85a7a020efd726d6f0d1df91ff0e35411
+        locator:
+          published_page: 716
+          pdf_page_index: 3
+          section: Samples and Evaporation Residue
+    thermal_schedule: &tachibana_h2_thermal_schedule
+      method:
+        state:
+          tag: value
+          value: >-
+            Sample preheated at approximately 500°C for a few hours, then
+            heated to the desired temperature; the source gives the ~15 min
+            ramp and each run's hold duration separately.
+        quote: >-
+          The sample was preheated at ~500°C for a few hours and then heated
+          to the desired temperature.
+        image_crop_sha256: 7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3
+        locator:
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+      cooling_or_quench:
+        state:
+          tag: value
+          value: >-
+            After heating, power was shut off; samples took a few minutes to
+            cool below 1000°C.
+        quote: >-
+          After heating, samples were quenched by shutting off the power
+          supply. It took a few minutes to cool down below 1000°C.
+        image_crop_sha256: 87a139b3d58c488ffce00859f84b636d3c2046e720f9da265282beb870f37e8d
+        locator:
+          published_page: 716
+          pdf_page_index: 3
+      ramp_as_printed:
+        value: >-
+          Heating from 500°C to the experimental temperature took approximately
+          15 min; experimental temperatures were 1300, 1400, and 1500°C, with
+          1 to 44 h heating durations.
+        quote: >-
+          It took ~15 min to heat the sample from 500°C to the experimental
+          temperature. Experimental temperatures were 1300, 1400, and 1500°C,
+          and heating duration ranged from 1 to 44 h.
+        image_crop_sha256: 87a139b3d58c488ffce00859f84b636d3c2046e720f9da265282beb870f37e8d
+        locator:
+          published_page: 716
+          pdf_page_index: 3
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+    apparatus: &tachibana_h2_apparatus
+      geometry:
+        orifice_area_m2:
+          state: {tag: unknown, reason: not_published}
+          locator:
+            published_page: 715
+            pdf_page_index: 2
+            section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+            note: No orifice is described for the two-chamber furnace.
+        orifice_diameter_m:
+          state: {tag: unknown, reason: not_published}
+          locator:
+            published_page: 715
+            pdf_page_index: 2
+            section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+            note: No orifice is described for the two-chamber furnace.
   - experiment_id: tachibana_2002_enstatite_h2_2p0e6
     method:
       state:
@@ -117,27 +313,30 @@ experiments:
       Enstatite crystals were heated in hydrogen gas in a two-chamber furnace
       under continuous evacuation; weight change was measured before and after
       heating.
+    method_quote_as_printed: *tachibana_h2_method_quote
     locator:
       published_page: 715
       pdf_page_index: 2
       section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
     pressure_environment:
       total_pressure_Pa:
-        state: {tag: value, value: {kind: point, point: '0.20'}}
+        state:
+          tag: unknown
+          reason: total_pressure_during_hydrogen_flow_not_separately_published
         locator:
-          published_page: 721
-          pdf_page_index: 8
-          table: '3'
-          note: Printed p(H2) = 0.0000020 bar; 1 bar = 1e5 Pa
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: The source reports pre-flow chamber pressure and hydrogen pressure, not total pressure during hydrogen flow.
       sweep_gas:
         state:
           tag: value
           value:
             species: H2
             flow_sccm: {tag: unknown, reason: not_published}
-            partial_pressure_Pa:
-              tag: unknown
-              reason: represented_by_total_pressure_Pa
+            partial_pressure_Pa: {tag: value, value: '0.20'}
+        quote: *tachibana_h2_pressure_quote
+        image_crop_sha256: *tachibana_h2_pressure_crop
         locator:
           published_page: 715
           pdf_page_index: 2
@@ -152,6 +351,10 @@ experiments:
           pdf_page_index: 8
           table: '3'
           row: p(H2) = 2.0 × 10^-6 bar
+      sample_chamber_pressure_before_hydrogen_bar: *tachibana_h2_preflow_pressure
+    sample: *tachibana_h2_sample
+    thermal_schedule: *tachibana_h2_thermal_schedule
+    apparatus: *tachibana_h2_apparatus
   - experiment_id: tachibana_2002_enstatite_h2_7p2e7
     method:
       state:
@@ -167,27 +370,30 @@ experiments:
       Enstatite crystals were heated in hydrogen gas in a two-chamber furnace
       under continuous evacuation; weight change was measured before and after
       heating.
+    method_quote_as_printed: *tachibana_h2_method_quote
     locator:
       published_page: 715
       pdf_page_index: 2
       section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
     pressure_environment:
       total_pressure_Pa:
-        state: {tag: value, value: {kind: point, point: '0.072'}}
+        state:
+          tag: unknown
+          reason: total_pressure_during_hydrogen_flow_not_separately_published
         locator:
-          published_page: 721
-          pdf_page_index: 8
-          table: '3'
-          note: Printed p(H2) = 0.00000072 bar; 1 bar = 1e5 Pa
+          published_page: 715
+          pdf_page_index: 2
+          section: Evaporation Experiments of Enstatite in Vacuum and Hydrogen Gas
+          note: The source reports pre-flow chamber pressure and hydrogen pressure, not total pressure during hydrogen flow.
       sweep_gas:
         state:
           tag: value
           value:
             species: H2
             flow_sccm: {tag: unknown, reason: not_published}
-            partial_pressure_Pa:
-              tag: unknown
-              reason: represented_by_total_pressure_Pa
+            partial_pressure_Pa: {tag: value, value: '0.072'}
+        quote: *tachibana_h2_pressure_quote
+        image_crop_sha256: *tachibana_h2_pressure_crop
         locator:
           published_page: 715
           pdf_page_index: 2
@@ -202,6 +408,10 @@ experiments:
           pdf_page_index: 8
           table: '3'
           row: p(H2) = 7.2 × 10^-7 bar
+      sample_chamber_pressure_before_hydrogen_bar: *tachibana_h2_preflow_pressure
+    sample: *tachibana_h2_sample
+    thermal_schedule: *tachibana_h2_thermal_schedule
+    apparatus: *tachibana_h2_apparatus
 species:
   enstatite:
     observations:
@@ -223,6 +433,8 @@ species:
           oxides_wt_pct:
             MgO: '39.83'
             SiO2: '60.04'
+            V2O5: '0.12'
+          composition_role: *tachibana_h2_charge_role
           points:
             - row_as_printed: '1'
               T_C: 1300
@@ -359,6 +571,8 @@ species:
           oxides_wt_pct:
             MgO: '39.83'
             SiO2: '60.04'
+            V2O5: '0.12'
+          composition_role: *tachibana_h2_charge_role
           points:
             - row_as_printed: '10'
               T_C: 1300
@@ -517,6 +731,8 @@ species:
           oxides_wt_pct:
             MgO: '39.83'
             SiO2: '60.04'
+            V2O5: '0.12'
+          composition_role: *tachibana_h2_charge_role
           points:
             - {row_as_printed: '19', T_C: 1300, duration_h: 11, mass_loss_pct: 3.1, locator: {published_page: 721, pdf_page_index: 8, table: '3', row: '19'}, point_conditions: {temperature_K: {state: {tag: value, value: '1573.15'}, locator: {published_page: 721, pdf_page_index: 8, table: '3', row: '19'}}, duration_h: {state: {tag: value, value: 11}, locator: {published_page: 721, pdf_page_index: 8, table: '3', row: '19'}}, hydrogen_partial_pressure_bar: *tachibana_h2_7p2e7}}
             - {row_as_printed: '20', T_C: 1300, duration_h: 23, mass_loss_pct: 4.0, locator: {published_page: 721, pdf_page_index: 8, table: '3', row: '20'}, point_conditions: {temperature_K: {state: {tag: value, value: '1573.15'}, locator: {published_page: 721, pdf_page_index: 8, table: '3', row: '20'}}, duration_h: {state: {tag: value, value: 23}, locator: {published_page: 721, pdf_page_index: 8, table: '3', row: '20'}}, hydrogen_partial_pressure_bar: *tachibana_h2_7p2e7}}

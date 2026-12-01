@@ -491,6 +491,217 @@ def test_nakano_numeric_runs_emit_stable_mass_loss_points(migrated_targets) -> N
     )
 
 
+def test_nakano_run_conditions_keep_located_initial_charges_and_green_values(
+    migrated_targets,
+) -> None:
+    source_id = "nakano-hashimoto-2020-bubbles-to-chondrites-i"
+    extract = yaml.safe_load(
+        (_REPO_ROOT / "data/literature/extracts" / f"{source_id}.yaml").read_text()
+    )
+    raw = next(
+        observation
+        for observation in extract["species"]["SiO2"]["observations"]
+        if observation["observation_id"] == "nakano_2020_mass_loss_selected_runs"
+    )
+    values = raw["values"]
+    crop_p3 = "93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc"
+    bench = extract["benches"][0]
+    assert bench["method"]["state"]["value"] == (
+        "cw-CO2 laser heating with inert-gas cooling"
+    )
+    assert '"A cw-CO2 laser"' in bench["method"]["locator"]["note"]
+    assert crop_p3 in bench["method"]["locator"]["note"]
+    orifice = bench["geometry"]["orifice_diameter_m"]
+    assert orifice["state"] == {"tag": "unknown", "reason": "not_published"}
+    assert crop_p3 in orifice["locator"]["note"]
+
+    assert values["composition_role"]["value"] == "initial_charge_only"
+    role_note = values["composition_role"]["locator"]["note"]
+    assert (
+        '"Using the two different, initial compositions in experiments"'
+        in role_note
+    )
+    assert crop_p3 in role_note
+    experiment = next(
+        experiment
+        for experiment in extract["experiments"]
+        if experiment["experiment_id"] == "laser-boiling-series"
+    )
+    sample = experiment["sample"]
+    assert "3 mm" in sample["form"]["state"]["value"]
+    assert "2.3 mm" in sample["form"]["state"]["value"]
+    assert (
+        "adjusted for their shape and weight"
+        in sample["form"]["locator"]["note"]
+    )
+    assert crop_p3 in sample["form"]["locator"]["note"]
+    assert sample["container"]["state"] == {
+        "tag": "unknown",
+        "reason": "not_published",
+    }
+    assert crop_p3 in sample["container"]["locator"]["note"]
+    pressure = experiment["pressure_environment"]
+    pressure_note = pressure["total_pressure_Pa"]["locator"]["note"]
+    assert '"total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"' in pressure_note
+    assert crop_p3 in pressure_note
+    assert pressure["sweep_gas"]["state"] == {
+        "tag": "unknown",
+        "reason": "not_representable_as_single_sweep_gas",
+    }
+    assert crop_p3 in pressure["sweep_gas"]["locator"]["note"]
+    phase_note = raw["locator"]["note"]
+    assert (
+        '"After melting, the sample charge keeps its single rounded liquid body"'
+        in phase_note
+    )
+    assert (
+        "e8f02310730e5d4ec70556491d9139f213ba789dfd15890c3c8dca309361165e"
+        in phase_note
+    )
+    apparatus = next(
+        observation
+        for observation in extract["species"]["SiO2"]["observations"]
+        if observation["observation_id"]
+        == "nakano_2020_apparatus_and_run_conditions"
+    )
+    assert "Re wire (0.5 mm in diameter)" in apparatus["locator"]["note"]
+    assert crop_p3 in apparatus["locator"]["note"]
+
+    expected_rows = (
+        (114, "L200", "Lsil", 200, "0.3Ar + 0.01H2 bar", 2603, 14, 0.01480, 9.3),
+        (115, "L200", "Lsil", 200, "0.3Ar + 0.01H2 bar", 2928, 20, 0.01407, "?"),
+        (132, "L200", "Lsil", 200, "0.3Ar + 0.01H2 bar", 2183, 8, 0.01497, 97.4),
+        (138, "L200", "Lsil", 200, "0.3Ar bar", 2799, 24, 0.01501, 104.0),
+        (117, "L50", "Lsil", 50, "0.3Ar + 0.01H2 bar", 2613, 31, 0.01508, 32.7),
+        (123, "L50", "Lsil", 50, "0.3Ar + 0.01H2 bar", 2695, 140, 0.01481, 41.9),
+        (91, "A200", "Allende", 200, "0.3Ar + 0.01H2 bar", 2608, 8, 0.01437, 117.0),
+        (103, "A50", "Allende", 50, "0.3Ar + 0.01H2 bar", 2177, 34, 0.01429, 23.1),
+        (109, "A50", "Allende", 50, "0.3Ar + 0.01H2 bar", 2559, 417, 0.01419, 53.1),
+    )
+    actual_rows = tuple(
+        (
+            row["run"],
+            row["group"],
+            row["material"],
+            row["laser_power_W"],
+            row["ambient_gas"],
+            row["Tmax_C"],
+            row["heating_duration_s"],
+            row["sample_initial_weight_g"],
+            row["mass_loss_wt_pct"],
+        )
+        for row in values["runs"]
+    )
+    assert actual_rows == expected_rows
+
+    expected_compositions = {
+        "Lsil": (
+            ("NaO0.5", "0.0182"),
+            ("MgO", "0.3729"),
+            ("AlO1.5", "0.0288"),
+            ("SiO2", "0.4098"),
+            ("KO0.5", "0.0068"),
+            ("CaO", "0.0222"),
+            ("TiO2", "0.0078"),
+            ("CrO1.5", "0.0041"),
+            ("MnO", "0.0046"),
+            ("FeO", "0.1248"),
+        ),
+        "Allende": (
+            ("NaO0.5", "0.0084"),
+            ("MgO", "0.3519"),
+            ("AlO1.5", "0.0340"),
+            ("SiO2", "0.3282"),
+            ("KO0.5", "0.0004"),
+            ("CaO", "0.0247"),
+            ("TiO2", "0.0010"),
+            ("CrO1.5", "0.0039"),
+            ("MnO", "0.0015"),
+            ("FeO", "0.2460"),
+        ),
+    }
+    for row in values["runs"]:
+        composition = row["point_conditions"]["composition"]
+        assert composition["state"]["tag"] == "value"
+        composition_value = composition["state"]["value"]
+        assert composition_value["basis"] == "printed_oxides"
+        assert composition_value["amount_basis"] == "mole_fraction"
+        assert tuple(
+            tuple(component) for component in composition_value["components"]
+        ) == expected_compositions[row["material"]]
+        composition_note = composition["locator"]["note"]
+        assert (
+            '"The bulk chemical compositions of starting materials (mol%)"'
+            in composition_note
+        )
+        assert (
+            "6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd"
+            in composition_note
+        )
+        row_locator = row["locator"]
+        expected_page = 7 if row["run"] in {103, 109} else 6
+        expected_crop = (
+            "9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3"
+            if expected_page == 7
+            else "ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6"
+        )
+        assert row_locator["page"] == expected_page
+        assert row_locator["table"] == "2"
+        assert row_locator["record"] == f"Run {row['run']}"
+        assert expected_crop in row_locator["note"]
+        assert f'Quote: Tmax cell "{row["Tmax_C"]}"' in row_locator["note"]
+        assert (
+            f'Heating Duration cell "{row["heating_duration_s"]}"'
+            in row_locator["note"]
+        )
+        atmosphere = row["point_conditions"]["atmosphere"]
+        assert atmosphere["state"]["value"] == row["ambient_gas"]
+        assert atmosphere["locator"].get("page") in {3, 6}
+
+    points = [
+        observation
+        for observation in _source_observations(migrated_targets, source_id)
+        if "nakano_2020_mass_loss_selected_runs::T=" in observation.observation_id
+        and observation.value.kind is ValueKind.POINT
+    ]
+    assert len(points) == 8
+    for observation in points:
+        composition = observation.point_conditions["composition"]
+        assert composition.state.is_value
+        assert composition.state.value.proxy_flag == "initial_charge_only"
+        assert composition.locator.page == 2
+        assert composition.locator.table == "1"
+        temperature = observation.point_conditions["temperature_K"]
+        duration = observation.point_conditions["heating_duration_s"]
+        atmosphere = observation.point_conditions["atmosphere"]
+        assert temperature.state.is_value and temperature.locator is not None
+        assert duration.state.is_value and duration.locator is not None
+        assert atmosphere.state.is_value and atmosphere.locator is not None
+        identity_composition = observation.identity.composition
+        assert identity_composition is not None and identity_composition.is_value
+        assert identity_composition.value.proxy_flag == "initial_charge_only"
+        assert tuple(
+            (name, str(amount))
+            for name, amount in composition.state.value.components
+        ) == expected_compositions[observation.identity.species.formula]
+        assert temperature.state.value == observation.identity.temperature_K.value
+
+    migrated_experiment = next(
+        experiment
+        for experiment in migrated_targets.experiments.values()
+        if experiment.experiment_id.endswith(
+            "::experiment::laser-boiling-series"
+        )
+    )
+    assert "3 mm" in migrated_experiment.sample.form.state.value
+    assert "2.3 mm" in migrated_experiment.sample.form.state.value
+    sample_mass = migrated_experiment.sample.mass_kg.state.value
+    assert sample_mass.point == Decimal("0.000015")
+    assert sample_mass.approximate is True
+    assert migrated_experiment.sample.container.state.is_unknown
+    assert migrated_experiment.sample.container.state.reason == "not_published"
+
+
 def test_halwax_figure_only_pressures_have_no_numeric_points(migrated_targets) -> None:
     observations = _source_observations(migrated_targets, "kems-031-halwax-2024")
     assert not any(
