@@ -261,10 +261,17 @@ def test_stated_polymorph_is_not_replaced_by_the_stable_crystal() -> None:
     quartz = _with_activity_reference_polymorph(reference.identity, "quartz")
     reference = replace(reference, identity=quartz)
     comparison = fusion_comparison_reference(reference, engine=Engine.OPENIMCC)
-    assert any(
-        "tables=O-037/O-038" in notice.reason
+    notice = next(
+        notice
         for notice in comparison.notices
+        if notice.reason.startswith("reference_converted_via_fusion;")
     )
+    # The named quartz identity selects O-037/O-038 even though the stable
+    # solid can differ. Round 6 moved pair diagnostics from the reason into
+    # Notice.band; keep this test on the owner's selected pair, not its field.
+    assert "tables=O-037/O-038" in (notice.band or "")
+    assert "tables=O-035/O-038" not in (notice.band or "")
+    assert comparison.identity.reference_state.value.endmember.phase.value is Phase.L
     assert not any(
         notice.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
         for notice in comparison.notices

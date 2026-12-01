@@ -17567,6 +17567,15 @@ def test_fusion_verdict_mutation_reaches_every_shared_consumer(
     assert "dG_fus_sigma=2 kJ/mol" in changed[4].band
     assert changed_band in changed[5].status
     assert "dG_fus_sigma=2 kJ/mol" in changed[5].status
+    for diagnostic in (
+        changed[1].band,
+        changed[4].band,
+        changed[5].status,
+    ):
+        assert "liquid_status=metastable" in diagnostic
+        assert "liquid_standard_certification=outside" in diagnostic
+        assert "certified_band_K=[1696,4500.0]" in diagnostic
+        assert "mismatch_interpretation=" in diagnostic
 
 
 def test_unknown_polymorph_with_multiple_solid_tables_uses_lowest_janaf_gibbs() -> None:
@@ -17802,19 +17811,165 @@ def test_single_table_cao_conversion_keeps_value_and_reports_unbanded_tables() -
     assert comparison.value.point == Decimal("0.03698396471321415622463886555")
     assert len(comparison.notices) == 1
     conversion_notice = comparison.notices[0]
-    assert "offset_dex=+0.9091077886543268821557037928" in conversion_notice.reason
-    assert "converted_activity_liquid=0.03698396471321415622463886555" in (
-        conversion_notice.reason
+    assert conversion_notice.reason == (
+        "reference_converted_via_fusion; reference-state conversion (not model error); "
+        "oxide=CaO; source_activity_solid=0.3; "
+        "converted_activity_liquid=0.03698396471321415622463886555; "
+        "offset_dex=+0.9091077886543268821557037928; "
+        "DeltaG_fus=32.59870 kJ/mol; T=1873 K; JANAF_Tm=3200.0 K; "
+        "distance_below_JANAF_Tm=1327.0 K; accepted_Tm~2886 K; "
+        "table/accepted melting-point mismatch adds uncertainty to the "
+        "metastable-liquid reference; "
+        "source_sha256=b6a05e07aa1156d58ec9fa701a4c3e338dbbde38c0c6c16660a23c57aac7563d/"
+        "44546e962fd516f7e9cf035429593916440008b7f81c06b5915da86b1203d072"
     )
-    assert f"DeltaG_fus={fusion.delta_g_fus_kJ_per_mol} kJ/mol" in conversion_notice.reason
-    assert f"JANAF_Tm={fusion.crossing_K} K" in conversion_notice.reason
-    assert fusion.mismatch_interpretation in conversion_notice.reason
-    assert f"source_sha256={fusion.source_sha256[0]}/{fusion.source_sha256[1]}" in (
-        conversion_notice.reason
+    assert conversion_notice.band == (
+        "JANAF fusion crossing 3200.0 K; JANAF_minus_accepted_Tm=314.0 K; "
+        "accepted_Tm_band=unbanded; band_relation=unbanded; "
+        "liquid_status=metastable; tables=Ca-027/Ca-028"
     )
-    assert conversion_notice.band == fusion.band_diagnostic
-    assert "accepted_Tm_band=unbanded" in conversion_notice.band
-    assert "tables=Ca-027/Ca-028" in conversion_notice.band
+
+
+def test_fusion_residual_uses_only_the_verdict_actually_applied() -> None:
+    from simulator.battery.score import fusion_comparison_reference
+
+    uncertainty = Uncertainty(
+        kind=UncertaintyKind.PRINTED,
+        verbatim="±0.10 dex",
+        locator=F.loc(page=4, table="2"),
+        value=Decimal("0.10"),
+        basis="dex",
+    )
+
+    def make_reference(
+        observation_id: str,
+        formula: str,
+        temperature: Decimal,
+        polymorph: str | None,
+        *,
+        phase: Phase = Phase.CR,
+    ):
+        experiment = F.kems_experiment()
+        identity = _with_activity_reference_polymorph(
+            F.activity_identity(
+                formula=formula,
+                T_K=temperature,
+                endmember_phase=phase,
+                component_basis=formula,
+            ),
+            polymorph,
+        )
+        return replace(
+            F.observation(
+                observation_id,
+                experiment.experiment_id,
+                identity,
+                Decimal("0.3"),
+                evidence=EvidenceClass.MEASURED_DIRECT,
+                source_id=observation_id,
+            ),
+            uncertainty=uncertainty,
+        ), experiment
+
+    # O-035/O-038 at 1995 K is already on the natural-liquid branch. The
+    # conversion returns the unchanged value and no applied fusion verdict,
+    # so this residual keeps the row's printed band without inventing a
+    # conversion-uncertainty refusal.
+    natural_reference, natural_experiment = make_reference(
+        "fusion-residual-natural-high-cristobalite",
+        "SiO2",
+        Decimal("1995"),
+        "cristobalite_high",
+    )
+    natural_conversion = fusion_comparison_reference(
+        natural_reference, engine=Engine.INTERNAL_ANALYTICAL
+    )
+    natural_residual, _ = compile_residual(
+        natural_reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=_context(
+            F.work(), natural_experiment, natural_reference, review="reviewed"
+        ),
+        prediction=_predict(
+            natural_conversion.value.point, natural_conversion.identity
+        ),
+    )
+    assert natural_conversion.value.point == natural_reference.value.point
+    assert natural_residual.numeric is not None
+    assert natural_residual.numeric.decision_band is not None
+    assert natural_residual.refusal is None
+    assert not any(
+        notice.reason == "conversion_uncertainty_unprinted"
+        for notice in natural_residual.notices
+    )
+
+    # With no polymorph axis, CaO's one eligible crystal table still produces
+    # a real numeric fusion conversion. Its unprinted JANAF uncertainty must
+    # therefore reach the residual as a typed no-band refusal.
+    unset_reference, unset_experiment = make_reference(
+        "fusion-residual-unset-polymorph",
+        "CaO",
+        Decimal("1873"),
+        None,
+    )
+    unset_identity = _without_activity_reference_polymorph(
+        unset_reference.identity
+    )
+    unset_reference = replace(unset_reference, identity=unset_identity)
+    unset_conversion = fusion_comparison_reference(
+        unset_reference, engine=Engine.INTERNAL_ANALYTICAL
+    )
+    unset_residual, _ = compile_residual(
+        unset_reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=_context(
+            F.work(), unset_experiment, unset_reference, review="reviewed"
+        ),
+        prediction=_predict(unset_conversion.value.point, unset_conversion.identity),
+    )
+    assert unset_conversion.value.point != unset_reference.value.point
+    assert unset_residual.numeric is not None
+    assert unset_residual.numeric.decision_band is None
+    assert unset_residual.refusal is not None
+    assert unset_residual.refusal.detail["reason"] == (
+        "conversion_uncertainty_unprinted"
+    )
+
+    # MAGEMin infers the omitted MgO crystal as periclase, its native target.
+    # The source and target pair cancel exactly, so the number is unchanged and
+    # no fusion verdict was applied to this residual.
+    magemin_reference, magemin_experiment = make_reference(
+        "fusion-residual-mgo-inferred-target",
+        "MgO",
+        Decimal("1873"),
+        None,
+    )
+    magemin_reference = replace(
+        magemin_reference,
+        identity=_without_activity_reference_polymorph(
+            magemin_reference.identity
+        ),
+    )
+    magemin_conversion = fusion_comparison_reference(
+        magemin_reference, engine=Engine.MAGEMIN
+    )
+    magemin_prediction = replace(
+        _predict(magemin_conversion.value.point, magemin_conversion.identity),
+        engine=Engine.MAGEMIN,
+        channel="magemin",
+    )
+    magemin_residual, _ = compile_residual(
+        magemin_reference,
+        Engine.MAGEMIN,
+        context=_context(
+            F.work(), magemin_experiment, magemin_reference, review="reviewed"
+        ),
+        prediction=magemin_prediction,
+    )
+    assert magemin_conversion.value.point == magemin_reference.value.point
+    assert magemin_residual.numeric is not None
+    assert magemin_residual.numeric.decision_band is not None
+    assert magemin_residual.refusal is None
 
 
 def test_rejected_cao_reference_polymorph_is_not_converted_or_scored() -> None:

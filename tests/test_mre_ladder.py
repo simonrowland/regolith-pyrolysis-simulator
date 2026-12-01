@@ -311,6 +311,31 @@ def test_already_liquid_mre_segments_need_no_fusion_correction(oxide):
     assert ref.status == "ok"
 
 
+def test_mre_keeps_natural_liquid_status_separate_from_certification_at_1695_9_K():
+    from decimal import Decimal
+    from simulator.reference_data.janaf import janaf_fusion_energy
+
+    temperature = Decimal("1695.9")
+    fusion = janaf_fusion_energy("SiO2(II)", temperature)
+    assert fusion.liquid_status == "natural"
+    assert fusion.liquid_standard_certification == "outside"
+    assert fusion.liquid_standard_certified_band_K is not None
+    assert fusion.liquid_standard_certified_band_K[0] == Decimal("1696")
+
+    reference = mre_ladder.mre_decomposition_voltage_reference(
+        "SiO2", temperature_K=float(temperature)
+    )
+    assert reference is not None
+    assert reference.authoritative is False
+    assert reference.status.startswith("out_of_domain:natural_liquid_standard;")
+    assert "liquid_status=natural" in reference.status
+    assert "liquid_standard_certification=outside" in reference.status
+    assert "certified_band_K=[1696," in reference.status
+    assert f"mismatch_interpretation={fusion.mismatch_interpretation}" in (
+        reference.status
+    )
+
+
 def test_missing_fusion_input_refuses_without_static_fallback(monkeypatch):
     import math
 
