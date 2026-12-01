@@ -9515,32 +9515,54 @@ def test_candidate_migration_preserves_green_ids_for_related_sources(
 
 
 def test_demaria_1973_reuses_smales_12022_alternate_assay_map() -> None:
-    extract = yaml.safe_load(
-        (
-            REPO_ROOT
-            / "data"
-            / "literature"
-            / "extracts"
-            / "kems-023-demaria-1973.yaml"
-        ).read_text(encoding="utf-8")
+    source_text = (
+        REPO_ROOT
+        / "data"
+        / "literature"
+        / "extracts"
+        / "kems-023-demaria-1973.yaml"
+    ).read_text(encoding="utf-8")
+    alternate_assay_anchor = "smales_12022_alternate_alkali_assay_wt_pct"
+    assert source_text.count(f"&{alternate_assay_anchor}") == 1
+    anchor_offset = source_text.index(f"&{alternate_assay_anchor}")
+    value_offset = source_text.index("Na2O: 0.23", anchor_offset)
+    mutated_source_text = (
+        source_text[:value_offset]
+        + source_text[value_offset:].replace("Na2O: 0.23", "Na2O: 0.24", 1)
     )
-    quoted_na = next(
-        observation
-        for observation in extract["species"]["Na"]["observations"]
-        if observation.get("observation_id")
-        == "demaria_1973_na_psat_table1_quoted_demaria_1971"
-    )
-    alternate_assays = [
-        point["point_conditions"]["composition_interlab_spread"]["state"][
-            "value"
-        ]["alternate_wt_pct"]
-        for point in quoted_na["values"]["series"]
-        if point.get("sample") == "12022"
-        and point.get("T_K") in (1300.0, 1400.0)
-    ]
-    assert len(alternate_assays) == 2
-    assert alternate_assays[0] is alternate_assays[1]
-    assert alternate_assays[0] == {"Na2O": 0.23, "K2O": 0.061}
+    for document_text, expected_alkalis in (
+        (source_text, {"Na2O": 0.23, "K2O": 0.061}),
+        (mutated_source_text, {"Na2O": 0.24, "K2O": 0.061}),
+    ):
+        extract = yaml.safe_load(document_text)
+        quoted_na = next(
+            observation
+            for observation in extract["species"]["Na"]["observations"]
+            if observation.get("observation_id")
+            == "demaria_1973_na_psat_table1_quoted_demaria_1971"
+        )
+        points = [
+            point
+            for point in quoted_na["values"]["series"]
+            if point.get("sample") == "12022"
+            and point.get("T_K") in (1300.0, 1400.0)
+        ]
+        assert len(points) == 2
+        base_assays = [
+            point["sample_oxide_composition_wt_pct"] for point in points
+        ]
+        alternate_assays = [
+            point["point_conditions"]["composition_interlab_spread"]["state"][
+                "value"
+            ]["alternate_wt_pct"]
+            for point in points
+        ]
+        assert base_assays[0] is base_assays[1]
+        assert alternate_assays[0] is alternate_assays[1]
+        assert all(
+            {oxide: assay[oxide] for oxide in expected_alkalis} == expected_alkalis
+            for assay in base_assays + alternate_assays
+        )
 
 
 @pytest.mark.xdist_group("migration-series-census")
