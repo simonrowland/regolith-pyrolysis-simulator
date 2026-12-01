@@ -474,6 +474,45 @@ def test_runner_rejects_malformed_campaign_stop_flags(
     }]
 
 
+def test_malformed_campaign_stop_keeps_valid_sibling_and_surfaces_flag(
+    monkeypatch,
+):
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: {"status": "ok", "run_metadata": {"marker": "ok"}},
+    )
+    valid_stop = {
+        "campaign": "C4",
+        "stop_reason": "time_cap",
+        "duration_h": 1,
+        "flags": [],
+    }
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(),
+        campaign_stops=(valid_stop, None),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["campaign_stops"] == [valid_stop]
+    assert payload["run_metadata"]["run_flags"] == [{
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "TypeError",
+        "index": 1,
+    }]
+
+
 def test_failure_payload_builds_per_hour_projection_once(monkeypatch):
     per_hour_projection_calls = []
     project_per_hour = runner_module._execution_per_hour_summary

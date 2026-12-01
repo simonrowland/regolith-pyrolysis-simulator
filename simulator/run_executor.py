@@ -50,7 +50,7 @@ from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.run_diagnostics import (
     UNRESOLVED_RUN_DIAGNOSTIC_CODE,
     guard_run_diagnostic,
-    unresolved_run_diagnostic,
+    serialize_diagnostic_flag,
     validated_diagnostic_flags,
 )
 from simulator.state import CampaignPhase, HourSnapshot
@@ -167,17 +167,10 @@ def campaign_stop_record(
         record["detail"] = str(detail)
     raw_flags = summary.get("flags", [])
     if isinstance(raw_flags, list):
-        flags = []
-        for index, flag in enumerate(raw_flags):
-            try:
-                serialized = json.loads(json.dumps(
-                    validated_diagnostic_flags([flag])[0],
-                    allow_nan=False,
-                ))
-            except Exception as exc:  # noqa: BLE001 -- isolate each flag
-                serialized = unresolved_run_diagnostic(exc)
-                serialized["index"] = index
-            flags.append(serialized)
+        flags = [
+            serialize_diagnostic_flag(flag, index)
+            for index, flag in enumerate(raw_flags)
+        ]
         if flags:
             record["flags"] = flags
     else:
@@ -660,7 +653,13 @@ class RunExecutor:
 
                         pending = session.pending_decision()
                         if pending is not None:
-                            return {"pending_decision": _decision_detail(pending)}
+                            return {
+                                "successors_not_reached": [],
+                                "pending_decision": _decision_detail(
+                                    pending,
+                                    decision_dependent=True,
+                                ),
+                            }
                         route_manager = copy.copy(sim.campaign_mgr)
                         route_record = copy.copy(sim.record)
                         route_record.decisions = list(sim.record.decisions)
