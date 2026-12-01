@@ -624,7 +624,12 @@ def test_campaign_stop_record_rejects_malformed_flags_collection(
 
 @pytest.mark.parametrize(
     "producer",
-    ["executor_compactor", "budget_context", "runner_projection"],
+    [
+        "executor_compactor",
+        "budget_context",
+        "runner_projection",
+        "runner_stop_field",
+    ],
 )
 def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
     producer: str,
@@ -778,7 +783,11 @@ def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
         campaign_stops=({
             "campaign": "C4",
             "stop_reason": "time_cap",
-            "duration_h": 3,
+            "duration_h": (
+                float("nan")
+                if producer == "runner_stop_field"
+                else 3
+            ),
             "flags": [before, malformed, after],
         },),
     )
@@ -786,16 +795,32 @@ def test_malformed_optional_diagnostic_keeps_confirmed_siblings(
     payload = run._build_output(execution)
 
     assert payload["run_metadata"]["marker"] == "fresh"
+    expected_duration = (
+        {
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "ValueError",
+        }
+        if producer == "runner_stop_field"
+        else 3
+    )
     assert payload["run_metadata"]["campaign_stops"] == [{
         "campaign": "C4",
         "stop_reason": "time_cap",
-        "duration_h": 3,
+        "duration_h": expected_duration,
         "flags": expected_flags,
     }]
-    assert payload["run_metadata"]["run_flags"] == [
-        *expected_flags,
-        expected_flags[1],
-    ]
+    expected_run_flags = [*expected_flags]
+    if producer == "runner_stop_field":
+        expected_run_flags.append({
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "ValueError",
+            "index": 0,
+            "field": "duration_h",
+        })
+    expected_run_flags.append(expected_flags[1])
+    assert payload["run_metadata"]["run_flags"] == expected_run_flags
 
 
 @pytest.mark.parametrize(

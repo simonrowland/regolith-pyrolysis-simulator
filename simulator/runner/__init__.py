@@ -1405,10 +1405,24 @@ class PyrolysisRun:
                                 "execution.campaign_stops must contain mappings"
                             )
                         item = dict(value)
-                        if "flags" in item:
-                            item["flags"] = serialize_diagnostic_flags(
-                                item["flags"]
-                            )
+                        for field_name, field_value in tuple(item.items()):
+                            if field_name == "flags":
+                                item[field_name] = serialize_diagnostic_flags(
+                                    field_value
+                                )
+                                continue
+                            try:
+                                item[field_name] = json.loads(json.dumps(
+                                    field_value,
+                                    allow_nan=False,
+                                ))
+                            except Exception as exc:  # noqa: BLE001 -- isolate field
+                                unresolved = unresolved_run_diagnostic(exc)
+                                item[field_name] = unresolved
+                                field_error = dict(unresolved)
+                                field_error["index"] = index
+                                field_error["field"] = field_name
+                                unresolved_entries.append(field_error)
                         serialized = json.loads(json.dumps(item, allow_nan=False))
                     except Exception as exc:  # noqa: BLE001 -- isolate entry
                         serialized = unresolved_run_diagnostic(exc)
