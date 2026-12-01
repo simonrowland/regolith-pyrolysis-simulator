@@ -463,7 +463,7 @@ def test_hour_budget_flag_reports_counts_and_active_campaign() -> None:
     assert payload["run_metadata"]["run_flags"] == list(run_flags)
 
 
-def test_zero_hour_budget_reports_active_campaign_without_advancing() -> None:
+def test_zero_hour_budget_does_not_report_consumed_budget() -> None:
     run = _run(hours=0)
     session = _started_test_session(run)
 
@@ -473,13 +473,7 @@ def test_zero_hour_budget_reports_active_campaign_without_advancing() -> None:
     assert execution.reason == ""
     assert execution.snapshots == ()
     assert session.simulator.melt.hour == 0
-    run_flags = getattr(execution, "run_flags", ())
-    assert len(run_flags) == 1
-    assert run_flags[0]["code"] == "run_hour_budget_exhausted_mid_campaign"
-    assert run_flags[0]["detail"]["campaign"] == "C2A"
-    assert run_flags[0]["detail"]["steps"] == 0
-    assert run_flags[0]["detail"]["limit"] == 0
-    assert run_flags[0]["detail"]["simulated_hours"] == 0
+    assert getattr(execution, "run_flags", ()) == ()
 
 
 def test_run_executor_uses_caller_budget_when_config_hours_zero() -> None:
@@ -871,6 +865,7 @@ def test_fresh_runner_output_clears_stale_run_flags_override(
             "started_at_utc": "2026-05-30T00:00:00Z",
             "kernel_commit_sha": "run-executor-fixture",
             "run_flags": [stale_flag],
+            "campaign_stops": [{"campaign": "stale"}],
         },
     )
     session = _started_test_session(run)
@@ -888,7 +883,42 @@ def test_fresh_runner_output_clears_stale_run_flags_override(
 
     payload = run._build_output(execution)
 
-    assert payload["run_metadata"]["run_flags"] == []
+    assert "run_flags" not in payload["run_metadata"]
+    assert "campaign_stops" not in payload["run_metadata"]
+
+
+def test_fresh_runner_output_clears_stale_stops_when_all_current_stops_rejected(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    run = _run(
+        hours=1,
+        run_metadata_overrides={
+            "started_at_utc": "2026-05-30T00:00:00Z",
+            "kernel_commit_sha": "run-executor-fixture",
+            "campaign_stops": [{"campaign": "stale"}],
+        },
+    )
+    session = _started_test_session(run)
+    monkeypatch.setattr(
+        "simulator.run_executor.drive_session",
+        lambda target, *_args, **_kwargs: _one_step_then_return(
+            target,
+            "campaign_complete",
+        ),
+    )
+
+    execution = RunExecutor().execute_session(session, hours=1)
+    execution = replace(execution, campaign_stops=(None,))
+
+    payload = run._build_output(execution)
+
+    assert "campaign_stops" not in payload["run_metadata"]
+    assert payload["run_metadata"]["run_flags"] == [{
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "TypeError",
+        "index": 0,
+    }]
 
 
 @pytest.mark.parametrize("successor_hours", [3, 5])
