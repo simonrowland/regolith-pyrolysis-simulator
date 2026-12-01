@@ -5182,6 +5182,8 @@ def _fusion_comparison_reference_with_verdict(
         native_state = replace(standard_state, endmember=native_endmember)
         native_identity = replace(identity, reference_state=State.of(native_state))
         if conversion_uncertainty.combination == "exact_pair_cancellation":
+            if native_identity == identity:
+                return reference, None
             return replace(reference, identity=native_identity), None
 
         pair_diagnostics = ["target_pair=" + target_pair.band_diagnostic]
