@@ -239,3 +239,37 @@ def test_two_wall_scaling_rolls_back_only_the_unmaterializable_reaction(
     assert proposal.credits[other_wall]["Na2O"] == large / 2.0
     assert proposal.credits[WALL]["Na2"] > 0.0
     assert all(value == 0.0 for value in proposal.atom_balance_proof.values())
+
+
+def test_zero_o2_keeps_oxygen_independent_capture_and_flags(formula_registry):
+    legs = [
+        {
+            "surface": "baffle", "stage_key": "stage_3", "account": None,
+            "vapour_mol": 1.0, "products_mol": {"Na2O": 1.0},
+            "oxygen_debit_mol": 0.5,
+        },
+        {
+            "surface": "baffle", "stage_key": "stage_3", "account": None,
+            "vapour_mol": 0.5, "products_mol": {"Na2": 0.5},
+            "oxygen_debit_mol": 0.0,
+        },
+    ]
+    result = PROVIDER().dispatch(request_for(
+        formula_registry, "Na2", 1.5, 0.0,
+        wall_reaction_booking={
+            "reaction_legs": legs,
+            "baffle_oxygen_debit_mol": 0.5,
+            "baffle_products_mol": {"Na2O": 1.0, "Na2": 0.5},
+        },
+    ))
+
+    assert result.status == "ok", result.diagnostic
+    assert result.transition is not None
+    assert result.transition.debits[OVERHEAD] == {"Na2": 0.5}
+    assert result.transition.credits["process.condensation_train"] == {"Na2": 0.5}
+    assert all(value == 0.0 for value in result.transition.atom_balance_proof.values())
+    flag = result.diagnostic["flags"][0]
+    assert flag["code"] == "overhead_o2_supply_limited"
+    assert flag["demanded_mol"] == 0.5
+    assert flag["available_mol"] == 0.0
+    assert flag["f"] == 0.0
