@@ -8338,9 +8338,6 @@ def _cell_notices_scoped_to_cao_activity(
     species_formula: str,
 ) -> tuple[Notice, ...]:
     """Keep CaSiO3 model caveats on the CaO activity derived from that cell."""
-    from engines.alphamelts.domain import (
-        MELTS_CASIO3_HHR_CAVEAT_PHRASE,
-    )
     from simulator.battery.notice_scope import is_casio3_fusion_notice
 
     notices = cell_notices(quantity, engine, cell)
@@ -8354,13 +8351,6 @@ def _cell_notices_scoped_to_cao_activity(
         for notice in notices
         if not (
             is_casio3_fusion_notice(notice.kind, notice.origin)
-            or (
-                notice.kind in {
-                    NoticeKind.ENGINE_MODEL_CAVEAT,
-                    NoticeKind.OUT_OF_CERTIFIED_BAND,
-                }
-                and MELTS_CASIO3_HHR_CAVEAT_PHRASE in notice.reason
-            )
         )
     )
 
@@ -8368,59 +8358,20 @@ def _cell_notices_scoped_to_cao_activity(
 def _casio3_phase_identity_notices(
     temperature_K: Decimal | float | None,
 ) -> tuple[Notice, ...]:
-    """Report the cited MELTS species identity and 1000 K polytype gap."""
-    notices = [
+    """Render the thermochemistry owner's phase identity decisions."""
+    from simulator.melt_backend.pure_phase_janaf_score import (
+        casio3_phase_identity_disclosures,
+    )
+
+    return tuple(
         Notice(
-            kind=NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME,
+            kind=kind,
             affected_quantities=(Quantity.ACTIVITY,),
-            reason=(
-                'phase_identity_by_species_name: at ThermoEngine pin '
-                'df7a5f4609116a83bf40a5a352a19e3826a822d9, '
-                'thermoengine/data/databases/BermanPurePhases.csv '
-                '(SHA-256 '
-                'c8f4071575670cbe1f4d5852f99c6cb5c32689935635926092b2f4693b86e56f) '
-                'lines 69-70 read "Wo,Wollastonite," and '
-                '"pWo,Pseudowollastonite,". The cited source for both phase '
-                'records is Berman (1988), "Thermodynamic data for minerals," '
-                'Journal of Petrology 29(2), 445-522: Table 1, pp. 457-458, '
-                'lists Wollastonite/Wo and Pseudowollastonite/pWo with formula '
-                'CaSiO3; Table 2, p. 459, gives their standard-state data. '
-                'ThermoEngine Berman enumeration returns (63, Wollastonite, '
-                'CaSiO3) and (64, Pseudowollastonite, CaSiO3). '
-                'USGS Open-File 80-908, printed p. 99 identifies '
-                '"Cyclowollastonite (=Pseudowollastonite, triclinic, '
-                'dimorphous with Wollastonite)". '
-                'Yang & Prewitt (1999), American Mineralogist 84, p. 1902, '
-                'describes "alternate stacking of layers of ternary '
-                '(Si3O9) tetrahedral rings" for pseudowollastonite. '
-                'Prewitt & Buerger (1963), MSA Special Paper 1, p. 293, '
-                'confirms wollastonite triclinic cells and states that '
-                '"the silicate chains have repeat units of three tetrahedra". '
-                'Thus HHR wollastonite and MELTS Wo are the same species at '
-                '1000 K, and HHR cyclowollastonite and MELTS pWo '
-                '(pseudowollastonite) are the same species at 1400 K.'
-            ),
+            reason=reason,
             origin='simulator.battery.score._casio3_phase_identity_notices',
-        ),
-    ]
-    if temperature_K == 1000.0:
-        notices.append(
-            Notice(
-                kind=NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED,
-                affected_quantities=(Quantity.ACTIVITY,),
-                reason=(
-                    'wollastonite_polytype_unstated: the 1000 K HHR '
-                    'Wollastonite and MELTS Wo comparison is same-species, '
-                    'but neither dataset states whether its Gibbs energy is '
-                    'for triclinic 1T or monoclinic 2M (parawollastonite). '
-                    'Their Gibbs energies are close but not identical; this '
-                    'polytype disclosure applies only to the 1000 K '
-                    'Wollastonite comparison.'
-                ),
-                origin='simulator.battery.score._casio3_phase_identity_notices',
-            )
         )
-    return tuple(notices)
+        for kind, reason in casio3_phase_identity_disclosures(temperature_K)
+    )
 
 
 def stated_pure_substance_reservoir(identity: Identity) -> tuple[str, str] | None:
@@ -17071,13 +17022,9 @@ def _predict_with_engine(
         from simulator.melt_backend.pure_phase_janaf_score import (
             CASIO3_ELEMENT_TRANSITION_BASIS_NOTE,
             CASIO3_HHR_GIBBS_UNCERTAINTY_KJ_MOL,
-            CASIO3_HHR_1400_GIBBS_SOURCE_SPREAD_KJ_MOL,
-            CASIO3_HHR_1400_GIBBS_SOURCE_VALUES_KJ_MOL,
             CASIO3_HHR_PHASE_TRANSITION_K,
             CASIO3_HHR_PRESSURE_TERM_J_MOL,
-            MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL,
-            MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL,
-            casio3_element_basis_mixed_kJ_mol,
+            casio3_hhr_route2_comparisons,
             cao_activity_from_melts_exchange_mu,
         )
 
@@ -17156,19 +17103,18 @@ def _predict_with_engine(
                     )
                 if value is not None:
                     authority = Authority.BRIDGE
+                    hhr_comparison_1000, hhr_comparison_1400 = (
+                        casio3_hhr_route2_comparisons()
+                    )
                     hhr_1400_source_values = dict(
-                        CASIO3_HHR_1400_GIBBS_SOURCE_VALUES_KJ_MOL
+                        hhr_comparison_1400.source_values_kJ_mol
                     )
                     hhr_1400_source_values_text = ', '.join(
                         f'{name} {value:+.3f}'
                         for name, value in hhr_1400_source_values.items()
                     )
-                    basis_shift_1000_kJ_mol, basis_rounding_1000_kJ_mol = (
-                        casio3_element_basis_mixed_kJ_mol(1000.0)
-                    )
-                    basis_shift_1400_kJ_mol, basis_rounding_1400_kJ_mol = (
-                        casio3_element_basis_mixed_kJ_mol(1400.0)
-                    )
+                    assert hhr_comparison_1400.source_spread_kJ_mol is not None
+                    assert hhr_comparison_1400.selected_reference_kJ_mol is not None
                     notices = union_notices(
                         notices,
                         (
@@ -17186,26 +17132,30 @@ def _predict_with_engine(
                                     'that is not the B1544 pressure. HHR B1544 changes to '
                                     f'cyclowollastonite above '
                                     f'{CASIO3_HHR_PHASE_TRANSITION_K:g} K. '
-                                    'At 1400 K the HHR source values '
+                                    f'At {hhr_comparison_1400.temperature_K:g} K '
+                                    'the HHR source values '
                                     '(reference/wollastonite/cyclowollastonite) '
                                     f'are {hhr_1400_source_values_text} kJ/mol; '
                                     f'their spread is '
-                                    f'{CASIO3_HHR_1400_GIBBS_SOURCE_SPREAD_KJ_MOL:.3f} '
+                                    f'{hhr_comparison_1400.source_spread_kJ_mol:.3f} '
                                     'kJ/mol. The selected reference-row value '
-                                    f'is {hhr_1400_source_values["reference"]:+.3f} '
+                                    f'is {hhr_comparison_1400.selected_reference_kJ_mol:+.3f} '
                                     'kJ/mol. '
                                     'The separate contrasts are '
-                                    f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL / J_PER_KJ:+.3f} '
-                                    'kJ/mol at 1000 K (wollastonite) and '
-                                    f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL / J_PER_KJ:+.3f} '
-                                    'kJ/mol at 1400 K (cyclowollastonite), '
+                                    f'{hhr_comparison_1000.residual_J_mol / J_PER_KJ:+.3f} '
+                                    f'kJ/mol at {hhr_comparison_1000.temperature_K:g} K '
+                                    f'({hhr_comparison_1000.phase}) and '
+                                    f'{hhr_comparison_1400.residual_J_mol / J_PER_KJ:+.3f} '
+                                    f'kJ/mol at {hhr_comparison_1400.temperature_K:g} K '
+                                    f'({hhr_comparison_1400.phase}), '
                                     'separate temperatures '
                                     'and phases, not a trend or average. The '
-                                    '1400 K element_basis_mixed shift is '
-                                    f'{basis_shift_1400_kJ_mol:+.4f} ±'
-                                    f'{basis_rounding_1400_kJ_mol:.3f} kJ/mol '
+                                    f'{hhr_comparison_1400.temperature_K:g} K '
+                                    'element_basis_mixed shift is '
+                                    f'{hhr_comparison_1400.element_basis_shift_kJ_mol:+.4f} ±'
+                                    f'{hhr_comparison_1400.element_basis_rounding_kJ_mol:.3f} kJ/mol '
                                     f'next to the '
-                                    f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL / J_PER_KJ:+.3f} '
+                                    f'{hhr_comparison_1400.residual_J_mol / J_PER_KJ:+.3f} '
                                     'kJ/mol residual and exceeds HHR '
                                     f'±{CASIO3_HHR_GIBBS_UNCERTAINTY_KJ_MOL:g} '
                                     'kJ/mol; it is not added '
@@ -17216,7 +17166,7 @@ def _predict_with_engine(
                                     'No residual is inferred at other row '
                                     'temperatures, including 1933 K where HHR '
                                     'has no row. The '
-                                    f'{MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL:.3f} '
+                                    f'{hhr_comparison_1400.residual_J_mol:.3f} '
                                     'J/mol pin is '
                                     'disclosure-only and never corrects μ_CaO.'
                                 ),
@@ -17241,13 +17191,17 @@ def _predict_with_engine(
                                     'casio3_element_basis_mixed_kJ_mol'
                                 ),
                                 band=(
-                                    f'1000 K: {basis_shift_1000_kJ_mol:+.4f} '
-                                    f'±{basis_rounding_1000_kJ_mol:.3f} kJ/mol; '
-                                    f'1400 K: {basis_shift_1400_kJ_mol:+.4f} '
-                                    f'±{basis_rounding_1400_kJ_mol:.3f} kJ/mol'
+                                    f'{hhr_comparison_1000.temperature_K:g} K: '
+                                    f'{hhr_comparison_1000.element_basis_shift_kJ_mol:+.4f} '
+                                    f'±{hhr_comparison_1000.element_basis_rounding_kJ_mol:.3f} '
+                                    f'kJ/mol; {hhr_comparison_1400.temperature_K:g} K: '
+                                    f'{hhr_comparison_1400.element_basis_shift_kJ_mol:+.4f} '
+                                    f'±{hhr_comparison_1400.element_basis_rounding_kJ_mol:.3f} kJ/mol'
                                 ),
                             ),
-                            *_casio3_phase_identity_notices(1000.0),
+                            *_casio3_phase_identity_notices(
+                                hhr_comparison_1000.temperature_K
+                            ),
                         ),
                     )
                     if engine is Engine.ALPHAMELTS:

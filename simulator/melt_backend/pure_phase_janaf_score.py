@@ -68,7 +68,7 @@ from functools import lru_cache
 from pathlib import Path
 from typing import Callable, Iterable, Mapping, Optional, Tuple
 
-from simulator.battery.enums import StateTag
+from simulator.battery.enums import NoticeKind, StateTag
 from simulator.battery.polymorph_dictionary import (
     JANAF_TRANSITION_POLYMORPHS,
     canonicalize_janaf_transition,
@@ -144,6 +144,7 @@ MELTS_QUARTZ_ADJUSTMENT_KJ_MOL = -1.291
 # Preserve the 1400 K number only as a disclosure; never extend it to another T
 # or apply it to μ_CaO.
 CASIO3_HHR_PHASE_TRANSITION_K = 1398.0
+CASIO3_HHR_COMPARISON_TEMPERATURES_K = (1000.0, 1400.0)
 CASIO3_HHR_GIBBS_UNCERTAINTY_KJ_MOL = 0.608
 # HHR and JANAF use 1 bar / 0.1 MPa here, matching MELTS's 1 bar standard.
 CASIO3_HHR_PRESSURE_TERM_J_MOL = 0.0
@@ -217,6 +218,116 @@ def casio3_element_basis_mixed_kJ_mol(
         0.005 * temperature * sum(_CASIO3_ELEMENT_COUNTS.values()) / J_PER_KJ
     )
     return shift_kJ_mol, rounding_kJ_mol
+
+
+CASIO3_BERMAN_SPECIES_NAMES = (
+    ('Wo', 'Wollastonite'),
+    ('pWo', 'Pseudowollastonite'),
+)
+
+
+@dataclass(frozen=True)
+class Casio3HhrRoute2Comparison:
+    temperature_K: float
+    phase: str
+    residual_J_mol: float
+    element_basis_shift_kJ_mol: float
+    element_basis_rounding_kJ_mol: float
+    source_values_kJ_mol: tuple[tuple[str, float], ...] = ()
+    source_spread_kJ_mol: float | None = None
+    selected_reference_kJ_mol: float | None = None
+
+
+def casio3_hhr_route2_comparisons() -> tuple[Casio3HhrRoute2Comparison, ...]:
+    """Return the phase-labelled HHR Route 2 comparison inputs and shifts."""
+
+    temperature_wollastonite, temperature_cyclowollastonite = (
+        CASIO3_HHR_COMPARISON_TEMPERATURES_K
+    )
+    basis_1000 = casio3_element_basis_mixed_kJ_mol(
+        temperature_wollastonite,
+    )
+    basis_1400 = casio3_element_basis_mixed_kJ_mol(
+        temperature_cyclowollastonite,
+    )
+    source_values = CASIO3_HHR_1400_GIBBS_SOURCE_VALUES_KJ_MOL
+    selected_reference = dict(source_values)['reference']
+    return (
+        Casio3HhrRoute2Comparison(
+            temperature_K=temperature_wollastonite,
+            phase='wollastonite',
+            residual_J_mol=MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1000_J_MOL,
+            element_basis_shift_kJ_mol=basis_1000[0],
+            element_basis_rounding_kJ_mol=basis_1000[1],
+        ),
+        Casio3HhrRoute2Comparison(
+            temperature_K=temperature_cyclowollastonite,
+            phase='cyclowollastonite',
+            residual_J_mol=MELTS_CASIO3_HHR_SOLID_RESIDUAL_AT_1400_J_MOL,
+            element_basis_shift_kJ_mol=basis_1400[0],
+            element_basis_rounding_kJ_mol=basis_1400[1],
+            source_values_kJ_mol=source_values,
+            source_spread_kJ_mol=CASIO3_HHR_1400_GIBBS_SOURCE_SPREAD_KJ_MOL,
+            selected_reference_kJ_mol=selected_reference,
+        ),
+    )
+
+
+def casio3_phase_identity_disclosures(
+    temperature_K: Decimal | float | None,
+) -> tuple[tuple[NoticeKind, str], ...]:
+    """Return source-owned CaSiO3 identity disclosures for a comparison T."""
+
+    temperature_wollastonite, temperature_cyclowollastonite = (
+        CASIO3_HHR_COMPARISON_TEMPERATURES_K
+    )
+    (wo_symbol, wo_name), (pwo_symbol, pwo_name) = CASIO3_BERMAN_SPECIES_NAMES
+    identity_reason = (
+        'phase_identity_by_species_name: at ThermoEngine pin '
+        'df7a5f4609116a83bf40a5a352a19e3826a822d9, '
+        'thermoengine/data/databases/BermanPurePhases.csv '
+        '(SHA-256 '
+        'c8f4071575670cbe1f4d5852f99c6cb5c32689935635926092b2f4693b86e56f) '
+        f'lines 69-70 read "{wo_symbol},{wo_name}," and '
+        f'"{pwo_symbol},{pwo_name},". The cited source for both phase '
+        'records is Berman (1988), "Thermodynamic data for minerals," '
+        'Journal of Petrology 29(2), 445-522: Table 1, pp. 457-458, '
+        f'lists {wo_name}/{wo_symbol} and {pwo_name}/{pwo_symbol} with formula '
+        'CaSiO3; Table 2, p. 459, gives their standard-state data. '
+        f'ThermoEngine Berman enumeration returns (63, {wo_name}, '
+        f'CaSiO3) and (64, {pwo_name}, CaSiO3). '
+        'USGS Open-File 80-908, printed p. 99 identifies '
+        '"Cyclowollastonite (=Pseudowollastonite, triclinic, '
+        'dimorphous with Wollastonite)". '
+        'Yang & Prewitt (1999), American Mineralogist 84, p. 1902, '
+        'describes "alternate stacking of layers of ternary '
+        '(Si3O9) tetrahedral rings" for pseudowollastonite. '
+        'Prewitt & Buerger (1963), MSA Special Paper 1, p. 293, '
+        'confirms wollastonite triclinic cells and states that '
+        '"the silicate chains have repeat units of three tetrahedra". '
+        f'Thus HHR wollastonite and MELTS {wo_symbol} are the same species at '
+        f'{temperature_wollastonite:g} K, and HHR cyclowollastonite and '
+        f'MELTS {pwo_symbol} (pseudowollastonite) are the same species at '
+        f'{temperature_cyclowollastonite:g} K.'
+    )
+    disclosures = [
+        (NoticeKind.PHASE_IDENTITY_BY_SPECIES_NAME, identity_reason),
+    ]
+    if temperature_K == temperature_wollastonite:
+        disclosures.append(
+            (
+                NoticeKind.WOLLASTONITE_POLYTYPE_UNSTATED,
+                'wollastonite_polytype_unstated: the '
+                f'{temperature_wollastonite:g} K HHR Wollastonite and MELTS '
+                f'{wo_symbol} comparison is same-species, but neither dataset '
+                'states whether its Gibbs energy is for triclinic 1T or '
+                'monoclinic 2M (parawollastonite). Their Gibbs energies are '
+                'close but not identical; this polytype disclosure applies '
+                f'only to the {temperature_wollastonite:g} K Wollastonite '
+                'comparison.'
+            ),
+        )
+    return tuple(disclosures)
 
 
 CASIO3_FUSION_TEMPERATURE_K = 1817.0
