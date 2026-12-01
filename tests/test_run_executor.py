@@ -220,8 +220,9 @@ def test_campaign_count_uses_winning_c2a_staged_cap_for_progress():
     ) == pytest.approx(14 / 15)
 
 
-def test_campaign_stop_record_preserves_c2a_staged_flags():
-    flags = [
+@pytest.mark.parametrize(
+    "flag",
+    [
         {
             "type": "campaign_duration_rounded_up_to_step_grid",
             "configured_h": 9.0,
@@ -232,17 +233,18 @@ def test_campaign_stop_record_preserves_c2a_staged_flags():
             "stage_name": "sio_window",
             "hours_lost": 6.0,
         },
-    ]
-
+    ],
+)
+def test_campaign_stop_record_preserves_c2a_staged_flags(flag: dict):
     record = campaign_stop_record({
         "campaign": "C2A_STAGED",
         "stop_reason": "time_cap",
         "stop_detail": "max_hours",
         "duration_h": 3.6,
-        "c2a_staged_termination": {"flags": flags},
+        "c2a_staged_termination": {"flags": [flag]},
     })
 
-    assert record["flags"] == flags
+    assert record["flags"] == [flag]
     assert campaign_stop_record(record) == record
 
 
