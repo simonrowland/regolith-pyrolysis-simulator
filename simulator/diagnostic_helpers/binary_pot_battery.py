@@ -4363,13 +4363,25 @@ def _decorate_qualification_outcome(
         engine_reason = cell.engine_reason or refusal_reason
         refusal_reason = REFUSAL_GATE_REFUSED_IN_ADAPTER
         engine_annotation = None
+    engine_notices = [
+        dict(notice)
+        for notice in cell.notices
+        if notice.get("kind") != "melts_domain_gate"
+    ]
+    has_native_thermoengine_commissioning_notice = (
+        cell.engine == "thermoengine"
+        and any(
+            notice.get("_source") == "commissioning_notice"
+            for notice in engine_notices
+        )
+    )
     notices = [
-        qualification_notice(gate),
         *(
-            dict(notice)
-            for notice in cell.notices
-            if notice.get("kind") != "melts_domain_gate"
+            []
+            if has_native_thermoengine_commissioning_notice
+            else [qualification_notice(gate)]
         ),
+        *engine_notices,
     ]
     return replace(
         cell,
