@@ -993,7 +993,7 @@ def test_catalog_zero_comes_from_ferric_only_feedstock_composition():
 
     batch = sim._last_vapour_batch
     assert batch is not None
-    assert "Fe" in batch.requested_species_ids
+    assert "Fe" not in batch.requested_species_ids
     assert isinstance(batch.channels_by_species["Fe"].pressure, ZeroByPhysics)
     assert "Fe" not in sim._vapour_batch_hour_availability[
         "transport_eligibility_by_species"
@@ -2661,6 +2661,42 @@ def test_capacity_resolution_decision_is_owned_by_evaporation() -> None:
     assert refusal.reason == "vapour_batch_no_debiting_pressure_outcome"
     assert refusal.diagnostic["vapour_batch_flux_overlay"] == overlay
 
+    from simulator.evaporation import (
+        _provider_resolved_flux_species,
+        project_publisher_vapour_rates,
+    )
+
+    below_threshold_rate = _NONTRIVIAL_FLUX_KG_HR / 2.0
+    provider_diagnostic = {
+        "status": "ok",
+        "evaporation_flux_kg_hr": {},
+        "below_threshold_evaporation_flux": {
+            "threshold_kg_hr": _NONTRIVIAL_FLUX_KG_HR,
+            "fluxes_kg_hr": {"SiO": below_threshold_rate},
+        },
+    }
+    projected = project_publisher_vapour_rates(provider_diagnostic)
+    assert projected.debit_kg_hr == {}
+    assert projected.supply_kg_hr == {"SiO": below_threshold_rate}
+    assert _provider_resolved_flux_species(provider_diagnostic) == {"SiO"}
+    subthreshold_outcome = EvaporationMixin._vapour_batch_resolution_outcome(
+        host,
+        {},
+        {"batch_channel_states": {"SiO": "eligible"}},
+        provider_diagnostic=provider_diagnostic,
+        capacity_solve=True,
+    )
+    assert subthreshold_outcome.refusal is None
+    assert subthreshold_outcome.resolved_species == {"SiO"}
+    for invalid_rate in (math.nan, math.inf, -below_threshold_rate):
+        invalid_diagnostic = {
+            "evaporation_flux_kg_hr": {},
+            "below_threshold_evaporation_flux": {
+                "fluxes_kg_hr": {"SiO": invalid_rate},
+            },
+        }
+        assert not _provider_resolved_flux_species(invalid_diagnostic)
+
     empty_pre_rg = {
         "effective_pressure_zero_reason": (
             "pre_rg_backend_below_effective_pressure_threshold"
@@ -4022,25 +4058,16 @@ def test_live_and_picard_share_evaporation_control_construction(monkeypatch):
         temperature_K=sim.melt.temperature_C + 273.15,
         effective_pressure_source=effective_pressure_source,
     )
-    monkeypatch.setattr(
-        sim,
-        "_resolve_evaporation_vapour_batch",
-        lambda _equilibrium, *, temperature_K, effective_pressure_source: vapour_batch,
+    batch_pressures, batch_overlay = flux_pressures_from_batch(
+        vapour_batch,
+        effective_pressure_source=effective_pressure_source,
     )
-    (
-        batch_pressures,
-        _,
-        resolved_batch,
-        _,
-        _,
-        _,
-    ) = sim._resolve_evaporation_batch_flux_state(
-        equilibrium,
-        temperature_K=sim.melt.temperature_C + 273.15,
-        overhead_partials_Pa=partials,
-    )
-    selector_overlay = copy.deepcopy(
-        sim._last_vapour_batch_selector_overlay or {}
+    batch_overlay.update(
+        compare_live_shadow_to_batch_flux(
+            batch=vapour_batch,
+            live_pressures_Pa=None,
+            batch_flux_pressures_Pa=batch_pressures,
+        )
     )
     expected_partials = dict(partials)
     for species in batch_pressures:
@@ -4052,8 +4079,13 @@ def test_live_and_picard_share_evaporation_control_construction(monkeypatch):
             expected_partials
         ),
         vapour_batch_flux_pressures_Pa=batch_pressures,
-        vapour_batch_report=serialize_vapour_batch(resolved_batch),
-        vapour_batch_flux_overlay=selector_overlay,
+        vapour_batch_report=serialize_vapour_batch(vapour_batch),
+        vapour_batch_flux_overlay=batch_overlay,
+    )
+    monkeypatch.setattr(
+        sim,
+        "_resolve_evaporation_vapour_batch",
+        lambda _equilibrium, *, temperature_K, effective_pressure_source: vapour_batch,
     )
     captured = []
 

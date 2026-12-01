@@ -1639,14 +1639,9 @@ def _provider_resolved_flux_species(
     diagnostic: Mapping[str, Any],
     flux_overlay: Mapping[str, Any] | None = None,
 ) -> frozenset[str]:
-    """Return publisher debits and exact zero proofs, plus selector zeros."""
+    """Return finite non-negative publisher rates and selector zero proofs."""
     projected = project_publisher_vapour_rates(diagnostic)
-    resolved = {str(species) for species in projected.debit_kg_hr}
-    resolved.update(
-        str(species)
-        for species, rate in projected.supply_kg_hr.items()
-        if rate == 0.0
-    )
+    resolved = {str(species) for species in projected.supply_kg_hr}
     channel_states = (flux_overlay or {}).get('batch_channel_states', {})
     unavailable_species = {
         str(notice.get('species'))
@@ -2052,30 +2047,18 @@ def _capacity_provider_trial_decision(
         if isinstance(publisher_zero_proof_diagnostic, Mapping)
         else diagnostic
     )
-    projected = project_publisher_vapour_rates({
-        'evaporation_flux_kg_hr': final_debit_rates,
-        'zero_net_evaporation_flux': zero_proofs.get(
-            'zero_net_evaporation_flux'
-        ),
-        'below_threshold_evaporation_flux': zero_proofs.get(
-            'below_threshold_evaporation_flux'
-        ),
-    })
-    resolved_provider_species = frozenset(
-        {str(species) for species in projected.debit_kg_hr}
-        | {
-            str(species)
-            for species, rate in projected.supply_kg_hr.items()
-            if rate == 0.0
-        }
+    resolved_provider_species = _provider_resolved_flux_species(
+        {
+            'evaporation_flux_kg_hr': final_debit_rates,
+            'zero_net_evaporation_flux': zero_proofs.get(
+                'zero_net_evaporation_flux'
+            ),
+            'below_threshold_evaporation_flux': zero_proofs.get(
+                'below_threshold_evaporation_flux'
+            ),
+        },
+        overlay,
     )
-    channel_states = overlay.get('batch_channel_states', {})
-    if isinstance(channel_states, Mapping):
-        resolved_provider_species |= frozenset(
-            str(species)
-            for species, state in channel_states.items()
-            if state == 'zero_by_physics'
-        )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
         diagnostic,
