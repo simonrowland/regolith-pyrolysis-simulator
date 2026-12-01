@@ -1808,9 +1808,30 @@ class EvaporationMixin:
                     previous = dict(candidate)
                     for species in balance_species:
                         low = sinks.get(species, 0.0)
+                        low_trial = dict(candidate)
+                        low_trial[species] = low
+                        flux, state = _evaluate(low_trial)
+                        iterations += 1
+                        candidate.update(low_trial)
                         if species in species_ids:
+                            # A coproduct coordinate can change the provider's
+                            # effective equilibrium pressure. Refresh P_eq at
+                            # this lower bound under the current vector before
+                            # bracketing the source-species coordinate.
+                            current_diagnostic = dict(
+                                getattr(
+                                    self,
+                                    '_last_evaporation_flux_diagnostic',
+                                    {},
+                                ) or {}
+                            )
+                            current_series = dict(
+                                current_diagnostic.get(
+                                    'evaporation_series_resistance', {}
+                                ) or {}
+                            )
                             species_series = dict(
-                                series_by_species.get(species, {}) or {}
+                                current_series.get(species, {}) or {}
                             )
                             high = max(
                                 low,
@@ -1822,11 +1843,6 @@ class EvaporationMixin:
                                 ),
                             )
                         else:
-                            low_trial = dict(candidate)
-                            low_trial[species] = low
-                            flux, state = _evaluate(low_trial)
-                            iterations += 1
-                            candidate.update(low_trial)
                             high = max(
                                 low,
                                 float(
