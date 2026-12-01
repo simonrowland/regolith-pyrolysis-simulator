@@ -311,17 +311,17 @@ class EngineHandle:
     engine_settings: Mapping[str, Any] = field(default_factory=dict)
 
 
-def _post_equilibrium_timeout_reserve_s(handle: EngineHandle) -> float:
-    """Read a backend's bounded post-solve work reserve for outer wrappers."""
+def _post_equilibrium_timeout_budget_s(handle: EngineHandle) -> float:
+    """Read a backend's bounded post-solve worker lifecycle budget."""
 
-    reserve = float(
-        getattr(handle.backend, "_post_equilibrium_timeout_reserve_s", 0.0)
+    budget = float(
+        getattr(handle.backend, "_post_equilibrium_timeout_budget_s", 0.0)
     )
-    if not math.isfinite(reserve) or reserve < 0.0:
+    if not math.isfinite(budget) or budget < 0.0:
         raise ValueError(
-            "post-equilibrium timeout reserve must be finite and nonnegative"
+            "post-equilibrium timeout budget must be finite and nonnegative"
         )
-    return reserve
+    return budget
 
 
 def _cacheable_thermoengine_refusal_payload(
@@ -4899,7 +4899,7 @@ def _run_cell_in_subprocess(
     temperature_K: float,
     po2: Po2Request,
     timeout_s: float,
-    post_equilibrium_timeout_reserve_s: float,
+    post_equilibrium_timeout_budget_s: float,
     qualification: bool,
     arm: str,
     notices: Sequence[Mapping[str, Any]],
@@ -4932,11 +4932,11 @@ def _run_cell_in_subprocess(
         payload["physical_pressure_bar"] = float(physical_pressure_bar)
     worker = _isolated_cell_worker(handle.name, engine_settings)
     try:
+        # The payload timeout is the solve deadline. Give the response wrapper
+        # the full post-solve worker lifecycle budget for optional disclosures.
         raw = worker.request(
             payload,
-            timeout_s=(
-                float(timeout_s) + post_equilibrium_timeout_reserve_s + 2.0
-            ),
+            timeout_s=float(timeout_s) + post_equilibrium_timeout_budget_s,
         )
     except _IsolatedCellWorkerFailure as exc:
         return _crash_cell_from_returncode(
@@ -5446,7 +5446,7 @@ def _equilibrate_cell_uncached(
     """One pot × engine × T × pO2 call. Refusals are rows, never exceptions."""
 
     timeout = float(timeout_s or _ENGINE_OUTER_TIMEOUT_S.get(handle.name, 30.0))
-    post_equilibrium_reserve_s = _post_equilibrium_timeout_reserve_s(handle)
+    post_equilibrium_budget_s = _post_equilibrium_timeout_budget_s(handle)
     use_isolated = isolated
     if use_isolated is None:
         use_isolated = bool(
@@ -5518,7 +5518,7 @@ def _equilibrate_cell_uncached(
             temperature_K=temperature_K,
             po2=po2,
             timeout_s=timeout,
-            post_equilibrium_timeout_reserve_s=post_equilibrium_reserve_s,
+            post_equilibrium_timeout_budget_s=post_equilibrium_budget_s,
             qualification=qualification,
             arm=cell_arm,
             notices=notices,
@@ -5603,12 +5603,16 @@ def _equilibrate_cell_uncached(
 
     try:
         def solve_backend() -> Any:
-            if handle.name == "openimcc" and "call_timeout_s" in parameters:
-                # The bridge owns the cache seam; it times only its uncached solve.
+            if (
+                handle.name in {"openimcc", "thermoengine"}
+                and "call_timeout_s" in parameters
+            ):
+                # These workers enforce the solve deadline internally. Keep
+                # optional post-solve worker calls outside that deadline.
                 return handle.backend.equilibrate(**kwargs)
             return _call_with_hard_timeout(
                 lambda: handle.backend.equilibrate(**kwargs),
-                timeout + post_equilibrium_reserve_s,
+                timeout + post_equilibrium_budget_s,
             )
 
         result = _call_cached_backend_equilibrate(

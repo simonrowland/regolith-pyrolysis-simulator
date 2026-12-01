@@ -72,7 +72,6 @@ _COMMISSIONING_NOTICE_KEYS = (
     'certified_band',
 )
 CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S = 5.0
-THERMOENGINE_POST_EQUILIBRIUM_TIMEOUT_RESERVE_S = 6.0
 
 
 def _commissioning_notice_fields(
@@ -111,9 +110,6 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
     backend_name = 'thermoengine'
     real_backend_family = RealBackendFamily.THERMOENGINE
     supports_intrinsic_fO2 = True
-    _post_equilibrium_timeout_reserve_s = (
-        THERMOENGINE_POST_EQUILIBRIUM_TIMEOUT_RESERVE_S
-    )
 
     def __init__(self) -> None:
         super().__init__()
@@ -126,6 +122,20 @@ class ThermoEngineBackend(_MELTSBackendSupport, RealBackendAuthority):
     @property
     def transport(self) -> Optional[ThermoEngineTransport]:
         return self._thermoengine_transport
+
+    @property
+    def _post_equilibrium_timeout_budget_s(self) -> float:
+        """Bound one optional pWo lookup across worker start, call and stop."""
+
+        transport = self._thermoengine_transport
+        if transport is None:
+            return 0.0
+        worker = transport._worker
+        return worker._caller_future_timeout_s(
+            CASIO3_FUSION_PURE_PHASE_QUERY_TIMEOUT_S,
+            worker.startup_timeout_s,
+            worker.watchdog_grace_s,
+        )
 
     def initialize(self, config: dict) -> bool:
         config = self._thermoengine_config(config)
