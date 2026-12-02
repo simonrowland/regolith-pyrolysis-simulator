@@ -6686,6 +6686,9 @@ def _uncertainty_unit(
         output_unit = observation.derivation.output_unit
         canonical_unit = QUANTITY_UNITS[quantity]
         unit_token = re.sub(r"\s+", " ", output_unit).strip().casefold()
+        if quantity in _SUBTYPE_DEFINED_COMPOSITION_QUANTITIES:
+            # Resolve the actual width scale from the identity subtype below.
+            return canonical_unit
         if unit_token == canonical_unit.casefold():
             return canonical_unit
         if canonical_unit == "dimensionless" and unit_token == "fraction":
