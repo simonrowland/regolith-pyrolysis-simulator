@@ -6674,10 +6674,24 @@ def _uncertainty_unit(
         and observation.derivation is not None
         and observation.derivation.output_unit
     ):
-        # For an unconverted point, output_unit is its own unit evidence.
-        # Preserve an unsupported claim so the width converter refuses it;
-        # replacing it with the quantity default can create a false band.
-        return observation.derivation.output_unit
+        # A point output unit describes the value, not a relative uncertainty.
+        # Canonicalize unambiguous dimensionless aliases before the converter,
+        # where ``fraction`` means a relative width. Let the converter validate
+        # other claims so unsupported prose fails closed instead of becoming a
+        # quantity-default band.
+        output_unit = observation.derivation.output_unit
+        canonical_unit = QUANTITY_UNITS[quantity]
+        unit_token = re.sub(r"\s+", " ", output_unit).strip().casefold()
+        if unit_token == canonical_unit.casefold():
+            return canonical_unit
+        if canonical_unit == "dimensionless" and unit_token == "fraction":
+            return canonical_unit
+        if quantity is Quantity.VALENCE_RATIO and unit_token in {
+            "fraction of total fe",
+            "fraction of total fe (fe3+/sumfe)",
+        }:
+            return canonical_unit
+        return output_unit
     return QUANTITY_UNITS[quantity]
 
 

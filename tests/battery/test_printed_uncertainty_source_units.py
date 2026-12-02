@@ -47,6 +47,90 @@ def _band_measure(observation):
     return band.value, band.unit, band.band_basis
 
 
+def test_dimensionless_point_units_keep_absolute_printed_widths_and_reject_prose(
+    monkeypatch,
+) -> None:
+    # O'Neill & Eggins (2002), Table 7, AD eutectic: 1.367 (11), one sigma.
+    # The asymmetric dex 1σ width is max(log10(1 + .011/1.367),
+    # -log10(1 - .011/1.367)); multiplying by the 95% ticket gives this band.
+    oneill = _stored_row(
+        "oneill-2002-feo-activity-coefficients-cmas",
+        "oneill_2002_table7_feo::T=1673.15:row=ad-eutectic",
+    )
+    oneill_band = _band(oneill, Quantity.ACTIVITY_COEFFICIENT)
+    assert oneill_band.refusal is None
+    assert oneill_band.band is not None
+    assert oneill_band.band.value == Decimal(
+        "0.006877170700136778177155847580"
+    )
+
+    assert oneill.derivation is not None
+    prose_unit = replace(
+        oneill,
+        derivation=replace(
+            oneill.derivation,
+            output_unit=(
+                "dimensionless activity coefficient; "
+                "Table 4 composition values interpreted as wt.%"
+            ),
+        ),
+    )
+    refused = _band(prose_unit, Quantity.ACTIVITY_COEFFICIENT)
+    assert refused.band is None
+    assert refused.refusal is not None
+    assert refused.refusal["reason"] == "printed_uncertainty_unit_unmapped"
+
+    mysen = _stored_row(
+        "mysen-1985-cmas-redox",
+        "mysen_1985_table1_mossbauer_fe3_sumfe::points:h=5ba22cedfc27",
+    )
+    # Absolute sigma .04 on .86 gives f=.04/.86; max(log10(1+f),
+    # -log10(1-f)) times the 95% ticket is 0.04054106879996628647341878887 dex.
+    mysen_band = _band(mysen, Quantity.VALENCE_RATIO)
+    assert mysen_band.refusal is None
+    assert mysen_band.band is not None
+    assert mysen_band.band.value == Decimal(
+        "0.04054106879996628647341878887"
+    )
+    assert score_module._uncertainty_unit(
+        Quantity.VALENCE_RATIO,
+        mysen.uncertainty,
+        mysen,
+        None,
+        Decimal("0.04"),
+    ) == "dimensionless"
+
+    berry = _stored_row(
+        "berry-2018-morb-iron-redox",
+        "berry_2018_natural_glass_jdf_d2_fe3_sumfe::points:row=jdf-d2",
+    )
+    # Absolute sigma .01 on .124 gives f=.01/.124; max(log10(1+f),
+    # -log10(1-f)) times the 95% ticket is 0.07157167912792844656980091152 dex,
+    # despite the point's prose unit label.
+    berry_band = _band(berry, Quantity.VALENCE_RATIO)
+    assert berry_band.refusal is None
+    assert berry_band.band is not None
+    assert berry_band.band.value == Decimal(
+        "0.07157167912792844656980091152"
+    )
+    assert score_module._uncertainty_unit(
+        Quantity.VALENCE_RATIO,
+        berry.uncertainty,
+        berry,
+        None,
+        Decimal("0.01"),
+    ) == "dimensionless"
+
+    # Mutating back to passing the point's literal ``fraction`` token makes
+    # the width relative and must violate the pinned Mysen production result.
+    with monkeypatch.context() as patch:
+        patch.setattr(score_module, "_uncertainty_unit", _legacy_unit_fallback)
+        with pytest.raises(AssertionError):
+            mutated = _band(mysen, Quantity.VALENCE_RATIO)
+            assert mutated.band is not None
+            assert mutated.band.value == mysen_band.band.value
+
+
 _LOCATED_POINT_CONVERSION_RELATIONS = (
     "author-reduced partial pressure",
     "atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)",
