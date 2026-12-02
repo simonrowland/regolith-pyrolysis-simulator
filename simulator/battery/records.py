@@ -734,14 +734,32 @@ class Reaction:
 
 
 # Composition.proxy_flag tokens. Absent (None) means a printed analysis of the
-# point. ``composition_from_sample_catalog``: a catalogue proxy.
+# point. The two catalogue-proxy tokens differ by source relation, but share
+# disclosure and score treatment.
+# ``composition_from_sample_catalog``: a same-sample catalogue proxy.
+# ``composition_from_other_laboratory``: the measuring source prints no
+# composition, so another laboratory's complete same-sample analysis is used.
 # ``initial_charge_only``: the source prints the starting charge while the
 # datum describes a later (depleted) state; consumers may predict with it but
 # the residual is flagged (b-716).
+COMPOSITION_FROM_SAMPLE_CATALOG_PROXY_FLAG = (
+    NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG.value
+)
+COMPOSITION_FROM_OTHER_LABORATORY_PROXY_FLAG = "composition_from_other_laboratory"
+PROXY_COMPOSITION_FLAGS = frozenset(
+    {
+        COMPOSITION_FROM_SAMPLE_CATALOG_PROXY_FLAG,
+        COMPOSITION_FROM_OTHER_LABORATORY_PROXY_FLAG,
+    }
+)
 INITIAL_CHARGE_ONLY_PROXY_FLAG = "initial_charge_only"
 INITIAL_CHARGE_ONLY_PROXY_NOTICE = (
     "composition = printed initial charge; run composition evolves during vaporization"
 )
+
+
+def is_proxy_composition_flag(flag: str | None) -> bool:
+    return flag in PROXY_COMPOSITION_FLAGS
 
 
 @dataclass(frozen=True)
@@ -1056,6 +1074,29 @@ class Notice:
             object.__setattr__(
                 self, "dropped_mass_fraction", as_decimal(self.dropped_mass_fraction)
             )
+
+
+def composition_proxy_notice(
+    composition: Composition,
+    *,
+    quantity: Quantity,
+    origin: str,
+) -> Notice | None:
+    """Disclose a catalogue-backed engine input with its declared relation."""
+
+    if not is_proxy_composition_flag(composition.proxy_flag):
+        return None
+    return Notice(
+        kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
+        affected_quantities=(quantity,),
+        reason=(
+            f"{composition.proxy_flag}: "
+            f"source={composition.proxy_source}; "
+            f"analysis_selection_rule={composition.analysis_selection_rule}"
+        ),
+        origin=origin,
+        source=composition.proxy_source,
+    )
 
 
 SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX = "source_internally_inconsistent:"

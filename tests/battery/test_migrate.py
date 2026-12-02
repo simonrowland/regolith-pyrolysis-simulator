@@ -9822,6 +9822,95 @@ def _series_census(
     return census, mismatches, n_numeric, n_unavailable, per_source
 
 
+def test_candidate_migration_preserves_green_ids_for_related_sources(
+    tmp_path: Path,
+) -> None:
+    """Candidate migration retains green IDs across shared extraction paths."""
+    filenames = (
+        "kems-022-demaria-1971.yaml",
+        "kems-023-demaria-1973.yaml",
+        "smales-1971-lpsc-12022.yaml",
+        "inoue-suito-1982-na-silicate-sulfur-partitions.yaml",
+    )
+    for index, filename in enumerate(filenames):
+        result = _migrate_real_extract(
+            tmp_path / str(index),
+            filename,
+            use_repository_index_row=True,
+        )
+        candidate_ids = {
+            observation.observation_id
+            for observation in result.observations.values()
+            if observation.source_id == Path(filename).stem
+        }
+        green_store = yaml.load(
+            (REPO_ROOT / "data" / "literature" / "extracts-v2" / filename)
+            .read_text(encoding="utf-8"),
+            Loader=_FAST_SAFE_YAML_LOADER,
+        )
+        assert isinstance(green_store, Mapping)
+        green_ids = {
+            str(observation["observation_id"])
+            for observation in green_store.get("observations") or ()
+            if isinstance(observation, Mapping) and observation.get("observation_id")
+        }
+        assert green_ids <= candidate_ids, (
+            f"{filename}: candidate migration renamed or dropped green IDs: "
+            f"{sorted(green_ids - candidate_ids)}"
+        )
+
+
+def test_demaria_1973_reuses_smales_12022_alternate_assay_map() -> None:
+    source_text = (
+        REPO_ROOT
+        / "data"
+        / "literature"
+        / "extracts"
+        / "kems-023-demaria-1973.yaml"
+    ).read_text(encoding="utf-8")
+    alternate_assay_anchor = "smales_12022_alternate_alkali_assay_wt_pct"
+    assert source_text.count(f"&{alternate_assay_anchor}") == 1
+    anchor_offset = source_text.index(f"&{alternate_assay_anchor}")
+    value_offset = source_text.index("Na2O: 0.23", anchor_offset)
+    mutated_source_text = (
+        source_text[:value_offset]
+        + source_text[value_offset:].replace("Na2O: 0.23", "Na2O: 0.24", 1)
+    )
+    for document_text, expected_alkalis in (
+        (source_text, {"Na2O": 0.23, "K2O": 0.061}),
+        (mutated_source_text, {"Na2O": 0.24, "K2O": 0.061}),
+    ):
+        extract = yaml.safe_load(document_text)
+        quoted_na = next(
+            observation
+            for observation in extract["species"]["Na"]["observations"]
+            if observation.get("observation_id")
+            == "demaria_1973_na_psat_table1_quoted_demaria_1971"
+        )
+        points = [
+            point
+            for point in quoted_na["values"]["series"]
+            if point.get("sample") == "12022"
+            and point.get("T_K") in (1300.0, 1400.0)
+        ]
+        assert len(points) == 2
+        base_assays = [
+            point["sample_oxide_composition_wt_pct"] for point in points
+        ]
+        alternate_assays = [
+            point["point_conditions"]["composition_interlab_spread"]["state"][
+                "value"
+            ]["alternate_wt_pct"]
+            for point in points
+        ]
+        assert base_assays[0] is base_assays[1]
+        assert alternate_assays[0] is alternate_assays[1]
+        assert all(
+            {oxide: assay[oxide] for oxide in expected_alkalis} == expected_alkalis
+            for assay in base_assays + alternate_assays
+        )
+
+
 @pytest.mark.xdist_group("migration-series-census")
 def test_j01_store_census_series_numeric_matches_declared_field(
     tmp_path: Path,
@@ -13943,17 +14032,42 @@ def test_reference_prose_rejects_ambiguous_or_negated_raoult_conventions() -> No
 
 def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
     tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     result = _migrate_real_extract(tmp_path, "kems-023-demaria-1973.yaml")
     assert result.validation is not None
-    # The 10017 and 12073 proxy totals (99.79 and 99.48 wt%) are in b-704's
-    # 95–102 interval, so the selected initials expose their source conflict.
-    issues = result.validation.hard_issues
-    assert len(issues) == 1
-    assert issues[0].reason is RefusalReason.INVALID_SOURCE
-    assert "initial_composition_conflict" in issues[0].detail
-    assert "lpi-compendium-10017" in issues[0].detail
-    assert "lpi-compendium-12073" in issues[0].detail
+    # Keep each sample's source-cited composition on its point rows. A single
+    # source-level experiment must not merge different Apollo charges.
+    assert result.validation.hard_issues == ()
+    assert len(result.benches) == 2
+    this_work_bench = next(
+        bench
+        for bench in result.benches.values()
+        if bench.identity.basis is BenchIdentityBasis.DESCRIBED_IN_THIS_WORK
+    )
+    cited_bench = next(
+        bench
+        for bench in result.benches.values()
+        if bench.identity.basis is BenchIdentityBasis.CITED_BY_AUTHOR
+    )
+    assert this_work_bench.apparatus_family is not None
+    assert (
+        this_work_bench.apparatus_family.state.value
+        == "Knudsen-cell mass spectrometry"
+    )
+    cell = this_work_bench.cell_material_and_liner
+    assert cell is not None and cell.state.is_unknown
+    assert cell.state.reason == "not_published"
+    assert cell.locator is not None and cell.locator.published_page == 175
+    assert cited_bench.cell_materials is not None
+    assert cited_bench.cell_materials[0].state.value == "Re"
+    assert cited_bench.cell_materials[0].locator.published_page == 1368
+    assert cited_bench.identity.ref is not None
+    assert cited_bench.identity.ref.cited_as.startswith("De Maria, Balducci")
+    assert cited_bench.identity.ref.work_id == (
+        "ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978"
+    )
+    assert cited_bench.identity.ref.locator.published_page == 176
     rows = [
         obs
         for obs in result.observations.values()
@@ -13988,9 +14102,171 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
     )
     assert actual_row_counts == expected_row_counts
 
+    expected_na_ids_by_sample_temperature = {
+        ("12022", 1300): (
+            "kems-023-demaria-1973::demaria_1973_na_psat_table1_quoted_demaria_1971"
+            "::T=1300.0:row=12022:h=b80cfd40776e"
+        ),
+        ("12022", 1400): (
+            "kems-023-demaria-1973::demaria_1973_na_psat_table1_quoted_demaria_1971"
+            "::T=1400.0:row=12022:h=e73a6626cdd0"
+        ),
+        ("12065", 1300): (
+            "kems-023-demaria-1973::demaria_1973_na_psat_table1_quoted_demaria_1971"
+            "::T=1300.0:row=12065:h=5aa6edd72892"
+        ),
+        ("12065", 1400): (
+            "kems-023-demaria-1973::demaria_1973_na_psat_table1_quoted_demaria_1971"
+            "::T=1400.0:row=12065:h=e88ed71705eb"
+        ),
+        ("12065", 1500): (
+            "kems-023-demaria-1973::demaria_1973_na_psat_table1_quoted_demaria_1971"
+            "::T=1500.0:row=12065:h=1ab8768e29c2"
+        ),
+        ("10017", 1400): (
+            "kems-023-demaria-1973::demaria_1973_na_psat_table1_this_work"
+            "::T=1400.0:row=10017:h=60df169fee87"
+        ),
+        ("12073", 1400): (
+            "kems-023-demaria-1973::demaria_1973_na_psat_table1_this_work_12073"
+            "::T=1400.0:row=12073:h=e710b7f1433b"
+        ),
+    }
+    na_ids_by_sample_temperature = {
+        (
+            obs.point_conditions["run_id"].state.value.split(":")[1],
+            int(obs.identity.temperature_K.value),
+        ): obs.observation_id
+        for obs in rows
+        if obs.identity.species.formula == "Na"
+        and (
+            obs.point_conditions["run_id"].state.value.split(":")[1],
+            int(obs.identity.temperature_K.value),
+        )
+        in expected_na_ids_by_sample_temperature
+    }
+    assert na_ids_by_sample_temperature == expected_na_ids_by_sample_temperature
+
+    # Independent source values: compendium analyses for 10017 and 12073;
+    # Smales Table 2 maps remain explicit for 12022/12065, with the located
+    # De Maria alkalis for 12022 and printed Cr2O3 for 12065 overlaid.
+    source_oxide_maps = {
+        "10017": {
+            "SiO2": 40.78,
+            "TiO2": 11.71,
+            "Al2O3": 8.12,
+            "FeO": 19.82,
+            "MnO": 0.22,
+            "MgO": 7.65,
+            "CaO": 10.55,
+            "Na2O": 0.51,
+            "K2O": 0.30,
+            "P2O5": 0.13,
+        },
+        "12073": {
+            "SiO2": 41.0,
+            "TiO2": 3.1,
+            "Al2O3": 15.0,
+            "FeO": 17.0,
+            "MnO": 0.13,
+            "MgO": 11.0,
+            "CaO": 11.5,
+            "Na2O": 0.5,
+            "K2O": 0.25,
+        },
+        "12022": {
+            "SiO2": 42.3,
+            "Al2O3": 8.2,
+            "FeO": 21.6,
+            "MgO": 11.9,
+            "CaO": 9.0,
+            "Na2O": 0.23,
+            "K2O": 0.061,
+            "TiO2": 4.9,
+            "MnO": 0.31,
+        },
+        "12065": {
+            "SiO2": 47.1,
+            "Al2O3": 9.8,
+            "FeO": 20.0,
+            "MgO": 9.2,
+            "CaO": 10.1,
+            "Na2O": 0.24,
+            "K2O": 0.063,
+            "TiO2": 3.1,
+            "MnO": 0.26,
+        },
+    }
+    composition_overlays = {
+        "10017": {},
+        "12073": {},
+        "12022": {"Na2O": 0.36, "K2O": 0.068},
+        "12065": {"Cr2O3": 0.50},
+    }
+    smales_methods = {
+        "12022": {
+            "SiO2": "XRF",
+            "Al2O3": "XRF",
+            "FeO": "XRF",
+            "MgO": "XRF",
+            "CaO": "XRF",
+            "Na2O": "INAA",
+            "K2O": "MSID",
+            "TiO2": "XRF",
+            "MnO": "INAA",
+        },
+        "12065": {
+            "SiO2": "XRF",
+            "Al2O3": "XRF",
+            "FeO": "XRF",
+            "MgO": "XRF",
+            "CaO": "XRF",
+            "Na2O": "INAA",
+            "K2O": "MSID",
+            "TiO2": "XRF",
+            "MnO": "INAA",
+            "Cr2O3": "INAA",
+        },
+    }
+    expected_charge_maps = {
+        sample: {**source_map, **composition_overlays[sample]}
+        for sample, source_map in source_oxide_maps.items()
+    }
+    expected_compositions = {
+        sample: wt_pct_to_mole_fraction(
+            {name: Decimal(str(value)) for name, value in oxide_map.items()}
+        ).as_map()
+        for sample, oxide_map in expected_charge_maps.items()
+    }
+    expected_selection_rules = {
+        "10017": (
+            "use the first complete named whole-sample bulk-analysis column after "
+            "the reference summary, excluding component and clast analyses; do "
+            "not average analyses"
+        ),
+        "12073": (
+            "use the first complete named whole-sample bulk-analysis column; do "
+            "not average analyses"
+        ),
+        "12022": "printed_alkali_fields_plus_same_sample_catalog_major_oxides",
+        "12065": "same_sample_catalog_whole_sample_xrf_major_oxides",
+    }
+    extract_doc = yaml.safe_load(
+        (REPO_ROOT / "data/literature/extracts/kems-023-demaria-1973.yaml").read_text()
+    )
+    source_points = {}
+    for formula, species_doc in extract_doc["species"].items():
+        for parent in species_doc.get("observations", ()):
+            if "table1" not in parent.get("observation_id", ""):
+                continue
+            for point in parent.get("values", {}).get("series", ()):
+                run_id = point["point_conditions"]["run_id"]["state"]["value"]
+                source_points[(formula, run_id)] = point
+
     for obs in rows:
         temperature = obs.identity.temperature_K
         assert temperature is not None and temperature.is_value
+        run_id = (obs.point_conditions or {})["run_id"]
         condition = (obs.point_conditions or {}).get("temperature_K")
         assert condition is not None and condition.state.is_value
         assert condition.state.value == temperature.value
@@ -13999,6 +14275,456 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         assert condition.locator.published_page == 176
         assert condition.locator.pdf_page_index == 2
         assert obs.locator is not None and obs.locator.table == "1"
+        assert obs.admission.status is AdmissionStatus.ADMITTED
+
+        composition = obs.identity.composition
+        assert composition is not None and composition.is_value
+        sample = (obs.point_conditions or {})["run_id"].state.value.split(":")[1]
+        expected_proxy_flag = (
+            "composition_from_other_laboratory"
+            if sample == "12065"
+            else "composition_from_sample_catalog"
+        )
+        assert composition.value.proxy_flag == expected_proxy_flag
+        assert composition.value.as_map() == expected_compositions[sample]
+        assert (
+            composition.value.analysis_selection_rule
+            == expected_selection_rules[sample]
+        )
+        source_point = source_points[(obs.identity.species.formula, run_id.state.value)]
+        assert source_point["sample_oxide_composition_wt_pct"] == source_oxide_maps[
+            sample
+        ]
+        if sample == "10017":
+            assert "S = 0.22 wt% (0.0022 mass fraction)" in source_point[
+                "composition_source"
+            ]
+            assert "no sulfur-bearing species are in the engine feed" in source_point[
+                "composition_source"
+            ]
+            assert "S% row, Maxwell70 GSC column" in source_point[
+                "composition_source_locator"
+            ]["published_pages"]
+            assert "image checked" in source_point["composition_source_locator"][
+                "quote"
+            ]
+            assert "S" not in source_point["sample_oxide_composition_wt_pct"]
+        assert source_point.get("composition_overlay_wt_pct", {}) == composition_overlays[
+            sample
+        ]
+        if sample in smales_methods:
+            assert source_point["smales_method_by_oxide"] == smales_methods[sample]
+        experiment = result.experiments[obs.experiment_id]
+        assert experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+        assert experiment.bench_id is not None
+        resolved_bench = result.benches[experiment.bench_id]
+        expected_basis = (
+            BenchIdentityBasis.CITED_BY_AUTHOR
+            if sample in {"12022", "12065"}
+            else BenchIdentityBasis.DESCRIBED_IN_THIS_WORK
+        )
+        assert resolved_bench.identity.basis is expected_basis
+        if sample == "12065":
+            cell_material = (obs.point_conditions or {}).get("cell_material")
+            assert cell_material is not None
+            assert cell_material.state.value == "passivated rhenium"
+            assert cell_material.locator is not None
+            assert cell_material.locator.published_page == 1369
+        else:
+            assert (obs.point_conditions or {}).get("cell_material") is None
+        spread = source_point.get("point_conditions", {}).get(
+            "composition_interlab_spread"
+        )
+        if obs.identity.species.formula == "Na" and sample == "12022" and int(
+            temperature.value
+        ) in {1300, 1400}:
+            assert spread is not None
+            spread_values = spread["state"]["value"]
+            assert spread_values["primary_wt_pct"] == {
+                "Na2O": 0.36,
+                "K2O": 0.068,
+            }
+            assert spread_values["alternate_wt_pct"] == {
+                "Na2O": 0.23,
+                "K2O": 0.061,
+            }
+        else:
+            assert spread is None
+        expected_source = {
+            "10017": "lpi-compendium-10017",
+            "12073": "lpi-compendium-12073",
+            "12022": "Smales et al. 1971",
+            "12065": "Smales et al. 1971",
+        }[sample]
+        assert expected_source in composition.value.proxy_source
+
+        assert run_id.state.is_value
+        assert run_id.locator is not None and run_id.locator.table == "1"
+        assert run_id.state.value == (
+            f"demaria-1973:{sample}:T{int(temperature.value)}"
+        )
+        oxygen = (obs.point_conditions or {})["fO2_log"]
+        assert oxygen.state.is_unknown
+        assert oxygen.state.reason == "oxygen_condition_not_stated_for_table1_point"
+        assert oxygen.locator is not None and oxygen.locator.published_page == 176
+
+        phase_evidence = (obs.point_conditions or {}).get("phase_evidence")
+        if sample == "12022":
+            assert phase_evidence is not None and phase_evidence.state.is_value
+            assert phase_evidence.state.value == {
+                "source_id": "green-1971-apollo12-basalt-petrology",
+                "observation_id": "green1971_12022_liquidus_figure_read",
+            }
+            assert phase_evidence.locator is not None
+            assert phase_evidence.locator.page == 4
+            assert phase_evidence.locator.published_page == 604
+            assert phase_evidence.locator.figure == "2"
+        elif sample == "12065":
+            assert phase_evidence is not None and phase_evidence.state.is_value
+            assert phase_evidence.state.value == {
+                "source_id": "green-1971-apollo12-basalt-petrology",
+                "observation_id": "green1971_12065_liquidus",
+            }
+            assert phase_evidence.locator is not None
+            assert phase_evidence.locator.page == 5
+            assert phase_evidence.locator.published_page == 605
+            assert phase_evidence.locator.section == "Results"
+        else:
+            assert phase_evidence is None
+
+        condensed_form = (obs.provenance or {})["measured_condensed_form"]
+        assert condensed_form["state"] == {
+            "tag": "unknown",
+            "reason": "phase_not_stated_in_source",
+        }
+        assert condensed_form["locator"]["published_page"] == 176
+
+    green_observation_ids = {
+        row["observation_id"]
+        for row in _extract_observations("green-1971-apollo12-basalt-petrology.yaml")
+    }
+    assert {
+        "green1971_12022_liquidus_figure_read",
+        "green1971_12065_liquidus",
+    } <= green_observation_ids
+
+    pair_groups = {}
+    for obs in rows:
+        formula = obs.identity.species.formula
+        if formula not in {"Mg", "SiO"}:
+            continue
+        run_id = obs.point_conditions["run_id"].state.value
+        _prefix, sample, temperature = run_id.split(":")
+        key = (sample, int(temperature.removeprefix("T")))
+        pair = pair_groups.setdefault(key, {})
+        assert formula not in pair
+        pair[formula] = obs
+
+    samples = {"10017", "12073", "12022", "12065"}
+    expected_pair_keys = {
+        (sample, temperature)
+        for sample in samples
+        for temperature in (1800, 1900)
+    }
+    paired_keys = {
+        key for key, group in pair_groups.items() if set(group) == {"Mg", "SiO"}
+    }
+    assert paired_keys == expected_pair_keys
+    assert len(paired_keys) == 8
+    for key in expected_pair_keys:
+        pair = pair_groups[key]
+        mg, sio = pair["Mg"], pair["SiO"]
+        assert mg.identity.temperature_K == sio.identity.temperature_K
+        assert (
+            mg.identity.composition.value.as_map()
+            == sio.identity.composition.value.as_map()
+        )
+        assert (
+            mg.point_conditions["run_id"].state.value
+            == sio.point_conditions["run_id"].state.value
+        )
+
+    expected_unpaired = {
+        ("10017", 1700): "Mg",
+        ("12022", 1700): "Mg",
+        **{(sample, 2000): "SiO" for sample in samples},
+    }
+    unpaired_groups = {
+        key: group for key, group in pair_groups.items() if key not in paired_keys
+    }
+    assert {
+        key: next(iter(group)) for key, group in unpaired_groups.items()
+    } == expected_unpaired
+    unpaired_ids = {
+        observation.observation_id
+        for group in unpaired_groups.values()
+        for observation in group.values()
+    }
+    assert len(unpaired_ids) == 6
+    assert pair_groups[("12022", 1700)]["Mg"].observation_id == (
+        "kems-023-demaria-1973::demaria_1973_mg_psat_table1_quoted_demaria_1971"
+        "::T=1700.0:row=12022:h=b477761f9d29"
+    )
+    assert pair_groups[("10017", 1700)]["Mg"].observation_id == (
+        "kems-023-demaria-1973::demaria_1973_mg_psat_table1_this_work"
+        "::T=1700.0:row=10017:h=c51308d09647"
+    )
+
+    from simulator.battery.enums import Authority, ExecutionState, QUANTITY_UNITS
+    from simulator.battery.records import Execution, Notice
+    from simulator.battery.score import (
+        ENGINE_CHANNELS,
+        OXYGEN_BALANCE_NOTICE_PREFIX,
+        EnginePrediction,
+        ScoreContext,
+        score_store,
+    )
+
+    score_observations = {}
+    for observation_id, observation in result.observations.items():
+        composition = observation.identity.composition
+        is_other_laboratory_proxy = (
+            composition is not None
+            and composition.is_value
+            and composition.value is not None
+            and composition.value.proxy_flag == "composition_from_other_laboratory"
+        )
+        if is_other_laboratory_proxy:
+            score_observations[observation_id] = replace(
+                observation,
+                notices=tuple(
+                    notice
+                    for notice in observation.notices
+                    if notice.kind is not NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
+                ),
+            )
+        else:
+            score_observations[observation_id] = observation
+
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=score_observations,
+        extract_review={"kems-023-demaria-1973": "reviewed"},
+        benches=result.benches,
+    )
+
+    def prediction_for(solved_oxygen: bool):
+        def test_prediction(engine, observation, **_kwargs):
+            quantity = quantity_token(observation.identity)
+            assert quantity is not None
+            notices = (
+                (
+                    Notice(
+                        kind=NoticeKind.SOURCE_DISAGREEMENT,
+                        affected_quantities=(quantity,),
+                        reason=(
+                            OXYGEN_BALANCE_NOTICE_PREFIX
+                            + ' {"pO2_bar":0.12}'
+                        ),
+                        origin=f"engine:{engine.value}",
+                    ),
+                )
+                if solved_oxygen
+                else ()
+            )
+            return EnginePrediction(
+                engine=engine,
+                channel=ENGINE_CHANNELS[engine],
+                execution=Execution(
+                    state=ExecutionState.PRODUCED,
+                    call_evidence="test:demaria-migration",
+                ),
+                value=Decimal("1e-10"),
+                unit=QUANTITY_UNITS[quantity],
+                authority=Authority.CERTIFIED,
+                lineage_complete=True,
+                notices=notices,
+                identity=observation.identity,
+            )
+
+        return test_prediction
+
+    test_prediction = prediction_for(solved_oxygen=True)
+    prediction_without_solved_oxygen = prediction_for(solved_oxygen=False)
+
+    residuals, _candidates = score_store(
+        context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        include_diagnostics=False,
+        predict=test_prediction,
+    )
+    residuals_without_solved_oxygen, _unresolved_candidates = score_store(
+        context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        include_diagnostics=False,
+        predict=prediction_without_solved_oxygen,
+    )
+    def identity_signature(observation):
+        def state_signature(state):
+            if state is None:
+                return None
+            if state.is_value:
+                value = state.value
+                return (state.tag.value, getattr(value, "value", value))
+            return (state.tag.value, state.reason)
+
+        identity = observation.identity
+        species = identity.species
+        return {
+            "quantity": state_signature(identity.quantity),
+            "species_formula": None if species is None else species.formula,
+            "species_phase": (
+                None if species is None else state_signature(species.phase)
+            ),
+            "species_charge": (
+                None if species is None else state_signature(species.charge)
+            ),
+        }
+
+    unpaired_identity_pairs = {}
+    expected_unpaired_identity = {}
+    for (sample, _temperature), formula in expected_unpaired.items():
+        unpaired = unpaired_groups[(sample, _temperature)][formula]
+        paired = pair_groups[(sample, 1800)][formula]
+        expected = {
+            "quantity": ("value", "p_partial"),
+            "species_formula": formula,
+            "species_phase": ("value", "g"),
+            "species_charge": ("value", 0),
+        }
+        unpaired_identity_pairs[unpaired.observation_id] = {
+            "unpaired": identity_signature(unpaired),
+            "paired_1800": identity_signature(paired),
+        }
+        expected_unpaired_identity[unpaired.observation_id] = expected
+    assert {
+        observation_id: axes["unpaired"]
+        for observation_id, axes in unpaired_identity_pairs.items()
+    } == expected_unpaired_identity, (
+        "Unpaired Table I identity differs from the printed gas species and "
+        f"partial-pressure quantity; paired comparison shown: {unpaired_identity_pairs}"
+    )
+    assert {
+        observation_id: axes["paired_1800"]
+        for observation_id, axes in unpaired_identity_pairs.items()
+    } == expected_unpaired_identity, (
+        "Paired Table I identity differs from the printed gas species and "
+        f"partial-pressure quantity: {unpaired_identity_pairs}"
+    )
+    other_laboratory_na = next(
+        observation
+        for observation in rows
+        if observation.identity.species.formula == "Na"
+        and observation.point_conditions["run_id"].state.value.split(":")[1]
+        == "12065"
+        and int(observation.identity.temperature_K.value) == 1300
+    )
+    other_laboratory_residual = next(
+        residual
+        for residual in residuals
+        if residual.reference == other_laboratory_na.observation_id
+    )
+    other_laboratory_notice = next(
+        notice
+        for notice in other_laboratory_residual.notices
+        if notice.kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
+    )
+    assert other_laboratory_notice.reason.startswith(
+        "composition_from_other_laboratory: "
+    )
+    assert "Smales et al. 1971" in other_laboratory_notice.reason
+    assert "1254" in other_laboratory_notice.reason
+
+    from simulator.battery import records as records_module
+    from simulator.battery.score import compile_residual
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            records_module,
+            "is_proxy_composition_flag",
+            lambda flag: flag == "composition_from_sample_catalog",
+        )
+        mutated_residual, _ = compile_residual(
+            score_observations[other_laboratory_na.observation_id],
+            Engine.INTERNAL_ANALYTICAL,
+            context=context,
+            predict=test_prediction,
+        )
+    assert not any(
+        notice.reason.startswith("composition_from_other_laboratory: ")
+        for notice in mutated_residual.notices
+    )
+    interlab_ids = {
+        expected_na_ids_by_sample_temperature[("12022", 1300)],
+        expected_na_ids_by_sample_temperature[("12022", 1400)],
+    }
+    solved_ids = unpaired_ids | interlab_ids
+    scored_repaired_rows = {
+        residual.reference: residual
+        for residual in residuals
+        if residual.reference in solved_ids
+    }
+    assert set(scored_repaired_rows) == solved_ids
+    # Green keeps disclosed catalogue-proxy rows out of the eligible stratum;
+    # the solved-oxygen path still produces their numeric residuals.
+    for residual in scored_repaired_rows.values():
+        assert residual.numeric is not None
+        assert residual.status is not ResidualStatus.REFUSED
+        assert residual.score_eligible is False
+        assert "not_flagged_stratum" in residual.exclusions
+        assert any(
+            notice.kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
+            for notice in residual.notices
+        )
+
+    refused_repaired_rows = {
+        residual.reference: {
+            "status": residual.status.value,
+            "reason": residual.refusal.reason.value
+            if residual.refusal is not None
+            else None,
+            "fields": residual.refusal.detail.get("fields")
+            if residual.refusal is not None
+            else None,
+            "detail": residual.refusal.detail.get("detail")
+            if residual.refusal is not None
+            else None,
+        }
+        for residual in residuals_without_solved_oxygen
+        if residual.reference in solved_ids
+    }
+    # Green still requires identity.fO2_Pa for p_partial comparisons. b-1346
+    # changes this to predict-and-flag with the intrinsic vacuum-rung default.
+    assert refused_repaired_rows == {
+        observation_id: {
+            "status": "refused",
+            "reason": "identity_unknown",
+            "fields": ["fO2_Pa"],
+            "detail": "",
+        }
+        for observation_id in solved_ids
+    }
+    interlab_residuals = {
+        residual.reference: residual
+        for residual in residuals
+        if residual.reference in interlab_ids
+    }
+    assert set(interlab_residuals) == interlab_ids
+    for reference_id, residual in interlab_residuals.items():
+        assert residual.numeric is not None
+        assert residual.status is not ResidualStatus.REFUSED
+        assert residual.score_eligible is False
+        assert "not_flagged_stratum" in residual.exclusions
+        spread_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.reason.startswith("composition_interlab_spread:")
+        )
+        assert spread_notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+        assert spread_notice.origin == reference_id
+        assert 'primary_wt_pct={"K2O":0.068,"Na2O":0.36}' in spread_notice.reason
+        assert 'alternate_wt_pct={"K2O":0.061,"Na2O":0.23}' in spread_notice.reason
 
 
 def test_demaria_fe_rows_use_the_pure_iron_reference_state(tmp_path: Path) -> None:
