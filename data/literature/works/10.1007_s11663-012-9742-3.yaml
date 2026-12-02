@@ -31,46 +31,649 @@ work:
         reason: INDEX does not give an unmatched-layer asset
   doi: 10.1007/s11663-012-9742-3
 experiments:
-- experiment_id: 10.1007/s11663-012-9742-3::yang-teng-seetharaman-2012-vanadium-evaporation
+- experiment_id: 10.1007/s11663-012-9742-3::experiment::yang_2012_air_tga_1873k
   kind: literature
   method:
-    tag: unknown
-    reason: source does not state method
-  sample: {}
+    tag: value
+    value: tga
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: true
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "Pieces from the pellet weighing approximately 100 mg were kept in Pt crucibles." Exact mg-to-kg conversion;
+          rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - V2O5
+            - '1'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yang et al. (2012), Materials and Sample preparation
+          analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but
+            does not identify or quantify the remaining material, and does not measure the run composition.
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    form:
+      state:
+        tag: value
+        value: Pieces from fine-powder V2O5 pellets pressed to 16 mm diameter; the individual TGA-piece shape and dimensions
+          are not stated.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "Fine powder was pressed into pellets (diameter = 16 mm). Pieces from the pellet weighing approximately
+          100 mg were kept in Pt crucibles." Rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    container:
+      state:
+        tag: value
+        value: Platinum-foil crucibles, 99.99 pct purity and 0.1 mm thick; suspended by Pt wire inside an alumina reaction
+          tube.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation; Experimental Apparatus and Procedure
+        note: 'Quotes: "These crucibles were made from platinum foil (purity of 99.99 pct) with a thickness of 0.1 mm"; "The
+          Pt crucible was suspended by a Pt wire inside the alumina reaction tube." Rendered page crop SHA-256 values: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055
+          and 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3.'
+    characterization:
+      state:
+        tag: value
+        value: V2O5 supplied by Sigma Aldrich Chemie (Germany), purity 99.6 pct; purity basis and residual-component composition
+          are not reported.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: sample_piece_geometry_not_published
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'The paper states the 16 mm pellet diameter but does not give the dimensions or exposed area of the approximately
+          100 mg pieces used in TGA; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
   conditions:
     temperature_K:
       state:
-        tag: unknown
-        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        pdf_page_index: 2
+        section: Results
+        note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+          6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+          Rendered page crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
   pressure_environment:
     total_pressure_Pa:
       state:
         tag: unknown
-        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
-          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
-          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
-          / P_test_Torr in this extract
+        reason: not_published
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Flowing-gas conditions are described, but total pressure is not stated; rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
     sweep_gas:
       state:
         tag: unknown
-        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+        reason: No numerical partial pressure or total pressure is printed; the categorical gas and normal flow are retained
+          on each observation.
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'The categorical atmosphere and printed flow are retained on each observation; no numeric gas fraction or partial
+          pressure is given. Rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
     regime:
       regime_class:
         tag: unknown
-        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+        reason: not_published
   work_id: 10.1007/s11663-012-9742-3
   locator:
-    page: 3
-    pdf_page_index: 2
-    section: Results
-    note: The text reports total evaporation at 1873 K in about 6 hours; the figure-based time series is deferred.
+    page: 1
+    pdf_page_index: 0
+    section: Experimental Apparatus and Procedure
+    note: 'Quote: "TG analyses were performed in a SETARAM TGA-92 (Setaram Instrumentation, Caluire, France) thermogravimetric
+      instrument having an accuracy of 1 μg."; rendered page crop SHA-256: 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3.'
+  apparatus:
+    cell_material_and_liner:
+      state:
+        tag: value
+        value: Alumina reaction tube with a suspended Pt crucible; Figure 2 labels the surrounding furnace as graphite.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The Pt crucible was suspended by a Pt wire inside the alumina reaction tube." Figure 2 label: "Graphite
+          Furnace." Rendered page crop SHA-256 values: 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3 and
+          33998758fb516e0ede0658b283b1c25d244c3c941b5178501cf0b613fdf0286d.'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 2
+          pdf_page_index: 1
+          figure: '2'
+          section: Experimental Apparatus and Procedure
+          note: 'Figure 2 labels gas inlets, gas outlet, thermocouple, vacuum pump, furnace and sample; it gives no orifice
+            or orifice dimension. Rendered figure crop SHA-256: 33998758fb516e0ede0658b283b1c25d244c3c941b5178501cf0b613fdf0286d.'
+    temperature_measurement:
+      sensor:
+        state:
+          tag: value
+          value: Even temperature zone reported as ±1 K; Pt-30 pct Rh/Pt-6 pct Rh thermocouple placed close to the bottom
+            of the crucible.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          section: Experimental Apparatus and Procedure
+          note: 'Quotes: "the sample was in the even temperature zone (±1 K) of the furnace"; "A Pt-30 pct Rh/Pt-6 pct Rh
+            thermocouple was used to monitor the temperature. It was placed as close as possible to the bottom of the crucible."
+            Rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: 'Isothermal TGA: heat in argon at 20 K/min and 50 Nml/min, switch on the oxidant at the target temperature,
+          flow oxidant at 400 Nml/min, hold at target for 7 hours, record mass and temperature every 2 seconds, then cool
+          at 35 K/min.'
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The evaporation experiments were carried out under isothermal conditions." Other quotes: "The sample
+          was heated to the target temperature in the range of 1723 K to 1873 K (1450 C to 1600 C) at a heating rate of 20
+          K/min in argon atmosphere at a flow rate of 50 Nml/min. The oxidant gas was switched on when the system had attained
+          steady target temperature"; "the oxidant gas flow rate was kept constant at 400 Nml/min. The sample was maintained
+          at the target temperature for 7 hours. The mass and temperature changes of the sample were registered every 2 seconds
+          by the computer during the experiments"; "The sample was cooled at a rate of 35 K/min after the experiment." Rendered
+          page crop SHA-256 values: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04 and 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
+    setpoints_and_holds:
+    - temperature_K:
+        state:
+          tag: value
+          value:
+            kind: point
+            point: '1873'
+            approximate: false
+        locator:
+          page: 3
+          pdf_page_index: 2
+          section: Results
+          note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+            6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+            Rendered page crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
+      hold_duration_s:
+        state:
+          tag: value
+          value:
+            kind: point
+            point: '25200'
+            approximate: false
+        locator:
+          page: 2
+          pdf_page_index: 1
+          section: Experimental Apparatus and Procedure
+          note: 'Quote: "The sample was maintained at the target temperature for 7 hours." Exact hour-to-second conversion;
+            rendered page crop SHA-256: 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
+- experiment_id: 10.1007/s11663-012-9742-3::experiment::yang_2012_co2_tga_1873k
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: true
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "Pieces from the pellet weighing approximately 100 mg were kept in Pt crucibles." Exact mg-to-kg conversion;
+          rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - V2O5
+            - '1'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yang et al. (2012), Materials and Sample preparation
+          analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but
+            does not identify or quantify the remaining material, and does not measure the run composition.
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    form:
+      state:
+        tag: value
+        value: Pieces from fine-powder V2O5 pellets pressed to 16 mm diameter; the individual TGA-piece shape and dimensions
+          are not stated.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "Fine powder was pressed into pellets (diameter = 16 mm). Pieces from the pellet weighing approximately
+          100 mg were kept in Pt crucibles." Rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    container:
+      state:
+        tag: value
+        value: Platinum-foil crucibles, 99.99 pct purity and 0.1 mm thick; suspended by Pt wire inside an alumina reaction
+          tube.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation; Experimental Apparatus and Procedure
+        note: 'Quotes: "These crucibles were made from platinum foil (purity of 99.99 pct) with a thickness of 0.1 mm"; "The
+          Pt crucible was suspended by a Pt wire inside the alumina reaction tube." Rendered page crop SHA-256 values: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055
+          and 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3.'
+    characterization:
+      state:
+        tag: value
+        value: V2O5 supplied by Sigma Aldrich Chemie (Germany), purity 99.6 pct; purity basis and residual-component composition
+          are not reported.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: sample_piece_geometry_not_published
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'The paper states the 16 mm pellet diameter but does not give the dimensions or exposed area of the approximately
+          100 mg pieces used in TGA; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        pdf_page_index: 2
+        section: Results
+        note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+          6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+          Rendered page crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Flowing-gas conditions are described, but total pressure is not stated; rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No numerical partial pressure or total pressure is printed; the categorical gas and normal flow are retained
+          on each observation.
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'The categorical atmosphere and printed flow are retained on each observation; no numeric gas fraction or partial
+          pressure is given. Rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.1007/s11663-012-9742-3
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: Experimental Apparatus and Procedure
+    note: 'Quote: "TG analyses were performed in a SETARAM TGA-92 (Setaram Instrumentation, Caluire, France) thermogravimetric
+      instrument having an accuracy of 1 μg."; rendered page crop SHA-256: 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3.'
+  apparatus:
+    cell_material_and_liner:
+      state:
+        tag: value
+        value: Alumina reaction tube with a suspended Pt crucible; Figure 2 labels the surrounding furnace as graphite.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The Pt crucible was suspended by a Pt wire inside the alumina reaction tube." Figure 2 label: "Graphite
+          Furnace." Rendered page crop SHA-256 values: 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3 and
+          33998758fb516e0ede0658b283b1c25d244c3c941b5178501cf0b613fdf0286d.'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 2
+          pdf_page_index: 1
+          figure: '2'
+          section: Experimental Apparatus and Procedure
+          note: 'Figure 2 labels gas inlets, gas outlet, thermocouple, vacuum pump, furnace and sample; it gives no orifice
+            or orifice dimension. Rendered figure crop SHA-256: 33998758fb516e0ede0658b283b1c25d244c3c941b5178501cf0b613fdf0286d.'
+    temperature_measurement:
+      sensor:
+        state:
+          tag: value
+          value: Even temperature zone reported as ±1 K; Pt-30 pct Rh/Pt-6 pct Rh thermocouple placed close to the bottom
+            of the crucible.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          section: Experimental Apparatus and Procedure
+          note: 'Quotes: "the sample was in the even temperature zone (±1 K) of the furnace"; "A Pt-30 pct Rh/Pt-6 pct Rh
+            thermocouple was used to monitor the temperature. It was placed as close as possible to the bottom of the crucible."
+            Rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: 'Isothermal TGA: heat in argon at 20 K/min and 50 Nml/min, switch on the oxidant at the target temperature,
+          flow oxidant at 400 Nml/min, hold at target for 7 hours, record mass and temperature every 2 seconds, then cool
+          at 35 K/min.'
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The evaporation experiments were carried out under isothermal conditions." Other quotes: "The sample
+          was heated to the target temperature in the range of 1723 K to 1873 K (1450 C to 1600 C) at a heating rate of 20
+          K/min in argon atmosphere at a flow rate of 50 Nml/min. The oxidant gas was switched on when the system had attained
+          steady target temperature"; "the oxidant gas flow rate was kept constant at 400 Nml/min. The sample was maintained
+          at the target temperature for 7 hours. The mass and temperature changes of the sample were registered every 2 seconds
+          by the computer during the experiments"; "The sample was cooled at a rate of 35 K/min after the experiment." Rendered
+          page crop SHA-256 values: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04 and 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
+    setpoints_and_holds:
+    - temperature_K:
+        state:
+          tag: value
+          value:
+            kind: point
+            point: '1873'
+            approximate: false
+        locator:
+          page: 3
+          pdf_page_index: 2
+          section: Results
+          note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+            6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+            Rendered page crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
+      hold_duration_s:
+        state:
+          tag: value
+          value:
+            kind: point
+            point: '25200'
+            approximate: false
+        locator:
+          page: 2
+          pdf_page_index: 1
+          section: Experimental Apparatus and Procedure
+          note: 'Quote: "The sample was maintained at the target temperature for 7 hours." Exact hour-to-second conversion;
+            rendered page crop SHA-256: 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
+- experiment_id: 10.1007/s11663-012-9742-3::experiment::yang_2012_oxygen_tga_1873k
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    mass_kg:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '0.0001'
+          approximate: true
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "Pieces from the pellet weighing approximately 100 mg were kept in Pt crucibles." Exact mg-to-kg conversion;
+          rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - V2O5
+            - '1'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yang et al. (2012), Materials and Sample preparation
+          analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but
+            does not identify or quantify the remaining material, and does not measure the run composition.
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    form:
+      state:
+        tag: value
+        value: Pieces from fine-powder V2O5 pellets pressed to 16 mm diameter; the individual TGA-piece shape and dimensions
+          are not stated.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "Fine powder was pressed into pellets (diameter = 16 mm). Pieces from the pellet weighing approximately
+          100 mg were kept in Pt crucibles." Rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    container:
+      state:
+        tag: value
+        value: Platinum-foil crucibles, 99.99 pct purity and 0.1 mm thick; suspended by Pt wire inside an alumina reaction
+          tube.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation; Experimental Apparatus and Procedure
+        note: 'Quotes: "These crucibles were made from platinum foil (purity of 99.99 pct) with a thickness of 0.1 mm"; "The
+          Pt crucible was suspended by a Pt wire inside the alumina reaction tube." Rendered page crop SHA-256 values: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055
+          and 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3.'
+    characterization:
+      state:
+        tag: value
+        value: V2O5 supplied by Sigma Aldrich Chemie (Germany), purity 99.6 pct; purity basis and residual-component composition
+          are not reported.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: sample_piece_geometry_not_published
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'The paper states the 16 mm pellet diameter but does not give the dimensions or exposed area of the approximately
+          100 mg pieces used in TGA; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1873'
+      locator:
+        page: 3
+        pdf_page_index: 2
+        section: Results
+        note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+          6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+          Rendered page crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Flowing-gas conditions are described, but total pressure is not stated; rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: No numerical partial pressure or total pressure is printed; the categorical gas and normal flow are retained
+          on each observation.
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'The categorical atmosphere and printed flow are retained on each observation; no numeric gas fraction or partial
+          pressure is given. Rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.1007/s11663-012-9742-3
+  locator:
+    page: 1
+    pdf_page_index: 0
+    section: Experimental Apparatus and Procedure
+    note: 'Quote: "TG analyses were performed in a SETARAM TGA-92 (Setaram Instrumentation, Caluire, France) thermogravimetric
+      instrument having an accuracy of 1 μg."; rendered page crop SHA-256: 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3.'
+  apparatus:
+    cell_material_and_liner:
+      state:
+        tag: value
+        value: Alumina reaction tube with a suspended Pt crucible; Figure 2 labels the surrounding furnace as graphite.
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The Pt crucible was suspended by a Pt wire inside the alumina reaction tube." Figure 2 label: "Graphite
+          Furnace." Rendered page crop SHA-256 values: 6ba7298f4c1260b78b2014d2c8c9a1979352822c2a5d2a58aeadef736cd8afa3 and
+          33998758fb516e0ede0658b283b1c25d244c3c941b5178501cf0b613fdf0286d.'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 2
+          pdf_page_index: 1
+          figure: '2'
+          section: Experimental Apparatus and Procedure
+          note: 'Figure 2 labels gas inlets, gas outlet, thermocouple, vacuum pump, furnace and sample; it gives no orifice
+            or orifice dimension. Rendered figure crop SHA-256: 33998758fb516e0ede0658b283b1c25d244c3c941b5178501cf0b613fdf0286d.'
+    temperature_measurement:
+      sensor:
+        state:
+          tag: value
+          value: Even temperature zone reported as ±1 K; Pt-30 pct Rh/Pt-6 pct Rh thermocouple placed close to the bottom
+            of the crucible.
+        locator:
+          page: 2
+          pdf_page_index: 1
+          section: Experimental Apparatus and Procedure
+          note: 'Quotes: "the sample was in the even temperature zone (±1 K) of the furnace"; "A Pt-30 pct Rh/Pt-6 pct Rh
+            thermocouple was used to monitor the temperature. It was placed as close as possible to the bottom of the crucible."
+            Rendered page crop SHA-256: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04.'
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: 'Isothermal TGA: heat in argon at 20 K/min and 50 Nml/min, switch on the oxidant at the target temperature,
+          flow oxidant at 400 Nml/min, hold at target for 7 hours, record mass and temperature every 2 seconds, then cool
+          at 35 K/min.'
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The evaporation experiments were carried out under isothermal conditions." Other quotes: "The sample
+          was heated to the target temperature in the range of 1723 K to 1873 K (1450 C to 1600 C) at a heating rate of 20
+          K/min in argon atmosphere at a flow rate of 50 Nml/min. The oxidant gas was switched on when the system had attained
+          steady target temperature"; "the oxidant gas flow rate was kept constant at 400 Nml/min. The sample was maintained
+          at the target temperature for 7 hours. The mass and temperature changes of the sample were registered every 2 seconds
+          by the computer during the experiments"; "The sample was cooled at a rate of 35 K/min after the experiment." Rendered
+          page crop SHA-256 values: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04 and 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
+    setpoints_and_holds:
+    - temperature_K:
+        state:
+          tag: value
+          value:
+            kind: point
+            point: '1873'
+            approximate: false
+        locator:
+          page: 3
+          pdf_page_index: 2
+          section: Results
+          note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+            6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+            Rendered page crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
+      hold_duration_s:
+        state:
+          tag: value
+          value:
+            kind: point
+            point: '25200'
+            approximate: false
+        locator:
+          page: 2
+          pdf_page_index: 1
+          section: Experimental Apparatus and Procedure
+          note: 'Quote: "The sample was maintained at the target temperature for 7 hours." Exact hour-to-second conversion;
+            rendered page crop SHA-256: 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
 context:
 - observation_id: yang_2012_experimental_conditions_context
   type: experimental_conditions_context
   locator:
     page: 1
     pdf_page_index: 0
-    section: Experimental
+    section: Abstract; Introduction; Materials and Sample preparation
+    note: 'Abstract quotes: "thermogravimetric analysis (TGA) in the temperature range 1723 K to 1873 K" and "three different
+      oxygen partial pressures, viz, oxygen, air, or CO2." Introduction quote: "Air, oxygen, and carbon dioxide were used
+      as oxidant as well as carrier gases in order to study the evaporation kinetics." Materials quote: "V2O5 with a purity
+      of 99.6 pct" and "Pieces from the pellet weighing approximately 100 mg were kept in Pt crucibles." Rendered page crop
+      SHA-256 values: 1d997585079a28fd3bcd331e686be60c366e75760bf860fff6944246e624e213 and 8de1b5d21d0c67e6be11525cc1b99f7c4e78e2aeeff965010cb5e4952f76fd62;
+      materials crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
   units: printed units retained per field
   values:
     quantity: experimental_conditions_as_printed
@@ -80,10 +683,11 @@ context:
     sample_mass_mg_as_printed: approximately 100
     experiment_temperature_range_K: 1723–1873
     atmosphere_series: oxygen, air, CO2
-    gas_flow_ml_min_as_printed: 400
-    isothermal_hold_hours_as_printed: 7
-    note: The numerical run conditions are retained as printed context; the paper does not state a total gas pressure or numeric
-      oxygen partial pressures for these atmospheres.
+    atmosphere_roles_as_printed: Air, oxygen, and carbon dioxide were used as oxidant as well as carrier gases.
+    gas_supply_as_printed: The oxidant gases, viz, air (technical grade), argon (99.999 pct), and CO2 (Technical grade) gases,
+      used in the present work were provided by AGA GAS (Stockholm).
+    note: The gas-supply paragraph calls argon an oxidant gas even though the procedure uses it during heat-up and the Results
+      identify oxygen as a carrier gas. Oxygen-gas purity is not stated.
   context_id: yang-teng-seetharaman-2012-vanadium-evaporation::context::yang_2012_experimental_conditions_context
   work_id: 10.1007/s11663-012-9742-3
   source_id: yang-teng-seetharaman-2012-vanadium-evaporation

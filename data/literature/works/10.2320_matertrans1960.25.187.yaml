@@ -31,40 +31,2115 @@ work:
         reason: INDEX does not give an unmatched-layer asset
   doi: 10.2320/matertrans1960.25.187
 experiments:
-- experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-1a
   kind: literature
   method:
-    tag: unknown
-    reason: source does not state method
-  sample: {}
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: Al4O4C; Table 1 holding scheme (b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Needle-like Al4O4C crystals collected from reaction products
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Crystal dimensions and surface area are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
   conditions:
     temperature_K:
       state:
         tag: unknown
-        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
   pressure_environment:
     total_pressure_Pa:
       state:
         tag: unknown
-        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
-          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
-          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
-          / P_test_Torr in this extract
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
     sweep_gas:
       state:
         tag: unknown
-        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
     regime:
       regime_class:
         tag: unknown
-        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+        reason: No flow-regime information is reported.
   work_id: 10.2320/matertrans1960.25.187
   locator:
     page: 5
     published_page: 191
     pdf_page_index: 4
     table: '1'
-    note: row_label=1-a; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+    note: row=1-a
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-1b
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: Al2OC; Table 1 holding scheme (b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=1-b
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2a
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - Al2O3
+            - '1'
+          - - C
+            - '3'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and Experimental section
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    printed_composition:
+      state:
+        tag: value
+        value: Al2O3 + 3C
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=2-a
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2b
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: (Al2O3 + 3C) + SiC <5 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=2-b
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2c
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: (Al2O3 + 3C) + Si3N4 <5 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=2-c
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2d
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: (Al2O3 + 3C) + (Fe2O3 + 3C) <5 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=2-d
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2e
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: (Al2O3 + 3C) + (Fe2O3 + 3C) <10 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=2-e
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2f
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: (Al2O3 + 3C) + (Fe2O3 + 3C) <20 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=2-f
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-3a
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - Al2O3
+            - '1'
+          - - Al4C3
+            - '1'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and Experimental section
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    printed_composition:
+      state:
+        tag: value
+        value: Al2O3 + Al4C3
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=3-a
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-3b
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - Al2O3
+            - '1'
+          - - SiC
+            - '3'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and Experimental section
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    printed_composition:
+      state:
+        tag: value
+        value: Al2O3 + SiC
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Graphite crucible placed on a tungsten plate (scheme b)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=3-b
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4a
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - Al2O3
+            - '2'
+          - - SiO2
+            - '3'
+          - - C
+            - '12'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and Experimental section
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    printed_composition:
+      state:
+        tag: value
+        value: 2Al2O3 + 3SiO2 + 12C
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Alumina crucible placed in a tungsten crucible (scheme a)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=4-a
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4b
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - Al2O3
+            - '3'
+          - - SiO2
+            - '2'
+          - - C
+            - '13'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and section IV
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 8
+        published_page: 194
+        pdf_page_index: 7
+        section: IV. Alumina, silica and carbon
+    printed_composition:
+      state:
+        tag: value
+        value: 3Al2O3−2SiO2+13C (M*)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Alumina crucible placed in a tungsten crucible (scheme a)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=4-b
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4c
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: M + AF <5 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Alumina crucible placed in a tungsten crucible (scheme a)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=4-c
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4d
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: M + AF <10 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Alumina crucible placed in a tungsten crucible (scheme a)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=4-d
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4e
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: M + AF <20 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Alumina crucible placed in a tungsten crucible (scheme a)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=4-e
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4f
+  kind: literature
+  method:
+    tag: value
+    value: tga
+  sample:
+    initial_composition:
+      state:
+        tag: unknown
+        reason: 'mass-percent composition is not usable: printed composition is not a component map'
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    printed_composition:
+      state:
+        tag: value
+        value: M + AF <50 mass %
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+    form:
+      state:
+        tag: value
+        value: Sample measured without pelletization; particle form not specified
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+    container:
+      state:
+        tag: value
+        value: Alumina crucible placed in a tungsten crucible (scheme a)
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    surface_area_m2:
+      state:
+        tag: unknown
+        reason: Sample dimensions are not reported.
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Materials
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        table: '1'
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No numerical pressure at the sample is reported.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: The paper reports vacuum but no sweep-gas species.
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    regime:
+      regime_class:
+        tag: unknown
+        reason: No flow-regime information is reported.
+  work_id: 10.2320/matertrans1960.25.187
+  locator:
+    page: 5
+    published_page: 191
+    pdf_page_index: 4
+    table: '1'
+    note: row=4-f
+  apparatus:
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 5
+          published_page: 191
+          pdf_page_index: 4
+          section: Thermal analysis
+  bench_id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  thermal_schedule:
+    method:
+      state:
+        tag: value
+        value: Continuous heating ramp at 4 K/min
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    total_duration_s:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+benches:
+- id: 10.2320/matertrans1960.25.187::bench::yokokawa-1984-thermal-analyzer
+  work_id: 10.2320/matertrans1960.25.187
+  identity:
+    basis: described_in_this_work
+  apparatus_family:
+    state:
+      tag: value
+      value: Mettler thermoanalyzer No. 195
+    locator:
+      page: 4
+      published_page: 190
+      pdf_page_index: 3
+      section: Thermal analysis
+  method:
+    state:
+      tag: value
+      value: thermogravimetric analysis
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+  gauges:
+    pressure:
+      state:
+        tag: value
+        value: Pressure sensor in a cold zone, insensitive to recondensable vapor species
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+  temperature_measurement:
+    sensor:
+      state:
+        tag: value
+        value: W-Re alloy rod and tungsten-wire thermocouple parts
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Thermal analysis
+    differential_thermal_analysis_reference:
+      state:
+        tag: value
+        value: graphite powder
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+  temperature_calibration:
+    method:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 4
+        published_page: 190
+        pdf_page_index: 3
+        section: Thermal analysis
+        note: The paper identifies the thermocouple materials but reports no calibration method.
+  heating_method:
+    state:
+      tag: value
+      value: Tungsten heating element fabricated in a hexagonal tube
+    locator:
+      page: 4
+      published_page: 190
+      pdf_page_index: 3
+      section: Thermal analysis
+  other_facts:
+  - name: heating_rate
+    value:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '4'
+          approximate: false
+      locator:
+        page: 5
+        published_page: 191
+        pdf_page_index: 4
+        section: Thermal analysis
+    unit: K/min
 context:
 - observation_id: yokokawa_1984_figure_1_deferred
   type: figure_record
