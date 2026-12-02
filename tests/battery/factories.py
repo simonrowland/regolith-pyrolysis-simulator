@@ -90,6 +90,69 @@ def migrate_one_extract(
     return migrator
 
 
+def assert_v2_relative_printed_band(
+    source: Mapping[str, Any],
+    *,
+    expected_note: str,
+    source_observation: Observation | None = None,
+) -> Any:
+    """Pin and resolve a v2 relative printed band through the shared scorer."""
+    from simulator.battery.identity import quantity_token
+    from simulator.battery.migrate import uncertainty_for
+    from simulator.battery.score import _printed_uncertainty_band
+
+    uncertainty_data = source["uncertainty"]
+    assert uncertainty_data["kind"] == "printed"
+    verbatim = uncertainty_data["verbatim"]
+    assert verbatim["basis"] == "fraction"
+    assert verbatim["as_printed"] == "1-3%"
+    assert verbatim["confidence_level"] == "range_half_width"
+    assert verbatim["note"] == expected_note
+    uncertainty = uncertainty_for(verbatim)
+    if source_observation is None:
+        quantity = Quantity.ACTIVITY
+        reference = Decimal(str(source["value"]["point"]))
+    else:
+        quantity = quantity_token(source_observation.identity)
+        reference = source_observation.value.point
+        assert reference == Decimal(str(source["value"]["point"]))
+    assert quantity is Quantity.ACTIVITY
+    assert reference is not None
+    resolution = _printed_uncertainty_band(
+        quantity,
+        uncertainty,
+        reference,
+        source_observation=source_observation,
+    )
+    assert resolution.band is not None
+    # A ±3% activity range maps to the larger log10 distance of its two
+    # relative endpoints, so the scored ticket is dimensionless and smaller
+    # than the raw fraction while retaining the source's 0.03 width.
+    assert resolution.band.value == Decimal(
+        "0.01322826573375514821563818833"
+    )
+    assert resolution.band.unit == "dimensionless"
+    assert resolution.band.band_basis == "row_printed"
+    assert resolution.notice is None
+    assert resolution.refusal is None
+    assert verbatim["value"] == "0.03"
+    return resolution
+
+
+def patch_uncertainty_parser_to_one_percent(monkeypatch: Any) -> None:
+    """Mutate the production parser's relative width for scorer probes."""
+    from simulator.battery import migrate
+
+    original = migrate.uncertainty_for
+
+    def one_percent(raw: object) -> Uncertainty:
+        if isinstance(raw, Mapping) and raw.get("value") == "0.03":
+            raw = {**raw, "value": "0.01"}
+        return original(raw)
+
+    monkeypatch.setattr(migrate, "uncertainty_for", one_percent)
+
+
 def loc(**kwargs: object) -> Locator:
     if not kwargs:
         return Locator(page=1, table="I")

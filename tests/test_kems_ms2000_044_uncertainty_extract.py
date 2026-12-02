@@ -12,13 +12,22 @@ import yaml
 from simulator.battery.enums import UncertaintyKind
 from simulator.battery.identity import quantity_token
 from simulator.battery.score import _printed_uncertainty_band
-from tests.battery.factories import migrate_one_extract
+from tests.battery.factories import (
+    assert_v2_relative_printed_band,
+    migrate_one_extract,
+    patch_uncertainty_parser_to_one_percent,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/kems-ms2000-044.yaml"
+V2_EXTRACT = ROOT / "data/literature/extracts-v2/kems-ms2000-044.yaml"
 
 NO_UNCERTAINTY_LOCATOR_NOTE = "Table 1 states no uncertainty for this point."
+RELATIVE_RANGE_NOTE = (
+    'PDF p. 6: "do not exceed the experimental error (1-3%)." '
+    "d-489: upper bound of the printed range."
+)
 DISCREPANCY_LOCATOR_NOTE = (
     "Experimental and model entries differ by two decades as printed; "
     "neither is altered."
@@ -121,6 +130,14 @@ def _assert_class_quote_source_pins(target_rows: list[tuple[str, dict]]) -> None
         assert note == expected_note
 
 
+def _v2_class_quote_activity_rows(document: dict) -> list[dict]:
+    return [
+        row
+        for row in document["observations"]
+        if row["observation_id"].endswith("_class_quote_r2")
+    ]
+
+
 def test_class_quote_table1_activities_migrate_without_decision_bands() -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
     target_rows = _class_quote_activity_rows(document)
@@ -187,6 +204,22 @@ def test_class_quote_table1_activities_migrate_without_decision_bands() -> None:
         )
         assert resolution.band is None
 
+    v2_document = yaml.safe_load(V2_EXTRACT.read_text(encoding="utf-8"))
+    v2_rows = _v2_class_quote_activity_rows(v2_document)
+    assert len(v2_rows) == 48
+    relative_bands = set()
+    for source in v2_rows:
+        assert source["locator"]["page"] == 22
+        assert source["locator"]["table"] == "1"
+        migrated = migrator.result.observations[source["observation_id"]]
+        resolution = assert_v2_relative_printed_band(
+            source,
+            expected_note=RELATIVE_RANGE_NOTE,
+            source_observation=migrated,
+        )
+        relative_bands.add(resolution.band.value)
+    assert len(relative_bands) == 1
+
 
 def test_source_note_and_measurement_mutations_are_rejected() -> None:
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
@@ -200,3 +233,11 @@ def test_source_note_and_measurement_mutations_are_rejected() -> None:
     target_rows[0][1]["values"]["activity"] = "deliberately changed"
     with pytest.raises(AssertionError):
         _assert_class_quote_source_pins(target_rows)
+
+
+def test_v2_relative_band_rejects_one_percent_mutation(monkeypatch) -> None:
+    document = yaml.safe_load(V2_EXTRACT.read_text(encoding="utf-8"))
+    row = _v2_class_quote_activity_rows(document)[0]
+    patch_uncertainty_parser_to_one_percent(monkeypatch)
+    with pytest.raises(AssertionError):
+        assert_v2_relative_printed_band(row, expected_note=RELATIVE_RANGE_NOTE)

@@ -4,16 +4,29 @@ from pathlib import Path
 import pytest
 import yaml
 
-from simulator.battery.enums import Phase, ReferenceStateConvention, UncertaintyKind
+from simulator.battery.enums import (
+    Phase,
+    Quantity,
+    ReferenceStateConvention,
+    UncertaintyKind,
+)
 from simulator.battery.identity import quantity_token
 from simulator.battery.migrate import Migrator
 from simulator.battery.score import _printed_uncertainty_band
+from tests.battery.factories import (
+    assert_v2_relative_printed_band,
+    patch_uncertainty_parser_to_one_percent,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = (
     ROOT
     / "data/literature/extracts/zaitsev-2000-sodium-silicate-thermodynamics.yaml"
+)
+V2_EXTRACT = (
+    ROOT
+    / "data/literature/extracts-v2/zaitsev-2000-sodium-silicate-thermodynamics.yaml"
 )
 PRIMARY_EXTRACT = ROOT / "data/literature/extracts/zaitsev-1999-na2o-sio2-pccp.yaml"
 TABLE4_NA2O_ACTIVITY_VALUES = (
@@ -30,6 +43,11 @@ TABLE5_THIS_WORK_ACTIVITY_VALUES = (
     "7.543", "7.305", "6.264", "6.030", "5.810",
 )
 TABLE5_MODEL_ACTIVITY_VALUES = ("7.080", "6.784", "6.512")
+RELATIVE_RANGE_NOTE = (
+    'PDF p. 3 (published p. 531): '
+    '"coincided within the experimental error (1-3%)." '
+    "d-489: upper bound of the printed range."
+)
 
 
 def _assert_experimental_activity_cells(document: dict) -> None:
@@ -53,6 +71,22 @@ def _assert_experimental_activity_cells(document: dict) -> None:
             "zaitsev_2000_table5_this_work_model_na2o_activity"
         ]["values"]["points"]
     ) == TABLE5_MODEL_ACTIVITY_VALUES
+
+
+def _v2_zaitsev_experimental_activity_rows(document: dict) -> tuple[list, list]:
+    table4 = [
+        row
+        for row in document["observations"]
+        if "zaitsev_2000_table4_na2o_experimental_activity::"
+        in row["observation_id"]
+    ]
+    table5 = [
+        row
+        for row in document["observations"]
+        if "zaitsev_2000_table5_this_work_na2o_activity::"
+        in row["observation_id"]
+    ]
+    return table4, table5
 
 
 def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
@@ -269,9 +303,65 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         assert observation.value.point == -Decimal(printed_minus_delta_h)
         assert observation.locator.page == 9
 
+    v2_document = yaml.safe_load(V2_EXTRACT.read_text(encoding="utf-8"))
+    table4_v2, table5_v2 = _v2_zaitsev_experimental_activity_rows(v2_document)
+    assert len(table4_v2) == 29
+    assert len(table5_v2) == 19
+    relative_bands = set()
+    for source in table4_v2:
+        assert (
+            source["locator"]["page"],
+            source["locator"]["published_page"],
+            source["locator"]["pdf_page_index"],
+            source["locator"]["table"],
+        ) == (7, 535, 6, "4")
+        observation = migrator.result.observations[source["observation_id"]]
+        resolution = assert_v2_relative_printed_band(
+            source,
+            expected_note=RELATIVE_RANGE_NOTE,
+            source_observation=observation,
+        )
+        relative_bands.add(resolution.band.value)
+    for source in table5_v2:
+        assert (
+            source["locator"]["page"],
+            source["locator"]["published_page"],
+            source["locator"]["pdf_page_index"],
+            source["locator"]["table"],
+        ) == (9, 537, 8, "5")
+        observation = migrator.result.observations[source["observation_id"]]
+        resolution = assert_v2_relative_printed_band(
+            source,
+            expected_note=RELATIVE_RANGE_NOTE,
+            source_observation=observation,
+        )
+        relative_bands.add(resolution.band.value)
+    assert len(relative_bands) == 1
+
+    model_v2 = [
+        row
+        for row in v2_document["observations"]
+        if "zaitsev_2000_table5_this_work_model_na2o_activity::"
+        in row["observation_id"]
+    ]
+    assert len(model_v2) == 3
+    for source in model_v2:
+        assert source["uncertainty"]["kind"] == "none"
+        observation = migrator.result.observations[source["observation_id"]]
+        assert observation.uncertainty.kind is UncertaintyKind.NONE
+        quantity = quantity_token(observation.identity)
+        assert quantity is not None
+        resolution = _printed_uncertainty_band(
+            quantity,
+            observation.uncertainty,
+            observation.value.point,
+            source_observation=observation,
+        )
+        assert resolution.band is None
+
 
 def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
-    from simulator.battery.enums import AdmissionStatus, Quantity
+    from simulator.battery.enums import AdmissionStatus
 
     documents = {
         path.stem: yaml.safe_load(path.read_text(encoding="utf-8"))
@@ -347,3 +437,12 @@ def test_table_activity_mutation_fails_literal_source_pins():
     row["values"]["points"][0]["activity"] = "7.20e-10"
     with pytest.raises(AssertionError):
         _assert_experimental_activity_cells(document)
+
+
+def test_v2_relative_band_rejects_one_percent_mutation(monkeypatch):
+    document = yaml.safe_load(V2_EXTRACT.read_text(encoding="utf-8"))
+    table4_rows, _table5_rows = _v2_zaitsev_experimental_activity_rows(document)
+    row = table4_rows[0]
+    patch_uncertainty_parser_to_one_percent(monkeypatch)
+    with pytest.raises(AssertionError):
+        assert_v2_relative_printed_band(row, expected_note=RELATIVE_RANGE_NOTE)
