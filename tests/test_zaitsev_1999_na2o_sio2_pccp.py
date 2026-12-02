@@ -20,6 +20,7 @@ from simulator.battery.records import Uncertainty
 from simulator.battery.score import (
     ScoreContext,
     _printed_uncertainty_band,
+    flagged_strata,
     score_store,
 )
 
@@ -332,7 +333,7 @@ def test_zaitsev_1999_table1_error_scope_and_scored_bands():
         if band is not None
     )
 
-    scored = [table1_na_by_row[row] for row in range(1, 11)]
+    scored = table1
     context = ScoreContext(
         works=migrator.result.works,
         experiments=migrator.result.experiments,
@@ -365,8 +366,9 @@ def test_zaitsev_1999_table1_error_scope_and_scored_bands():
     )
     before_by_reference = {residual.reference: residual for residual in before}
     after_by_reference = {residual.reference: residual for residual in after}
-    assert len(before_by_reference) == len(after_by_reference) == 10
-    assert set(before_by_reference) == set(after_by_reference)
+    expected_references = {observation.observation_id for observation in table1}
+    assert len(before_by_reference) == len(after_by_reference) == 58
+    assert set(before_by_reference) == set(after_by_reference) == expected_references
     for reference in before_by_reference:
         before_residual = before_by_reference[reference]
         after_residual = after_by_reference[reference]
@@ -374,15 +376,22 @@ def test_zaitsev_1999_table1_error_scope_and_scored_bands():
         assert after_residual.numeric is not None
         assert before_residual.status is ResidualStatus.NO_BAND
         assert before_residual.numeric.decision_band is None
-        assert after_residual.status is ResidualStatus.NO_BAND
-        assert after_residual.numeric.decision_band is None
+        # d-488 replaces the old NO_BAND pin: the source-identity cohort keeps
+        # its printed band and receives either a match or mismatch verdict.
+        assert after_residual.status in {
+            ResidualStatus.MATCH,
+            ResidualStatus.MISMATCH,
+        }
+        assert after_residual.numeric.decision_band is not None
         assert after_residual.numeric.metric_uncertainty is not None
         assert after_residual.numeric.metric_uncertainty.kind is UncertaintyKind.PRINTED
         assert before_residual.numeric.value == after_residual.numeric.value
         assert any(
             notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            and notice.reason.startswith("method_unknown:")
             for notice in after_residual.notices
         )
+        assert "unverified-apparatus" in flagged_strata(after_residual.notices)
         assert any(
             notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
             for notice in after_residual.notices
