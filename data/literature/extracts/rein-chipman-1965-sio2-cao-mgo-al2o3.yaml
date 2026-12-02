@@ -1,0 +1,3862 @@
+schema_version: literature_extract.v1
+source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+source:
+  citation: Rein, R. H. and Chipman, J. (1965), Activities in the Liquid Solution
+    SiO2-CaO-MgO-Al2O3 at 1600 °C, Transactions of the Metallurgical Society of AIME
+    233, 415–425.
+  year: 1965
+  corpus_asset: raw/rein-chipman-1965-sio2-cao-mgo-al2o3/rein-chipman-1965-sio2-cao-mgo-al2o3.pdf
+extraction:
+  method: Printed activity tables and calibrated 600 dpi figure reads. Ternary contours
+    use the printed endmember vertices; one value is taken at the half-arclength location
+    of each labelled line.
+  source_sha256: 4e51181e42d3d12826b9d0993c48a081eb76fd9680dc456febd0a065e90d7d53
+  date: '2026-11-29'
+  worker: w1129reinchipman
+review_status: draft
+fidelity_samples:
+- species: SiO2
+  observation_id: rein_chipman_1965_fig2_sio2_1600_low
+  field: marker_as_printed
+  value: open circle, 1600°
+  locator: &id001
+    page: 3
+    pdf_page_index: 2
+    published_page: 417
+    figure: '2'
+    note: SiO2 curve endpoint, open circle, 1600 low
+- species: SiO2
+  observation_id: rein_chipman_1965_fig2_sio2_1550_low
+  field: marker_as_printed
+  value: open square, 1550°
+  locator: &id003
+    page: 3
+    pdf_page_index: 2
+    published_page: 417
+    figure: '2'
+    note: SiO2 curve endpoint, open square, 1550 low
+- species: SiO2
+  observation_id: rein_chipman_1965_table_iv_sio2_a
+  field: activity_as_printed
+  value: −2.00
+  locator: &id010
+    page: 7
+    pdf_page_index: 6
+    published_page: 421
+    table: IV
+    row: a
+    column: log aSiO2
+- species: SiO2
+  observation_id: rein_chipman_1965_table_iv_sio2_b
+  field: activity_as_printed
+  value: (−2.61)
+  locator: &id011
+    page: 7
+    pdf_page_index: 6
+    published_page: 421
+    table: IV
+    row: b
+    column: log aSiO2
+- species: SiO2
+  observation_id: rein_chipman_1965_binary_mgo_sio2_50_50
+  field: activity
+  value: '0.77'
+  locator: &id012
+    page: 8
+    pdf_page_index: 7
+    published_page: 422
+    section: The System SiO2–MgO
+- species: SiO2
+  observation_id: rein_chipman_1965_fig4_sio2_0p90
+  field: contour_label_as_printed
+  value: '0.90'
+  locator: &id013
+    page: 5
+    pdf_page_index: 4
+    published_page: 419
+    figure: '4'
+    note: Authors' smoothed aSiO2 = 0.90 contour, sampled at half arclength. 600 dpi
+      crop pixel (951.9, 620.4), calibration T4, composition digitisation half-width
+      0.009 mole fraction.
+- species: SiO2
+  observation_id: rein_chipman_1965_fig5_sio2_0p90
+  field: contour_label_as_printed
+  value: '0.90'
+  locator: &id029
+    page: 5
+    pdf_page_index: 4
+    published_page: 419
+    figure: '5'
+    note: Authors' smoothed aSiO2 = 0.90 contour, sampled at half arclength. 600 dpi
+      crop pixel (962.6, 581.9), calibration T5, composition digitisation half-width
+      0.009 mole fraction.
+- species: SiO2
+  observation_id: rein_chipman_1965_fig15_sio2_1p0
+  field: contour_label_as_printed
+  value: '1.0'
+  locator: &id045
+    page: 10
+    pdf_page_index: 9
+    published_page: 424
+    figure: '15'
+    note: Authors' smoothed aSiO2 = 1.0 contour, sampled at half arclength. 600 dpi
+      crop pixel (936.4, 504.1), calibration T15, composition digitisation half-width
+      0.8 wt %.
+- species: SiO2
+  observation_id: rein_chipman_1965_fig12_silica_saturation
+  field: marker_as_printed
+  value: SiO2 saturation crosshair
+  locator: &id061
+    page: 9
+    pdf_page_index: 8
+    published_page: 423
+    figure: '12'
+    note: SiO2 saturation crosshair. 600 dpi crop pixel (1869, 76), calibration F12.
+experiments:
+- experiment_id: rein_chipman_1965_silicon_distribution
+  method: static_equilibrium
+  method_as_printed: Silicon distribution between liquid slag and Fe-Si-C alloy at
+    equilibrium.
+  locator: &id002
+    page: 2
+    pdf_page_index: 1
+    published_page: 416
+    equation: 1–2
+species:
+  SiO2:
+    observations:
+    - observation_id: rein_chipman_1965_fig2_sio2_1600_low
+      type: activity_coefficient
+      locator: *id001
+      phase: l
+      units: dimensionless
+      standard_state: &id004
+        convention: raoultian_pure_endmember
+        component_basis: SiO2
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: Cristobalite is named without a high/low designation.
+          charge:
+            tag: value
+            value: 0
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: &id005
+        page: 2
+        pdf_page_index: 1
+        published_page: 416
+        section: Before Thermodynamic Properties
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id001
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id001
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id001
+        gas:
+          state:
+            tag: value
+            value: CO
+          locator: *id002
+        CO_partial_pressure:
+          state:
+            tag: value
+            value: 1 atm in reactions [1] and [2]
+          locator: *id002
+        alloy_saturation:
+          state:
+            tag: unknown
+            reason: Point-specific alloy saturation is not identified; graphite or
+              beta-SiC per reactions [1] and [2].
+          locator: *id002
+        sample_phase_as_printed: &id006
+          state:
+            tag: value
+            value: Liquid Solution
+          locator:
+            page: 1
+            pdf_page_index: 0
+            published_page: 415
+            section: Title and abstract
+        digitisation_method:
+          state:
+            tag: value
+            value: figure_read
+          locator: *id001
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.003 mole fraction
+          locator: *id001
+      values:
+        quantity: activity
+        activity: '-1.10'
+        method_class: figure_only
+        composition_mol:
+          SiO2: '0.411'
+          CaO: '0.589'
+        T_C: '1600'
+        printed_form: log10
+        marker_as_printed: open circle, 1600°
+        method: figure_read
+        admission_status: admitted
+        value_read_half_width_dex: '0.013'
+      experiment: rein_chipman_1965_silicon_distribution
+      uncertainty: &id007
+        value: '0.013'
+        units: dex
+        confidence_level: not_stated
+        note: Fig. 2 glyph width and axis calibration; digitisation only.
+    - observation_id: rein_chipman_1965_fig2_sio2_1550_low
+      type: activity_coefficient
+      locator: *id003
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id003
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id003
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id003
+        gas:
+          state:
+            tag: value
+            value: CO
+          locator: *id002
+        CO_partial_pressure:
+          state:
+            tag: value
+            value: 1 atm in reactions [1] and [2]
+          locator: *id002
+        alloy_saturation:
+          state:
+            tag: unknown
+            reason: Point-specific alloy saturation is not identified; graphite or
+              beta-SiC per reactions [1] and [2].
+          locator: *id002
+        sample_phase_as_printed: *id006
+        digitisation_method:
+          state:
+            tag: value
+            value: figure_read
+          locator: *id003
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.003 mole fraction
+          locator: *id003
+      values:
+        quantity: activity
+        activity: '-1.12'
+        method_class: figure_only
+        composition_mol:
+          SiO2: '0.415'
+          CaO: '0.585'
+        T_C: '1550'
+        printed_form: log10
+        marker_as_printed: open square, 1550°
+        method: figure_read
+        admission_status: admitted
+        value_read_half_width_dex: '0.013'
+      experiment: rein_chipman_1965_silicon_distribution
+      uncertainty: *id007
+    - observation_id: rein_chipman_1965_fig2_sio2_1600_high
+      type: activity_coefficient
+      locator: &id008
+        page: 3
+        pdf_page_index: 2
+        published_page: 417
+        figure: '2'
+        note: SiO2 curve endpoint, open circle, 1600 high
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id008
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id008
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id008
+        gas:
+          state:
+            tag: value
+            value: CO
+          locator: *id002
+        CO_partial_pressure:
+          state:
+            tag: value
+            value: 1 atm in reactions [1] and [2]
+          locator: *id002
+        alloy_saturation:
+          state:
+            tag: unknown
+            reason: Point-specific alloy saturation is not identified; graphite or
+              beta-SiC per reactions [1] and [2].
+          locator: *id002
+        sample_phase_as_printed: *id006
+        digitisation_method:
+          state:
+            tag: value
+            value: figure_read
+          locator: *id008
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.003 mole fraction
+          locator: *id008
+      values:
+        quantity: activity
+        activity: '0.00'
+        method_class: figure_only
+        composition_mol:
+          SiO2: '0.668'
+          CaO: '0.332'
+        T_C: '1600'
+        printed_form: log10
+        marker_as_printed: open circle, 1600°
+        method: figure_read
+        admission_status: admitted
+        value_read_half_width_dex: '0.013'
+      experiment: rein_chipman_1965_silicon_distribution
+      uncertainty: *id007
+    - observation_id: rein_chipman_1965_fig2_sio2_1550_high
+      type: activity_coefficient
+      locator: &id009
+        page: 3
+        pdf_page_index: 2
+        published_page: 417
+        figure: '2'
+        note: SiO2 curve endpoint, open square, 1550 high
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id009
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id009
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id009
+        gas:
+          state:
+            tag: value
+            value: CO
+          locator: *id002
+        CO_partial_pressure:
+          state:
+            tag: value
+            value: 1 atm in reactions [1] and [2]
+          locator: *id002
+        alloy_saturation:
+          state:
+            tag: unknown
+            reason: Point-specific alloy saturation is not identified; graphite or
+              beta-SiC per reactions [1] and [2].
+          locator: *id002
+        sample_phase_as_printed: *id006
+        digitisation_method:
+          state:
+            tag: value
+            value: figure_read
+          locator: *id009
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.003 mole fraction
+          locator: *id009
+      values:
+        quantity: activity
+        activity: '0.00'
+        method_class: figure_only
+        composition_mol:
+          SiO2: '0.655'
+          CaO: '0.345'
+        T_C: '1550'
+        printed_form: log10
+        marker_as_printed: open square, 1550°
+        method: figure_read
+        admission_status: admitted
+        value_read_half_width_dex: '0.013'
+      experiment: rein_chipman_1965_silicon_distribution
+      uncertainty: *id007
+    - observation_id: rein_chipman_1965_table_iv_sio2_a
+      type: activity_coefficient
+      locator: *id010
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id010
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id010
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id010
+        slag_saturation:
+          state:
+            tag: value
+            value: gehlenite + 2CaO·SiO2
+          locator: *id010
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: Table IV text identifies silica and lime activities as known for
+          point (a).
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id010
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id010
+      values:
+        quantity: activity
+        activity: '-2.00'
+        method_class: measured_reduced
+        composition_mol:
+          SiO2: '0.247'
+          CaO: '0.495'
+          AlO1.5: '0.258'
+        T_C: '1550'
+        printed_form: log10
+        activity_as_printed: −2.00
+        admission_status: admitted
+    - observation_id: rein_chipman_1965_table_iv_sio2_b
+      type: activity_coefficient
+      locator: *id011
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id011
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id011
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id011
+        slag_saturation:
+          state:
+            tag: value
+            value: gehlenite + CaO·2Al2O3
+          locator: *id011
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: Authors calculate the parenthesized silica activity from the gehlenite
+          equilibrium as described above Table IV.
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id011
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id011
+      values:
+        quantity: activity
+        activity: '-2.61'
+        method_class: measured_reduced
+        composition_mol:
+          SiO2: '0.135'
+          CaO: '0.335'
+          AlO1.5: '0.530'
+        T_C: '1550'
+        printed_form: log10
+        activity_as_printed: (−2.61)
+        admission_status: admitted
+    - observation_id: rein_chipman_1965_binary_mgo_sio2_50_50
+      type: activity_coefficient
+      locator: *id012
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id012
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id012
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id012
+        gas:
+          state:
+            tag: value
+            value: CO
+          locator: *id002
+        CO_partial_pressure:
+          state:
+            tag: value
+            value: 1 atm in reactions [1] and [2]
+          locator: *id002
+        alloy_saturation:
+          state:
+            tag: unknown
+            reason: Point-specific alloy saturation is not identified; graphite or
+              beta-SiC per reactions [1] and [2].
+          locator: *id002
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: The printed 50/50 silica activity corresponds to the end of the
+          SiO2–CaO–MgO contours in Fig. 9; the binary curve is replotted in Fig. 12.
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id012
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id012
+      values:
+        quantity: activity
+        activity: '0.77'
+        method_class: measured_reduced
+        composition_mol:
+          SiO2: '0.50'
+          MgO: '0.50'
+        T_C: '1600'
+        admission_status: admitted
+      experiment: rein_chipman_1965_silicon_distribution
+    - observation_id: rein_chipman_1965_fig4_sio2_0p90
+      type: activity_coefficient
+      locator: *id013
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id013
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id013
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id013
+        sample_phase_as_printed: *id006
+        digitisation_method: &id015
+          state:
+            tag: value
+            value: figure_read
+          locator:
+            page: 5
+            pdf_page_index: 4
+            published_page: 419
+            figure: '4'
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id013
+      values:
+        quantity: activity
+        activity: '0.90'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.90'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.6847'
+          CaO: '0.2208'
+          AlO1.5: '0.0945'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p80
+      type: activity_coefficient
+      locator: &id014
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.80 contour, sampled at half arclength. 600
+          dpi crop pixel (943.9, 687.9), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id014
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id014
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id014
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id014
+      values:
+        quantity: activity
+        activity: '0.80'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.80'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.6432'
+          CaO: '0.2459'
+          AlO1.5: '0.1109'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p70
+      type: activity_coefficient
+      locator: &id016
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.70 contour, sampled at half arclength. 600
+          dpi crop pixel (944.7, 754.7), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id016
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id016
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id016
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id016
+      values:
+        quantity: activity
+        activity: '0.70'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.70'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.6022'
+          CaO: '0.2661'
+          AlO1.5: '0.1317'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p60
+      type: activity_coefficient
+      locator: &id017
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.60 contour, sampled at half arclength. 600
+          dpi crop pixel (952.3, 842.6), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id017
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id017
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id017
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id017
+      values:
+        quantity: activity
+        activity: '0.60'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.60'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.5483'
+          CaO: '0.2893'
+          AlO1.5: '0.1624'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p50
+      type: activity_coefficient
+      locator: &id018
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.50 contour, sampled at half arclength. 600
+          dpi crop pixel (962.0, 910.0), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id018
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id018
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id018
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id018
+      values:
+        quantity: activity
+        activity: '0.50'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.50'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.5069'
+          CaO: '0.3050'
+          AlO1.5: '0.1881'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p40
+      type: activity_coefficient
+      locator: &id019
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.40 contour, sampled at half arclength. 600
+          dpi crop pixel (971.2, 992.2), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id019
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id019
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id019
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id019
+      values:
+        quantity: activity
+        activity: '0.40'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.40'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.4564'
+          CaO: '0.3255'
+          AlO1.5: '0.2181'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p30
+      type: activity_coefficient
+      locator: &id020
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.30 contour, sampled at half arclength. 600
+          dpi crop pixel (962.0, 1060.4), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id020
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id020
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id020
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id020
+      values:
+        quantity: activity
+        activity: '0.30'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.30'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.4145'
+          CaO: '0.3514'
+          AlO1.5: '0.2341'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p20
+      type: activity_coefficient
+      locator: &id021
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.20 contour, sampled at half arclength. 600
+          dpi crop pixel (952.7, 1122.0), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id021
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id021
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id021
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id021
+      values:
+        quantity: activity
+        activity: '0.20'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.20'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.3767'
+          CaO: '0.3754'
+          AlO1.5: '0.2479'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p10
+      type: activity_coefficient
+      locator: &id022
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.10 contour, sampled at half arclength. 600
+          dpi crop pixel (935.0, 1183.8), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id022
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id022
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id022
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id022
+      values:
+        quantity: activity
+        activity: '0.10'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.10'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.3387'
+          CaO: '0.4038'
+          AlO1.5: '0.2575'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p05
+      type: activity_coefficient
+      locator: &id023
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.05 contour, sampled at half arclength. 600
+          dpi crop pixel (1013.7, 1272.4), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id023
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id023
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id023
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id023
+      values:
+        quantity: activity
+        activity: '0.05'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.05'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.2843'
+          CaO: '0.3897'
+          AlO1.5: '0.3260'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p025
+      type: activity_coefficient
+      locator: &id024
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.025 contour, sampled at half arclength.
+          600 dpi crop pixel (1048.0, 1325.2), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id024
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id024
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id024
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id024
+      values:
+        quantity: activity
+        activity: '0.025'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.025'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.2519'
+          CaO: '0.3880'
+          AlO1.5: '0.3601'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p01
+      type: activity_coefficient
+      locator: &id025
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.01 contour, sampled at half arclength. 600
+          dpi crop pixel (1061.9, 1401.3), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id025
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id025
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id025
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id025
+      values:
+        quantity: activity
+        activity: '0.01'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.01'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.2051'
+          CaO: '0.4041'
+          AlO1.5: '0.3908'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p003
+      type: activity_coefficient
+      locator: &id026
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 0.003 contour, sampled at half arclength.
+          600 dpi crop pixel (985.6, 1467.2), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id026
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id026
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id026
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id026
+      values:
+        quantity: activity
+        activity: '0.003'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.003'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.1647'
+          CaO: '0.4647'
+          AlO1.5: '0.3706'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p001
+      type: activity_coefficient
+      locator: &id027
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 10^-3 contour, sampled at half arclength.
+          600 dpi crop pixel (1098.5, 1598.3), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id027
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id027
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id027
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id027
+      values:
+        quantity: activity
+        activity: '0.001'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: 10^-3
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.0842'
+          CaO: '0.4457'
+          AlO1.5: '0.4701'
+    - observation_id: rein_chipman_1965_fig4_sio2_0p0001
+      type: activity_coefficient
+      locator: &id028
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+        note: Authors' smoothed aSiO2 = 10^-4 contour, sampled at half arclength.
+          600 dpi crop pixel (1077.3, 1675.2), calibration T4, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id028
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id028
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id028
+        sample_phase_as_printed: *id006
+        digitisation_method: *id015
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id028
+      values:
+        quantity: activity
+        activity: '0.0001'
+        method_class: figure_only
+        T_C: '1550'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: 10^-4
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.0369'
+          CaO: '0.4806'
+          AlO1.5: '0.4825'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p90
+      type: activity_coefficient
+      locator: *id029
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id029
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id029
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id029
+        sample_phase_as_printed: *id006
+        digitisation_method: &id031
+          state:
+            tag: value
+            value: figure_read
+          locator:
+            page: 5
+            pdf_page_index: 4
+            published_page: 419
+            figure: '5'
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id029
+      values:
+        quantity: activity
+        activity: '0.90'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.90'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.7166'
+          CaO: '0.2008'
+          AlO1.5: '0.0826'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p80
+      type: activity_coefficient
+      locator: &id030
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.80 contour, sampled at half arclength. 600
+          dpi crop pixel (956.0, 668.4), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id030
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id030
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id030
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id030
+      values:
+        quantity: activity
+        activity: '0.80'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.80'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.6635'
+          CaO: '0.2309'
+          AlO1.5: '0.1056'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p70
+      type: activity_coefficient
+      locator: &id032
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.70 contour, sampled at half arclength. 600
+          dpi crop pixel (962.2, 752.7), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id032
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id032
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id032
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id032
+      values:
+        quantity: activity
+        activity: '0.70'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.70'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.6118'
+          CaO: '0.2537'
+          AlO1.5: '0.1345'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p60
+      type: activity_coefficient
+      locator: &id033
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.60 contour, sampled at half arclength. 600
+          dpi crop pixel (973.8, 819.3), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id033
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id033
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id033
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id033
+      values:
+        quantity: activity
+        activity: '0.60'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.60'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.5709'
+          CaO: '0.2681'
+          AlO1.5: '0.1610'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p50
+      type: activity_coefficient
+      locator: &id034
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.50 contour, sampled at half arclength. 600
+          dpi crop pixel (995.3, 895.3), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id034
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id034
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id034
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id034
+      values:
+        quantity: activity
+        activity: '0.50'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.50'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.5243'
+          CaO: '0.2803'
+          AlO1.5: '0.1954'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p40
+      type: activity_coefficient
+      locator: &id035
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.40 contour, sampled at half arclength. 600
+          dpi crop pixel (1000.6, 991.3), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id035
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id035
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id035
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id035
+      values:
+        quantity: activity
+        activity: '0.40'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.40'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.4654'
+          CaO: '0.3072'
+          AlO1.5: '0.2274'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p30
+      type: activity_coefficient
+      locator: &id036
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.30 contour, sampled at half arclength. 600
+          dpi crop pixel (995.9, 1070.0), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id036
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id036
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id036
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id036
+      values:
+        quantity: activity
+        activity: '0.30'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.30'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.4171'
+          CaO: '0.3339'
+          AlO1.5: '0.2490'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p20
+      type: activity_coefficient
+      locator: &id037
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.20 contour, sampled at half arclength. 600
+          dpi crop pixel (985.1, 1157.2), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id037
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id037
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id037
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id037
+      values:
+        quantity: activity
+        activity: '0.20'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.20'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.3636'
+          CaO: '0.3664'
+          AlO1.5: '0.2700'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p10
+      type: activity_coefficient
+      locator: &id038
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.10 contour, sampled at half arclength. 600
+          dpi crop pixel (963.2, 1222.0), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id038
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id038
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id038
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id038
+      values:
+        quantity: activity
+        activity: '0.10'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.10'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.3238'
+          CaO: '0.3979'
+          AlO1.5: '0.2783'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p05
+      type: activity_coefficient
+      locator: &id039
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.05 contour, sampled at half arclength. 600
+          dpi crop pixel (1011.1, 1291.4), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id039
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id039
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id039
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id039
+      values:
+        quantity: activity
+        activity: '0.05'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.05'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.2812'
+          CaO: '0.3942'
+          AlO1.5: '0.3246'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p025
+      type: activity_coefficient
+      locator: &id040
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.025 contour, sampled at half arclength.
+          600 dpi crop pixel (1062.1, 1344.1), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id040
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id040
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id040
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id040
+      values:
+        quantity: activity
+        activity: '0.025'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.025'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.2488'
+          CaO: '0.3838'
+          AlO1.5: '0.3674'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p010
+      type: activity_coefficient
+      locator: &id041
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.010 contour, sampled at half arclength.
+          600 dpi crop pixel (1104.6, 1428.9), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id041
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id041
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id041
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id041
+      values:
+        quantity: activity
+        activity: '0.010'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.010'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.1967'
+          CaO: '0.3877'
+          AlO1.5: '0.4156'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p005
+      type: activity_coefficient
+      locator: &id042
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 0.005 contour, sampled at half arclength.
+          600 dpi crop pixel (1111.6, 1513.5), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id042
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id042
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id042
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id042
+      values:
+        quantity: activity
+        activity: '0.005'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.005'
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.1448'
+          CaO: '0.4102'
+          AlO1.5: '0.4450'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p001
+      type: activity_coefficient
+      locator: &id043
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 10^-3 contour, sampled at half arclength.
+          600 dpi crop pixel (1108.6, 1586.8), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id043
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id043
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id043
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id043
+      values:
+        quantity: activity
+        activity: '0.001'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: 10^-3
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.0998'
+          CaO: '0.4343'
+          AlO1.5: '0.4659'
+    - observation_id: rein_chipman_1965_fig5_sio2_0p0001
+      type: activity_coefficient
+      locator: &id044
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+        note: Authors' smoothed aSiO2 = 10^-4 contour, sampled at half arclength.
+          600 dpi crop pixel (1085.2, 1677.1), calibration T5, composition digitisation
+          half-width 0.009 mole fraction.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id044
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id044
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id044
+        sample_phase_as_printed: *id006
+        digitisation_method: *id031
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.009 mole fraction
+          locator: *id044
+      values:
+        quantity: activity
+        activity: '0.0001'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: 10^-4
+        legend_label_as_printed: aSiO2
+        composition_mol:
+          SiO2: '0.0445'
+          CaO: '0.4744'
+          AlO1.5: '0.4811'
+    - observation_id: rein_chipman_1965_fig15_sio2_1p0
+      type: activity_coefficient
+      locator: *id045
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id045
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id045
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id045
+        sample_phase_as_printed: *id006
+        digitisation_method: &id047
+          state:
+            tag: value
+            value: figure_read
+          locator:
+            page: 10
+            pdf_page_index: 9
+            published_page: 424
+            figure: '15'
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id045
+      values:
+        quantity: activity
+        activity: '1.0'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '1.0'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '73.75'
+          CaO: '11.17'
+          Al2O3: '5.08'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p9
+      type: activity_coefficient
+      locator: &id046
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.9 contour, sampled at half arclength. 600
+          dpi crop pixel (944.2, 595.1), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id046
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id046
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id046
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id046
+      values:
+        quantity: activity
+        activity: '0.9'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.9'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '68.78'
+          CaO: '13.30'
+          Al2O3: '7.92'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p8
+      type: activity_coefficient
+      locator: &id048
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.8 contour, sampled at half arclength. 600
+          dpi crop pixel (960.2, 672.2), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id048
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id048
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id048
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id048
+      values:
+        quantity: activity
+        activity: '0.8'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.8'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '64.56'
+          CaO: '14.67'
+          Al2O3: '10.77'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p7
+      type: activity_coefficient
+      locator: &id049
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.7 contour, sampled at half arclength. 600
+          dpi crop pixel (983.7, 755.0), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id049
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id049
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id049
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id049
+      values:
+        quantity: activity
+        activity: '0.7'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.7'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '60.04'
+          CaO: '15.83'
+          Al2O3: '14.13'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p6
+      type: activity_coefficient
+      locator: &id050
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.6 contour, sampled at half arclength. 600
+          dpi crop pixel (1000.9, 831.5), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id050
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id050
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id050
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id050
+      values:
+        quantity: activity
+        activity: '0.6'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.6'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '55.86'
+          CaO: '17.11'
+          Al2O3: '17.03'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p5
+      type: activity_coefficient
+      locator: &id051
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.5 contour, sampled at half arclength. 600
+          dpi crop pixel (1012.2, 917.4), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id051
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id051
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id051
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id051
+      values:
+        quantity: activity
+        activity: '0.5'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.5'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '51.16'
+          CaO: '18.94'
+          Al2O3: '19.90'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p4
+      type: activity_coefficient
+      locator: &id052
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.4 contour, sampled at half arclength. 600
+          dpi crop pixel (993.2, 978.4), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id052
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id052
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id052
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id052
+      values:
+        quantity: activity
+        activity: '0.4'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.4'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '47.83'
+          CaO: '21.52'
+          Al2O3: '20.65'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p3
+      type: activity_coefficient
+      locator: &id053
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.3 contour, sampled at half arclength. 600
+          dpi crop pixel (929.3, 1024.4), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id053
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id053
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id053
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id053
+      values:
+        quantity: activity
+        activity: '0.3'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.3'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '45.32'
+          CaO: '25.84'
+          Al2O3: '18.84'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p2
+      type: activity_coefficient
+      locator: &id054
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.2 contour, sampled at half arclength. 600
+          dpi crop pixel (872.5, 1084.0), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id054
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id054
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id054
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id054
+      values:
+        quantity: activity
+        activity: '0.2'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.2'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '42.08'
+          CaO: '30.18'
+          Al2O3: '17.74'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p1
+      type: activity_coefficient
+      locator: &id055
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.1 contour, sampled at half arclength. 600
+          dpi crop pixel (812.3, 1155.5), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id055
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id055
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id055
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id055
+      values:
+        quantity: activity
+        activity: '0.1'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.1'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '38.17'
+          CaO: '35.02'
+          Al2O3: '16.81'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p05
+      type: activity_coefficient
+      locator: &id056
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.05 contour, sampled at half arclength. 600
+          dpi crop pixel (785.9, 1198.3), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id056
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id056
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id056
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id056
+      values:
+        quantity: activity
+        activity: '0.05'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.05'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '35.84'
+          CaO: '37.45'
+          Al2O3: '16.71'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p025
+      type: activity_coefficient
+      locator: &id057
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.025 contour, sampled at half arclength.
+          600 dpi crop pixel (790.8, 1277.7), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id057
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id057
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id057
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id057
+      values:
+        quantity: activity
+        activity: '0.025'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.025'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '31.50'
+          CaO: '39.41'
+          Al2O3: '19.09'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig15_sio2_0p01
+      type: activity_coefficient
+      locator: &id058
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+        note: Authors' smoothed aSiO2 = 0.01 contour, sampled at half arclength. 600
+          dpi crop pixel (814.6, 1371.6), calibration T15, composition digitisation
+          half-width 0.8 wt %.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id058
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id058
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id058
+        sample_phase_as_printed: *id006
+        digitisation_method: *id047
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.8 wt %
+          locator: *id058
+      values:
+        quantity: activity
+        activity: '0.01'
+        method_class: figure_only
+        T_C: '1600'
+        method: figure_read
+        admission_status: admitted
+        contour_label_as_printed: '0.01'
+        legend_label_as_printed: aSiO2
+        composition_wt_pct:
+          SiO2: '26.36'
+          CaO: '40.86'
+          Al2O3: '22.78'
+          MgO: '10'
+    - observation_id: rein_chipman_1965_fig12_tick_050
+      type: activity_coefficient
+      locator: &id059
+        page: 9
+        pdf_page_index: 8
+        published_page: 423
+        figure: '12'
+        note: 0.50 printed composition tick. 600 dpi crop pixel (1182, 473.5), calibration
+          F12.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id059
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id059
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id059
+        gas:
+          state:
+            tag: value
+            value: CO
+          locator: &id060
+            page: 2
+            pdf_page_index: 1
+            published_page: 416
+            equation: 1–2
+        CO_partial_pressure:
+          state:
+            tag: value
+            value: 1 atm in reactions [1] and [2]
+          locator: *id060
+        alloy_saturation:
+          state:
+            tag: unknown
+            reason: Point-specific alloy saturation is not identified; graphite or
+              beta-SiC per reactions [1] and [2].
+          locator: *id060
+        sample_phase_as_printed: *id006
+        digitisation_method:
+          state:
+            tag: value
+            value: figure_read
+          locator: *id059
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.001 mole fraction
+          locator: *id059
+      values:
+        quantity: activity
+        activity: '0.768'
+        method_class: figure_only
+        composition_mol:
+          SiO2: '0.50'
+          MgO: '0.50'
+        T_C: '1600'
+        marker_as_printed: 0.50 printed composition tick
+        method: figure_read
+        admission_status: admitted
+      experiment: rein_chipman_1965_silicon_distribution
+      uncertainty:
+        value: '0.005'
+        units: dimensionless
+        confidence_level: not_stated
+        note: Figure ink width and axis calibration; digitisation only.
+    - observation_id: rein_chipman_1965_fig12_silica_saturation
+      type: activity_coefficient
+      locator: *id061
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id061
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id061
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id061
+        gas:
+          state:
+            tag: value
+            value: CO
+          locator: &id062
+            page: 2
+            pdf_page_index: 1
+            published_page: 416
+            equation: 1–2
+        CO_partial_pressure:
+          state:
+            tag: value
+            value: 1 atm in reactions [1] and [2]
+          locator: *id062
+        alloy_saturation:
+          state:
+            tag: unknown
+            reason: Point-specific alloy saturation is not identified; graphite or
+              beta-SiC per reactions [1] and [2].
+          locator: *id062
+        sample_phase_as_printed: *id006
+        digitisation_method:
+          state:
+            tag: value
+            value: figure_read
+          locator: *id061
+        digitisation_composition_half_width:
+          state:
+            tag: value
+            value: 0.002 mole fraction
+          locator: *id061
+      values:
+        quantity: activity
+        activity: '1.00'
+        method_class: figure_only
+        composition_mol:
+          SiO2: '0.580'
+          MgO: '0.420'
+        T_C: '1600'
+        marker_as_printed: SiO2 saturation crosshair
+        method: figure_read
+        admission_status: admitted
+      experiment: rein_chipman_1965_silicon_distribution
+      uncertainty:
+        value: '0.010'
+        units: dimensionless
+        confidence_level: not_stated
+        note: Figure ink width and axis calibration; digitisation only.
+    - observation_id: rein_chipman_1965_table_iii_85_2_silica
+      type: activity_coefficient
+      locator: &id063
+        page: 7
+        pdf_page_index: 6
+        published_page: 421
+        paragraph: First paragraph
+        note: Accepting the second as our best measure of equilibrium.
+      phase: l
+      units: dimensionless
+      standard_state: *id004
+      standard_state_as_printed: the pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component, specifically
+        cristobalite for SiO2.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id063
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id063
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id063
+        gas:
+          state:
+            tag: value
+            value: CO
+          locator: &id064
+            page: 2
+            pdf_page_index: 1
+            published_page: 416
+            equation: 1–2
+        CO_partial_pressure:
+          state:
+            tag: value
+            value: 0.972 atm
+          locator: &id065
+            page: 6
+            pdf_page_index: 5
+            published_page: 420
+            table: III
+            note: Run 85-2, equilibrium with Al2O3 and mullite at 1550 °C.
+        alloy_saturation:
+          state:
+            tag: unknown
+            reason: Point-specific alloy saturation is not identified; graphite or
+              beta-SiC per reactions [1] and [2].
+          locator: *id064
+        slag_saturation:
+          state:
+            tag: value
+            value: alumina and mullite
+          locator: *id065
+        composition:
+          state:
+            tag: unknown
+            reason: Table III reports the alloy composition; the slag composition
+              is not printed.
+          locator: *id065
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: Authors accept run 85-2 and report aSiO2 = 0.46 on the following
+          page.
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id063
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id063
+      values:
+        quantity: activity
+        activity: '0.46'
+        method_class: measured_reduced
+        T_C: '1550'
+        admission_status: admitted
+      experiment: rein_chipman_1965_silicon_distribution
+    context:
+    - observation_id: rein_chipman_1965_fig2_legend
+      type: figure_context
+      locator:
+        page: 3
+        pdf_page_index: 2
+        published_page: 417
+        figure: '2'
+      units: °C
+      values:
+        marker_temperatures:
+          open circle: '1600'
+          open square: '1550'
+          open triangle: '1500'
+        triangle_attribution: Sharma and Richardson
+    - observation_id: rein_chipman_1965_fig4_legend
+      type: figure_context
+      locator:
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '4'
+      units: dimensionless activity
+      values:
+        contour_labels_as_printed:
+        - '0.90'
+        - '0.80'
+        - '0.70'
+        - '0.60'
+        - '0.50'
+        - '0.40'
+        - '0.30'
+        - '0.20'
+        - '0.10'
+        - '0.05'
+        - '0.025'
+        - '0.01'
+        - '0.003'
+        - 10^-3
+        - 10^-4
+        composition_basis_as_printed: mole fractions on the AlO1.5 basis
+        legend_label_as_printed: aSiO2
+    - observation_id: rein_chipman_1965_fig5_legend
+      type: figure_context
+      locator:
+        page: 5
+        pdf_page_index: 4
+        published_page: 419
+        figure: '5'
+      units: dimensionless activity
+      values:
+        contour_labels_as_printed:
+        - '0.90'
+        - '0.80'
+        - '0.70'
+        - '0.60'
+        - '0.50'
+        - '0.40'
+        - '0.30'
+        - '0.20'
+        - '0.10'
+        - '0.05'
+        - '0.025'
+        - '0.010'
+        - '0.005'
+        - 10^-3
+        - 10^-4
+        composition_basis_as_printed: mole fractions on the AlO1.5 basis
+        legend_label_as_printed: aSiO2
+    - observation_id: rein_chipman_1965_fig15_legend
+      type: figure_context
+      locator:
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        figure: '15'
+      units: dimensionless activity
+      values:
+        contour_labels_as_printed:
+        - '1.0'
+        - '0.9'
+        - '0.8'
+        - '0.7'
+        - '0.6'
+        - '0.5'
+        - '0.4'
+        - '0.3'
+        - '0.2'
+        - '0.1'
+        - '0.05'
+        - '0.025'
+        - '0.01'
+        composition_basis_as_printed: wt % on the 10 wt % MgO plane
+        legend_label_as_printed: aSiO2
+    - observation_id: rein_chipman_1965_fig12_legend
+      type: figure_context
+      locator:
+        page: 9
+        pdf_page_index: 8
+        published_page: 423
+        figure: '12'
+      units: dimensionless activity
+      values:
+        marker_as_printed: SiO2 saturation
+        marker_glyph: crosshair with open circle
+        composition_ticks_as_printed:
+        - '0.40'
+        - '0.50'
+        - '0.60'
+    - observation_id: rein_chipman_1965_table_i_inputs
+      type: table_context
+      locator:
+        page: 2
+        pdf_page_index: 1
+        published_page: 416
+        table: I
+      units: as printed
+      values:
+        temperature_range_as_printed: 1700° to 1900°K
+        rows:
+        - row: '1'
+          formation_basis: elements
+          species_or_phase_as_printed: SiO2, quartz
+          delta_F_standard_as_printed: −226,800 + 47.7 T
+          reference_as_printed: 7, 8
+        - row: '2'
+          formation_basis: elements
+          species_or_phase_as_printed: SiO2, cristobalite
+          delta_F_standard_as_printed: −226,500 + 47.5 T
+          reference_as_printed: 7, 8, 11
+        - row: '3'
+          formation_basis: elements
+          species_or_phase_as_printed: CO, g
+          delta_F_standard_as_printed: −28,100 − 20.2 T
+          reference_as_printed: '13'
+        - row: '4'
+          formation_basis: elements
+          species_or_phase_as_printed: SiC, β
+          delta_F_standard_as_printed: −27,400 + 8.9 T
+          reference_as_printed: '14'
+        - row: '5'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·SiO2, pseudowollastonite
+          delta_F_standard_as_printed: −19,900 − 0.7 T
+          reference_as_printed: 12, 15
+        - row: '6'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·SiO2, liquid
+          delta_F_standard_as_printed: −5,200 − 8.8 T
+          reference_as_printed: 15, 3
+        - row: '7'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 2CaO·SiO2, dicalcium silicate
+          delta_F_standard_as_printed: −24,400 − 5.8 T
+          reference_as_printed: 12, 15
+        - row: '8'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 3CaO·Al2O3, s
+          delta_F_standard_as_printed: −4,100 − 6.4 T
+          reference_as_printed: '16'
+        - row: '9'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 3CaO·Al2O3, s
+          delta_F_standard_as_printed: −5,200 − 7.0 T
+          reference_as_printed: This study
+        - row: '10'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 12/7CaO·Al2O3, s
+          delta_F_standard_as_printed: −2,400 − 7.3 T
+          reference_as_printed: '16'
+        - row: '11'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 12/7CaO·Al2O3, liquid
+          delta_F_standard_as_printed: +21,100 − 20.9 T
+          reference_as_printed: '16'
+        - row: '12'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·Al2O3, s
+          delta_F_standard_as_printed: −4,600 − 4.2 T
+          reference_as_printed: '16'
+        - row: '13'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·Al2O3, liquid
+          delta_F_standard_as_printed: +14,200 − 14.2 T
+          reference_as_printed: '16'
+        - row: '14'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·2Al2O3, s
+          delta_F_standard_as_printed: −1,000 − 6.1 T
+          reference_as_printed: '16'
+        - row: '15'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·2Al2O3, s
+          delta_F_standard_as_printed: −4,000 − 6.1 T
+          reference_as_printed: This study
+        - row: '16'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 2SiO2·3Al2O3, mullite
+          delta_F_standard_as_printed: −1,040 − 2.5 T
+          reference_as_printed: This study
+        - row: '17'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·Al2O3·2SiO2, anorthite
+          delta_F_standard_as_printed: −18,400 − 7.9 T
+          reference_as_printed: '12'
+        - row: '18'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·Al2O3·2SiO2, liquid
+          delta_F_standard_as_printed: −1,000 − 17.6 T
+          reference_as_printed: '12'
+        - row: '19'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 2CaO·Al2O3·SiO2, gehlenite
+          delta_F_standard_as_printed: −27,800 − 9.3 T
+          reference_as_printed: 12, 31
+        - row: '20'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: MgO·SiO2, clinoenstatite
+          delta_F_standard_as_printed: −9,100 + 1.0 T
+          reference_as_printed: '12'
+        - row: '21'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: MgO·SiO2, liquid
+          delta_F_standard_as_printed: +5,700 − 7.1 T
+          reference_as_printed: 12, 3
+        - row: '22'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 2MgO·SiO2, forsterite
+          delta_F_standard_as_printed: −13,600 − 0.8 T
+          reference_as_printed: '12'
+        - row: '23'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: MgO·Al2O3, spinel
+          delta_F_standard_as_printed: −4,500 − 1.5 T
+          reference_as_printed: This study
+        - row: '24'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: CaO·MgO·2SiO2, liquid
+          delta_F_standard_as_printed: −19,200 − 12.4 T
+          reference_as_printed: '12'
+        - row: '25'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 2CaO·MgO·2SiO2, akermanite
+          delta_F_standard_as_printed: −44,500 + 0.4 T
+          reference_as_printed: 12, 33b
+        - row: '26'
+          formation_basis: cristobalite and other solid oxides
+          species_or_phase_as_printed: 2CaO·MgO·2SiO2, liquid
+          delta_F_standard_as_printed: −17,600 − 15.2 T
+          reference_as_printed: 12, 33b
+    - observation_id: rein_chipman_1965_table_ii_inputs
+      type: table_context
+      locator:
+        page: 2
+        pdf_page_index: 1
+        published_page: 416
+        table: II
+      units: as printed
+      values:
+        rows:
+        - reaction: SiO2 + 2C (gr) = Si (l) + 2CO (g)
+          T_C: '1550'
+          delta_F_standard_as_printed: +10,060
+          log_K_as_printed: −1.204
+          K_as_printed: '0.063'
+          equation_as_printed: 170,300 − 87.9 T
+        - reaction: SiO2 + 2C (gr) = Si (l) + 2CO (g)
+          T_C: '1600'
+          delta_F_standard_as_printed: +5,660
+          log_K_as_printed: −0.660
+          K_as_printed: '0.22'
+          equation_as_printed: 170,300 − 87.9 T
+        - reaction: SiO2 + 2SiC (β) = 3Si (l) + 2CO (g)
+          T_C: '1550'
+          delta_F_standard_as_printed: +32,400
+          log_K_as_printed: −3.890
+          K_as_printed: 1.29 × 10⁻⁴
+          equation_as_printed: 225,100 − 105.7 T
+        - reaction: SiO2 + 2SiC (β) = 3Si (l) + 2CO (g)
+          T_C: '1600'
+          delta_F_standard_as_printed: +27,100
+          log_K_as_printed: −3.165
+          K_as_printed: 6.94 × 10⁻⁴
+          equation_as_printed: 225,100 − 105.7 T
+    - observation_id: rein_chipman_1965_table_iii_alloy_runs
+      type: table_context
+      locator:
+        page: 6
+        pdf_page_index: 5
+        published_page: 420
+        table: III
+      units: as printed
+      values:
+        temperature_C: '1550'
+        slag_saturation_as_printed: Al2O3 and mullite
+        rows:
+        - run: 85-1
+          initial_Si_pct: '20.0'
+          final_Si_pct: '20.5'
+          final_C_pct: '0.45'
+          pCO_atm: '0.972'
+          N_Si: '0.335'
+          N_C: '0.018'
+          a_Si: '0.0286'
+        - run: 85-2
+          initial_Si_pct: '21.0'
+          final_Si_pct: '21.0'
+          final_C_pct: '0.45'
+          pCO_atm: '0.972'
+          N_Si: '0.341'
+          N_C: '0.017'
+          a_Si: '0.0306'
+    - observation_id: rein_chipman_1965_reported_activity_uncertainty
+      type: method_context
+      locator:
+        page: 10
+        pdf_page_index: 9
+        published_page: 424
+        section: Concluding Remarks
+      units: log10 activity
+      values:
+        uncertainty_as_printed: ± 0.13 in log aSiO2
+        description_as_printed: Combining these values gives an uncertainty of ± 0.13
+          in log aSiO2.
+        confidence_level: not_stated
+  CaO:
+    observations:
+    - observation_id: rein_chipman_1965_table_iv_cao_a
+      type: activity_coefficient
+      locator: &id066
+        page: 7
+        pdf_page_index: 6
+        published_page: 421
+        table: IV
+        note: Row (a), log aCaO column.
+      phase: l
+      units: dimensionless
+      standard_state:
+        convention: raoultian_pure_endmember
+        component_basis: CaO
+        endmember:
+          formula: CaO
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: Solid oxide polymorph not named.
+          charge:
+            tag: value
+            value: 0
+      standard_state_as_printed: The pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id066
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id066
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id066
+        slag_saturation:
+          state:
+            tag: value
+            value: gehlenite + 2CaO·SiO2
+          locator: *id066
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: Table IV and accompanying paragraph give lime as an input activity
+          and derive the parenthesized alumina entry in row (a) from the equilibrium
+          relation.
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id066
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id066
+      values:
+        quantity: activity
+        activity: '-1.10'
+        method_class: measured_reduced
+        composition_mol:
+          SiO2: '0.247'
+          CaO: '0.495'
+          AlO1.5: '0.258'
+        T_C: '1550'
+        printed_form: log10
+        activity_as_printed: −1.10
+        admission_status: admitted
+    - observation_id: rein_chipman_1965_table_iv_cao_b
+      type: activity_coefficient
+      locator: &id067
+        page: 7
+        pdf_page_index: 6
+        published_page: 421
+        table: IV
+        note: Row (b), log aCaO column.
+      phase: l
+      units: dimensionless
+      standard_state:
+        convention: raoultian_pure_endmember
+        component_basis: CaO
+        endmember:
+          formula: CaO
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: Solid oxide polymorph not named.
+          charge:
+            tag: value
+            value: 0
+      standard_state_as_printed: The pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id067
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id067
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id067
+        slag_saturation:
+          state:
+            tag: value
+            value: gehlenite + CaO·2Al2O3
+          locator: *id067
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: Literal Table IV(b) value preserved with the source discrepancy.
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id067
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id067
+      values:
+        quantity: activity
+        activity: '1.24'
+        method_class: measured_reduced
+        composition_mol:
+          SiO2: '0.135'
+          CaO: '0.335'
+          AlO1.5: '0.530'
+        T_C: '1550'
+        printed_form: log10
+        activity_as_printed: '1.24'
+        admission_status: typed_refusal
+        refusal_reason: Positive log activity against the stated pure solid oxide
+          reference implies activity above 1. The printed cells contradict the stated
+          relation “log K = log aSiO2 + 2 log aCaO + 2 log aAlO1.5 = −5.37” on PDF
+          page 7.
+        unavailable_reason: Positive log activity against the stated pure solid oxide
+          reference implies activity above 1. The printed cells contradict the stated
+          relation “log K = log aSiO2 + 2 log aCaO + 2 log aAlO1.5 = −5.37” on PDF
+          page 7.
+  AlO1.5:
+    observations:
+    - observation_id: rein_chipman_1965_table_iv_alo1p5_a
+      type: activity_coefficient
+      locator: &id068
+        page: 7
+        pdf_page_index: 6
+        published_page: 421
+        table: IV
+        note: Row (a), log aAlO1.5 column.
+      phase: l
+      units: dimensionless
+      standard_state:
+        convention: raoultian_pure_endmember
+        component_basis: AlO1.5
+        endmember:
+          formula: AlO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: Solid oxide polymorph not named.
+          charge:
+            tag: value
+            value: 0
+      standard_state_as_printed: The pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id068
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id068
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id068
+        slag_saturation:
+          state:
+            tag: value
+            value: gehlenite + 2CaO·SiO2
+          locator: *id068
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: Table IV and accompanying paragraph give lime as an input activity
+          and derive the parenthesized alumina entry in row (a) from the equilibrium
+          relation.
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id068
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id068
+      values:
+        quantity: activity
+        activity: '-0.59'
+        method_class: measured_reduced
+        composition_mol:
+          SiO2: '0.247'
+          CaO: '0.495'
+          AlO1.5: '0.258'
+        T_C: '1550'
+        printed_form: log10
+        activity_as_printed: (−0.59)
+        admission_status: admitted
+    - observation_id: rein_chipman_1965_table_iv_alo1p5_b
+      type: activity_coefficient
+      locator: &id069
+        page: 7
+        pdf_page_index: 6
+        published_page: 421
+        table: IV
+        note: Row (b), log aAlO1.5 column.
+      phase: l
+      units: dimensionless
+      standard_state:
+        convention: raoultian_pure_endmember
+        component_basis: AlO1.5
+        endmember:
+          formula: AlO1.5
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: Solid oxide polymorph not named.
+          charge:
+            tag: value
+            value: 0
+      standard_state_as_printed: The pure solid phase which is stable at the experimental
+        temperature is selected as the standard state for each component.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1550'
+          locator: *id069
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id069
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id069
+        slag_saturation:
+          state:
+            tag: value
+            value: gehlenite + CaO·2Al2O3
+          locator: *id069
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: Literal Table IV(b) value preserved with the source discrepancy.
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id069
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id069
+      values:
+        quantity: activity
+        activity: '0.14'
+        method_class: measured_reduced
+        composition_mol:
+          SiO2: '0.135'
+          CaO: '0.335'
+          AlO1.5: '0.530'
+        T_C: '1550'
+        printed_form: log10
+        activity_as_printed: '0.14'
+        admission_status: typed_refusal
+        refusal_reason: Positive log activity against the stated pure solid oxide
+          reference implies activity above 1. The printed cells contradict the stated
+          relation “log K = log aSiO2 + 2 log aCaO + 2 log aAlO1.5 = −5.37” on PDF
+          page 7.
+        unavailable_reason: Positive log activity against the stated pure solid oxide
+          reference implies activity above 1. The printed cells contradict the stated
+          relation “log K = log aSiO2 + 2 log aCaO + 2 log aAlO1.5 = −5.37” on PDF
+          page 7.
+  MgO:
+    observations:
+    - observation_id: rein_chipman_1965_binary_mgo_activity_50_50
+      type: activity_coefficient
+      locator: &id070
+        page: 8
+        pdf_page_index: 7
+        published_page: 422
+        section: The System SiO2–MgO
+      phase: l
+      units: dimensionless
+      standard_state:
+        convention: raoultian_pure_endmember
+        component_basis: MgO
+        endmember:
+          formula: MgO
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: unknown
+            reason: Solid oxide polymorph not named.
+          charge:
+            tag: value
+            value: 0
+      standard_state_as_printed: The pure solid phase which is stable at the experimental
+        temperature.
+      standard_state_locator: *id005
+      point_conditions:
+        T_C:
+          state:
+            tag: value
+            value: '1600'
+          locator: *id070
+        total_pressure_Pa:
+          state:
+            tag: unknown
+            reason: No explicit total pressure for this point.
+          locator: *id070
+        fO2_Pa:
+          state:
+            tag: unknown
+            reason: No numerical oxygen fugacity for this point.
+          locator: *id070
+        sample_phase_as_printed: *id006
+      derivation:
+        relation: Printed 50/50 MgO activity comes from the Gibbs–Duhem activity series.
+        method:
+          state:
+            tag: value
+            value: author reduction
+          locator: *id070
+        raw_inputs:
+          state:
+            tag: value
+            value: not_printed
+          locator: *id070
+      values:
+        quantity: activity
+        activity: '0.14'
+        method_class: measured_reduced
+        composition_mol:
+          SiO2: '0.50'
+          MgO: '0.50'
+        T_C: '1600'
+        admission_status: admitted
