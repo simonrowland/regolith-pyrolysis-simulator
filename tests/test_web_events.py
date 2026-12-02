@@ -4,6 +4,7 @@ import re
 import subprocess
 import sys
 import threading
+from dataclasses import replace
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -11,6 +12,7 @@ import pytest
 import yaml
 
 import app as app_module
+import simulator.run_executor as run_executor_module
 import simulator.runner as runner_module
 from web import events as web_events
 from web import routes as web_routes
@@ -26,9 +28,11 @@ from simulator.core import PyrolysisSimulator
 from simulator.config import load_config_bundle
 from simulator.melt_backend.base import InternalAnalyticalBackend
 from simulator.recipe_io import load_recipe_patch, read_recipe_metadata, write_recipe_patch
+from simulator.run_executor import RunExecutor
 from simulator.runner import PyrolysisRun, build_per_hour_summary
 from simulator.session import SimSession, drive_auto_apply
 from simulator.state import CampaignPhase, DecisionPoint, DecisionType, EvaporationFlux
+from simulator.trace import PhysicsTrace
 from web.events import (
     BackendUnavailableError,
     _clear_simulation_state,
@@ -3898,6 +3902,254 @@ def test_zero_step_web_projection_omits_hour_budget_flag(
 
     assert payload["status"] == status
     assert "run_flags" not in payload["run_metadata"]
+
+
+def test_web_projection_does_not_advance_until_campaign_complete_session(
+    monkeypatch,
+):
+    projector = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=0,
+        until_campaign_complete=True,
+        run_metadata_overrides={
+            "started_at_utc": "2026-11-01T00:00:00Z",
+            "kernel_commit_sha": "web-projection-read-only",
+        },
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(projector._session_config(), backend=backend)
+    sim = session.simulator
+    before_record = copy.deepcopy(sim.record)
+    before_campaign = sim.melt.campaign
+    before_steps = len(session._step_results)
+    before_hour = sim.melt.hour
+    budget_flag = {
+        "kind": "run_diagnostic",
+        "code": "run_hour_budget_exhausted_mid_campaign",
+        "detail": {"campaign": "C0", "steps": 1, "limit": 1},
+    }
+    session._set_result_document({
+        "status": "partial",
+        "reason": "cancelled",
+        "error_message": "",
+        "run_metadata": {"run_flags": [budget_flag]},
+    })
+    driver_calls = []
+
+    def unexpected_driver(*_args, **_kwargs):
+        driver_calls.append(True)
+        raise AssertionError("web projection called the session driver")
+
+    monkeypatch.setattr(run_executor_module, "drive_session", unexpected_driver)
+
+    payload = web_events._full_runner_payload(
+        session,
+        projector=projector,
+        status="partial",
+        reason="cancelled",
+        error_message="",
+    )
+
+    assert driver_calls == []
+    assert len(session._step_results) == before_steps
+    assert sim.melt.campaign is before_campaign
+    assert sim.melt.hour == before_hour
+    assert sim.record == before_record
+    assert payload["run_metadata"]["run_flags"] == [budget_flag]
+
+
+def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
+    projector = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+        run_metadata_overrides={
+            "started_at_utc": "2026-11-01T00:00:00Z",
+            "kernel_commit_sha": "web-projection-green-payload",
+        },
+    )
+
+    def start_session():
+        backend = InternalAnalyticalBackend()
+        backend.initialize({})
+        active = SimSession()
+        active.start(projector._session_config(), backend=backend)
+        return active
+
+    baseline_session = start_session()
+    baseline_sim = baseline_session.simulator
+    baseline_execution = RunExecutor().execute_session(
+        baseline_session,
+        hours=0,
+    )
+    baseline_execution = replace(
+        baseline_execution,
+        snapshots=tuple(getattr(baseline_sim.record, "snapshots", ()) or ()),
+        trace=PhysicsTrace.from_simulator(baseline_sim),
+        per_hour=tuple(baseline_session.per_hour_summaries()),
+        operator_decisions=tuple(baseline_session.operator_decisions()),
+        status="partial",
+        reason="cancelled",
+        error_message="",
+    )
+    baseline_projector = copy.copy(projector)
+    baseline_projector.hours = max(
+        int(baseline_session._config.hours),
+        int(baseline_sim.melt.hour),
+    )
+    expected = baseline_projector._build_output(baseline_execution)
+    expected["recipe_snapshot"] = web_events._recipe_snapshot_from_projector(
+        baseline_projector
+    )
+
+    projected_session = start_session()
+    actual = web_events._full_runner_payload(
+        projected_session,
+        projector=projector,
+        status="partial",
+        reason="cancelled",
+        error_message="",
+    )
+
+    assert json.dumps(actual, allow_nan=False).encode() == json.dumps(
+        expected,
+        allow_nan=False,
+    ).encode()
+
+
+def test_recorded_document_on_unstarted_session_passes_through_flags():
+    budget_flag = {
+        "kind": "run_diagnostic",
+        "code": "run_hour_budget_exhausted_mid_campaign",
+    }
+    recorded = {
+        "schema_version": "runner-v1",
+        "status": "ok",
+        "reason": "",
+        "error_message": "",
+        "run_metadata": {
+            "run_flags": [{"code": "legacy_notice"}, budget_flag],
+            "campaign_stops": [{"campaign": "C4", "flags": ["recorded"]}],
+        },
+        "extra": {"preserved": True},
+    }
+    session = SimSession()
+    session._set_result_document(recorded)
+
+    payload = web_events._full_runner_payload(
+        session,
+        status="ok",
+        reason="",
+        error_message="",
+    )
+
+    assert json.dumps(payload, allow_nan=False).encode() == json.dumps(
+        recorded,
+        allow_nan=False,
+    ).encode()
+
+
+def test_live_c4_time_cap_flags_survive_reduced_web_projection():
+    projector = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C4",
+        hours=1,
+        additives_kg={},
+        allow_fallback_vapor=True,
+        allow_unmeasured_alpha_fallback=True,
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(projector._session_config(), backend=backend)
+    sim = session.simulator
+    sim.record.branch = "two"
+    sim.campaign_mgr.campaigns["C4"]["max_target_acquisition_hr"] = 1.0
+    session.advance()
+    before_record = copy.deepcopy(sim.record)
+    before_campaign = sim.melt.campaign
+
+    full_payload = web_events._full_runner_payload(
+        session,
+        projector=projector,
+        status="ok",
+        reason="",
+        error_message="",
+    )
+    payload = web_events._available_runner_payload(
+        session,
+        projector=projector,
+        status="failed",
+        reason="runner_projection_failed",
+        error_message="projection failed",
+        refusal_diagnostic=None,
+    )
+
+    for projected in (full_payload, payload):
+        c4_stop = next(
+            stop
+            for stop in projected["run_metadata"]["campaign_stops"]
+            if stop["campaign"] == "C4"
+        )
+        assert {flag["code"] for flag in c4_stop["flags"]} == {
+            "campaign_time_cap_unconverged",
+            "c4_time_capped_without_na_endpoint",
+        }
+    assert sim.melt.campaign is before_campaign
+    assert sim.record == before_record
+    assert len(session._step_results) == 1
+
+
+def test_completed_live_chain_drops_budget_flag_after_no_decision():
+    projector = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C6",
+        hours=1,
+        run_metadata_overrides={
+            "started_at_utc": "2026-11-01T00:00:00Z",
+            "kernel_commit_sha": "web-projection-completed-chain",
+        },
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(projector._session_config(), backend=backend)
+    session.simulator.pending_decision = DecisionPoint(
+        DecisionType.C6_PROCEED,
+        options=["yes", "no"],
+        recommendation="yes",
+        context="run C6",
+    )
+    session.simulator.paused_for_decision = True
+    budget_flag = {
+        "kind": "run_diagnostic",
+        "code": "run_hour_budget_exhausted_mid_campaign",
+        "detail": {"campaign": "C6"},
+    }
+    session._set_result_document({
+        "run_metadata": {
+            "run_flags": [
+                {"kind": "run_diagnostic", "code": "legacy_notice"},
+                budget_flag,
+            ]
+        },
+    })
+    session.decide("no")
+
+    assert session.is_complete()
+    payload = web_events._full_runner_payload(
+        session,
+        projector=projector,
+        status="ok",
+        reason="",
+        error_message="",
+    )
+
+    flags = payload["run_metadata"].get("run_flags", [])
+    assert [flag["code"] for flag in flags] == ["legacy_notice"]
 
 
 def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):

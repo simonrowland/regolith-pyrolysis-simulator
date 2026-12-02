@@ -21,6 +21,7 @@ from simulator.run_executor import (
     RunExecutor,
     _aggregate_backend_status,
     _campaigns_elapsed_from_session_history,
+    _merge_projected_run_flags,
     campaign_stop_record,
 )
 from simulator.runner import PyrolysisRun
@@ -620,6 +621,52 @@ def test_campaign_stop_record_rejects_malformed_flags_collection(
         "code": "diagnostic_unresolved",
         "error_type": "TypeError",
     }]
+
+
+@pytest.mark.parametrize(
+    ("stored", "live", "expected"),
+    [
+        pytest.param(
+            [
+                {"code": "run_hour_budget_exhausted_mid_campaign", "detail": 1},
+                {"code": "legacy_notice"},
+                {"code": "run_hour_budget_exhausted_mid_campaign", "detail": 2},
+            ],
+            {"code": "run_hour_budget_exhausted_mid_campaign", "detail": 3},
+            [
+                {"code": "run_hour_budget_exhausted_mid_campaign", "detail": 3},
+                {"code": "legacy_notice"},
+            ],
+            id="collapse-at-first-budget-flag",
+        ),
+        pytest.param(
+            [{"code": "legacy_notice"}],
+            {"code": "run_hour_budget_exhausted_mid_campaign", "detail": 3},
+            [
+                {"code": "legacy_notice"},
+                {"code": "run_hour_budget_exhausted_mid_campaign", "detail": 3},
+            ],
+            id="append-live-budget-flag",
+        ),
+        pytest.param(
+            {"code": "run_hour_budget_exhausted_mid_campaign"},
+            None,
+            None,
+            id="remove-stale-single-budget-flag",
+        ),
+        pytest.param(
+            {"code": "legacy_notice"},
+            None,
+            {"code": "legacy_notice"},
+            id="preserve-single-legacy-value",
+        ),
+    ],
+)
+def test_projected_run_flag_merge_is_idempotent(stored, live, expected):
+    merged = _merge_projected_run_flags(stored, live)
+
+    assert merged == expected
+    assert _merge_projected_run_flags(merged, live) == expected
 
 
 @pytest.mark.parametrize(
