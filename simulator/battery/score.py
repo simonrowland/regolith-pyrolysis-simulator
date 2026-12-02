@@ -6669,6 +6669,15 @@ def _uncertainty_unit(
             return conversion[3]
         if claims_conversion:
             return None
+    elif (
+        observation is not None
+        and observation.derivation is not None
+        and observation.derivation.output_unit
+    ):
+        # For an unconverted point, output_unit is its own unit evidence.
+        # Preserve an unsupported claim so the width converter refuses it;
+        # replacing it with the quantity default can create a false band.
+        return observation.derivation.output_unit
     return QUANTITY_UNITS[quantity]
 
 
