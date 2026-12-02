@@ -7,7 +7,6 @@ import threading
 import time
 import uuid
 from collections.abc import Mapping
-from dataclasses import replace
 from datetime import datetime, timezone
 from pathlib import Path
 from typing import Any
@@ -89,7 +88,6 @@ from simulator.three_product_report import (
     product_story_extracted_kg as _extracted_product_kg,
     product_story_extracted_projection as _product_story_extracted_projection,
 )
-from simulator.trace import PhysicsTrace
 from simulator.transport_constants import VISCOUS_KNUDSEN_MAX
 # Goal #18 ``JSON-RUNNER-HARNESS``: the SocketIO stream and the CLI
 # runner share ONE per-hour summary builder.  ``SimSession.advance()``
@@ -2806,63 +2804,53 @@ def _full_runner_payload(
     refusal_diagnostic: Mapping[str, object] | None = None,
 ) -> dict[str, object]:
     """Project a web-driven session through the canonical runner envelope."""
-    result_document = getattr(session, 'result_document', None)
-    try:
-        recorded = result_document() if callable(result_document) else None
-    except RuntimeError:
-        recorded = None
-    if isinstance(recorded, Mapping):
-        payload = copy.deepcopy(dict(recorded))
-        recorded_status = payload.get('status')
-        if recorded_status != status:
+    executor = RunExecutor()
+    if not executor._has_started_session(session):
+        result_document = getattr(session, 'result_document', None)
+        try:
+            recorded = result_document() if callable(result_document) else None
+        except RuntimeError:
+            recorded = None
+        if isinstance(recorded, Mapping):
+            payload = copy.deepcopy(dict(recorded))
+            recorded_status = payload.get('status')
+            if recorded_status != status:
+                _safe_log(
+                    'Recorded terminal outcome conflicts with observed outcome: '
+                    f'recorded={recorded_status!r}, observed={status!r}; '
+                    'using observed outcome'
+                )
+            payload['status'] = status
+            payload['reason'] = reason
+            payload['error_message'] = error_message
+            if refusal_diagnostic is not None:
+                payload['refusal_diagnostic'] = copy.deepcopy(
+                    dict(refusal_diagnostic)
+                )
+            else:
+                payload.pop('refusal_diagnostic', None)
+            recipe_snapshot = _recipe_snapshot_from_projector(projector)
+            if recipe_snapshot is not None:
+                payload['recipe_snapshot'] = recipe_snapshot
+            return payload
+    else:
+        recorded = getattr(session, '_result_document', None)
+        if isinstance(recorded, Mapping) and recorded.get('status') != status:
             _safe_log(
                 'Recorded terminal outcome conflicts with observed outcome: '
-                f'recorded={recorded_status!r}, observed={status!r}; '
+                f'recorded={recorded.get("status")!r}, observed={status!r}; '
                 'using observed outcome'
             )
-        payload['status'] = status
-        payload['reason'] = reason
-        payload['error_message'] = error_message
-        if refusal_diagnostic is not None:
-            payload['refusal_diagnostic'] = copy.deepcopy(
-                dict(refusal_diagnostic)
-            )
-        else:
-            payload.pop('refusal_diagnostic', None)
-        recipe_snapshot = _recipe_snapshot_from_projector(projector)
-        if recipe_snapshot is not None:
-            payload['recipe_snapshot'] = recipe_snapshot
-        return payload
 
-    sim = session.simulator
-    config = session._config
-    if config is None:
-        raise RuntimeError('web session has no runner configuration')
-    execution = RunExecutor().execute_session(session, hours=0)
-    execution = replace(
-        execution,
-        snapshots=tuple(getattr(sim.record, 'snapshots', ()) or ()),
-        trace=PhysicsTrace.from_simulator(sim),
-        per_hour=tuple(session.per_hour_summaries()),
-        operator_decisions=tuple(session.operator_decisions()),
+    payload = executor._project_web_payload(
+        session,
+        projector=projector,
         status=status,
         reason=reason,
         error_message=error_message,
-        refusal_diagnostic=(
-            dict(refusal_diagnostic)
-            if refusal_diagnostic is not None
-            else dict(execution.refusal_diagnostic or {})
-        ),
+        refusal_diagnostic=refusal_diagnostic,
     )
-    if projector is None:
-        raise RuntimeError('web session has no canonical runner projector')
-    active_projector = copy.copy(projector)
-    active_projector.hours = max(
-        int(config.hours),
-        int(getattr(sim.melt, 'hour', 0)),
-    )
-    payload = active_projector._build_output(execution)
-    recipe_snapshot = _recipe_snapshot_from_projector(active_projector)
+    recipe_snapshot = _recipe_snapshot_from_projector(projector)
     if recipe_snapshot is not None:
         payload['recipe_snapshot'] = recipe_snapshot
     return payload
@@ -2911,6 +2899,24 @@ def _available_runner_payload(
             attach_notice(metadata, sim)
         except Exception as exc:  # noqa: BLE001 - fallback must survive
             _safe_log(f'Reduced runner notice unavailable: {exc}')
+    executor = RunExecutor()
+    if executor._has_started_session(session):
+        try:
+            (
+                run_flags,
+                campaign_stops,
+                has_stored_flags,
+                remove_budget_value,
+            ) = executor._project_session_diagnostics(session)
+            if has_stored_flags:
+                if not remove_budget_value:
+                    metadata['run_flags'] = copy.deepcopy(run_flags)
+            if campaign_stops:
+                metadata['campaign_stops'] = copy.deepcopy(
+                    list(campaign_stops)
+                )
+        except Exception as exc:  # noqa: BLE001 - reduced projection must survive
+            _safe_log(f'Reduced runner diagnostics unavailable: {exc}')
     summaries_builder = getattr(session, 'per_hour_summaries', None)
     summaries = summaries_builder() if callable(summaries_builder) else []
     payload = {
