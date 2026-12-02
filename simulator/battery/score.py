@@ -1075,6 +1075,10 @@ _CONVERTED_PRINTED_UNIT_QUANTITIES = (
     _PRESSURE_UNCERTAINTY_QUANTITIES
     | _THERMOCHEMICAL_UNCERTAINTY_QUANTITIES
 )
+_SUBTYPE_DEFINED_COMPOSITION_QUANTITIES = frozenset({
+    Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    Quantity.RESIDUE_COMPONENT_COMPOSITION,
+})
 
 
 @dataclass(frozen=True)
@@ -6704,10 +6708,7 @@ def _convert_uncertainty_width(
 ) -> tuple[Decimal | None, str | None]:
     unit = re.sub(r"\s+", "", source_unit).casefold()
     expected = QUANTITY_UNITS[quantity]
-    if quantity in {
-        Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
-        Quantity.RESIDUE_COMPONENT_COMPOSITION,
-    }:
+    if quantity in _SUBTYPE_DEFINED_COMPOSITION_QUANTITIES:
         identity = (
             source_observation.identity
             if source_observation is not None
