@@ -2867,7 +2867,7 @@ def _available_runner_payload(
 ) -> dict[str, object]:
     """Return an honest reduced envelope when canonical projection is unavailable."""
     config = getattr(session, '_config', None)
-    sim = getattr(session, 'simulator', None)
+    sim = getattr(session, '_sim', None)
     metadata: dict[str, object] = {}
     if config is not None:
         metadata = {
@@ -2900,23 +2900,19 @@ def _available_runner_payload(
         except Exception as exc:  # noqa: BLE001 - fallback must survive
             _safe_log(f'Reduced runner notice unavailable: {exc}')
     executor = RunExecutor()
-    if executor._has_started_session(session):
-        try:
-            (
-                run_flags,
-                campaign_stops,
-                has_stored_flags,
-                remove_budget_value,
-            ) = executor._project_session_diagnostics(session)
-            if has_stored_flags:
-                if not remove_budget_value:
-                    metadata['run_flags'] = copy.deepcopy(run_flags)
-            if campaign_stops:
-                metadata['campaign_stops'] = copy.deepcopy(
-                    list(campaign_stops)
-                )
-        except Exception as exc:  # noqa: BLE001 - reduced projection must survive
-            _safe_log(f'Reduced runner diagnostics unavailable: {exc}')
+    try:
+        (
+            run_flags,
+            campaign_stops,
+            has_stored_flags,
+            include_campaign_stops,
+        ) = executor._project_session_diagnostics(session)
+        if has_stored_flags:
+            metadata['run_flags'] = copy.deepcopy(run_flags)
+        if include_campaign_stops:
+            metadata['campaign_stops'] = copy.deepcopy(campaign_stops)
+    except Exception as exc:  # noqa: BLE001 - reduced projection must survive
+        _safe_log(f'Reduced runner diagnostics unavailable: {exc}')
     summaries_builder = getattr(session, 'per_hour_summaries', None)
     summaries = summaries_builder() if callable(summaries_builder) else []
     payload = {

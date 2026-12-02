@@ -170,71 +170,7 @@ def campaign_stop_record(
     return record
 
 
-_HOUR_BUDGET_FLAG_CODE = "run_hour_budget_exhausted_mid_campaign"
 _NO_RECORDED_DOCUMENT = object()
-
-
-def _is_hour_budget_flag(value: Any) -> bool:
-    return (
-        isinstance(value, Mapping)
-        and value.get("code") == _HOUR_BUDGET_FLAG_CODE
-    )
-
-
-def _merge_projected_run_flags(stored: Any, live: Any) -> Any:
-    """Attach the current budget flag while retaining stored notices."""
-
-    if not isinstance(stored, list):
-        if _is_hour_budget_flag(stored):
-            return live
-        if live is None or stored == live:
-            return stored
-        return [stored, live]
-
-    projected: list[Any] = []
-    saw_budget_flag = False
-    for entry in stored:
-        if _is_hour_budget_flag(entry):
-            if not saw_budget_flag:
-                if live is not None:
-                    projected.append(live)
-                saw_budget_flag = True
-        else:
-            projected.append(entry)
-    if not saw_budget_flag and live is not None:
-        projected.append(live)
-    return stored if projected == stored else projected
-
-
-def _projected_run_flags(stored: Any, session: SimSession) -> Any:
-    """Keep a stored truncation only while the live campaign chain is active."""
-
-    if isinstance(stored, list):
-        stored_budget_flag = next(
-            (entry for entry in stored if _is_hour_budget_flag(entry)),
-            None,
-        )
-    else:
-        stored_budget_flag = stored if _is_hour_budget_flag(stored) else None
-    if stored_budget_flag is None:
-        return stored
-
-    try:
-        live_flag = None if session.is_complete() else stored_budget_flag
-    except Exception as exc:  # noqa: BLE001 -- projection diagnostic only
-        projected = _merge_projected_run_flags(stored, None)
-        entries = (
-            list(projected)
-            if isinstance(projected, (list, tuple))
-            else ([] if projected is None else [projected])
-        )
-        entries.append({
-            "kind": "run_diagnostic",
-            "code": UNRESOLVED_RUN_DIAGNOSTIC_CODE,
-            "error_type": type(exc).__name__,
-        })
-        return entries
-    return _merge_projected_run_flags(stored, live_flag)
 
 
 def _campaigns_elapsed_from_session_history(
@@ -358,12 +294,7 @@ class RunExecutor:
 
         sim = session.simulator
         config = session._config
-        (
-            run_flags,
-            campaign_stops,
-            _,
-            _,
-        ) = self._project_session_diagnostics(
+        run_flags, campaign_stops, _, _ = self._project_session_diagnostics(
             session,
             recorded_document=recorded_document,
         )
@@ -377,6 +308,7 @@ class RunExecutor:
             run_flags = ()
         else:
             run_flags = (run_flags,)
+        campaign_stops = tuple(campaign_stops)
 
         latest_backend_status = str(
             getattr(
@@ -432,13 +364,14 @@ class RunExecutor:
         session: SimSession,
         *,
         recorded_document: Any = _NO_RECORDED_DOCUMENT,
-    ) -> tuple[Any, tuple[Mapping[str, Any], ...], bool, bool]:
-        """Project stored run flags and live campaign stops from a session."""
+    ) -> tuple[Any, Any, bool, bool]:
+        """Read recorded flags and the authoritative campaign-stop source."""
 
-        if not self._has_started_session(session):
-            raise RuntimeError("session has not been started")
-        step_results = tuple(getattr(session, "_step_results", ()))
-        campaign_stops = tuple(
+        started = self._has_started_session(session)
+        step_results = (
+            tuple(getattr(session, "_step_results", ())) if started else ()
+        )
+        live_campaign_stops = tuple(
             recorded_stop
             for step_result in step_results
             if (
@@ -449,6 +382,8 @@ class RunExecutor:
         )
         stored_flags: Any = ()
         has_stored_flags = False
+        recorded_stops: Any = ()
+        has_recorded_stops = False
         recorded = (
             getattr(session, "_result_document", None)
             if recorded_document is _NO_RECORDED_DOCUMENT
@@ -472,17 +407,17 @@ class RunExecutor:
             if isinstance(run_metadata, Mapping):
                 has_stored_flags = "run_flags" in run_metadata
                 stored_flags = run_metadata.get("run_flags", ())
-        projected_flags = _projected_run_flags(stored_flags, session)
-        remove_budget_value = (
-            has_stored_flags
-            and _is_hour_budget_flag(stored_flags)
-            and projected_flags is None
+                has_recorded_stops = "campaign_stops" in run_metadata
+                recorded_stops = run_metadata.get("campaign_stops", ())
+        campaign_stops = (
+            list(live_campaign_stops) if started else recorded_stops
         )
+        include_campaign_stops = bool(live_campaign_stops) or has_recorded_stops
         return (
-            projected_flags,
+            stored_flags,
             campaign_stops,
             has_stored_flags,
-            remove_budget_value,
+            include_campaign_stops,
         )
 
     def _project_web_payload(
@@ -517,25 +452,16 @@ class RunExecutor:
             if isinstance(run_metadata, Mapping):
                 metadata = dict(run_metadata)
                 (
-                    projected_flags,
+                    _,
                     campaign_stops,
-                    has_stored_flags,
-                    remove_budget_value,
+                    _,
+                    include_campaign_stops,
                 ) = self._project_session_diagnostics(
                     session,
                     recorded_document=recorded,
                 )
-                if has_stored_flags:
-                    if remove_budget_value:
-                        metadata.pop("run_flags", None)
-                    else:
-                        metadata["run_flags"] = copy.deepcopy(projected_flags)
-                if campaign_stops:
-                    metadata["campaign_stops"] = copy.deepcopy(
-                        list(campaign_stops)
-                    )
-                else:
-                    metadata.pop("campaign_stops", None)
+                if include_campaign_stops:
+                    metadata["campaign_stops"] = copy.deepcopy(campaign_stops)
                 payload["run_metadata"] = metadata
             payload["status"] = status
             payload["reason"] = reason
