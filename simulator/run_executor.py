@@ -170,9 +170,6 @@ def campaign_stop_record(
     return record
 
 
-_NO_RECORDED_DOCUMENT = object()
-
-
 def _campaigns_elapsed_from_session_history(
     session: SimSession,
     *,
@@ -268,240 +265,6 @@ def _campaigns_elapsed_from_session_history(
 class RunExecutor:
     """Drive a configured session and return structured execution data."""
 
-    @staticmethod
-    def _has_started_session(session: Any) -> bool:
-        """Return whether this object owns a started live session."""
-
-        return (
-            getattr(session, "_config", None) is not None
-            and getattr(session, "_sim", None) is not None
-        )
-
-    def _project_session(
-        self,
-        session: SimSession,
-        *,
-        recorded_document: Any = _NO_RECORDED_DOCUMENT,
-        status: str = "ok",
-        reason: str = "",
-        error_message: str = "",
-        refusal_diagnostic: Mapping[str, Any] | None = None,
-    ) -> RunExecution:
-        """Build an execution view from a started session without driving it."""
-
-        if not self._has_started_session(session):
-            raise RuntimeError("session has not been started")
-
-        sim = session.simulator
-        config = session._config
-        run_flags, campaign_stops, _, _ = self._project_session_diagnostics(
-            session,
-            recorded_document=recorded_document,
-        )
-        per_hour = tuple(session.per_hour_summaries())
-        operator_decisions = tuple(session.operator_decisions())
-        if isinstance(run_flags, list):
-            run_flags = tuple(run_flags)
-        elif isinstance(run_flags, tuple):
-            pass
-        elif run_flags is None:
-            run_flags = ()
-        else:
-            run_flags = (run_flags,)
-        campaign_stops = tuple(campaign_stops)
-
-        latest_backend_status = str(
-            getattr(
-                sim,
-                "_backend_selection_status",
-                getattr(sim, "_last_backend_status", "ok"),
-            )
-        )
-        backend_status = _aggregate_backend_status(
-            getattr(sim, "_backend_status_history", ()),
-            latest_backend_status,
-        )
-        campaigns_elapsed_fallback = float(
-            getattr(config, "campaigns_elapsed", 1.0)
-        )
-        return RunExecution(
-            session=session,
-            simulator=sim,
-            snapshots=tuple(getattr(sim.record, "snapshots", ()) or ()),
-            trace=PhysicsTrace.from_simulator(sim),
-            per_hour=per_hour,
-            operator_decisions=operator_decisions,
-            shadow_trace=tuple(
-                _collect_shadow_trace(sim, list(operator_decisions))
-            ),
-            status=status,
-            error_message=error_message,
-            reason=reason,
-            refusal_diagnostic=(
-                dict(refusal_diagnostic)
-                if refusal_diagnostic is not None
-                else dict(getattr(sim, "_last_c6_refusal_diagnostic", {}) or {})
-            ),
-            reduced_real_cache=_collect_reduced_real_cache_diagnostic(sim),
-            run_flags=run_flags,
-            backend_status=backend_status,
-            backend_authoritative=bool(
-                getattr(sim, "_backend_authoritative", False)
-            ),
-            campaigns_elapsed=_campaigns_elapsed_from_session_history(
-                session,
-                fallback=campaigns_elapsed_fallback,
-            ),
-            campaigns_elapsed_start=_campaigns_elapsed_from_session_history(
-                session,
-                fallback=0.0,
-            ),
-            campaign_stops=campaign_stops,
-        )
-
-    def _project_session_diagnostics(
-        self,
-        session: SimSession,
-        *,
-        recorded_document: Any = _NO_RECORDED_DOCUMENT,
-    ) -> tuple[Any, Any, bool, bool]:
-        """Read recorded flags and the authoritative campaign-stop source."""
-
-        started = self._has_started_session(session)
-        step_results = (
-            tuple(getattr(session, "_step_results", ())) if started else ()
-        )
-        live_campaign_stops = tuple(
-            recorded_stop
-            for step_result in step_results
-            if (
-                recorded_stop := campaign_stop_record(
-                    getattr(step_result, "campaign_summary", None)
-                )
-            ) is not None
-        )
-        stored_flags: Any = ()
-        has_stored_flags = False
-        recorded_stops: Any = ()
-        has_recorded_stops = False
-        recorded = (
-            getattr(session, "_result_document", None)
-            if recorded_document is _NO_RECORDED_DOCUMENT
-            else recorded_document
-        )
-        if (
-            recorded_document is _NO_RECORDED_DOCUMENT
-            and not isinstance(recorded, Mapping)
-        ):
-            result_document = getattr(session, "result_document", None)
-            try:
-                recorded = (
-                    result_document()
-                    if callable(result_document)
-                    else None
-                )
-            except RuntimeError:
-                recorded = None
-        if isinstance(recorded, Mapping):
-            run_metadata = recorded.get("run_metadata")
-            if isinstance(run_metadata, Mapping):
-                has_stored_flags = "run_flags" in run_metadata
-                stored_flags = run_metadata.get("run_flags", ())
-                has_recorded_stops = "campaign_stops" in run_metadata
-                recorded_stops = run_metadata.get("campaign_stops", ())
-        campaign_stops = (
-            list(live_campaign_stops) if started else recorded_stops
-        )
-        include_campaign_stops = bool(live_campaign_stops) or has_recorded_stops
-        return (
-            stored_flags,
-            campaign_stops,
-            has_stored_flags,
-            include_campaign_stops,
-        )
-
-    def _project_web_payload(
-        self,
-        session: SimSession,
-        *,
-        projector: Any,
-        status: str,
-        reason: str = "",
-        error_message: str = "",
-        refusal_diagnostic: Mapping[str, Any] | None = None,
-    ) -> dict[str, Any]:
-        """Build the canonical runner payload from current session state."""
-
-        recorded = getattr(session, "_result_document", None)
-        if (
-            self._has_started_session(session)
-            and not isinstance(recorded, Mapping)
-        ):
-            result_document = getattr(session, "result_document", None)
-            try:
-                recorded = (
-                    result_document()
-                    if callable(result_document)
-                    else None
-                )
-            except RuntimeError:
-                recorded = None
-        if self._has_started_session(session) and isinstance(recorded, Mapping):
-            payload = copy.deepcopy(dict(recorded))
-            run_metadata = payload.get("run_metadata")
-            if isinstance(run_metadata, Mapping):
-                metadata = dict(run_metadata)
-                (
-                    _,
-                    campaign_stops,
-                    _,
-                    include_campaign_stops,
-                ) = self._project_session_diagnostics(
-                    session,
-                    recorded_document=recorded,
-                )
-                if include_campaign_stops:
-                    metadata["campaign_stops"] = copy.deepcopy(campaign_stops)
-                payload["run_metadata"] = metadata
-            payload["status"] = status
-            payload["reason"] = reason
-            payload["error_message"] = error_message
-            if refusal_diagnostic is not None:
-                payload["refusal_diagnostic"] = copy.deepcopy(
-                    dict(refusal_diagnostic)
-                )
-            else:
-                payload.pop("refusal_diagnostic", None)
-            return payload
-
-        if projector is None:
-            raise RuntimeError("web session has no canonical runner projector")
-
-        execution = self._project_session(
-            session,
-            status=status,
-            reason=reason,
-            error_message=error_message,
-            refusal_diagnostic=refusal_diagnostic,
-            recorded_document=recorded,
-        )
-        # The canonical builder records its cost diagnostic on sim.record.
-        # Give it a shallow simulator/record view so a web projection leaves
-        # the live run record untouched.
-        projected_simulator = copy.copy(execution.simulator)
-        projected_simulator.record = copy.copy(execution.simulator.record)
-        execution = dataclasses.replace(
-            execution,
-            simulator=projected_simulator,
-        )
-
-        active_projector = copy.copy(projector)
-        active_projector.hours = max(
-            int(session._config.hours),
-            int(getattr(session.simulator.melt, "hour", 0)),
-        )
-        return active_projector._build_output(execution)
-
     def execute(
         self,
         config: SimSessionConfig,
@@ -535,6 +298,7 @@ class RunExecutor:
         session: SimSession,
         *,
         hours: int,
+        project_only: bool = False,
         stop_at_stage0_exit: bool | None = None,
         initial_refusal: (
             CampaignPressureSetpointRefusal
@@ -598,6 +362,7 @@ class RunExecutor:
                 operator_decisions=operator_decisions,
                 stop_at_stage0_exit=bool(stop_at_stage0_exit),
                 until_campaign_complete=until_campaign_complete,
+                project_only=project_only,
             ))
             while True:
                 # A typed refusal is an infeasible point, not a partially
