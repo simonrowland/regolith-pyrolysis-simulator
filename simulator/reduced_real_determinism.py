@@ -1902,13 +1902,6 @@ class PT0DeterminismStore:
         incoming_disclosures = _resolve_law_disclosures(law_disclosures)
         key_bytes = canonical_json_bytes(key)
         key_hash = _sha256(key_bytes)
-        if self.strict_vapor_gate:
-            assert_strict_vapor_pt1_row(
-                artifact=artifact,
-                key=key,
-                payload=payload,
-                key_hash=key_hash,
-            )
         payload_codec_version = _payload_codec_version(artifact)
         if _admission_rejection(
             artifact,
@@ -1917,6 +1910,13 @@ class PT0DeterminismStore:
             keys=(key,),
         ) == "payload.json_number":
             raise UncacheablePayload(artifact, key_hash)
+        if self.strict_vapor_gate and isinstance(payload, Mapping):
+            assert_strict_vapor_pt1_row(
+                artifact=artifact,
+                key=key,
+                payload=payload,
+                key_hash=key_hash,
+            )
         decoded_payload = _decode_payload_for_admission(
             artifact,
             payload,
@@ -4002,12 +4002,13 @@ class PT1PersistentEquilibriumStore:
                 field="payload",
                 key_hash=key_hash,
             )
-            assert_strict_vapor_pt1_row(
-                artifact=artifact,
-                key=key,
-                payload=stored_payload,
-                key_hash=key_hash,
-            )
+            if isinstance(stored_payload, Mapping):
+                assert_strict_vapor_pt1_row(
+                    artifact=artifact,
+                    key=key,
+                    payload=stored_payload,
+                    key_hash=key_hash,
+                )
         physics_bucket_bytes = bytes(candidate_row["physics_key_bytes"])
         physics_bucket_hash = str(candidate_row["physics_bucket_sha256"])
         physics_bucket_key = _pt1_row_json(
