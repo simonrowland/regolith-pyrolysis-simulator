@@ -131,6 +131,31 @@ def test_dimensionless_point_units_keep_absolute_printed_widths_and_reject_prose
             assert mutated.band.value == mysen_band.band.value
 
 
+def test_composition_point_units_keep_green_quantity_fallback() -> None:
+    # These point labels were in the review's blast-radius census. Green lets
+    # the composition converter use subtype_defined (including inherited
+    # series subtype) instead of treating the point label as a width unit.
+    cases = (
+        (Quantity.RESIDUE_COMPONENT_COMPOSITION, "wt%"),
+        (Quantity.RESIDUE_COMPONENT_COMPOSITION, "ppm"),
+        (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, "wt.% as printed"),
+        (Quantity.EQUILIBRIUM_PHASE_COMPOSITION, "wt% as printed"),
+    )
+    for quantity, output_unit in cases:
+        observation = SimpleNamespace(
+            locator=None,
+            derivation=SimpleNamespace(output_unit=output_unit),
+        )
+        source_unit = score_module._uncertainty_unit(
+            quantity,
+            Uncertainty(kind=UncertaintyKind.PRINTED, verbatim={}),
+            observation,
+            None,
+            Decimal("0.17"),
+        )
+        assert source_unit == QUANTITY_UNITS[quantity]
+
+
 _LOCATED_POINT_CONVERSION_RELATIONS = (
     "author-reduced partial pressure",
     "atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)",
