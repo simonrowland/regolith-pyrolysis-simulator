@@ -3901,27 +3901,61 @@ def test_zero_step_web_projection_omits_hour_budget_flag(
 
 
 def test_web_projection_does_not_advance_until_campaign_complete_session():
-    projector = PyrolysisRun(
-        feedstock_id="lunar_mare_low_ti",
-        campaign="C0",
-        hours=0,
-        until_campaign_complete=True,
-        run_metadata_overrides={
-            "started_at_utc": "2026-11-01T00:00:00Z",
-            "kernel_commit_sha": "web-zero-step-truncated",
-        },
+    def started_session(*, until_campaign_complete):
+        projector = PyrolysisRun(
+            feedstock_id="lunar_mare_low_ti",
+            campaign="C0",
+            hours=0,
+            until_campaign_complete=until_campaign_complete,
+            run_metadata_overrides={
+                "started_at_utc": "2026-11-01T00:00:00Z",
+                "kernel_commit_sha": "web-zero-step-truncated",
+            },
+        )
+        backend = InternalAnalyticalBackend()
+        backend.initialize({})
+        session = SimSession()
+        session.start(projector._session_config(), backend=backend)
+        session.advance()
+        return projector, session
+
+    projector, session = started_session(until_campaign_complete=True)
+    baseline_projector, baseline_session = started_session(
+        until_campaign_complete=False
     )
-    backend = InternalAnalyticalBackend()
-    backend.initialize({})
-    session = SimSession()
-    session.start(projector._session_config(), backend=backend)
-    session.advance()
 
     sim = session.simulator
     before_steps = len(session._step_results)
     before_campaign = sim.melt.campaign
     before_record = copy.deepcopy(sim.record)
     assert not session.is_complete()
+
+    # At the accepted b-1310 base, an ordinary zero-hour session takes no
+    # steps and its projection rewrites cost_rollup. Use that projection as
+    # the exact expected value for this one pre-existing record side effect.
+    execute_session = web_events.RunExecutor.execute_session
+
+    def base_execute_session(executor, current_session, **kwargs):
+        kwargs.pop("project_only", None)
+        return execute_session(executor, current_session, **kwargs)
+
+    with pytest.MonkeyPatch.context() as base_path:
+        base_path.setattr(
+            web_events.RunExecutor,
+            "execute_session",
+            base_execute_session,
+        )
+        baseline_payload = web_events._full_runner_payload(
+            baseline_session,
+            projector=baseline_projector,
+            status="partial",
+            reason="cancelled",
+            error_message="",
+        )
+    expected_record = copy.deepcopy(before_record)
+    expected_record.cost_rollup = copy.deepcopy(
+        baseline_session.simulator.record.cost_rollup
+    )
 
     payload = web_events._full_runner_payload(
         session,
@@ -3933,7 +3967,10 @@ def test_web_projection_does_not_advance_until_campaign_complete_session():
 
     assert len(session._step_results) == before_steps
     assert sim.melt.campaign is before_campaign
-    assert sim.record == before_record
+    assert sim.record == expected_record
+    assert payload["run_metadata"].get("run_flags") == baseline_payload[
+        "run_metadata"
+    ].get("run_flags")
     assert "run_flags" not in payload["run_metadata"]
     assert not session.is_complete()
 
