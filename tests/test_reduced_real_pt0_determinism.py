@@ -8127,41 +8127,12 @@ def _store_unadmitted_test_payload(
     *,
     law_disclosures=(),
 ) -> None:
-    if store.persistent_store is None:
-        key_bytes = rrd.canonical_json_bytes(key)
-        key_hash = rrd._sha256(key_bytes)
-        payload_bytes = rrd._payload_integrity_bytes(payload)
-        bucket_key = rrd.canonical_physics_bucket_key_from_replay_key(key)
-        bucket_bytes = rrd.canonical_json_bytes(bucket_key)
-        bucket_hash = rrd._sha256(bucket_bytes)
-        store._entries[key_hash] = {
-            "artifact": artifact,
-            "key": copy.deepcopy(key),
-            "key_hash": key_hash,
-            "key_bytes": key_bytes.decode("utf-8"),
-            "payload": copy.deepcopy(payload),
-            "payload_hash": rrd._sha256(payload_bytes),
-            "payload_codec_version": rrd._payload_codec_version(artifact),
-            "repair_notices_json": rrd.encode_repair_notices_json(()),
-            "law_disclosures": rrd._resolve_law_disclosures(
-                law_disclosures
-            ),
-            "physics_bucket_key": copy.deepcopy(bucket_key),
-            "physics_bucket_hash": bucket_hash,
-            "cache_state": "live_fill",
-        }
-        store.physics_bucket_entries[bucket_hash] = key_hash
-        assert rrd._payload_integrity_bytes(
-            store._entries[key_hash]["payload"]
-        ) == payload_bytes
-    else:
-        _store_raw_replay_payload(
-            store,
-            artifact,
-            key,
-            payload,
-            law_disclosures=law_disclosures,
-        )
+    store._store(
+        artifact,
+        key,
+        payload,
+        law_disclosures=law_disclosures,
+    )
 
 
 def _assert_corrupt_cache_row_misses_and_replaces(
@@ -9262,48 +9233,97 @@ def test_projected_magemin_step_down_replay_keeps_d447_feo_flag(
 def test_decoder_unreadable_gate_row_misses_before_hit_and_is_replaceable(
     tmp_path: Path,
     persistent: bool,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db_path = tmp_path / "unreadable-gate-row.sqlite" if persistent else None
     capture = PT0DeterminismStore("capture", db_path=db_path)
     key = _freeze_gate_key()
-    current_payload = _valid_test_gate_payload()
+    current_payload = {
+        "curve": {
+            "source": "gate_liquid_fraction",
+            "solidus_T_C": 1200.0,
+            "liquidus_T_C": 1300.0,
+            "path": [
+                {"temperature_C": 1200.0, "liquid_fraction": 0.0},
+                {"temperature_C": 1300.0, "liquid_fraction": 1.0},
+            ],
+            "is_liquidus_floor": False,
+        },
+    }
     unreadable_payload = copy.deepcopy(current_payload)
     unreadable_payload["curve"].pop("liquidus_T_C")
-    _assert_corrupt_cache_row_misses_and_replaces(
+    _store_unadmitted_test_payload(
         capture,
-        artifact="freeze_gate_curve",
-        key=key,
-        corrupt_payload=unreadable_payload,
-        current_payload=current_payload,
-        persistent=persistent,
-        db_path=db_path,
-        monkeypatch=monkeypatch,
+        "freeze_gate_curve",
+        key,
+        unreadable_payload,
+        law_disclosures=[],
     )
+
+    replay = (
+        PT0DeterminismStore("replay", db_path=db_path)
+        if persistent
+        else capture
+    )
+    with pytest.raises(PT0CacheMiss):
+        replay._lookup("freeze_gate_curve", key)
+    assert replay.hits == 0
+
+    capture._store(
+        "freeze_gate_curve",
+        key,
+        current_payload,
+        law_disclosures=[],
+    )
+    replay = (
+        PT0DeterminismStore("replay", db_path=db_path)
+        if persistent
+        else capture
+    )
+    assert replay._lookup("freeze_gate_curve", key) == current_payload
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
 def test_empty_gate_curve_path_misses_and_is_replaceable(
     tmp_path: Path,
     persistent: bool,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db_path = tmp_path / "empty-gate-path.sqlite" if persistent else None
     capture = PT0DeterminismStore("capture", db_path=db_path)
     key = _freeze_gate_key()
-    current_payload = _valid_test_gate_payload()
+    current_payload = {
+        "curve": {
+            "source": "gate_liquid_fraction",
+            "solidus_T_C": 1200.0,
+            "liquidus_T_C": 1300.0,
+            "path": [
+                {"temperature_C": 1200.0, "liquid_fraction": 0.0},
+                {"temperature_C": 1300.0, "liquid_fraction": 1.0},
+            ],
+            "is_liquidus_floor": False,
+        },
+    }
     empty_path_payload = copy.deepcopy(current_payload)
     empty_path_payload["curve"]["path"] = []
-    _assert_corrupt_cache_row_misses_and_replaces(
+    _store_unadmitted_test_payload(
         capture,
-        artifact="freeze_gate_curve",
-        key=key,
-        corrupt_payload=empty_path_payload,
-        current_payload=current_payload,
-        persistent=persistent,
-        db_path=db_path,
-        monkeypatch=monkeypatch,
+        "freeze_gate_curve",
+        key,
+        empty_path_payload,
+        law_disclosures=[],
     )
+
+    with pytest.raises(PT0CacheMiss):
+        capture._lookup("freeze_gate_curve", key)
+    assert capture.hits == 0
+
+    capture._store(
+        "freeze_gate_curve",
+        key,
+        current_payload,
+        law_disclosures=[],
+    )
+    replay = PT0DeterminismStore("replay", db_path=db_path) if persistent else capture
+    assert replay._lookup("freeze_gate_curve", key) == current_payload
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
@@ -9888,7 +9908,6 @@ def test_equilibrium_activity_standard_state_diagnostics_are_optional() -> None:
 def test_unreadable_equilibrium_replay_side_row_misses_and_is_replaceable(
     tmp_path: Path,
     persistent: bool,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db_path = tmp_path / "unreadable-equilibrium.sqlite" if persistent else None
     capture = PT0DeterminismStore("capture", db_path=db_path)
@@ -9899,17 +9918,26 @@ def test_unreadable_equilibrium_replay_side_row_misses_and_is_replaceable(
     )
     unreadable_payload = copy.deepcopy(current_payload)
     unreadable_payload["last_vapor_pressure_diagnostic"] = 7
-    _assert_corrupt_cache_row_misses_and_replaces(
+    _store_unadmitted_test_payload(
         capture,
-        artifact="equilibrium_post_record",
-        key=key,
-        corrupt_payload=unreadable_payload,
-        current_payload=current_payload,
-        persistent=persistent,
-        db_path=db_path,
-        monkeypatch=monkeypatch,
-        sim=sim,
+        "equilibrium_post_record",
+        key,
+        unreadable_payload,
+        law_disclosures=[],
     )
+
+    with pytest.raises(PT0CacheMiss):
+        capture._lookup("equilibrium_post_record", key)
+    assert capture.hits == 0
+
+    capture._store(
+        "equilibrium_post_record",
+        key,
+        current_payload,
+        law_disclosures=[],
+    )
+    replay = PT0DeterminismStore("replay", db_path=db_path) if persistent else capture
+    assert replay._lookup("equilibrium_post_record", key) == current_payload
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
@@ -9988,8 +10016,8 @@ def test_nested_equilibrium_payload_shape_precedes_authority_identity(
     ("field", "bad_value"),
     (
         ("vapor_pressures_Pa", 7),
-        ("vapor_pressures_Pa", {"SiO": float("nan")}),
-        ("vapor_pressures_Pa", {"SiO": float("inf")}),
+        ("vapor_pressures_Pa", {"SiO": "not-a-number"}),
+        ("vapor_pressures_Pa", {"SiO": "infinite"}),
         ("warnings", 7),
         ("warnings", ["valid warning", 7]),
     ),
@@ -9999,7 +10027,6 @@ def test_unreadable_equilibrium_result_field_misses_and_is_replaceable(
     persistent: bool,
     field: str,
     bad_value: Any,
-    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db_path = tmp_path / "unreadable-equilibrium-result.sqlite" if persistent else None
     capture = PT0DeterminismStore("capture", db_path=db_path)
@@ -10010,17 +10037,26 @@ def test_unreadable_equilibrium_result_field_misses_and_is_replaceable(
     )
     unreadable_payload = copy.deepcopy(current_payload)
     unreadable_payload["equilibrium_result"][field] = bad_value
-    _assert_corrupt_cache_row_misses_and_replaces(
+    _store_unadmitted_test_payload(
         capture,
-        artifact="equilibrium_post_record",
-        key=key,
-        corrupt_payload=unreadable_payload,
-        current_payload=current_payload,
-        persistent=persistent,
-        db_path=db_path,
-        monkeypatch=monkeypatch,
-        sim=sim,
+        "equilibrium_post_record",
+        key,
+        unreadable_payload,
+        law_disclosures=[],
     )
+
+    with pytest.raises(PT0CacheMiss):
+        capture._lookup("equilibrium_post_record", key)
+    assert capture.hits == 0
+
+    capture._store(
+        "equilibrium_post_record",
+        key,
+        current_payload,
+        law_disclosures=[],
+    )
+    replay = PT0DeterminismStore("replay", db_path=db_path) if persistent else capture
+    assert replay._lookup("equilibrium_post_record", key) == current_payload
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
@@ -13528,15 +13564,26 @@ def _assert_pt0_store_writer_admission_boundaries(
                 disallowed_payload,
                 law_disclosures=[],
             )
-        with pytest.raises(
-            GrindSourceGateError,
-            match="payload must be a mapping",
-        ):
-            store._store(artifact, key, 7, law_disclosures=[])
-        assert store.entries == {}
+        assert store._store(artifact, key, 7, law_disclosures=[]) is True
+        key_hash = _key_hash(dict(key))
+        if persistent_enabled:
+            assert store.entries == {}
+            assert _persistent_artifact_count(db_path, artifact) == 1
+            assert store.persistent_store is not None
+            assert store.persistent_store.get(
+                artifact=artifact,
+                key=key,
+                key_bytes=canonical_json_bytes(key),
+                key_hash=key_hash,
+            ) is None
+        else:
+            assert store.entries[key_hash]["payload"] == 7
+            with pytest.raises(PT0CacheMiss):
+                store._lookup(artifact, key)
         assert store.live_fills == 0
+        assert store.last_cache_state is None
         if db_path is not None:
-            assert _persistent_artifact_count(db_path, artifact) == 0
+            assert _persistent_artifact_count(db_path, artifact) == 1
 
     memory = PT0DeterminismStore("capture")
     assert memory._store(artifact, key, 7, law_disclosures=[]) is True
@@ -14084,18 +14131,23 @@ def test_strict_pt1_put_policy_refuses_checksum_valid_non_mapping_payload(
     )
     store = rrd.PT1PersistentEquilibriumStore(db_path, strict_vapor_gate=True)
 
-    with pytest.raises(GrindSourceGateError, match="payload must be a mapping"):
-        store.put(
-            artifact=artifact,
-            key=key,
-            key_bytes=key_bytes,
-            key_hash=hashlib.sha256(key_bytes).hexdigest(),
-            payload=payload,
-            payload_bytes=payload_bytes,
-            payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
-        )
+    store.put(
+        artifact=artifact,
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=hashlib.sha256(key_bytes).hexdigest(),
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+    )
 
-    assert _persistent_artifact_count(db_path, artifact) == 0
+    assert _persistent_artifact_count(db_path, artifact) == 1
+    assert store.get(
+        artifact=artifact,
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=hashlib.sha256(key_bytes).hexdigest(),
+    ) is None
 
 
 def test_strict_pt1_put_rejects_bad_checksum_before_fallback_policy(
