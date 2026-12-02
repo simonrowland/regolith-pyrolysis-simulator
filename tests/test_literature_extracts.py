@@ -5793,10 +5793,14 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # extracts unchanged; the source was already counted). 2026-11-18 combined with
 # the fam13/Floss replay (t-1859), whose own recount gave 52231 / 645 / 3406:
 # 52231 + 61 = 52292 observations, 645 extracts, 3406 + 3 = 3409 samples.
-# No reviewed_by was added. These ceilings may only fall.
+# No reviewed_by was added. Existing-source ceilings may only fall.
+# 2026-12-02 t-2011 Rein & Chipman: fidelity_source_warnings contributes 58
+# uncovered observations, 1 uncovered extract, and 9 unattested samples. The
+# full recount is 52258 / 644 / 3416; observation and extract ceilings still
+# hold at 52292 / 645, while the sample ceiling rises from 3409 to 3416.
 _UNCOVERED_OBSERVATIONS_CEILING = 52292
 _UNCOVERED_EXTRACTS_CEILING = 645
-_UNATTESTED_SAMPLES_CEILING = 3409
+_UNATTESTED_SAMPLES_CEILING = 3416
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.

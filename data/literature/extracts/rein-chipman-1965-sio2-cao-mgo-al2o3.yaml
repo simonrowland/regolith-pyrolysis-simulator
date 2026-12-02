@@ -9,7 +9,9 @@ source:
 extraction:
   method: Printed activity tables and calibrated 600 dpi figure reads. Ternary contours
     use the printed endmember vertices; one value is taken at the half-arclength location
-    of each labelled line.
+    of each labelled line. The composition half-widths describe reading precision for
+    the chosen station. Position along an iso-activity contour is a station choice; each
+    stored composition lies on its labelled contour.
   source_sha256: 4e51181e42d3d12826b9d0993c48a081eb76fd9680dc456febd0a065e90d7d53
   date: '2026-11-29'
   worker: w1129reinchipman
@@ -2223,7 +2225,12 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id045
+          locator: &fig15_temperature_locator
+            page: 9
+            pdf_page_index: 8
+            published_page: 423
+            section: Quaternary section
+            note: 1600 °C sentence governing Figs. 15–17
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2285,7 +2292,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id046
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2339,7 +2346,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id048
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2393,7 +2400,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id049
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2447,7 +2454,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id050
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2501,7 +2508,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id051
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2555,7 +2562,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id052
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2609,7 +2616,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id053
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2663,7 +2670,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id054
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2717,7 +2724,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id055
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2771,7 +2778,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id056
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2825,7 +2832,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id057
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -2879,7 +2886,7 @@ species:
           state:
             tag: value
             value: '1600'
-          locator: *id058
+          locator: *fig15_temperature_locator
         total_pressure_Pa:
           state:
             tag: unknown
@@ -3616,6 +3623,11 @@ species:
             tag: value
             value: not_printed
           locator: *id067
+      reason: >-
+        source_internally_inconsistent: Table IV(b) prints log a_CaO = 1.24 and
+        log a_AlO1.5 = 0.14. With printed log a_SiO2 = −2.61, these values give
+        log K = −2.61 + 2(1.24) + 2(0.14) = 0.15, not the printed check
+        log K = log a_SiO2 + 2 log a_CaO + 2 log a_AlO1.5 = −5.37.
       values:
         quantity: activity
         activity: '1.24'
@@ -3627,15 +3639,7 @@ species:
         T_C: '1550'
         printed_form: log10
         activity_as_printed: '1.24'
-        admission_status: typed_refusal
-        refusal_reason: Positive log activity against the stated pure solid oxide
-          reference implies activity above 1. The printed cells contradict the stated
-          relation “log K = log aSiO2 + 2 log aCaO + 2 log aAlO1.5 = −5.37” on PDF
-          page 7.
-        unavailable_reason: Positive log activity against the stated pure solid oxide
-          reference implies activity above 1. The printed cells contradict the stated
-          relation “log K = log aSiO2 + 2 log aCaO + 2 log aAlO1.5 = −5.37” on PDF
-          page 7.
+        admission_status: admitted
   AlO1.5:
     observations:
     - observation_id: rein_chipman_1965_table_iv_alo1p5_a
@@ -3774,6 +3778,11 @@ species:
             tag: value
             value: not_printed
           locator: *id069
+      reason: >-
+        source_internally_inconsistent: Table IV(b) prints log a_AlO1.5 = 0.14
+        and log a_CaO = 1.24. With printed log a_SiO2 = −2.61, these values give
+        log K = −2.61 + 2(1.24) + 2(0.14) = 0.15, not the printed check
+        log K = log a_SiO2 + 2 log a_CaO + 2 log a_AlO1.5 = −5.37.
       values:
         quantity: activity
         activity: '0.14'
@@ -3785,15 +3794,7 @@ species:
         T_C: '1550'
         printed_form: log10
         activity_as_printed: '0.14'
-        admission_status: typed_refusal
-        refusal_reason: Positive log activity against the stated pure solid oxide
-          reference implies activity above 1. The printed cells contradict the stated
-          relation “log K = log aSiO2 + 2 log aCaO + 2 log aAlO1.5 = −5.37” on PDF
-          page 7.
-        unavailable_reason: Positive log activity against the stated pure solid oxide
-          reference implies activity above 1. The printed cells contradict the stated
-          relation “log K = log aSiO2 + 2 log aCaO + 2 log aAlO1.5 = −5.37” on PDF
-          page 7.
+        admission_status: admitted
   MgO:
     observations:
     - observation_id: rein_chipman_1965_binary_mgo_activity_50_50

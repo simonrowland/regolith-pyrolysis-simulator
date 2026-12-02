@@ -7,8 +7,19 @@ import pytest
 
 from data.literature.build_index import load_extracts
 from simulator.battery import migrate
-from simulator.battery.enums import EvidenceClass, Quantity, Rail, ValueKind
-from simulator.battery.score import rail_for_quantity, temperature_of
+from simulator.battery.enums import (
+    EvidenceClass,
+    NoticeKind,
+    Quantity,
+    Rail,
+    ValueKind,
+)
+from simulator.battery.score import (
+    FLAGGED_STRATUM_SOURCE_INTERNALLY_INCONSISTENT,
+    flagged_strata,
+    rail_for_quantity,
+    temperature_of,
+)
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -45,6 +56,8 @@ def _assert_render_pins(rows):
         "table_iv_sio2_b": (7, "0.002455"),
         "table_iv_cao_a": (7, "0.07943"),
         "table_iv_alo1p5_a": (7, "0.25704"),
+        "table_iv_cao_b": (7, "17.3780083"),
+        "table_iv_alo1p5_b": (7, "1.3803843"),
         "table_iii_85_2_silica": (7, "0.46"),
         "binary_mgo_sio2_50_50": (8, "0.77"),
         "binary_mgo_activity_50_50": (8, "0.14"),
@@ -67,8 +80,7 @@ def test_rein_chipman_isolated_migration_and_source_pins(tmp_path):
         if row.evidence.class_.value is EvidenceClass.FIGURE_ONLY
     ) == FIGURE_COUNTS
     assert Counter(row.value.kind for row in rows.values()) == {
-        ValueKind.POINT: 56,
-        ValueKind.UNAVAILABLE: 2,
+        ValueKind.POINT: 58,
     }
     for name, row in rows.items():
         assert row.identity.quantity.value is Quantity.ACTIVITY
@@ -79,7 +91,12 @@ def test_rein_chipman_isolated_migration_and_source_pins(tmp_path):
         assert row.locator.pdf_page_index == row.locator.page - 1
         temperature = row.point_conditions["T_C"]
         assert temperature.state.is_value
-        assert temperature.locator.page == row.locator.page
+        if row.locator.figure == "15":
+            assert temperature.locator.page == 9
+            assert temperature.locator.published_page == 423
+            assert temperature.locator.figure is None
+        else:
+            assert temperature.locator.page == row.locator.page
         at_1550 = "1550" in name or name.startswith(("fig4_", "table_"))
         assert temperature_of(row.identity) == Decimal("1823.15" if at_1550 else "1873.15")
         if name != "table_iii_85_2_silica":
@@ -88,9 +105,48 @@ def test_rein_chipman_isolated_migration_and_source_pins(tmp_path):
             assert row.point_conditions["digitisation_method"].state.value == "figure_read"
             width = row.point_conditions["digitisation_composition_half_width"]
             assert width.state.is_value and width.locator == row.locator
-    for name in ("table_iv_cao_b", "table_iv_alo1p5_b"):
-        assert rows[name].value.kind is ValueKind.UNAVAILABLE
-        assert "Positive log activity" in rows[name].admission.reason
+            if row.locator.figure in {"4", "5", "15"}:
+                expected_width = (
+                    "0.8 wt %"
+                    if row.locator.figure == "15"
+                    else "0.009 mole fraction"
+                )
+                assert width.state.value == expected_width
+    inconsistent_rows = {
+        "table_iv_cao_b": "log a_CaO = 1.24",
+        "table_iv_alo1p5_b": "log a_AlO1.5 = 0.14",
+    }
+    for name, printed_value in inconsistent_rows.items():
+        row = rows[name]
+        assert row.value.kind is ValueKind.POINT
+        assert row.admission.status.value == "admitted"
+        assert row.value.point > Decimal("1")
+        assert (
+            FLAGGED_STRATUM_SOURCE_INTERNALLY_INCONSISTENT
+            in flagged_strata(row.notices)
+        )
+        source_flags = [
+            notice for notice in row.notices
+            if notice.kind is NoticeKind.SOURCE_DISAGREEMENT
+        ]
+        assert len(source_flags) == 1
+        assert source_flags[0].reason.startswith(
+            "source_internally_inconsistent:"
+        )
+        assert printed_value in source_flags[0].reason
+        assert (
+            "log K = −2.61 + 2(1.24) + 2(0.14) = 0.15"
+            in source_flags[0].reason
+        )
+        assert "= −5.37" in source_flags[0].reason
+
+    extraction_method = migrate.load_yaml(EXTRACT)["extraction"]["method"]
+    assert "reading precision for the chosen station" in extraction_method
+    assert (
+        "Position along an iso-activity contour is a station choice"
+        in extraction_method
+    )
+    assert "each stored composition lies on its labelled contour" in extraction_method
 
     document = migrate.load_yaml(EXTRACT)
     species = document["species"]
@@ -158,4 +214,23 @@ def test_rein_chipman_pin_rejects_mutated_contour_value(monkeypatch):
 
     monkeypatch.setattr(migrate, "load_yaml", wrong_figure_value)
     with pytest.raises(AssertionError, match="fig4_sio2_0p90"):
+        _assert_render_pins(_probe_extract())
+
+
+def test_rein_chipman_table_iv_pin_rejects_mutated_printed_log(monkeypatch):
+    original = migrate.load_yaml
+
+    def wrong_table_iv_value(path):
+        document = original(path)
+        if path == EXTRACT:
+            observation = next(
+                row
+                for row in document["species"]["CaO"]["observations"]
+                if row["observation_id"] == f"{PREFIX}table_iv_cao_b"
+            )
+            observation["values"]["activity"] = "1.25"
+        return document
+
+    monkeypatch.setattr(migrate, "load_yaml", wrong_table_iv_value)
+    with pytest.raises(AssertionError, match="table_iv_cao_b"):
         _assert_render_pins(_probe_extract())
