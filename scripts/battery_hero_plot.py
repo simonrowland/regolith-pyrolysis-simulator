@@ -788,7 +788,7 @@ def _record_hero_diagnostic(
             if (
                 isinstance(notice, Mapping)
                 and notice.get("kind")
-                and _flagged_payload_strata({"notices": [notice]})
+                and _flagged_payload_strata(row, notice_subset=(notice,))
             ):
                 notice_counts[str(notice["kind"])] += 1
 
