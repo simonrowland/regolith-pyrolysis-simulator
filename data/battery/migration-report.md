@@ -9,7 +9,7 @@ queue backlog: 100535
 reference inputs: 24406
 identical-payload dedupe aliases: 342
 metadata files: 50
-index sources: 861
+index sources: 862
 hard issues: 542
 
 ## Unavailable input work census

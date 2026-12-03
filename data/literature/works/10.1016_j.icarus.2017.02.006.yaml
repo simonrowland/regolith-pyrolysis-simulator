@@ -9,8 +9,20 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 3ab26d3e0674afd45eabcf1ccce6fb6c2ae9c11d
+      value: 71d8051689dde81fe5f73d2b750994157a7186d7
     files:
+    - asset_id: pdf:kems-133-costa-2017
+      role: pdf
+      path: raw/kems-133-costa-2017/kems-133-costa-2017.pdf
+      sha256:
+        tag: value
+        value: 559af63102b1f59f29e068c37d382d9b03c21ff6d435d45e917cc2c8e3d5516d
+    - asset_id: pdftotext:kems-133-costa-2017
+      role: pdftotext
+      path: text/kems-133-costa-2017
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
     - asset_id: tables:kems-133-costa-2017
       role: table_csv
       path: tables/kems-133-costa-2017

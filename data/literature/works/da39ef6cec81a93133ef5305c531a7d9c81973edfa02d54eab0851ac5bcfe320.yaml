@@ -8,9 +8,21 @@ work:
   source_files:
     corpus_repo: regolith-corpus
     corpus_commit:
-      tag: unknown
-      reason: INDEX does not give corpus commit
+      tag: value
+      value: 71d8051689dde81fe5f73d2b750994157a7186d7
     files:
+    - asset_id: pdf:rein-chipman-1965-sio2-cao-mgo-al2o3
+      role: pdf
+      path: raw/rein-chipman-1965-sio2-cao-mgo-al2o3/rein-chipman-1965-sio2-cao-mgo-al2o3.pdf
+      sha256:
+        tag: value
+        value: 4e51181e42d3d12826b9d0993c48a081eb76fd9680dc456febd0a065e90d7d53
+    - asset_id: pdftotext:rein-chipman-1965-sio2-cao-mgo-al2o3
+      role: pdftotext
+      path: text/rein-chipman-1965-sio2-cao-mgo-al2o3
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
     - asset_id: unknown:rein-chipman-1965-sio2-cao-mgo-al2o3
       role: pdftotext
       path: unknown

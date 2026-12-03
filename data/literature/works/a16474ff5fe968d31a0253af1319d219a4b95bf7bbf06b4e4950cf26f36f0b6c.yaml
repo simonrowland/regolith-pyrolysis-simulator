@@ -9,7 +9,7 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 3ab26d3e0674afd45eabcf1ccce6fb6c2ae9c11d
+      value: 71d8051689dde81fe5f73d2b750994157a7186d7
     files:
     - asset_id: pdf:shornikov-2019-perovskite-evaporation-thermodynamics
       role: pdf
@@ -23,6 +23,12 @@ work:
       sha256:
         tag: unknown
         reason: INDEX does not give text sha256
+    - asset_id: tables:shornikov-2019-perovskite-evaporation-thermodynamics
+      role: table_csv
+      path: tables/shornikov-2019-perovskite-evaporation-thermodynamics
+      sha256:
+        tag: unknown
+        reason: INDEX does not give table sha256
     - asset_id: unknown:shornikov-2019-perovskite-evaporation-thermodynamics
       role: pdftotext
       path: unknown
