@@ -4480,6 +4480,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '0'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1200C0h1; Time min. = 0'
     composition:
       state:
         tag: value
@@ -4862,6 +4870,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '0'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1200C0h2; Time min. = 0'
     composition:
       state:
         tag: value
@@ -5230,6 +5246,11 @@ observations:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
     origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c10h_mass_loss
+  - kind: engine_model_caveat
+    affected_quantities:
+    - mass_loss_fraction
+    reason: "The prediction input remains initial glass (Na2O 2.27 and K2O 2.49 wt%), while alkali-loss analysis is normalized to zero-time run compositions: Na2O/K2O means 2.15/2.57 wt% at 1200 C and 1.86/2.48 wt% at 1400 C. The SI gross mass-loss fraction is based on before/after sample weights."
+    origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c10h_mass_loss
   source_id: zhang-2021-acsesc-si
   locator:
     page: 9
@@ -5244,6 +5265,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '35700'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1200C10h; Time min. = 595'
     composition:
       state:
         tag: value
@@ -5612,6 +5641,11 @@ observations:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
     origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c1h_mass_loss
+  - kind: engine_model_caveat
+    affected_quantities:
+    - mass_loss_fraction
+    reason: "The prediction input remains initial glass (Na2O 2.27 and K2O 2.49 wt%), while alkali-loss analysis is normalized to zero-time run compositions: Na2O/K2O means 2.15/2.57 wt% at 1200 C and 1.86/2.48 wt% at 1400 C. The SI gross mass-loss fraction is based on before/after sample weights."
+    origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c1h_mass_loss
   source_id: zhang-2021-acsesc-si
   locator:
     page: 9
@@ -5626,6 +5660,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '3300'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1200C1h; Time min. = 55'
     composition:
       state:
         tag: value
@@ -5994,6 +6036,11 @@ observations:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
     origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c40h_mass_loss
+  - kind: engine_model_caveat
+    affected_quantities:
+    - mass_loss_fraction
+    reason: "The prediction input remains initial glass (Na2O 2.27 and K2O 2.49 wt%), while alkali-loss analysis is normalized to zero-time run compositions: Na2O/K2O means 2.15/2.57 wt% at 1200 C and 1.86/2.48 wt% at 1400 C. The SI gross mass-loss fraction is based on before/after sample weights."
+    origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c40h_mass_loss
   source_id: zhang-2021-acsesc-si
   locator:
     page: 9
@@ -6008,6 +6055,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '143700'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1200C40h; Time min. = 2395'
     composition:
       state:
         tag: value
@@ -6376,6 +6431,11 @@ observations:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
     origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c4h_mass_loss
+  - kind: engine_model_caveat
+    affected_quantities:
+    - mass_loss_fraction
+    reason: "The prediction input remains initial glass (Na2O 2.27 and K2O 2.49 wt%), while alkali-loss analysis is normalized to zero-time run compositions: Na2O/K2O means 2.15/2.57 wt% at 1200 C and 1.86/2.48 wt% at 1400 C. The SI gross mass-loss fraction is based on before/after sample weights."
+    origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c4h_mass_loss
   source_id: zhang-2021-acsesc-si
   locator:
     page: 9
@@ -6390,6 +6450,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '14100'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1200C4h; Time min. = 235'
     composition:
       state:
         tag: value
@@ -6772,6 +6840,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '0'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1400C0m1; Time min. = 0'
     composition:
       state:
         tag: value
@@ -7154,6 +7230,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '0'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1400C0m2; Time min. = 0'
     composition:
       state:
         tag: value
@@ -7522,6 +7606,11 @@ observations:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
     origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c15m_mass_loss
+  - kind: engine_model_caveat
+    affected_quantities:
+    - mass_loss_fraction
+    reason: "The prediction input remains initial glass (Na2O 2.27 and K2O 2.49 wt%), while alkali-loss analysis is normalized to zero-time run compositions: Na2O/K2O means 2.15/2.57 wt% at 1200 C and 1.86/2.48 wt% at 1400 C. The SI gross mass-loss fraction is based on before/after sample weights."
+    origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c15m_mass_loss
   source_id: zhang-2021-acsesc-si
   locator:
     page: 9
@@ -7536,6 +7625,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '900'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1400C15m; Time min. = 15'
     composition:
       state:
         tag: value
@@ -7904,6 +8001,11 @@ observations:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
     origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c30m_mass_loss
+  - kind: engine_model_caveat
+    affected_quantities:
+    - mass_loss_fraction
+    reason: "The prediction input remains initial glass (Na2O 2.27 and K2O 2.49 wt%), while alkali-loss analysis is normalized to zero-time run compositions: Na2O/K2O means 2.15/2.57 wt% at 1200 C and 1.86/2.48 wt% at 1400 C. The SI gross mass-loss fraction is based on before/after sample weights."
+    origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c30m_mass_loss
   source_id: zhang-2021-acsesc-si
   locator:
     page: 9
@@ -7918,6 +8020,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '1800'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1400C30m; Time min. = 30'
     composition:
       state:
         tag: value
@@ -8286,6 +8396,11 @@ observations:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
     origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c60m_mass_loss
+  - kind: engine_model_caveat
+    affected_quantities:
+    - mass_loss_fraction
+    reason: "The prediction input remains initial glass (Na2O 2.27 and K2O 2.49 wt%), while alkali-loss analysis is normalized to zero-time run compositions: Na2O/K2O means 2.15/2.57 wt% at 1200 C and 1.86/2.48 wt% at 1400 C. The SI gross mass-loss fraction is based on before/after sample weights."
+    origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c60m_mass_loss
   source_id: zhang-2021-acsesc-si
   locator:
     page: 9
@@ -8300,6 +8415,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '3600'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1400C60m; Time min. = 60'
     composition:
       state:
         tag: value
@@ -8668,6 +8791,11 @@ observations:
     - mass_loss_fraction
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
     origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c90m_mass_loss
+  - kind: engine_model_caveat
+    affected_quantities:
+    - mass_loss_fraction
+    reason: "The prediction input remains initial glass (Na2O 2.27 and K2O 2.49 wt%), while alkali-loss analysis is normalized to zero-time run compositions: Na2O/K2O means 2.15/2.57 wt% at 1200 C and 1.86/2.48 wt% at 1400 C. The SI gross mass-loss fraction is based on before/after sample weights."
+    origin: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c90m_mass_loss
   source_id: zhang-2021-acsesc-si
   locator:
     page: 9
@@ -8682,6 +8810,14 @@ observations:
       locator:
         page: 71
         table: '1'
+    duration_s:
+      state:
+        tag: value
+        value: '5400'
+      locator:
+        page: 71
+        table: '1'
+        note: 'row=Bas1400C90m; Time min. = 90'
     composition:
       state:
         tag: value
