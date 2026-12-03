@@ -81,8 +81,8 @@ from simulator.scalar_boundary import is_declared_real_scalar
 O2_KG_PER_MOL = MOLAR_MASS['O2'] / 1000.0  # kg/mol — O2 molar mass; g/mol -> kg/mol
 
 # Current PN2 recipes declare cover pressure and carrier identity, but no
-# sweep throughput. Use a stated engineering default and surface it as a typed
-# diagnostic; the default does not imply that the flow has been measured.
+# sweep throughput. The stated engineering default is not a measured or fitted
+# flow; its use is identified by the typed sweep_throughput_defaulted flag.
 DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S = 0.01
 
 # 0.5.4 W7 (CW5 historical-audit closure, 2026-05-28): default
@@ -1378,6 +1378,73 @@ class OverheadGasModel:
         return {}
 
     @staticmethod
+    def _resolve_surface_carrier_flow(
+        melt: MeltState,
+        carrier_molar_flow_mol_s: float | None,
+    ) -> tuple[float | None, bool]:
+        defaulted = False
+        if (
+            carrier_molar_flow_mol_s is None
+            and getattr(getattr(melt, 'atmosphere', None), 'name', '')
+            == 'PN2_SWEEP'
+        ):
+            carrier_molar_flow_mol_s = (
+                DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+            )
+            defaulted = True
+        return carrier_molar_flow_mol_s, defaulted
+
+    def surface_balance_full_partials(
+        self,
+        melt: MeltState,
+        cover_partials_Pa: Mapping[str, float],
+        source_partials_Pa: Mapping[str, float],
+        *,
+        carrier_gas: str | None = None,
+        carrier_molar_flow_mol_s: float | None = None,
+        carrier_partial_pressure_Pa: float | None = None,
+    ) -> dict[str, float]:
+        """Compose the physical surface vector from cover and balance shares."""
+        carrier_flow, _defaulted = self._resolve_surface_carrier_flow(
+            melt, carrier_molar_flow_mol_s
+        )
+        sources = {
+            str(species): max(0.0, float(pressure))
+            for species, pressure in source_partials_Pa.items()
+            if math.isfinite(float(pressure)) and float(pressure) > 0.0
+        }
+        if carrier_flow is None or carrier_flow <= 0.0:
+            result = {
+                str(species): max(0.0, float(pressure))
+                for species, pressure in cover_partials_Pa.items()
+                if math.isfinite(float(pressure)) and float(pressure) > 0.0
+            }
+            for species, pressure in sources.items():
+                result[species] = result.get(species, 0.0) + pressure
+            return result
+
+        atmosphere = getattr(getattr(melt, 'atmosphere', None), 'name', '')
+        default_carrier = 'N2' if atmosphere == 'PN2_SWEEP' else 'Ar'
+        carrier_species = str(
+            carrier_gas
+            or getattr(melt, 'background_gas_species', '')
+            or default_carrier
+        )
+        cover_total_Pa = sum(
+            max(0.0, float(pressure))
+            for pressure in cover_partials_Pa.values()
+        )
+        carrier_pressure = (
+            max(0.0, float(carrier_partial_pressure_Pa))
+            if carrier_partial_pressure_Pa is not None
+            else max(0.0, cover_total_Pa - sum(sources.values()))
+        )
+        result = {carrier_species: carrier_pressure}
+        for species, pressure in sources.items():
+            result[species] = result.get(species, 0.0) + pressure
+        return result
+
+    @staticmethod
     def surface_balance_closed_form_partial_Pa(
         *,
         surface_conductance_mol_s_Pa: float,
@@ -1528,22 +1595,20 @@ class OverheadGasModel:
             )
 
         cover_pressure_Pa = sum(cover.values())
-        sweep_throughput_defaulted = False
-        if (
-            carrier_molar_flow_mol_s is None
-            and getattr(getattr(melt, 'atmosphere', None), 'name', '')
-            == 'PN2_SWEEP'
-        ):
-            carrier_molar_flow_mol_s = (
-                DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+        carrier_molar_flow_mol_s, sweep_throughput_defaulted = (
+            self._resolve_surface_carrier_flow(
+                melt, carrier_molar_flow_mol_s
             )
-            sweep_throughput_defaulted = True
+        )
         if carrier_molar_flow_mol_s is not None:
             carrier_flow = float(carrier_molar_flow_mol_s)
             if not math.isfinite(carrier_flow) or carrier_flow < 0.0:
                 raise OverheadConfigurationError(
                     'carrier_molar_flow_mol_s must be finite and nonnegative'
                 )
+        else:
+            carrier_flow = 0.0
+        if carrier_flow > 0.0:
             total_species_flow = sum(molar_flow_mol_s.values())
             denominator = carrier_flow + total_species_flow
             partials = (
@@ -1554,14 +1619,27 @@ class OverheadGasModel:
                 if denominator > 0.0
                 else {}
             )
+            carrier_pressure_Pa = (
+                cover_pressure_Pa * carrier_flow / denominator
+                if denominator > 0.0
+                else cover_pressure_Pa
+            )
+            atmosphere = getattr(getattr(melt, 'atmosphere', None), 'name', '')
+            resolved_carrier_gas = str(
+                carrier_gas
+                or getattr(melt, 'background_gas_species', '')
+                or ('N2' if atmosphere == 'PN2_SWEEP' else 'Ar')
+            )
             # Premise: a well-mixed, steady exhaust has no accumulation and
             # a Na-free carrier inlet. Species mole fractions are
             # q_i/(B+sum q_j); multiplying by the fixed cover P_total gives
             # p_i. Units cancel in the flow ratio. At fixed B>0 each p_i
-            # tends to zero with its source; with B=0, summed species p equals
-            # P_total. The caller's upstream total is cover + sum(species p).
+            # tends to zero with its source; the complementary carrier share
+            # makes the source and carrier partials sum exactly to P_cover.
             return {
                 'partial_pressures_Pa': partials,
+                'carrier_partial_pressure_Pa': carrier_pressure_Pa,
+                'carrier_gas': resolved_carrier_gas,
                 'sink_pressures_Pa': {},
                 'sink_extrapolations_by_species': {},
                 'sink_extrapolation_warnings': [],
@@ -1804,6 +1882,9 @@ class OverheadGasModel:
             'status': 'ok',
             'iterations': 0,
             'residual_Pa': 0.0,
+            'carrier_molar_flow_mol_s': (
+                carrier_flow if carrier_molar_flow_mol_s is not None else None
+            ),
         }
 
     def _update_finite_headspace(self, gas: OverheadGas, melt: MeltState,
