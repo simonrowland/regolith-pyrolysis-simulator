@@ -107,6 +107,12 @@ def _without_certified_counts(text: str) -> str:
     return "".join(output)
 
 
+def _without_reality_panels(text: str) -> str:
+    payload = json.loads(text)
+    payload.pop("reality_panels", None)
+    return json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2) + "\n"
+
+
 def _expected_fixture_certified_counts() -> tuple[
     dict[tuple[str, str], int], dict[tuple[str, str, str], int]
 ]:
@@ -2123,10 +2129,12 @@ def test_direct_and_streamed_score_outputs_match_byte_pins(
         _assert_certified_counts_match_fixture(
             _summary_certified_counts(got[key]), expected_counts
         )
+        assert "reality_panels" not in json.loads(got[key])
     for key in ("direct_report", "streamed_report", "payload_report"):
         _assert_certified_counts_match_fixture(
             _report_certified_counts(got[key]), expected_counts
         )
+        assert "## Reality panel:" not in got[key]
     assert got["direct_jsonl"].encode("utf-8") == got["streamed_jsonl"].encode(
         "utf-8"
     )
@@ -2134,7 +2142,9 @@ def test_direct_and_streamed_score_outputs_match_byte_pins(
     assert got["direct_summary"].encode("utf-8") == got["streamed_summary"].encode(
         "utf-8"
     )
-    assert _without_certified_counts(got["direct_summary"]) == PIN_SUMMARY_JSON
+    assert _without_reality_panels(
+        _without_certified_counts(got["direct_summary"])
+    ) == PIN_SUMMARY_JSON
     assert got["direct_report"].encode("utf-8") == got["streamed_report"].encode(
         "utf-8"
     )
@@ -2346,27 +2356,12 @@ def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
     assert recovered[0] == green_bytes
     merged_summary = json.loads(merged[1])
     recovered_summary = json.loads(recovered[1])
-    assert recovered_summary["reality_panels"] == {
-        "panel_id": "reality-panel-v1",
-        "omitted": "partial_run",
-    }
-    assert merged_summary == {
-        key: value for key, value in recovered_summary.items()
-        if key != "reality_panels"
-    }
-    assert "Panel omitted: partial_run." in recovered[2]
-    report_start = recovered[2].find("## Reality panel: reality-panel-v1")
-    report_end = recovered[2].find("\n## Flagged strata", report_start)
-    assert report_start >= 0 and report_end >= 0
-    recovered_panel_free_report = (
-        recovered[2][:report_start] + recovered[2][report_end + 1 :]
-    )
-    assert merged[2] == recovered_panel_free_report
+    assert "reality_panels" not in merged_summary
+    assert "reality_panels" not in recovered_summary
+    assert merged_summary == recovered_summary
+    assert merged[2] == recovered[2]
     assert merged[3] is None
-    assert recovered[3] == {
-        "panel_id": "reality-panel-v1",
-        "omitted": "partial_run",
-    }
+    assert recovered[3] is None
     assert '"band_width_dex": "0.3"' in merged[1].decode("utf-8")
     assert '"band_width_dex": "0.30"' not in merged[1].decode("utf-8")
     assert "0.3" in merged[2]

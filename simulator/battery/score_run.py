@@ -1220,6 +1220,7 @@ def _score_store_to_jsonl(
     handles: Mapping[str, object] | None = None,
     workers: int = 1,
     compact_static_refusals: bool = False,
+    _build_reality_panel: bool = True,
 ) -> tuple[int, _ResidualReportMetadata]:
     """Score directly to a sorted ``.partial`` JSONL without retaining rows."""
     from simulator.battery.score import (
@@ -1228,30 +1229,25 @@ def _score_store_to_jsonl(
         _partition_score_refs,
         _prepare_score_run,
         _score_store_with_decisions,
+        SCORE_ENGINE_SET,
         is_store_stamp_payload,
         supervised_process_map,
     )
-    from simulator.battery.reality_panel import row_selection_descriptor
+    from simulator.battery.reality_panel import (
+        omitted_reality_panel,
+        partition_panel_rows,
+        reality_panel_report_payloads,
+    )
 
     if workers < 1:
         raise ValueError("workers must be at least 1")
     if workers > 1 and handles:
         raise ValueError("spawned score workers open their own engine handles")
-    panel_selection = row_selection_descriptor(
-        work_id=work_id,
-        rail=rail,
-        species_formulas=species_formulas,
-        limit=limit,
-        include_diagnostics=include_diagnostics,
-        measured_only=measured_only,
-        experiment_ids=_test_experiment_ids,
-    )
     stream = _ResidualJsonlStream(
         path,
         root=root,
         compact_static_refusals=compact_static_refusals,
         observations=None if context is None else context.observations,
-        panel_selection=panel_selection,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,
@@ -1452,8 +1448,46 @@ def _score_store_to_jsonl(
                 stream.finalize(
                     context=context,
                     engines=prepared.engine_set,
-                    partial_run=bool(shard_failures),
                 )
+        row_filter_active = (
+            bool(work_id)
+            or rail is not None
+            or bool(species_formulas)
+            or limit is not None
+            or not include_diagnostics
+            or measured_only
+            or _test_experiment_ids is not None
+        )
+        engine_subset_active = (
+            engines is not None and set(engines) != set(SCORE_ENGINE_SET)
+        )
+        if stream.report_aggregate is not None:
+            _public_scope, held_out_scope = partition_panel_rows(
+                stream.panel_rows,
+                observations=None if context is None else context.observations,
+            )
+            if not held_out_scope:
+                stream.report_aggregate.reality_panel = None
+            elif shard_failures:
+                stream.report_aggregate.reality_panel = (
+                    omitted_reality_panel("partial_run")
+                )
+            elif row_filter_active:
+                stream.report_aggregate.reality_panel = omitted_reality_panel(
+                    "row_filter_active"
+                )
+            elif engine_subset_active:
+                stream.report_aggregate.reality_panel = None
+            elif not _build_reality_panel or context is None:
+                stream.report_aggregate.reality_panel = (
+                    omitted_reality_panel("partial_run")
+                )
+            else:
+                stream.report_aggregate.reality_panel = reality_panel_report_payloads(
+                    stream.panel_rows,
+                    observations=context.observations,
+                    engines=stream.report_aggregate.engines,
+                ) or omitted_reality_panel("partial_run")
         if shard_failures:
             print(
                 "score run notice: failed score shards were written as "
@@ -1477,7 +1511,6 @@ def _score_store_to_jsonl(
             static_refusals=stream.static_refusals,
             selected_reference_count=len(stream.selected_reference_ids),
             selected_reference_ids=frozenset(stream.selected_reference_ids),
-            panel_selection=stream.panel_selection,
         )
     finally:
         stream.close()

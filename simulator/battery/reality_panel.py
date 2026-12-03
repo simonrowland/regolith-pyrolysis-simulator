@@ -86,6 +86,56 @@ def load_reality_panel_report(path: Path) -> dict[str, object] | None:
         return _parse_reality_panel_report_payload(payload, str(path), ledger=ledger)
 
 
+def load_reality_panel_report_for_rows(
+    path: Path,
+    rows: Iterable[Mapping[str, object]],
+) -> dict[str, object] | None:
+    """Read a panel only when the supplied rows are the complete ledger rows."""
+
+    rows = tuple(rows)
+    _public_rows, held_out_rows = partition_panel_rows(rows)
+    omitted = omitted_reality_panel("partial_run")
+    ledger_path = path.with_name("residuals.jsonl")
+    if not path.is_file() or not ledger_path.is_file():
+        return omitted if held_out_rows else None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    with ledger_path.open("rb") as ledger:
+        panel = _parse_reality_panel_report_payload(payload, str(path), ledger=ledger)
+        if panel is None:
+            return omitted if held_out_rows else None
+        ledger.seek(0)
+
+        from simulator.battery.score import is_store_stamp_payload
+
+        ledger_row_counts: dict[str, int] = {}
+        for line in ledger:
+            if not line.strip():
+                continue
+            row = json.loads(line)
+            if isinstance(row, dict) and not is_store_stamp_payload(row):
+                key = json.dumps(
+                    row, sort_keys=True, separators=(",", ":"), ensure_ascii=False
+                )
+                ledger_row_counts[key] = ledger_row_counts.get(key, 0) + 1
+    if _row_payload_counts(rows) != ledger_row_counts:
+        return omitted_reality_panel("row_filter_active")
+    return panel
+
+
+def _row_payload_counts(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
+    counts: dict[str, int] = {}
+    for row in rows:
+        key = json.dumps(row, sort_keys=True, separators=(",", ":"), ensure_ascii=False)
+        counts[key] = counts.get(key, 0) + 1
+    return counts
+
+
+def omitted_reality_panel(reason: str) -> dict[str, object]:
+    if reason not in {"row_filter_active", "partial_run"}:
+        raise ValueError(f"unknown reality panel omission reason: {reason!r}")
+    return {"panel_id": REALITY_PANEL_ID, "omitted": reason}
+
+
 def _parse_reality_panel_report_payload(
     payload: object, source: str, *, ledger: BinaryIO
 ) -> dict[str, object] | None:
@@ -147,39 +197,6 @@ def write_reality_panel_report(
 
 def exposure_by_source() -> dict[str, str]:
     return {source.source_id: source.exposure_class for source in load_reality_panel()}
-
-
-def row_selection_descriptor(
-    *,
-    limit: int | None = None,
-    offset: int | None = None,
-    work_id: str | None = None,
-    rail: object = None,
-    species_formulas: Sequence[str] = (),
-    experiment_ids: Sequence[str] | None = None,
-    include_diagnostics: bool = True,
-    measured_only: bool = False,
-) -> tuple[str, ...]:
-    """Describe row-selection filters that make panel aggregates differencable."""
-
-    active: list[str] = []
-    if limit is not None:
-        active.append("limit")
-    if offset not in (None, 0):
-        active.append("offset")
-    if work_id:
-        active.append("work")
-    if rail is not None:
-        active.append("rail")
-    if species_formulas:
-        active.append("species")
-    if experiment_ids is not None:
-        active.append("experiment")
-    if not include_diagnostics:
-        active.append("diagnostics")
-    if measured_only:
-        active.append("measured_only")
-    return tuple(active)
 
 
 def exposure_for_source(
@@ -298,8 +315,6 @@ def reality_panel_report_payloads(
     *,
     observations: Mapping[str, Any] | None,
     engines: Sequence[Any],
-    selection: Sequence[str] = (),
-    partial_run: bool = False,
 ) -> dict[str, object] | None:
     """Build exposure-split aggregates and suppress independent groups below K."""
 
@@ -311,11 +326,6 @@ def reality_panel_report_payloads(
         is_store_stamp_payload,
         refusal_census_payloads,
     )
-
-    if partial_run:
-        return {"panel_id": REALITY_PANEL_ID, "omitted": "partial_run"}
-    if selection:
-        return {"panel_id": REALITY_PANEL_ID, "omitted": "row_filter_active"}
 
     manifest = load_reality_panel()
     exposures = {source.source_id: source.exposure_class for source in manifest}
