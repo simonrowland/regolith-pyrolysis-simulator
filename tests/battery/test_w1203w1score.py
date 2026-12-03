@@ -32,11 +32,6 @@ from tests.battery.test_migrate import _migrate_real_extract
 
 
 ROOT = Path(__file__).resolve().parents[2]
-DEFAULT_NOTICE_REASON = (
-    "apparatus_unverified: predict_and_flag default="
-    "engine-native input path on the unchanged row; no method, apparatus, "
-    "or regime value is inferred; original_reason=effusion_regime_unverified"
-)
 
 
 def _compile_source_row(
@@ -92,7 +87,9 @@ def _explicit_low_knudsen_case():
 
 
 def test_missing_geometry_with_missing_calibration_is_still_absent_evidence() -> None:
-    experiment = F.kems_experiment("missing-geometry-and-calibration")
+    experiment = F.kems_experiment(
+        "missing-geometry-and-calibration", calibrated=False
+    )
     check = GateCheck(
         "geometry_determinants",
         False,
@@ -124,12 +121,16 @@ def test_huang_2003_vapour_row_reaches_openimcc_with_the_stated_default(
     assert residual.numeric is not None
     assert residual.numeric.value == Decimal("-6.839723889433988")
     notice = _apparatus_notice(residual)
-    assert notice.reason == DEFAULT_NOTICE_REASON
+    assert notice.reason.startswith(
+        "apparatus_unverified:in_cell_partial_pressure_sum; original_reason="
+    )
+    assert "check_detail=" in notice.reason
+    assert "authority=extrapolated" in notice.reason
+    assert "regime_limit=" in notice.reason
+    assert "default=engine-native input path on the unchanged row" in notice.reason
 
 
-def test_stolyarova_2023_vapour_row_reaches_internal_engine_with_the_same_flag(
-    tmp_path,
-) -> None:
+def test_stolyarova_2023_vapour_row_with_over_limit_sum_stays_refused(tmp_path) -> None:
     _row, residual = _compile_source_row(
         tmp_path,
         "stolyarova-vorozhtcov-lopatin-2023-sro-al2o3-kems-supplement.yaml",
@@ -138,13 +139,20 @@ def test_stolyarova_2023_vapour_row_reaches_internal_engine_with_the_same_flag(
         engine=Engine.INTERNAL_ANALYTICAL,
     )
 
-    assert residual.status is ResidualStatus.NO_BAND
-    assert residual.numeric is not None
-    assert residual.numeric.value == Decimal("-1.9076163031914763")
-    assert _apparatus_notice(residual).reason == DEFAULT_NOTICE_REASON
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.numeric is None
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.EFFUSION_REGIME_UNVERIFIED
+    assert residual.refusal.detail["in_cell_pressure_sum_Pa"] == "15.12"
+    assert residual.refusal.detail["limit_Pa"] == "10"
+    assert residual.execution.state is ExecutionState.NOT_PROBED
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in residual.notices
+    )
 
 
-def test_stolyarova_2023_melt_activity_reaches_engine_after_gate_flag(tmp_path) -> None:
+def test_stolyarova_2023_melt_activity_with_over_limit_sum_stays_refused(tmp_path) -> None:
     _row, residual = _compile_source_row(
         tmp_path,
         "stolyarova-vorozhtcov-lopatin-2023-sro-al2o3-kems-supplement.yaml",
@@ -154,8 +162,14 @@ def test_stolyarova_2023_melt_activity_reaches_engine_after_gate_flag(tmp_path) 
 
     assert residual.numeric is None
     assert residual.refusal is not None
-    assert residual.refusal.reason is not RefusalReason.EFFUSION_REGIME_UNVERIFIED
-    _apparatus_notice(residual)
+    assert residual.refusal.reason is RefusalReason.EFFUSION_REGIME_UNVERIFIED
+    assert residual.refusal.detail["in_cell_pressure_sum_Pa"] == "15.12"
+    assert residual.refusal.detail["limit_Pa"] == "10"
+    assert residual.execution.state is ExecutionState.NOT_PROBED
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in residual.notices
+    )
 
 
 def test_published_low_knudsen_number_remains_refused_without_a_flag() -> None:
