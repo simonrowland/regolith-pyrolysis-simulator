@@ -766,12 +766,13 @@
           "source_column_index": 4
         },
         {
-          "raw": "-1.135",
-          "value": -1.135,
-          "ocr_suspect": true,
-          "ocr_check": "raster_table_bbox_token_disagreement",
+          "raw": "-.135",
+          "value": -0.135,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
           "source_row_index": 9,
-          "source_column_index": 5
+          "source_column_index": 5,
+          "raw_ocr_token": "-1.135"
         }
       ]
     },
@@ -922,5 +923,19 @@
       "reason": "Automated comparison with the rendered table-heading region did not agree; no correction inferred."
     }
   ],
-  "corrections": []
+  "corrections": [
+    {
+      "record_id": "table-1162",
+      "printed_page": 268,
+      "pdf_page": 272,
+      "source_row_index": 9,
+      "column": "ΔGf°",
+      "column_index": 5,
+      "kind": "repair",
+      "ocr_token": "-1.135",
+      "printed_token": "-.135",
+      "image_quote": "T=1800 K; ΔGf°=-.135",
+      "render_dpi": 300
+    }
+  ]
 }

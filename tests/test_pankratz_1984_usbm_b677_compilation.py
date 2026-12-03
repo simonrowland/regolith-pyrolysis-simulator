@@ -185,7 +185,7 @@ def test_round_trip_reparses_mineru_source_and_compares_every_printed_token():
                 if source_row is None:
                     assert source_column is None and cell["raw"] == ""
                 else:
-                    assert cell["raw"] == printed[source_row][source_column]
+                    assert cell.get("raw_ocr_token", cell["raw"]) == printed[source_row][source_column]
 
 
 def test_image_verified_heading_identity_and_note_fixtures():
@@ -313,8 +313,8 @@ def test_ocr_disagreements_remain_raw_and_corrections_are_ledgered():
     manifest = load_manifest()
     assert manifest["summary"]["ocr_suspect_count"] > 0
     assert manifest["summary"]["identity_check_disagreement_count"] > 0
-    assert manifest["summary"]["correction_count"] == 7
-    corrections = {(item["record_id"], item["field"], item.get("column_index")): item for item in manifest["corrections"]}
+    assert manifest["summary"]["correction_count"] == 13
+    corrections = {(item["record_id"], item["field"], item.get("column_index")): item for item in manifest["corrections"] if "field" in item}
     assert corrections[("table-0393", "name_as_published", None)]["printed_token"] == "Tungsten hexabromide (ideal gas)"
     assert corrections[("table-0984", "column_heading", 0)]["printed_token"] == "T"
     assert corrections[("table-1051", "formula_as_published", None)]["printed_token"] == "TiI4"
@@ -324,6 +324,16 @@ def test_ocr_disagreements_remain_raw_and_corrections_are_ledgered():
     assert corrections[("table-1439", "formula_as_published", None)]["printed_token"] == "NiSO4"
     records = {record["record_id"]: record for record in load_records()}
     assert all(item["page"] == records[item["record_id"]]["page"] for item in corrections.values())
+    fixture = json.loads((COMPILATION_ROOT / "source/image-verified-fixture.json").read_text())
+    numeric_corrections = [item for item in manifest["corrections"] if "source_row_index" in item]
+    assert numeric_corrections == fixture["numeric_corrections"]
+    for correction in numeric_corrections:
+        record = records[correction["record_id"]]
+        row = next(row for row in record["rows"] if row["source_row_index"] == correction["source_row_index"])
+        repaired = row["cells"][correction["column_index"]]
+        assert repaired["raw"] == correction["printed_token"]
+        assert repaired["raw_ocr_token"] == correction["ocr_token"]
+        assert repaired["ocr_check"] == "image_verified"
     suspects = [cell for record in load_records() for row in record["rows"] for cell in row["cells"] if cell["ocr_suspect"]]
     assert suspects
     assert all(cell["ocr_check"] == "raster_table_bbox_token_disagreement" for cell in suspects)

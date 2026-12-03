@@ -188,6 +188,33 @@ def test_reverting_numeric_repair_is_detected():
     )
 
 
+def test_sf5_600k_formation_enthalpy_keeps_unverified_ocr_minus():
+    fixture = json.loads((ROOT / "source/image-verified-fixture.json").read_text())
+    assert not any(
+        correction["record_id"] == "page-0302"
+        and correction["source_row_index"] == 11
+        and correction["column"] == "delta_h"
+        for correction in fixture["numeric_corrections"]
+    )
+    record = next(record for record in _records() if record["record_id"] == "page-0302")
+    row = next(row for row in record["rows"] if row["source_row_index"] == 11)
+    cell = row["cells"]["delta_h"]
+    assert row["raw"][5] == "-218.291"
+    assert cell["raw"] == "-218.291"
+    assert cell["value"] == -218.291
+    assert cell["ocr_suspect"] is True
+    assert cell["ocr_check"] == "not_image_verified"
+    assert "raw_ocr_token" not in cell
+    assert not record["corrections"]
+    manifest = loader.load_manifest(include_ocr_suspect=True)
+    assert not any(
+        correction["record_id"] == "page-0302"
+        and correction.get("source_row_index") == 11
+        and correction.get("column") == "delta_h"
+        for correction in manifest["corrections"]
+    )
+
+
 def test_complete_page_three_numeric_image_fixture():
     fixture = json.loads((ROOT / "source/image-verified-fixture.json").read_text())
     record = _records()[0]
