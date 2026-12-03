@@ -875,7 +875,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=10:h=e90a73d3cf60
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=10:h=f7cf62dd3250
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -972,7 +972,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=10:h=e90a73d3cf60
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=10:h=f7cf62dd3250
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -981,6 +981,22 @@ observations:
     note: row=10
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00528'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '10'
+        note: 'row=10; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0850'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '10'
+        note: 'row=10; S (cm2)'
     composition:
       state:
         tag: value
@@ -1052,7 +1068,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=11:h=24fea9d00268
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=11:h=381715a84c78
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -1149,7 +1165,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=11:h=24fea9d00268
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=11:h=381715a84c78
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1158,6 +1174,22 @@ observations:
     note: row=11
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00384'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '11'
+        note: 'row=11; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0703'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '11'
+        note: 'row=11; S (cm2)'
     composition:
       state:
         tag: value
@@ -1229,7 +1261,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=12:h=7c2c074eee43
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=12:h=09459f6692a7
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -1326,7 +1358,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=12:h=7c2c074eee43
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=12:h=09459f6692a7
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1335,6 +1367,22 @@ observations:
     note: row=12
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00845'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '12'
+        note: 'row=12; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.1133'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '12'
+        note: 'row=12; S (cm2)'
     composition:
       state:
         tag: value
@@ -1406,7 +1454,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=13:h=6e5a3a62b394
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=13:h=df5364f5c62a
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -1503,7 +1551,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=13:h=6e5a3a62b394
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=13:h=df5364f5c62a
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1512,6 +1560,22 @@ observations:
     note: row=13
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00331'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '13'
+        note: 'row=13; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0637'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '13'
+        note: 'row=13; S (cm2)'
     composition:
       state:
         tag: value
@@ -1583,7 +1647,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=14:h=9dfff15e460e
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=14:h=74a5b5a66146
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -1680,7 +1744,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=14:h=9dfff15e460e
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=14:h=74a5b5a66146
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1689,6 +1753,22 @@ observations:
     note: row=14
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00373'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '14'
+        note: 'row=14; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0603'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '14'
+        note: 'row=14; S (cm2)'
     composition:
       state:
         tag: value
@@ -1760,7 +1840,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=15:h=aff858a95866
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=15:h=f3adcdc26ba5
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -1857,7 +1937,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=15:h=aff858a95866
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=15:h=f3adcdc26ba5
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1866,6 +1946,22 @@ observations:
     note: row=15
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00516'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '15'
+        note: 'row=15; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0757'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '15'
+        note: 'row=15; S (cm2)'
     composition:
       state:
         tag: value
@@ -1937,7 +2033,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=16:h=039793892696
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=16:h=cf70814b8595
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -2034,7 +2130,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=16:h=039793892696
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=16:h=cf70814b8595
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -2043,6 +2139,22 @@ observations:
     note: row=16
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00387'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '16'
+        note: 'row=16; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0667'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '16'
+        note: 'row=16; S (cm2)'
     composition:
       state:
         tag: value
@@ -2114,7 +2226,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=17:h=5c71edb545a6
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=17:h=99f8a77ed4b2
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -2211,7 +2323,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=17:h=5c71edb545a6
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=17:h=99f8a77ed4b2
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -2220,6 +2332,22 @@ observations:
     note: row=17
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00472'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '17'
+        note: 'row=17; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0767'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '17'
+        note: 'row=17; S (cm2)'
     composition:
       state:
         tag: value
@@ -2291,7 +2419,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=18:h=7dde47dc1412
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=18:h=a1a3bc65c265
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_2p0e6
   identity:
     quantity:
@@ -2388,7 +2516,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=18:h=7dde47dc1412
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=18:h=a1a3bc65c265
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -2397,6 +2525,22 @@ observations:
     note: row=18
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00498'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '18'
+        note: 'row=18; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0752'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '18'
+        note: 'row=18; S (cm2)'
     composition:
       state:
         tag: value
@@ -3341,7 +3485,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=1:h=6e30d452dba2
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=1:h=ea833cfbc1a1
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -3438,7 +3582,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=1:h=6e30d452dba2
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=1:h=ea833cfbc1a1
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -3447,6 +3591,22 @@ observations:
     note: row=1
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00693'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '1'
+        note: 'row=1; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0821'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '1'
+        note: 'row=1; S (cm2)'
     composition:
       state:
         tag: value
@@ -3518,7 +3678,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=2:h=09e801bbfb0e
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=2:h=784c93e6a1e3
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -3615,7 +3775,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=2:h=09e801bbfb0e
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=2:h=784c93e6a1e3
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -3624,6 +3784,22 @@ observations:
     note: row=2
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00837'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '2'
+        note: 'row=2; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0969'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '2'
+        note: 'row=2; S (cm2)'
     composition:
       state:
         tag: value
@@ -3695,7 +3871,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=3:h=223be28b6aca
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=3:h=7e63d361cd23
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -3792,7 +3968,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=3:h=223be28b6aca
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=3:h=7e63d361cd23
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -3801,6 +3977,22 @@ observations:
     note: row=3
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00453'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '3'
+        note: 'row=3; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0655'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '3'
+        note: 'row=3; S (cm2)'
     composition:
       state:
         tag: value
@@ -3872,7 +4064,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=4:h=1b939ce086d7
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=4:h=eb69746c9b83
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -3969,7 +4161,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=4:h=1b939ce086d7
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=4:h=eb69746c9b83
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -3978,6 +4170,22 @@ observations:
     note: row=4
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00498'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '4'
+        note: 'row=4; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0713'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '4'
+        note: 'row=4; S (cm2)'
     composition:
       state:
         tag: value
@@ -4049,7 +4257,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=5:h=3e3ac54c9f2b
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=5:h=0df775e69ffb
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -4146,7 +4354,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=5:h=3e3ac54c9f2b
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=5:h=0df775e69ffb
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4155,6 +4363,22 @@ observations:
     note: row=5
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00362'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '5'
+        note: 'row=5; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0560'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '5'
+        note: 'row=5; S (cm2)'
     composition:
       state:
         tag: value
@@ -4226,7 +4450,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=6:h=4b8855ca7802
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=6:h=86027d535e2d
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -4323,7 +4547,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=6:h=4b8855ca7802
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=6:h=86027d535e2d
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4332,6 +4556,22 @@ observations:
     note: row=6
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00206'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '6'
+        note: 'row=6; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0449'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '6'
+        note: 'row=6; S (cm2)'
     composition:
       state:
         tag: value
@@ -4403,7 +4643,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=7:h=b2220226c3ba
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=7:h=329287f807aa
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -4500,7 +4740,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=7:h=b2220226c3ba
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=7:h=329287f807aa
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4509,6 +4749,22 @@ observations:
     note: row=7
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00403'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '7'
+        note: 'row=7; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0605'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '7'
+        note: 'row=7; S (cm2)'
     composition:
       state:
         tag: value
@@ -4580,7 +4836,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=8:h=298efe1dfaae
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=8:h=5848eaf20d21
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -4677,7 +4933,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=8:h=298efe1dfaae
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=8:h=5848eaf20d21
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4686,6 +4942,22 @@ observations:
     note: row=8
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.01333'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '8'
+        note: 'row=8; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.1357'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '8'
+        note: 'row=8; S (cm2)'
     composition:
       state:
         tag: value
@@ -4757,7 +5029,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=9:h=c36f08d2fbdd
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=9:h=4495fd96b1e8
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_6p1e6
   identity:
     quantity:
@@ -4854,7 +5126,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=9:h=c36f08d2fbdd
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=9:h=4495fd96b1e8
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4863,6 +5135,22 @@ observations:
     note: row=9
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00546'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '9'
+        note: 'row=9; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0738'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '9'
+        note: 'row=9; S (cm2)'
     composition:
       state:
         tag: value
@@ -5807,7 +6095,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=19:h=ea634b177ac7
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=19:h=0ef69d3e8d4e
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -5904,7 +6192,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=19:h=ea634b177ac7
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=19:h=0ef69d3e8d4e
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -5913,6 +6201,22 @@ observations:
     note: row=19
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00162'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '19'
+        note: 'row=19; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0336'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '19'
+        note: 'row=19; S (cm2)'
     composition:
       state:
         tag: value
@@ -5984,7 +6288,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=20:h=54c0f926d438
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=20:h=3319d2573d3f
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -6081,7 +6385,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=20:h=54c0f926d438
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=20:h=3319d2573d3f
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6090,6 +6394,22 @@ observations:
     note: row=20
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00174'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '20'
+        note: 'row=20; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0343'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '20'
+        note: 'row=20; S (cm2)'
     composition:
       state:
         tag: value
@@ -6161,7 +6481,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=21:h=4d2ff19108bf
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=21:h=5897404c2e1f
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -6258,7 +6578,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=21:h=4d2ff19108bf
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=21:h=5897404c2e1f
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6267,6 +6587,22 @@ observations:
     note: row=21
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00128'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '21'
+        note: 'row=21; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0302'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '21'
+        note: 'row=21; S (cm2)'
     composition:
       state:
         tag: value
@@ -6338,7 +6674,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=22:h=a85ffe7a97f2
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=22:h=86cc10413382
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -6435,7 +6771,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=22:h=a85ffe7a97f2
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=22:h=86cc10413382
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6444,6 +6780,22 @@ observations:
     note: row=22
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00280'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '22'
+        note: 'row=22; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0521'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '22'
+        note: 'row=22; S (cm2)'
     composition:
       state:
         tag: value
@@ -6515,7 +6867,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=23:h=8b0b6ed1e020
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=23:h=2de8e2dff8ee
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -6612,7 +6964,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=23:h=8b0b6ed1e020
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=23:h=2de8e2dff8ee
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6621,6 +6973,22 @@ observations:
     note: row=23
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00351'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '23'
+        note: 'row=23; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0544'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '23'
+        note: 'row=23; S (cm2)'
     composition:
       state:
         tag: value
@@ -6692,7 +7060,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=24:h=6b8fcfec6eb7
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=24:h=d93bb4a855e2
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -6789,7 +7157,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=24:h=6b8fcfec6eb7
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=24:h=d93bb4a855e2
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6798,6 +7166,22 @@ observations:
     note: row=24
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00351'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '24'
+        note: 'row=24; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0507'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '24'
+        note: 'row=24; S (cm2)'
     composition:
       state:
         tag: value
@@ -6869,7 +7253,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=25:h=bba48384dcf0
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=25:h=b590b432b3e6
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -6966,7 +7350,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=25:h=bba48384dcf0
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=25:h=b590b432b3e6
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6975,6 +7359,22 @@ observations:
     note: row=25
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00906'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '25'
+        note: 'row=25; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.1089'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '25'
+        note: 'row=25; S (cm2)'
     composition:
       state:
         tag: value
@@ -7046,7 +7446,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=26:h=70e49f03396a
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=26:h=05529e238ef3
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -7143,7 +7543,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=26:h=70e49f03396a
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=26:h=05529e238ef3
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -7152,6 +7552,22 @@ observations:
     note: row=26
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00371'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '26'
+        note: 'row=26; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0621'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '26'
+        note: 'row=26; S (cm2)'
     composition:
       state:
         tag: value
@@ -7223,7 +7639,7 @@ observations:
     references: []
   provenance:
     printed_phase: cr
-- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=27:h=e7bc3adac172
+- observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=27:h=4c90e5426c03
   experiment_id: 10.1016/s0016-7037(01)00797-9::experiment::tachibana_2002_enstatite_h2_7p2e7
   identity:
     quantity:
@@ -7320,7 +7736,7 @@ observations:
     - mass_loss_fraction
     reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
       composition evolves during vaporization'
-    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=27:h=e7bc3adac172
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=27:h=4c90e5426c03
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -7329,6 +7745,22 @@ observations:
     note: row=27
   read_from: pdf:tachibana-2002-enstatite-evaporation-kinetics
   point_conditions:
+    sample_mass_g:
+      state: {tag: value, value: '0.00185'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '27'
+        note: 'row=27; W0 (g)'
+    exposed_area_cm2:
+      state: {tag: value, value: '0.0338'}
+      locator:
+        published_page: 721
+        pdf_page_index: 8
+        table: '3'
+        row: '27'
+        note: 'row=27; S (cm2)'
     composition:
       state:
         tag: value

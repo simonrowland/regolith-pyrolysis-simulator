@@ -440,6 +440,36 @@ class ResidueChannel:
     alpha: float
     alpha_source: str
 
+    def __post_init__(self) -> None:
+        # OpenIMCC represents parentless gas channels (notably O2) with an
+        # empty parent token. Keep the record's optional-parent contract
+        # canonical so downstream mass accounting never parses "" as a formula.
+        if self.parent_oxide == "":
+            object.__setattr__(self, "parent_oxide", None)
+
+
+def _assumed_unity_alpha_channel(
+    species: str,
+    parent_oxide: str | None,
+    alpha_source: str,
+    *,
+    disclosure: Mapping[str, Any] | None = None,
+) -> tuple[ResidueChannel, dict[str, Any]]:
+    """Own the alpha=1 assumption and its per-channel disclosure."""
+    if not isinstance(alpha_source, str) or not alpha_source.strip():
+        raise ResidueInventoryRefusal(
+            "residue_alpha_source_missing", f"alpha source missing for {species!r}"
+        )
+    channel = ResidueChannel(species, species, parent_oxide, 1.0, alpha_source)
+    record: dict[str, Any] = {
+        "channel": species,
+        "alpha_value": 1.0,
+        "alpha_assumed": True,
+        "alpha_source": alpha_source,
+    }
+    record.update(disclosure or {})
+    return channel, record
+
 
 @dataclass(frozen=True)
 class ResidueInventoryResult:
@@ -1678,6 +1708,76 @@ def _located_point(located: object | None) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _duration_seconds_with_source(
+    experiment: object | None, observation: object | None
+) -> tuple[float | None, str]:
+    """Use the experiment duration, or a located printed row duration if absent."""
+
+    def source_label(field: str, located: object | None) -> str:
+        locator = getattr(located, "locator", None)
+        if locator is None:
+            return field
+        parts = [
+            f"{name}={value}"
+            for name in ("page", "published_page", "pdf_page_index", "table")
+            if (value := getattr(locator, name, None)) is not None
+        ]
+        note = getattr(locator, "note", None)
+        if note is not None:
+            parts.append(str(note))
+        return f"{field} ({', '.join(parts)})" if parts else field
+
+    schedule = getattr(experiment, "thermal_schedule", None)
+    experiment_duration = (
+        None if schedule is None else getattr(schedule, "total_duration_s", None)
+    )
+    experiment_duration_s = _located_point(experiment_duration)
+    if experiment_duration_s is not None:
+        return (
+            experiment_duration_s,
+            source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
+        )
+
+    point_conditions = getattr(observation, "point_conditions", None)
+    if isinstance(point_conditions, Mapping):
+        # Zhang's printed Time min. is stored as seconds in the extract:
+        # 1 min × 60 s/min = 60 s (for example, 15 min = 900 s).
+        for field in ("duration_s", "duration_h"):
+            located = point_conditions.get(field)
+            if located is None or getattr(located, "locator", None) is None:
+                continue
+            duration = _located_point(located)
+            state = getattr(located, "state", None)
+            raw_duration = getattr(state, "value", None)
+            if (
+                duration is None
+                and getattr(state, "is_value", False)
+                and isinstance(raw_duration, (int, float, Decimal))
+                and not isinstance(raw_duration, bool)
+            ):
+                try:
+                    decimal_duration = float(raw_duration)
+                except (TypeError, ValueError, OverflowError):
+                    decimal_duration = math.nan
+                duration = (
+                    decimal_duration
+                    if math.isfinite(decimal_duration)
+                    else None
+                )
+            note = getattr(getattr(located, "locator", None), "note", None)
+            if field == "duration_h" and isinstance(note, str) and (
+                "each printed temperature step" in note
+            ):
+                # Markova's 15 min is one step in a cumulative series, not a
+                # whole-run hold; the paper does not print the step count/total.
+                return None, source_label(f"point_conditions.{field}", located)
+            if field == "duration_h" and duration is not None:
+                # 1 h × 3600 s/h = 3600 s; reuse the battery's seconds-per-hour constant.
+                duration *= _SECONDS_PER_HOUR
+            return duration, source_label(f"point_conditions.{field}", located)
+    return None, "no located experiment or row duration"
+
+
 def _initial_oxide_wt_percent(sample: object) -> dict[str, float]:
     initial = getattr(sample, "initial_composition", None)
     state = None if initial is None else getattr(initial, "state", None)
@@ -1713,7 +1813,7 @@ def _mass_loss_sourced_alphas(
     source_document: Mapping[str, Any],
     temperature_K: float,
 ) -> dict[str, dict[str, Any]]:
-    """Resolve only the experiment-linked fits in supported extract context."""
+    """Resolve experiment-linked Arrhenius fits and exact-temperature points."""
     from simulator.battery.extract_context import iter_extract_context_containers
 
     experiment_id = str(getattr(experiment, "experiment_id", ""))
@@ -1731,27 +1831,51 @@ def _mass_loss_sourced_alphas(
                 continue
             form = values["alpha_form"]
             try:
-                if form["type"] != "arrhenius" or row["units"] != "dimensionless":
-                    raise ValueError("unsupported alpha fit")
                 species = str(values["gas_species"]).removesuffix("(g)")
-                prefactor = float(form["gamma_o"])
-                energy = float(form["E_J_per_mol"])
-                gas_constant = float(form["R_J_per_mol_K"])
-                low, high = map(float, row["T_range_K"])
                 locator = row["locator"]
-                if (
-                    not species or not row["observation_id"] or not locator
-                    or not all(math.isfinite(x) for x in (
-                        prefactor, energy, gas_constant, low, high, temperature_K
-                    ))
-                    or min(prefactor, gas_constant, low, temperature_K) <= 0.0
-                    or energy < 0.0 or high < low
-                ):
-                    raise ValueError("invalid alpha fit")
-                alpha, _sigma = _evaluate_extracted_arrhenius_alpha({
-                    "gamma_o": prefactor, "E_J_per_mol": energy,
-                    "R_J_per_mol_K": gas_constant,
-                }, temperature_K)
+                observation_id = row["observation_id"]
+                if not species or not observation_id or not locator:
+                    raise ValueError("alpha source identity or locator missing")
+                if row["units"] != "dimensionless":
+                    raise ValueError("unsupported alpha units")
+                form_type = form["type"]
+                if form_type == "arrhenius":
+                    prefactor = float(form["gamma_o"])
+                    energy = float(form["E_J_per_mol"])
+                    gas_constant = float(form["R_J_per_mol_K"])
+                    low, high = map(float, row["T_range_K"])
+                    if (
+                        not all(math.isfinite(x) for x in (
+                            prefactor, energy, gas_constant, low, high, temperature_K
+                        ))
+                        or min(prefactor, gas_constant, low, temperature_K) <= 0.0
+                        or energy < 0.0 or high < low
+                    ):
+                        raise ValueError("invalid Arrhenius alpha fit")
+                    alpha, _sigma = _evaluate_extracted_arrhenius_alpha({
+                        "gamma_o": prefactor, "E_J_per_mol": energy,
+                        "R_J_per_mol_K": gas_constant,
+                    }, temperature_K)
+                    extrapolated = not low <= temperature_K <= high
+                    domain = [low, high]
+                elif form_type == "point":
+                    point_temperature = float(form["temperature_K"])
+                    alpha = float(form["alpha"])
+                    if (
+                        not math.isfinite(point_temperature)
+                        or not math.isfinite(temperature_K)
+                        or point_temperature <= 0.0
+                    ):
+                        raise ValueError("invalid point alpha temperature")
+                    # A printed Table 4 coefficient belongs only to its named
+                    # temperature series. No interpolation or temperature law
+                    # is sourced, so any other segment uses the flagged default.
+                    if temperature_K != point_temperature:
+                        continue
+                    extrapolated = False
+                    domain = [point_temperature, point_temperature]
+                else:
+                    raise ValueError("unsupported alpha form")
                 if not math.isfinite(alpha) or not 0.0 < alpha <= 1.0:
                     raise ValueError("alpha outside physical interval")
             except (KeyError, TypeError, ValueError, OverflowError) as exc:
@@ -1764,23 +1888,58 @@ def _mass_loss_sourced_alphas(
                 )
             fits[species] = {
                 "alpha": alpha,
-                "source_observation_id": row["observation_id"],
+                "source_observation_id": observation_id,
                 "locator": dict(locator),
-                "T_range_K": [low, high],
-                "extrapolated": not low <= temperature_K <= high,
+                "quote": row.get("quote"),
+                "T_range_K": domain,
+                "extrapolated": extrapolated,
+                "alpha_form_type": form_type,
+                "temperature_K": temperature_K,
             }
-    if not fits:
-        raise ResidueInventoryRefusal(
-            "evaporation_coefficients_not_sourced",
-            "per-species evaporation coefficients are not sourced for this work",
-        )
     return fits
+
+
+_MASS_LOSS_EXPOSED_AREA_FIELDS = (
+    ("exposed_area_m2", 1.0),
+    ("exposed_area_mm2", 1.0e-6),
+    ("exposed_area_cm2", 1.0e-4),
+)
+
+
+def _located_row_condition_point(
+    observation: object | None,
+    fields: tuple[tuple[str, float], ...],
+) -> float | None:
+    point_conditions = getattr(observation, "point_conditions", None)
+    if not isinstance(point_conditions, Mapping):
+        return None
+    for field, si_scale in fields:
+        located = point_conditions.get(field)
+        if located is None or getattr(located, "locator", None) is None:
+            continue
+        value = _located_point(located)
+        if value is None:
+            state = getattr(located, "state", None)
+            raw = getattr(state, "value", None)
+            if not getattr(state, "is_value", False):
+                continue
+            try:
+                value = float(raw)
+            except (TypeError, ValueError, OverflowError):
+                continue
+        if math.isfinite(value):
+            return value * si_scale
+    return None
 
 
 def _mass_loss_area_inputs(
     experiment: object, observation: object, source: Mapping[str, Any],
-) -> tuple[float, float, float]:
-    """Read the two printed endpoints and test the approved shape premise."""
+) -> tuple[float, float, float | None]:
+    """Use located initial area, validating printed endpoints when available."""
+    source_id = source.get("source_id")
+    observation_id = getattr(observation, "observation_id", "")
+    if not source_id or not str(observation_id).startswith(f"{source_id}::"):
+        raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
     # Raw table row locators migrate to the observation paragraph; Experiment
     # Locator has no row field (its raw row is retained only as a note).
     row_name = getattr(getattr(observation, "locator", None), "paragraph", None)
@@ -1813,6 +1972,17 @@ def _mass_loss_area_inputs(
                     matches.add((initial, final, percent / 100.0))
                 except (KeyError, TypeError, ValueError) as exc:
                     raise ResidueInventoryRefusal("sample_area_uncertainty_not_stated") from exc
+    if not matches:
+        # Zhang Table S1 prints the initial exposed area but no final-area
+        # endpoint. The geometry integrator needs A0 and derives its changing
+        # area under the declared shrinking-sphere model; do not present that
+        # modeled endpoint as a second source measurement.
+        initial = _located_row_condition_point(
+            observation, _MASS_LOSS_EXPOSED_AREA_FIELDS
+        )
+        if initial is None or initial <= 0.0:
+            raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
+        return initial, _self_similar_area_m2(initial, 1.0 - observed_loss, 1.0), None
     if len(matches) != 1:
         raise ResidueInventoryRefusal("sample_area_endpoints_not_stated")
     initial, final, relative_uncertainty = matches.pop()
@@ -1827,10 +1997,19 @@ def _mass_loss_area_inputs(
 
 
 def _mass_loss_thermal_segments(
-    experiment: object, temperature_K: float,
+    experiment: object, temperature_K: float, duration_s: float,
 ) -> tuple[float, float, tuple[tuple[float, float], ...]]:
     """Return preheat rectangle and documented (T midpoint K, duration s)."""
     schedule = getattr(experiment, "thermal_schedule", None)
+    total_duration = (
+        None if schedule is None else getattr(schedule, "total_duration_s", None)
+    )
+    if _located_point(total_duration) is None:
+        # Tachibana Table 3 and Zhang Table 1 report independent isothermal
+        # runs: hold = printed Time; h × _SECONDS_PER_HOUR gives seconds
+        # (Tachibana row 1: 8 h = 28800 s). Their shared ramp/preheat notes
+        # are not per-row, so only the located row hold enters this path.
+        return temperature_K, 0.0, ((temperature_K, duration_s),)
     ramps = getattr(schedule, "ramps", None)
     method = getattr(getattr(schedule, "method", None), "state", None)
     method_text = str(getattr(method, "value", ""))
@@ -1863,8 +2042,7 @@ def _mass_loss_thermal_segments(
         last = end
     if holds or last != temperature_K:
         raise ResidueInventoryRefusal("thermal_schedule_invalid")
-    duration = _located_point(schedule.total_duration_s)
-    segments.append((temperature_K, duration))
+    segments.append((temperature_K, duration_s))
     # The source calls the preheat "about an hour". The rectangle uses that
     # printed approximate duration, never an invented start T or ramp rate.
     return maximum, _SECONDS_PER_HOUR, tuple(segments)
@@ -1872,16 +2050,11 @@ def _mass_loss_thermal_segments(
 
 def _mass_loss_bound_gate(
     bound_kg: float, point_loss_kg: float, uncertainty_kg: float | None,
-    *, channels: Sequence[str], preheat_bound_kg: float,
+    *, preheat_bound_kg: float,
 ) -> dict[str, Any]:
-    # L is the sourced-channel point loss on the documented schedule [kg].
-    # Each unsourced channel uses its alpha=1 worst-pO2-corner flux, including
-    # its stoichiometric oxygen mass. Sourced loss never cancels that envelope.
-    # Their summed parent-oxide removal plus the WHOLE preheat rectangle is
-    # extra loss B [kg], an envelope, not a jointly realizable trajectory.
-    # The gate B/L has units kg/kg. Neither unsourced removal nor preheat
-    # enters L. No unsourced channels and no preheat give B=0; B=L fails.
-    # Physics r2 drops only the uncertainty clause when the source states none.
+    # The alpha=1 default is integrated as the point prediction and disclosed
+    # per channel. Only the separate preheat rectangle remains outside L.
+    # The bound gate therefore checks preheat against the modeled point loss.
     if not all(math.isfinite(x) and x >= 0.0 for x in (bound_kg, point_loss_kg)):
         raise ResidueInventoryRefusal("mass_loss_fraction_invalid")
     fraction = (bound_kg / point_loss_kg if point_loss_kg > 0.0
@@ -1892,7 +2065,7 @@ def _mass_loss_bound_gate(
         "fraction_clause_passed": fraction_clause_passed,
         "uncertainty_clause_passed": uncertainty_clause_passed,
         "point_loss_kg": point_loss_kg, "bound_kg": bound_kg, "bound_fraction": fraction,
-        "preheat_bound_kg": preheat_bound_kg, "unsourced_channels": list(channels),
+        "preheat_bound_kg": preheat_bound_kg,
         "bulk_uncertainty_kg": uncertainty_kg,
         "uncertainty_clause": (
             "bulk mass-loss uncertainty not stated by source"
@@ -1900,8 +2073,9 @@ def _mass_loss_bound_gate(
         ),
     }
     if not fraction_clause_passed or uncertainty_clause_passed is False:
-        reason = "alpha_not_sourced" if channels else "preheat_bound_not_negligible"
-        raise ResidueInventoryRefusal(reason, json.dumps(diagnostics, sort_keys=True))
+        raise ResidueInventoryRefusal(
+            "preheat_bound_not_negligible", json.dumps(diagnostics, sort_keys=True)
+        )
     return diagnostics
 
 
@@ -2191,17 +2365,97 @@ def predict_mass_loss_fraction(
 
     sample = getattr(experiment, "sample", None)
     wt_pct = _initial_oxide_wt_percent(sample)
-    schedule = getattr(experiment, "thermal_schedule", None)
-    duration_s = _located_point(
-        None if schedule is None else getattr(schedule, "total_duration_s", None)
+    duration_s, duration_source = _duration_seconds_with_source(
+        experiment, observation
     )
-    if duration_s is None or duration_s <= 0.0:
-        raise ResidueInventoryRefusal(
-            "duration_not_stated", "thermal_schedule.total_duration_s"
+    duration_locator = None
+    if duration_source.startswith("experiment."):
+        schedule = getattr(experiment, "thermal_schedule", None)
+        located_duration = (
+            None if schedule is None else getattr(schedule, "total_duration_s", None)
         )
+    else:
+        point_conditions = getattr(observation, "point_conditions", None)
+        duration_field = next(
+            (
+                field for field in ("duration_s", "duration_h")
+                if duration_source.startswith(f"point_conditions.{field}")
+            ),
+            None,
+        )
+        located_duration = (
+            point_conditions.get(duration_field)
+            if isinstance(point_conditions, Mapping) and duration_field is not None
+            else None
+        )
+    locator = getattr(located_duration, "locator", None)
+    if locator is not None:
+        duration_locator = {
+            name: value
+            for name in ("page", "published_page", "pdf_page_index", "table", "note")
+            if (value := getattr(locator, name, None)) is not None
+        }
+    duration_provenance = {
+        "duration_s": duration_s,
+        "duration_source": duration_source,
+        "duration_locator": duration_locator,
+    }
+    if duration_s is None or duration_s <= 0.0:
+        duration_detail = (
+            duration_source
+            if "each printed temperature step" in duration_source
+            else "thermal_schedule.total_duration_s"
+        )
+        refusal = ResidueInventoryRefusal(
+            "duration_not_stated", duration_detail
+        )
+        refusal.provenance = duration_provenance
+        raise refusal
+    try:
+        return _predict_mass_loss_fraction_after_duration(
+            engine,
+            experiment,
+            temperature_K=temperature_K,
+            source_document=source_document,
+            observation=observation,
+            sample=sample,
+            wt_pct=wt_pct,
+            duration_s=duration_s,
+            duration_source=duration_source,
+        )
+    except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+        exc.provenance = {
+            **getattr(exc, "provenance", {}),
+            **duration_provenance,
+        }
+        raise
+
+
+def _predict_mass_loss_fraction_after_duration(
+    engine: str,
+    experiment: object,
+    *,
+    temperature_K: float | None,
+    source_document: Mapping[str, Any] | None,
+    observation: object | None,
+    sample: object,
+    wt_pct: Mapping[str, float],
+    duration_s: float,
+    duration_source: str,
+) -> ResidueMassLossPrediction:
+    """Run the mass-loss path after the duration owner has admitted its clock."""
     if temperature_K is None or not math.isfinite(float(temperature_K)):
         raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
     sample_mass_kg = _located_point(getattr(sample, "mass_kg", None))
+
+    if sample_mass_kg is None or sample_mass_kg <= 0.0:
+        # Zhang's table prints mg (1 mg = 10^-3 g × 10^-3 kg/g = 10^-6 kg).
+        # Tachibana's W0 is printed in g (1 g = 10^-3 kg).
+        sample_mass_kg = _located_row_condition_point(observation, (
+            ("sample_mass_kg", 1.0),
+            ("sample_mass_g", 1.0e-3),
+            ("sample_mass_mg", 1.0e-6),
+        ))
     if sample_mass_kg is None or sample_mass_kg <= 0.0:
         raise ResidueInventoryRefusal("sample_mass_not_stated", "sample.mass_kg point")
     apparatus = getattr(experiment, "apparatus", None)
@@ -2209,6 +2463,12 @@ def predict_mass_loss_fraction(
     area_m2 = _located_point(
         None if geometry is None else getattr(geometry, "exposed_area_m2", None)
     )
+    if area_m2 is None or area_m2 <= 0.0:
+        # Table S1 gives initial area in mm² (1 mm² = 10^-6 m²);
+        # Table 3 gives it in cm² (1 cm² = 10^-4 m²).
+        area_m2 = _located_row_condition_point(
+            observation, _MASS_LOSS_EXPOSED_AREA_FIELDS
+        )
     if area_m2 is None or area_m2 <= 0.0:
         raise ResidueInventoryRefusal(
             "sample_geometry_not_stated",
@@ -2283,7 +2543,7 @@ def predict_mass_loss_fraction(
         experiment, observation, source_document or {}
     )
     preheat_maximum_K, preheat_duration_s, segments = _mass_loss_thermal_segments(
-        experiment, float(temperature_K)
+        experiment, float(temperature_K), duration_s
     )
     flags: set[str] = set()
     metadata: dict[str, str] = {}
@@ -2296,22 +2556,30 @@ def predict_mass_loss_fraction(
     if pressure_is_bound:
         flags.add(f"mass_loss_pressure_upper_bound: evaluated at {total_pressure_Pa:.17g} Pa; "
                   "channel bulk partial ceiling; zero-pressure arms are bounds only")
-    flags.add(
-        f"mass_loss_preheat_rectangle: maximum_K={preheat_maximum_K}; "
-        f"duration_s={preheat_duration_s}; approximate printed duration; "
-        "excluded from point loss; rectangle enters B only"
-    )
-    flags.add(
-        f"mass_loss_area_self_similarity: initial_m2={area_m2}; final_m2={final_area_m2}; "
-        f"relative_area_uncertainty={area_uncertainty}"
-    )
-    unsourced = tuple(str(species) for species, (parent, *_rest) in gas_channels
-                      if parent and str(species) not in fits)
-
-    bounds_by_channel = {species: 0.0 for species in unsourced}
+    if preheat_duration_s > 0.0:
+        flags.add(
+            f"mass_loss_preheat_rectangle: maximum_K={preheat_maximum_K}; "
+            f"duration_s={preheat_duration_s}; approximate printed duration; "
+            "excluded from point loss; rectangle enters B only"
+        )
+    if area_uncertainty is None:
+        area_flag = (
+            f"mass_loss_area_self_similarity: initial_m2={area_m2}; "
+            f"modeled_final_m2={final_area_m2}; "
+            "relative_area_uncertainty=not_stated; "
+            "final_area_source=shrinking_sphere_model; final_area_not_printed"
+        )
+    else:
+        area_flag = (
+            f"mass_loss_area_self_similarity: initial_m2={area_m2}; "
+            f"final_m2={final_area_m2}; relative_area_uncertainty={area_uncertainty}"
+        )
+    flags.add(area_flag)
     preheat_bounds_by_channel: defaultdict[str, float] = defaultdict(float)
+    assumed_alpha_loss_by_channel: defaultdict[str, float] = defaultdict(float)
     corner_records = []
     inventory_capped_channels = set()
+    alpha_records: dict[tuple[str, float], dict[str, Any]] = {}
     # The shared callback names residue composition for Knudsen and Hashimoto.
     # This path keeps those notices and retargets only the mass-loss quantity.
     omission_notices: list[Any] = []
@@ -2361,25 +2629,51 @@ def predict_mass_loss_fraction(
 
     def run_segment(
         inventory: Mapping[str, float], at_K: float, seconds: float, *,
-        rectangle: bool = False, unsourced_unity: bool = False,
+        rectangle: bool = False, zero_background: bool = False,
+        capture_assumed_alpha_loss: bool = False,
     ) -> tuple[Mapping[str, float], float]:
         at_fits = _mass_loss_sourced_alphas(experiment, source_document or {}, at_K)
+        assumed_alpha_species: set[str] = set()
         for species, fit in at_fits.items():
             if fit["extrapolated"]:
                 flags.add(f"alpha_extrapolated:{species}:source_domain_K={fit['T_range_K']}")
         channels = []
         for species, (parent, *_rest) in gas_channels:
             species = str(species)
-            if not parent:
-                alpha, provenance = 1.0, "declared unity oxygen escape; stoichiometric coproduct"
-            elif species in at_fits:
-                alpha = at_fits[species]["alpha"]
-                provenance = at_fits[species]["source_observation_id"]
+            if parent and species in at_fits:
+                fit = at_fits[species]
+                alpha = fit["alpha"]
+                provenance = fit["source_observation_id"]
+                channel = ResidueChannel(species, species, parent, alpha, provenance)
+                record = {
+                    "channel": species,
+                    "alpha_value": alpha,
+                    "alpha_assumed": False,
+                    "alpha_source": provenance,
+                    "source_observation_id": provenance,
+                    "locator": fit["locator"],
+                    "quote": fit["quote"],
+                    "alpha_form_type": fit["alpha_form_type"],
+                    "temperature_K": at_K,
+                }
             else:
-                alpha = 1.0 if unsourced_unity else 0.0
-                provenance = ("alpha<=1 joint/preheat arm; not sourced coefficient" if unsourced_unity
-                              else "unsourced channel excluded from point loss")
-            channels.append(ResidueChannel(species, species, parent or None, alpha, provenance))
+                # Hertz-Knudsen flux is J_i = alpha_i * (P_i,eq - P_i) /
+                # sqrt(2*pi*m_i*R*T). alpha=1 is its kinetic upper bound;
+                # alpha<1 scales flux proportionally in the kinetic limit. The
+                # point trajectory below records this channel's alpha=1 loss so
+                # its one-sided range is disclosed separately from preheat B.
+                # Hashimoto's 2026-11-25 probe found strong FeO-residual
+                # sensitivity, so disclose and flag this default on every row.
+                channel, record = _assumed_unity_alpha_channel(
+                    species,
+                    parent,
+                    "assumed evaporation alpha=1.0; not measured",
+                    disclosure={"temperature_K": at_K},
+                )
+                flags.add(f"mass_loss_alpha_assumed_unity:{species}")
+                assumed_alpha_species.add(species)
+            channels.append(channel)
+            alpha_records[(species, at_K)] = record
         pressure_model = _make_residue_pressure_model(
             engine, gas_channels, gas_pack, temperature_K=at_K,
             total_pressure_Pa=total_pressure_Pa, engine_metadata=metadata,
@@ -2387,17 +2681,20 @@ def predict_mass_loss_fraction(
             caller="Mass-loss residue prediction",
         )
         def measure(incoming, active_channels, area, duration):
+            segment_unsourced = tuple(
+                channel.species for channel in active_channels
+                if channel.parent_oxide and channel.species not in at_fits
+            )
             bounds, corners = _mass_loss_corner_bounds(
-                incoming, active_channels, pressure_model, unsourced=unsourced,
+                incoming, active_channels, pressure_model, unsourced=segment_unsourced,
                 temperature_K=at_K, area_m2=area, duration_s=duration,
                 include_sourced=rectangle,
             )
             inventory_capped_channels.update(corners["inventory_capped_channels"])
-            target = preheat_bounds_by_channel if rectangle else bounds_by_channel
+            target = preheat_bounds_by_channel
             for species, amount in bounds.items():
                 target[species] += amount
-            if not rectangle:
-                corner_records.append(corners)
+            corner_records.append(corners)
 
         try:
             result = _hashimoto_integrate_geometry(
@@ -2405,8 +2702,8 @@ def predict_mass_loss_fraction(
                 duration_s=seconds, steps=min(_HASHIMOTO_N_CAP, max(1, math.ceil(seconds / 60.0))),
                 geometry_policy_id="sphere_constant" if rectangle else "sphere_shrinking",
                 initial_area_m2=area_m2, initial_sample_mass_kg=sample_mass_kg,
-                background_pressure_Pa=0.0 if unsourced_unity else total_pressure_Pa,
-                **({"on_step": measure} if rectangle or (not unsourced_unity and unsourced) else {}),
+                background_pressure_Pa=0.0 if zero_background else total_pressure_Pa,
+                **({"on_step": measure} if rectangle else {}),
             )
             if result.refusal is not None:
                 raise result.refusal
@@ -2416,6 +2713,9 @@ def predict_mass_loss_fraction(
                 * term.parent_moles_per_product * _formula_terms(term.source.parent_oxide)[1]
                 for term in terms if term.source.parent_oxide is not None
             }
+            if capture_assumed_alpha_loss:
+                for species in assumed_alpha_species:
+                    assumed_alpha_loss_by_channel[species] += parent_loss.get(species, 0.0)
             return result.inventory_mol, math.fsum(parent_loss.values())
         finally:
             retain_omissions(pressure_model)
@@ -2423,10 +2723,11 @@ def predict_mass_loss_fraction(
     # The unknown preheat is an upper rectangle only: do not debit it as a
     # measured trajectory. All its removal, not just unsourced channels, joins B.
     try:
-        _unused_inventory, _unused_loss = run_segment(
-            initial_inventory_mol, preheat_maximum_K, preheat_duration_s,
-            rectangle=True, unsourced_unity=True,
-        )
+        if preheat_duration_s > 0.0:
+            _unused_inventory, _unused_loss = run_segment(
+                initial_inventory_mol, preheat_maximum_K, preheat_duration_s,
+                rectangle=True, zero_background=True,
+            )
         inventory = initial_inventory_mol
         joint_inventory = initial_inventory_mol
         documented_loss_kg = 0.0
@@ -2434,12 +2735,12 @@ def predict_mass_loss_fraction(
         joint_refusal = None
         for at_K, seconds in segments:
             inventory, loss = run_segment(
-                inventory, at_K, seconds,
+                inventory, at_K, seconds, capture_assumed_alpha_loss=True,
             )
             if joint_refusal is None:
                 try:
                     joint_inventory, joint_loss = run_segment(
-                        joint_inventory, at_K, seconds, unsourced_unity=True,
+                        joint_inventory, at_K, seconds, zero_background=True,
                     )
                     joint_loss_kg += joint_loss
                 except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
@@ -2447,30 +2748,41 @@ def predict_mass_loss_fraction(
             documented_loss_kg += loss
         channel_parents = {str(species): parent for species, (parent, *_rest) in gas_channels if parent}
         inventory_bounds_by_parent = {}
-        # A divergent channel can remove at most its initial parent mass, ONCE:
-        # splitting time or sharing that parent between gases creates no matter.
-        # Cap the accumulated parent sum, including preheat, rather than shadow-
-        # debiting the point state. This leaves the original trajectories intact.
-        # Proportional attribution preserves B=sum(channels)+preheat; it is not a
-        # physical debit. Two 60 s full-parent claims become m0, never 2*m0.
+        # A divergent preheat channel can remove at most its initial parent mass.
+        # Cap the rectangle's accumulated parent sum across steps and gases;
+        # this is only an envelope and does not debit the point trajectory.
+        # Proportional attribution preserves the preheat bound sum without
+        # claiming a physical channel-by-channel allocation.
         for parent in sorted({channel_parents[species] for species in inventory_capped_channels}):
             species = [name for name, oxide in channel_parents.items() if oxide == parent]
-            total = math.fsum(mapping.get(name, 0.0)
-                              for mapping in (bounds_by_channel, preheat_bounds_by_channel)
-                              for name in species)
+            total = math.fsum(preheat_bounds_by_channel.get(name, 0.0) for name in species)
             ceiling = initial_inventory_mol[parent] * _formula_terms(parent)[1]
             scale = min(1.0, ceiling / total) if total > 0.0 else 1.0
             inventory_bounds_by_parent[parent] = {
                 "uncapped_bound_kg": total, "ceiling_kg": ceiling,
                 "applied_bound_kg": min(total, ceiling),
             }
-            for mapping in (bounds_by_channel, preheat_bounds_by_channel):
-                for name in species:
-                    if name in mapping:
-                        mapping[name] *= scale
-        unsourced_bound_kg = math.fsum(bounds_by_channel.values())
+            for name in species:
+                if name in preheat_bounds_by_channel:
+                    preheat_bounds_by_channel[name] *= scale
         preheat_bound_kg = math.fsum(preheat_bounds_by_channel.values())
         point_loss_kg = documented_loss_kg
+        assumed_alpha_total_kg = math.fsum(assumed_alpha_loss_by_channel.values())
+        assumed_alpha_fraction = (
+            assumed_alpha_total_kg / point_loss_kg if point_loss_kg > 0.0 else None
+        )
+        assumed_alpha_disclosure = {
+            "channels": {
+                species: {
+                    "contribution_kg": amount,
+                    "fraction_of_point": amount / point_loss_kg if point_loss_kg > 0.0 else None,
+                }
+                for species, amount in sorted(assumed_alpha_loss_by_channel.items())
+            },
+            "total_contribution_kg": assumed_alpha_total_kg,
+            "fraction_of_point": assumed_alpha_fraction,
+            "one_sided_range_kg": [point_loss_kg - assumed_alpha_total_kg, point_loss_kg],
+        }
         uncertainty = getattr(observation, "uncertainty", None)
         uncertainty_kg = None
         if getattr(getattr(uncertainty, "kind", None), "value", "none") != "none":
@@ -2487,7 +2799,7 @@ def predict_mass_loss_fraction(
             if not math.isfinite(uncertainty_kg) or uncertainty_kg <= 0.0:
                 raise ResidueInventoryRefusal("bulk_mass_loss_uncertainty_invalid")
         evidence = {
-            "unsourced_bound_kg_by_channel": bounds_by_channel,
+            "preheat_bound_kg_by_channel": dict(preheat_bounds_by_channel),
             "joint_arm_loss_kg_non_gating": joint_loss_kg if joint_refusal is None else None,
             "joint_arm_refusal_non_gating": joint_refusal,
             "joint_arm_background_pressure_Pa": 0.0,
@@ -2502,12 +2814,11 @@ def predict_mass_loss_fraction(
         }
         try:
             diagnostics = _mass_loss_bound_gate(
-                unsourced_bound_kg + preheat_bound_kg, point_loss_kg, uncertainty_kg,
-                channels=tuple(species for species, bound in bounds_by_channel.items() if bound > 0.0),
+                preheat_bound_kg, point_loss_kg, uncertainty_kg,
                 preheat_bound_kg=preheat_bound_kg,
             )
         except ResidueInventoryRefusal as exc:
-            if exc.reason not in {"alpha_not_sourced", "preheat_bound_not_negligible"}:
+            if exc.reason != "preheat_bound_not_negligible":
                 raise
             diagnostics = json.loads(exc.detail)
             diagnostics.update(evidence)
@@ -2517,6 +2828,14 @@ def predict_mass_loss_fraction(
         metadata["mass_loss_bound"] = json.dumps(diagnostics, sort_keys=True)
         metadata["sourced_alphas"] = json.dumps(fits, sort_keys=True)
         metadata["alpha_sources"] = json.dumps([fit["source_observation_id"] for fit in fits.values()])
+        metadata["alpha_by_channel"] = json.dumps(
+            [alpha_records[key] for key in sorted(alpha_records)], sort_keys=True
+        )
+        metadata["alpha_assumed_contributions"] = json.dumps(
+            assumed_alpha_disclosure, sort_keys=True
+        )
+        metadata["duration_s"] = str(duration_s)
+        metadata["duration_source"] = duration_source
         payload = omission_payload()
         if payload is not None:
             metadata["below_threshold_omissions"] = payload
@@ -2911,17 +3230,11 @@ def _hashimoto_run_setup(
                 if species in _OXYGEN_CHANNELS
                 else "OpenIMCC gas channel with no parent oxide"
             )
-            common_channels.append(
-                ResidueChannel(species, species, None, 1.0, alpha_source)
+            channel, record = _assumed_unity_alpha_channel(
+                species, None, alpha_source
             )
-            common_alpha_records.append(
-                {
-                    "channel": species,
-                    "alpha_value": 1.0,
-                    "alpha_assumed": True,
-                    "alpha_source": alpha_source,
-                }
-            )
+            common_channels.append(channel)
+            common_alpha_records.append(record)
             common_liquid_rows.append(row_by_channel[species])
             continue
 
@@ -2932,19 +3245,17 @@ def _hashimoto_run_setup(
             f"declared alpha=1 sensitivity; {catalog_name} runtime catalog row "
             "is provenance only, not the common-unity alpha source"
         )
-        common_channels.append(
-            ResidueChannel(species, species, parent, 1.0, common_source)
-        )
-        common_alpha_records.append(
-            {
-                "channel": species,
+        channel, record = _assumed_unity_alpha_channel(
+            species,
+            parent,
+            common_source,
+            disclosure={
                 "catalog_row": catalog_name,
-                "alpha_value": 1.0,
-                "alpha_source": common_source,
-                "alpha_assumed": True,
                 "author_ratio_assumption": "alpha_i/alpha_j=1",
-            }
+            },
         )
+        common_channels.append(channel)
+        common_alpha_records.append(record)
         common_liquid_rows.append(row_by_channel[species])
 
     if not any(channel.parent_oxide for channel in common_channels):
@@ -3104,19 +3415,11 @@ def _predict_hashimoto_residue_cohort(
         }
         for species, (parent, _parent_moles, _pO2_exponent) in gas_channels:
             if not parent:
-                runtime_channels.append(
-                    ResidueChannel(
-                        species,
-                        species,
-                        None,
-                        1.0,
-                        "assumed oxygen-gas alpha=1.0; not measured",
-                    )
+                channel, record = _assumed_unity_alpha_channel(
+                    species, None, "assumed oxygen-gas alpha=1.0; not measured"
                 )
-                runtime_alpha_records.append(
-                    {"channel": species, "alpha_value": 1.0, "alpha_assumed": True,
-                     "alpha_source": "assumed oxygen-gas alpha=1.0; not measured"}
-                )
+                runtime_channels.append(channel)
+                runtime_alpha_records.append(record)
                 active_liquid_rows["runtime"].append(
                     row_by_channel[species]
                 )
