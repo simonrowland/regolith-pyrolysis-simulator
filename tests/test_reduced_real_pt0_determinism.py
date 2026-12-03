@@ -5871,6 +5871,7 @@ _LADDER_SPECIAL_FLOATS = (
     2.2250738585072014e-308,
     1.0,
     1e300,
+    1e308,
     float.fromhex("0x1.fffffffffffffp+1023"),
 )
 _FULL_GATE_CONTROL_FIELDS = (
@@ -13686,21 +13687,13 @@ def test_pt0_fresh_write_categories_match_r81_for_both_stores(
     )
     nonfinite_model_key = copy.deepcopy(key)
     nonfinite_model_key["model"]["mode"] = math.inf
-    with monkeypatch.context() as patch:
-        patch.setattr(
-            rrd,
-            "canonical_json_bytes",
-            lambda *_args, **_kwargs: pytest.fail(
-                "non-finite model reached canonical_json_bytes"
-            ),
+    with pytest.raises(rrd.UncacheableKey):
+        uncacheable_key_store._store(
+            artifact,
+            nonfinite_model_key,
+            valid_payload,
+            law_disclosures=[],
         )
-        with pytest.raises(rrd.UncacheableKey):
-            uncacheable_key_store._store(
-                artifact,
-                nonfinite_model_key,
-                valid_payload,
-                law_disclosures=[],
-            )
     assert uncacheable_key_store.entries == {}
     assert uncacheable_key_store.capture_sequence == []
     if persistent:
@@ -13708,6 +13701,120 @@ def test_pt0_fresh_write_categories_match_r81_for_both_stores(
             uncacheable_key_store.persistent_path,
             artifact,
         ) == 0
+
+    nonfinite_sulfur_key_store = PT0DeterminismStore(
+        "capture",
+        db_path=(
+            tmp_path / f"r84-nonfinite-sulfur-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+    )
+    nonfinite_sulfur_key = copy.deepcopy(key)
+    nonfinite_sulfur_key["sulfur_side"]["inventory"] = {
+        "salt_phase": {"CaSO4": math.inf}
+    }
+    with pytest.raises(rrd.UncacheableKey):
+        nonfinite_sulfur_key_store._store(
+            artifact,
+            nonfinite_sulfur_key,
+            valid_payload,
+            law_disclosures=[],
+        )
+    assert nonfinite_sulfur_key_store.entries == {}
+    assert nonfinite_sulfur_key_store.capture_sequence == []
+    if persistent:
+        assert _persistent_artifact_count(
+            nonfinite_sulfur_key_store.persistent_path,
+            artifact,
+        ) == 0
+
+    nonfinite_sulfur_reader = PT0DeterminismStore(
+        "replay",
+        db_path=(
+            tmp_path / f"r84-nonfinite-sulfur-read-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+    )
+    with monkeypatch.context() as patch:
+        if persistent:
+            assert nonfinite_sulfur_reader.persistent_store is not None
+
+            def unexpected_pt1_read(*_args: Any, **_kwargs: Any) -> Any:
+                pytest.fail("unindexable key opened the PT-1 database")
+
+            patch.setattr(
+                nonfinite_sulfur_reader.persistent_store,
+                "_connect",
+                unexpected_pt1_read,
+            )
+        else:
+            def unexpected_memory_read(*_args: Any, **_kwargs: Any) -> Any:
+                pytest.fail("unindexable key reached the PT-0 memory store")
+
+            patch.setattr(
+                nonfinite_sulfur_reader,
+                "_entry_for_key",
+                unexpected_memory_read,
+            )
+        assert (
+            nonfinite_sulfur_reader._lookup_optional(
+                artifact,
+                nonfinite_sulfur_key,
+            )
+            is None
+        )
+
+    nonfinite_sulfur_capture = PT0DeterminismStore(
+        "capture",
+        db_path=(
+            tmp_path / f"r84-nonfinite-sulfur-capture-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+    )
+    nonfinite_sulfur_sim, nonfinite_sulfur_result = (
+        _pt0_equilibrium_capture_context(nonfinite_sulfur_capture)
+    )
+    nonfinite_capture_key = nonfinite_sulfur_capture._equilibrium_key(
+        nonfinite_sulfur_sim
+    )
+    nonfinite_capture_key["sulfur_side"]["inventory"] = {
+        "salt_phase": {"CaSO4": math.inf}
+    }
+    matching_dependencies = rrd.dependency_vector_from_replay_key(
+        nonfinite_capture_key
+    )
+    assert matching_dependencies is not None
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            nonfinite_sulfur_capture,
+            "_equilibrium_key",
+            lambda _sim: copy.deepcopy(nonfinite_capture_key),
+        )
+        patch.setattr(
+            rrd,
+            "record_dependency_vector",
+            lambda *_args, **_kwargs: matching_dependencies,
+        )
+        nonfinite_sulfur_capture.capture_equilibrium(
+            nonfinite_sulfur_sim,
+            nonfinite_sulfur_result,
+        )
+    assert nonfinite_sulfur_capture.entries == {}
+    assert nonfinite_sulfur_capture.capture_sequence == []
+    if persistent:
+        assert _persistent_artifact_count(
+            nonfinite_sulfur_capture.persistent_path,
+            artifact,
+        ) == 0
+    sulfur_skip_notice = getattr(
+        nonfinite_sulfur_sim,
+        rrd.REPAIR_NOTICE_COLLECTOR_ATTRIBUTE,
+    )[0]
+    assert sulfur_skip_notice["kind"] == "reduced_real_cache_write_skipped"
+    assert sulfur_skip_notice["category"] == "invalid-input"
 
     invalid_notice_store = PT0DeterminismStore(
         "capture",
@@ -13923,6 +14030,42 @@ def test_pt0_fresh_write_categories_match_r81_for_both_stores(
         ) == 0
 
 
+def test_pt1_put_refuses_nonfinite_fresh_equilibrium_payload_before_write(
+    tmp_path: Path,
+) -> None:
+    artifact = "equilibrium_post_record"
+    key_store = PT0DeterminismStore("capture")
+    sim, result = _pt0_equilibrium_capture_context(key_store)
+    key = key_store._equilibrium_key(sim)
+    payload = rrd.canonical_replay_output_projection(artifact, sim, result)
+    payload["equilibrium_result"]["vapor_pressures_Pa"]["SiO"] = math.inf
+    key_bytes = canonical_json_bytes(key)
+    key_hash = rrd._sha256(key_bytes)
+    payload_bytes = rrd._payload_integrity_bytes(payload)
+    payload_hash = rrd._sha256(payload_bytes)
+    physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    physics_bucket_bytes = canonical_json_bytes(physics_bucket_key)
+    db_path = tmp_path / "pt1-nonfinite-fresh-equilibrium.db"
+    store = PT1PersistentEquilibriumStore(db_path)
+
+    with pytest.raises(rrd.UncacheablePayload):
+        store.put(
+            artifact=artifact,
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=payload_hash,
+            repair_notices_json="[]",
+            physics_bucket_key=physics_bucket_key,
+            physics_bucket_bytes=physics_bucket_bytes,
+            physics_bucket_hash=rrd._sha256(physics_bucket_bytes),
+        )
+
+    assert _persistent_artifact_count(db_path, artifact) == 0
+
+
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
 def test_pt0_fresh_unrecognized_backend_identity_is_stored_in_both_stores(
     tmp_path: Path,
@@ -13990,6 +14133,196 @@ def test_pt0_fresh_unrecognized_backend_identity_is_stored_in_both_stores(
     else:
         assert capture._entries[key_hash]["payload"] == invalid_payload
         assert capture._entries[key_hash]["payload_hash"] == invalid_payload_hash
+
+
+def _r84_differential_equilibrium_input(
+    family: RealBackendFamily,
+    provider_id: str,
+) -> tuple[dict[str, Any], dict[str, Any]]:
+    store = PT0DeterminismStore("capture")
+    sim = _build_pt0_sim(store)
+    backend_type = type(
+        f"R84{family.name.title()}Backend",
+        (RealBackendAuthority,),
+        {"real_backend_family": family},
+    )
+    backend = backend_type()
+    provider = _CountingSilicateEquilibriumProvider(
+        provider_id=provider_id,
+        engine_version="r84-differential",
+    )
+    provider._backend = backend
+    sim.backend = backend
+    sim._chem_registry.register(
+        provider,
+        [ChemistryIntent.SILICATE_EQUILIBRIUM],
+    )
+    result = EquilibriumResult(
+        temperature_C=sim.melt.temperature_C,
+        pressure_bar=sim.melt.p_total_mbar / 1000.0,
+        phase_assemblage_available=False,
+        status="ok",
+    )
+    key = store._equilibrium_key(sim)
+    key["controls"]["log_fO2"] = 5e-324
+    key["controls"]["vapor_transport_pO2_bar"] = 1e308
+    payload = rrd.canonical_replay_output_projection(
+        "equilibrium_post_record",
+        sim,
+        result,
+    )
+    return key, payload
+
+
+def _r84_wide_finite_key(key: dict[str, Any]) -> dict[str, Any]:
+    wide_key = copy.deepcopy(key)
+    controls = wide_key["controls"]
+    controls.update(
+        {
+            "T_K": 1e308,
+            "log_fO2": 5e-324,
+            "pressure_bar": 1e308,
+            "pO2_bar": 1e308,
+            "vapor_transport_pO2_bar": 1e308,
+        }
+    )
+    species = wide_key["composition_mol_fraction"][0][0]
+    wide_key["composition_mol_fraction"][0] = (species, 1e308)
+    wide_key["sulfur_side"]["S_input_ppm"] = 1e308
+    wide_key["sulfur_side"]["inventory"] = {"r84-probe": 1e308}
+    wide_key["model"]["r84_finite_field"] = 1e308
+    return wide_key
+
+
+def test_cache_acceptance_and_bytes_match_r84_parent_table(
+    tmp_path: Path,
+) -> None:
+    parent_table = {
+        # Derived by a remote pytest probe on parent 3f329c757; see worker report.
+        "gate-wide-finite": (
+            "accepted",
+            "0e2b3a9a08870daacfbd81c0f23e7eb3379a13ad59f50ab24e3cbfe3b9c1abd2",
+            "70f5e252e0f4f33a8fd8e3a9b4329bbe82e5c152539e2e62d3b74d78720dc188",
+        ),
+        "equilibrium-alphamelts": (
+            "accepted",
+            "712c393bf3109cd822f1ecb6dd32409a180098771a43b5e2a2b7060c17b962ee",
+            "e128802c3159d2b633dbeca1f781030f6f392007ee68796f83b92cfb33805f2c",
+        ),
+        "equilibrium-thermoengine": (
+            "accepted",
+            "32fdc3b34c5499a324a550a4629774446dc533d5d1501ed2dbad9d5c07b7b195",
+            "eea8b4b05c68cd32b3c7391c0b5c95a64bccbf8c633de35cef305c918cbad00b",
+        ),
+        "equilibrium-magemin": (
+            "accepted",
+            "2089cbb42619ad19697341001bae627c4fd7c911a15fc3a2e3c1743c7f2b6f40",
+            "0be0278e1141cbc0ef6aacfe187675770451a6a7690554a5d8f5491c7d1c8b67",
+        ),
+        "internal-analytical-capture": (
+            "refused",
+            "RuntimeError",
+            "internal-analytical",
+        ),
+    }
+    gate_key = _r84_wide_finite_key(_freeze_gate_key())
+    cases: dict[str, tuple[str, dict[str, Any], dict[str, Any]]] = {
+        "gate-wide-finite": (
+            "freeze_gate_curve",
+            gate_key,
+            _valid_test_gate_payload(),
+        ),
+    }
+    for case_name, family, provider_id in (
+        (
+            "equilibrium-alphamelts",
+            RealBackendFamily.ALPHAMELTS,
+            "alphamelts-diagnostic",
+        ),
+        (
+            "equilibrium-thermoengine",
+            RealBackendFamily.THERMOENGINE,
+            "alphamelts-diagnostic",
+        ),
+        (
+            "equilibrium-magemin",
+            RealBackendFamily.MAGEMIN,
+            "magemin-shadow",
+        ),
+    ):
+        key, payload = _r84_differential_equilibrium_input(
+            family,
+            provider_id,
+        )
+        key = _r84_wide_finite_key(key)
+        cases[case_name] = ("equilibrium_post_record", key, payload)
+
+    assert set(cases) | {"internal-analytical-capture"} == set(parent_table)
+    for case_name, (artifact, key, payload) in cases.items():
+        db_path = tmp_path / f"{case_name}.sqlite"
+        store = PT0DeterminismStore("capture", db_path=db_path)
+        key_bytes = canonical_json_bytes(key)
+        key_hash = rrd._sha256(key_bytes)
+        payload_bytes = canonical_json_bytes(payload)
+        store._store(
+            artifact,
+            key,
+            payload,
+            law_disclosures=[],
+        )
+        with sqlite3.connect(db_path) as conn:
+            row = conn.execute(
+                f"SELECT key_bytes, payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert row is not None
+        stored_key_bytes, stored_payload_bytes = bytes(row[0]), bytes(row[1])
+        assert stored_key_bytes == key_bytes
+        assert stored_payload_bytes == payload_bytes
+        assert parent_table[case_name] == (
+            "accepted",
+            hashlib.sha256(stored_key_bytes).hexdigest(),
+            hashlib.sha256(stored_payload_bytes).hexdigest(),
+        )
+
+    internal_capture = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / "internal-analytical-capture.sqlite",
+    )
+    internal_sim = _build_pt0_sim(internal_capture)
+    internal_sim.start_campaign(CampaignPhase.C2A_STAGED)
+    internal_failed_result = EquilibriumResult(
+        temperature_C=internal_sim.melt.temperature_C,
+        pressure_bar=internal_sim.melt.p_total_mbar / 1000.0,
+        liquid_fraction=None,
+        phase_assemblage_available=False,
+        status="unavailable",
+    )
+    internal_result = EquilibriumResult(
+        temperature_C=internal_sim.melt.temperature_C,
+        pressure_bar=internal_sim.melt.p_total_mbar / 1000.0,
+        liquid_fraction=None,
+        phase_assemblage_available=False,
+        status="ok",
+    )
+    internal_capture.capture_equilibrium(
+        internal_sim,
+        internal_failed_result,
+    )
+    try:
+        internal_capture.capture_equilibrium(internal_sim, internal_result)
+    except RuntimeError as exc:
+        assert "internal-analytical" in str(exc)
+        refusal = ("refused", type(exc).__name__, "internal-analytical")
+    else:
+        refusal = ("accepted", "", "")
+    assert parent_table["internal-analytical-capture"] == refusal
+    assert internal_capture.summary()["capture_calls"] == 0
+    assert _persistent_artifact_count(
+        tmp_path / "internal-analytical-capture.sqlite",
+        "equilibrium_post_record",
+    ) == 0
 
 
 class _MemoryInterpolationCandidates:

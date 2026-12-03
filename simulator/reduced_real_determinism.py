@@ -1368,6 +1368,9 @@ class PT0DeterminismStore:
         ):
             self._mark_uncacheable_capture(sim)
             return
+        if not self._cached_real_binding_eligible(sim):
+            self._mark_uncacheable_capture(sim)
+            return
         if not _is_cacheable_equilibrium_result(result):
             self._mark_uncacheable_capture(sim)
             return
@@ -1395,9 +1398,6 @@ class PT0DeterminismStore:
                 sim,
                 reason=UncacheablePayload("equilibrium_post_record", key_hash),
             )
-            return
-        if not self._cached_real_binding_eligible(sim):
-            self._mark_uncacheable_capture(sim)
             return
         readback_policy_miss = False
         try:
@@ -3938,6 +3938,12 @@ class PT1PersistentEquilibriumStore:
                 key_hash=key_hash,
             )
         except PT1PersistentStoreCorrupt as exc:
+            raise UncacheablePayload(artifact, key_hash) from exc
+        try:
+            strict_payload_bytes = canonical_json_bytes(payload)
+            if strict_payload_bytes != payload_bytes:
+                raise ValueError("payload bytes differ from strict serialization")
+        except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
         payload_codec_version = _payload_codec_version(artifact)
         incoming_disclosures = _resolve_law_disclosures(law_disclosures)
@@ -8125,14 +8131,10 @@ def _ladder_indexability(
     query_key: Mapping[str, Any] | None = None,
 ) -> UncacheableKey | None:
     first_rung = rung_tag or PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0]
-    model = key.get("model", {})
-    replay_scope = key.get("replay_scope")
-    if "model" not in key and isinstance(replay_scope, Mapping):
-        model = replay_scope.get("model", {})
     try:
-        _json_ready(model, "$.model")
-    except PT0NonFinitePayload:
-        return UncacheableKey(first_rung, "model")
+        canonical_json_bytes(key)
+    except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError):
+        return UncacheableKey(first_rung, "key")
 
     if query_key is not None:
         source_indexability = _ladder_indexability(
@@ -8191,9 +8193,13 @@ def _ladder_indexability(
                     current_rung,
                     f"composition_mol_fraction.{species}",
                 )
+        snapped_controls = {"T_K"}
+        if _physics_ladder_coarsens_controls(current_rung):
+            snapped_controls.update(("pressure_bar", "pO2_bar"))
         for name, value in projected_control_values.items():
             if (
                 value is not None
+                and name in snapped_controls
                 and _sigfig_snap(controls[name], sig_figs) is None
             ):
                 return UncacheableKey(current_rung, f"controls.{name}")
