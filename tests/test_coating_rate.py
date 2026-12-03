@@ -630,7 +630,12 @@ def test_lunar_payload_preserves_extrapolated_mg_wall_pressure(
         include_wall_deposit_rate_diagnostics=include_diagnostics,
     ).run()
 
-    assert payload["status"] == "ok"
+    assert payload["status"] == "ok", (
+        f"status={payload.get('status')!r}; reason={payload.get('reason')!r}; "
+        f"error={payload.get('error_message')!r}; "
+        "refusal_diagnostic="
+        f"{str(payload.get('run_metadata', {}).get('refusal_diagnostic'))[:1200]}"
+    )
     assert len(payload["per_hour_summary"]) == 24
     pareto = payload["run_metadata"]["pressure_coating_pareto_diagnostic"]
     magnesium = pareto["by_species"]["Mg"]
