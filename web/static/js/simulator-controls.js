@@ -1111,6 +1111,26 @@ socket.on('campaign_complete_summary', (summary) => {
         table.appendChild(specRow);
     }
 
+    const flags = Array.isArray(summary.flags) ? summary.flags : [];
+    if (flags.length > 0) {
+        const flagRow = document.createElement('tr');
+        const flagLabel = document.createElement('td');
+        flagLabel.textContent = 'Campaign Flags';
+        const flagValue = document.createElement('td');
+        flagValue.textContent = flags.map((flag) => {
+            if (!flag || typeof flag !== 'object' || Array.isArray(flag)) {
+                return String(flag);
+            }
+            const code = String(flag.code || 'campaign_stop');
+            return flag.detail === undefined
+                ? code
+                : `${code}: ${JSON.stringify(flag.detail)}`;
+        }).join('; ');
+        flagRow.appendChild(flagLabel);
+        flagRow.appendChild(flagValue);
+        table.appendChild(flagRow);
+    }
+
     div.appendChild(table);
     details.appendChild(div);
     container.appendChild(details);

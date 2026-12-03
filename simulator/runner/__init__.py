@@ -60,6 +60,12 @@ from simulator.config import (
 from simulator.evaporation import EvaporationFluxRefusal
 from simulator.fidelity_vocabulary import canonicalize_fidelity_emission
 from simulator.feedstock_composition import iron_oxide_values
+from simulator.run_diagnostics import (
+    UNRESOLVED_RUN_DIAGNOSTIC_CODE,
+    unresolved_run_diagnostic,
+    serialize_diagnostic_flag,
+    serialize_diagnostic_flags,
+)
 from simulator.campaigns import (
     CampaignManager,
     CampaignPressureSetpointRefusal,
@@ -1356,16 +1362,131 @@ class PyrolysisRun:
         execution: RunExecution,
     ) -> dict:
         if execution.envelope_detail_unavailable:
-            return self._minimal_failure_output(execution)
-        try:
-            return self._build_output_detail(execution)
-        except Exception as exc:  # noqa: BLE001 -- failure reporting must survive
-            if execution.status not in {"failed", "refused"}:
-                raise
-            return self._minimal_failure_output(
-                execution,
-                detail=f"envelope detail unavailable: {_safe_exception_text(exc)}",
+            output = self._minimal_failure_output(execution)
+        else:
+            try:
+                output = self._build_output_detail(execution)
+            except Exception as exc:  # noqa: BLE001 -- failure reporting must survive
+                if execution.status not in {"failed", "refused"}:
+                    raise
+                output = self._minimal_failure_output(
+                    execution,
+                    detail=f"envelope detail unavailable: {_safe_exception_text(exc)}",
+                )
+        run_metadata = output.get("run_metadata")
+        if isinstance(run_metadata, dict):
+            def _optional_execution_diagnostics(
+                attribute: str,
+            ) -> tuple[
+                list[Mapping[str, Any]],
+                list[Mapping[str, Any]],
+            ]:
+                try:
+                    value = getattr(execution, attribute, None)
+                    if value is None:
+                        return [], []
+                    if isinstance(value, (str, bytes, Mapping)):
+                        raise TypeError(
+                            f"execution.{attribute} must be a sequence of mappings"
+                        )
+                    values = list(value)
+                except Exception as exc:  # noqa: BLE001 -- optional field
+                    return [], [unresolved_run_diagnostic(exc)]
+
+                projected = []
+                unresolved_entries = []
+                for index, value in enumerate(values):
+                    if attribute == "run_flags":
+                        projected.append(serialize_diagnostic_flag(value, index))
+                        continue
+                    try:
+                        if not isinstance(value, Mapping):
+                            raise TypeError(
+                                "execution.campaign_stops must contain mappings"
+                            )
+                        item = dict(value)
+                        for field_name, field_value in tuple(item.items()):
+                            if field_name == "flags":
+                                item[field_name] = serialize_diagnostic_flags(
+                                    field_value
+                                )
+                                continue
+                            try:
+                                item[field_name] = json.loads(json.dumps(
+                                    field_value,
+                                    allow_nan=False,
+                                ))
+                            except Exception as exc:  # noqa: BLE001 -- isolate field
+                                unresolved = unresolved_run_diagnostic(exc)
+                                item[field_name] = unresolved
+                                field_error = dict(unresolved)
+                                field_error["index"] = index
+                                field_error["field"] = field_name
+                                unresolved_entries.append(field_error)
+                        serialized = json.loads(json.dumps(item, allow_nan=False))
+                    except Exception as exc:  # noqa: BLE001 -- isolate entry
+                        serialized = unresolved_run_diagnostic(exc)
+                        serialized["index"] = index
+                        unresolved_entries.append(serialized)
+                        continue
+                    projected.append(serialized)
+                return projected, unresolved_entries
+
+            run_flags_result, run_flags_errors = (
+                _optional_execution_diagnostics("run_flags")
             )
+            campaign_stops_result, campaign_stops_errors = (
+                _optional_execution_diagnostics("campaign_stops")
+            )
+            run_flags = list(run_flags_result)
+            campaign_stops = list(campaign_stops_result)
+            run_flags.extend(run_flags_errors)
+            run_flags.extend(campaign_stops_errors)
+
+            def _nested_unresolved(value: Any) -> list[Mapping[str, Any]]:
+                found = []
+                stack = [value]
+                while stack:
+                    current = stack.pop()
+                    if isinstance(current, Mapping):
+                        if (
+                            current.get("kind") == "run_diagnostic"
+                            and current.get("code")
+                            == UNRESOLVED_RUN_DIAGNOSTIC_CODE
+                            and isinstance(current.get("error_type"), str)
+                            and current.get("error_type")
+                        ):
+                            found.append(current)
+                        stack.extend(reversed(tuple(current.values())))
+                    elif isinstance(current, (list, tuple)):
+                        stack.extend(reversed(current))
+                return found
+
+            nested_run_flags = [
+                diagnostic
+                for flag in run_flags
+                if isinstance(flag, Mapping)
+                for key, value in flag.items()
+                if key != "code"
+                for diagnostic in _nested_unresolved(value)
+            ]
+            nested_campaign_stop_flags = [
+                diagnostic
+                for stop in campaign_stops
+                if isinstance(stop, Mapping)
+                for diagnostic in _nested_unresolved(stop.get("flags", []))
+            ]
+            run_flags.extend(nested_run_flags)
+            run_flags.extend(nested_campaign_stop_flags)
+            if run_flags:
+                run_metadata["run_flags"] = run_flags
+            else:
+                run_metadata.pop("run_flags", None)
+            if campaign_stops:
+                run_metadata["campaign_stops"] = list(campaign_stops)
+            else:
+                run_metadata.pop("campaign_stops", None)
+        return output
 
     def _minimal_failure_output(
         self,
