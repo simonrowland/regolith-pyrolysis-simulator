@@ -2640,6 +2640,7 @@ class EvaporationMixin:
         flux_pressures: Mapping[str, float] | None = None,
         provider_diagnostic: Mapping[str, Any] | None = None,
         resolved_provider_species: Iterable[str] | None = None,
+        provider_status: Any = None,
         capacity_unavailable_by_species: Mapping[str, str] | None = None,
         include_unresolved_notices: bool = False,
         requested_species_ids: Iterable[str] | None = None,
@@ -2719,6 +2720,37 @@ class EvaporationMixin:
             or overlay.get('effective_pressure_zero_reason')
         )
         provider_was_called = provider_diagnostic is not None
+        provider_status_name = str(
+            provider_status
+            or (
+                provider_diagnostic.get('status')
+                if isinstance(provider_diagnostic, Mapping)
+                else ''
+            )
+            or ''
+        ).strip().lower()
+        provider_refusal_species = set()
+        if isinstance(provider_diagnostic, Mapping):
+            invalid_stoich = provider_diagnostic.get(
+                INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC, {}
+            )
+            if isinstance(invalid_stoich, Mapping):
+                provider_refusal_species.update(
+                    str(species) for species in invalid_stoich
+                )
+            named_species = provider_diagnostic.get('species')
+            if (
+                provider_status_name in {'refused', 'unavailable'}
+                and named_species is not None
+                and not _transport_only_unavailable_result(
+                    provider_status_name,
+                    provider_diagnostic,
+                )
+            ):
+                provider_refusal_species.add(str(named_species))
+        provider_refusal_requested = bool(
+            provider_refusal_species.intersection(pressures)
+        )
         evidence = {
             'batch_channel_states': channel_states,
             'net_driving_force_by_species': dict(
@@ -2853,13 +2885,24 @@ class EvaporationMixin:
             )
         else:
             # Live evaporation keeps typed non-debit channels alongside
-            # species-local unavailable channels in the flagged tier.
+            # species-local unavailable channels in the flagged tier. An
+            # eligible pressure is evidence only before dispatch; after an
+            # explicit provider-local failure, an omitted peer did not resolve.
             has_resolving_channel = bool(
                 resolved_species
-                or dispatchable_species
+                or (
+                    dispatchable_species
+                    and (not provider_was_called or not provider_refusal_requested)
+                )
                 or typed_non_debit_species
             )
         no_resolving_channel = not has_resolving_channel
+        provider_refusal_without_resolution = (
+            not capacity_solve
+            and provider_was_called
+            and provider_refusal_requested
+            and no_resolving_channel
+        )
         if (
             not error
             and not no_resolving_channel
@@ -2877,6 +2920,7 @@ class EvaporationMixin:
             and not error
             and unavailable_species
             and not hard_channel_refusal
+            and not provider_refusal_without_resolution
             and not positive_langmuir_drive
             and not failed_surface_closure
         ):
@@ -4495,6 +4539,23 @@ class EvaporationMixin:
         )
         if not isinstance(provider_control_overlay, Mapping):
             provider_control_overlay = selector_flux_overlay
+        requested_species_ids = (
+            getattr(vapour_batch, 'requested_species_ids', None)
+            if vapour_batch is not None
+            else None
+        )
+        equilibrium_zero_reason = (
+            None
+            if interpolated_provenance
+            else vapor_pressure_diagnostic.get('vapor_pressure_zero_reason')
+            or (getattr(equilibrium, 'diagnostics', {}) or {}).get(
+                'vapor_pressure_zero_reason'
+            )
+        )
+        effective_pressure_zero_reason = (
+            effective_pressure_source.physical_zero_reason
+        )
+        surface_closure_failures = {}
         outcome = _take_vapour_batch_terminal_outcome(self)
         if outcome is None:
             # Resolver test doubles retain the public six-value seam. The
@@ -4534,11 +4595,7 @@ class EvaporationMixin:
                 selector_overlay=selector_flux_overlay,
                 flux_pressures=vapor_pressures,
                 include_unresolved_notices=True,
-                requested_species_ids=(
-                    getattr(vapour_batch, 'requested_species_ids', None)
-                    if vapour_batch is not None
-                    else None
-                ),
+                requested_species_ids=requested_species_ids,
                 liquid_fraction=liquid_fraction,
                 temperature_K=T_K,
                 equilibrium_status=(
@@ -4546,19 +4603,8 @@ class EvaporationMixin:
                     if interpolated_provenance
                     else getattr(equilibrium, 'status', None)
                 ),
-                equilibrium_zero_reason=(
-                    None
-                    if interpolated_provenance
-                    else vapor_pressure_diagnostic.get(
-                        'vapor_pressure_zero_reason'
-                    )
-                    or (getattr(equilibrium, 'diagnostics', {}) or {}).get(
-                        'vapor_pressure_zero_reason'
-                    )
-                ),
-                effective_pressure_zero_reason=(
-                    effective_pressure_source.physical_zero_reason
-                ),
+                equilibrium_zero_reason=equilibrium_zero_reason,
+                effective_pressure_zero_reason=effective_pressure_zero_reason,
                 surface_closure_failures=surface_closure_failures,
             )
         resolved_channel_states = flux_overlay_report.get(
@@ -4896,22 +4942,61 @@ class EvaporationMixin:
         if isinstance(langmuir_notice, dict):
             diagnostic["langmuir_surface_oxygen"] = langmuir_notice
         self._last_evaporation_flux_diagnostic = diagnostic
+        provider_status = getattr(kernel_result, 'status', None)
+        provider_resolved_species = _provider_resolved_flux_species(
+            diagnostic,
+            flux_overlay_report,
+            provider_status=provider_status,
+        )
         provider_unavailable = _record_unavailable_provider_flux_channels(
             self,
             diagnostic,
             flux_overlay_report,
             expected_species=vapor_pressures,
             flux=flux,
-            provider_status=getattr(kernel_result, 'status', None),
+            provider_status=provider_status,
+            resolved_species=provider_resolved_species,
         )
         provider_refusal = _provider_flux_outcome_refusal(
-            kernel_result.status,
+            provider_status,
             diagnostic,
             provider_unavailable,
             provider_warnings=getattr(kernel_result, 'warnings', ()) or (),
         )
         if provider_refusal is not None:
             raise provider_refusal
+        final_provider_outcome = EvaporationMixin._vapour_batch_resolution_outcome(
+            self,
+            resolve_error,
+            flux_overlay_report,
+            selector_overlay=selector_flux_overlay,
+            flux_pressures=vapor_pressures,
+            provider_diagnostic=diagnostic,
+            resolved_provider_species=provider_resolved_species,
+            provider_status=provider_status,
+            include_unresolved_notices=True,
+            requested_species_ids=requested_species_ids,
+            liquid_fraction=liquid_fraction,
+            temperature_K=T_K,
+            equilibrium_status=(
+                None
+                if interpolated_provenance
+                else getattr(equilibrium, 'status', None)
+            ),
+            equilibrium_zero_reason=equilibrium_zero_reason,
+            effective_pressure_zero_reason=effective_pressure_zero_reason,
+            surface_closure_failures=surface_closure_failures,
+        )
+        if final_provider_outcome.refusal is not None:
+            refusal_diagnostic = {
+                **diagnostic,
+                **final_provider_outcome.refusal.diagnostic,
+            }
+            self._last_evaporation_flux_diagnostic = refusal_diagnostic
+            raise EvaporationFluxRefusal(
+                final_provider_outcome.refusal.reason,
+                refusal_diagnostic,
+            )
         continuum_notice = diagnostic.get('continuum_extrapolation_notice')
         condensation_model = getattr(self, 'condensation_model', None)
         if continuum_notice and condensation_model is not None:

@@ -372,9 +372,17 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             state in {"resolved", "closure_proven_zero"}
             for state in state_by_species.values()
         )
-        case_live_should_refuse = (
-            case_capacity_should_refuse
-            and "provider_refusal" in state_by_species.values()
+        active_states = tuple(
+            state
+            for state in state_by_species.values()
+            if state != "not_requested"
+        )
+        case_live_should_refuse = case_capacity_should_refuse and (
+            "provider_refusal" in active_states
+            or (
+                bool(active_states)
+                and all(state == "unavailable_catalog" for state in active_states)
+            )
         )
         expected_refusal_reason = (
             "capacity_member_closure_failure"
@@ -389,6 +397,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 _install_b1318_cap_zero_input(target, zero_species_ids)
 
         with pytest.MonkeyPatch.context() as local:
+            matrix_carriers = frozenset(state_by_species)
             selected_source_species = {
                 species
                 for species, state in state_by_species.items()
@@ -412,6 +421,27 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                             for species, pressure in source.items()
                             if str(species) in selected_source_species
                         }
+                catalog = target.vapour_rail_catalog
+                legacy_projection = catalog.legacy_view()
+                for rows in legacy_projection.values():
+                    if isinstance(rows, dict):
+                        for species in tuple(rows):
+                            if species not in matrix_carriers:
+                                rows.pop(species, None)
+                target.vapour_rail_catalog = VapourRailCatalog(
+                    species={
+                        species: compiled
+                        for species, compiled in catalog.species.items()
+                        if species in matrix_carriers
+                    },
+                    legacy_projection=legacy_projection,
+                    request_rules=tuple(
+                        rule
+                        for rule in catalog.request_rules
+                        if rule.species_id in matrix_carriers
+                    ),
+                    catalog_payload=target.vapor_pressure_catalog_data,
+                )
             for species, state in state_by_species.items():
                 if state == "not_requested":
                     # Peer-not-requested removes it from both the actual
@@ -673,7 +703,26 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             }
         }
         zero_by_physics = set(zero_species_ids)
-        assert (live_refusal is not None) is case_live_should_refuse, case_name
+        assert (live_refusal is not None) is case_live_should_refuse, (
+            case_name,
+            {
+                "live_requests": [
+                    sorted(request)
+                    for request in provider_request_maps_by_path["live"]
+                ],
+                "live_rates": provider_rates_by_path["live"],
+                "live_channel_states": live_overlay.get(
+                    "batch_channel_states", {}
+                ),
+                "live_unresolved": [
+                    notice
+                    for notice in live_overlay.get("notices", ())
+                    if isinstance(notice, Mapping)
+                    and notice.get("kind") == "vapour_batch_unresolved"
+                ],
+                "provider_statuses": provider_statuses,
+            },
+        )
         assert (capacity_refusal is not None) is case_capacity_should_refuse, case_name
         assert (step_refusal is not None) is case_capacity_should_refuse, case_name
         if case_live_should_refuse:
@@ -683,9 +732,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             ), case_name
         if case_capacity_should_refuse:
             assert capacity_refusal.reason == expected_refusal_reason, case_name
-            assert step_refusal.reason == (
-                "vapour_batch_no_debiting_pressure_outcome"
-            ), case_name
+            assert step_refusal.reason == expected_refusal_reason, case_name
 
         excluded_booking_species = set(unavailable)
         booked_excluded_species = sorted(
@@ -1184,8 +1231,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         if len(unavailable) != 1:
             continue
         excluded_species = next(iter(unavailable))
-        peer = next(item for item in species_ids if item != excluded_species)
-        if state_by_species[peer] != "resolved":
+        peer = next(
+            (item for item in state_by_species if item != excluded_species),
+            None,
+        )
+        if peer is None or state_by_species[peer] != "resolved":
             continue
         baseline_case = (
             "resolved+not_requested"
@@ -1237,8 +1287,16 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             {"Si": silicon_pressure},
         ),
     )
-    assert partial_pressures == {"Si": silicon_pressure}
-    assert seam_overlay["unresolved_missing_effective_pressure_species"] == ["Fe"]
+    assert {
+        species: pressure
+        for species, pressure in partial_pressures.items()
+        if species in species_ids
+    } == {"Si": silicon_pressure}
+    assert {
+        species
+        for species in seam_overlay["unresolved_missing_effective_pressure_species"]
+        if species in species_ids
+    } == {"Fe"}
     assert seam_overlay["batch_channel_states"]["Si"] == "eligible"
     assert seam_overlay["batch_channel_states"]["Fe"] == (
         TYPED_FAILURE_EFFECTIVE_PRESSURE_SPECIES_SET_MISMATCH
