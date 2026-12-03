@@ -33,6 +33,8 @@ from simulator.battery.score import (
     is_store_stamp_payload,
 )
 from simulator.battery.reality_panel import (
+    EXPOSURE_CLASS_ORDER,
+    load_reality_panel_report,
     partition_panel_rows,
     reality_panel_markdown_lines,
     reality_panel_report_payloads,
@@ -625,15 +627,19 @@ def _observation_id(row: Mapping[str, Any]) -> str:
 
 
 def _scored_leaderboard_row(
-    row: Mapping[str, Any], *, source: str | None = None
+    row: Mapping[str, Any],
+    *,
+    source: str | None,
+    row_rail: str,
+    row_species: str,
+    row_engine: str,
+    operation: str,
+    unit_label: str,
+    temperature: Any,
 ) -> dict[str, Any] | None:
-    row_rail = str(row.get("rail") or "")
-    row_species = _row_formula(row)
-    row_engine = _row_engine(row)
     if not row_rail or not row_species:
         return None
     numeric = _mapping(row.get("numeric"))
-    operation, unit_label = _metric_unit(numeric)
     residual = _number(numeric.get("value"))
     residual_decimal = _hero_decimal(numeric.get("value"))
     if residual is None or residual_decimal is None:
@@ -663,11 +669,7 @@ def _scored_leaderboard_row(
         "flagged": bool(flags),
         "observation_id": observation_id,
         "source": source or source_id_for_row(row) or "unknown",
-        "T_K": (
-            None
-            if (temperature := _hero_metric_temperature(row)) is None
-            else float(temperature)
-        ),
+        "T_K": None if temperature is None else float(temperature),
         "observed": None if observed_decimal is None else float(observed_decimal),
         "predicted": None if predicted_decimal is None else float(predicted_decimal),
         "flags": flags,
@@ -1009,7 +1011,16 @@ def _leaderboard_with_panel_report(
                     and float(temperature) > temperature_filter["max"]
                 ):
                     continue
-        scored_row = _scored_leaderboard_row(row, source=source)
+        scored_row = _scored_leaderboard_row(
+            row,
+            source=source,
+            row_rail=row_rail,
+            row_species=row_species,
+            row_engine=row_engine,
+            operation=operation,
+            unit_label=unit_label,
+            temperature=temperature,
+        )
         if scored_row is not None:
             scored_rows.append(scored_row)
 
@@ -1088,6 +1099,7 @@ def _leaderboard_with_panel_report(
 def leaderboard(
     rows: Sequence[Mapping[str, Any]] | Iterator[Mapping[str, Any]],
     *,
+    reality_panel_path: Path | None = None,
     feedstock: str = "lunar_mare_low_ti",
     engine: str | Sequence[str] | None = None,
     level: str = "row",
@@ -1118,6 +1130,10 @@ def leaderboard(
         tmin_K=tmin_K,
         tmax_K=tmax_K,
     )
+    if reality_panel_path is not None:
+        reality_panel = load_reality_panel_report(reality_panel_path)
+        if reality_panel is not None:
+            result["reality_panels"] = reality_panel
     return result
 
 
@@ -1338,6 +1354,7 @@ def _reality_panel_csv_text(panel: Mapping[str, Any]) -> str:
         "n_banded",
         "match_rate_label",
         "rms_dex",
+        "mean_dex",
         "median_dex",
         "median_abs_dex",
         "band_width_dex",
@@ -1353,7 +1370,7 @@ def _reality_panel_csv_text(panel: Mapping[str, Any]) -> str:
     writer.writeheader()
     classes = _mapping(panel.get("classes"))
     headline_rows = _sequence(panel.get("headline_rows"))
-    for exposure_class in ("diagnosis-exposed", "independent"):
+    for exposure_class in EXPOSURE_CLASS_ORDER:
         summary = _mapping(classes.get(exposure_class))
         writer.writerow(
             {
@@ -1403,6 +1420,7 @@ def _reality_panel_csv_text(panel: Mapping[str, Any]) -> str:
                             "n_banded",
                             "match_rate_label",
                             "rms_dex",
+                            "mean_dex",
                             "median_dex",
                             "median_abs_dex",
                             "band_width_dex",
@@ -1460,6 +1478,12 @@ def main(argv: Sequence[str] | None = None) -> int:
         public_rows, _held_out_rows = partition_panel_rows(source_rows)
         reality_panel = reality_panel_report_payloads(
             source_rows, observations=None, engines=()
+        )
+        reality_panel = (
+            load_reality_panel_report(
+                args.archive.parent / "reality-panels.json"
+            )
+            or reality_panel
         )
         result, reality_panel = _leaderboard_with_panel_report(
             _with_refusal_attribution(

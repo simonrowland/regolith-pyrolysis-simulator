@@ -1,10 +1,12 @@
 from __future__ import annotations
 
 import json
+import re
 import tarfile
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
+from types import SimpleNamespace
 
 from scripts import battery_score as scorer_cli
 import simulator.battery.score as score_module
@@ -27,7 +29,9 @@ from simulator.battery.leaderboard import (
     leaderboard,
     main,
 )
-from simulator.battery.reality_panel import reality_panel_report_payloads
+from simulator.battery.reality_panel import (
+    reality_panel_report_payloads,
+)
 from simulator.battery.records import DecisionBand, ResidualNumeric, ResidualRefusal
 from simulator.battery.score import (
     ScoreContext,
@@ -354,8 +358,373 @@ def test_three_valid_independent_rows_report_shared_band_statistics() -> None:
     assert aggregate["n"] == 3
     assert aggregate["n_banded"] == 3
     assert aggregate["band_width_dex"] == "0.3"
+    assert aggregate["mean_dex"] == "0.2"
+    assert "median_dex" not in aggregate
+    assert "median_abs_dex" not in aggregate
     assert aggregate["rms_over_band"] is not None
     assert aggregate["match_rate"] == 1.0
+
+
+def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_values(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    source = "kems-023-demaria-1973"
+    residual_values = ("0.123456789", "-0.456789123", "0.987654321")
+    predictions = ("1234567.89", "2345678.91", "3456789.12")
+    rows = []
+    for index, (residual, prediction) in enumerate(
+        zip(residual_values, predictions), start=1
+    ):
+        row = _row(source, f"{source}::panel-sentinel-{index}", value=residual)
+        row["key"] = (
+            f"{source}::panel-sentinel-{index}::p_sat::vapour::"
+            "internal-analytical"
+        )
+        row["score_eligible"] = True
+        row["candidate_observation"]["value"]["point"] = prediction
+        row["numeric"]["decision_band"] = {
+            "unit": "dimensionless",
+            "value": "0.30",
+        }
+        rows.append(row)
+
+    root = tmp_path / "score-root"
+    battery = root / "data" / "battery"
+    battery.mkdir(parents=True)
+    context = ScoreContext({}, {}, {}, root=root)
+    stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "fixture",
+        "rows_in": 3,
+        "observations": 3,
+        "works": 1,
+        "experiments": 1,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
+    monkeypatch.setattr(
+        scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None
+    )
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
+    monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
+    monkeypatch.setattr(
+        scorer_cli,
+        "format_nasa9_fit_comparison_stratum",
+        lambda report, _data: report,
+    )
+    monkeypatch.setattr(
+        scorer_cli, "nasa9_fit_comparison_report_data", lambda rows: tuple(rows)
+    )
+
+    def empty_compilation_comparisons(_context, path, **_kwargs):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+
+    monkeypatch.setattr(
+        scorer_cli,
+        "_write_compilation_comparisons_jsonl",
+        empty_compilation_comparisons,
+    )
+
+    def score_fixture(score_context, path, *, root, engines, **_kwargs):
+        stream = score_module._ResidualJsonlStream(
+            path, root=root, observations=score_context.observations
+        )
+        try:
+            if not _kwargs.get("measured_only"):
+                for row in rows:
+                    stream.append_payload_line(
+                        json.dumps(row, sort_keys=True, separators=(",", ":")).encode()
+                    )
+            stream.finalize(context=score_context, engines=engines)
+            assert stream.report_aggregate is not None
+            metadata = SimpleNamespace(
+                family_band_values=stream.band_values,
+                headline_band_values=stream.headline_band_values,
+                tier_band_values=stream.tier_band_values,
+                aggregate=stream.report_aggregate,
+                engine_cache_counters={},
+                engine_cache_runtime_identities={},
+                shard_failures=(),
+                static_refusals=stream.static_refusals,
+                selected_reference_count=0,
+                selected_reference_ids=frozenset(),
+            )
+            return stream.count, metadata
+        finally:
+            stream.close()
+
+    monkeypatch.setattr(scorer_cli, "_score_store_to_jsonl", score_fixture)
+    engine_cache_path = root / "engine-cache.sqlite"
+    assert scorer_cli.main(
+        ["--root", str(root), "--engine-cache", str(engine_cache_path)]
+    ) == 0
+    sidecar_path = battery / "reality-panels.json"
+    assert sidecar_path.is_file()
+    score_report = (battery / "score-report.md").read_text(encoding="utf-8")
+    scored_summary = (battery / "score-summary.json").read_text(encoding="utf-8")
+    scored_sidecar = sidecar_path.read_text(encoding="utf-8")
+
+    assert scorer_cli.main(
+        [
+            "--root",
+            str(root),
+            "--engine-cache",
+            str(engine_cache_path),
+            "--report-only",
+        ]
+    ) == 0
+    report_only = (battery / "score-report.md").read_text(encoding="utf-8")
+    summary = (battery / "score-summary.json").read_text(encoding="utf-8")
+    sidecar = sidecar_path.read_text(encoding="utf-8")
+
+    monkeypatch.setattr(
+        scorer_cli.subprocess,
+        "run",
+        lambda *_args, **_kwargs: SimpleNamespace(stdout="fixture-head\n"),
+    )
+    assert scorer_cli.main(
+        [
+            "--root",
+            str(root),
+            "--engine-cache",
+            str(engine_cache_path),
+            "--engines",
+            "internal-analytical",
+            "--measured-headline",
+        ]
+    ) == 0
+    measured_summary = (battery / "score-summary.json").read_text(encoding="utf-8")
+    measured_report = (battery / "score-report.md").read_text(encoding="utf-8")
+    assert json.loads(measured_summary)["reality_panels"] == json.loads(sidecar)
+    assert "## Reality panel: reality-panel-v1" in measured_report
+
+    leaderboard_json = battery / "leaderboard.json"
+    assert main(
+        [
+            "--archive",
+            str(battery / "residuals.jsonl"),
+            "--feedstock",
+            "all",
+            "--format",
+            "json",
+            "--out",
+            str(leaderboard_json),
+        ]
+    ) == 0
+    python_result = leaderboard(
+        (),
+        feedstock="all",
+        level="row",
+        limit=10,
+        reality_panel_path=sidecar_path,
+    )
+    python_markdown = _markdown(
+        python_result, reality_panel=python_result["reality_panels"]
+    )
+    leaderboard_csv = battery / "leaderboard.csv"
+    assert main(
+        [
+            "--archive",
+            str(battery / "residuals.jsonl"),
+            "--feedstock",
+            "all",
+            "--format",
+            "csv",
+            "--out",
+            str(leaderboard_csv),
+        ]
+    ) == 0
+    panel_csv = battery / "leaderboard-reality-panels.csv"
+    leaderboard_markdown = battery / "leaderboard-report.md"
+    assert main(
+        [
+            "--archive",
+            str(battery / "residuals.jsonl"),
+            "--feedstock",
+            "all",
+            "--format",
+            "md",
+            "--out",
+            str(leaderboard_markdown),
+        ]
+    ) == 0
+    leaderboard_data_json = battery / "leaderboard-report.json"
+    artifacts = (
+        battery / "residuals.jsonl",
+        battery / "compilation-comparisons.jsonl",
+        battery / "score-summary.json",
+        battery / "score-report.md",
+        battery / "score-history.jsonl",
+        sidecar_path,
+        leaderboard_json,
+        leaderboard_csv,
+        panel_csv,
+        leaderboard_markdown,
+        leaderboard_data_json,
+    )
+    assert all(path.is_file() for path in artifacts)
+    assert json.loads(summary)["reality_panels"] == json.loads(sidecar)
+    assert json.loads(leaderboard_json.read_text(encoding="utf-8"))[
+        "reality_panels"
+    ] == json.loads(sidecar)
+    assert python_result["reality_panels"] == json.loads(sidecar)
+    assert "## Reality panel: reality-panel-v1" in score_report
+    assert "## Reality panel: reality-panel-v1" in report_only
+
+    forbidden = {
+        Decimal(value) for value in residual_values
+    } | {abs(Decimal(value)) for value in residual_values} | {
+        Decimal(value) for value in predictions
+    }
+    number_pattern = re.compile(
+        r"(?<![A-Za-z0-9_.])[-+]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][-+]?\d+)?"
+    )
+    for artifact in artifacts:
+        rendered = artifact.read_text(encoding="utf-8")
+        for token in number_pattern.findall(rendered):
+            if Decimal(token) in forbidden:
+                raise AssertionError(f"{artifact.name} disclosed a held-out value")
+    for name, rendered in (
+        ("score summary", scored_summary),
+        ("score report", score_report),
+        ("report-only summary", summary),
+        ("report-only", report_only),
+        ("measured headline", measured_summary),
+        ("measured report", measured_report),
+        ("panel sidecar", scored_sidecar),
+        ("Python leaderboard", json.dumps(python_result)),
+        ("Python leaderboard Markdown", python_markdown),
+        ("leaderboard Markdown", leaderboard_markdown.read_text(encoding="utf-8")),
+    ):
+        for token in number_pattern.findall(rendered):
+            if Decimal(token) in forbidden:
+                raise AssertionError(f"{name} disclosed a held-out value")
+
+
+def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
+    tmp_path: Path, monkeypatch
+) -> None:
+    source = "kems-023-demaria-1973"
+    hidden_key = f"{source}::HELDOUT_PIN_SENTINEL::p_sat::vapour::internal-analytical"
+    public_key = "public-source::PUBLIC_PIN_SENTINEL::p_sat::vapour::internal-analytical"
+    hidden_centre = "876543.210987"
+    hidden_band = "0.271828"
+    stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "fixture",
+        "rows_in": 0,
+        "observations": 0,
+        "works": 0,
+        "experiments": 0,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    root = tmp_path / "pin-root"
+    battery = root / "data" / "battery"
+    battery.mkdir(parents=True)
+    pins = {
+        "never_widen": True,
+        "key_map": {},
+        "pin_band_records": [
+            {
+                "key": hidden_key,
+                "expected_outcome": "match",
+                "evidence": "held-out test fixture",
+                "centre": hidden_centre,
+                "metric": {"operation": "dex", "unit": "dimensionless"},
+                "pin_band": {"value": hidden_band, "unit": "dimensionless"},
+            },
+            {
+                "key": public_key,
+                "expected_outcome": "match",
+                "evidence": "public test fixture",
+                "centre": "0.125",
+                "metric": {"operation": "dex", "unit": "dimensionless"},
+                "pin_band": {"value": "0.05", "unit": "dimensionless"},
+            },
+        ],
+    }
+    (battery / "pins.yaml").write_text(json.dumps(pins), encoding="utf-8")
+    context = ScoreContext({}, {}, {}, root=root)
+    monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
+    monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
+    monkeypatch.setattr(
+        scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None
+    )
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
+    monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
+    monkeypatch.setattr(
+        scorer_cli,
+        "format_nasa9_fit_comparison_stratum",
+        lambda report, _data: report,
+    )
+    monkeypatch.setattr(
+        scorer_cli, "nasa9_fit_comparison_report_data", lambda rows: tuple(rows)
+    )
+
+    def empty_compilation_comparisons(_context, path, **_kwargs):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+
+    monkeypatch.setattr(
+        scorer_cli,
+        "_write_compilation_comparisons_jsonl",
+        empty_compilation_comparisons,
+    )
+
+    def empty_score(score_context, path, *, engines, **_kwargs):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        partial = path.with_name(path.name + ".partial")
+        partial.write_text(json.dumps(stamp) + "\n", encoding="utf-8")
+        aggregate = score_module._ScorePayloadAccumulator(score_context, engines)
+        return 0, SimpleNamespace(
+            family_band_values={},
+            headline_band_values={},
+            tier_band_values={},
+            aggregate=aggregate,
+            engine_cache_counters={},
+            engine_cache_runtime_identities={},
+            shard_failures=(),
+            static_refusals=(),
+            selected_reference_count=0,
+            selected_reference_ids=frozenset(),
+        )
+
+    monkeypatch.setattr(scorer_cli, "_score_store_to_jsonl", empty_score)
+    engine_cache_path = root / "engine-cache.sqlite"
+    assert scorer_cli.main(
+        ["--root", str(root), "--engine-cache", str(engine_cache_path)]
+    ) == 0
+    normal_report = (battery / "score-report.md").read_text(encoding="utf-8")
+
+    (battery / "residuals.jsonl").write_text(
+        json.dumps(stamp) + "\n", encoding="utf-8"
+    )
+    assert scorer_cli.main(
+        [
+            "--root",
+            str(root),
+            "--engine-cache",
+            str(engine_cache_path),
+            "--report-only",
+        ]
+    ) == 0
+    report_only = (battery / "score-report.md").read_text(encoding="utf-8")
+
+    for report in (normal_report, report_only):
+        assert public_key in report
+        assert "no_live_residual_for_reference" in report
+        for sentinel in (hidden_key, hidden_centre, hidden_band):
+            assert sentinel not in report
 
 
 def test_reality_panel_sentinel_is_absent_from_every_report_path(
