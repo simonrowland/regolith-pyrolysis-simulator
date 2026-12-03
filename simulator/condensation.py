@@ -4665,6 +4665,17 @@ class CondensationModel:
                 accumulated_alpha_by_species,
                 accumulated_alpha_provenance,
             )
+            # Provenance is run-cumulative even when a later route updates
+            # the record for a surface with a different alpha source.
+            prior_source_classes = self.last_sticking_alpha_provenance_notice.get(
+                'source_classes',
+                (),
+            )
+            if prior_source_classes:
+                sticking_notice['source_classes'] = sorted(
+                    set(sticking_notice.get('source_classes', ()))
+                    | {str(source_class) for source_class in prior_source_classes}
+                )
             wall_carrier_authority_by_species: dict[str, dict[str, Any]] = {}
             wall_carrier_lineage_by_deposited_species: dict[str, Any] = {}
             for species, deposited_kg in wall_deposit_by_species.items():
