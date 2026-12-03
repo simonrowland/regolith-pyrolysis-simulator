@@ -1,4 +1,4 @@
-"""Full-store parity probe for printed uncertainty scoring."""
+"""Full-store parity probe for printed and graph-derived uncertainty scoring."""
 
 from __future__ import annotations
 
@@ -40,7 +40,19 @@ def test_printed_uncertainty_green_parity_probe() -> None:
 
     for observation in observations.values():
         uncertainty = observation.uncertainty
-        if uncertainty.kind is not UncertaintyKind.PRINTED:
+        uncertainty_relation = (
+            None
+            if uncertainty.derivation is None
+            else uncertainty.derivation.relation
+        )
+        graph_digitization_allowance = (
+            uncertainty.kind is UncertaintyKind.DERIVED
+            and uncertainty_relation == "graph_digitization_allowance"
+        )
+        if (
+            uncertainty.kind is not UncertaintyKind.PRINTED
+            and not graph_digitization_allowance
+        ):
             continue
 
         identity = observation.identity
@@ -56,7 +68,7 @@ def test_printed_uncertainty_green_parity_probe() -> None:
         band_unit = None
         refusal_reason = None
 
-        if quantity is not None:
+        if quantity is not None and uncertainty.kind is UncertaintyKind.PRINTED:
             parser_kwargs = {
                 "exact_fields": _exact_fields(observation, quantity),
             }
@@ -107,6 +119,8 @@ def test_printed_uncertainty_green_parity_probe() -> None:
             "source": observation.source_id,
             "observation_id": observation.observation_id,
             "quantity": None if quantity is None else quantity.value,
+            "uncertainty_kind": uncertainty.kind.value,
+            "uncertainty_relation": uncertainty_relation,
             "output_unit": output_unit,
             "unit": resolved_unit,
             "band_value": band_value,
@@ -114,7 +128,10 @@ def test_printed_uncertainty_green_parity_probe() -> None:
             "outcome": "scored" if refusal_reason is None else "refusal",
             "refusal_reason": refusal_reason,
         }
-        if quantity in score_module._CONVERTED_PRINTED_UNIT_QUANTITIES:
+        if (
+            uncertainty.kind is UncertaintyKind.PRINTED
+            and quantity in score_module._CONVERTED_PRINTED_UNIT_QUANTITIES
+        ):
             row["printed_uncertainty_text"] = score_module._uncertainty_original(
                 uncertainty
             )
