@@ -1538,7 +1538,8 @@ def _liquid_standard_measured_activity(
 
     conversion_details = dict(
         field.split("=", 1)
-        for field in conversion_notice.reason.split("; ")
+        for diagnostic in (conversion_notice.reason, conversion_notice.band or "")
+        for field in diagnostic.split("; ")
         if "=" in field
     )
     delta_g_fus_kJ_per_mol = conversion_details["DeltaG_fus"].removesuffix(

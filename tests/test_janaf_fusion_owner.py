@@ -30,6 +30,58 @@ def test_chromia_fusion_matches_printed_janaf_1800_k_rows():
     assert janaf_fusion_energy("Cr2O3", Decimal("1800")).delta_g_fus_kJ_per_mol == Decimal("37.801")
 
 
+def test_sio2_accepted_melting_anchor_matches_o038_page():
+    """Chase 1998 JANAF O-038 prints the high-cristobalite fusion marker.
+
+    The O-038 high-cristobalite -> liquid marker is 1996 +/- 5 K; the owner
+    carries that printed point and half-width on JANAFFusionEnergy.
+    """
+    fusion = janaf_fusion_energy("SiO2", Decimal("1996"))
+
+    # Re-derived from the O-038 high-cristobalite -> liquid marker: its printed
+    # nominal temperature is 1996 K and its printed uncertainty is +/- 5 K.
+    assert fusion.accepted_melting_temperature_K == Decimal("1996")
+    assert fusion.accepted_melting_temperature_uncertainty_K == Decimal("5")
+
+
+def test_sio2_quartz_pair_uses_its_accepted_melting_anchor():
+    from simulator.reference_data.janaf import _janaf_fusion_energy_for_pair
+
+    fusion = _janaf_fusion_energy_for_pair(
+        "SiO2", "O-037", "O-038", Decimal("1500")
+    )
+
+    # JANAF O-038's 1696.000 "II <--> LIQUID" marker selects this pair's
+    # metastable anchor. O-037 p. 37 (folio 1753) prints 1696 +/- 50 K and
+    # Δ_fus H°=7.699 +/- 0.8 kJ/mol for high quartz -> liquid; O-038 repeats
+    # the metastable 1696 +/- 50 K marker. The pair's dS uncertainty is
+    # 0.8*1000/1696 = 0.471698113207547... J/(mol K). At 1500 K,
+    # σ_dG=0.8*(1-1500/1696)=0.092452830188679... kJ/mol.
+    assert fusion.accepted_melting_temperature_K == Decimal("1696")
+    assert fusion.accepted_melting_temperature_uncertainty_K == Decimal("50")
+    assert (
+        fusion.sigma_delta_g_fus_kJ_per_mol
+        == Decimal("0.09245283018867924528301886792")
+    )
+    assert fusion.uncertainty_locator is not None
+    assert fusion.uncertainty_locator.page == 37
+    assert fusion.uncertainty_locator.published_page == 1753
+    assert fusion.uncertainty_locator.table == "O-037"
+    assert (
+        fusion.delta_s_fus_uncertainty_J_per_mol_K
+        == Decimal("0.4716981132075471698113207547")
+    )
+    assert "dS_fus_sigma=0.4716981132075471698113207547 J/(mol K)" in (
+        fusion.uncertainty_diagnostic
+    )
+
+    at_accepted_anchor = _janaf_fusion_energy_for_pair(
+        "SiO2", "O-037", "O-038", Decimal("1696")
+    )
+    # dS=dH/T_fus makes the propagated dG uncertainty zero at nominal T_fus.
+    assert at_accepted_anchor.sigma_delta_g_fus_kJ_per_mol == Decimal("0")
+
+
 @pytest.mark.parametrize("oxide", ["FeO", "Cr2O3", "TiO2", "Al2O3", "SiO2(II)"])
 def test_fusion_correction_vanishes_at_its_table_crossing(oxide):
     fusion = janaf_fusion_energy(oxide, Decimal("1773.15"))
