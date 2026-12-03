@@ -4822,7 +4822,13 @@ class CondensationModel:
                 )
             if reactive_alkali:
                 sticking_notice['reactive_alkali_silica_by_species'] = copy.deepcopy(reactive_alkali)
-            self.last_sticking_alpha_provenance_notice = copy.deepcopy(sticking_notice)
+            # This notice accumulates route provenance until the run-boundary
+            # reset. An empty route has no newer alpha records and must not
+            # erase records already observed in this run.
+            if sticking_notice:
+                self.last_sticking_alpha_provenance_notice = copy.deepcopy(
+                    sticking_notice
+                )
             if sticking_notice and self.operating_history:
                 self.operating_history[-1][
                     'wall_sticking_alpha_provenance_notice'
