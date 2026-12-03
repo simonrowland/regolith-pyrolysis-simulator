@@ -48,12 +48,13 @@ from simulator.core import (
     MeltState,
     PyrolysisSimulator,
 )
-from simulator.state import MOLAR_MASS
+from simulator.state import CampaignPhase, MOLAR_MASS
 from simulator.vapour_rail.nasa_cea import WallSaturationLawRefusal
 from simulator.vapour_rail.wall_saturation import (
     ranked_wall_saturations,
     resolve_wall_saturation,
 )
+from tests.chemistry.conftest import _build_sim
 from tests.chemistry.test_wall_saturation_law import (
     _HOT_TRAIN,
     _MISSING_THERMO,
@@ -968,3 +969,251 @@ def test_zero_flow_route_counts_na_closure_without_deposit() -> None:
             "relative_error": None,
         }
     assert history["no_advective_parcel_count"] == len(walls) + len(stages)
+
+
+def _transition_o2_mol(transition, side):
+    return math.fsum(
+        lot.species_moles_for().get("O2", 0.0)
+        for lot in getattr(transition, side)
+        if lot.account == _OVERHEAD
+    )
+
+
+def _transition_flags(transition):
+    return tuple(
+        flag
+        for lot in (*transition.debits, *transition.credits)
+        for flag in lot.meta.get("flags", ())
+    )
+
+
+def _assert_lot_flag(transition, *, code, factor):
+    lots = (*transition.debits, *transition.credits)
+    assert lots
+    for lot in lots:
+        flags = lot.meta.get("flags", ())
+        flag = next(flag for flag in flags if flag["code"] == code)
+        assert flag["f"] == factor
+
+
+def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    sim.melt.campaign = CampaignPhase.C2A
+    sim.melt.campaign_hour = 3
+    sim.melt.hour = 124
+    # Reproduce the measured h124 order: exchange credits 4.863e-9 mol O2,
+    # AlO evaporation supplies 3.43e-10 mol, then CrO2/CrO3 evaporation and
+    # the AlO/Na2 wall bookings consume from that same overhead account.
+    exchange_mol = 4.863e-9
+    sim.atom_ledger.load_external_mol(
+        "reservoir.fo2_buffer",
+        {"O2": exchange_mol},
+        source="h124 oxygen reservoir exchange fixture",
+        material_origin="reagent",
+    )
+    exchange = sim._dispatch_and_commit(
+        ChemistryIntent.OXYGEN_RESERVOIR_EXCHANGE,
+        control_inputs={"dn_to_headspace_mol": exchange_mol},
+    )
+    assert exchange.transition is not None
+    exchange_transition = sim.atom_ledger.transitions[-1]
+    assert exchange_transition.name == "oxygen_reservoir_exchange"
+    available_o2_mol = sim.atom_ledger.mol_by_account(_OVERHEAD)["O2"]
+
+    al_capture_mol = 1.048e-9
+    al_booking, al_kept_kg, _al_o2_left, _al_molar_mass = _book(
+        sim.species_formula_registry,
+        "AlO",
+        pO2_Pa=50.0,
+        p_local_pa=1e6,
+        captured_mol=al_capture_mol,
+        oxygen_mol=1.0,
+    )
+    assert al_booking is not None
+    na2_booking, na2_kept_kg, _na2_o2_left, na2_molar_mass = _book(
+        sim.species_formula_registry,
+        "Na2",
+        pO2_Pa=50.0,
+        p_local_pa=1e6,
+        captured_mol=8.895006489135e-9,
+        oxygen_mol=1.0,
+    )
+    assert na2_booking is not None
+    na2_kg = na2_kept_kg / na2_molar_mass
+    na2_demand_mol = na2_booking["baffle_oxygen_debit_mol"]
+
+    o2_molar_mass = resolve_species_formula(
+        "O2", sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
+    al_stoich = sim._evaporation_stoich("AlO", sim.vapor_pressures[
+        "oxide_vapors"]["AlO"])
+    cr2_stoich = sim._evaporation_stoich("CrO2", sim.vapor_pressures[
+        "oxide_vapors"]["CrO2"])
+    cr3_stoich = sim._evaporation_stoich("CrO3", sim.vapor_pressures[
+        "oxide_vapors"]["CrO3"])
+    assert al_stoich["O2_per_product_kg"] > 0.0
+    assert cr2_stoich["O2_per_product_kg"] < 0.0
+    assert cr3_stoich["O2_per_product_kg"] < 0.0
+
+    # Premise: the measured batch draws 3.333e-9 and 1.530e-9 mol O2 in
+    # CrO2 and CrO3 evaporation, while the AlO and Na2 bookings demand their
+    # production-resolved amounts. Algebra: m_vap=n_O2*M(O2)/|kg O2 per kg
+    # vapor|. Units are mol*kg/mol divided by kg O2/kg vapor = kg vapor in
+    # this one-hour tick. The single owner must apply one f to these draws and
+    # both bookings; at full supply f=1 leaves every production extent intact.
+    al_rate_kg_hr = 0.343e-9 * o2_molar_mass / al_stoich[
+        "O2_per_product_kg"
+    ]
+    cr2_rate_kg_hr = 3.333e-9 * o2_molar_mass / abs(
+        cr2_stoich["O2_per_product_kg"]
+    )
+    cr3_rate_kg_hr = 1.530e-9 * o2_molar_mass / abs(
+        cr3_stoich["O2_per_product_kg"]
+    )
+    assert al_rate_kg_hr >= al_kept_kg
+    route = CondensationRouteResult(
+        wall_route_species_order=("AlO", "CrO2", "CrO3", "Na2"),
+        remaining_by_species={
+            "AlO": al_rate_kg_hr - al_kept_kg,
+            "CrO2": 0.0,
+            "CrO3": cr3_rate_kg_hr,
+            "Na2": 0.0,
+        },
+        wall_reaction_booking_by_species={
+            "AlO": al_booking,
+            "Na2": na2_booking,
+        },
+    )
+    monkeypatch.setattr(
+        sim.condensation_model,
+        "route",
+        lambda _flux, _melt: route,
+    )
+    original_dispatch = sim._dispatch_only
+    routed_species = []
+
+    def require_route_reservation(intent, *, control_inputs):
+        if intent is ChemistryIntent.CONDENSATION_ROUTE:
+            reservation = control_inputs.get("overhead_o2_reservation")
+            assert reservation is not None
+            assert reservation["status"] == "ok"
+            routed_species.append(control_inputs["species"])
+        return original_dispatch(intent, control_inputs=control_inputs)
+
+    monkeypatch.setattr(sim, "_dispatch_only", require_route_reservation)
+
+    transition_count = len(sim.atom_ledger.transitions)
+    sim._route_to_condensation(EvaporationFlux(
+        species_kg_hr={
+            "AlO": al_rate_kg_hr,
+            "CrO2": cr2_rate_kg_hr,
+            "CrO3": cr3_rate_kg_hr,
+            "Na2": na2_kg,
+        },
+    ))
+
+    transitions = sim.atom_ledger.transitions[transition_count:]
+    by_name = {transition.name: transition for transition in transitions}
+    expected_order = (
+        "evaporate_AlO",
+        "condense_AlO",
+        "evaporate_CrO2",
+        "condense_CrO2",
+        "evaporate_CrO3",
+        "evaporate_Na2",
+        "condense_Na2",
+    )
+    actual_order = tuple(
+        transition.name for transition in transitions
+        if transition.name in expected_order
+    )
+    assert actual_order == expected_order
+    assert routed_species == ["AlO", "CrO2", "CrO3", "Na2"]
+    assert _transition_o2_mol(
+        by_name["evaporate_AlO"], "credits",
+    ) == pytest.approx(0.343e-9, rel=1e-12)
+
+    reservation = route.overhead_o2_reservation
+    assert reservation["status"] == "ok"
+    assert reservation["available_mol"] == available_o2_mol
+    assert reservation["demanded_mol"] > available_o2_mol
+    assert reservation["demanded_mol"] == pytest.approx(
+        math.fsum(row["demanded_mol"] for row in reservation["consumers"]),
+        rel=1e-12,
+    )
+    factor = reservation["f"]
+    assert 0.0 < factor < 1.0
+    evap_demands = {
+        row["species"]: row["demanded_mol"]
+        for row in reservation["consumers"]
+        if row["consumer"] == "oxidative_evaporation"
+    }
+    assert set(evap_demands) == {"CrO2", "CrO3"}
+    assert evap_demands == pytest.approx(
+        {"CrO2": 3.333e-9, "CrO3": 1.530e-9},
+        rel=1e-12,
+    )
+    assert reservation[
+        "submitted_evaporation_o2_debit_mol_by_species"
+    ] == pytest.approx(
+        {species: demand * factor for species, demand in evap_demands.items()},
+        rel=1e-12,
+    )
+    assert _transition_o2_mol(
+        by_name["evaporate_CrO2"], "debits",
+    ) == pytest.approx(evap_demands["CrO2"] * factor, rel=1e-12)
+    assert _transition_o2_mol(
+        by_name["evaporate_CrO3"], "debits",
+    ) == pytest.approx(evap_demands["CrO3"] * factor, rel=1e-12)
+
+    for species, transition in (
+        ("AlO", by_name["condense_AlO"]),
+        ("Na2", by_name["condense_Na2"]),
+    ):
+        assert _transition_o2_mol(transition, "debits") == pytest.approx(
+            reservation["submitted_o2_debit_mol_by_species"][species],
+            rel=1e-12,
+        )
+        assert reservation[
+            "submitted_o2_debit_mol_by_species"][species
+        ] == pytest.approx(
+            math.fsum(
+                row["demanded_mol"] for row in reservation["consumers"]
+                if row["species"] == species
+                and row["consumer"] != "oxidative_evaporation"
+            ) * factor,
+            rel=1e-12,
+        )
+    assert reservation[
+        "submitted_o2_debit_mol_by_species"]["Na2"] == pytest.approx(
+            na2_demand_mol * factor,
+            rel=1e-12,
+        )
+
+    scaled_transitions = (
+        by_name["evaporate_CrO2"],
+        by_name["evaporate_CrO3"],
+        by_name["condense_AlO"],
+        by_name["condense_CrO2"],
+        by_name["condense_Na2"],
+    )
+    for transition in scaled_transitions:
+        _assert_lot_flag(
+            transition,
+            code="overhead_o2_supply_limited",
+            factor=factor,
+        )
+    assert "reservation_refreshed_unlisted_consumer" not in reservation
+    assert not any(
+        flag.get("code") == "reservation_refreshed_unlisted_consumer"
+        for transition in transitions
+        for flag in _transition_flags(transition)
+    )
+    assert sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0) >= 0.0

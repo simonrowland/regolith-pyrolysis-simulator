@@ -420,15 +420,16 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         consumers_with_reservation = tuple(
             dict(row) for row in reservation.get("consumers", ())
         )
-        o2_supply_flag = None
-        if demanded_o2_mol > 0.0 and factor < 1.0:
-            o2_supply_flag = {
-                "code": "overhead_o2_supply_limited",
-                "demanded_mol": demanded_o2_mol,
-                "available_mol": available_o2_mol,
-                "f": factor,
-                "consumers": consumers_with_reservation,
-            }
+        o2_supply_flag = reservation.get("o2_supply_flag")
+        if demanded_o2_mol > 0.0 and factor < 1.0 and not isinstance(
+            o2_supply_flag, Mapping,
+        ):
+            return self._route_refusal(
+                "missing_overhead_o2_supply_flag",
+                control_audit,
+                demanded_mol=demanded_o2_mol,
+                available_mol=available_o2_mol,
+            )
         if current_condensed_kg <= 1e-12 and factor == 1.0:
             return below_floor_noop(clear_plan=True)
 

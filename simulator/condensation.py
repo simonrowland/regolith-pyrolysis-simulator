@@ -2519,6 +2519,8 @@ class CondensationRouteResult:
         available_mol: float,
         *,
         species_order: Iterable[str] = (),
+        evaporation_o2_debit_mol_by_species: Mapping[str, float] | None = None,
+        committed_evaporation_species: Iterable[str] = (),
     ) -> Dict[str, Any]:
         """Reserve one exact overhead O2 balance across this route result."""
 
@@ -2538,8 +2540,25 @@ class CondensationRouteResult:
             self.wall_route_species_order or sorted(
                 set(self.stage3_reactive_alkali_by_species)
                 | set(self.wall_reaction_booking_by_species)
+                | set(evaporation_o2_debit_mol_by_species or {})
             )
         )
+        evaporation_demands = {
+            str(species): float(raw_demand)
+            for species, raw_demand in (
+                evaporation_o2_debit_mol_by_species or {}
+            ).items()
+        }
+        if any(
+            not math.isfinite(demand) or demand < 0.0
+            for demand in evaporation_demands.values()
+        ):
+            return store({
+                "status": "invalid",
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_demand",
+            })
+        committed_evaporation = set(committed_evaporation_species)
         # Keep the common batch extent while this carrier's reserved debit
         # still fits. A stale refresh replaces it with a single-carrier plan,
         # so a later O2 consumer missing from that plan is refreshed as well.
@@ -2549,6 +2568,11 @@ class CondensationRouteResult:
                 return existing
             planned = existing.get("submitted_o2_debit_mol_by_species")
             if isinstance(planned, Mapping):
+                planned_evaporation = existing.get(
+                    "submitted_evaporation_o2_debit_mol_by_species", {},
+                )
+                existing_consumers = tuple(existing.get("consumers") or ())
+                refresh_transition = None
                 try:
                     allocation_fits = True
                     for carrier in carriers:
@@ -2569,19 +2593,81 @@ class CondensationRouteResult:
                                     "wall_oxygen_debit_mol",
                                 )
                             )
+                        listed_evaporation = any(
+                            row.get("species") == carrier
+                            and row.get("consumer") == "oxidative_evaporation"
+                            and float(row.get("demanded_mol") or 0.0) > 0.0
+                            for row in existing_consumers
+                        )
+                        requires_evaporation = (
+                            evaporation_demands.get(carrier, 0.0) > 0.0
+                            or listed_evaporation
+                        )
+                        listed = (
+                            (not requires_reservation or carrier in planned)
+                            and (
+                                not requires_evaporation
+                                or (
+                                    isinstance(planned_evaporation, Mapping)
+                                    and carrier in planned_evaporation
+                                )
+                            )
+                        )
+                        current_evap_demand = evaporation_demands.get(
+                            carrier, 0.0,
+                        )
+                        if current_evap_demand > 0.0:
+                            existing_evap_demand = math.fsum(
+                                float(row.get("demanded_mol") or 0.0)
+                                for row in existing_consumers
+                                if row.get("species") == carrier
+                                and row.get("consumer")
+                                == "oxidative_evaporation"
+                            )
+                            if existing_evap_demand != current_evap_demand:
+                                listed = False
+                        requires_reservation = (
+                            requires_reservation or requires_evaporation
+                        )
+                        planned_for_dispatch = float(
+                            planned.get(carrier, 0.0) or 0.0
+                        )
                         if (
-                            requires_reservation
-                            and carrier not in planned
-                        ) or float(planned.get(carrier, 0.0) or 0.0) > available:
+                            isinstance(planned_evaporation, Mapping)
+                            and carrier not in committed_evaporation
+                        ):
+                            planned_for_dispatch += float(
+                                planned_evaporation.get(carrier, 0.0) or 0.0
+                            )
+                        if (
+                            requires_reservation and not listed
+                        ) or planned_for_dispatch > available:
                             allocation_fits = False
+                            refresh_transition = f"condense_{carrier}"
                             break
                 except (TypeError, ValueError):
                     allocation_fits = False
+                    if carriers:
+                        refresh_transition = f"condense_{carriers[0]}"
                 if allocation_fits:
                     return existing
+            else:
+                refresh_transition = (
+                    f"condense_{carriers[0]}" if carriers else None
+                )
+        else:
+            refresh_transition = None
 
         consumers: list[dict[str, Any]] = []
         for carrier in carriers:
+            evaporation_debit = evaporation_demands.get(carrier, 0.0)
+            if evaporation_debit > 0.0:
+                consumers.append({
+                    "consumer": "oxidative_evaporation",
+                    "species": carrier,
+                    "surface": "evaporation",
+                    "demanded_mol": evaporation_debit,
+                })
             reaction = self.stage3_reactive_alkali_by_species.get(carrier, {})
             reactive_debit = float(reaction.get("oxygen_debit_mol") or 0.0)
             if reactive_debit > 0.0:
@@ -2671,6 +2757,13 @@ class CondensationRouteResult:
                 submitted_by_carrier[carrier] = submitted
             return submitted_by_carrier
 
+        def submitted_evaporation_by_species(extent: float) -> dict[str, float]:
+            return {
+                carrier: evaporation_demands.get(carrier, 0.0) * extent
+                for carrier in carriers
+                if evaporation_demands.get(carrier, 0.0) > 0.0
+            }
+
         # Premise: overhead O2 is one shared limiting reagent for this batch.
         # Algebra: for total demand D=sum(d_i) mol O2 and start balance A mol
         # O2, use f=min(1,A/D); then every vapor extent and its products use f,
@@ -2682,30 +2775,56 @@ class CondensationRouteResult:
         # is clamped alone. Limits: f -> 1 preserves green bit-for-bit, while
         # f -> 0 books no O2-consuming leg or dependent product.
         planned = submitted_by_species(factor)
+        planned_evaporation = submitted_evaporation_by_species(factor)
         while True:
             remaining = available
             fits = True
             for carrier in carriers:
-                debit = planned.get(carrier, 0.0)
-                if debit > remaining:
-                    fits = False
+                for debit in (
+                    planned_evaporation.get(carrier, 0.0),
+                    planned.get(carrier, 0.0),
+                ):
+                    if debit > remaining:
+                        fits = False
+                        break
+                    remaining -= debit
+                if not fits:
                     break
-                remaining -= debit
             if fits or factor <= 0.0:
                 break
             factor = math.nextafter(factor, 0.0)
             planned = submitted_by_species(factor)
+            planned_evaporation = submitted_evaporation_by_species(factor)
 
         for row in consumers:
             row["reserved_mol"] = float(row["demanded_mol"]) * factor
-        return store({
+        supply_flag = None
+        if demanded > 0.0 and factor < 1.0:
+            supply_flag = {
+                "code": "overhead_o2_supply_limited",
+                "demanded_mol": demanded,
+                "available_mol": available,
+                "f": factor,
+                "consumers": [dict(row) for row in consumers],
+            }
+        reservation = {
             "status": "ok",
             "demanded_mol": demanded,
             "available_mol": available,
             "f": factor,
             "consumers": consumers,
             "submitted_o2_debit_mol_by_species": planned,
-        })
+            "submitted_evaporation_o2_debit_mol_by_species": (
+                planned_evaporation
+            ),
+            "o2_supply_flag": supply_flag,
+        }
+        if refresh_transition is not None:
+            reservation["reservation_refreshed_unlisted_consumer"] = {
+                "code": "reservation_refreshed_unlisted_consumer",
+                "transition": refresh_transition,
+            }
+        return store(reservation)
 
     def silica_capture_kg(self, stage_number: int | None = None) -> float:
         """SiO2 product from the existing 2SiO -> Si + SiO2 split."""

@@ -7587,12 +7587,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         frozen_cleaned_melt_kg = self.atom_ledger.kg_by_account(
             'process.cleaned_melt'
         )
-        frozen_overhead_o2_kg = float(
-            self.atom_ledger.kg_by_account('process.overhead_gas').get(
-                OXYGEN_SPECIES, 0.0
-            )
-        )
-
         rates_cache = {}
 
         def flux_at_partials(partials_Pa):
@@ -7670,7 +7664,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 dt_hr=1.0,
                 phase_scalar=1.0,
                 cleaned_melt_kg=frozen_cleaned_melt_kg,
-                available_o2_kg=frozen_overhead_o2_kg,
             )
             rates_cache[cache_key] = dict(rates)
             return rates

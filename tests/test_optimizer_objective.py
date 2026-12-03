@@ -9236,18 +9236,16 @@ def test_fe_residual_cap_applies_to_supply_without_changing_the_record() -> None
 class _DepletionParent:
     """Stoich stand-in. The depletion method only reads these two hooks."""
 
-    def __init__(self, *, o2_per_product_kg: float = 0.0) -> None:
+    def __init__(self) -> None:
         self.vapor_pressures = {
             "metals": {"SiO": {"present": True}},
             "oxide_vapors": {},
         }
-        self._o2_per_product_kg = o2_per_product_kg
 
     def _evaporation_stoich(self, species: str, sp_data: Mapping[str, object]) -> dict:
         return {
             "parent_oxide": "SiO2",
             "oxide_per_product_kg": 1.0,
-            "O2_per_product_kg": self._o2_per_product_kg,
         }
 
 
@@ -9259,7 +9257,6 @@ def test_depletion_keeps_a_rate_the_debit_floor_never_enters() -> None:
         dt_hr=1.0,
         phase_scalar=1.0,
         cleaned_melt_kg={"SiO2": 1.0},
-        available_o2_kg=1.0,
         supply_out=supply_out,
     )
     assert debit == {}
@@ -9284,7 +9281,6 @@ def test_depletion_keeps_a_positive_product_below_the_debit_floor() -> None:
         dt_hr=1.0,
         phase_scalar=1.0,
         cleaned_melt_kg={"SiO2": available_kg},
-        available_o2_kg=1.0,
         supply_out=supply_out,
     )
     assert "SiO" not in debit
@@ -9301,7 +9297,6 @@ def test_depletion_inventory_exhaustion_is_an_explicit_supply_zero() -> None:
         dt_hr=1.0,
         phase_scalar=1.0,
         cleaned_melt_kg={"SiO2": 0.0},
-        available_o2_kg=1.0,
         supply_out=supply_out,
     )
     assert debit == {}
@@ -9313,8 +9308,6 @@ def _independent_depletion(
     available_parent_kg: float,
     *,
     phase: float,
-    available_o2_kg: float,
-    o2_per_product_kg: float,
     dt_hr: float = 1.0,
 ) -> tuple[float | None, float]:
     """Debit rate, or None, and the supply rate.
@@ -9324,7 +9317,8 @@ def _independent_depletion(
     enter that draw, so its supply is the computed rate. Empty parent
     inventory is an explicit zero. The debit keeps a product only when
     the parent mass, the draw, and the product each exceed 1e-12 kg.
-    Oxygen limiting applies only to that debit.
+    O2 availability is reserved later with the same tick-wide owner used by
+    condensation, so it does not change this parent-limited extent.
     """
 
     rate = float(raw_kg_hr) * float(phase)
@@ -9346,35 +9340,15 @@ def _independent_depletion(
         and product_kg > _DEBIT_FLOOR_KG_HR
     ):
         return None, supply
-    if o2_per_product_kg >= -1.0e-12:
-        return supply, supply
-    required = supply * abs(o2_per_product_kg)
-    if required <= _DEBIT_FLOOR_KG_HR:
-        return supply, supply
-    if available_o2_kg <= _DEBIT_FLOOR_KG_HR:
-        return None, 0.0
-    o2_fraction = -math.expm1(-required / available_o2_kg * dt_hr)
-    o2_fraction = max(0.0, min(cap, o2_fraction))
-    allowed_rate = supply * ((available_o2_kg * o2_fraction) / required)
-    if allowed_rate <= _DEBIT_FLOOR_KG_HR:
-        kept = allowed_rate if allowed_rate > 0.0 else 0.0
-        return None, kept
-    applied = min(supply, allowed_rate)
-    return applied, applied
+    return supply, supply
 
 
 @pytest.mark.parametrize("phase", (1.0, 0.5))
-@pytest.mark.parametrize(
-    ("o2_per_product_kg", "available_o2_kg"),
-    ((0.0, 0.0), (-1.0, 0.0), (-1.0, 100.0)),
-)
 @pytest.mark.parametrize("available_parent_kg", (0.0, 5.0e-13, 100.0))
 @pytest.mark.parametrize("raw_kg_hr", _COMPUTED_RATE_GRID)
 def test_depletion_supply_keeps_every_computed_draw(
     raw_kg_hr: float,
     available_parent_kg: float,
-    o2_per_product_kg: float,
-    available_o2_kg: float,
     phase: float,
 ) -> None:
     """Supply follows the draw. The shadow debit does not see supply_out."""
@@ -9383,15 +9357,12 @@ def test_depletion_supply_keeps_every_computed_draw(
         raw_kg_hr,
         available_parent_kg,
         phase=phase,
-        available_o2_kg=available_o2_kg,
-        o2_per_product_kg=o2_per_product_kg,
     )
-    parent = _DepletionParent(o2_per_product_kg=o2_per_product_kg)
+    parent = _DepletionParent()
     kwargs = {
         "dt_hr": 1.0,
         "phase_scalar": phase,
         "cleaned_melt_kg": {"SiO2": available_parent_kg},
-        "available_o2_kg": available_o2_kg,
     }
     shadow = EvaporationMixin._analytic_evaporation_depletion_rates(
         parent,
@@ -9420,7 +9391,6 @@ def test_subthreshold_sibling_does_not_change_the_parent_debit() -> None:
         "dt_hr": 1.0,
         "phase_scalar": 1.0,
         "cleaned_melt_kg": {"SiO2": 100.0},
-        "available_o2_kg": 1.0,
     }
     shadow = EvaporationMixin._analytic_evaporation_depletion_rates(
         parent,
@@ -9471,19 +9441,18 @@ def test_republish_does_not_scale_the_supply_map_again() -> None:
     assert flux.published_species_kg_hr == first
 
 
-def test_depletion_without_oxygen_zeros_the_supply_and_the_debit() -> None:
+def test_depletion_is_limited_by_parent_inventory_only() -> None:
     supply_out: dict[str, float] = {}
     debit = EvaporationMixin._analytic_evaporation_depletion_rates(
-        _DepletionParent(o2_per_product_kg=-1.0),
+        _DepletionParent(),
         {"SiO": 1.0},
         dt_hr=1.0,
         phase_scalar=1.0,
         cleaned_melt_kg={"SiO2": 100.0},
-        available_o2_kg=0.0,
         supply_out=supply_out,
     )
-    assert debit == {}
-    assert supply_out["SiO"] == 0.0
+    assert debit["SiO"] > 0.0
+    assert supply_out["SiO"] == pytest.approx(debit["SiO"])
 
 
 def test_wall_supply_map_has_one_writer() -> None:

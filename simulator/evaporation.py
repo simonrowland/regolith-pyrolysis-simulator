@@ -271,6 +271,8 @@ def _project_evaporation_overhead_source_mol_hr(
     rates_kg_hr: Mapping[str, float],
     stoich_by_species: Mapping[str, Mapping[str, Any]],
     registry: Mapping[str, Any],
+    *,
+    o2_debit_mol_hr_by_species: dict[str, float] | None = None,
 ) -> dict[str, float]:
     source_mol_hr: dict[str, float] = {}
     o2_molar_mass = resolve_species_formula(
@@ -306,6 +308,14 @@ def _project_evaporation_overhead_source_mol_hr(
             source_mol_hr['O2'] = (
                 source_mol_hr.get('O2', 0.0)
                 + o2_kg_hr / o2_molar_mass
+            )
+        # Premise: a negative signed coproduct is an O2 draw. Algebra:
+        # mol O2/h = -(kg O2/h) / (kg/mol O2). Units reduce to mol/h; at
+        # the simulator's one-hour tick this is the demanded mol O2. A zero
+        # draw adds no reservation row.
+        if o2_kg_hr < 0.0 and o2_debit_mol_hr_by_species is not None:
+            o2_debit_mol_hr_by_species[species] = (
+                -o2_kg_hr / o2_molar_mass
             )
     return source_mol_hr
 
@@ -5415,6 +5425,8 @@ class EvaporationMixin:
         self,
         rates_kg_hr: Mapping[str, float],
         stoich_by_species: Mapping[str, Mapping[str, Any]],
+        *,
+        o2_debit_mol_hr_by_species: dict[str, float] | None = None,
     ) -> dict[str, float]:
         resolved_stoich = dict(stoich_by_species)
         for species, raw_rate in rates_kg_hr.items():
@@ -5427,7 +5439,11 @@ class EvaporationMixin:
             if sp_data:
                 resolved_stoich[species] = self._evaporation_stoich(species, sp_data)
         return _project_evaporation_overhead_source_mol_hr(
-            rates_kg_hr, resolved_stoich, self.species_formula_registry)
+            rates_kg_hr,
+            resolved_stoich,
+            self.species_formula_registry,
+            o2_debit_mol_hr_by_species=o2_debit_mol_hr_by_species,
+        )
 
     def _scale_wall_supply_computed(self, scale: float) -> None:
         """Apply one physical scale to every computed supply rate.
@@ -5492,11 +5508,6 @@ class EvaporationMixin:
             cleaned_melt_kg=self.atom_ledger.kg_by_account(
                 'process.cleaned_melt'
             ),
-            available_o2_kg=float(
-                self.atom_ledger.kg_by_account('process.overhead_gas').get(
-                    'O2', 0.0
-                )
-            ),
             supply_out=supply_out,
         )
         self._overlay_depleted_wall_supply(
@@ -5528,14 +5539,15 @@ class EvaporationMixin:
         dt_hr: float,
         phase_scalar: float,
         cleaned_melt_kg: Mapping[str, float],
-        available_o2_kg: float,
         supply_out: dict[str, float] | None = None,
     ) -> dict[str, float]:
         """Pure frozen-inventory transform from raw HK rates to actual rates.
 
         ``supply_out``, when passed, receives every input species' computed
         post-depletion rate, including a positive rate at or below the
-        debit floor and a zero where parent or oxygen inventory is gone.
+        debit floor and a zero where parent inventory is gone. Overhead O2 is
+        allocated once across evaporation and condensation consumers by the
+        route reservation.
         It does not change the debit map this function returns.
         """
 
@@ -5625,50 +5637,6 @@ class EvaporationMixin:
                     product_rate if product_kg > 0.0 else 0.0,
                 )
 
-        o2_draws: list[tuple[str, float]] = []
-        for parent_oxide in sorted(parent_groups):
-            for entry in parent_groups[parent_oxide]:
-                species = entry['species']
-                rate_kg_hr = float(effective_rates.get(species, 0.0))
-                O2_per_product_kg = float(
-                    entry['stoich'].get('O2_per_product_kg', 0.0))
-                if rate_kg_hr > 1e-12 and O2_per_product_kg < -1e-12:
-                    o2_draws.append(
-                        (species, rate_kg_hr * abs(O2_per_product_kg)))
-        total_o2_draw_kg_hr = sum(draw for _species, draw in o2_draws)
-        if total_o2_draw_kg_hr <= 1e-12:
-            return effective_rates
-
-        if available_o2_kg <= 1e-12:
-            for species, _draw in o2_draws:
-                effective_rates.pop(species, None)
-                _note(species, 0.0)
-            return effective_rates
-
-        max_fraction = math.nextafter(1.0, 0.0)
-        k_hr = total_o2_draw_kg_hr / float(available_o2_kg)
-        depletion_fraction = -math.expm1(-k_hr * dt_hr)
-        depletion_fraction = max(0.0, min(max_fraction, depletion_fraction))
-        allowed_o2_draw_kg = float(available_o2_kg) * depletion_fraction
-        by_species_draw = dict(o2_draws)
-        for species, required_o2_kg_hr in o2_draws:
-            if required_o2_kg_hr <= 1e-12:
-                continue
-            allowed_draw_kg = (
-                allowed_o2_draw_kg
-                * required_o2_kg_hr
-                / total_o2_draw_kg_hr
-            )
-            current_rate = float(effective_rates.get(species, 0.0))
-            allowed_rate = current_rate * (
-                allowed_draw_kg / by_species_draw[species])
-            if allowed_rate <= 1e-12:
-                effective_rates.pop(species, None)
-                _note(species, allowed_rate if allowed_rate > 0.0 else 0.0)
-            else:
-                applied = min(current_rate, allowed_rate)
-                effective_rates[species] = applied
-                _note(species, applied)
         return effective_rates
 
     def _route_to_condensation(
@@ -5827,25 +5795,83 @@ class EvaporationMixin:
             )
         )
         canonical_species_order = species_order
+        stoich_by_species = {
+            sp: self._evaporation_stoich(
+                sp,
+                self.vapor_pressures.get('metals', {}).get(sp)
+                or self.vapor_pressures.get('oxide_vapors', {}).get(sp)
+                or {},
+            )
+            for sp in species_order
+            if sp in evap_flux.species_kg_hr
+        }
         if any(reaction.get('uptake_mol', 0.0) > 0.0 for reaction in
                route_result.stage3_reactive_alkali_by_species.values()):
             # Commit actual gas-side oxygen sources before reactions debit
             # them. Allocation was computed from the complete parcel above;
             # this only satisfies the ledger's per-transition no-overdraft
             # invariant, including sources outside the default SiO-first order.
-            stoich_by_species = {
-                sp: self._evaporation_stoich(sp, (
-                    self.vapor_pressures.get('metals', {}).get(sp)
-                    or self.vapor_pressures.get('oxide_vapors', {}).get(sp) or {}))
-                for sp in species_order
-            }
             source_species = {
                 sp for sp in species_order
-                if _project_evaporation_overhead_source_mol_hr(
+                if sp in evap_flux.species_kg_hr
+                and self._project_evaporation_overhead_source_mol_hr(
                     {sp: evap_flux.species_kg_hr[sp]}, stoich_by_species,
-                    self.species_formula_registry).get('O2', 0.0) > 0.0
+                ).get('O2', 0.0) > 0.0
             }
-            species_order = tuple(sorted(species_order, key=lambda sp: sp not in source_species))
+            species_order = tuple(sorted(
+                species_order,
+                key=lambda sp: sp not in source_species,
+            ))
+
+        # The reservation owns the shared extent for every evaporation and
+        # condensation O2 consumer. Premise: a negative O2 coproduct is a
+        # stoichiometric draw; algebra converts kg vapor/h * kg O2/kg vapor
+        # to mol O2/h by dividing by M(O2). The simulator tick is one hour,
+        # so that mol/h is the reservation's mol O2 demand. Unit check: the
+        # one-hour factor leaves mol; at f=1 the submitted vapor is unchanged.
+        authority_by_species = dict(
+            getattr(route_result, 'condensation_authority_by_species', {})
+            or {}
+        )
+        retained_by_species = dict(
+            getattr(route_result, 'retained_in_source_by_species', {}) or {}
+        )
+        evaporation_rates_for_reservation: dict[str, float] = {}
+        for species in species_order:
+            if species not in evap_flux.species_kg_hr:
+                continue
+            authority = dict(authority_by_species.get(species) or {})
+            if str(authority.get('status', '')) in {'refused', 'proven_zero'}:
+                continue
+            if float(retained_by_species.get(species, 0.0) or 0.0) > 1e-15:
+                continue
+            stoich = stoich_by_species.get(species)
+            if not isinstance(stoich, Mapping):
+                continue
+            rate = max(
+                0.0,
+                float(evap_flux.species_kg_hr[species]) * phase_scalar,
+            )
+            parent_oxide = str(stoich.get('parent_oxide') or '')
+            available_parent_kg = float(
+                self.atom_ledger.kg_by_account(
+                    'process.cleaned_melt'
+                ).get(parent_oxide, 0.0) or 0.0
+            )
+            if (
+                available_parent_kg > 1e-12
+                and rate
+                * float(stoich.get('oxide_per_product_kg') or 0.0) > 1e-12
+            ):
+                evaporation_rates_for_reservation[species] = rate
+        evaporation_o2_debit_mol_hr_by_species: dict[str, float] = {}
+        self._project_evaporation_overhead_source_mol_hr(
+            evaporation_rates_for_reservation,
+            stoich_by_species,
+            o2_debit_mol_hr_by_species=(
+                evaporation_o2_debit_mol_hr_by_species
+            ),
+        )
         # Reserve from the exact ledger balance before any carrier transition
         # in this evaporation batch commits. The PT-0 provider view is rounded
         # for presentation and cannot own this shared stoichiometric limit.
@@ -5854,12 +5880,67 @@ class EvaporationMixin:
                 'O2', 0.0,
             ) or 0.0
         )
-        route_result.reserve_overhead_oxygen(
+        reservation = route_result.reserve_overhead_oxygen(
             overhead_o2_mol,
             species_order=species_order,
+            evaporation_o2_debit_mol_by_species=(
+                evaporation_o2_debit_mol_hr_by_species
+            ),
         )
+        if reservation.get('status') != 'ok':
+            raise EvaporationFluxRefusal(
+                str(
+                    reservation.get('reason')
+                    or 'invalid_overhead_o2_reservation'
+                ),
+                reservation,
+            )
+        factor = float(reservation.get('f', 1.0))
+        if not math.isfinite(factor) or not 0.0 <= factor <= 1.0:
+            raise EvaporationFluxRefusal(
+                'invalid_overhead_o2_reservation_factor', reservation,
+            )
+        o2_supply_flag = reservation.get('o2_supply_flag')
+        if factor < 1.0 and not isinstance(o2_supply_flag, Mapping):
+            raise EvaporationFluxRefusal(
+                'missing_overhead_o2_supply_flag', reservation,
+            )
+        scaled_evaporation_species = {
+            species for species, demanded in (
+                evaporation_o2_debit_mol_hr_by_species.items()
+            )
+            if demanded > 0.0 and factor < 1.0
+        }
+        for species in scaled_evaporation_species:
+            if species in route_result.remaining_by_species:
+                route_result.remaining_by_species[species] *= factor
+            for stage_species in (
+                route_result.condensed_by_stage_species.values()
+            ):
+                if species in stage_species:
+                    stage_species[species] *= factor
+            for identity_species in (
+                route_result.capture_kg_by_stage_identity.values()
+            ):
+                if species in identity_species:
+                    identity_species[species] *= factor
+        computed_supply = getattr(self, '_wall_supply_computed_kg_hr', None)
+        if isinstance(computed_supply, dict):
+            for species in scaled_evaporation_species:
+                if species in computed_supply:
+                    computed_supply[species] = (
+                        float(computed_supply[species]) * factor
+                    )
+        debit_species_kg_hr = {
+            species: max(0.0, float(rate_kg_hr)) * (
+                factor if species in scaled_evaporation_species else 1.0
+            )
+            for species, rate_kg_hr in evap_flux.species_kg_hr.items()
+        }
         residual_species_kg_hr = {
-            species: max(0.0, float(rate_kg_hr) * phase_scalar)
+            species: max(0.0, float(rate_kg_hr) * phase_scalar * (
+                factor if species in scaled_evaporation_species else 1.0
+            ))
             for species, rate_kg_hr in evap_flux.species_kg_hr.items()
         }
         committed_species_kg_hr: dict[str, float] = {}
@@ -5867,7 +5948,7 @@ class EvaporationMixin:
         for species in species_order:
             if species not in evap_flux.species_kg_hr:
                 continue
-            rate_kg_hr = evap_flux.species_kg_hr[species] * phase_scalar
+            rate_kg_hr = residual_species_kg_hr.get(species, 0.0)
             overhead_before_kg = float(
                 self.atom_ledger.kg_by_account('process.overhead_gas').get(
                     species, 0.0,
@@ -5879,6 +5960,11 @@ class EvaporationMixin:
                 species,
                 rate_kg_hr,
                 apply_evaporative_redox_source_terms=False,
+                transition_flags=(
+                    (dict(o2_supply_flag),)
+                    if species in scaled_evaporation_species
+                    else ()
+                ),
             )
             if route_outcome.get('evaporation_transition') is not None:
                 committed_species_kg_hr[species] = rate_kg_hr
@@ -5948,7 +6034,7 @@ class EvaporationMixin:
         publish_wall_supply_on_flux(
             committed_flux,
             getattr(self, "_wall_supply_computed_kg_hr", None),
-            debit_kg_hr=evap_flux.species_kg_hr,
+            debit_kg_hr=debit_species_kg_hr,
             phase_scale=phase_scale,
         )
         self._ledger_committed_evap_flux_this_tick = committed_flux
@@ -5978,6 +6064,7 @@ class EvaporationMixin:
         rate_kg_hr: float,
         *,
         apply_evaporative_redox_source_terms: bool = True,
+        transition_flags: tuple[Mapping[str, Any], ...] = (),
     ) -> dict[str, Any]:
         authority = dict(
             getattr(route_result, 'condensation_authority_by_species', {}).get(
@@ -6042,6 +6129,7 @@ class EvaporationMixin:
                     apply_evaporative_redox_source_terms
                 ),
                 return_transition=True,
+                transition_flags=transition_flags,
             )
         )
         if evaporation_transition is None:
@@ -6237,6 +6325,7 @@ class EvaporationMixin:
             reserve = reserve_route(
                 overhead_o2_mol,
                 species_order=(species,),
+                committed_evaporation_species=(species,),
             )
         transition_meta = {
             'condensation_authority': dict(
@@ -6290,6 +6379,15 @@ class EvaporationMixin:
             control_inputs=control_inputs,
         )
         diagnostic = dict(kernel_result.diagnostic or {})
+        refresh_flag = (
+            reserve.get('reservation_refreshed_unlisted_consumer')
+            if isinstance(reserve, Mapping) else None
+        )
+        if isinstance(refresh_flag, Mapping):
+            diagnostic['flags'] = (
+                *tuple(diagnostic.get('flags') or ()),
+                copy.deepcopy(dict(refresh_flag)),
+            )
         actual_booking = diagnostic.get('wall_reaction_booking')
         if isinstance(actual_booking, Mapping):
             route_result.wall_reaction_booking_by_species[species] = copy.deepcopy(
@@ -6398,6 +6496,8 @@ class EvaporationMixin:
             wall_deposit_account_fractions_by_species = {
                 'organic_tar': {'process.wall_deposit': 1.0}
             }
+            wall_reaction_booking_by_species = {}
+            stage3_reactive_alkali_by_species = {}
 
         coat_kg = tar_kg * fate.coat_frac
         self._dispatch_condensation_route(
@@ -6501,6 +6601,7 @@ class EvaporationMixin:
         *,
         apply_evaporative_redox_source_terms: bool = True,
         return_transition: bool = False,
+        transition_flags: tuple[Mapping[str, Any], ...] = (),
     ):
         """Apply the per-species melt -> vapor transition via the kernel.
 
@@ -6598,6 +6699,10 @@ class EvaporationMixin:
             proposal,
             diagnostic=diagnostic,
             control_inputs=control_inputs,
+            transition_meta=(
+                {'flags': copy.deepcopy(transition_flags)}
+                if transition_flags else None
+            ),
         )
         # Branch: every evaporation credit declares the Na headspace
         # well-mixed; partial gas withdrawals attribute pro rata.
