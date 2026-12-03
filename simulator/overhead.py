@@ -90,6 +90,20 @@ DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S = 0.01
 # ceil(log2(width/tol))+2 with tol = this fraction times the width.
 SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE = 1.0e-12
 
+# The K(P_cover)/C(P_cover) crossover can sit below the root when escape
+# conductance is non-monotone across a regime boundary, or when K at the
+# solved total exceeds K(cover). 2**20 (~1.05e6) is the ratio from the
+# smallest same-sign studio bracket (~3e-4 Pa) through 1 bar (1e5 Pa),
+# and from a 0.1 Pa crossover up to ~1e5 Pa. It bounds that miss. It is
+# not a fitted gain.
+SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR = 1048576.0
+
+# The mass-action ratio is undefined at 0 Pa, so the equilibrium helper
+# returns the batch pressure there. A positive trial is required before
+# a negative exponent is the power law. 1e-18 Pa is below every physical
+# partial this balance publishes and does not clamp P_eq.
+SURFACE_BALANCE_POSITIVE_TRIAL_FLOOR_Pa = 1.0e-18
+
 # 0.5.4 W7 (CW5 historical-audit closure, 2026-05-28): default
 # mean molar mass for the pipe-conductance ideal-gas density when
 # the live species mixture is unavailable (e.g., zero-flux warmup
@@ -1506,8 +1520,16 @@ class OverheadGasModel:
         residual_at_partial: Callable[[float], float],
         tolerance_Pa: float | None = None,
         max_iterations: int = 48,
+        accept_bracket_width: bool = False,
     ) -> dict[str, Any]:
-        """Close one monotone species balance inside ``[p_sink, P_eq]``."""
+        """Close one monotone species balance inside ``[p_sink, P_eq]``.
+
+        ``accept_bracket_width`` returns the last midpoint when the cap
+        is exhausted or the midpoint no longer moves. The nested
+        bisection turns that on: its cap already places the bracket
+        width inside the tolerance, and a steep residual cannot. Direct
+        callers keep the residual stop, including the raise.
+        """
         low = max(0.0, float(sink_pressure_Pa))
         high = max(low, float(equilibrium_pressure_Pa))
         if tolerance_Pa is None:
@@ -1530,26 +1552,40 @@ class OverheadGasModel:
         partial_pressure = low
         residual = f_low
         # 48 halvings resolve a 100 Pa physical bracket below 1e-12 Pa.
+        # Nested callers pass a cap of ceil(log2(1/1e-12))+2. That many
+        # halvings put the bracket width inside the tolerance even when
+        # the residual is steeper than |f|<=tol (slope above ~2^42*1e-12)
+        # or the midpoint has stopped moving. They accept that last
+        # midpoint. Direct callers leave this off, so a linear K/C=1e3
+        # balance still takes its residual-limited iteration count and
+        # still raises if the residual never lands.
         for iteration in range(1, max_iterations + 1):
+            width_now = high - low
             partial_pressure = 0.5 * (low + high)
+            stalled = partial_pressure == low or partial_pressure == high
             residual = float(residual_at_partial(partial_pressure))
             if not math.isfinite(residual):
                 raise OverheadConfigurationError(
                     'surface balance residual became non-finite'
                 )
             residual_history.append(residual)
-            bracket_width_history.append(high - low)
+            bracket_width_history.append(width_now)
             if abs(residual) <= tolerance_Pa:
+                break
+            # A one-ulp bracket cannot halve again. Nested callers accept
+            # it. Direct callers fall through and raise when the cap ends.
+            if stalled and accept_bracket_width:
                 break
             if residual < 0.0:
                 low = partial_pressure
             else:
                 high = partial_pressure
         else:
-            raise OverheadConfigurationError(
-                'surface balance did not reach its relative pressure tolerance '
-                f'within {max_iterations} bisections'
-            )
+            if not accept_bracket_width:
+                raise OverheadConfigurationError(
+                    'surface balance did not reach its relative pressure tolerance '
+                    f'within {max_iterations} bisections'
+                )
         return {
             'partial_pressure_Pa': partial_pressure,
             'residual_Pa': abs(residual),
@@ -1648,9 +1684,17 @@ class OverheadGasModel:
                 residual_at_partial=residual_at_value,
                 tolerance_Pa=tolerance_Pa,
                 max_iterations=cap,
+                accept_bracket_width=True,
             )
         except OverheadConfigurationError as exc:
             message = str(exc)
+            # The expander already typed this miss. A nested residual
+            # that raises it must not grow a second prefix.
+            if (
+                message.startswith('surface_backpressure_non_convergence:')
+                or message.startswith('surface_backpressure_no_finite_root:')
+            ):
+                raise
             if (
                 'does not bracket' in message
                 or 'did not reach its relative pressure tolerance' in message
@@ -1788,6 +1832,35 @@ class OverheadGasModel:
         """
 
         sink_Pa = max(0.0, float(record['sink_Pa']))
+        # Elemental Ti's liquid-oxide exponent is already inside the batch
+        # pressure (intrinsic-melt fugacity). The duct coproduct partial is
+        # a different coordinate; re-applying (p_duct/p_melt)^-1 drives the
+        # analytical ceiling through the 1e-12 kg/hr debit floor. Publish
+        # the Hertz-Knudsen ceiling q=K*P_eq at P_bulk=0. TiO does not
+        # carry that exponent on the closure provenance, so the same step
+        # keeps the coupled law for TiO. K→∞ has no finite kinetic
+        # coefficient and stays on the duct limit.
+        if record.get('batch_kinetic_ceiling'):
+            equilibrium_Pa = max(0.0, float(record['p_eq_ref_Pa']))
+            conductance = self._surface_species_conductance_mol_s_Pa(
+                record,
+                total_pressure_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+            escape = float(escape_conductance_mol_s_Pa)
+            if not math.isfinite(escape) or escape <= 0.0:
+                raise OverheadConfigurationError(
+                    'surface_backpressure_closed_line'
+                )
+            if equilibrium_Pa <= 0.0 or (
+                not math.isinf(conductance) and conductance <= 0.0
+            ):
+                return 0.0, sink_Pa
+            if math.isinf(conductance):
+                return escape * equilibrium_Pa, equilibrium_Pa
+            flow = conductance * equilibrium_Pa
+            return flow, sink_Pa + flow / escape
         equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
             record, oxygen_partial_Pa
         )
@@ -1856,19 +1929,27 @@ class OverheadGasModel:
 
         Outer, shared coproduct oxygen, only when some ``nu_j`` is nonzero.
         A zero stoichiometric coefficient leaves no coproduct unknown, and
-        the batch ``P_eq`` is kept. For a non-positive exponent, ``P_eq``
-        falls as ``pO2`` rises, so ``q_j`` and
-        ``G(pO2)=p_O2,sink+sum_j nu_j q_j/C_O2-pO2`` fall. Bracket
-        ``[p_sink, p_sink+q_O2(p_sink)/C_O2]``. The increasing residual is
-        ``-G``. That high end is an upper bound only when ``q(p_sink)`` is
-        the maximum. A non-positive oxygen sink makes the mass-action ratio
-        undefined, so the equilibrium helper returns the batch pressure
-        there; for ``e<0`` the power law on ``(0, p_ref)`` lies above that
-        batch pressure. The high end is then the power-law crossover in
-        :meth:`_negative_exponent_oxygen_high_Pa`, not a second sample of
-        the understated sink. A positive exponent is not promised monotone;
-        a miss raises ``surface_backpressure_non_convergence`` instead of
-        damping or sweeping.
+        the batch ``P_eq`` is kept. The increasing residual is
+        ``p - (p_sink + q_O2/C_O2)``. For every exponent ``e<1`` it becomes
+        nonnegative at a finite ``p``, including a vacuum sink where
+        ``e<0`` puts the power law on ``(0, p_ref)`` above the batch
+        pressure returned at ``p=0``. The high end starts at the ruled
+        finite trial ``p_sink + q(p_sink)/C`` (not at the crossover: the
+        width tolerance is ``1e-12`` of the bracket, so the start stays
+        next to the root). It then doubles until the residual changes
+        sign. The cap is ``max(trial, p*)`` times
+        ``SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR`` (``2**20``), with
+        ``p* = (B p_ref^{-e})^{1/(1-e)}``. A trial already above a low
+        ``p*`` still receives that factor; the studio brackets are that
+        case. Doublings stop at ``ceil(log2(cap/trial))``. A miss raises
+        ``surface_backpressure_non_convergence`` with both endpoints and
+        both residuals. ``e>=1`` is unbounded positive feedback and
+        raises ``surface_backpressure_no_finite_root`` instead of
+        bisecting. The same doubling applies on the middle level when the
+        constructed total-pressure budget has not changed the residual's
+        sign. As ``e→0``, ``p*→B``, which is the ruled end. The bisection
+        accepts a bracket whose width is inside the tolerance even when
+        the residual is steeper than 42 residual samples can resolve.
 
         Carrier sweep (``B>0``): total pressure is the fixed cover, so
         there is no middle level. ``p_j=P_cover q_j/(B+sum q)``. The
@@ -2031,29 +2112,57 @@ class OverheadGasModel:
         oxygen_flow_budget = 0.0
         for record in records:
             species = str(record['species'])
-            equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
-                record, oxygen_partial_Pa
-            )
             sink_Pa = max(0.0, float(record['sink_Pa']))
-            # p_j <= max(P_eq, p_sink) for every finite positive K and C.
-            budget += max(equilibrium_Pa, sink_Pa)
-            conductance = self._surface_species_conductance_mol_s_Pa(
-                record,
-                cover_Pa,
-                area_m2=area_m2,
-                reference_film_pressure_Pa=reference_film_pressure_Pa,
-            )
-            if math.isinf(conductance):
-                drive = max(0.0, equilibrium_Pa - sink_Pa)
-                species_max_flow = (
-                    float(low_conductances[species]) * drive
-                    if drive > 0.0
-                    else 0.0
+            if record.get('batch_kinetic_ceiling'):
+                # q = K*P_eq at P_bulk=0, so p = p_sink + q/C can exceed
+                # P_eq. At the low total, C is smallest when conductance
+                # does not fall with P, and that partial is the budget.
+                equilibrium_Pa = max(0.0, float(record['p_eq_ref_Pa']))
+                conductance = self._surface_species_conductance_mol_s_Pa(
+                    record,
+                    cover_Pa,
+                    area_m2=area_m2,
+                    reference_film_pressure_Pa=reference_film_pressure_Pa,
                 )
+                species_conductance = float(
+                    low_conductances.get(species, 0.0) or 0.0
+                )
+                if species_conductance <= 0.0:
+                    raise OverheadConfigurationError(
+                        'surface_backpressure_closed_line'
+                    )
+                if math.isinf(conductance):
+                    species_max_flow = species_conductance * equilibrium_Pa
+                    budget += equilibrium_Pa
+                elif conductance <= 0.0 or equilibrium_Pa <= 0.0:
+                    species_max_flow = 0.0
+                    budget += sink_Pa
+                else:
+                    species_max_flow = conductance * equilibrium_Pa
+                    budget += sink_Pa + species_max_flow / species_conductance
             else:
-                species_max_flow = conductance * max(
-                    0.0, equilibrium_Pa - sink_Pa
+                equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
+                    record, oxygen_partial_Pa
                 )
+                # p_j <= max(P_eq, p_sink) for every finite positive K and C.
+                budget += max(equilibrium_Pa, sink_Pa)
+                conductance = self._surface_species_conductance_mol_s_Pa(
+                    record,
+                    cover_Pa,
+                    area_m2=area_m2,
+                    reference_film_pressure_Pa=reference_film_pressure_Pa,
+                )
+                if math.isinf(conductance):
+                    drive = max(0.0, equilibrium_Pa - sink_Pa)
+                    species_max_flow = (
+                        float(low_conductances[species]) * drive
+                        if drive > 0.0
+                        else 0.0
+                    )
+                else:
+                    species_max_flow = conductance * max(
+                        0.0, equilibrium_Pa - sink_Pa
+                    )
             nu = max(0.0, float(record['nu_o2']))
             if nu > 0.0 and species_max_flow > 0.0:
                 oxygen_conductance = float(low_conductances.get(
@@ -2095,6 +2204,14 @@ class OverheadGasModel:
 
         if high_Pa <= cover_Pa:
             return low_solution
+        # The budget is the crossover estimate for this level. Double it
+        # only when that estimate has not changed the residual's sign.
+        high_Pa = self._expand_increasing_residual_high_Pa(
+            low_Pa=cover_Pa,
+            high_Pa=high_Pa,
+            residual_at_value=_residual,
+            crossover_Pa=high_Pa,
+        )
         root = self._bisect_monotone_surface(
             low_Pa=cover_Pa,
             high_Pa=high_Pa,
@@ -2105,71 +2222,70 @@ class OverheadGasModel:
         solution['root'] = root
         return solution
 
-    def _negative_exponent_oxygen_high_Pa(
+    @staticmethod
+    def _refuse_unbounded_oxygen_exponent(
+        records: Sequence[Mapping[str, Any]],
+    ) -> None:
+        """Refuse ``e>=1``: the oxygen residual has no finite root.
+
+        For ``e>=1``, ``q`` grows at least as fast as ``pO2``, so
+        ``p - q/C`` stays negative as ``p→∞``. That is unbounded positive
+        feedback. A species with ``nu=0`` does not feed the oxygen
+        residual and is not this refusal.
+        """
+
+        for record in records:
+            if max(0.0, float(record['nu_o2'])) <= 0.0:
+                continue
+            exponent = float(record['p_o2_exponent'])
+            if math.isfinite(exponent) and exponent >= 1.0:
+                raise OverheadConfigurationError(
+                    'surface_backpressure_no_finite_root: '
+                    f"{record['species']} oxygen exponent {exponent:g} "
+                    '>= 1 has no finite root'
+                )
+
+    def _oxygen_crossover_estimate_Pa(
         self,
         records: Sequence[Mapping[str, Any]],
         *,
-        ruled_high_Pa: float,
         cover_Pa: float,
         area_m2: float,
         reference_film_pressure_Pa: float,
         oxygen_conductance_mol_s_Pa: float,
         escape_conductance_mol_s_Pa: Mapping[str, float],
     ) -> float:
-        """Extend the outer high end when ``e<0`` and the sink is vacuum.
+        """Return ``sum B`` for a flat term plus ``sum p*`` for ``e<1``.
 
-        Premise: ``K`` falls with total pressure, so ``K(P)<=K(P_cover)``
-        for ``P>=P_cover``, and ``q<=K(P_eq-p_sink)<=K(P_cover)*P_eq`` when
-        ``K`` is finite. A zero series resistance uses the cover escape
-        conductance in that role (``q→C(P_eq-p_sink)``). Escape conductance
-        does not fall with ``P`` on the molecular, transitional, or
-        continuum owners, so ``C_O2(P)>=C_O2(P_cover)`` and
+        One term ``B (p/p_ref)^e`` with
+        ``B = nu K(P_cover) P_eq_ref / C_O2`` (Pa) equals ``p`` at
 
-        ``p_O2(p) <= sum_j nu_j K_j(P_cover) P_eq,j(p) / C_O2(P_cover)``.
+        ``p* = exp((log(B) - e log(p_ref)) / (1-e))``.
 
-        For ``e_j<0`` and ``p>0``, ``P_eq,j=P_eq_ref,j*(p/p_ref,j)^{e_j}``.
-        One term ``B*(p/p_ref)^e`` with
-        ``B=nu*K*P_eq_ref/C_O2`` (Pa) equals ``p`` at
-
-        ``p* = (B * p_ref^{-e})^{1/(1-e)}``.
-
-        ``p_ref^{-e}`` is ``Pa^{-e}``, the product is ``Pa^{1-e}``, and the
-        outer power returns Pa. At ``p_high = sum_{e=0} B_j + sum_{e<0} p*_j``
-        each falling term is at most its ``p*_j`` (because ``p_high>=p*_j``
-        and ``e_j<0``) and each flat term equals its ``B_j``, so the sum is
-        at most ``p_high``. The true partial is at most that sum, and the
-        increasing residual ``p-p_O2`` is nonnegative.
-
-        The ruled high end already has that sign when this upper bound at
-        the ruled end does not exceed it (the power law has fallen enough,
-        including every ``p_ref`` at or below that end). Otherwise the
-        vacuum evaluation of ``P_eq`` is the batch value and is not the
-        maximum. As ``e→0``, ``p*→B``, which is the ruled ``q/C`` end. A
-        positive exponent is not on this bound; the caller keeps the ruled
-        end and a miss raises. A conductance that grows faster than
-        ``C_O2`` makes the bound short and raises the same way.
+        ``p_ref^{-e}`` is ``Pa^{-e}``, the argument of the exponential is
+        the log of a quantity in ``Pa^{1-e}``, and the result is Pa. As
+        ``e→0``, ``p*→B``. ``0<e<1`` uses the same root. A missing
+        reference keeps the flat ``B`` because the power law is
+        undefined. ``K→∞`` uses the cover escape conductance, the duct
+        limit. The sum is the estimate the expansion cap multiplies. It
+        is not a certificate that the residual has changed sign.
         """
 
         oxygen_conductance = float(oxygen_conductance_mol_s_Pa)
         if (
             not math.isfinite(oxygen_conductance)
             or oxygen_conductance <= 0.0
-            or not math.isfinite(ruled_high_Pa)
-            or ruled_high_Pa <= 0.0
         ):
-            return float(ruled_high_Pa)
-        # scale is nu*K/C_O2, so scale*P_eq(p) is that species' oxygen
-        # partial bound in Pa. P_eq(p) stays on the equilibrium helper.
-        terms: list[tuple[Mapping[str, Any], float, float, float, float, bool]] = []
+            return 0.0
+        estimate = 0.0
         for record in records:
             nu = max(0.0, float(record['nu_o2']))
             if nu <= 0.0:
                 continue
             exponent = float(record['p_o2_exponent'])
             reference_Pa = float(record['p_o2_ref_Pa'])
-            if not math.isfinite(exponent) or exponent > 0.0:
-                # Positive exponents are not promised monotone.
-                return float(ruled_high_Pa)
+            if not math.isfinite(exponent) or exponent >= 1.0:
+                continue
             conductance = self._surface_species_conductance_mol_s_Pa(
                 record,
                 cover_Pa,
@@ -2178,41 +2294,26 @@ class OverheadGasModel:
             )
             if math.isinf(conductance):
                 conductance = float(
-                    escape_conductance_mol_s_Pa.get(str(record['species']), 0.0)
+                    escape_conductance_mol_s_Pa.get(
+                        str(record['species']), 0.0
+                    )
                     or 0.0
                 )
             if not math.isfinite(conductance) or conductance <= 0.0:
                 continue
             equilibrium_Pa = max(0.0, float(record['p_eq_ref_Pa']))
-            scale_per_Pa = nu * conductance / oxygen_conductance
-            coefficient_Pa = scale_per_Pa * equilibrium_Pa
+            coefficient_Pa = (
+                nu * conductance * equilibrium_Pa / oxygen_conductance
+            )
             if not math.isfinite(coefficient_Pa) or coefficient_Pa <= 0.0:
                 continue
             power = (
-                exponent < 0.0
+                exponent != 0.0
                 and math.isfinite(reference_Pa)
                 and reference_Pa > 0.0
             )
-            terms.append((
-                record, scale_per_Pa, coefficient_Pa, reference_Pa, exponent, power,
-            ))
-        if not any(power for _record, _scale, _coefficient, _reference, _exponent, power in terms):
-            return float(ruled_high_Pa)
-
-        def _bound_at(pressure_Pa: float) -> float:
-            total = 0.0
-            for record, scale_per_Pa, _coefficient, _reference, _exponent, _power in terms:
-                total += scale_per_Pa * self._surface_equilibrium_pressure_Pa(
-                    record, pressure_Pa
-                )
-            return total
-
-        if _bound_at(float(ruled_high_Pa)) <= float(ruled_high_Pa):
-            return float(ruled_high_Pa)
-        high_Pa = 0.0
-        for _record, _scale, coefficient_Pa, reference_Pa, exponent, power in terms:
             if not power:
-                high_Pa += coefficient_Pa
+                estimate += coefficient_Pa
                 continue
             # log(p*) = (log(B) - e log(p_ref)) / (1-e)
             try:
@@ -2220,16 +2321,102 @@ class OverheadGasModel:
                     math.log(coefficient_Pa)
                     - exponent * math.log(reference_Pa)
                 ) / (1.0 - exponent)
-                high_Pa += math.exp(log_pressure)
             except (OverflowError, ValueError) as exc:
                 raise OverheadConfigurationError(
                     'surface balance equilibrium pressure left the finite domain'
                 ) from exc
-        if not math.isfinite(high_Pa):
+            if not math.isfinite(log_pressure):
+                raise OverheadConfigurationError(
+                    'surface balance equilibrium pressure left the finite domain'
+                )
+            # exp(700) overflows. Keep the flat coefficient so the cap
+            # stays finite; expansion raises if the sign never changes.
+            if log_pressure > 700.0:
+                estimate += coefficient_Pa
+                continue
+            estimate += math.exp(log_pressure)
+        if not math.isfinite(estimate):
             raise OverheadConfigurationError(
                 'surface balance equilibrium pressure left the finite domain'
             )
-        return max(float(ruled_high_Pa), high_Pa)
+        return estimate
+
+    def _expand_increasing_residual_high_Pa(
+        self,
+        *,
+        low_Pa: float,
+        high_Pa: float,
+        residual_at_value: Callable[[float], float],
+        crossover_Pa: float,
+    ) -> float:
+        """Double ``high`` until an increasing residual changes sign.
+
+        ``f(high) >= -tol`` with ``tol = 1e-12 * (high - low)`` is the
+        acceptance of ``solve_bounded_surface_partial_pressure``. The cap
+        is ``max(start, crossover)`` times
+        ``SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR``. The number of
+        doublings is ``ceil(log2(cap/start))``. A miss raises
+        ``surface_backpressure_non_convergence`` with both endpoints and
+        both residuals. The low end stays put.
+        """
+
+        low = float(low_Pa)
+        high = float(high_Pa)
+        if not math.isfinite(low) or not math.isfinite(high):
+            raise OverheadConfigurationError(
+                'surface balance bracket bounds must be finite'
+            )
+        if high < low:
+            high = low
+        if high <= low:
+            return high
+        if high < SURFACE_BALANCE_POSITIVE_TRIAL_FLOOR_Pa:
+            high = SURFACE_BALANCE_POSITIVE_TRIAL_FLOOR_Pa
+        estimate = float(crossover_Pa)
+        if not math.isfinite(estimate) or estimate <= 0.0:
+            estimate = high
+        # Cap = max(trial, crossover) * 2**20. A crossover below the
+        # trial must not freeze the trial: the vacuum brackets that miss
+        # are already at the ruled end and still same-signed, and p* can
+        # sit under that end. Twenty doublings from 0.1 Pa reach ~1e5 Pa.
+        anchor = max(high, estimate)
+        cap_high = anchor * SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR
+        if not math.isfinite(cap_high) or cap_high <= high:
+            n_max = 0
+        else:
+            ratio = cap_high / high
+            n_max = math.ceil(math.log2(ratio)) if ratio > 1.0 else 0
+
+        def _accepted(value: float, residual: float) -> bool:
+            width = max(value - low, 0.0)
+            tolerance = SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE * width
+            return math.isfinite(residual) and residual >= -tolerance
+
+        residual_high = float(residual_at_value(high))
+        if not math.isfinite(residual_high):
+            raise OverheadConfigurationError(
+                'surface balance residual must be finite at its bounds'
+            )
+        if _accepted(high, residual_high):
+            return high
+        for _step in range(n_max):
+            doubled = high * 2.0
+            if not math.isfinite(doubled) or doubled <= high:
+                break
+            high = doubled
+            residual_high = float(residual_at_value(high))
+            if not math.isfinite(residual_high):
+                raise OverheadConfigurationError(
+                    'surface balance residual must be finite at its bounds'
+                )
+            if _accepted(high, residual_high):
+                return high
+        residual_low = float(residual_at_value(low))
+        raise OverheadConfigurationError(
+            'surface_backpressure_non_convergence: '
+            'surface balance residual does not bracket a root: '
+            f'f({low:g} Pa)={residual_low:g}, f({high:g} Pa)={residual_high:g}'
+        )
 
     def _solve_duct_nested_surface_balance(
         self,
@@ -2269,6 +2456,7 @@ class OverheadGasModel:
                     solution['partial_pressures_Pa'].values()
                 ),
             )
+        self._refuse_unbounded_oxygen_exponent(records)
         low_solution = self._solve_duct_total_pressure(
             records,
             cover_Pa=cover_Pa,
@@ -2280,10 +2468,11 @@ class OverheadGasModel:
             conductance_at_total_pressure=conductance_at_total_pressure,
             iteration_count=iteration_count,
         )
-        # oxygen_partial_Pa is p_sink + q(p_sink)/C when q_O2>0, which is
-        # the ruled high end. A zero coproduct leaves nothing to bisect.
-        # A vacuum sink plus e<0 does not make that q the maximum; the
-        # power-law crossover extends the end until the bound certifies it.
+        # oxygen_partial_Pa is p_sink + q(p_sink)/C when q_O2>0, the
+        # finite trial. A zero coproduct leaves nothing to bisect. The
+        # trial is not an upper bound when a vacuum sink and e<0 make
+        # P_eq larger on (0, p_ref) than the batch value at p=0. Double
+        # from the trial until the residual changes sign.
         high_Pa = float(low_solution['oxygen_partial_Pa'])
         if (
             float(low_solution['oxygen_flow_mol_s']) <= 0.0
@@ -2299,21 +2488,19 @@ class OverheadGasModel:
                     low_solution['partial_pressures_Pa'].values()
                 ),
             )
-        if oxygen_sink_Pa <= 0.0:
-            low_conductances = dict(
-                low_solution.get('state', {}).get('conductance_mol_s_Pa') or {}
-            )
-            high_Pa = self._negative_exponent_oxygen_high_Pa(
-                records,
-                ruled_high_Pa=high_Pa,
-                cover_Pa=cover_Pa,
-                area_m2=area_m2,
-                reference_film_pressure_Pa=reference_film_pressure_Pa,
-                oxygen_conductance_mol_s_Pa=float(
-                    low_conductances.get(oxygen_species, 0.0) or 0.0
-                ),
-                escape_conductance_mol_s_Pa=low_conductances,
-            )
+        low_conductances = dict(
+            low_solution.get('state', {}).get('conductance_mol_s_Pa') or {}
+        )
+        crossover_Pa = self._oxygen_crossover_estimate_Pa(
+            records,
+            cover_Pa=cover_Pa,
+            area_m2=area_m2,
+            reference_film_pressure_Pa=reference_film_pressure_Pa,
+            oxygen_conductance_mol_s_Pa=float(
+                low_conductances.get(oxygen_species, 0.0) or 0.0
+            ),
+            escape_conductance_mol_s_Pa=low_conductances,
+        )
         holder: dict[str, Any] = {'solution': low_solution}
 
         def _oxygen_residual(oxygen_partial_Pa: float) -> float:
@@ -2331,6 +2518,12 @@ class OverheadGasModel:
             holder['solution'] = solution
             return float(oxygen_partial_Pa) - float(solution['oxygen_partial_Pa'])
 
+        high_Pa = self._expand_increasing_residual_high_Pa(
+            low_Pa=oxygen_sink_Pa,
+            high_Pa=high_Pa,
+            residual_at_value=_oxygen_residual,
+            crossover_Pa=crossover_Pa,
+        )
         root = self._bisect_monotone_surface(
             low_Pa=oxygen_sink_Pa,
             high_Pa=high_Pa,
