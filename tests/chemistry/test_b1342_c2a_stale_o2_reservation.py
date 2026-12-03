@@ -167,6 +167,55 @@ def test_o2_consuming_dispatch_carries_exact_ledger_reservation(
     assert len(captured) == 1
 
 
+def test_mre_o2_consuming_caller_passes_exact_reservation(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    booking, na2_kg, na2_mol = _sodium_dimer_booking(
+        sim.species_formula_registry,
+    )
+    demand_mol = booking["baffle_oxygen_debit_mol"]
+    available_o2_mol = 0.75 * demand_mol
+    sim.atom_ledger.load_external_mol(
+        OVERHEAD,
+        {"Na2": na2_mol, "O2": available_o2_mol},
+        source="MRE condensation reservation assertion regression",
+        material_origin="reagent",
+    )
+    route = CondensationRouteResult(
+        wall_route_species_order=("Na2",),
+        wall_reaction_booking_by_species={"Na2": booking},
+    )
+    monkeypatch.setattr(
+        sim.condensation_model,
+        "route",
+        lambda _flux, _melt: route,
+    )
+    captured = []
+
+    def capture_dispatch(intent, *, control_inputs):
+        if intent is ChemistryIntent.CONDENSATION_ROUTE:
+            reservation = control_inputs["overhead_o2_reservation"]
+            assert reservation["status"] == "ok"
+            assert reservation["available_mol"] == available_o2_mol
+            assert reservation[
+                "submitted_o2_debit_mol_by_species"]["Na2"] <= (
+                    available_o2_mol
+                )
+            captured.append(reservation)
+        return SimpleNamespace(transition=None, diagnostic={})
+
+    monkeypatch.setattr(sim, "_dispatch_only", capture_dispatch)
+    sim._route_mre_gas_products_to_condensation({"Na2": na2_kg})
+
+    assert len(captured) == 1
+
+
 def test_provider_refuses_reservation_larger_than_live_o2(
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
