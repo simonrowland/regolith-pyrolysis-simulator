@@ -21,7 +21,6 @@ from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from pathlib import Path
 from typing import (
-    TYPE_CHECKING,
     Any,
     Callable,
     Iterable,
@@ -32,9 +31,6 @@ from typing import (
 )
 
 from simulator.yaml_cache import load_cached_safe_yaml
-
-if TYPE_CHECKING:
-    from simulator.battery.records import Locator
 
 ROOT = Path(__file__).resolve().parents[2]
 COMPILATION_ROOT = ROOT / "data" / "literature" / "compilations" / "janaf"
@@ -1702,7 +1698,9 @@ class JANAFFusionEnergy:
     delta_h_fus_uncertainty_kJ_per_mol: Decimal | None = None
     delta_s_fus_uncertainty_J_per_mol_K: Decimal | None = None
     sigma_delta_g_fus_kJ_per_mol: Decimal | None = None
-    uncertainty_locator: Locator | None = None
+    uncertainty_locator: tuple[
+        int | str | None, int | str | None, str | None, str | None
+    ] | None = None
 
     def __post_init__(self) -> None:
         uncertainty_fields = (
@@ -1724,9 +1722,9 @@ class JANAFFusionEnergy:
             for name in uncertainty_fields[1:]
         ):
             if self.uncertainty_locator is None or not (
-                self.uncertainty_locator.page
-                or self.uncertainty_locator.published_page
-                or self.uncertainty_locator.table
+                self.uncertainty_locator[0]
+                or self.uncertainty_locator[1]
+                or self.uncertainty_locator[2]
             ):
                 raise ValueError("JANAF fusion uncertainty requires a page/table locator")
         elif self.uncertainty_locator is not None:
@@ -1843,7 +1841,7 @@ class JANAFFusionEnergy:
                 f"{self.sigma_delta_g_fus_kJ_per_mol} kJ/mol"
             )
         if self.uncertainty_locator is not None:
-            source = self.uncertainty_locator.note
+            source = self.uncertainty_locator[3]
             if source:
                 parts.append(source)
         return "; ".join(parts)
@@ -2070,6 +2068,14 @@ _ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K_BY_TABLE_PAIR = {
 _FUSION_ENTHALPY_UNCERTAINTY_KJ_PER_MOL_BY_TABLE_PAIR = {
     _FUSION_TABLES["SiO2(II)"]: Decimal("0.8")
 }
+_FUSION_ENTHALPY_UNCERTAINTY_LOCATOR_BY_TABLE_PAIR = {
+    _FUSION_TABLES["SiO2(II)"]: (
+        37,
+        1753,
+        "O-037",
+        "O-037 p. 37 (folio 1753) high-quartz fusion; printed Δ_fus H°=7.699 +/- 0.8 kJ/mol",
+    )
+}
 
 
 @lru_cache(maxsize=2 * len(_FUSION_TABLES))
@@ -2194,7 +2200,9 @@ def _janaf_fusion_energy_for_pair(
         _FUSION_ENTHALPY_UNCERTAINTY_KJ_PER_MOL_BY_TABLE_PAIR.get(pair)
     )
     sigma_delta_g: Decimal | None = None
-    uncertainty_locator: Locator | None = None
+    uncertainty_locator: tuple[
+        int | str | None, int | str | None, str | None, str | None
+    ] | None = None
     if fusion_enthalpy_uncertainty is not None:
         # O-037 p. 37 (folio 1753) prints Δ_fus H°=7.699 +/- 0.8 kJ/mol
         # and T_fus=1696 +/- 50 K for high quartz -> liquid. From
@@ -2202,17 +2210,12 @@ def _janaf_fusion_energy_for_pair(
         # sigma_dG(T)=sigma_dH*|1-T/T_fus|; do not combine those correlated
         # terms as independent uncertainties. The existing JANAF sigma field
         # carries sigma_dG into the scorer's fusion-conversion decision band.
-        from simulator.battery.records import Locator
-
+        uncertainty_locator = (
+            _FUSION_ENTHALPY_UNCERTAINTY_LOCATOR_BY_TABLE_PAIR.get(pair)
+        )
         sigma_delta_g = abs(
             fusion_enthalpy_uncertainty
             * (Decimal(1) - temperature_K / accepted_tm)
-        )
-        uncertainty_locator = Locator(
-            page=37,
-            published_page=1753,
-            table="O-037",
-            note="O-037 p. 37 (folio 1753) high-quartz fusion; printed Δ_fus H°=7.699 +/- 0.8 kJ/mol",
         )
     crystal_table = solid_table
     crystal, crystal_sha = _fusion_table_points(solid_table)

@@ -15796,10 +15796,11 @@ def test_fusion_conversion_combines_printed_uncertainty_and_keeps_flag(
         return replace(
             energy,
             sigma_delta_g_fus_kJ_per_mol=Decimal("1"),
-            uncertainty_locator=F.loc(
-                page=4,
-                table="10",
-                note="Printed fusion uncertainty fixture, JANAF Ca-027/Ca-028.",
+            uncertainty_locator=(
+                4,
+                None,
+                "10",
+                "Printed fusion uncertainty fixture, JANAF Ca-027/Ca-028.",
             ),
         )
 
@@ -18112,10 +18113,11 @@ def test_magemin_two_printed_pair_sigmas_pin_residual_band(
             return replace(
                 energy,
                 sigma_delta_g_fus_kJ_per_mol=Decimal("0.5"),
-                uncertainty_locator=F.loc(
-                    page=4,
-                    table="10",
-                    note="Synthetic printed source-pair uncertainty for this contract test.",
+                uncertainty_locator=(
+                    4,
+                    None,
+                    "10",
+                    "Synthetic printed source-pair uncertainty for this contract test.",
                 ),
             )
         return energy

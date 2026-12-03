@@ -63,10 +63,20 @@ def test_sio2_quartz_pair_uses_its_accepted_melting_anchor():
         fusion.sigma_delta_g_fus_kJ_per_mol
         == Decimal("0.09245283018867924528301886792")
     )
-    assert fusion.uncertainty_locator is not None
-    assert fusion.uncertainty_locator.page == 37
-    assert fusion.uncertainty_locator.published_page == 1753
-    assert fusion.uncertainty_locator.table == "O-037"
+    assert fusion.uncertainty_locator == (
+        37,
+        1753,
+        "O-037",
+        "O-037 p. 37 (folio 1753) high-quartz fusion; printed Δ_fus H°=7.699 +/- 0.8 kJ/mol",
+    )
+    assert (
+        "O-037 p. 37 (folio 1753) high-quartz fusion; printed Δ_fus H°=7.699 +/- 0.8 kJ/mol"
+        in fusion.uncertainty_diagnostic
+    )
+    assert (
+        "O-037 p. 37 (folio 1753) high-quartz fusion; printed Δ_fus H°=7.699 +/- 0.8 kJ/mol"
+        in fusion.band_diagnostic
+    )
     assert (
         fusion.delta_s_fus_uncertainty_J_per_mol_K
         == Decimal("0.4716981132075471698113207547")
