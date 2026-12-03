@@ -12603,6 +12603,11 @@ def _predict_phase_row(
     )
 
 
+def _residue_exception_provenance(exc: object) -> dict[str, object]:
+    provenance = getattr(exc, "provenance", None)
+    return dict(provenance) if isinstance(provenance, Mapping) else {}
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -12687,9 +12692,7 @@ def _predict_mass_loss_with_residue(
             refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
             execution = ExecutionState.ATTEMPTED_UNAVAILABLE
         detail: dict[str, object] = {"reason": reason, "detail": exc.detail}
-        provenance = getattr(exc, "provenance", None)
-        if isinstance(provenance, Mapping):
-            detail.update(provenance)
+        detail.update(_residue_exception_provenance(exc))
         if reason.endswith("_not_stated"):
             detail["missing_input"] = exc.detail
         elif reason in {"evaporation_coefficients_not_sourced", "alpha_not_sourced"}:
@@ -12716,9 +12719,7 @@ def _predict_mass_loss_with_residue(
             "engine": engine.value,
             "detail": exc.detail,
         }
-        provenance = getattr(exc, "provenance", None)
-        if isinstance(provenance, Mapping):
-            detail.update(provenance)
+        detail.update(_residue_exception_provenance(exc))
         payload = getattr(exc, "below_threshold_omissions", None)
         if isinstance(payload, str) and payload:
             detail["below_threshold_omissions"] = payload
@@ -17111,9 +17112,8 @@ def _knudsen_residue_prediction(
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         if duration_source is not None:
-            prior_provenance = getattr(exc, "provenance", {})
             exc.provenance = {
-                **(prior_provenance if isinstance(prior_provenance, Mapping) else {}),
+                **_residue_exception_provenance(exc),
                 "duration_s": duration_s,
                 "duration_source": duration_source,
             }
