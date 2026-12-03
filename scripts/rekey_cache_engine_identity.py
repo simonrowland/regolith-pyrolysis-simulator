@@ -28,7 +28,6 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _derive_pt1_key_indexes,
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
-    _pt1_row_key,
     _validate_pt1_key_indexes,
     _sha256,
     cache_row_needs_rekey,
@@ -81,45 +80,19 @@ def _key_from_stored_row(
 ) -> dict[str, Any]:
     values = dict(row)
     key_hash = str(values.get("key_hash", ""))
-    if current_layout:
-        admitted = _admit_stored_row(
-            row,
-            store_kind="pt1",
-            validate_store_schema_version=True,
-            validate_interpolation_domain=True,
-        )
-        if admitted is None:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 current-layout row was rejected during rekey: {key_hash}"
-            )
-        return dict(admitted.entry["key"])
-    try:
-        stored_key_bytes = values["key_bytes"]
-        if not isinstance(stored_key_bytes, (bytes, bytearray, memoryview)):
-            raise TypeError("stored key bytes are not a blob")
-        raw_key_bytes = bytes(stored_key_bytes)
-        key = _pt1_row_key(raw_key_bytes, key_hash=key_hash)
-        if canonical_json_bytes(key) != raw_key_bytes:
-            raise ValueError("stored key bytes are not canonical")
-        computed_hash = _sha256(raw_key_bytes)
-        if "key_hash" in values and values["key_hash"] != computed_hash:
-            raise ValueError("stored key hash does not match key bytes")
-        if "key_sha256" in values and values["key_sha256"] != computed_hash:
-            raise ValueError("stored key_sha256 does not match key bytes")
-        return dict(key)
-    except PT1PersistentStoreCorrupt:
-        raise
-    except (
-        KeyError,
-        TypeError,
-        ValueError,
-        OverflowError,
-        UnicodeDecodeError,
-        RecursionError,
-    ) as exc:
+    admitted = _admit_stored_row(
+        values,
+        store_kind="pt1",
+        validate_store_schema_version=current_layout,
+        validate_interpolation_domain=current_layout,
+        key_only=not current_layout,
+        validate_canonical_key_bytes=not current_layout,
+    )
+    if admitted is None:
         raise PT1PersistentStoreCorrupt(
-            f"PT-1 cache row has invalid request key: {key_hash}"
-        ) from exc
+            f"PT-1 cache row was rejected during rekey: {key_hash}"
+        )
+    return dict(admitted.entry["key"])
 
 
 def _ensure_corpus_column(conn: sqlite3.Connection) -> None:
@@ -160,6 +133,19 @@ def _current_layout_rekey_columns(table_columns: set[str]) -> tuple[str, ...]:
     return tuple(column for column in known_columns if column in table_columns)
 
 
+def _compact_rekey_columns(table_columns: set[str]) -> tuple[str, ...]:
+    known_columns = (
+        "key_hash",
+        "artifact",
+        "store_schema_version",
+        "key_bytes",
+        "key_sha256",
+        "payload_bytes",
+        "payload_sha256",
+    )
+    return tuple(column for column in known_columns if column in table_columns)
+
+
 def _count_rows_needing_rekey(
     conn: sqlite3.Connection,
     *,
@@ -175,7 +161,9 @@ def _count_rows_needing_rekey(
             for column in _current_layout_rekey_columns(table_columns)
         )
     else:
-        selection = "key_bytes"
+        selection = ", ".join(
+            f'"{column}"' for column in _compact_rekey_columns(table_columns)
+        )
     for row in conn.execute(
         f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
     ):
@@ -286,18 +274,16 @@ def rekey_cache(
                 for column in _current_layout_rekey_columns(table_columns)
             )
         else:
-            selected_columns = ["key_hash", "key_bytes", "engine_version"]
-            selected_columns.extend(
-                column
-                for column in (
-                    "key_sha256",
-                    "store_schema_version",
-                    "artifact",
+            selected_columns = tuple(
+                dict.fromkeys(
+                    (
+                        *_compact_rekey_columns(table_columns),
+                        "engine_version",
+                        *preserved_payload_columns,
+                        *sorted(physics_columns_present),
+                    )
                 )
-                if column in table_columns
             )
-            selected_columns.extend(preserved_payload_columns)
-            selected_columns.extend(sorted(physics_columns_present))
             selection = ", ".join(
                 f'"{column}"' for column in selected_columns
             )

@@ -12029,11 +12029,130 @@ def test_stale_codec_integrity_checks_precede_admission_for_every_reader(
                 )
     assert type(raised.value) is error_type
     if corruption == "compound_key_json_physics_key_bytes":
-        assert "physics bucket bytes mismatch" in str(raised.value)
+        assert "key bytes hash mismatch" in str(raised.value)
     elif corruption == "compound_key_json_ladder_distance":
         assert "key bytes hash mismatch" in str(raised.value)
     elif corruption == "compound_replay_scope_malformed_payload_json":
         assert "invalid payload JSON bytes" in str(raised.value)
+
+
+@pytest.mark.parametrize(
+    "reader",
+    (
+        "exact",
+        "bucket",
+        "ladder",
+        "interpolation",
+        "rekey-preview",
+        "rekey-update",
+        "epoch-seed",
+    ),
+)
+def test_pt1_every_reader_uses_shared_admission_before_indexes(
+    tmp_path: Path,
+    reader: str,
+) -> None:
+    from scripts import epoch_grind, rekey_cache_engine_identity
+
+    db_path = tmp_path / f"shared-admission-{reader}.sqlite"
+    schema = epoch_grind.RecipeSchema()
+    key = _c3a_ladder_key(
+        "shared-admission",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key.update(
+        {
+            "allowlist_version": "allowlist-old",
+            "recipe_schema_version": schema.recipe_schema_version,
+            "recipe_id": "shared-admission-seed",
+        }
+    )
+    artifact = "equilibrium_post_record"
+    _put_c3a_payload(db_path, key, reader)
+    key_hash = _key_hash(key)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ?, payload_sha256 = ?, "
+            "physics_key_bytes = ? WHERE key_hash = ?",
+            ("pt1", "0" * 64, sqlite3.Binary(b"{}"), key_hash),
+        )
+        if reader.startswith("rekey-"):
+            conn.execute(
+                f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
+            )
+        if reader == "epoch-seed":
+            conn.execute(
+                f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+                "ADD COLUMN unused_invalid_text TEXT"
+            )
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET unused_invalid_text = CAST(X'80' AS TEXT) "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            )
+
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+    expected_error = (
+        "PT-1 row payload hash mismatch (payload_sha256, stored payload bytes): "
+        f"{artifact}: {key_hash}"
+    )
+    with pytest.raises(PT1PersistentStoreCorrupt) as raised:
+        if reader == "exact":
+            PT1PersistentEquilibriumStore(db_path)._get_with_decoded(
+                artifact=artifact,
+                key=key,
+                key_bytes=canonical_json_bytes(key),
+                key_hash=key_hash,
+            )
+        elif reader == "bucket":
+            PT1PersistentEquilibriumStore(db_path)._get_by_physics_bucket(
+                artifact=artifact,
+                physics_bucket_key=bucket_key,
+                physics_bucket_bytes=bucket_bytes,
+                physics_bucket_hash=rrd._sha256(bucket_bytes),
+                query_key=key,
+            )
+        elif reader == "ladder":
+            rung_bytes = canonical_json_bytes(rung_key)
+            PT1PersistentEquilibriumStore(db_path)._get_by_physics_ladder_bucket(
+                artifact=artifact,
+                rung_tag=rung_tag,
+                rung_key=rung_key,
+                rung_hash=rrd._sha256(rung_bytes),
+                query_key=key,
+            )
+        elif reader == "interpolation":
+            PT1PersistentEquilibriumStore(db_path)._list_interpolation_candidates(
+                artifact=artifact,
+                replay_scope_sha256=rrd._replay_scope_hash(bucket_key),
+                query_key=key,
+            )
+        elif reader.startswith("rekey-"):
+            rekey_cache_engine_identity.rekey_cache(
+                db_path,
+                target_corpus_version=current_corpus_version(),
+                dry_run=reader == "rekey-preview",
+            )
+        else:
+            epoch_grind.seed_job_cache(
+                tmp_path / "epoch-seed-shard.sqlite",
+                db_path,
+                point_sources=[
+                    {"point_id": key_hash, "source": "ladder_polish"}
+                ],
+                job_id="shared-admission-seed",
+                expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+            )
+    assert str(raised.value) == expected_error
 
 
 _PT1_LADDER_ORDER_TEST_RUNG = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
