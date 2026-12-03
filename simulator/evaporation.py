@@ -2187,6 +2187,7 @@ class EvaporationMixin:
                     equilibrium,
                     overhead_partials_override_Pa=full_partials,
                     reuse_resolved_batch_state=True,
+                    retain_resolved_batch_state=True,
                 )
                 flux = self._apply_analytic_evaporation_depletion(
                     raw_final_flux
