@@ -2108,7 +2108,9 @@ class EvaporationMixin:
                 # solve_capacity_shadow for inventory/bleed coupling.
                 # Coordinate movement is not closure: later species change
                 # the balance target, so only its residual ends the sweep.
-                for _ in range(50):
+                # This coupled fixed-point needs more full sweeps than the
+                # per-coordinate bounded root to close the 24 h lunar case.
+                for _ in range(100):
                     for species in balance_species:
                         low = sinks.get(species, 0.0)
                         low_trial = dict(candidate)
