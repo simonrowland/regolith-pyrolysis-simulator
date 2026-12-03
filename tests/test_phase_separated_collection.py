@@ -44,7 +44,9 @@ def _sim(setpoints=None):
     )
 
 
-def _commit_stage3_collection_tick(order, sio_kg, retained_o2_mol):
+def _commit_stage3_collection_tick(
+    order, sio_kg, retained_o2_mol, *, reverse_reservation_species_order=False,
+):
     from simulator.accounting.formulas import resolve_species_formula
 
     sim = _sim()
@@ -83,6 +85,11 @@ def _commit_stage3_collection_tick(order, sio_kg, retained_o2_mol):
         },
         material_origin="reagent",
     )
+    if reverse_reservation_species_order:
+        result.reserve_overhead_oxygen(
+            retained_o2_mol,
+            species_order=tuple(reversed(result.wall_route_species_order)),
+        )
     first_transition = len(sim.atom_ledger.transitions)
     for species, rate_kg_hr in rates.items():
         metadata = dict(
@@ -370,9 +377,17 @@ def test_stage3_committed_overhead_o2_drives_favourability_from_stream_once():
 def test_stage3_shared_oxygen_split_is_order_independent():
     oxygen_mol = 9.3988
     committed_lots_by_order = []
-    for order in (("Na", "K"), ("K", "Na")):
-        sim, _, result, transitions, _ = _commit_stage3_collection_tick(
-            order, 1.0, oxygen_mol,
+    for reverse_reservation_order, order in (
+        (False, ("Na", "K")),
+        (True, ("K", "Na")),
+    ):
+        sim, _, result, transitions, _ = (
+            _commit_stage3_collection_tick(
+                order,
+                1.0,
+                oxygen_mol,
+                reverse_reservation_species_order=reverse_reservation_order,
+            )
         )
         assert result.overhead_o2_reservation["f"] < 1.0
         committed_o2_debit_mol = sum(
@@ -385,7 +400,9 @@ def test_stage3_shared_oxygen_split_is_order_independent():
             for transition in transitions
             if transition.name.startswith("condense_")
         )
-        assert 0.0 < committed_o2_debit_mol <= oxygen_mol
+        assert committed_o2_debit_mol == pytest.approx(
+            oxygen_mol, rel=1e-12, abs=0.0,
+        )
         stage3_lots = {}
         for species in ("Na", "K"):
             transition = next(
@@ -407,6 +424,13 @@ def test_stage3_shared_oxygen_split_is_order_independent():
                 "process.condensation_train", f"{species}2O",
             )] > 0.0
             transition.validate_conservation(sim.species_formula_registry)
+        # Each credited M2O formula unit contains two alkali atoms.
+        assert 2.0 * stage3_lots["Na"]["credits"][(
+            "process.condensation_train", "Na2O",
+        )] > 1e-2
+        assert 2.0 * stage3_lots["K"]["credits"][(
+            "process.condensation_train", "K2O",
+        )] > 1e-3
         committed_lots_by_order.append(stage3_lots)
 
     first, second = committed_lots_by_order
