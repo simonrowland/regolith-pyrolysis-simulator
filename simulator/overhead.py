@@ -1524,11 +1524,12 @@ class OverheadGasModel:
     ) -> dict[str, Any]:
         """Close one monotone species balance inside ``[p_sink, P_eq]``.
 
-        ``accept_bracket_width`` returns the last midpoint when the cap
-        is exhausted or the midpoint no longer moves. The nested
-        bisection turns that on: its cap already places the bracket
-        width inside the tolerance, and a steep residual cannot. Direct
-        callers keep the residual stop, including the raise.
+        ``accept_bracket_width`` is the nested caller. It may return
+        when the bracket width is at or under the tolerance, which the
+        cap is sized to reach, or when the midpoint has stopped moving
+        at one ulp. It does not return a midpoint whose bracket is
+        still wider than that tolerance. Direct callers keep the
+        residual stop, including the raise.
         """
         low = max(0.0, float(sink_pressure_Pa))
         high = max(low, float(equilibrium_pressure_Pa))
@@ -1552,13 +1553,12 @@ class OverheadGasModel:
         partial_pressure = low
         residual = f_low
         # 48 halvings resolve a 100 Pa physical bracket below 1e-12 Pa.
-        # Nested callers pass a cap of ceil(log2(1/1e-12))+2. That many
-        # halvings put the bracket width inside the tolerance even when
-        # the residual is steeper than |f|<=tol (slope above ~2^42*1e-12)
-        # or the midpoint has stopped moving. They accept that last
-        # midpoint. Direct callers leave this off, so a linear K/C=1e3
-        # balance still takes its residual-limited iteration count and
-        # still raises if the residual never lands.
+        # Nested callers pass ceil(log2(width/tol))+2, with tol the
+        # absolute tolerance of this bracket. That many halvings put the
+        # width inside the tolerance even when the residual is steeper
+        # than |f|<=tol. Direct callers leave acceptance off, so a linear
+        # K/C=1e3 balance still takes its residual-limited iteration
+        # count and still raises if the residual never lands.
         for iteration in range(1, max_iterations + 1):
             width_now = high - low
             partial_pressure = 0.5 * (low + high)
@@ -1572,8 +1572,9 @@ class OverheadGasModel:
             bracket_width_history.append(width_now)
             if abs(residual) <= tolerance_Pa:
                 break
-            # A one-ulp bracket cannot halve again. Nested callers accept
-            # it. Direct callers fall through and raise when the cap ends.
+            # Adjacent floats cannot halve. That is the tightest
+            # representable bracket, so nested callers accept it.
+            # Direct callers fall through and raise when the cap ends.
             if stalled and accept_bracket_width:
                 break
             if residual < 0.0:
@@ -1581,10 +1582,13 @@ class OverheadGasModel:
             else:
                 high = partial_pressure
         else:
-            if not accept_bracket_width:
+            final_width = high - low
+            if not (accept_bracket_width and final_width <= tolerance_Pa):
                 raise OverheadConfigurationError(
                     'surface balance did not reach its relative pressure tolerance '
-                    f'within {max_iterations} bisections'
+                    f'within {max_iterations} bisections: '
+                    f'f({low:g} Pa)={residual_at_partial(low):g}, '
+                    f'f({high:g} Pa)={residual_at_partial(high):g}'
                 )
         return {
             'partial_pressure_Pa': partial_pressure,
@@ -1599,25 +1603,42 @@ class OverheadGasModel:
     def surface_balance_iteration_cap(
         bracket_width_Pa: float,
         relative_tolerance: float = SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE,
+        absolute_tolerance_Pa: float | None = None,
     ) -> int:
         """Return ``ceil(log2(width/tol))+2`` for one monotone bisection.
 
-        ``tol`` is ``relative_tolerance * width``. Each accepted step halves
-        the bracket, so that many halvings land inside the tolerance. The
-        two extra passes cover the final midpoint and one round-off step.
-        A non-positive width is already a point.
+        ``tol`` is the absolute tolerance when one is passed, otherwise
+        ``relative_tolerance * width``. Each accepted step halves the
+        bracket, so that many halvings land inside the tolerance. The
+        two extra passes cover the final midpoint and one round-off
+        step. A wider bracket, including one opened by expansion, gets
+        a larger cap. A non-positive width is already a point.
         """
 
         width = float(bracket_width_Pa)
         fraction = float(relative_tolerance)
-        if not math.isfinite(width) or not math.isfinite(fraction):
-            raise OverheadConfigurationError(
-                'surface balance bracket width and tolerance must be finite'
-            )
-        if width <= 0.0 or fraction <= 0.0 or fraction >= 1.0:
+        if absolute_tolerance_Pa is None:
+            if not math.isfinite(width) or not math.isfinite(fraction):
+                raise OverheadConfigurationError(
+                    'surface balance bracket width and tolerance must be finite'
+                )
+            if width <= 0.0 or fraction <= 0.0 or fraction >= 1.0:
+                return 2
+            tolerance = fraction * width
+        else:
+            tolerance = float(absolute_tolerance_Pa)
+            if (
+                not math.isfinite(width)
+                or not math.isfinite(tolerance)
+            ):
+                raise OverheadConfigurationError(
+                    'surface balance bracket width and tolerance must be finite'
+                )
+            if width <= 0.0 or tolerance <= 0.0:
+                return 2
+        if width <= tolerance:
             return 2
-        ratio = width / (fraction * width)
-        return math.ceil(math.log2(ratio)) + 2
+        return math.ceil(math.log2(width / tolerance)) + 2
 
     @staticmethod
     def surface_balance_closed_form_flux_mol_s(
@@ -1651,12 +1672,14 @@ class OverheadGasModel:
         high_Pa: float,
         residual_at_value: Callable[[float], float],
         iteration_count: list[int],
+        level: str,
     ) -> dict[str, Any]:
         """Bisect an increasing residual on ``[low, high]`` and count steps.
 
         The residual must be at or below zero at ``low`` and at or above
-        zero at ``high``. A miss raises ``surface_backpressure_non_convergence``;
-        the bracket construction is what makes a miss a bug rather than a
+        zero at ``high``. A miss raises ``surface_backpressure_non_convergence``
+        naming ``level``, with both endpoints and both residuals. The
+        bracket construction is what makes a miss a bug rather than a
         recoverable midpoint.
         """
 
@@ -1676,7 +1699,10 @@ class OverheadGasModel:
                 'iterations': 0,
             }
         tolerance_Pa = SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE * width
-        cap = self.surface_balance_iteration_cap(width)
+        cap = self.surface_balance_iteration_cap(
+            width,
+            absolute_tolerance_Pa=tolerance_Pa,
+        )
         try:
             root = self.solve_bounded_surface_partial_pressure(
                 sink_pressure_Pa=low,
@@ -1700,7 +1726,8 @@ class OverheadGasModel:
                 or 'did not reach its relative pressure tolerance' in message
             ):
                 raise OverheadConfigurationError(
-                    'surface_backpressure_non_convergence: ' + message
+                    'surface_backpressure_non_convergence: '
+                    f'{level}: ' + message
                 ) from exc
             raise
         iteration_count[0] += int(root['iterations'])
@@ -2211,12 +2238,14 @@ class OverheadGasModel:
             high_Pa=high_Pa,
             residual_at_value=_residual,
             crossover_Pa=high_Pa,
+            level='duct_total_pressure',
         )
         root = self._bisect_monotone_surface(
             low_Pa=cover_Pa,
             high_Pa=high_Pa,
             residual_at_value=_residual,
             iteration_count=iteration_count,
+            level='duct_total_pressure',
         )
         solution = dict(holder['solution'])
         solution['root'] = root
@@ -2348,6 +2377,7 @@ class OverheadGasModel:
         high_Pa: float,
         residual_at_value: Callable[[float], float],
         crossover_Pa: float,
+        level: str,
     ) -> float:
         """Double ``high`` until an increasing residual changes sign.
 
@@ -2356,8 +2386,8 @@ class OverheadGasModel:
         is ``max(start, crossover)`` times
         ``SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR``. The number of
         doublings is ``ceil(log2(cap/start))``. A miss raises
-        ``surface_backpressure_non_convergence`` with both endpoints and
-        both residuals. The low end stays put.
+        ``surface_backpressure_non_convergence`` naming ``level``, with
+        both endpoints and both residuals. The low end stays put.
         """
 
         low = float(low_Pa)
@@ -2414,6 +2444,7 @@ class OverheadGasModel:
         residual_low = float(residual_at_value(low))
         raise OverheadConfigurationError(
             'surface_backpressure_non_convergence: '
+            f'{level}: '
             'surface balance residual does not bracket a root: '
             f'f({low:g} Pa)={residual_low:g}, f({high:g} Pa)={residual_high:g}'
         )
@@ -2523,12 +2554,14 @@ class OverheadGasModel:
             high_Pa=high_Pa,
             residual_at_value=_oxygen_residual,
             crossover_Pa=crossover_Pa,
+            level='oxygen_partial',
         )
         root = self._bisect_monotone_surface(
             low_Pa=oxygen_sink_Pa,
             high_Pa=high_Pa,
             residual_at_value=_oxygen_residual,
             iteration_count=iteration_count,
+            level='oxygen_partial',
         )
         solution = holder['solution']
         return self._nested_balance_result(
@@ -2649,11 +2682,19 @@ class OverheadGasModel:
                 - oxygen_flow
             )
 
+        high_flow = self._expand_increasing_residual_high_Pa(
+            low_Pa=carrier_flow,
+            high_Pa=high_flow,
+            residual_at_value=_residual,
+            crossover_Pa=high_flow,
+            level='carrier_denominator',
+        )
         root = self._bisect_monotone_surface(
             low_Pa=carrier_flow,
             high_Pa=high_flow,
             residual_at_value=_residual,
             iteration_count=iteration_count,
+            level='carrier_denominator',
         )
         if 'flows' not in holder:
             flows, oxygen_flow = _flows(carrier_flow)
@@ -2756,11 +2797,19 @@ class OverheadGasModel:
             )
             return float(oxygen_partial_Pa) - share
 
-        root = self._bisect_monotone_surface(
+        oxygen_high_Pa = self._expand_increasing_residual_high_Pa(
             low_Pa=0.0,
             high_Pa=cover_Pa,
             residual_at_value=_oxygen_residual,
+            crossover_Pa=cover_Pa,
+            level='carrier_oxygen',
+        )
+        root = self._bisect_monotone_surface(
+            low_Pa=0.0,
+            high_Pa=oxygen_high_Pa,
+            residual_at_value=_oxygen_residual,
             iteration_count=iteration_count,
+            level='carrier_oxygen',
         )
         solved = dict(holder['solved'])
         solved['root'] = root
@@ -2808,12 +2857,13 @@ class OverheadGasModel:
 
         A carrier-balance probe is already the fixed-total solution and is
         returned as-is. Otherwise ``p_i=p_sink,i+q_i/C_i(P)`` and
-        ``F(P)=P_cover+sum p_i-P``. The low end is the cover. The high end
-        is the cover plus the source sum evaluated there: ``C`` does not
-        fall with ``P`` on the molecular, transitional, or continuum
-        owners, so each ``p_i`` falls or stays and ``F(high)<=0``. The
-        increasing residual is ``-F``. Pressure-independent ``C`` still has
-        that unique root; it is not accepted from the first regime guess.
+        ``F(P)=P_cover+sum p_i-P``. The low end is the cover. The trial
+        high end is the cover plus the source sum evaluated there. Inside
+        one regime ``C`` does not fall with ``P``, so that trial has
+        ``F<=0``. A Knudsen regime change can drop ``C``, the source sum
+        rises, and the trial stays same-signed. Double from the trial
+        until the residual changes sign. The increasing residual is
+        ``-F``. The root is not accepted from the first regime guess.
         """
 
         cover_Pa = max(0.0, float(cover_pressure_Pa))
@@ -2853,11 +2903,22 @@ class OverheadGasModel:
                 'residual_Pa': 0.0,
                 'tolerance_Pa': 0.0,
             }
+        # Regime change can make C fall, so the source sum at the trial
+        # is not an upper bound. The anchor is that trial; twenty
+        # doublings are the same safety factor as the oxygen level.
+        high_Pa = self._expand_increasing_residual_high_Pa(
+            low_Pa=cover_Pa,
+            high_Pa=high_Pa,
+            residual_at_value=_residual,
+            crossover_Pa=high_Pa,
+            level='fixed_flux_total_pressure',
+        )
         root = self._bisect_monotone_surface(
             low_Pa=cover_Pa,
             high_Pa=high_Pa,
             residual_at_value=_residual,
             iteration_count=iteration_count,
+            level='fixed_flux_total_pressure',
         )
         return {
             **holder['state'],

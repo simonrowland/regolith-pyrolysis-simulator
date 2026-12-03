@@ -15249,6 +15249,56 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             for species, rate in evap_flux.species_kg_hr.items()
             if rate * scale > 1.0e-15
         }
+        # The debit floor drops a scaled rate at or below 1e-12 kg/hr
+        # before the snapshot total. Two such rates sum past that floor
+        # while each is under it, so the admitted total misses pipe
+        # capacity by more than the floor. Keep the mass on the largest
+        # admitted species. The floor still omits the dust species.
+        from simulator.evaporation import _vapour_debit_floor_kg_hr
+
+        floor_kg_hr = _vapour_debit_floor_kg_hr()
+        kept: dict[str, float] = {}
+        dust_kg_hr = 0.0
+        for species, rate in evap_flux.species_kg_hr.items():
+            if rate > floor_kg_hr:
+                kept[species] = rate
+            else:
+                dust_kg_hr += rate
+        if dust_kg_hr > 0.0 and kept:
+            # Pipe capacity is proportional to the mole-weighted molar
+            # mass. Moving this dust onto one species changes that mass,
+            # so the pre-fold total sits above the new capacity and a
+            # later estimate binds again. Scale the kept rates with the
+            # molar mass. The admitted total then tracks the capacity
+            # the transport estimate will report, and it stays within
+            # the debit floor of the pre-fold capacity.
+            from simulator.overhead import _mean_molar_mass_kg_mol
+
+            before_kg_hr = dict(evap_flux.species_kg_hr)
+            largest = max(kept, key=kept.get)
+            kept[largest] += dust_kg_hr
+            registry = getattr(self, 'species_formula_registry', None)
+            molar_before = _mean_molar_mass_kg_mol(
+                before_kg_hr,
+                species_formula_registry=registry,
+            )
+            molar_after = _mean_molar_mass_kg_mol(
+                kept,
+                species_formula_registry=registry,
+            )
+            if (
+                molar_before > 0.0
+                and molar_after > 0.0
+                and math.isfinite(molar_before)
+                and math.isfinite(molar_after)
+            ):
+                ratio = molar_after / molar_before
+                if math.isfinite(ratio) and ratio > 0.0 and ratio != 1.0:
+                    kept = {
+                        species: rate * ratio
+                        for species, rate in kept.items()
+                    }
+            evap_flux.species_kg_hr = kept
         evap_flux.update_totals()
         # Same scale on the supply map, without the 1e-15 debit floor.
         self._scale_wall_supply_computed(scale)
@@ -16156,6 +16206,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         self._pre_evaporation_melt_oxide_kg = None
         self._surface_backpressure_partials_Pa = {}
         self._surface_backpressure_diagnostic = {}
+        self._surface_equilibrium_species_records = []
         evap_flux = evaporation_flux_for_campaign_hour(
             evaporation_campaign=evaporation_campaign,
             host=self,
@@ -16425,6 +16476,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
             )
         self._surface_backpressure_partials_Pa = dict(surface_partials_Pa)
+        # The closed solve stamps P_eq at its own oxygen. Readers of this
+        # hour use the partial vector just stored, so the series row has
+        # to be rewritten from that same oxygen.
+        self._stamp_surface_equilibrium_on_flux_diagnostic(
+            self._surface_backpressure_partials_Pa,
+            list(getattr(self, '_surface_equilibrium_species_records', ()) or ()),
+        )
         # snapshot.evap_flux is this melt-debit flux, not the
         # solid-augmented inlet. Stamp its source balance even when the
         # capacity shadow wrote the diagnostic before bakeout or the pipe

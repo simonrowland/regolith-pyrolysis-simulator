@@ -1613,6 +1613,116 @@ class EvaporationMixin:
             return partials
         return self._surface_backpressure_vector_for_flux(flux)
 
+    def _catalog_oxygen_exponent(self, species: str) -> float | None:
+        """Return the oxygen exponent the batch applied, if it is nonzero.
+
+        Provenance omits ``pO2_exponent``. The legacy catalog view also
+        drops ``pressure_models``, which is where SiO stores ``-0.5``.
+        The compiled hot-train evaluator is the exponent ``evaluate()``
+        already applied at the transport partial. A compiled zero is
+        authoritative: the batch did not scale, so a leftover legacy
+        field must not. The solve keeps the provenance exponent. The
+        published series row uses this one so ``P_eq`` follows the
+        surface partial.
+        """
+
+        catalog = getattr(self, 'vapour_rail_catalog', None)
+        lookup = getattr(catalog, 'evaluator_for_hot_train', None)
+        if callable(lookup):
+            from simulator.vapour_rail.catalog import CatalogCompileError
+
+            try:
+                evaluator = lookup(str(species))
+            except (CatalogCompileError, AttributeError, TypeError):
+                evaluator = None
+            if evaluator is not None:
+                try:
+                    compiled = float(evaluator.pO2_exponent)
+                except (TypeError, ValueError):
+                    return None
+                if math.isfinite(compiled) and compiled != 0.0:
+                    return compiled
+                return None
+
+        vapors = getattr(self, 'vapor_pressures', None)
+        if not isinstance(vapors, Mapping):
+            return None
+        data = None
+        for section in ('oxide_vapors', 'metals'):
+            block = vapors.get(section)
+            if isinstance(block, Mapping) and species in block:
+                data = block[species]
+                break
+        if not isinstance(data, Mapping):
+            return None
+        candidates = [data.get('pO2_exponent')]
+        models = data.get('pressure_models') or ()
+        if isinstance(models, Mapping):
+            models = (models,)
+        if isinstance(models, (list, tuple)):
+            for model in models:
+                if isinstance(model, Mapping):
+                    candidates.append(model.get('pO2_exponent'))
+        for value in candidates:
+            if value in (None, ''):
+                continue
+            try:
+                exponent = float(value)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(exponent):
+                return exponent
+        return None
+
+    def _stamp_surface_equilibrium_on_flux_diagnostic(
+        self,
+        partials_Pa: Mapping[str, float],
+        species_records: list[Mapping[str, Any]],
+    ) -> None:
+        """Write ``P_eq(pO2_surface)`` onto the flux diagnostic.
+
+        The kernel series row still holds the batch pressure at ``p_ref``.
+        The same-step surface partial is the oxygen the balance used, so
+        the published row is ``P_eq_ref*(p_surface/p_ref)^n``. A zero
+        exponent on the Ti ceiling keeps the batch pressure. A zero
+        provenance exponent does not, when the catalog row names the
+        exponent the batch already applied.
+        """
+
+        diagnostic = getattr(self, '_last_evaporation_flux_diagnostic', None)
+        if not isinstance(diagnostic, dict):
+            return
+        series_map = diagnostic.get('evaporation_series_resistance')
+        if not isinstance(series_map, dict):
+            return
+        try:
+            oxygen_Pa = float(partials_Pa.get('O2', 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return
+        for record in species_records:
+            series = series_map.get(record['species'])
+            if not isinstance(series, dict):
+                continue
+            published = record
+            if not record.get('batch_kinetic_ceiling'):
+                try:
+                    record_exponent = float(record.get('p_o2_exponent') or 0.0)
+                except (TypeError, ValueError):
+                    record_exponent = 0.0
+                if record_exponent == 0.0:
+                    catalog_exponent = self._catalog_oxygen_exponent(
+                        str(record.get('species') or '')
+                    )
+                    if catalog_exponent not in (None, 0.0):
+                        published = dict(record)
+                        published['p_o2_exponent'] = catalog_exponent
+            series['P_eq_Pa'] = (
+                self.overhead_model._surface_equilibrium_pressure_Pa(
+                    published,
+                    oxygen_Pa,
+                )
+            )
+
     def _calculate_surface_closed_evaporation(self, equilibrium: Any) -> EvaporationFlux:
         """Evaluate source flux on its same-step upstream surface balance."""
         from simulator.overhead import OverheadConfigurationError
@@ -1772,6 +1882,7 @@ class EvaporationMixin:
             )
 
         def _frozen_depleted_flux(raw_rates: Mapping[str, float]) -> EvaporationFlux:
+            supply_out: dict[str, float] = {}
             actual_rates = (
                 {
                     str(species): max(0.0, float(rate))
@@ -1784,10 +1895,20 @@ class EvaporationMixin:
                     phase_scalar=phase_scalar,
                     cleaned_melt_kg=cleaned_melt_kg,
                     available_o2_kg=available_o2_kg,
+                    supply_out=supply_out,
                 )
             )
             depleted = EvaporationFlux(species_kg_hr=actual_rates)
             depleted.update_totals()
+            # The debit map omits a positive rate at or below the floor.
+            # The wall-supply map keeps it, so a later route can still
+            # publish that species' sticking record.
+            if supply_out and not depletion_overridden:
+                publish_wall_supply_on_flux(
+                    depleted,
+                    supply_out,
+                    debit_kg_hr=actual_rates,
+                )
             return depleted
 
         def _series_refusal(detail: str) -> EvaporationFluxRefusal:
@@ -1898,6 +2019,10 @@ class EvaporationMixin:
                 'nu_o2': nu_o2,
                 'batch_kinetic_ceiling': batch_kinetic_ceiling,
             })
+        # The step republishes the oxygen partial after the pipe cap
+        # and the ledger commit. The series row has to follow that
+        # final partial, not the oxygen from the middle of the solve.
+        self._surface_equilibrium_species_records = species_records
         oxygen_coupled = any(
             float(record['nu_o2']) > 0.0 for record in species_records
         )
@@ -2003,6 +2128,10 @@ class EvaporationMixin:
                 **self._surface_backpressure_diagnostic,
                 'committed_flux_balance': True,
             }
+            self._stamp_surface_equilibrium_on_flux_diagnostic(
+                self._surface_backpressure_partials_Pa,
+                species_records,
+            )
             return flux
 
         full_partials = self.overhead_model.surface_balance_full_partials(
@@ -2027,6 +2156,10 @@ class EvaporationMixin:
                 'status': 'ok',
             }
         self._surface_backpressure_partials_Pa = full_partials
+        self._stamp_surface_equilibrium_on_flux_diagnostic(
+            full_partials,
+            species_records,
+        )
         self._surface_backpressure_diagnostic = {
             **conductance_state,
             'partial_pressures_Pa': dict(full_partials),
