@@ -750,11 +750,12 @@
           "footnote_markers": []
         },
         "delta_h": {
-          "raw": "-218.291",
-          "value": -218.291,
-          "ocr_suspect": true,
-          "ocr_check": "not_image_verified",
-          "footnote_markers": []
+          "raw": "+218.291",
+          "value": 218.291,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
+          "footnote_markers": [],
+          "raw_ocr_token": "-218.291"
         },
         "delta_g": {
           "raw": "-182.969",
@@ -1006,7 +1007,20 @@
       "printed_form_ocr": "S "
     }
   ],
-  "corrections": [],
+  "corrections": [
+    {
+      "record_id": "page-0302",
+      "printed_page": 302,
+      "pdf_page": 306,
+      "source_row_index": 11,
+      "column": "delta_h",
+      "kind": "repair",
+      "ocr_token": "-218.291",
+      "printed_token": "+218.291",
+      "image_quote": "SF₅(g), T=600 K: printed delta_h=+218.291",
+      "render_dpi": 300
+    }
+  ],
   "ambiguities": [
     {
       "kind": "post_table_note_ocr_unverified",

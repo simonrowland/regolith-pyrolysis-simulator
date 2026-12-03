@@ -1191,11 +1191,12 @@
           "footnote_markers": []
         },
         "log_k": {
-          "raw": "-613",
-          "value": -613.0,
-          "ocr_suspect": true,
-          "ocr_check": "not_image_verified",
-          "footnote_markers": []
+          "raw": "-.613",
+          "value": -0.613,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
+          "footnote_markers": [],
+          "raw_ocr_token": "-613"
         }
       }
     },
@@ -1262,11 +1263,12 @@
           "footnote_markers": []
         },
         "log_k": {
-          "raw": "-309",
-          "value": -309.0,
-          "ocr_suspect": true,
-          "ocr_check": "not_image_verified",
-          "footnote_markers": []
+          "raw": "-.309",
+          "value": -0.309,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
+          "footnote_markers": [],
+          "raw_ocr_token": "-309"
         }
       }
     },
@@ -1326,18 +1328,20 @@
           "footnote_markers": []
         },
         "delta_g": {
-          "raw": "325",
-          "value": 325.0,
-          "ocr_suspect": true,
-          "ocr_check": "not_image_verified",
-          "footnote_markers": []
+          "raw": ".325",
+          "value": 0.325,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
+          "footnote_markers": [],
+          "raw_ocr_token": "325"
         },
         "log_k": {
-          "raw": "-042",
-          "value": -42.0,
-          "ocr_suspect": true,
-          "ocr_check": "not_image_verified",
-          "footnote_markers": []
+          "raw": "-.042",
+          "value": -0.042,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
+          "footnote_markers": [],
+          "raw_ocr_token": "-042"
         }
       }
     },
@@ -1641,6 +1645,54 @@
         "pdf_page": 34,
         "render_dpi": 300
       }
+    },
+    {
+      "record_id": "page-0030",
+      "printed_page": 30,
+      "pdf_page": 34,
+      "source_row_index": 17,
+      "column": "log_k",
+      "kind": "repair",
+      "ocr_token": "-613",
+      "printed_token": "-.613",
+      "image_quote": "AuS(g), T=1500 K: printed log_k=-.613",
+      "render_dpi": 300
+    },
+    {
+      "record_id": "page-0030",
+      "printed_page": 30,
+      "pdf_page": 34,
+      "source_row_index": 18,
+      "column": "log_k",
+      "kind": "repair",
+      "ocr_token": "-309",
+      "printed_token": "-.309",
+      "image_quote": "AuS(g), T=1600 K: printed log_k=-.309",
+      "render_dpi": 300
+    },
+    {
+      "record_id": "page-0030",
+      "printed_page": 30,
+      "pdf_page": 34,
+      "source_row_index": 19,
+      "column": "delta_g",
+      "kind": "repair",
+      "ocr_token": "325",
+      "printed_token": ".325",
+      "image_quote": "AuS(g), T=1700 K: printed delta_g=.325",
+      "render_dpi": 300
+    },
+    {
+      "record_id": "page-0030",
+      "printed_page": 30,
+      "pdf_page": 34,
+      "source_row_index": 19,
+      "column": "log_k",
+      "kind": "repair",
+      "ocr_token": "-042",
+      "printed_token": "-.042",
+      "image_quote": "AuS(g), T=1700 K: printed log_k=-.042",
+      "render_dpi": 300
     }
   ],
   "ambiguities": [

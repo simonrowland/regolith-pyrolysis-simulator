@@ -677,7 +677,7 @@ def identity_disagreements(rows: list[dict], record_id: str, page: int) -> list[
     return issues
 
 
-def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict], list[dict]]:
+def build_records(tables: list[dict], raster: dict[int, str], fixture: dict) -> tuple[list[dict], list[dict]]:
     records_dir = DEST / "records"
     records_dir.mkdir(parents=True, exist_ok=True)
     records = []
@@ -743,6 +743,24 @@ def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict
                 "source_row_index": source_row_index,
                 "cells": [cell(raw, position in image_agreements if position is not None else False, position) for raw, position in zip(padded, source_positions, strict=True)],
             })
+        for correction in fixture["numeric_corrections"]:
+            if correction["record_id"] != record_id:
+                continue
+            row = next(row for row in rows if row["source_row_index"] == correction["source_row_index"])
+            cell_record = row["cells"][correction["column_index"]]
+            if cell_record["raw"] != correction["ocr_token"]:
+                raise ValueError(f"stale numeric correction: {correction}")
+            value, _, _ = parse_number(correction["printed_token"])
+            if value is None:
+                raise ValueError(f"non-numeric printed correction: {correction}")
+            cell_record.update({
+                "raw": correction["printed_token"],
+                "value": value,
+                "ocr_suspect": False,
+                "ocr_check": "image_verified",
+                "raw_ocr_token": correction["ocr_token"],
+            })
+            corrections.append(correction)
         formula, name, phase, formula_raw, name_raw = heading(table["context"], chapter_two)
         table_number_match = next((re.search(r"TABLE\s+(\d+)", line, re.I) for line in reversed(table["context"]) if re.search(r"TABLE\s+\d+", line, re.I)), None)
         if record_id in HEADING_CORRECTIONS:
@@ -910,12 +928,15 @@ def main() -> None:
     pdf_sha = sha256(PDF)
     if pdf_sha != sidecar["sha256"]:
         raise ValueError("PDF checksum differs from corpus sidecar")
+    fixture = json.loads((DEST / "source/image-verified-fixture.json").read_text(encoding="utf-8"))
+    if fixture["source_pdf_sha256"] != pdf_sha:
+        raise ValueError("image-verified fixture PDF checksum differs from corpus sidecar")
     DEST.mkdir(parents=True, exist_ok=True)
     tables = load_source_tables()
     if len(tables) != 1571:
         raise ValueError(f"expected MinerU decode census 1571, got {len(tables)}")
     raster = render_and_ocr({table["pdf_page"] for table in tables})
-    records, entries = build_records(tables, raster)
+    records, entries = build_records(tables, raster, fixture)
     census = build_census(entries)
     (DEST / "census.json").write_text(json.dumps(census, indent=2) + "\n", encoding="utf-8")
     numeric_cells = [item for record in records for row in record["rows"] for item in row["cells"] if item["value"] is not None]
