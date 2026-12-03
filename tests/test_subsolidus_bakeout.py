@@ -773,6 +773,30 @@ def test_joint_release_stays_within_pipe_capacity():
     expected_surface_partials_Pa = sim._surface_backpressure_vector_for_flux(
         combined
     )
+    # Premise: the SO2 Hertz–Knudsen source gives q=K(P_eq-p), with
+    # K=alpha*A/sqrt(2*pi*M*R*T) in mol/(s Pa). The C0 extent and pipe
+    # admission scales multiply q, so they multiply K by the same dimensionless
+    # factors. The duct gives q=C(p-p_sink), with C in mol/(s Pa); solving the
+    # two linear rates gives p=(K*P_eq+C*p_sink)/(K+C). K/C is dimensionless,
+    # p tends to the sink as K->0, and to P_eq from below as K->infinity.
+    so2_molar_kg_mol = _molar("SO2")
+    so2_surface_K = (
+        alpha * area_m2 * scale * transport_scale
+        / math.sqrt(
+            2.0 * math.pi * so2_molar_kg_mol
+            * GAS_CONSTANT_J_MOL_K * temperature_K
+        )
+    )
+    surface_balance = sim._surface_backpressure_diagnostic
+    so2_escape_C = surface_balance["conductance_mol_s_Pa"]["SO2"]
+    so2_sink_Pa = surface_balance["sink_pressures_Pa"]["SO2"]
+    so2_closed_form_Pa = (
+        so2_surface_K * p_eq + so2_escape_C * so2_sink_Pa
+    ) / (so2_surface_K + so2_escape_C)
+    assert so2_closed_form_Pa == pytest.approx(0.33469198, abs=5e-9)
+    assert expected_surface_partials_Pa["SO2"] == pytest.approx(
+        so2_closed_form_Pa, abs=5e-9
+    )
     expected_headspace = {
         species: pressure / 100.0
         for species, pressure in expected_surface_partials_Pa.items()
