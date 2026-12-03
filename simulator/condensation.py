@@ -4654,6 +4654,21 @@ class CondensationModel:
                 wall_sticking_alpha_by_species,
                 accumulated_alpha_provenance,
             )
+            prior_source_classes = self.last_sticking_alpha_provenance_notice.get(
+                'source_classes',
+                (),
+            )
+            if isinstance(prior_source_classes, (list, tuple, set)):
+                sticking_notice['source_classes'] = sorted(
+                    {
+                        str(source_class)
+                        for source_class in (
+                            list(sticking_notice.get('source_classes', ()))
+                            + list(prior_source_classes)
+                        )
+                        if source_class
+                    }
+                )
             wall_carrier_authority_by_species: dict[str, dict[str, Any]] = {}
             wall_carrier_lineage_by_deposited_species: dict[str, Any] = {}
             for species, deposited_kg in wall_deposit_by_species.items():
