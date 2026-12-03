@@ -6701,15 +6701,6 @@ def _uncertainty_unit(
     # Converted quantities use explicit width evidence first, then the scored
     # point's own located conversion or declared output unit.
     raw = uncertainty.verbatim
-    basis_text = (uncertainty.basis or "").casefold()
-    if quantity is Quantity.P_PARTIAL and (
-        "visual read uncertainty" in basis_text
-        or "centre versus labelled tick lines" in basis_text
-    ):
-        # These widths are our graph-digitization allowances, not measurement
-        # uncertainties printed by the source. Keep the basis as an unmapped
-        # unit so the point's Pa output cannot turn them into printed bands.
-        return uncertainty.basis
 
     def has_supported_conversion(unit: str) -> bool:
         converted_width, _converted_unit = _convert_uncertainty_width(
@@ -6871,6 +6862,15 @@ def _convert_uncertainty_width(
     if unit in {"%", "percent", "percentage"}:
         return width / Decimal(100), "fraction"
     if unit == "dex":
+        return width, "dex"
+    if quantity in _PRESSURE_UNCERTAINTY_QUANTITIES and unit.startswith("log10"):
+        # Premise: a printed width δ in log10(p) is already a distance in the
+        # scorer's DEX metric. Algebra: p_high/p = 10**δ and p_low/p = 10**-δ,
+        # so the symmetric log-ratio bound is max(|log10(10**δ)|,
+        # |log10(10**-δ)|) = δ. Unit check: log10(p / 1 atm) is dimensionless,
+        # so this width is dex, not Pa. For the known δ=0.04 example the bound
+        # is 0.04 dex (pressure factors 1.0965 and 0.9120), before confidence
+        # scaling; converting 0.04 to Pa and dividing by p is incorrect.
         return width, "dex"
     if quantity in _PRESSURE_UNCERTAINTY_QUANTITIES:
         converted, _ = convert_pressure_to_pa(width, source_unit)

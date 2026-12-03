@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import replace
 from decimal import Decimal
 from types import SimpleNamespace
@@ -12,7 +13,6 @@ from simulator.battery.score import (
     QUANTITY_UNITS,
     _convert_uncertainty_width,
     _metric_uncertainty_width,
-    _printed_uncertainty_band,
 )
 from simulator.battery.records import Derivation, Located, State, Uncertainty
 
@@ -37,7 +37,7 @@ def _stored_rows(source_id: str):
 
 def _band(observation, quantity: Quantity = Quantity.P_PARTIAL):
     assert observation.value.point is not None
-    return _printed_uncertainty_band(
+    return score_module._printed_uncertainty_band(
         quantity,
         observation.uncertainty,
         observation.value.point,
@@ -370,63 +370,114 @@ def test_robie_reference_table_column_units_pin_printed_widths(
 
 
 @pytest.mark.parametrize(
-    ("source_id", "basis_fragment", "expected_count"),
+    ("extract_name", "typed_count", "legacy_band_count"),
     (
         (
-            "shornikov-2000-titania-melts",
-            "centre versus labelled tick lines",
+            "shornikov-2000-titania-melts.yaml",
+            130,
             108,
         ),
         (
-            "yakovlev-2017-cai-acidity",
-            "centre versus labelled tick lines",
+            "yakovlev-2017-cai-acidity.yaml",
+            85,
             76,
         ),
         (
-            "shornikov-2019-perovskite-evaporation-thermodynamics",
-            "visual read uncertainty",
+            "shornikov-2019-perovskite-evaporation-thermodynamics.yaml",
+            209,
             55,
         ),
     ),
 )
 def test_digitized_partial_pressure_widths_do_not_score_as_printed_bands(
-    source_id: str, basis_fragment: str, expected_count: int
+    tmp_path,
+    monkeypatch,
+    extract_name: str,
+    typed_count: int,
+    legacy_band_count: int,
 ) -> None:
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    migrated = _migrate_real_extract(
+        tmp_path,
+        extract_name,
+        use_repository_index_row=True,
+    )
     observations = [
         observation
-        for observation in _stored_rows(source_id)
+        for observation in migrated.observations.values()
         if observation.identity.quantity.is_value
         and observation.identity.quantity.value is Quantity.P_PARTIAL
         and observation.uncertainty is not None
-        and basis_fragment in (observation.uncertainty.basis or "").casefold()
+        and observation.uncertainty.kind is UncertaintyKind.DERIVED
+        and observation.uncertainty.derivation is not None
+        and observation.uncertainty.derivation.relation
+        == "graph_digitization_allowance"
     ]
-    assert len(observations) == expected_count
+    assert len(observations) == typed_count
 
+    legacy_bands = 0
     for observation in observations:
         result = _band(observation)
         assert result.band is None
-        assert result.refusal is not None
-        assert result.refusal["reason"] == "printed_uncertainty_unit_unmapped"
-        assert result.refusal["source_unit"] == observation.uncertainty.basis
+        assert result.refusal is None
+
+        # Recreate the pre-fix interpretation at the scorer entry: the values
+        # were treated as source-printed widths in the point's Pa output unit.
+        printed = Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim=observation.uncertainty.verbatim,
+        )
+        with monkeypatch.context() as patch:
+            patch.setattr(
+                score_module,
+                "_uncertainty_unit",
+                lambda _quantity, _uncertainty, source_observation, *_args: (
+                    source_observation.derivation.output_unit
+                ),
+            )
+            legacy = _band(replace(observation, uncertainty=printed))
+        if legacy.refusal is None and legacy.band is not None:
+            legacy_bands += 1
+    assert legacy_bands == legacy_band_count
 
 
-def test_mutation_using_point_output_unit_for_digitized_width_is_caught(
-    monkeypatch,
+def test_mutation_scoring_graph_allowance_as_printed_is_caught(
+    tmp_path, monkeypatch
 ) -> None:
-    observation = _stored_row(
-        "shornikov-2019-perovskite-evaporation-thermodynamics",
-        "fig2b_TiO2",
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    migrated = _migrate_real_extract(
+        tmp_path,
+        "shornikov-2019-perovskite-evaporation-thermodynamics.yaml",
+        use_repository_index_row=True,
     )
+    observation = next(
+        row
+        for row in migrated.observations.values()
+        if "fig2a_TiO2_t2181_6" in row.observation_id
+    )
+    assert observation.uncertainty is not None
+    scorer = score_module._printed_uncertainty_band
+
+    def score_derived_as_printed(quantity, uncertainty, reference, **kwargs):
+        if (
+            uncertainty is not None
+            and uncertainty.kind is UncertaintyKind.DERIVED
+            and uncertainty.derivation is not None
+            and uncertainty.derivation.relation == "graph_digitization_allowance"
+        ):
+            uncertainty = Uncertainty(
+                kind=UncertaintyKind.PRINTED,
+                verbatim=uncertainty.verbatim,
+            )
+        return scorer(quantity, uncertainty, reference, **kwargs)
+
     result = _band(observation)
     assert result.band is None
-    assert result.refusal is not None
-
-    def use_point_output_unit(_quantity, _uncertainty, source_observation, *_args):
-        return source_observation.derivation.output_unit
-
     with monkeypatch.context() as patch:
         patch.setattr(
-            score_module, "_uncertainty_unit", use_point_output_unit
+            score_module, "_printed_uncertainty_band", score_derived_as_printed
         )
         with pytest.raises(AssertionError):
             assert _band(observation).band is None
@@ -439,8 +490,9 @@ def test_shornikov_2005_table_printed_pressure_widths_still_score() -> None:
         if observation.identity.quantity.is_value
         and observation.identity.quantity.value is Quantity.P_PARTIAL
         and observation.uncertainty is not None
+        and isinstance(observation.uncertainty.verbatim, Mapping)
         and "printed ± on the 1300 K pressure cell"
-        in (observation.uncertainty.basis or "").casefold()
+        in str(observation.uncertainty.verbatim.get("basis") or "").casefold()
     ]
     assert len(observations) == 10
 
@@ -448,6 +500,34 @@ def test_shornikov_2005_table_printed_pressure_widths_still_score() -> None:
         result = _band(observation)
         assert result.refusal is None
         assert result.band is not None
+
+
+def test_printed_log_pressure_width_stays_in_the_dex_metric() -> None:
+    observation = _stored_row(
+        "shornikov-2000-titania-melts",
+        "shornikov_2000_f1_Ca_01",
+    )
+    assert observation.value.point is not None
+    result = score_module._printed_uncertainty_band(
+        Quantity.P_PARTIAL,
+        Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim={
+                "value": "0.04",
+                "unit": "log10 atm",
+                "confidence_level": "one_sigma",
+            },
+        ),
+        observation.value.point,
+        source_observation=observation,
+    )
+
+    assert result.refusal is None
+    assert result.band is not None
+    assert result.band.value / score_module.NORMAL_95_TICKET_MULTIPLIER == Decimal(
+        "0.04"
+    )
+    assert result.band.unit == "dimensionless"
 
 
 def test_aithala_caption_annotation_keeps_green_redox_band() -> None:
