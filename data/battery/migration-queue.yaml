@@ -622582,6 +622582,465 @@ entries:
       page: 4
       table: II
       note: x(SiO2)=0.75; partial molar Gibbs energy relative to the reference melt
+- work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source: data/literature/extracts/rein-chipman-1965-sio2-cao-mgo-al2o3.yaml
+  why: regime 'figure_read' is not a closed method token (kems_effusion alone is insufficient)
+  axes:
+  - method
+  observations:
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig12_silica_saturation
+    locator:
+      page: 9
+      published_page: 423
+      pdf_page_index: 8
+      figure: '12'
+      note: SiO2 saturation crosshair. 600 dpi crop pixel (1869, 76), calibration F12.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig12_tick_050
+    locator:
+      page: 9
+      published_page: 423
+      pdf_page_index: 8
+      figure: '12'
+      note: 0.50 printed composition tick. 600 dpi crop pixel (1182, 473.5), calibration F12.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p01
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.01 contour, sampled at half arclength. 600 dpi crop pixel (814.6, 1371.6), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p025
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.025 contour, sampled at half arclength. 600 dpi crop pixel (790.8, 1277.7), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p05
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.05 contour, sampled at half arclength. 600 dpi crop pixel (785.9, 1198.3), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p1
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.1 contour, sampled at half arclength. 600 dpi crop pixel (812.3, 1155.5), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p2
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.2 contour, sampled at half arclength. 600 dpi crop pixel (872.5, 1084.0), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p3
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.3 contour, sampled at half arclength. 600 dpi crop pixel (929.3, 1024.4), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p4
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.4 contour, sampled at half arclength. 600 dpi crop pixel (993.2, 978.4), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p5
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.5 contour, sampled at half arclength. 600 dpi crop pixel (1012.2, 917.4), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p6
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.6 contour, sampled at half arclength. 600 dpi crop pixel (1000.9, 831.5), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p7
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.7 contour, sampled at half arclength. 600 dpi crop pixel (983.7, 755.0), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p8
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.8 contour, sampled at half arclength. 600 dpi crop pixel (960.2, 672.2), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_0p9
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 0.9 contour, sampled at half arclength. 600 dpi crop pixel (944.2, 595.1), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig15_sio2_1p0
+    locator:
+      page: 10
+      published_page: 424
+      pdf_page_index: 9
+      figure: '15'
+      note: Authors' smoothed aSiO2 = 1.0 contour, sampled at half arclength. 600 dpi crop pixel (936.4, 504.1), calibration
+        T15, composition digitisation half-width 0.8 wt %.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig2_sio2_1550_high
+    locator:
+      page: 3
+      published_page: 417
+      pdf_page_index: 2
+      figure: '2'
+      note: SiO2 curve endpoint, open square, 1550 high
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig2_sio2_1550_low
+    locator:
+      page: 3
+      published_page: 417
+      pdf_page_index: 2
+      figure: '2'
+      note: SiO2 curve endpoint, open square, 1550 low
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig2_sio2_1600_high
+    locator:
+      page: 3
+      published_page: 417
+      pdf_page_index: 2
+      figure: '2'
+      note: SiO2 curve endpoint, open circle, 1600 high
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig2_sio2_1600_low
+    locator:
+      page: 3
+      published_page: 417
+      pdf_page_index: 2
+      figure: '2'
+      note: SiO2 curve endpoint, open circle, 1600 low
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p0001
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 10^-4 contour, sampled at half arclength. 600 dpi crop pixel (1077.3, 1675.2), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p001
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 10^-3 contour, sampled at half arclength. 600 dpi crop pixel (1098.5, 1598.3), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p003
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.003 contour, sampled at half arclength. 600 dpi crop pixel (985.6, 1467.2), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p01
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.01 contour, sampled at half arclength. 600 dpi crop pixel (1061.9, 1401.3), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p025
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.025 contour, sampled at half arclength. 600 dpi crop pixel (1048.0, 1325.2), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p05
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.05 contour, sampled at half arclength. 600 dpi crop pixel (1013.7, 1272.4), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p10
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.10 contour, sampled at half arclength. 600 dpi crop pixel (935.0, 1183.8), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p20
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.20 contour, sampled at half arclength. 600 dpi crop pixel (952.7, 1122.0), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p30
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.30 contour, sampled at half arclength. 600 dpi crop pixel (962.0, 1060.4), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p40
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.40 contour, sampled at half arclength. 600 dpi crop pixel (971.2, 992.2), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p50
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.50 contour, sampled at half arclength. 600 dpi crop pixel (962.0, 910.0), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p60
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.60 contour, sampled at half arclength. 600 dpi crop pixel (952.3, 842.6), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p70
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.70 contour, sampled at half arclength. 600 dpi crop pixel (944.7, 754.7), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p80
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.80 contour, sampled at half arclength. 600 dpi crop pixel (943.9, 687.9), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig4_sio2_0p90
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '4'
+      note: Authors' smoothed aSiO2 = 0.90 contour, sampled at half arclength. 600 dpi crop pixel (951.9, 620.4), calibration
+        T4, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p0001
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 10^-4 contour, sampled at half arclength. 600 dpi crop pixel (1085.2, 1677.1), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p001
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 10^-3 contour, sampled at half arclength. 600 dpi crop pixel (1108.6, 1586.8), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p005
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.005 contour, sampled at half arclength. 600 dpi crop pixel (1111.6, 1513.5), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p010
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.010 contour, sampled at half arclength. 600 dpi crop pixel (1104.6, 1428.9), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p025
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.025 contour, sampled at half arclength. 600 dpi crop pixel (1062.1, 1344.1), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p05
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.05 contour, sampled at half arclength. 600 dpi crop pixel (1011.1, 1291.4), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p10
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.10 contour, sampled at half arclength. 600 dpi crop pixel (963.2, 1222.0), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p20
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.20 contour, sampled at half arclength. 600 dpi crop pixel (985.1, 1157.2), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p30
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.30 contour, sampled at half arclength. 600 dpi crop pixel (995.9, 1070.0), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p40
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.40 contour, sampled at half arclength. 600 dpi crop pixel (1000.6, 991.3), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p50
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.50 contour, sampled at half arclength. 600 dpi crop pixel (995.3, 895.3), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p60
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.60 contour, sampled at half arclength. 600 dpi crop pixel (973.8, 819.3), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p70
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.70 contour, sampled at half arclength. 600 dpi crop pixel (962.2, 752.7), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p80
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.80 contour, sampled at half arclength. 600 dpi crop pixel (956.0, 668.4), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_fig5_sio2_0p90
+    locator:
+      page: 5
+      published_page: 419
+      pdf_page_index: 4
+      figure: '5'
+      note: Authors' smoothed aSiO2 = 0.90 contour, sampled at half arclength. 600 dpi crop pixel (962.6, 581.9), calibration
+        T5, composition digitisation half-width 0.009 mole fraction.
+- work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source: data/literature/extracts/rein-chipman-1965-sio2-cao-mgo-al2o3.yaml
+  why: source does not state method
+  axes:
+  - method
+  observations:
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_binary_mgo_activity_50_50
+    locator:
+      page: 8
+      published_page: 422
+      pdf_page_index: 7
+      section: The System SiO2–MgO
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_binary_mgo_sio2_50_50
+    locator:
+      page: 8
+      published_page: 422
+      pdf_page_index: 7
+      section: The System SiO2–MgO
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_table_iii_85_2_silica
+    locator:
+      page: 7
+      published_page: 421
+      pdf_page_index: 6
+      paragraph: First paragraph
+      note: Accepting the second as our best measure of equilibrium.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_table_iv_alo1p5_a
+    locator:
+      page: 7
+      published_page: 421
+      pdf_page_index: 6
+      table: IV
+      note: Row (a), log aAlO1.5 column.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_table_iv_alo1p5_b
+    locator:
+      page: 7
+      published_page: 421
+      pdf_page_index: 6
+      table: IV
+      note: Row (b), log aAlO1.5 column.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_table_iv_cao_a
+    locator:
+      page: 7
+      published_page: 421
+      pdf_page_index: 6
+      table: IV
+      note: Row (a), log aCaO column.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_table_iv_cao_b
+    locator:
+      page: 7
+      published_page: 421
+      pdf_page_index: 6
+      table: IV
+      note: Row (b), log aCaO column.
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_table_iv_sio2_a
+    locator:
+      page: 7
+      published_page: 421
+      pdf_page_index: 6
+      table: IV
+      note: row=a; column=log aSiO2
+  - observation_id: rein-chipman-1965-sio2-cao-mgo-al2o3::rein_chipman_1965_table_iv_sio2_b
+    locator:
+      page: 7
+      published_page: 421
+      pdf_page_index: 6
+      table: IV
+      note: row=b; column=log aSiO2
 - work_id: da89ba0410871631b0b47ec0b6060a180a349d361c75da70cdef2558021fedad
   source: data/literature/extracts/ammin-73-470-oneill-1988.yaml
   why: declared quantity is unknown; no observable selected; T_range_K [700.0, 1300.0] is a temperature domain, not the observable
