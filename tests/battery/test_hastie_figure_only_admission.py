@@ -237,14 +237,23 @@ def test_hastie_unknown_kms_regime_rows_are_flagged_before_engine_refusals(
             )
             assert residual.numeric is None
             assert residual.refusal is not None
-            assert residual.refusal.reason is not RefusalReason.EFFUSION_REGIME_UNVERIFIED
-            assert any(
-                notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-                and notice.authority is Authority.EXTRAPOLATED
-                and "engine-native input path on the unchanged row" in notice.reason
-                and "original_reason=effusion_regime_unverified" in notice.reason
+            assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+            notice = next(
+                notice
                 for notice in residual.notices
+                if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                and notice.reason.startswith(
+                    "apparatus_unverified:in_cell_partial_pressure_sum;"
+                )
             )
+            assert notice.origin == row.observation_id
+            assert notice.authority is Authority.EXTRAPOLATED
+            assert notice.reason.startswith(
+                "apparatus_unverified:in_cell_partial_pressure_sum;"
+            )
+            assert "check_detail=" in notice.reason
+            assert "original_reason=" in notice.reason
+            assert "engine-native input path on the unchanged row" in notice.reason
 
 
 def test_hastie_fig5_points_use_the_printed_initial_glass_proxy(tmp_path) -> None:

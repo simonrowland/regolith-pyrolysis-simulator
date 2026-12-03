@@ -4848,13 +4848,37 @@ def test_thermo_unknown_method_is_not_underdetermined_apparatus() -> None:
     assert residual.score_eligible is True
 
 
-def test_unknown_method_on_vapour_is_predicted_and_flagged_per_d460() -> None:
+def _assert_flagged_residual_is_excluded_from_measured_headline(
+    residual: Residual,
+    context: ScoreContext,
+    engine: Engine,
+) -> None:
+    assert residual.rail is not None
+    strata = score_mod.flagged_strata(residual.notices)
+    assert strata
+    assert {
+        (row["stratum"], row["rail"]): row["n"]
+        for row in score_mod.flagged_stratum_rows(
+            (residual,), engines=(engine,)
+        )
+    } == {(stratum, residual.rail.value): 1 for stratum in strata}
+    headline = next(
+        row
+        for row in score_mod.headline_rows(
+            (residual,), context=context, engines=(engine,)
+        )
+        if row["rail"] == residual.rail.value
+    )
+    assert headline["n"] == 0
+
+
+def test_unknown_method_on_vapour_is_predicted_and_flagged_per_d460(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
     '''d-460: "Refusal is only for rows no engine can call. Any other unknown
     (method, pressure, phase, apparatus knob, regime, basis, reference state,
     source relation, alpha) takes a stated default with a typed flag in the
     flagged tier; never silent, no default written into an extract."'''
-
-    from simulator.battery.score import headline_rows
 
     exp = _unknown_method_experiment()
     gate = underdetermined_apparatus(exp, Quantity.P_SAT)
@@ -4893,9 +4917,20 @@ def test_unknown_method_on_vapour_is_predicted_and_flagged_per_d460() -> None:
     assert "default=engine-native input path on the unchanged row" in notice.reason
     assert notice.authority is Authority.EXTRAPOLATED
     context = _context(F.work(), exp, ref, review="reviewed")
-    assert headline_rows(
-        (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
-    )[0]["n"] == 0
+    _assert_flagged_residual_is_excluded_from_measured_headline(
+        residual, context, Engine.INTERNAL_ANALYTICAL
+    )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_mod,
+            "_measured_residuals",
+            lambda residuals, *_args, **_kwargs: list(residuals),
+        )
+        with pytest.raises(AssertionError):
+            _assert_flagged_residual_is_excluded_from_measured_headline(
+                residual, context, Engine.INTERNAL_ANALYTICAL
+            )
 
 
 def _browning_potter_pa(temperature_K: float) -> float:
@@ -5609,7 +5644,6 @@ def test_published_typed_activity_flags_coeff_refuses_and_pressure_flags(
     from simulator.battery.score import (
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
         flagged_strata,
-        headline_rows,
     )
 
     experiment = _unknown_method_experiment()
@@ -5663,9 +5697,9 @@ def test_published_typed_activity_flags_coeff_refuses_and_pressure_flags(
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     )
     context = _context(F.work(), experiment, activity, review="reviewed")
-    assert headline_rows(
-        (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
-    )[0]["n"] == 0
+    _assert_flagged_residual_is_excluded_from_measured_headline(
+        residual, context, Engine.INTERNAL_ANALYTICAL
+    )
 
     pressure_identities = (
         (F.psat_identity("Na"), Decimal("0.1")),
@@ -5701,9 +5735,9 @@ def test_published_typed_activity_flags_coeff_refuses_and_pressure_flags(
         assert "default=engine-native input path on the unchanged row" in notice.reason
         assert notice.authority is Authority.EXTRAPOLATED
         context = _context(F.work(), experiment, pressure, review="reviewed")
-        assert headline_rows(
-            (flagged,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
-        )[0]["n"] == 0
+        _assert_flagged_residual_is_excluded_from_measured_headline(
+            flagged, context, Engine.INTERNAL_ANALYTICAL
+        )
 
     untyped_identity = replace(
         identity,
@@ -6446,7 +6480,6 @@ def test_uncalibrated_kems_activity_preserves_calibration_stratum(
     from simulator.battery.score import (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
-        headline_rows,
         flagged_strata,
     )
 
@@ -6520,9 +6553,9 @@ def test_uncalibrated_kems_activity_preserves_calibration_stratum(
             FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
         )
         context = _context(F.work(), experiment, reference, review="reviewed")
-        assert headline_rows(
-            (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
-        )[0]["n"] == 0
+        _assert_flagged_residual_is_excluded_from_measured_headline(
+            residual, context, Engine.INTERNAL_ANALYTICAL
+        )
         return
 
     calibration_check = next(
