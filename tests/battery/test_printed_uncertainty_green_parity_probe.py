@@ -103,23 +103,22 @@ def test_printed_uncertainty_green_parity_probe() -> None:
                     else refusal.get("reason", "unknown_refusal")
                 )
 
-        print(
-            json.dumps(
-                {
-                    "source": observation.source_id,
-                    "observation_id": observation.observation_id,
-                    "quantity": None if quantity is None else quantity.value,
-                    "output_unit": output_unit,
-                    "unit": resolved_unit,
-                    "band_value": band_value,
-                    "band_unit": band_unit,
-                    "outcome": "scored" if refusal_reason is None else "refusal",
-                    "refusal_reason": refusal_reason,
-                },
-                sort_keys=True,
-                default=str,
+        row = {
+            "source": observation.source_id,
+            "observation_id": observation.observation_id,
+            "quantity": None if quantity is None else quantity.value,
+            "output_unit": output_unit,
+            "unit": resolved_unit,
+            "band_value": band_value,
+            "band_unit": band_unit,
+            "outcome": "scored" if refusal_reason is None else "refusal",
+            "refusal_reason": refusal_reason,
+        }
+        if quantity in score_module._CONVERTED_PRINTED_UNIT_QUANTITIES:
+            row["printed_uncertainty_text"] = score_module._uncertainty_original(
+                uncertainty
             )
-        )
+        print(json.dumps(row, sort_keys=True, default=str))
         emitted += 1
 
     assert emitted > 0
