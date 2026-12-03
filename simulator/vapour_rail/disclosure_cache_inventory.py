@@ -1081,6 +1081,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Local scratch for rates, equilibrium constants, metadata, or validation. It does not store a vapour-law disclosure.',
     },
+    'store:simulator/runner/__init__.py:unresolved_entries': {
+        "path": 'simulator/runner/__init__.py',
+        "line": 1397,
+        "kind": 'store',
+        "name": 'unresolved_entries',
+        "carries_disclosure": False,
+        "how": 'Request-local list of unresolved diagnostic entries built per runner projection call; no persistent memoization and no chemistry values.',
+    },
     'store:simulator/runner/__init__.py:reduced_real_cache': {
         "path": 'simulator/runner/__init__.py',
         "line": 1037,

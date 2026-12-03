@@ -452,6 +452,22 @@ function snapshot() {
     emittedCount: emitted.length,
     lifecycle: context.simulatorLifecycleSnapshot(),
   };
+  const campaignSummaries = findById(body, 'campaign-summaries');
+  if (campaignSummaries?.children.length) {
+    const cells = [];
+    const visit = (node) => {
+      if (node.tagName === 'TD') {
+        cells.push({
+          text: node.textContent,
+          html: node.innerHTML ?? null,
+          childCount: node.children.length,
+        });
+      }
+      for (const child of node.children) visit(child);
+    };
+    visit(campaignSummaries);
+    result.campaignSummaryCells = cells;
+  }
   if (simulateFurnaceCatalogFailure) {
     const furnaceError = context.document.getElementById(
       'furnace-material-error',
