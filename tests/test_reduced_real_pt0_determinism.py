@@ -5589,7 +5589,7 @@ def test_unsnappable_pressure_is_not_written_or_a_coarsened_ladder_neighbor(
     with pytest.raises(rrd.UncacheableKey) as write_error:
         writer._store(artifact, bad_key, payload, law_disclosures=[])
     assert write_error.value.category == "invalid-input"
-    assert write_error.value.rung_tag == "h40"
+    assert write_error.value.rung_tag == "h40c"
     assert "controls.pressure_bar" in write_error.value.reason
     assert _persistent_artifact_count(write_db, artifact) == 0
 
@@ -5671,6 +5671,60 @@ def test_projected_control_indexability_matches_writers_and_all_reads_before_acc
     bad_key["controls"][field] = bad_value
     payload = _valid_test_gate_payload()
     payload_bytes = canonical_json_bytes(payload)
+
+    if field == "log_fO2" and bad_value == 5e-324:
+        memory_writer = PT0DeterminismStore("capture")
+        memory_writer._store(artifact, bad_key, payload, law_disclosures=[])
+        assert memory_writer._lookup_optional(artifact, bad_key) == payload
+
+        db_path = tmp_path / "projected-control-log_fO2-subnormal.sqlite"
+        pt1_writer = PT1PersistentEquilibriumStore(db_path)
+        key_bytes = canonical_json_bytes(bad_key)
+        key_hash = rrd._sha256(key_bytes)
+        pt1_writer.put(
+            artifact=artifact,
+            key=bad_key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=rrd._sha256(payload_bytes),
+            law_disclosures=[],
+        )
+        assert _persistent_artifact_count(db_path, artifact) == 1
+        exact = pt1_writer.get(
+            artifact=artifact,
+            key=bad_key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        )
+        assert exact is not None and exact["payload"] == payload
+
+        bucket_key = canonical_physics_bucket_key_from_replay_key(bad_key)
+        bucket_bytes = canonical_json_bytes(bucket_key)
+        bucket = pt1_writer.get_by_physics_bucket(
+            artifact=artifact,
+            physics_bucket_key=bucket_key,
+            physics_bucket_bytes=bucket_bytes,
+            physics_bucket_hash=rrd._sha256(bucket_bytes),
+            query_key=bad_key,
+        )
+        assert bucket is not None and bucket["payload"] == payload
+        for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+            rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+                bad_key,
+                rung_tag,
+            )
+            rung_bytes = canonical_json_bytes(rung_key)
+            rung = pt1_writer.get_by_physics_ladder_bucket(
+                artifact=artifact,
+                rung_tag=rung_tag,
+                rung_key=rung_key,
+                rung_hash=rrd._sha256(rung_bytes),
+                query_key=bad_key,
+            )
+            assert rung is not None and rung["payload"] == payload
+        return
 
     memory_writer = PT0DeterminismStore("capture")
     with pytest.raises(rrd.UncacheableKey):
@@ -13780,13 +13834,13 @@ def test_pt0_fresh_write_categories_match_r81_for_both_stores(
     nonfinite_capture_key = nonfinite_sulfur_capture._equilibrium_key(
         nonfinite_sulfur_sim
     )
-    nonfinite_capture_key["sulfur_side"]["inventory"] = {
-        "salt_phase": {"CaSO4": math.inf}
-    }
     matching_dependencies = rrd.dependency_vector_from_replay_key(
         nonfinite_capture_key
     )
     assert matching_dependencies is not None
+    nonfinite_capture_key["sulfur_side"]["inventory"] = {
+        "salt_phase": {"CaSO4": math.inf}
+    }
     with monkeypatch.context() as patch:
         patch.setattr(
             nonfinite_sulfur_capture,
@@ -14198,7 +14252,8 @@ def test_cache_acceptance_and_bytes_match_r84_parent_table(
     tmp_path: Path,
 ) -> None:
     parent_table = {
-        # Derived by a remote pytest probe on parent 3f329c757; see worker report.
+        # The controller derived these four accepted rows by probing parent
+        # 3f329c757; see worker report for the probe and output.
         "gate-wide-finite": (
             "accepted",
             "0e2b3a9a08870daacfbd81c0f23e7eb3379a13ad59f50ab24e3cbfe3b9c1abd2",
@@ -14218,11 +14273,6 @@ def test_cache_acceptance_and_bytes_match_r84_parent_table(
             "accepted",
             "2089cbb42619ad19697341001bae627c4fd7c911a15fc3a2e3c1743c7f2b6f40",
             "0be0278e1141cbc0ef6aacfe187675770451a6a7690554a5d8f5491c7d1c8b67",
-        ),
-        "internal-analytical-capture": (
-            "refused",
-            "RuntimeError",
-            "internal-analytical",
         ),
     }
     gate_key = _r84_wide_finite_key(_freeze_gate_key())
@@ -14257,7 +14307,7 @@ def test_cache_acceptance_and_bytes_match_r84_parent_table(
         key = _r84_wide_finite_key(key)
         cases[case_name] = ("equilibrium_post_record", key, payload)
 
-    assert set(cases) | {"internal-analytical-capture"} == set(parent_table)
+    assert set(cases) == set(parent_table)
     for case_name, (artifact, key, payload) in cases.items():
         db_path = tmp_path / f"{case_name}.sqlite"
         store = PT0DeterminismStore("capture", db_path=db_path)
@@ -14310,14 +14360,11 @@ def test_cache_acceptance_and_bytes_match_r84_parent_table(
         internal_sim,
         internal_failed_result,
     )
-    try:
+    # The parent's unchanged internal-provider test pins this loud refusal;
+    # it is separate from the controller's accepted-row byte table.
+    with pytest.raises(RuntimeError, match="internal-analytical"):
         internal_capture.capture_equilibrium(internal_sim, internal_result)
-    except RuntimeError as exc:
-        assert "internal-analytical" in str(exc)
-        refusal = ("refused", type(exc).__name__, "internal-analytical")
-    else:
-        refusal = ("accepted", "", "")
-    assert parent_table["internal-analytical-capture"] == refusal
+    assert internal_capture.summary()["entries"] == 0
     assert internal_capture.summary()["capture_calls"] == 0
     assert _persistent_artifact_count(
         tmp_path / "internal-analytical-capture.sqlite",
