@@ -5201,21 +5201,34 @@ def test_pt1_nonfinite_stored_key_is_typed_on_every_reader(
     )
     assert corrupt_key_bytes != key_bytes
     corrupt_key = json.loads(corrupt_key_bytes)
+    assert math.isinf(corrupt_key["schema_version"])
     corrupt_key_hash = rrd._sha256(corrupt_key_bytes)
     # The version field is ignored by the physics indexes, so changing only
-    # the key bytes and their hashes leaves each bucket, scope, and ladder
-    # candidate index intact.
+    # the stored key leaves each bucket, scope, and ladder candidate index
+    # intact. The exact reader receives the valid query key while SQLite holds
+    # a row addressed by the corrupt bytes' matching hash and checksum.
     with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        stored_row = dict(
+            conn.execute(
+                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (rrd._sha256(key_bytes),),
+            ).fetchone()
+        )
         conn.execute(
-            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-            "SET key_bytes = ?, key_hash = ?, key_sha256 = ? "
-            "WHERE key_hash = ?",
-            (
-                sqlite3.Binary(corrupt_key_bytes),
-                corrupt_key_hash,
-                corrupt_key_hash,
-                rrd._sha256(key_bytes),
-            ),
+            f"DELETE FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (rrd._sha256(key_bytes),),
+        )
+        stored_row.update(
+            key_bytes=sqlite3.Binary(corrupt_key_bytes),
+            key_hash=corrupt_key_hash,
+            key_sha256=corrupt_key_hash,
+        )
+        columns = tuple(stored_row)
+        conn.execute(
+            f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} "
+            f"({', '.join(columns)}) VALUES ({', '.join('?' for _ in columns)})",
+            tuple(stored_row[column] for column in columns),
         )
 
     persistent = PT1PersistentEquilibriumStore(db_path)
@@ -5230,7 +5243,7 @@ def test_pt1_nonfinite_stored_key_is_typed_on_every_reader(
         if reader == "exact":
             persistent._get_with_decoded(
                 artifact="freeze_gate_curve",
-                key=corrupt_key,
+                key=key,
                 key_bytes=corrupt_key_bytes,
                 key_hash=corrupt_key_hash,
             )
@@ -5257,6 +5270,37 @@ def test_pt1_nonfinite_stored_key_is_typed_on_every_reader(
                 query_key=key,
             )
     assert isinstance(raised.value.__cause__, PT0NonFinitePayload)
+
+
+def test_pt1_unindexable_exact_query_returns_before_connect(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    key, _payload = _repair_notice_test_record()
+    key["controls"] = {"T_K": 1500.0}
+    key_bytes = canonical_json_bytes(key)
+    unindexable_key_bytes = key_bytes.replace(
+        b'"schema_version":"test"',
+        b'"schema_version":1e400',
+    )
+    unindexable_key = json.loads(unindexable_key_bytes)
+    key_hash = rrd._sha256(unindexable_key_bytes)
+    assert math.isinf(unindexable_key["schema_version"])
+    assert key_hash == rrd._sha256(unindexable_key_bytes)
+    db_path = tmp_path / "empty-unindexable-exact-query.sqlite"
+    store = PT1PersistentEquilibriumStore(db_path)
+    assert _persistent_artifact_count(db_path, "freeze_gate_curve") == 0
+
+    def unexpected_connect() -> Any:
+        pytest.fail("an unindexable exact query opened the PT-1 database")
+
+    monkeypatch.setattr(store, "_connect", unexpected_connect)
+    assert store._get_with_decoded(
+        artifact="freeze_gate_curve",
+        key=unindexable_key,
+        key_bytes=unindexable_key_bytes,
+        key_hash=key_hash,
+    ) is None
 
 
 def _rewrite_pt1_key_and_derived_indexes(
@@ -10112,6 +10156,94 @@ def test_unreadable_equilibrium_result_field_misses_and_is_replaceable(
     )
     replay = PT0DeterminismStore("replay", db_path=db_path) if persistent else capture
     assert replay._lookup("equilibrium_post_record", key) == current_payload
+
+
+@pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
+def test_nonfinite_equilibrium_vapor_pressure_misses_and_is_replaceable(
+    tmp_path: Path,
+    persistent: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = (
+        tmp_path / "nonfinite-equilibrium-vapor-pressure.sqlite"
+        if persistent
+        else None
+    )
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    key = capture._equilibrium_key(sim)
+    artifact = "equilibrium_post_record"
+    current_payload = rrd.canonical_replay_output_projection(
+        artifact,
+        sim,
+        result,
+    )
+    capture._store(artifact, key, current_payload, law_disclosures=[])
+
+    corrupt_payload = copy.deepcopy(current_payload)
+    corrupt_payload["equilibrium_result"]["vapor_pressures_Pa"]["SiO"] = float(
+        "inf"
+    )
+    assert math.isinf(
+        corrupt_payload["equilibrium_result"]["vapor_pressures_Pa"]["SiO"]
+    )
+    corrupt_payload_bytes = rrd._payload_integrity_bytes(corrupt_payload)
+    corrupt_payload_hash = rrd._sha256(corrupt_payload_bytes)
+    key_hash = _key_hash(key)
+    memory_row = capture._entries[key_hash]
+    memory_row["payload"] = copy.deepcopy(corrupt_payload)
+    memory_row["payload_hash"] = corrupt_payload_hash
+    if persistent:
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+                (
+                    sqlite3.Binary(corrupt_payload_bytes),
+                    corrupt_payload_hash,
+                    key_hash,
+                ),
+            )
+            (stored_payload_bytes, stored_payload_hash) = conn.execute(
+                f"SELECT payload_bytes, payload_sha256 "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert bytes(stored_payload_bytes) == corrupt_payload_bytes
+        assert stored_payload_hash == rrd._sha256(bytes(stored_payload_bytes))
+    else:
+        assert memory_row["payload_hash"] == rrd._sha256(
+            rrd._payload_integrity_bytes(memory_row["payload"])
+        )
+
+    from simulator.vapour_rail import run_disclosure
+
+    disclosure_calls: list[None] = []
+    original_accept = run_disclosure.accept_stored_memo
+
+    def record_disclosure(*args: Any, **kwargs: Any) -> Any:
+        disclosure_calls.append(None)
+        return original_accept(*args, **kwargs)
+
+    monkeypatch.setattr(run_disclosure, "accept_stored_memo", record_disclosure)
+    replay = (
+        PT0DeterminismStore("replay", db_path=db_path)
+        if persistent
+        else capture
+    )
+    with pytest.raises(PT0CacheMiss):
+        replay._lookup(artifact, key, sim=sim)
+    assert replay.hits == 0
+    assert disclosure_calls == []
+
+    capture._store(artifact, key, current_payload, law_disclosures=[])
+    replay = (
+        PT0DeterminismStore("replay", db_path=db_path)
+        if persistent
+        else capture
+    )
+    assert replay._lookup(artifact, key, sim=sim) == current_payload
+    assert replay.hits == 1
 
 
 @pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))

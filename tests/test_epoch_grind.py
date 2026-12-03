@@ -1701,6 +1701,63 @@ def test_seed_job_cache_rejects_stale_epoch_seed_without_counting_coverage(
     assert rows == [(current_id, "ladder_polish")]
 
 
+@pytest.mark.parametrize(
+    "corruption",
+    ("payload_checksum", "embedded_artifact"),
+)
+def test_epoch_seed_checks_source_integrity_before_stale_classification(
+    tmp_path: Path,
+    corruption: str,
+) -> None:
+    base = tmp_path / f"{corruption}-base.sqlite"
+    stale_id = _put_pt1_cache_row(
+        base,
+        f"stale-{corruption}",
+        allowlist_version="allowlist-old",
+    )
+    original_stale_id = stale_id
+    if corruption == "payload_checksum":
+        with sqlite3.connect(base) as conn:
+            conn.execute(
+                f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_sha256 = ? WHERE key_hash = ?",
+                ("0" * 64, stale_id),
+            )
+    else:
+        with sqlite3.connect(base) as conn:
+            (stored_key_bytes,) = conn.execute(
+                f"SELECT key_bytes FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (stale_id,),
+            ).fetchone()
+            stored_key = json.loads(bytes(stored_key_bytes).decode("utf-8"))
+            stored_key["artifact"] = "equilibrium_post_record"
+            corrupt_key_bytes = canonical_json_bytes(stored_key)
+            stale_id = hashlib.sha256(corrupt_key_bytes).hexdigest()
+            conn.execute(
+                f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "SET key_hash = ?, key_sha256 = ?, key_bytes = ? "
+                "WHERE key_hash = ?",
+                (
+                    stale_id,
+                    stale_id,
+                    sqlite3.Binary(corrupt_key_bytes),
+                    original_stale_id,
+                ),
+            )
+
+    with pytest.raises(PT1PersistentStoreCorrupt):
+        epoch_grind.seed_job_cache(
+            tmp_path / f"{corruption}-shard.sqlite",
+            base,
+            point_sources=[
+                {"point_id": stale_id, "source": "calibration_uniform"}
+            ],
+            job_id=f"job-{corruption}",
+            expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+        )
+
+
 def test_schema_gate_passthrough_from_merge(tmp_path: Path) -> None:
     base = tmp_path / "base.sqlite"
     source = tmp_path / "source.sqlite"
