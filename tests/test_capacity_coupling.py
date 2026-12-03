@@ -515,7 +515,7 @@ def test_real_finite_capacity_result_drives_live_short_session_once(monkeypatch)
         return result
 
     active._compute_capacity_coupling_shadow = observed_shadow
-    active.step()
+    snapshot = active.step()
 
     assert len(shadow_results) == 1
     assert isinstance(shadow_results[0], CapacityShadowResult)
@@ -524,6 +524,26 @@ def test_real_finite_capacity_result_drives_live_short_session_once(monkeypatch)
         for transition in active.atom_ledger.transitions
     ) == 1
     assert shadow_results[0].mass_closure_error_pct <= 5.0e-12
+    surface_diagnostic = active._surface_backpressure_diagnostic
+    assert surface_diagnostic["committed_flux_balance"] is True
+    committed_balance_flux = active._surface_backpressure_source_flux(
+        snapshot.evap_flux
+    )
+    assert surface_diagnostic["balance_flux_kg_hr"] == (
+        committed_balance_flux.species_kg_hr
+    )
+    staged_partials = active.overhead_model.surface_cover_partials_Pa(
+        active.melt
+    )
+    for species, pressure in shadow_results[0].partial_pressures_Pa.items():
+        staged_partials[species] = (
+            staged_partials.get(species, 0.0) + max(0.0, float(pressure))
+        )
+    assert any(
+        active._surface_backpressure_partials_Pa.get(species, 0.0)
+        != pytest.approx(staged_pressure, rel=1.0e-9, abs=1.0e-12)
+        for species, staged_pressure in staged_partials.items()
+    )
 
 
 def test_all_zero_capacity_flux_preserves_and_routes_live_carrier_authority(

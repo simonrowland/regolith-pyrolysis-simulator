@@ -16409,6 +16409,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             surface_partials_Pa = (
                 self.overhead_model.surface_cover_partials_Pa(self.melt)
             )
+        elif capacity_result is not None:
+            # The capacity shadow closes staged inventory; physical readers
+            # receive the balance of the committed flux after that solve.
+            surface_partials_Pa = self._surface_backpressure_vector_for_flux(
+                inlet_flux
+            )
         else:
             # Reuse the finite-capacity solution only when it closes the
             # committed inlet rates; C0 can scale or add gas after that solve.
