@@ -1376,6 +1376,10 @@ class PT0DeterminismStore:
             return
         intent = _equilibrium_payload_intent(sim)
         key = self._equilibrium_key(sim)
+        indexability_error = _ladder_indexability(key)
+        if indexability_error is not None:
+            self._mark_uncacheable_capture(sim, reason=indexability_error)
+            return
         expected_dependency_vector = record_dependency_vector(
             sim,
             intent,
@@ -1934,7 +1938,18 @@ class PT0DeterminismStore:
                 payload_codec_version=payload_codec_version,
                 keys=(key,),
             )
-        except PT0CacheCollision:
+        except PT0CacheCollision as exc:
+            authority = payload.get("authority") if isinstance(payload, Mapping) else None
+            backend = authority.get("backend") if isinstance(authority, Mapping) else None
+            if (
+                artifact == "equilibrium_post_record"
+                and isinstance(authority, Mapping)
+                and authority.get("schema") == "reduced-real-authority-v1"
+                and isinstance(backend, Mapping)
+                and _is_internal_analytical_backend_key(backend)
+                and isinstance(exc.__cause__, RuntimeError)
+            ):
+                raise exc.__cause__
             # R6 stores fresh payloads even when replay admission rejects
             # their authority. Reads of the committed row remain loud.
             decoded_payload = None
@@ -2889,7 +2904,13 @@ def _validate_pt1_key_indexes(
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row key bytes changed while reading: {row_hash}"
         )
-    if canonical_json_bytes(row_key) != row_key_bytes:
+    try:
+        canonical_row_key_bytes = canonical_json_bytes(row_key)
+    except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row request key is not encodable: {row_hash}"
+        ) from exc
+    if canonical_row_key_bytes != row_key_bytes:
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row non-canonical request bytes: {row_hash}"
         )
@@ -3921,6 +3942,13 @@ class PT1PersistentEquilibriumStore:
                 "write_candidate_key",
             )
         try:
+            canonical_json_bytes(key)
+        except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
+            raise UncacheableKey(
+                PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
+                "key",
+            ) from exc
+        try:
             key_bytes = _pt1_row_bytes(
                 key_bytes,
                 field="key",
@@ -3940,9 +3968,9 @@ class PT1PersistentEquilibriumStore:
         except PT1PersistentStoreCorrupt as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
         try:
-            strict_payload_bytes = canonical_json_bytes(payload)
-            if strict_payload_bytes != payload_bytes:
-                raise ValueError("payload bytes differ from strict serialization")
+            stored_payload = json.loads(payload_bytes.decode("utf-8"))
+            if canonical_json_bytes(stored_payload) != payload_bytes:
+                raise ValueError("payload bytes are not strict canonical JSON")
         except (TypeError, ValueError, OverflowError, RecursionError, UnicodeError) as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
         payload_codec_version = _payload_codec_version(artifact)
@@ -4029,11 +4057,6 @@ class PT1PersistentEquilibriumStore:
         )
         candidate_row = _gate_row_for_write(candidate_row)
         if self.strict_vapor_gate:
-            stored_payload = _pt1_row_json(
-                candidate_row["payload_bytes"],
-                field="payload",
-                key_hash=key_hash,
-            )
             assert_strict_vapor_pt1_row(
                 artifact=artifact,
                 key=key,
@@ -4284,8 +4307,23 @@ class PT1PersistentEquilibriumStore:
         key_bytes: bytes,
         key_hash: str,
     ) -> tuple[dict[str, Any], Any] | None:
-        if _ladder_indexability(key) is not None:
-            return None
+        indexability_error = _ladder_indexability(key)
+        if indexability_error is not None:
+            if indexability_error.field != "key":
+                return None
+            try:
+                requested_key_bytes = _pt1_row_bytes(
+                    key_bytes,
+                    field="key",
+                    key_hash=key_hash,
+                )
+                if (
+                    _sha256(requested_key_bytes) != key_hash
+                    or _pt1_row_key(requested_key_bytes, key_hash=key_hash) != key
+                ):
+                    return None
+            except PT1PersistentStoreCorrupt:
+                return None
         with self._connect() as conn:
             self._initialize(conn)
             for row in self._fetch_candidates(conn, key_hash):
