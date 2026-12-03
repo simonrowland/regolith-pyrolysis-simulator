@@ -2469,8 +2469,20 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     assert stored_o2_Pa - cover.get("O2", 0.0) == pytest.approx(
         expected_o2_Pa
     )
-    assert provider_partials[-1]["O2"] == pytest.approx(stored_o2_Pa)
-    assert diagnostic["residual_Pa"] <= 1.0e-7
+    assert len(provider_partials) == 1
+    assert "O2" not in provider_partials[0]
+    assert diagnostic["residual_Pa"] <= diagnostic["tolerance_Pa"]
+    expected_sio_kg_hr = (
+        surface_K_mol_s_Pa
+        * max(
+            0.0,
+            equilibrium_Pa
+            - sim._surface_backpressure_partials_Pa["SiO"],
+        )
+        * molar_mass_kg_mol
+        * 3600.0
+    )
+    assert flux.species_kg_hr["SiO"] == pytest.approx(expected_sio_kg_hr)
     assert len(bounded_solve_calls) >= 2
     assert len(batch_resolutions) == 1
     assert not ledger_reads_inside_residual
