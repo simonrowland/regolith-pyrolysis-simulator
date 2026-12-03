@@ -17,6 +17,7 @@ from simulator.reference_data.pankratz_1984_usbm_b677_loader import (
     load_records,
     lookup_temperature,
 )
+from tools import ingest_pankratz_1984_usbm_b677 as harvest
 
 
 STANDARD_HEADINGS = ("T", "$Cp^o$", "$S^o$", "$H^o-H_{298}^o$", "$\\Delta Hf^o$", "$\\Delta Gf^o$")
@@ -45,6 +46,62 @@ def test_mg_solid_cp_298_sanity_value_matches_source_table():
     )
     a, b = map(float, solid["coefficients_as_printed"])
     assert a + b * 298.15 == pytest.approx(5.950, rel=0.001)
+
+
+def _assert_b677_build_matches_committed(records, manifest):
+    assert records == list(load_records())
+    assert manifest == load_manifest()
+    assert manifest["corrections"] == [correction for record in records for correction in record["corrections"]]
+    assert manifest["identity_check_disagreements"] == [
+        item for record in records for item in record["ambiguities"]
+        if item.get("kind") == "identity_disagreement"
+    ]
+    assert manifest["summary"]["ocr_suspect_count"] == sum(
+        cell["ocr_suspect"] for record in records for row in record["rows"] for cell in row["cells"]
+    )
+    assert manifest["summary"]["ocr_suspect_count"] == 22638
+    assert manifest["summary"]["identity_check_disagreement_count"] == 17
+
+
+def _committed_raster_decisions(records):
+    """Replay stored image-agreement outcomes without invoking an OCR engine."""
+    return {
+        record["record_id"]: {
+            "cell_agreements": {
+                (cell["source_row_index"], cell["source_column_index"])
+                for row in record["rows"]
+                for cell in row["cells"]
+                if cell["ocr_check"] == "raster_table_bbox_token_agreement"
+                and "source_row_index" in cell
+            },
+            "column_headings": [
+                column["heading_token"]["ocr_check"] == "raster_heading_region_token_agreement"
+                for column in record["columns"]
+            ],
+            "formula_agreement": record["formula_token"]["ocr_check"] == "raster_heading_region_token_agreement",
+            "name_agreement": record["name_token"]["ocr_check"] == "raster_heading_region_token_agreement",
+            "phase_agreement": record["phase_token"]["ocr_check"] == "raster_heading_region_token_agreement",
+        }
+        for record in records
+    }
+
+
+def test_build_matches_committed_records_and_manifest():
+    fixture = json.loads((harvest.DEST / "source/image-verified-fixture.json").read_text())
+    pdf_sha = harvest.sha256(harvest.PDF)
+    tables = harvest.load_source_tables()
+    committed_records = list(load_records())
+    records, entries = harvest.build_records(
+        tables, {}, fixture, raster_decisions=_committed_raster_decisions(committed_records)
+    )
+    manifest = harvest.build_manifest(records, entries, pdf_sha)
+
+    _assert_b677_build_matches_committed(records, manifest)
+    mutated = json.loads(json.dumps(records))
+    corrected = next(record for record in mutated if record["corrections"])
+    corrected["corrections"].pop()
+    with pytest.raises(AssertionError):
+        _assert_b677_build_matches_committed(mutated, manifest)
 IMAGE_VERIFIED_IDENTITIES = {
     "table-0007": ("Ag", "Silver", "(c,1)", STANDARD_HEADINGS[:4]),
     "table-0039": ("C4", "Carbon (ideal tetratomic gas)", "(g)", STANDARD_HEADINGS),
@@ -185,7 +242,7 @@ def test_round_trip_reparses_mineru_source_and_compares_every_printed_token():
                 if source_row is None:
                     assert source_column is None and cell["raw"] == ""
                 else:
-                    assert cell["raw"] == printed[source_row][source_column]
+                    assert cell.get("raw_ocr_token", cell["raw"]) == printed[source_row][source_column]
 
 
 def test_image_verified_heading_identity_and_note_fixtures():
@@ -313,8 +370,8 @@ def test_ocr_disagreements_remain_raw_and_corrections_are_ledgered():
     manifest = load_manifest()
     assert manifest["summary"]["ocr_suspect_count"] > 0
     assert manifest["summary"]["identity_check_disagreement_count"] > 0
-    assert manifest["summary"]["correction_count"] == 7
-    corrections = {(item["record_id"], item["field"], item.get("column_index")): item for item in manifest["corrections"]}
+    assert manifest["summary"]["correction_count"] == 13
+    corrections = {(item["record_id"], item["field"], item.get("column_index")): item for item in manifest["corrections"] if "field" in item}
     assert corrections[("table-0393", "name_as_published", None)]["printed_token"] == "Tungsten hexabromide (ideal gas)"
     assert corrections[("table-0984", "column_heading", 0)]["printed_token"] == "T"
     assert corrections[("table-1051", "formula_as_published", None)]["printed_token"] == "TiI4"
@@ -324,6 +381,16 @@ def test_ocr_disagreements_remain_raw_and_corrections_are_ledgered():
     assert corrections[("table-1439", "formula_as_published", None)]["printed_token"] == "NiSO4"
     records = {record["record_id"]: record for record in load_records()}
     assert all(item["page"] == records[item["record_id"]]["page"] for item in corrections.values())
+    fixture = json.loads((COMPILATION_ROOT / "source/image-verified-fixture.json").read_text())
+    numeric_corrections = [item for item in manifest["corrections"] if "source_row_index" in item]
+    assert numeric_corrections == fixture["numeric_corrections"]
+    for correction in numeric_corrections:
+        record = records[correction["record_id"]]
+        row = next(row for row in record["rows"] if row["source_row_index"] == correction["source_row_index"])
+        repaired = row["cells"][correction["column_index"]]
+        assert repaired["raw"] == correction["printed_token"]
+        assert repaired["raw_ocr_token"] == correction["ocr_token"]
+        assert repaired["ocr_check"] == "image_verified"
     suspects = [cell for record in load_records() for row in record["rows"] for cell in row["cells"] if cell["ocr_suspect"]]
     assert suspects
     assert all(cell["ocr_check"] == "raster_table_bbox_token_disagreement" for cell in suspects)

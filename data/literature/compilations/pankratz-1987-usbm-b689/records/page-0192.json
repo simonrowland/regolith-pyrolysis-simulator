@@ -878,11 +878,12 @@
           "footnote_markers": []
         },
         "gibbs_function": {
-          "raw": "75.560",
-          "value": 75.56,
-          "ocr_suspect": true,
-          "ocr_check": "not_image_verified",
-          "footnote_markers": []
+          "raw": "66.560",
+          "value": 66.56,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
+          "footnote_markers": [],
+          "raw_ocr_token": "75.560"
         },
         "enthalpy_increment": {
           "raw": "8.762",
@@ -1619,7 +1620,25 @@
       "printed_form_ocr": "Lu "
     }
   ],
-  "corrections": [],
+  "corrections": [
+    {
+      "record_id": "page-0192",
+      "printed_page": 192,
+      "pdf_page": 196,
+      "source_row_index": 13,
+      "column": "gibbs_function",
+      "kind": "repair",
+      "ocr_token": "75.560",
+      "printed_token": "66.560",
+      "image_quote": "LuS(g), 1300 K: −(G°−H°₂₉₈)/T = 66.560 cal/(mol·K)",
+      "render_dpi": 300,
+      "image_evidence": {
+        "source_pdf_sha256": "0b4b37822a058193e2d912214d74e0a1884d604ee3dad798d90800cadff70771",
+        "pdf_page": 196,
+        "render_dpi": 300
+      }
+    }
+  ],
   "ambiguities": [
     {
       "kind": "post_table_note_ocr_unverified",

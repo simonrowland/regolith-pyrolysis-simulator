@@ -99,6 +99,31 @@ def _records():
     return [json.loads(path.read_text()) for path in sorted((ROOT / "records").glob("*.json"))]
 
 
+def _assert_b689_build_matches_committed(artifacts):
+    for path, content in artifacts.items():
+        record_path = pathlib.Path(path)
+        if record_path.parent.name == "records" and record_path.suffix == ".json":
+            assert json.loads(content) == json.loads((harvest.ROOT / path).read_text()), path
+
+    manifest_path = str((ROOT / "manifest.yaml").relative_to(harvest.ROOT))
+    rebuilt = yaml.safe_load(artifacts[manifest_path])
+    stored = yaml.safe_load((harvest.ROOT / manifest_path).read_text())
+    assert rebuilt["corrections"] == stored["corrections"]
+    image_verified = sum(
+        not cell["ocr_suspect"]
+        for record in _records()
+        for row in record["rows"]
+        for cell in row["cells"].values()
+    )
+    assert rebuilt["coverage"]["numeric_cells_image_verified"] == image_verified
+    assert stored["coverage"]["numeric_cells_image_verified"] == image_verified
+    assert image_verified == 110
+    for field in ("coverage", "record_count", "substance_count", "entries"):
+        rebuilt.pop(field, None)
+        stored.pop(field, None)
+    assert rebuilt == stored, "manifest diverges outside its controller-maintained tallies"
+
+
 def _assert_image_anchors(records):
     by_id = {r["record_id"]: r for r in records}
     # Independently read original PDF7, PDF11–12 and PDF34, not derived from the audit sidecar.
@@ -188,6 +213,33 @@ def test_reverting_numeric_repair_is_detected():
     )
 
 
+def test_sf5_600k_formation_enthalpy_keeps_unverified_ocr_minus():
+    fixture = json.loads((ROOT / "source/image-verified-fixture.json").read_text())
+    assert not any(
+        correction["record_id"] == "page-0302"
+        and correction["source_row_index"] == 11
+        and correction["column"] == "delta_h"
+        for correction in fixture["numeric_corrections"]
+    )
+    record = next(record for record in _records() if record["record_id"] == "page-0302")
+    row = next(row for row in record["rows"] if row["source_row_index"] == 11)
+    cell = row["cells"]["delta_h"]
+    assert row["raw"][5] == "-218.291"
+    assert cell["raw"] == "-218.291"
+    assert cell["value"] == -218.291
+    assert cell["ocr_suspect"] is True
+    assert cell["ocr_check"] == "not_image_verified"
+    assert "raw_ocr_token" not in cell
+    assert not record["corrections"]
+    manifest = loader.load_manifest(include_ocr_suspect=True)
+    assert not any(
+        correction["record_id"] == "page-0302"
+        and correction.get("source_row_index") == 11
+        and correction.get("column") == "delta_h"
+        for correction in manifest["corrections"]
+    )
+
+
 def test_complete_page_three_numeric_image_fixture():
     fixture = json.loads((ROOT / "source/image-verified-fixture.json").read_text())
     record = _records()[0]
@@ -274,7 +326,12 @@ def test_coverage_and_nonoxide_policy():
     assert sum(r["row_count"] for r in records[:34]) == 506
     assert sum(r["row_count"] for r in records) >= 627
     assert coverage["numeric_cell_count"] >= 5016
-    assert coverage["numeric_cells_image_verified"] >= 97
+    assert coverage["numeric_cells_image_verified"] == sum(
+        not cell["ocr_suspect"]
+        for record in records
+        for row in record["rows"]
+        for cell in row["cells"].values()
+    )
     assert manifest["compilation_role"]["non_oxide_policy"] == "warn_not_fail_closed"
     assert not manifest["compilation_role"]["scoring_eligible"]
     assert not manifest["compilation_role"]["validation_measurement"]
@@ -499,7 +556,7 @@ def test_rebuild_preserves_native_chunk_offsets_and_artifacts(corpus):
     _require_b689_corpus_inputs(corpus, include_decode_chunks=True)
     artifacts = harvest.build(corpus)
     audited = {a["record_id"] for a in _audits()}
-    checked = skipped = skipped_controller = 0
+    checked = skipped_controller = 0
     for path, content in artifacts.items():
         name = pathlib.Path(path).name
         record_id = name[:-len(".json")] if name.startswith("page-") and name.endswith(".json") else None
@@ -512,27 +569,8 @@ def test_rebuild_preserves_native_chunk_offsets_and_artifacts(corpus):
             # The manifest's coverage block is CONTROLLER-maintained: workers are forbidden
             # from touching it and it is regenerated from the shards at completion, so the
             # tool cannot reproduce it. Everything else in the manifest must still match.
-            stored = yaml.safe_load((harvest.ROOT / path).read_text())
-            rebuilt = yaml.safe_load(content)
-            # coverage/record_count/substance_count are CONTROLLER-maintained tallies over the
-            # accumulated page-range work; the harvest tool only sees its own base chunk and so
-            # cannot reproduce them. Every other manifest field must still match exactly, and
-            # the tallies themselves are checked against the records in the coverage test.
-            for field in ("coverage", "record_count", "substance_count", "entries"):
-                stored.pop(field, None); rebuilt.pop(field, None)
-            assert stored == rebuilt, "manifest diverges outside its controller-maintained tallies"
-            # entries is rebuilt by the controller over all page ranges; assert it still
-            # describes exactly the records on disk rather than skipping it silently.
-            stored_entries = yaml.safe_load((harvest.ROOT / path).read_text())["entries"]
-            assert {e["record_id"] for e in stored_entries} == {r["record_id"] for r in _records()}
+            _assert_b689_build_matches_committed(artifacts)
             checked += 1
-            continue
-        if record_id in audited:
-            # Records are IMAGE-AUDITED against the printed page and deliberately diverge from
-            # raw harvest output -- that divergence is the whole point of the audit, and the
-            # coverage sidecar carries the evidence. The deterministic rebuild still governs
-            # every artifact the tool owns; it does not get to overwrite verified identities.
-            skipped += 1
             continue
         assert (harvest.ROOT / path).read_text() == content, path
         checked += 1
@@ -542,13 +580,21 @@ def test_rebuild_preserves_native_chunk_offsets_and_artifacts(corpus):
         1 for path in artifacts
         if pathlib.Path(path).name.startswith("page-") and pathlib.Path(path).name.endswith(".json")
     )
-    # The tool only rebuilds its own base chunk, so it emits far fewer records than the
-    # compilation now holds. What must hold: every record the tool DOES emit has since been
-    # image-audited (hence skipped), and every stored record has a coverage entry.
-    assert skipped == tool_records, "a tool-emitted record was not image-audited"
+    # The tool emits its base chunk; the manifest ledger covers page-range records too.
+    assert checked >= tool_records, "builder records were not all compared with committed output"
     assert audited == {r["record_id"] for r in _records()}, "stored records and coverage disagree"
     manifest = yaml.safe_load(artifacts[str((ROOT / "manifest.yaml").relative_to(harvest.ROOT))])
     assert len(manifest["source_files"]) == 12
+    mutated = copy.deepcopy(artifacts)
+    record_key = next(
+        key for key, content in mutated.items()
+        if pathlib.Path(key).parent.name == "records" and json.loads(content)["corrections"]
+    )
+    record = json.loads(mutated[record_key])
+    record["corrections"].pop()
+    mutated[record_key] = json.dumps(record)
+    with pytest.raises(AssertionError):
+        _assert_b689_build_matches_committed(mutated)
     pages = _source_pages()
     source = corpus / "text" / harvest.SOURCE_ID / "mineru/chunk-p041-p080" / f"{harvest.SOURCE_ID}-p041-p080_content_list.json"
     items = json.loads(source.read_text())
