@@ -1066,8 +1066,25 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # with r_interface = 1/(alpha * k_HK) and r_gas independent of alpha
     # (engines/builtin/evaporation_flux.py), so the rates do not scale by
     # those alpha ratios. Saturation and melt mass move with the two rates.
+    # b-1338 declared move. Premise: this hour is the nested duct balance
+    # on the 1 mbar (100 Pa) Ar cover at 1400 C, viscous (Kn = 0.00345).
+    # Na carries the total and its catalog evaporation alpha is 1. Area
+    # 0.2 m^2, pipe D = 0.12 m, L = 1 m. Algebra: K = A/((r_interface+r_gas)*M)
+    # with the series resistances at that cover, r_interface = 1949.88 m^2 Pa s/kg,
+    # r_gas = 63550.0, r_melt = 0, M_Na = 0.02298976928 kg/mol, so
+    # K = 1.32817e-4 mol/(s Pa). Poiseuille speed over R T gives
+    # C = 6.77975e-4 mol/(s Pa). K/C = 0.196, so q/q_film = C/(K+C) = 0.836
+    # when p_sink = 0 and P_eq is unchanged. Obtained/pin = 0.47481, smaller
+    # than 0.836: the pipe is not the limit. q_Na/C at the measured Na rate
+    # is 0.495 Pa against the 100 Pa cover. The remaining factor is the Na
+    # oxygen law, P_eq * (p_surface/p_ref)^(-0.25); that pressure pair was
+    # not evaluated on this seat. The root is converged (39 iterations,
+    # residual 6.405e-13 Pa inside 7.907e-13 Pa). Unit check: r is
+    # m^2 Pa s/kg, A/(r M) and (m^3/s)/(R T) are both mol/(s Pa), and K/C
+    # is dimensionless. Limiting case: K<<C returns the film rate; K>>C
+    # would return C*(P_eq-p_sink). This step is the first of those.
     assert pins["non_phosphorus_kg_hr"] == pytest.approx(
-        0.06423669542196676, rel=1e-12, abs=1e-12
+        0.030500217486559934, rel=1e-12, abs=1e-12
     )
     assert ceiling_flux_species <= set(
         snapshot.evap_flux.alpha_authority_status_by_species
@@ -1095,14 +1112,17 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
             "melt_mass_kg",
         )
     ) == pytest.approx(
-        # Same proxy-alpha step as the non-phosphorus pin above. Hour and
-        # temperature stay on the d-252 1 mbar Ar, 200 C/h ramp.
+        # Same b-1338 declared move as the non-phosphorus pin above.
+        # total_kg_hr is that converged root (C0 phosphorus flux is zero).
+        # melt_mass_kg is the .12g characterisation print of the same hour.
+        # transport_saturation_pct was printed with .8g, so its last digits
+        # are coarser than rel 1e-12; the value below is that print.
         (
             1,
             1400.0,
-            0.06423669542196676,
-            2.4701307118784706,
-            998.7072055627636,
+            0.030500217486559934,
+            1.1576845,
+            998.740948613,
         ),
         rel=1.0e-12,
         abs=1.0e-12,

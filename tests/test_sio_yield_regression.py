@@ -382,6 +382,25 @@ def test_sio_wall_sweep_refuses_nonfinite_po2_and_po2_above_total() -> None:
 # The resulting melt-activity and SiO route change moves these CLI totals:
 # lunar 1.0409922677e-05 -> 1.04099076417e-05,
 # mars 1.05360311732e-05 -> 1.05354760695e-05.
+# b-1338 declared move. Premise: C2A_continuous is PN2_SWEEP, so the
+# committed source is the carrier balance, q = K*P_eq*S/(S+K*P), which is
+# q = K*C*(P_eq-p_sink)/(K+C) with C = S/P and p_sink = 0. Cover P = 1000 Pa,
+# declared carrier B = 0.01 mol/s, area 0.2 m^2, pipe 0.12 m by 1 m.
+# Algebra at the cover, S = B (vapor omitted, the most transport-limited
+# case): SiO alpha = 0.52*exp(-3685/T). At the 1050 C alpha stamp,
+# r_interface = 39011, r_gas = 323040 m^2 Pa s/kg, K = 1.25308e-5 mol/(s Pa),
+# C = B/P = 1e-5, K/C = 1.253, C/(K+C) = 0.4438. At 1600 C, K = 1.63404e-5,
+# K/C = 1.634, C/(K+C) = 0.3796. The duct Poiseuille C is about 0.006,
+# so K/C_duct is about 0.003: the pipe does not limit, and K is not >> C.
+# Unit check: K and C are mol/(s Pa); their ratio is dimensionless; q is
+# mol/s and q*M*3600 is kg/h. Limiting case: K>>C would give q = C*P_eq,
+# about B*P_eq/P; this step is the series combination, near 0.4 of the
+# film rate. Obtained/golden is 0.4919 lunar and 0.3673 mars. Same K and C
+# for both feedstocks. Mars matches the 1600 C factor; lunar sits above it.
+# The extra Mars drop is SiO's pO2 exponent -1/2 on a larger alkali
+# coproduct. That pO2 pair was not evaluated here. sio_yield_pct is
+# evolved_kg/1000*100, the same .12g digits shifted. Partition masses
+# were not in the studio log and are not rewritten here.
 from tests.studio_pin_support import sio_evolved_baseline
 
 BASELINE_SIO_EVOLVED_KG = {
@@ -628,15 +647,23 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
     # admitted; atom-ledger closure remains independently bounded at 5e-12%.
     # The lunar cancellation residual is 1.54541037e-14 percentage points
     # below its prior studio pin, a change in the near-equal subtraction path.
+    # b-1338 declared move. Premise: closure_error_pct =
+    # abs(sio_evaporated_mol - terminal_mol) / sio_evaporated_mol * 100.
+    # Algebra: the diagnostic subtracts near-equal bulk-melt SiO2 inventories,
+    # so a different committed SiO (the carrier balance above) moves both the
+    # mole residual and the denominator. Unit check: mol/mol*100 is percent.
+    # Limiting case: equal inventories give 0; a yield-ratio scale does not
+    # predict this residual (lunar 0.785 of the old pin, mars 3.95 times).
+    # Atom-ledger mass balance stays within 5e-12 percent.
     expected_closure_error_pct = {
-        "lunar_mare_low_ti": 1.664998945735705e-6,
+        "lunar_mare_low_ti": 1.3073220712622402e-6,
         # r3's melt-to-headspace clamp advances fO2 only for oxygen committed
         # from reservoir.fo2_buffer; the unbacked remainder is held and the
         # resulting subtraction residual is reported by the production resolver.
         # The piecewise segment solve changes the cancellation residual by
         # 1.134167275e-14 percentage points from the single-exponential pin;
         # canonical atom-ledger balance remains within 5e-12 percent.
-        "mars_basalt": 4.4306091172096064e-7,
+        "mars_basalt": 1.7484345190706294e-6,
     }
     assert diagnostics["closure_error_pct"] == pytest.approx(
         expected_closure_error_pct[feedstock], rel=1.0e-9, abs=1.0e-15
