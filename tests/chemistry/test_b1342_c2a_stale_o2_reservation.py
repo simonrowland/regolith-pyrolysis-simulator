@@ -1,7 +1,9 @@
 from types import SimpleNamespace
 
+from engines.builtin.condensation_route import BuiltinCondensationRouteProvider
 from simulator.accounting.formulas import resolve_species_formula
-from simulator.chemistry.kernel import ChemistryIntent
+from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
+from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.condensation import CondensationRouteResult
 from simulator.state import CampaignPhase, EvaporationFlux
 from tests.chemistry.conftest import _build_sim
@@ -163,3 +165,55 @@ def test_o2_consuming_dispatch_carries_exact_ledger_reservation(
     monkeypatch.setattr(sim, "_dispatch_only", capture_dispatch)
     sim._dispatch_condensation_route("Na2", na2_kg, {}, route)
     assert len(captured) == 1
+
+
+def test_provider_refuses_reservation_larger_than_live_o2(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    booking, na2_kg, na2_mol = _sodium_dimer_booking(
+        sim.species_formula_registry,
+    )
+    demand_mol = booking["baffle_oxygen_debit_mol"]
+    route = CondensationRouteResult(
+        wall_reaction_booking_by_species={"Na2": booking},
+    )
+    stale_reservation = route.reserve_overhead_oxygen(
+        2.0 * demand_mol,
+        species_order=("Na2",),
+    )
+    live_o2_mol = 0.75 * demand_mol
+    request = IntentRequest(
+        intent=ChemistryIntent.CONDENSATION_ROUTE,
+        account_view=ProviderAccountView(
+            accounts={
+                OVERHEAD: {"Na2": na2_mol, "O2": live_o2_mol},
+                "process.condensation_train": {},
+                "process.condensation_retained_holdup": {},
+                "process.wall_deposit": {},
+            },
+            species_formula_registry=sim.species_formula_registry,
+        ),
+        temperature_C=1226.85,
+        pressure_bar=1e-6,
+        control_inputs={
+            "species": "Na2",
+            "condensed_kg": na2_kg,
+            "sp_data": {},
+            "wall_reaction_booking": booking,
+            "overhead_o2_reservation": stale_reservation,
+        },
+    )
+
+    result = BuiltinCondensationRouteProvider().dispatch(request)
+
+    assert result.status == "refused"
+    assert result.diagnostic["reason"] == (
+        "submitted_overhead_o2_exceeds_reservation"
+    )
+    assert result.transition is None
