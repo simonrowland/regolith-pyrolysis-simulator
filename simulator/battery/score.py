@@ -6667,7 +6667,7 @@ def _uncertainty_unit(
         suffix_re = re.compile(r"(" + _UNCERTAINTY_NUMBER + r")\s*([^\d\s].*)$")
         for text in unit_texts:
             unit_source = re.sub(
-                r"\s*\([^)]*(?:as printed|confidence level)\)\s*$",
+                r"\s*\([^)]*(?:as printed|confidence level)[^)]*\)\s*$",
                 "",
                 text,
                 flags=re.IGNORECASE,
@@ -6698,13 +6698,39 @@ def _uncertainty_unit(
                 return observation.derivation.output_unit
         return QUANTITY_UNITS[quantity]
 
-    # DEX uses width/reference, so an unstated width unit can follow only the
-    # scored point's unit when that point records its own conversion.
+    # Converted quantities use explicit width evidence first, then the scored
+    # point's own located conversion or declared output unit.
+    raw = uncertainty.verbatim
+    inherited_series_width = (
+        isinstance(raw, Mapping)
+        and "parent" in raw
+        and not any(
+            str(key).casefold() in {"unit", "units", "basis_unit", "basis"}
+            for key in raw
+        )
+        and not uncertainty.basis
+    )
+    if (
+        inherited_series_width
+        and observation is not None
+        and observation.derivation is not None
+        and observation.derivation.output_unit
+    ):
+        return observation.derivation.output_unit
+
+    def has_supported_conversion(unit: str) -> bool:
+        converted_width, _converted_unit = _convert_uncertainty_width(
+            quantity,
+            Decimal(1),
+            unit,
+            source_observation=observation,
+        )
+        return converted_width is not None
+
     unit = _explicit_uncertainty_unit(mapped_unit)
-    if unit is not None:
+    if unit is not None and has_supported_conversion(unit):
         return unit
 
-    raw = uncertainty.verbatim
     if isinstance(raw, str):
         unit_texts = (raw,)
     elif isinstance(raw, Mapping):
@@ -6731,7 +6757,7 @@ def _uncertainty_unit(
             if raw_range != source_value:
                 continue
             unit = _explicit_uncertainty_unit(text[range_match.end() :])
-            if unit is not None:
+            if unit is not None and has_supported_conversion(unit):
                 return unit
             continue
 
@@ -6742,7 +6768,7 @@ def _uncertainty_unit(
                 continue
             if value == source_value:
                 unit = _explicit_uncertainty_unit(match.group(2))
-                if unit is not None:
+                if unit is not None and has_supported_conversion(unit):
                     return unit
 
     if observation is not None:
@@ -6765,14 +6791,7 @@ def _uncertainty_unit(
             return None
         output_unit = derivation.output_unit
         if output_unit:
-            parsed_width, _parsed_unit = _convert_uncertainty_width(
-                quantity,
-                Decimal(1),
-                output_unit,
-                source_observation=observation,
-            )
-            if parsed_width is not None:
-                return output_unit
+            return output_unit
     return QUANTITY_UNITS[quantity]
 
 

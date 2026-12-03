@@ -16516,7 +16516,9 @@ def _convert_compilation_amount(
             return None
         return amount, "as_published"
     token = re.sub(r"\s+", "", str(unit).lower()).replace("·", "")
-    token = token.replace(".", "").replace("deg-", "deg").replace("_", "")
+    token = token.replace(".", "")
+    token = re.sub(r"deg-(?=[a-z])", "deg", token)
+    token = token.replace("_", "")
     if quantity in FUSION_QUANTITIES:
         token = token.split(";", 1)[0]
     if (

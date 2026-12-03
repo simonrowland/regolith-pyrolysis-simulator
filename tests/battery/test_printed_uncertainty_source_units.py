@@ -268,6 +268,7 @@ def test_unconverted_mapping_unit_keeps_green_insertion_order() -> None:
     uncertainty = Uncertainty(
         kind=UncertaintyKind.PRINTED,
         value=Decimal("0.1"),
+        basis="absolute",
         verbatim={"basis_unit": "fraction", "unit": "wt%"},
     )
 
@@ -280,6 +281,139 @@ def test_unconverted_mapping_unit_keeps_green_insertion_order() -> None:
         "scalar",
         "fraction",
     )
+
+
+@pytest.mark.parametrize(
+    ("source_id", "id_part", "quantity", "expected_band", "expected_unit"),
+    (
+        (
+            "hemingway-haas-robinson-1982-usgs-b1544",
+            "usgs-b1544-corundum:delta_fH:from_the_elements:T=1800:col=formation_enthalpy:name=corundum",
+            Quantity.DELTA_FH,
+            Decimal("1.000"),
+            "kJ_per_declared_mol_basis",
+        ),
+        (
+            "shtenberg-2020-alkaline-oxide-thermodynamic-regression",
+            "shtenberg20_table1_K2B4O7_reference_cp::T=298.15:row=k2b4o7",
+            Quantity.CP,
+            Decimal("3.3319387737180918"),
+            "J_per_declared_mol_basis_per_K",
+        ),
+        (
+            "shults-1994-mullite-evaporation",
+            "shults_1994_t2_moo2_partial_pressure_2033k",
+            Quantity.P_PARTIAL,
+            Decimal("0.04536783501493999125912723287"),
+            "dimensionless",
+        ),
+        (
+            "robie-hemingway-fisher-1978-usgs-b1452",
+            "robie-hemingway-fisher-1978-usgs-b1452-0003:S:shared:T=298.15:col=entropy_s298:name=$ca^{**}$-aqueous-ion-std.-state,-m-=-1",
+            Quantity.S,
+            Decimal("2.00"),
+            "J_per_declared_mol_basis_per_K",
+        ),
+    ),
+)
+def test_green_scored_converted_width_rows_keep_their_band(
+    source_id, id_part, quantity, expected_band, expected_unit
+) -> None:
+    observation = _stored_row(source_id, id_part)
+
+    result = _band(observation, quantity)
+
+    assert result.refusal is None
+    assert result.band is not None
+    assert result.band.value == expected_band
+    assert result.band.unit == expected_unit
+
+
+def test_aithala_caption_annotation_keeps_green_redox_band() -> None:
+    observation = _stored_row(
+        "aithala-2026-magmatic-iron-redox-to-2100c",
+        "aithala_2026_vf274_xanes",
+    )
+
+    result = _band(observation, Quantity.FE3_FE2_RATIO)
+
+    assert result.refusal is None
+    assert result.band is not None
+    assert result.band.value == Decimal("0.04417408789729002565269363158")
+    assert result.band.unit == "dimensionless"
+
+
+def test_mutation_using_caption_annotation_as_unit_is_caught(monkeypatch) -> None:
+    observation = _stored_row(
+        "aithala-2026-magmatic-iron-redox-to-2100c",
+        "aithala_2026_vf274_xanes",
+    )
+    expected = _band(observation, Quantity.FE3_FE2_RATIO).band
+    assert expected is not None
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            score_module,
+            "_uncertainty_unit",
+            lambda *_args: "as printed; confidence level not specified in Table S-1",
+        )
+        with pytest.raises(AssertionError):
+            result = _band(observation, Quantity.FE3_FE2_RATIO)
+            assert result.band == expected
+
+
+@pytest.mark.parametrize(
+    ("source_id", "id_part", "quantity"),
+    (
+        (
+            "yan-wang-deng-wu-dong-2020-cao-sio2-vox-gibbs-energy",
+            "yan_2020_table2_sample_2_4_delta_fg_cav2o4",
+            Quantity.DELTA_FG,
+        ),
+        (
+            "king-1954-cafe2o4-ca2fe2o5-low-t-cp",
+            "king1954_ca2fe2o5_table2_s29816",
+            Quantity.S,
+        ),
+        (
+            "koehler-barany-kelley-1961-ri5711-ferrite-aluminate-formation",
+            "ri5711_table7_cafe2o4_elements",
+            Quantity.DELTA_FH,
+        ),
+    ),
+)
+def test_as_published_converted_rows_do_not_gain_a_canonical_band(
+    source_id, id_part, quantity
+) -> None:
+    observation = _stored_row(source_id, id_part)
+
+    result = _band(observation, quantity)
+
+    assert result.band is None
+    assert result.refusal is not None
+    assert result.refusal["reason"] == "printed_uncertainty_unit_unmapped"
+
+
+def test_inherited_parent_pressure_width_uses_child_output_unit() -> None:
+    observation = _stored_row(
+        "kems-053-stolyarova-1991",
+        "stolyarova_1991_sio_partial_pressure_1933k_ion_comparison::T=1933.00:h=aaee7e9ec16c",
+    )
+    assert observation.derivation is not None
+    assert observation.derivation.output_unit == "Pa"
+    assert isinstance(observation.uncertainty.verbatim, dict)
+    assert "parent" in observation.uncertainty.verbatim
+
+    result = _band(observation)
+    explicit_child_unit = replace(
+        observation,
+        uncertainty=replace(observation.uncertainty, basis="Pa"),
+    )
+
+    assert result.refusal is None
+    assert result.band is not None
+    assert result.band.value == Decimal("0.000005357724657921154757238942846")
+    assert result.band == _band(explicit_child_unit).band
 
 
 _LOCATED_POINT_CONVERSION_RELATIONS = (
