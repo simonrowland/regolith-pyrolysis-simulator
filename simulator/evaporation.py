@@ -1958,6 +1958,22 @@ class EvaporationMixin:
             )
             return actual_flux, state
 
+        def _evaluate_authoritative(
+            surface_partials: Mapping[str, float],
+        ):
+            raw_flux = self._calculate_evaporation(
+                equilibrium,
+                overhead_partials_override_Pa=_full_partials(surface_partials),
+                reuse_resolved_batch_state=True,
+                retain_resolved_batch_state=True,
+            )
+            actual_flux = self._apply_analytic_evaporation_depletion(raw_flux)
+            _, state = _surface_state_for_flux(
+                actual_flux,
+                surface_partials,
+            )
+            return actual_flux, state
+
         # The one-species branch first solves the provider's local linear
         # resistance exactly. If its Kn/mean-pressure conductance varies over
         # the resulting interval, the bounded bracket below closes the actual
@@ -2036,15 +2052,21 @@ class EvaporationMixin:
                 float(active_bound if active_bound is not None else fallback or 0.0),
             )
 
-        def _solve_coordinate(species: str, high: float) -> dict[str, Any]:
+        def _solve_coordinate(
+            species: str,
+            high: float,
+            *,
+            evaluator=None,
+        ) -> dict[str, Any]:
             nonlocal flux, state, iterations
             low = sinks.get(species, 0.0)
+            evaluate = evaluator or _evaluate
 
             def _residual_at_partial(pressure: float) -> float:
                 nonlocal flux, state, iterations
                 trial = dict(candidate)
                 trial[species] = float(pressure)
-                flux, state = _evaluate(trial)
+                flux, state = evaluate(trial)
                 iterations += 1
                 candidate.update(trial)
                 return float(pressure) - float(
@@ -2093,6 +2115,67 @@ class EvaporationMixin:
             candidate[species] = float(root['partial_pressure_Pa'])
             return root
 
+        def _solve_coupled_coordinates(evaluator) -> None:
+            nonlocal flux, state, iterations, residual
+            # Coordinate movement is not closure: later species change the
+            # balance target, so only its residual ends the sweep.
+            for _ in range(50):
+                for species in balance_species:
+                    low = sinks.get(species, 0.0)
+                    low_trial = dict(candidate)
+                    low_trial[species] = low
+                    flux, state = evaluator(low_trial)
+                    iterations += 1
+                    candidate.update(low_trial)
+                    if species in species_ids:
+                        current_diagnostic = dict(
+                            getattr(
+                                self,
+                                '_last_evaporation_flux_diagnostic',
+                                {},
+                            ) or {}
+                        )
+                        current_series = dict(
+                            current_diagnostic.get(
+                                'evaporation_series_resistance', {}
+                            ) or {}
+                        )
+                        species_series = dict(
+                            current_series.get(species, {}) or {}
+                        )
+                        # Bracket against the pressure this provider
+                        # invocation actually used. The equilibrium
+                        # object's map can be below the batch-selected
+                        # pressure, leaving positive flux at the supposed
+                        # zero-flux endpoint and no valid root bracket.
+                        source_bound = _active_equilibrium_bound(
+                            species,
+                            species_series.get(
+                                'P_eq_Pa',
+                                equilibrium_pressures.get(species, low),
+                            ),
+                        )
+                        high = max(low, float(source_bound or low))
+                    else:
+                        high = max(
+                            low,
+                            float(
+                                state['partial_pressures_Pa'].get(
+                                    species,
+                                    low,
+                                )
+                            ),
+                        )
+                    _solve_coordinate(species, high, evaluator=evaluator)
+                flux, state = evaluator(candidate)
+                iterations += 1
+                residual = _residual_for(
+                    candidate,
+                    state['partial_pressures_Pa'],
+                )
+                if residual <= tolerance_Pa:
+                    break
+
         if residual > tolerance_Pa:
             if len(balance_species) == 1:
                 species = active_species[0]
@@ -2116,99 +2199,41 @@ class EvaporationMixin:
                 # sink and the balance pressure produced at that lower bound.
                 # The finite-capacity branch continues to use
                 # solve_capacity_shadow for inventory/bleed coupling.
-                # Coordinate movement is not closure: later species change
-                # the balance target, so only its residual ends the sweep.
-                for _ in range(50):
-                    for species in balance_species:
-                        low = sinks.get(species, 0.0)
-                        low_trial = dict(candidate)
-                        low_trial[species] = low
-                        flux, state = _evaluate(low_trial)
-                        iterations += 1
-                        candidate.update(low_trial)
-                        if species in species_ids:
-                            current_diagnostic = dict(
-                                getattr(
-                                    self,
-                                    '_last_evaporation_flux_diagnostic',
-                                    {},
-                                ) or {}
-                            )
-                            current_series = dict(
-                                current_diagnostic.get(
-                                    'evaporation_series_resistance', {}
-                                ) or {}
-                            )
-                            species_series = dict(
-                                current_series.get(species, {}) or {}
-                            )
-                            # Bracket against the pressure this provider
-                            # invocation actually used. The equilibrium
-                            # object's map can be below the batch-selected
-                            # pressure, leaving positive flux at the supposed
-                            # zero-flux endpoint and no valid root bracket.
-                            source_bound = _active_equilibrium_bound(
-                                species,
-                                species_series.get(
-                                    'P_eq_Pa',
-                                    equilibrium_pressures.get(species, low),
-                                ),
-                            )
-                            high = max(
-                                low,
-                                float(source_bound or low),
-                            )
-                        else:
-                            high = max(
-                                low,
-                                float(
-                                    state['partial_pressures_Pa'].get(
-                                        species, low
-                                    )
-                                ),
-                            )
-                        _solve_coordinate(species, high)
-                    flux, state = _evaluate(candidate)
+                _solve_coupled_coordinates(_evaluate)
+
+        if residual <= tolerance_Pa:
+            # The cached series law supplies a fast first root. Re-close the
+            # actual provider result against that same resolved batch before
+            # publishing, using the same bounded coordinate solver.
+            if len(balance_species) == 1:
+                species = active_species[0]
+                low = sinks.get(species, 0.0)
+                upper_series = dict(series_by_species.get(species, {}) or {})
+                high = max(
+                    low,
+                    float(
+                        upper_series.get(
+                            'P_eq_Pa', equilibrium_pressures.get(species, low)
+                        ) or low
+                    ),
+                )
+                for _ in range(max_iterations):
+                    _solve_coordinate(
+                        species,
+                        high,
+                        evaluator=_evaluate_authoritative,
+                    )
+                    flux, state = _evaluate_authoritative(candidate)
                     iterations += 1
                     residual = _residual_for(
-                        candidate, state['partial_pressures_Pa']
+                        candidate,
+                        state['partial_pressures_Pa'],
                     )
                     if residual <= tolerance_Pa:
                         break
-
-        if residual <= tolerance_Pa:
-            # The bounded root uses the cached series law. Close the
-            # authoritative provider result at that solution too, because its
-            # pressure-dependent transport may differ from the local series
-            # linearization. The already-resolved vapour batch is reused.
-            for _ in range(max_iterations):
-                full_partials = _full_partials(candidate)
-                raw_final_flux = self._calculate_evaporation(
-                    equilibrium,
-                    overhead_partials_override_Pa=full_partials,
-                    reuse_resolved_batch_state=True,
-                    retain_resolved_batch_state=True,
-                )
-                flux = self._apply_analytic_evaporation_depletion(
-                    raw_final_flux
-                )
-                balance_flux, state = _surface_state_for_flux(
-                    flux,
-                    candidate,
-                )
-                residual = _residual_for(
-                    candidate, state['partial_pressures_Pa']
-                )
-                iterations += 1
-                if residual <= tolerance_Pa:
-                    break
-                for species in balance_species_ids:
-                    candidate[species] = float(
-                        state['partial_pressures_Pa'].get(
-                            species,
-                            sinks.get(species, 0.0),
-                        )
-                    )
+                    high = _active_equilibrium_bound(species, high)
+            else:
+                _solve_coupled_coordinates(_evaluate_authoritative)
 
         if residual > tolerance_Pa:
             raise EvaporationFluxRefusal(
