@@ -4307,23 +4307,8 @@ class PT1PersistentEquilibriumStore:
         key_bytes: bytes,
         key_hash: str,
     ) -> tuple[dict[str, Any], Any] | None:
-        indexability_error = _ladder_indexability(key)
-        if indexability_error is not None:
-            if indexability_error.field != "key":
-                return None
-            try:
-                requested_key_bytes = _pt1_row_bytes(
-                    key_bytes,
-                    field="key",
-                    key_hash=key_hash,
-                )
-                if (
-                    _sha256(requested_key_bytes) != key_hash
-                    or _pt1_row_key(requested_key_bytes, key_hash=key_hash) != key
-                ):
-                    return None
-            except PT1PersistentStoreCorrupt:
-                return None
+        if _ladder_indexability(key) is not None:
+            return None
         with self._connect() as conn:
             self._initialize(conn)
             for row in self._fetch_candidates(conn, key_hash):

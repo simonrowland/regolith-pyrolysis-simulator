@@ -1111,7 +1111,10 @@ def _seed_cache_rows_from_base(
         for point in clean_sources:
             point_id = str(point["point_id"])
             row = rows_by_hash[point_id]
+            # Preserve the key decoder's ValueError before stored-row admission.
             key_payload = _seed_row_key_payload(row)
+            admitted = _admit_stored_row(row, store_kind="pt1")
+            assert admitted is not None
             rejection = _seed_epoch_rejection(
                 key_payload,
                 expected_seed_epoch=expected_seed_epoch,
@@ -1127,9 +1130,7 @@ def _seed_cache_rows_from_base(
                     store_kind="pt1",
                     strict_source_validation=True,
                 )
-            else:
-                admitted = _admit_stored_row(row, store_kind="pt1")
-            assert admitted is not None
+                assert admitted is not None
             seeded_sources.append(point)
         seed_ids = [str(point["point_id"]) for point in seeded_sources]
     finally:
