@@ -18,17 +18,21 @@ from simulator.battery.records import Derivation, Located, State, Uncertainty
 
 
 def _stored_row(source_id: str, id_part: str):
+    return next(
+        observation
+        for observation in _stored_rows(source_id)
+        if id_part in observation.observation_id
+    )
+
+
+def _stored_rows(source_id: str):
     from simulator.battery.migrate import REPO_ROOT, load_migrated_store
 
     _works, _experiments, observations = load_migrated_store(
         REPO_ROOT,
         sources=(source_id,),
     )
-    return next(
-        observation
-        for observation in observations.values()
-        if id_part in observation.observation_id
-    )
+    return tuple(observations.values())
 
 
 def _band(observation, quantity: Quantity = Quantity.P_PARTIAL):
@@ -329,6 +333,123 @@ def test_green_scored_converted_width_rows_keep_their_band(
     assert result.band.unit == expected_unit
 
 
+@pytest.mark.parametrize(
+    ("id_part", "quantity", "verbatim", "expected_band", "expected_unit"),
+    (
+        (
+            "reference-p011-05:S",
+            Quantity.S,
+            "5.0",
+            Decimal("5"),
+            "J_per_declared_mol_basis_per_K",
+        ),
+        (
+            "reference-p023-02:delta_fG",
+            Quantity.DELTA_FG,
+            "0.2",
+            Decimal("0.2"),
+            "kJ_per_declared_mol_basis",
+        ),
+    ),
+)
+def test_robie_reference_table_column_units_pin_printed_widths(
+    id_part, quantity, verbatim, expected_band, expected_unit
+) -> None:
+    observation = _stored_row(
+        "robie-hemingway-1995-usgs-b2131", id_part
+    )
+    assert observation.uncertainty is not None
+    assert observation.uncertainty.verbatim == verbatim
+
+    result = _band(observation, quantity)
+
+    assert result.refusal is None
+    assert result.band is not None
+    assert result.band.value == expected_band
+    assert result.band.unit == expected_unit
+
+
+@pytest.mark.parametrize(
+    ("source_id", "basis_fragment", "expected_count"),
+    (
+        (
+            "shornikov-2000-titania-melts",
+            "centre versus labelled tick lines",
+            108,
+        ),
+        (
+            "yakovlev-2017-cai-acidity",
+            "centre versus labelled tick lines",
+            76,
+        ),
+        (
+            "shornikov-2019-perovskite-evaporation-thermodynamics",
+            "visual read uncertainty",
+            55,
+        ),
+    ),
+)
+def test_digitized_partial_pressure_widths_do_not_score_as_printed_bands(
+    source_id: str, basis_fragment: str, expected_count: int
+) -> None:
+    observations = [
+        observation
+        for observation in _stored_rows(source_id)
+        if observation.identity.quantity.is_value
+        and observation.identity.quantity.value is Quantity.P_PARTIAL
+        and observation.uncertainty is not None
+        and basis_fragment in (observation.uncertainty.basis or "").casefold()
+    ]
+    assert len(observations) == expected_count
+
+    for observation in observations:
+        result = _band(observation)
+        assert result.band is None
+        assert result.refusal is not None
+        assert result.refusal["reason"] == "printed_uncertainty_unit_unmapped"
+        assert result.refusal["source_unit"] == observation.uncertainty.basis
+
+
+def test_mutation_using_point_output_unit_for_digitized_width_is_caught(
+    monkeypatch,
+) -> None:
+    observation = _stored_row(
+        "shornikov-2019-perovskite-evaporation-thermodynamics",
+        "fig2b_TiO2",
+    )
+    result = _band(observation)
+    assert result.band is None
+    assert result.refusal is not None
+
+    def use_point_output_unit(_quantity, _uncertainty, source_observation, *_args):
+        return source_observation.derivation.output_unit
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            score_module, "_uncertainty_unit", use_point_output_unit
+        )
+        with pytest.raises(AssertionError):
+            assert _band(observation).band is None
+
+
+def test_shornikov_2005_table_printed_pressure_widths_still_score() -> None:
+    observations = [
+        observation
+        for observation in _stored_rows("shornikov-2005-potassium-germanate")
+        if observation.identity.quantity.is_value
+        and observation.identity.quantity.value is Quantity.P_PARTIAL
+        and observation.uncertainty is not None
+        and "printed ± on the 1300 K pressure cell"
+        in (observation.uncertainty.basis or "").casefold()
+    ]
+    assert len(observations) == 10
+
+    for observation in observations:
+        result = _band(observation)
+        assert result.refusal is None
+        assert result.band is not None
+
+
 def test_aithala_caption_annotation_keeps_green_redox_band() -> None:
     observation = _stored_row(
         "aithala-2026-magmatic-iron-redox-to-2100c",
@@ -394,26 +515,27 @@ def test_as_published_converted_rows_do_not_gain_a_canonical_band(
     assert result.refusal["reason"] == "printed_uncertainty_unit_unmapped"
 
 
-def test_inherited_parent_pressure_width_uses_child_output_unit() -> None:
+def test_inherited_parent_pressure_width_respects_point_conversion() -> None:
     observation = _stored_row(
         "kems-053-stolyarova-1991",
         "stolyarova_1991_sio_partial_pressure_1933k_ion_comparison::T=1933.00:h=aaee7e9ec16c",
     )
     assert observation.derivation is not None
+    assert observation.derivation.relation == "atm_to_Pa"
     assert observation.derivation.output_unit == "Pa"
     assert isinstance(observation.uncertainty.verbatim, dict)
     assert "parent" in observation.uncertainty.verbatim
+    assert observation.value.point == Decimal("0.08106")
+    assert observation.uncertainty.verbatim["sigma"] == "0.000001"
+    assert observation.locator is not None
+    assert observation.locator.page == 2
+    assert observation.locator.table == "Ib"
 
     result = _band(observation)
-    explicit_child_unit = replace(
-        observation,
-        uncertainty=replace(observation.uncertainty, basis="Pa"),
-    )
 
-    assert result.refusal is None
-    assert result.band is not None
-    assert result.band.value == Decimal("0.000005357724657921154757238942846")
-    assert result.band == _band(explicit_child_unit).band
+    assert result.band is None
+    assert result.refusal is not None
+    assert result.refusal["reason"] == "printed_uncertainty_outside_metric_domain"
 
 
 _LOCATED_POINT_CONVERSION_RELATIONS = (

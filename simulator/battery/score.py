@@ -6701,22 +6701,15 @@ def _uncertainty_unit(
     # Converted quantities use explicit width evidence first, then the scored
     # point's own located conversion or declared output unit.
     raw = uncertainty.verbatim
-    inherited_series_width = (
-        isinstance(raw, Mapping)
-        and "parent" in raw
-        and not any(
-            str(key).casefold() in {"unit", "units", "basis_unit", "basis"}
-            for key in raw
-        )
-        and not uncertainty.basis
-    )
-    if (
-        inherited_series_width
-        and observation is not None
-        and observation.derivation is not None
-        and observation.derivation.output_unit
+    basis_text = (uncertainty.basis or "").casefold()
+    if quantity is Quantity.P_PARTIAL and (
+        "visual read uncertainty" in basis_text
+        or "centre versus labelled tick lines" in basis_text
     ):
-        return observation.derivation.output_unit
+        # These widths are our graph-digitization allowances, not measurement
+        # uncertainties printed by the source. Keep the basis as an unmapped
+        # unit so the point's Pa output cannot turn them into printed bands.
+        return uncertainty.basis
 
     def has_supported_conversion(unit: str) -> bool:
         converted_width, _converted_unit = _convert_uncertainty_width(
