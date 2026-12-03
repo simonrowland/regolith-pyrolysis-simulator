@@ -4611,6 +4611,59 @@ class CondensationModel:
             capture_notice = {}
             geometry_notice = {}
         else:
+            # A positive wall-supply rate at or below the debit floor is
+            # not in species_kg_hr, so the mass loop never wrote its
+            # sticking record. The notice still names that material alpha.
+            published_supply = getattr(
+                evap_flux, 'published_species_kg_hr', None
+            )
+            if isinstance(published_supply, Mapping):
+                for supply_species, supply_rate in published_supply.items():
+                    if supply_species in evap_flux.species_kg_hr:
+                        continue
+                    if supply_species in wall_sticking_alpha_by_species:
+                        continue
+                    try:
+                        supply_rate_kg_hr = float(supply_rate)
+                    except (TypeError, ValueError):
+                        continue
+                    if (
+                        not math.isfinite(supply_rate_kg_hr)
+                        or supply_rate_kg_hr <= 0.0
+                    ):
+                        continue
+                    supply_segments = [
+                        segment
+                        for segment in self._mixed_temperature_wall_candidate_segments(
+                            supply_species
+                        )
+                        if segment.name not in self.wall_temperature_input_refusals
+                    ]
+                    if not supply_segments:
+                        continue
+                    supply_records = [
+                        _wall_alpha_record(
+                            supply_species,
+                            self.materials,
+                            segment=segment,
+                        )
+                        for segment in supply_segments
+                    ]
+                    wall_sticking_alpha_by_species[supply_species] = max(
+                        _required_record_alpha_s(
+                            record,
+                            species=supply_species,
+                            site='wall_segment_alpha',
+                        )
+                        for record in supply_records
+                    )
+                    wall_sticking_alpha_provenance_by_species[supply_species] = {
+                        str(segment.name): dict(record)
+                        for segment, record in zip(
+                            supply_segments,
+                            supply_records,
+                        )
+                    }
             from simulator.diagnostics import (
                 _status_bearing_alpha_record,
                 wall_sticking_alpha_provenance_notice,
