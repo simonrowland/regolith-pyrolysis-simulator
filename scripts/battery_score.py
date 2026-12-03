@@ -358,6 +358,7 @@ def _run_measured_headline(
         report_partial.write_text(_measured_report(payload), encoding="utf-8")
         os.replace(summary_partial, summary_path)
         os.replace(report_partial, report_path)
+        os.replace(residuals_partial, residuals_path)
         write_reality_panel_report(
             battery / "reality-panels.json",
             reality_panel,
@@ -375,7 +376,6 @@ def _run_measured_headline(
                     f"numeric={row['numeric']} certified={row['certified_numeric']} "
                     f"flagged={row['flagged_numeric']} refused={row['refused']}"
                 )
-        os.replace(residuals_partial, residuals_path)
         return 0
     finally:
         if openimcc_handle is not None and close_engine_handle is not None:

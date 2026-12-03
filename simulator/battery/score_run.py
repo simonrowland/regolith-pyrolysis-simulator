@@ -1020,23 +1020,15 @@ def _score_shard_worker_error_result(
 
 def _parse_score_shard_order_record(
     value: object,
-) -> tuple[str, int, int, int, str | None, str | None] | None:
+) -> tuple[str, int, int, int] | None:
     if (
         not isinstance(value, list)
-        or len(value) != 6
+        or len(value) != 4
         or not isinstance(value[0], str)
-        or any(type(item) is not int for item in value[1:4])
-        or any(item is not None and not isinstance(item, str) for item in value[4:])
+        or any(type(item) is not int for item in value[1:])
     ):
         return None
-    return (
-        value[0],
-        value[1],
-        value[2],
-        value[3],
-        value[4],
-        value[5],
-    )
+    return (value[0], value[1], value[2], value[3])
 
 
 def _initialize_score_worker(
@@ -1186,8 +1178,6 @@ def _materialize_failed_score_shard(
                         recovered_stream.append_payload_line(
                             line,
                             sort_order=stable_order,
-                            typed_numeric_value=order_record[4],
-                            typed_band_value=order_record[5],
                         )
                         completed_orders.add(stable_order)
         _score_store_with_decisions(
@@ -1241,26 +1231,27 @@ def _score_store_to_jsonl(
         is_store_stamp_payload,
         supervised_process_map,
     )
+    from simulator.battery.reality_panel import row_selection_descriptor
 
     if workers < 1:
         raise ValueError("workers must be at least 1")
     if workers > 1 and handles:
         raise ValueError("spawned score workers open their own engine handles")
-    row_filter_active = (
-        bool(work_id)
-        or rail is not None
-        or bool(species_formulas)
-        or limit is not None
-        or not include_diagnostics
-        or measured_only
-        or _test_experiment_ids is not None
+    panel_selection = row_selection_descriptor(
+        work_id=work_id,
+        rail=rail,
+        species_formulas=species_formulas,
+        limit=limit,
+        include_diagnostics=include_diagnostics,
+        measured_only=measured_only,
+        experiment_ids=_test_experiment_ids,
     )
     stream = _ResidualJsonlStream(
         path,
         root=root,
         compact_static_refusals=compact_static_refusals,
         observations=None if context is None else context.observations,
-        include_reality_panel=not row_filter_active,
+        panel_selection=panel_selection,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,
@@ -1449,8 +1440,6 @@ def _score_store_to_jsonl(
                                 stream.append_payload_line(
                                     line,
                                     sort_order=order_record[:4],
-                                    typed_numeric_value=order_record[4],
-                                    typed_band_value=order_record[5],
                                 )
                             if order_file.read(1):
                                 raise ValueError(
@@ -1460,7 +1449,11 @@ def _score_store_to_jsonl(
                         raise ValueError(
                             "score shard row count does not match merged output"
                         )
-                stream.finalize(context=context, engines=prepared.engine_set)
+                stream.finalize(
+                    context=context,
+                    engines=prepared.engine_set,
+                    partial_run=bool(shard_failures),
+                )
         if shard_failures:
             print(
                 "score run notice: failed score shards were written as "
@@ -1484,6 +1477,7 @@ def _score_store_to_jsonl(
             static_refusals=stream.static_refusals,
             selected_reference_count=len(stream.selected_reference_ids),
             selected_reference_ids=frozenset(stream.selected_reference_ids),
+            panel_selection=stream.panel_selection,
         )
     finally:
         stream.close()
