@@ -2281,7 +2281,9 @@ def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
         ),
     )
 
-    def run_parallel(path: Path, *, recover: bool) -> tuple[bytes, bytes, str]:
+    def run_parallel(
+        path: Path, *, recover: bool
+    ) -> tuple[bytes, bytes, str, object]:
         with monkeypatch.context() as scoped:
             scoped.setattr(score_run, "_score_fork_blockers", lambda **_kwargs: ())
             scoped.setattr(
@@ -2329,7 +2331,12 @@ def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
                 store_stamp=FIXTURE_STORE_STAMP,
                 _aggregate=metadata.aggregate,
             )
-            return partial.read_bytes(), summary.read_bytes(), report
+            return (
+                partial.read_bytes(),
+                summary.read_bytes(),
+                report,
+                metadata.aggregate.reality_panel,
+            )
 
     green_bytes = _green_decimal_band_residual_pin()
     merged = run_parallel(tmp_path / "decimal-band-merged.jsonl", recover=False)
@@ -2337,12 +2344,42 @@ def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
 
     assert merged[0] == green_bytes
     assert recovered[0] == green_bytes
-    assert merged[1] == recovered[1]
-    assert merged[2] == recovered[2]
+    merged_summary = json.loads(merged[1])
+    recovered_summary = json.loads(recovered[1])
+    assert recovered_summary["reality_panels"] == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "partial_run",
+    }
+    assert merged_summary == {
+        key: value for key, value in recovered_summary.items()
+        if key != "reality_panels"
+    }
+    assert "Panel omitted: partial_run." in recovered[2]
+    report_start = recovered[2].find("## Reality panel: reality-panel-v1")
+    report_end = recovered[2].find("\n## Flagged strata", report_start)
+    assert report_start >= 0 and report_end >= 0
+    recovered_panel_free_report = (
+        recovered[2][:report_start] + recovered[2][report_end + 1 :]
+    )
+    assert merged[2] == recovered_panel_free_report
+    assert merged[3] is None
+    assert recovered[3] == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "partial_run",
+    }
     assert '"band_width_dex": "0.3"' in merged[1].decode("utf-8")
     assert '"band_width_dex": "0.30"' not in merged[1].decode("utf-8")
     assert "0.3" in merged[2]
     assert "0.30" not in merged[2]
+    assert score_run._parse_score_shard_order_record(["ref", 0, 0, 0]) == (
+        "ref",
+        0,
+        0,
+        0,
+    )
+    assert score_run._parse_score_shard_order_record(
+        ["ref", 0, 0, 0, "0.30", "0.30"]
+    ) is None
 
 
 def test_retained_nasa_liquid_thermo_rows_keep_numeric_output_and_bands(

@@ -91,12 +91,17 @@ def _parse_reality_panel_report_payload(
 ) -> dict[str, object] | None:
     """Validate a decoded panel report against the exact ledger bytes."""
 
-    if (
-        not isinstance(payload, dict)
-        or payload.get("panel_id") != REALITY_PANEL_ID
-        or not isinstance(payload.get("classes"), Mapping)
-        or not isinstance(payload.get("headline_rows"), list)
-    ):
+    if not isinstance(payload, dict) or payload.get("panel_id") != REALITY_PANEL_ID:
+        raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {source}")
+    omitted = payload.get("omitted")
+    if omitted is None:
+        if not isinstance(payload.get("classes"), Mapping) or not isinstance(
+            payload.get("headline_rows"), list
+        ):
+            raise ValueError(
+                f"invalid persisted {REALITY_PANEL_ID} report: {source}"
+            )
+    elif omitted not in {"row_filter_active", "partial_run"}:
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {source}")
     ledger_sha256 = payload.get("ledger_sha256")
     if (
@@ -142,6 +147,39 @@ def write_reality_panel_report(
 
 def exposure_by_source() -> dict[str, str]:
     return {source.source_id: source.exposure_class for source in load_reality_panel()}
+
+
+def row_selection_descriptor(
+    *,
+    limit: int | None = None,
+    offset: int | None = None,
+    work_id: str | None = None,
+    rail: object = None,
+    species_formulas: Sequence[str] = (),
+    experiment_ids: Sequence[str] | None = None,
+    include_diagnostics: bool = True,
+    measured_only: bool = False,
+) -> tuple[str, ...]:
+    """Describe row-selection filters that make panel aggregates differencable."""
+
+    active: list[str] = []
+    if limit is not None:
+        active.append("limit")
+    if offset not in (None, 0):
+        active.append("offset")
+    if work_id:
+        active.append("work")
+    if rail is not None:
+        active.append("rail")
+    if species_formulas:
+        active.append("species")
+    if experiment_ids is not None:
+        active.append("experiment")
+    if not include_diagnostics:
+        active.append("diagnostics")
+    if measured_only:
+        active.append("measured_only")
+    return tuple(active)
 
 
 def exposure_for_source(
@@ -260,6 +298,8 @@ def reality_panel_report_payloads(
     *,
     observations: Mapping[str, Any] | None,
     engines: Sequence[Any],
+    selection: Sequence[str] = (),
+    partial_run: bool = False,
 ) -> dict[str, object] | None:
     """Build exposure-split aggregates and suppress independent groups below K."""
 
@@ -271,6 +311,11 @@ def reality_panel_report_payloads(
         is_store_stamp_payload,
         refusal_census_payloads,
     )
+
+    if partial_run:
+        return {"panel_id": REALITY_PANEL_ID, "omitted": "partial_run"}
+    if selection:
+        return {"panel_id": REALITY_PANEL_ID, "omitted": "row_filter_active"}
 
     manifest = load_reality_panel()
     exposures = {source.source_id: source.exposure_class for source in manifest}
@@ -434,6 +479,14 @@ def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str
     if panel is None:
         return []
     panel_id = str(panel.get("panel_id") or REALITY_PANEL_ID)
+    omitted = panel.get("omitted")
+    if omitted is not None:
+        return [
+            "",
+            f"## Reality panel: {panel_id}",
+            "",
+            f"Panel omitted: {omitted}.",
+        ]
     classes = panel.get("classes")
     classes = classes if isinstance(classes, Mapping) else {}
     headline_rows = panel.get("headline_rows")

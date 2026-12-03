@@ -19750,7 +19750,25 @@ def score_store(
         predict=predict,
         handles=handles,
     )
-    return residuals, candidates
+    from simulator.battery.reality_panel import row_selection_descriptor
+
+    selection = row_selection_descriptor(
+        rail=rail,
+        work_id=work_id,
+        limit=limit,
+        include_diagnostics=include_diagnostics,
+    )
+    return _ScoreStoreResiduals(residuals, selection), candidates
+
+
+class _ScoreStoreResiduals(tuple):
+    """Tuple-compatible score results carrying their row selection."""
+
+    def __new__(cls, residuals: Iterable[Residual], selection: tuple[str, ...]):
+        result = super().__new__(cls, residuals)
+        result.panel_selection = selection
+        result.selected = getattr(residuals, "selected", ())
+        return result
 
 
 def score_proprietary_aggregate(
@@ -20113,6 +20131,7 @@ class _ResidualReportMetadata:
     static_refusals: Sequence[Mapping[str, object]] = ()
     selected_reference_count: int = 0
     selected_reference_ids: frozenset[str] | None = None
+    panel_selection: tuple[str, ...] = ()
 
 
 class _ResidualJsonlRows:
@@ -20138,6 +20157,9 @@ class _ResidualJsonlRows:
             None
             if metadata is None
             else getattr(metadata, "selected_reference_ids", None)
+        )
+        self.panel_selection = (
+            () if metadata is None else getattr(metadata, "panel_selection", ())
         )
 
     def __iter__(self) -> Iterable[dict[str, object]]:
@@ -23613,6 +23635,7 @@ def write_headline_summary_json(
         reality_panel_report_payloads,
     )
 
+    panel_selection = getattr(residuals, "panel_selection", ())
     residuals = tuple(residuals)
     public_residuals, _held_out_residuals = partition_panel_rows(
         residuals, observations=context.observations
@@ -23625,7 +23648,10 @@ def write_headline_summary_json(
         _ResidualRowsPayloadView(public_residuals, public_context)
     )
     reality_panel = reality_panel_report_payloads(
-        all_payloads, observations=context.observations, engines=engines
+        all_payloads,
+        observations=context.observations,
+        engines=engines,
+        selection=panel_selection,
     )
     stamp = derive_store_stamp(root or REPO_ROOT)
     payload = headline_summary_payload(
@@ -23904,6 +23930,7 @@ class _ResidualRowsPayloadView:
     def __init__(self, residuals: Sequence[Residual], context: ScoreContext) -> None:
         self.residuals = residuals
         self.selected = getattr(residuals, "selected", ())
+        self.panel_selection = getattr(residuals, "panel_selection", ())
         family_values: dict[tuple[str, str, str, str], set[str]] = defaultdict(set)
         headline_values: dict[tuple[str, str, str], set[str]] = defaultdict(set)
         tier_values: dict[tuple[str, str, str, str, str, str], set[str]] = defaultdict(set)
@@ -24001,6 +24028,7 @@ def render_score_report(
     )
 
     selected_references = getattr(residuals, "selected", ())
+    panel_selection = getattr(residuals, "panel_selection", ())
     residuals = tuple(residuals)
     pin_failures = tuple(pin_failures)
     status_diff = tuple(status_diff)
@@ -24037,7 +24065,12 @@ def render_score_report(
     public_view = _ResidualRowsPayloadView(report_residuals, report_context)
     public_view.selected = public_selected
     panel_rows = tuple(_ResidualRowsPayloadView(residuals, context))
-    reality_panel = reality_panel_report_payloads(panel_rows, observations=context.observations, engines=engines)
+    reality_panel = reality_panel_report_payloads(
+        panel_rows,
+        observations=context.observations,
+        engines=engines,
+        selection=panel_selection,
+    )
     report = _render_score_report_from_payloads_legacy(
         public_view,
         context=report_context,
@@ -24080,6 +24113,7 @@ def _render_score_report_from_payloads_legacy(
         reality_panel_report_payloads,
     )
 
+    panel_selection = getattr(rows, "panel_selection", ())
     if iter(rows) is rows:
         rows = tuple(rows)
     input_rows = rows
@@ -24109,10 +24143,15 @@ def _render_score_report_from_payloads_legacy(
             for key, row in zip(unmapped_legacy_keys, unmapped_keys)
             if id(row) in public_ids
         )
-        reality_panel = reality_panel_report_payloads(
-            source_rows,
-            observations=context.observations,
-            engines=engines,
+        reality_panel = (
+            getattr(_aggregate, "reality_panel", None)
+            if _aggregate is not None
+            else reality_panel_report_payloads(
+                source_rows,
+                observations=context.observations,
+                engines=engines,
+                selection=panel_selection,
+            )
         )
         rows = public_rows if held_out_inputs else input_rows
         report_context = replace(
@@ -24520,7 +24559,9 @@ def _headline_payloads(
             try:
                 width = as_decimal(band.get("value"))
                 valid_width = width.is_finite()
-                if valid_value is not None and valid_width:
+                if valid_width and (
+                    not include_contributor_counts or valid_value is not None
+                ):
                     stats["band_widths"].add(width)  # type: ignore[union-attr]
                 if (
                     include_contributor_counts
@@ -24605,11 +24646,11 @@ class _ResidualJsonlStream:
         sort_on_finalize: bool = True,
         compact_static_refusals: bool = False,
         observations: Mapping[str, Observation] | None = None,
-        include_reality_panel: bool = True,
+        panel_selection: tuple[str, ...] = (),
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
         self.observations = observations
-        self.include_reality_panel = include_reality_panel
+        self.panel_selection = panel_selection
         from simulator.battery.reality_panel import exposure_by_source
 
         self.panel_exposures = exposure_by_source() if sort_on_finalize else {}
@@ -24717,8 +24758,6 @@ class _ResidualJsonlStream:
         line: bytes,
         *,
         sort_order: tuple[str, int, int, int] | None = None,
-        typed_numeric_value: str | None = None,
-        typed_band_value: str | None = None,
     ) -> None:
         payload = json.loads(line)
         if not isinstance(payload, Mapping):
@@ -24727,8 +24766,6 @@ class _ResidualJsonlStream:
             line,
             payload,
             sort_order=sort_order,
-            typed_numeric_value=typed_numeric_value,
-            typed_band_value=typed_band_value,
         )
 
     def _append_payload(
@@ -24753,15 +24790,13 @@ class _ResidualJsonlStream:
                 exposures=self.panel_exposures,
             )
             if held_out_rows:
-                if self.include_reality_panel:
-                    self.panel_rows.extend(held_out_rows)
+                self.panel_rows.extend(held_out_rows)
                 return
-            if self.include_reality_panel:
-                source_id = source_id_for_row(
-                    payload, observations=self.observations
-                )
-                if source_id in self.panel_exposures:
-                    self.panel_rows.extend(public_rows)
+            source_id = source_id_for_row(
+                payload, observations=self.observations
+            )
+            if source_id in self.panel_exposures:
+                self.panel_rows.extend(public_rows)
         if static_key is not None:
             self.static_refusal_counts[static_key] += 1
             return
@@ -24809,7 +24844,7 @@ class _ResidualJsonlStream:
             # residual line has exactly one recoverable serial-order entry.
             self._order_file.write(
                 json.dumps(
-                    (*stable_order, numeric_value, band_value),
+                    stable_order,
                     ensure_ascii=False,
                     separators=(",", ":"),
                 )
@@ -24889,6 +24924,7 @@ class _ResidualJsonlStream:
         *,
         context: ScoreContext,
         engines: Sequence[Engine],
+        partial_run: bool = False,
     ) -> None:
         self.flush()
         if not self.sort_on_finalize:
@@ -24920,12 +24956,12 @@ class _ResidualJsonlStream:
             typed_headline_band_values=self.headline_band_values,
             typed_tier_band_values=self.tier_band_values,
         )
-        report_aggregate.reality_panel = (
-            reality_panel_report_payloads(
-                self.panel_rows, observations=context.observations, engines=engines
-            )
-            if self.include_reality_panel
-            else None
+        report_aggregate.reality_panel = reality_panel_report_payloads(
+            self.panel_rows,
+            observations=context.observations,
+            engines=engines,
+            selection=self.panel_selection,
+            partial_run=partial_run,
         )
         report_aggregate.tier_accumulator.selected = self.selected_reference_ids
         temporary_path: Path | None = None
@@ -25987,12 +26023,16 @@ def write_headline_summary_from_payloads_json(
         reality_panel_report_payloads,
     )
 
+    panel_selection = getattr(rows, "panel_selection", ())
     rows = tuple(rows)
     public_rows, _held_out_rows = partition_panel_rows(
         rows, observations=observations
     )
     reality_panel = reality_panel_report_payloads(
-        rows, observations=observations, engines=engines
+        rows,
+        observations=observations,
+        engines=engines,
+        selection=panel_selection,
     )
     public_obs = public_observations(observations)
     _write_headline_summary_from_public_payloads_json(
@@ -26094,6 +26134,7 @@ class _FilteredPayloadRows:
             "_typed_family_band_values",
             "_typed_headline_band_values",
             "_typed_tier_band_values",
+            "panel_selection",
         ):
             if hasattr(rows, name):
                 setattr(self, name, getattr(rows, name))
@@ -26122,6 +26163,7 @@ def render_score_report_from_payloads(
         reality_panel_report_payloads,
     )
 
+    panel_selection = getattr(rows, "panel_selection", ())
     if iter(rows) is rows:
         rows = tuple(rows)
     input_rows = rows
@@ -26143,7 +26185,10 @@ def render_score_report_from_payloads(
         if id(row) in public_ids
     )
     reality_panel = reality_panel_report_payloads(
-        source_rows, observations=observations, engines=engines
+        source_rows,
+        observations=observations,
+        engines=engines,
+        selection=panel_selection,
     )
     return _render_score_report_from_public_payloads(
         public_rows if held_out_inputs else input_rows,

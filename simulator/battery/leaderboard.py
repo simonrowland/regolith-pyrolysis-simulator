@@ -26,6 +26,7 @@ from simulator.battery.enums import MetricOperation, NoticeKind
 from simulator.battery.identity import PA_PER_BAR_DEC
 from simulator.config import load_config_bundle
 from simulator.battery.score import (
+    _ResidualJsonlRows,
     _engine_from_payload,
     _flagged_payload_strata,
     _median_rms_from_float64,
@@ -34,7 +35,6 @@ from simulator.battery.score import (
 )
 from simulator.battery.reality_panel import (
     EXPOSURE_CLASS_ORDER,
-    load_reality_panel_report,
     _parse_reality_panel_report_payload,
     partition_panel_rows,
     reality_panel_markdown_lines,
@@ -95,19 +95,27 @@ def _open_residual_jsonl(path: Path) -> Iterator[BinaryIO]:
 def _reality_panel_from_archive(
     path: Path,
 ) -> tuple[bool, dict[str, object] | None]:
-    if not path.name.endswith(".tgz"):
+    if path.name.endswith(".tgz"):
+        member_name = "data/battery/reality-panels.json"
+        with _open_battery_archive_member(path, member_name) as source:
+            if source is None:
+                return False, None
+            payload = json.load(source)
+        ledger_name = "data/battery/residuals.jsonl"
+        with _open_battery_archive_member(path, ledger_name) as ledger:
+            if ledger is None:
+                return True, None
+            return True, _parse_reality_panel_report_payload(
+                payload, f"{path}:{member_name}", ledger=ledger
+            )
+
+    sidecar = path.parent / "reality-panels.json"
+    if not sidecar.is_file():
         return False, None
-    member_name = "data/battery/reality-panels.json"
-    with _open_battery_archive_member(path, member_name) as source:
-        if source is None:
-            return False, None
-        payload = json.load(source)
-    ledger_name = "data/battery/residuals.jsonl"
-    with _open_battery_archive_member(path, ledger_name) as ledger:
-        if ledger is None:
-            return True, None
+    payload = json.loads(sidecar.read_text(encoding="utf-8"))
+    with _open_residual_jsonl(path) as ledger:
         return True, _parse_reality_panel_report_payload(
-            payload, f"{path}:{member_name}", ledger=ledger
+            payload, str(sidecar), ledger=ledger
         )
 
 
@@ -712,15 +720,21 @@ def _scored_leaderboard_row(
 
 def _iter_archive_rows(archive: Path) -> Iterator[Mapping[str, Any]]:
     with _open_residual_jsonl(archive) as source:
-        for line_number, line in enumerate(source, start=1):
-            if not line.strip():
-                continue
-            try:
-                payload = json.loads(line)
-            except json.JSONDecodeError as exc:
-                raise ValueError(f"{archive}:{line_number}: invalid JSON") from exc
-            if isinstance(payload, Mapping) and not is_store_stamp_payload(payload):
-                yield payload
+        yield from _iter_residual_jsonl_rows(source, archive)
+
+
+def _iter_residual_jsonl_rows(
+    source: BinaryIO, source_path: Path
+) -> Iterator[Mapping[str, Any]]:
+    for line_number, line in enumerate(source, start=1):
+        if not line.strip():
+            continue
+        try:
+            payload = json.loads(line)
+        except json.JSONDecodeError as exc:
+            raise ValueError(f"{source_path}:{line_number}: invalid JSON") from exc
+        if isinstance(payload, Mapping) and not is_store_stamp_payload(payload):
+            yield payload
 
 
 def _feedstock_oxide_elements(feedstock: Mapping[str, Any]) -> tuple[set[str], set[str]]:
@@ -1167,8 +1181,20 @@ def leaderboard(
 ) -> dict[str, Any]:
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
+    ranked_ledger_path = rows.path if isinstance(rows, _ResidualJsonlRows) else None
+    ranked_ledger_bytes = None
+    if ranked_ledger_path is None:
+        ranked_input_rows = tuple(rows)
+    else:
+        with _open_residual_jsonl(ranked_ledger_path) as source:
+            ranked_ledger_bytes = source.read()
+        ranked_input_rows = tuple(
+            _iter_residual_jsonl_rows(
+                io.BytesIO(ranked_ledger_bytes), ranked_ledger_path
+            )
+        )
     result, _panel = _leaderboard_with_panel_report(
-        rows,
+        ranked_input_rows,
         feedstock=feedstock,
         engine=engine,
         level=level,
@@ -1183,10 +1209,26 @@ def leaderboard(
         tmax_K=tmax_K,
     )
     if reality_panel_path is not None:
-        reality_panel = load_reality_panel_report(reality_panel_path)
-        if reality_panel is None:
-            result.pop("reality_panels", None)
-        else:
+        result.pop("reality_panels", None)
+        reality_panel = None
+        ledger_is_scorer_sibling = (
+            ranked_ledger_path is not None
+            and ranked_ledger_path.name in {"residuals.jsonl", "residuals.jsonl.gz"}
+            and ranked_ledger_path.parent.resolve()
+            == reality_panel_path.parent.resolve()
+            and reality_panel_path.name == "reality-panels.json"
+        )
+        if (
+            ledger_is_scorer_sibling
+            and ranked_ledger_bytes is not None
+        ):
+            payload = json.loads(reality_panel_path.read_text(encoding="utf-8"))
+            reality_panel = _parse_reality_panel_report_payload(
+                payload,
+                str(reality_panel_path),
+                ledger=io.BytesIO(ranked_ledger_bytes),
+            )
+        if reality_panel is not None:
             result["reality_panels"] = reality_panel
     return result
 
@@ -1422,6 +1464,16 @@ def _reality_panel_csv_text(panel: Mapping[str, Any]) -> str:
     stream = io.StringIO(newline="")
     writer = csv.DictWriter(stream, fieldnames=columns)
     writer.writeheader()
+    omitted = panel.get("omitted")
+    if omitted is not None:
+        writer.writerow(
+            {
+                "panel_id": panel.get("panel_id"),
+                "row_type": "omitted",
+                "suppressed": omitted,
+            }
+        )
+        return stream.getvalue()
     classes = _mapping(panel.get("classes"))
     headline_rows = _sequence(panel.get("headline_rows"))
     for exposure_class in EXPOSURE_CLASS_ORDER:
@@ -1531,7 +1583,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         source_rows = tuple(_iter_archive_rows(args.archive))
         public_rows, _held_out_rows = partition_panel_rows(source_rows)
         has_panel_sidecar, reality_panel = _reality_panel_from_archive(args.archive)
-        if not has_panel_sidecar:
+        if not has_panel_sidecar and args.archive.name.endswith(".tgz"):
             sibling_sidecar = args.archive.parent / "reality-panels.json"
             if sibling_sidecar.is_file():
                 has_panel_sidecar = True

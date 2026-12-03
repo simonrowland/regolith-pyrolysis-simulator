@@ -239,6 +239,9 @@ checks, and summary writers. The report and scorer summary JSON include the opti
 v1.1 schema id and keys; the additive panel field uses the same exposure split and suppression
 rules as the leaderboard. Independent statistics with fewer than three contributing valid
 values are suppressed.
+If a scorer run applies a row-selection filter, its panel is `{"omitted": "row_filter_active"}`;
+recovered or otherwise incomplete runs use `{"omitted": "partial_run"}`. Only complete,
+unfiltered runs publish independent aggregates. Engine selection alone does not omit the panel.
 
 ## Hero charts
 

@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import gzip
 import json
 import re
 import tarfile
@@ -32,6 +33,7 @@ from simulator.battery.leaderboard import (
 from simulator.battery.reality_panel import (
     load_reality_panel_report,
     reality_panel_report_payloads,
+    row_selection_descriptor,
     write_reality_panel_report,
 )
 from simulator.battery.records import DecisionBand, ResidualNumeric, ResidualRefusal
@@ -298,7 +300,10 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
         rail_filtered,
         species_filtered,
     ):
-        assert "reality_panels" not in summary
+        assert summary["reality_panels"] == {
+            "panel_id": "reality-panel-v1",
+            "omitted": "row_filter_active",
+        }
     assert "reality_panels" in engine_only
 
     studio_root = tmp_path / "studio-run"
@@ -345,6 +350,164 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
     assert not (studio_output / "reality-panels.json").exists()
 
 
+def test_typed_score_store_selection_reaches_the_single_panel_builder(
+    tmp_path: Path, monkeypatch
+) -> None:
+    stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "fixture",
+        "rows_in": 0,
+        "observations": 0,
+        "works": 0,
+        "experiments": 0,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    context = ScoreContext({}, {}, {}, root=tmp_path)
+    monkeypatch.setattr(
+        score_module,
+        "_score_store_with_decisions",
+        lambda _context, **_kwargs: ((), {}, []),
+    )
+    monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+    engine = Engine.INTERNAL_ANALYTICAL
+
+    selections = (
+        {"limit": 3},
+        {"limit": 4},
+        {"work_id": "work-1"},
+        {"rail": Rail.VAPOUR},
+        {"include_diagnostics": False},
+    )
+    for index, selection in enumerate(selections):
+        residuals, _candidates = score_module.score_store(
+            context, engines=(engine,), **selection
+        )
+        assert isinstance(residuals, tuple)
+        summary_path = tmp_path / f"typed-summary-{index}.json"
+        write_headline_summary_json(
+            residuals,
+            summary_path,
+            context=context,
+            engines=(engine,),
+            root=tmp_path,
+        )
+        assert json.loads(summary_path.read_text(encoding="utf-8"))[
+            "reality_panels"
+        ] == {
+            "panel_id": "reality-panel-v1",
+            "omitted": "row_filter_active",
+        }
+        assert "Panel omitted: row_filter_active." in render_score_report(
+            residuals, context=context, engines=(engine,), root=tmp_path
+        )
+
+    for descriptor in (
+        row_selection_descriptor(offset=1),
+        row_selection_descriptor(species_formulas=("SiO",)),
+        row_selection_descriptor(experiment_ids=("exp-1",)),
+    ):
+        assert reality_panel_report_payloads(
+            (), observations=None, engines=(), selection=descriptor
+        ) == {
+            "panel_id": "reality-panel-v1",
+            "omitted": "row_filter_active",
+        }
+
+
+def test_recovery_before_heldout_result_omits_three_contributor_panel(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from simulator.battery import score_run
+
+    source = "kems-023-demaria-1973"
+    rows = [
+        _row(source, f"{source}::recovered-{index}", value=value)
+        for index, value in enumerate(("0.11", "0.22", "0.44"), start=1)
+    ]
+    complete_panel = reality_panel_report_payloads(
+        rows, observations=None, engines=(Engine.INTERNAL_ANALYTICAL,)
+    )
+    assert complete_panel is not None
+    assert complete_panel["classes"]["independent"]["n_numeric"] == 3
+
+    context = ScoreContext({}, {}, {}, root=tmp_path)
+    store_stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "fixture",
+        "rows_in": 3,
+        "observations": 3,
+        "works": 1,
+        "experiments": 1,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    shard_path = tmp_path / "failed-shard.jsonl"
+    shard = score_module._ResidualJsonlStream(
+        shard_path,
+        root=tmp_path,
+        store_stamp=store_stamp,
+        sort_on_finalize=False,
+    )
+    shard_header = shard.partial_path.read_bytes()
+    shard.close()
+    held_out_reference = str(rows[2]["reference"])
+
+    def recover_held_out_result(_context, *, _stream, **_kwargs):
+        _stream.append_payload_line(
+            json.dumps(rows[2], sort_keys=True, separators=(",", ":")).encode(),
+            sort_order=(held_out_reference, 0, 0, 0),
+        )
+        return (), {}, []
+
+    monkeypatch.setattr(
+        score_module, "_score_store_with_decisions", recover_held_out_result
+    )
+    recovered = score_run._materialize_failed_score_shard(
+        (
+            0,
+            Engine.INTERNAL_ANALYTICAL,
+            (held_out_reference,),
+            str(shard_path),
+            str(tmp_path),
+        ),
+        score_run._ScoreShardResult(failure="RuntimeError: simulated shard failure"),
+        SimpleNamespace(
+            context=context,
+            refs=(SimpleNamespace(observation_id=held_out_reference),),
+        ),
+        expected_header=shard_header,
+        store_stamp=store_stamp,
+        predict=None,
+    )
+    assert recovered.row_count == 1
+    assert recovered.partial_path is not None
+    recovered_lines = Path(recovered.partial_path).read_bytes().splitlines()
+    assert len(recovered_lines) == 2
+
+    stream = score_module._ResidualJsonlStream(
+        tmp_path / "residuals.jsonl", root=tmp_path, store_stamp=store_stamp
+    )
+    try:
+        for row in rows[:2]:
+            stream.append_payload_line(
+                json.dumps(row, sort_keys=True, separators=(",", ":")).encode()
+            )
+        stream.append_payload_line(recovered_lines[1])
+        stream.finalize(
+            context=context,
+            engines=(Engine.INTERNAL_ANALYTICAL,),
+            partial_run=True,
+        )
+        assert stream.report_aggregate is not None
+        assert stream.report_aggregate.reality_panel == {
+            "panel_id": "reality-panel-v1",
+            "omitted": "partial_run",
+        }
+    finally:
+        stream.close()
+
+
 def test_panel_sidecar_is_rejected_when_its_ledger_digest_does_not_match(
     tmp_path: Path, monkeypatch
 ) -> None:
@@ -377,12 +540,17 @@ def test_panel_sidecar_is_rejected_when_its_ledger_digest_does_not_match(
     battery_b = tmp_path / "engine-b-battery"
     battery_b.mkdir()
     ledger_b = battery_b / "residuals.jsonl"
-    ledger_b.write_text(json.dumps(stamp_b) + "\n", encoding="utf-8")
-    sidecar_b = battery_b / "reality-panels.json"
     panel_rows = [
         _row(source, f"{source}::engine-b-{index}", value=f"0.{index}")
         for index in range(1, 4)
     ]
+    ledger_b.write_text(
+        json.dumps(stamp_b)
+        + "\n"
+        + "".join(json.dumps(row, sort_keys=True) + "\n" for row in panel_rows),
+        encoding="utf-8",
+    )
+    sidecar_b = battery_b / "reality-panels.json"
     panel = reality_panel_report_payloads(
         panel_rows, observations=None, engines=(Engine.INTERNAL_ANALYTICAL,)
     )
@@ -407,6 +575,27 @@ def test_panel_sidecar_is_rejected_when_its_ledger_digest_does_not_match(
         level="row",
         limit=10,
     )
+    assert "reality_panels" not in leaderboard(
+        score_module._ResidualJsonlRows(ledger_a),
+        reality_panel_path=sidecar_b,
+        feedstock="all",
+        level="row",
+        limit=10,
+    )
+    assert "reality_panels" not in leaderboard(
+        panel_rows,
+        reality_panel_path=sidecar_b,
+        feedstock="all",
+        level="row",
+        limit=10,
+    )
+    assert leaderboard(
+        score_module._ResidualJsonlRows(ledger_b),
+        reality_panel_path=sidecar_b,
+        feedstock="all",
+        level="row",
+        limit=10,
+    )["reality_panels"] == panel
 
     context = ScoreContext({}, {}, {}, root=root)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp_a)
@@ -620,6 +809,48 @@ def test_two_independent_dex_rows_stay_suppressed_with_three_numeric_rows() -> N
     assert all(row["suppressed"] == "n<3" for row in aggregates)
 
 
+def test_public_headline_keeps_green_band_width_for_nonfinite_residual() -> None:
+    row = _row("public-source", "public-nonfinite-band", value="Infinity")
+    row["numeric"]["decision_band"] = {
+        "unit": "dimensionless",
+        "value": "0.3",
+    }
+    engine = Engine.INTERNAL_ANALYTICAL
+    payload_record = next(
+        record
+        for record in score_module._headline_payloads(
+            [row], (engine,), tier="compilation"
+        )
+        if record["tier"] == "compilation" and record["rail"] == "vapour"
+    )
+
+    streamed = score_module._ScorePayloadAccumulator(
+        ScoreContext({}, {}, {}), (engine,)
+    )
+    streamed._add_headline(
+        row,
+        tier="compilation",
+        rail="vapour",
+        engine=engine.value,
+        numeric_value=Decimal("Infinity"),
+    )
+    streamed_record = next(
+        record
+        for record in streamed.headline_records()
+        if record["tier"] == "compilation" and record["rail"] == "vapour"
+    )
+    assert payload_record["band_width_dex"] == streamed_record["band_width_dex"] == "0.3"
+    assert payload_record["rms_over_band"] == streamed_record["rms_over_band"]
+    public_band_summary = lambda record: {
+        key: record[key] for key in ("band_width_dex", "rms_over_band")
+    }
+    assert json.dumps(
+        public_band_summary(payload_record), sort_keys=True
+    ).encode() == json.dumps(
+        public_band_summary(streamed_record), sort_keys=True
+    ).encode()
+
+
 def test_scorer_and_leaderboard_use_the_same_panel_numbers_and_refusal_keys() -> None:
     source = "kems-023-demaria-1973"
     rows = [
@@ -804,7 +1035,9 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             path,
             root=root,
             observations=score_context.observations,
-            include_reality_panel=not _kwargs.get("measured_only", False),
+            panel_selection=row_selection_descriptor(
+                measured_only=bool(_kwargs.get("measured_only", False))
+            ),
         )
         try:
             selected_rows = measured_rows if _kwargs.get("measured_only") else rows
@@ -841,6 +1074,8 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     scored_summary = (battery / "score-summary.json").read_text(encoding="utf-8")
     scored_sidecar = sidecar_path.read_text(encoding="utf-8")
     assert "ledger_sha256" in json.loads(scored_sidecar)
+    expected_panel = load_reality_panel_report(sidecar_path)
+    assert expected_panel is not None
     scored_residuals = (battery / "residuals.jsonl").read_bytes()
 
     assert scorer_cli.main(
@@ -858,6 +1093,43 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     assert json.loads(report_only_sidecar)["ledger_sha256"] == json.loads(
         scored_sidecar
     )["ledger_sha256"]
+
+    direct_leaderboard = battery / "leaderboard-from-score-output.json"
+    assert main(
+        [
+            "--archive",
+            str(battery / "residuals.jsonl"),
+            "--feedstock",
+            "all",
+            "--format",
+            "json",
+            "--out",
+            str(direct_leaderboard),
+        ]
+    ) == 0
+    assert json.loads(direct_leaderboard.read_text(encoding="utf-8"))[
+        "reality_panels"
+    ] == expected_panel
+
+    compressed_ledger = battery / "residuals.jsonl.gz"
+    with gzip.open(compressed_ledger, "wb") as compressed:
+        compressed.write(scored_residuals)
+    compressed_leaderboard = battery / "leaderboard-from-score-output-gzip.json"
+    assert main(
+        [
+            "--archive",
+            str(compressed_ledger),
+            "--feedstock",
+            "all",
+            "--format",
+            "json",
+            "--out",
+            str(compressed_leaderboard),
+        ]
+    ) == 0
+    assert json.loads(compressed_leaderboard.read_text(encoding="utf-8"))[
+        "reality_panels"
+    ] == expected_panel
 
     monkeypatch.setattr(
         scorer_cli.subprocess,
@@ -877,9 +1149,15 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     ) == 0
     measured_summary = (battery / "score-summary.json").read_text(encoding="utf-8")
     measured_report = (battery / "score-report.md").read_text(encoding="utf-8")
-    assert "reality_panels" not in json.loads(measured_summary)
-    assert "## Reality panel: reality-panel-v1" not in measured_report
-    assert not sidecar_path.exists()
+    assert json.loads(measured_summary)["reality_panels"] == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "row_filter_active",
+    }
+    assert "Panel omitted: row_filter_active." in measured_report
+    assert load_reality_panel_report(sidecar_path) == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "row_filter_active",
+    }
     sidecar = scored_sidecar
 
     score_archive = tmp_path / "score-output.tgz"
@@ -912,14 +1190,8 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             str(leaderboard_json),
         ]
     ) == 0
-    published_rows = [
-        json.loads(line)
-        for line in archive_residuals
-        .read_text(encoding="utf-8")
-        .splitlines()[1:]
-    ]
     python_result = leaderboard(
-        published_rows,
+        score_module._ResidualJsonlRows(archive_residuals),
         feedstock="all",
         level="row",
         limit=10,
@@ -962,6 +1234,8 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
         battery / "score-summary.json",
         battery / "score-report.md",
         battery / "score-history.jsonl",
+        direct_leaderboard,
+        compressed_leaderboard,
         archive_residuals,
         archive_sidecar,
         leaderboard_json,
@@ -1014,6 +1288,10 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             json.dumps(stamp) + "\n", encoding="utf-8"
         )
         aggregate = score_module._ScorePayloadAccumulator(score_context, engines)
+        aggregate.reality_panel = {
+            "panel_id": "reality-panel-v1",
+            "omitted": "row_filter_active",
+        }
         return 0, SimpleNamespace(
             aggregate=aggregate,
             family_band_values={},
@@ -1042,8 +1320,14 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     filtered_measured_summary = json.loads(
         (battery / "score-summary.json").read_text(encoding="utf-8")
     )
-    assert "reality_panels" not in filtered_measured_summary
-    assert not sidecar_path.exists()
+    assert filtered_measured_summary["reality_panels"] == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "row_filter_active",
+    }
+    assert load_reality_panel_report(sidecar_path) == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "row_filter_active",
+    }
 
 
 def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
