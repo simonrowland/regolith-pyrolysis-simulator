@@ -200,9 +200,12 @@ def test_rounded_o2_vector_is_the_vector_checked_against_supply(formula_registry
     assert {row["surface"] for row in flag["consumers"]} == {"baffle", "wall"}
 
 
-def _two_wall_result(formula_registry):
+def _two_wall_result(
+    formula_registry, *, full_supply=False, provider_class=PROVIDER,
+):
     other_wall = "process.wall_deposit_segment_probe"
-    small, large, association = 2e-11, 1e-6, 1e-8
+    small = 1e-11 if full_supply else 2e-11
+    large, association = 1e-6, 1e-8
     demand = (small + large) / 2.0
     legs = [
         {
@@ -220,12 +223,12 @@ def _two_wall_result(formula_registry):
         )
     ]
     vapor = small + association + large
-    provider = PROVIDER(wall_deposit_accounts=[other_wall])
+    provider = provider_class(wall_deposit_accounts=[other_wall])
     result = provider.dispatch(request_for(
         formula_registry,
         "Na2",
         vapor,
-        demand / 2.0,
+        demand if full_supply else demand / 2.0,
         wall_deposit_fraction=1.0,
         wall_deposit_account_fractions={
             WALL: (small + association) / vapor,
@@ -256,6 +259,46 @@ def test_two_wall_scaling_rolls_back_only_the_unmaterializable_reaction(
     assert proposal.credits[other_wall]["Na2O"] == large / 2.0
     assert proposal.credits[WALL]["Na2"] > 0.0
     assert all(value == 0.0 for value in proposal.atom_balance_proof.values())
+
+
+def test_two_wall_full_supply_partial_rollback_keeps_survivor_o2_and_closes_atoms(
+    formula_registry,
+):
+    result, large, other_wall = _two_wall_result(
+        formula_registry, full_supply=True,
+    )
+    assert result.status == "ok", result.diagnostic
+    proposal = result.transition
+    assert proposal is not None
+    # The input balance equals the original two-wall booking, so f = 1.
+    # The rolled-back account contributes no O2, but the surviving account
+    # keeps its own full debit and matching oxide.
+    assert proposal.debits[OVERHEAD]["O2"] == large / 2.0
+    assert proposal.credits[other_wall]["Na2O"] == large
+    assert proposal.credits[WALL].get("Na2O", 0.0) == 0.0
+    rolled_back = [
+        leg for leg in result.diagnostic["wall_reaction_booking"]["reaction_legs"]
+        if leg.get("account") == WALL and float(leg.get("oxygen_debit_mol") or 0.0) == 0.0
+        and leg.get("materialization_status") == "rolled_back_to_unchanged_vapor"
+    ]
+    assert rolled_back
+    assert all(leg["vapour_mol"] == 0.0 for leg in rolled_back)
+    assert all(leg["products_mol"] == {} for leg in rolled_back)
+    assert all(leg["oxygen_debit_mol"] == 0.0 for leg in rolled_back)
+    assert all(leg["oxygen_credit_mol"] == 0.0 for leg in rolled_back)
+
+    atom_terms = {}
+    for side, sign in ((proposal.debits, -1.0), (proposal.credits, 1.0)):
+        for species_mol in side.values():
+            for species, mol in species_mol.items():
+                for element, amount in resolve_species_formula(
+                    species, formula_registry,
+                ).atom_moles(float(mol)).items():
+                    atom_terms.setdefault(element, []).append(sign * amount)
+    atom_net = {element: math.fsum(terms) for element, terms in atom_terms.items()}
+    assert atom_net
+    assert atom_net["O"] == 0.0
+    assert all(amount == 0.0 for amount in proposal.atom_balance_proof.values())
 
 
 def test_zero_o2_keeps_oxygen_independent_capture_and_flags(formula_registry):
