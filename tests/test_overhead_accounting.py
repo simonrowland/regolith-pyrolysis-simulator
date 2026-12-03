@@ -2248,6 +2248,27 @@ def test_c4_na_backpressure_closes_in_same_step():
             },
         )
 
+    def _assert_na_closed_form(solved_p, flux):
+        diagnostic = sim._surface_backpressure_diagnostic
+        conductance = diagnostic["conductance_mol_s_Pa"]["Na"]
+        sink = diagnostic["sink_pressures_Pa"]["Na"]
+        # p = (K P_eq + C p_sink)/(K+C), the one-species root of
+        # q=K(P_eq-p)=C(p-p_sink). C is the duct conductance at the
+        # solved total; K and P_eq are the provider's fixed law.
+        expected_p = (
+            surface_K_mol_s_Pa * equilibrium_Pa + conductance * sink
+        ) / (surface_K_mol_s_Pa + conductance)
+        assert solved_p == pytest.approx(expected_p, rel=1.0e-9, abs=1.0e-9)
+        expected_rate = (
+            surface_K_mol_s_Pa
+            * max(0.0, equilibrium_Pa - solved_p)
+            * molar_mass_kg_mol
+            * 3600.0
+        )
+        assert flux.species_kg_hr["Na"] == pytest.approx(
+            expected_rate, rel=1.0e-9, abs=1.0e-12
+        )
+
     sim._dispatch_only = _dispatch
     equilibrium = types.SimpleNamespace(
         vapor_pressures_Pa={"Na": equilibrium_Pa},
@@ -2270,9 +2291,13 @@ def test_c4_na_backpressure_closes_in_same_step():
             f"flux={exc.diagnostic.get('evaporation_flux_kg_hr')!r}"
         )
     solved_p_na = sim._surface_backpressure_partials_Pa["Na"]
-    first_tick_provider_input = provider_inputs[-1]
+    # The vapour batch is resolved once, at the cover. The solved partial
+    # is the closed form of q=K(P_eq-p)=C(p-p_sink), not a second provider
+    # call at that partial.
+    assert len(provider_inputs) == 1
+    assert provider_inputs[0] == pytest.approx(0.0)
     assert source_flux.species_kg_hr["Na"] > 0.0
-    assert first_tick_provider_input == pytest.approx(solved_p_na)
+    _assert_na_closed_form(solved_p_na, source_flux)
     assert solved_p_na < equilibrium_Pa
     assert sim._surface_backpressure_diagnostic["residual_Pa"] <= 1.0e-7
     assert sim._surface_backpressure_diagnostic["iterations"] > 0
@@ -2287,8 +2312,11 @@ def test_c4_na_backpressure_closes_in_same_step():
     )
     solved_p_na = sim._surface_backpressure_partials_Pa["Na"]
     assert next_flux.species_kg_hr["Na"] > 0.0
-    assert provider_inputs[-1] == pytest.approx(solved_p_na)
-    assert provider_inputs[-1] < equilibrium_Pa
+    # The prior 19.77 Pa headspace is not a publication the batch re-reads.
+    assert len(provider_inputs) == 1
+    assert provider_inputs[0] == pytest.approx(0.0)
+    _assert_na_closed_form(solved_p_na, next_flux)
+    assert solved_p_na < equilibrium_Pa
 
     old_projected_na_Pa = sim.overhead_model.species_partial_pressures(
         source_flux,
