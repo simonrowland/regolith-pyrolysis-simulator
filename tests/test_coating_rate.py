@@ -630,11 +630,16 @@ def test_lunar_payload_preserves_extrapolated_mg_wall_pressure(
         include_wall_deposit_rate_diagnostics=include_diagnostics,
     ).run()
 
+    refusal = payload.get("run_metadata", {}).get("refusal_diagnostic", {})
+    surface = refusal.get("surface_backpressure", {})
+    partials = surface.get("partial_pressures_Pa", {})
     assert payload["status"] == "ok", (
         f"status={payload.get('status')!r}; reason={payload.get('reason')!r}; "
         f"error={payload.get('error_message')!r}; "
-        "refusal_diagnostic="
-        f"{str(payload.get('run_metadata', {}).get('refusal_diagnostic'))[:1200]}"
+        f"refusal={refusal.get('reason')!r}: {refusal.get('detail')!r}; "
+        f"surface_residual={surface.get('residual_Pa')!r}; "
+        f"surface_iterations={surface.get('iterations')!r}; "
+        f"surface_O2_Pa={partials.get('O2')!r}"
     )
     assert len(payload["per_hour_summary"]) == 24
     pareto = payload["run_metadata"]["pressure_coating_pareto_diagnostic"]

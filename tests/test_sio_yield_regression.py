@@ -732,7 +732,8 @@ def test_sio_yield_diagnostics_include_wall_sticking_alpha_notice():
     })
     assert "cited_hkl_accommodation" in notice["source_classes"], (
         f"source_classes={notice['source_classes']!r}; "
-        f"Mg_record_source_classes={mg_source_classes!r}"
+        f"Mg_record_source_classes={mg_source_classes!r}; "
+        f"Mg_record_keys={sorted(mg_records)!r}"
     )
     assert "uncertified_na_analogy_default" in notice["source_classes"]
     assert "Mg" in notice["species"]
@@ -1302,7 +1303,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
 
     def _evolved_sio_kg_one_tick(
         *, pO2_mbar: float
-    ) -> tuple[float, float, float]:
+    ) -> tuple[float, float, float, float]:
         sim = _build_sim(
             "lunar_mare_low_ti",
             vapor_pressure_data,
@@ -1343,15 +1344,16 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         return (
             si_mol * si_molar_mass_kg_mol,
             float(sim._surface_backpressure_partials_Pa["O2"]) / 1.0e5,
+            float(series["pO2_bar"]),
             float(series["P_eq_Pa"]),
         )
 
     # pO2 ~vacuum: tiny floor, near hard-vacuum suppression.
-    no_suppress, low_surface_pO2_bar, low_P_eq_Pa = (
+    no_suppress, low_surface_pO2_bar, low_law_pO2_bar, low_P_eq_Pa = (
         _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
     )
     # pO2 = 1 mbar: the lever asserts the 1/sqrt(pO2) Ellingham suppression.
-    o2_mode, high_surface_pO2_bar, high_P_eq_Pa = (
+    o2_mode, high_surface_pO2_bar, high_law_pO2_bar, high_P_eq_Pa = (
         _evolved_sio_kg_one_tick(pO2_mbar=1.0)
     )
 
@@ -1364,9 +1366,10 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     exponent = float(FROZEN_ANALYTICAL_FAMILIES["SiO"].pO2_exponent)
     assert low_surface_pO2_bar > 0.0
     assert high_surface_pO2_bar > low_surface_pO2_bar
-    expected_pressure_ratio = (
-        high_surface_pO2_bar / low_surface_pO2_bar
-    ) ** exponent
+    # P_eq was resolved from the provider's recorded pressure-law pO2. The
+    # same-step surface pO2 is a separate solved boundary because the O2
+    # coproduct enters its gas balance after the source-law publication.
+    expected_pressure_ratio = (high_law_pO2_bar / low_law_pO2_bar) ** exponent
     assert high_P_eq_Pa / low_P_eq_Pa == pytest.approx(
         expected_pressure_ratio, rel=1.0e-8
     )
