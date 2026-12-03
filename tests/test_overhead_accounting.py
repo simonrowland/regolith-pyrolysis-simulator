@@ -13,6 +13,7 @@ from simulator.state import (
     Atmosphere,
     CampaignPhase,
     EvaporationFlux,
+    GAS_CONSTANT,
     MOLAR_MASS,
     PIPE_SEGMENT_WALL_DEPOSIT_ACCOUNTS,
 )
@@ -2335,6 +2336,14 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
 ):
     from simulator.condensation import _knudsen_number
     from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
+    from simulator.transport_regime import (
+        KnudsenRegime,
+        beskok_karniadakis_civan_conductance_m3_s,
+        classify_knudsen_regime,
+        dynamic_viscosity_sutherland_pa_s,
+        molecular_tube_conductance_m3_s,
+        poiseuille_conductance_m3_s,
+    )
 
     config = load_config_bundle(DEFAULT_DATA_DIR)
     backend = InternalAnalyticalBackend()
@@ -2347,6 +2356,8 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     )
     sim.load_batch("lunar_mare_low_ti", mass_kg=100.0)
     sim._get_turbine_spec()
+    sim.overhead_model.pipe_diameter_m = 0.12
+    sim.overhead_model.pipe_length_m = 1.0
     sim.melt.temperature_C = 1600.0
     sim.melt.atmosphere = Atmosphere.HARD_VACUUM
     _install_passthrough_vapour_batch(sim)
@@ -2457,8 +2468,53 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
         / 3600.0
     )
     sink_o2_Pa = diagnostic["sink_pressures_Pa"]["O2"]
+    temperature_K = sim.melt.temperature_C + 273.15
+    viscosity_Pa_s = dynamic_viscosity_sutherland_pa_s(temperature_K)
+    surface_total_Pa = sum(sim._surface_backpressure_partials_Pa.values())
+    pipe_diameter_m = sim.overhead_model.pipe_diameter_m
+    pipe_length_m = sim.overhead_model.pipe_length_m
+    expected_kn = _knudsen_number(
+        surface_total_Pa,
+        temperature_K,
+        pipe_diameter_m,
+        carrier_gas=sim._resolve_condensation_carrier_gas(),
+    )
+    regime = classify_knudsen_regime(expected_kn)
+    if regime is KnudsenRegime.FREE_MOLECULAR:
+        transmission = min(
+            1.0,
+            4.0 * pipe_diameter_m / (3.0 * pipe_length_m),
+        )
+        escape_speed_m3_s = molecular_tube_conductance_m3_s(
+            pipe_diameter_m,
+            pipe_length_m,
+            temperature_K,
+            MOLAR_MASS["O2"] / 1000.0,
+            transmission_probability=transmission,
+            knudsen_number=expected_kn,
+        )
+    elif regime is KnudsenRegime.TRANSITIONAL:
+        escape_speed_m3_s = beskok_karniadakis_civan_conductance_m3_s(
+            pipe_diameter_m,
+            pipe_length_m,
+            surface_total_Pa,
+            viscosity_Pa_s,
+            knudsen_number=expected_kn,
+        )
+    else:
+        escape_speed_m3_s = poiseuille_conductance_m3_s(
+            pipe_diameter_m,
+            pipe_length_m,
+            max(1.0e-12, surface_total_Pa),
+            viscosity_Pa_s,
+        )
+    # The production geometry resolver returns volumetric speed S in m³/s.
+    # q=S*Δp/(RT), so the independent test conductance is C=S/(RT).
+    expected_o2_conductance = escape_speed_m3_s / (
+        GAS_CONSTANT * temperature_K
+    )
     expected_o2_Pa = (
-        sink_o2_Pa + q_o2_mol_s / diagnostic["conductance_mol_s_Pa"]["O2"]
+        sink_o2_Pa + q_o2_mol_s / expected_o2_conductance
     )
     stored_o2_Pa = sim._surface_backpressure_partials_Pa["O2"]
 
@@ -2466,6 +2522,9 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     assert q_o2_mol_s > 0.0
     assert sink_o2_Pa == pytest.approx(0.0)
     assert expected_o2_Pa > sink_o2_Pa
+    assert diagnostic["conductance_mol_s_Pa"]["O2"] == pytest.approx(
+        expected_o2_conductance
+    )
     assert stored_o2_Pa - cover.get("O2", 0.0) == pytest.approx(
         expected_o2_Pa
     )
@@ -2486,12 +2545,6 @@ def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     assert len(bounded_solve_calls) >= 2
     assert len(batch_resolutions) == 1
     assert not ledger_reads_inside_residual
-    expected_kn = _knudsen_number(
-        sum(sim._surface_backpressure_partials_Pa.values()),
-        sim.melt.temperature_C + 273.15,
-        sim.overhead_model.pipe_diameter_m,
-        carrier_gas=sim._resolve_condensation_carrier_gas(),
-    )
     assert diagnostic["knudsen_number"] == pytest.approx(expected_kn)
 
 
