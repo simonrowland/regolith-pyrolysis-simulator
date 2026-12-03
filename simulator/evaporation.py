@@ -273,6 +273,7 @@ def _project_evaporation_overhead_source_mol_hr(
     registry: Mapping[str, Any],
     *,
     o2_debit_mol_hr_by_species: dict[str, float] | None = None,
+    o2_credit_mol_hr_by_species: dict[str, float] | None = None,
 ) -> dict[str, float]:
     source_mol_hr: dict[str, float] = {}
     o2_molar_mass = resolve_species_formula(
@@ -316,6 +317,15 @@ def _project_evaporation_overhead_source_mol_hr(
         if o2_kg_hr < 0.0 and o2_debit_mol_hr_by_species is not None:
             o2_debit_mol_hr_by_species[species] = (
                 -o2_kg_hr / o2_molar_mass
+            )
+        if (
+            o2_kg_hr > 0.0
+            and oxygen_destination == 'process.overhead_gas'
+            and o2_credit_mol_hr_by_species is not None
+        ):
+            o2_credit_mol_hr_by_species[species] = (
+                o2_credit_mol_hr_by_species.get(species, 0.0)
+                + o2_kg_hr / o2_molar_mass
             )
     return source_mol_hr
 
@@ -5640,7 +5650,10 @@ class EvaporationMixin:
         return effective_rates
 
     def _route_to_condensation(
-        self, evap_flux: EvaporationFlux
+        self,
+        evap_flux: EvaporationFlux,
+        *,
+        available_overhead_o2_mol: float | None = None,
     ) -> EvaporationFlux:
         """
         Route evaporated species through the condensation train.
@@ -5865,26 +5878,82 @@ class EvaporationMixin:
             ):
                 evaporation_rates_for_reservation[species] = rate
         evaporation_o2_debit_mol_hr_by_species: dict[str, float] = {}
+        evaporation_o2_credit_mol_hr_by_species: dict[str, float] = {}
         self._project_evaporation_overhead_source_mol_hr(
             evaporation_rates_for_reservation,
             stoich_by_species,
             o2_debit_mol_hr_by_species=(
                 evaporation_o2_debit_mol_hr_by_species
             ),
+            o2_credit_mol_hr_by_species=(
+                evaporation_o2_credit_mol_hr_by_species
+            ),
         )
+        condensation_o2_credit_mol_by_species: dict[str, float] = {}
+        for species in species_order:
+            rate = evaporation_rates_for_reservation.get(species)
+            if rate is None:
+                continue
+            booking = route_result.wall_reaction_booking_by_species.get(
+                species,
+            )
+            if isinstance(booking, Mapping):
+                credit = math.fsum((
+                    float(booking.get('baffle_oxygen_credit_mol') or 0.0),
+                    float(booking.get('wall_oxygen_credit_mol') or 0.0),
+                ))
+            else:
+                condensed_kg = max(
+                    0.0,
+                    rate - float(
+                        route_result.remaining_by_species.get(species, 0.0)
+                        or 0.0
+                    ),
+                )
+                if condensed_kg <= 0.0:
+                    continue
+                sp_data = (
+                    self.vapor_pressures.get('metals', {}).get(species)
+                    or self.vapor_pressures.get('oxide_vapors', {}).get(species)
+                    or {}
+                )
+                product_mol, _product_kg = self._condensed_products_for_vapor(
+                    species, condensed_kg, sp_data,
+                )
+                product_accounts = dict(
+                    sp_data.get('condensation_product_accounts') or {}
+                )
+                credit = (
+                    float((product_mol or {}).get('O2', 0.0))
+                    if product_accounts.get('O2') == 'process.overhead_gas'
+                    else 0.0
+                )
+            if credit > 0.0:
+                condensation_o2_credit_mol_by_species[species] = credit
         # Reserve from the exact ledger balance before any carrier transition
-        # in this evaporation batch commits. The PT-0 provider view is rounded
-        # for presentation and cannot own this shared stoichiometric limit.
-        overhead_o2_mol = float(
-            self.atom_ledger.mol_by_account('process.overhead_gas').get(
-                'O2', 0.0,
-            ) or 0.0
+        # in this evaporation batch commits. The caller supplies the tick's
+        # opening balance plus already committed same-tick net changes; direct
+        # calls use the current exact ledger balance.
+        overhead_o2_mol = (
+            float(available_overhead_o2_mol)
+            if available_overhead_o2_mol is not None
+            else float(
+                self.atom_ledger.mol_by_account(
+                    'process.overhead_gas'
+                ).get('O2', 0.0) or 0.0
+            )
         )
         reservation = route_result.reserve_overhead_oxygen(
             overhead_o2_mol,
             species_order=species_order,
             evaporation_o2_debit_mol_by_species=(
                 evaporation_o2_debit_mol_hr_by_species
+            ),
+            evaporation_o2_credit_mol_by_species=(
+                evaporation_o2_credit_mol_hr_by_species
+            ),
+            condensation_o2_credit_mol_by_species=(
+                condensation_o2_credit_mol_by_species
             ),
         )
         if reservation.get('status') != 'ok':

@@ -1261,23 +1261,19 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     available_o2_mol = reservation["available_mol"]
     demanded_o2_mol = reservation["demanded_mol"]
     factor = reservation["f"]
-    assert demanded_o2_mol > available_o2_mol
-    assert 0.0 < factor < 1.0
-    supply_flag = reservation["o2_supply_flag"]
-    assert supply_flag["code"] == "overhead_o2_supply_limited"
-    assert supply_flag["available_mol"] == available_o2_mol
-    assert supply_flag["demanded_mol"] == demanded_o2_mol
-    assert supply_flag["f"] == factor
-    oxidative_species = {
-        row["species"]
-        for row in reservation["consumers"]
-        if row["consumer"] == "oxidative_evaporation"
-        and row["demanded_mol"] > 0.0
-    }
+    assert available_o2_mol == pytest.approx(
+        reservation["pre_batch_available_mol"]
+        + math.fsum(
+            reservation["unscaled_o2_credit_mol_by_species"].values()
+        ),
+        rel=1e-12,
+    )
+    assert demanded_o2_mol <= available_o2_mol
+    assert factor == 1.0
+    assert reservation["o2_supply_flag"] is None
     flagged_evaporation = {}
+    flagged_transitions = set()
     for transition in sim.atom_ledger.transitions:
-        if not transition.reason.startswith("evaporate_"):
-            continue
         flags = tuple(
             flag
             for lot in (*transition.debits, *transition.credits)
@@ -1285,15 +1281,13 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
             if flag.get("code") == "overhead_o2_supply_limited"
         )
         if flags:
-            flagged_evaporation[
-                transition.reason.removeprefix("evaporate_")
-            ] = flags
-    assert set(flagged_evaporation) == oxidative_species
-    assert all(
-        flag["f"] == factor
-        for flags in flagged_evaporation.values()
-        for flag in flags
-    )
+            flagged_transitions.add(transition.reason)
+            if transition.reason.startswith("evaporate_"):
+                flagged_evaporation[
+                    transition.reason.removeprefix("evaporate_")
+                ] = flags
+    assert not flagged_transitions
+    assert not flagged_evaporation
 
     def _committed_vapor_kg(species: str) -> float:
         credited = 0.0
@@ -1333,13 +1327,13 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     ) <= _NONTRIVIAL_FLUX_KG_HR
     assert sim._subsolidus_pending_release is None
     assert snapshot.mass_balance_error_pct <= 5.0e-12
-    # Premise: the tick-wide O2 plan is short (A < ΣD), so its one extent f
-    # scales each oxidative-evaporation lot carrying the flag above. The
-    # transport state reports 100 * saturation.combined; with this limited
-    # batch it is 99.99796521879644%, while full O2 supply keeps the 100% cap
-    # pin. The assertions above tie the moved pin to its reservation and lot.
+    # Premise: A is the opening headspace plus O2 from unscaled source lots;
+    # ΣD is each draw chain's net O2 demand. The reservation proves A >= ΣD,
+    # hence f=1 and no lot is scaled. The Fe split therefore retains its green
+    # 100% saturation pin; the prior 99.99796521879644% came from treating the
+    # absent opening-batch credits as zero availability.
     assert snapshot.overhead.transport_saturation_pct == pytest.approx(
-        99.99796521879644,
+        100.0,
         rel=0.0,
         abs=100.0 * _NONTRIVIAL_FLUX_KG_HR / capacity_kg_hr,
     )

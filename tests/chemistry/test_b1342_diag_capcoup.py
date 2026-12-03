@@ -24,6 +24,7 @@ def test_report_c0_fe_split_o2_reservations(monkeypatch):
         return result
 
     monkeypatch.setattr(sim.condensation_model, "route", capture_route)
+    transition_start = len(sim.atom_ledger.transitions)
     snapshot = sim.step()
 
     unique_reservations = {}
@@ -48,29 +49,33 @@ def test_report_c0_fe_split_o2_reservations(monkeypatch):
         )
         unique_reservations.setdefault(key, reservation)
 
-    limited = [
+    reservations = [
         reservation
         for reservation in unique_reservations.values()
-        if float(reservation["f"]) < 1.0
     ]
+    limited = [reservation for reservation in reservations
+               if float(reservation["f"]) < 1.0]
     flagged_lots = []
-    for transition in sim.atom_ledger.transitions:
+    for transition in sim.atom_ledger.transitions[transition_start:]:
         for side, lots in (("debit", transition.debits), ("credit", transition.credits)):
             for lot in lots:
-                if any(
-                    flag.get("code") == "overhead_o2_supply_limited"
+                scale_values = [
+                    float(flag["f"])
                     for flag in lot.meta.get("flags", ())
-                ):
+                    if flag.get("code") == "overhead_o2_supply_limited"
+                ]
+                if scale_values:
                     flagged_lots.append(
                         f"{transition.reason}:{side}:{lot.account}:"
-                        f"{','.join(sorted(lot.species_kg))}"
+                        f"{','.join(sorted(lot.species_kg))}:"
+                        f"f={scale_values[0]:.17g}"
                     )
 
     lines = [
         f"hour={snapshot.hour}; limited_ticks={int(bool(limited))}; "
         f"minimum_f={min((float(r['f']) for r in limited), default=1.0):.17g}"
     ]
-    for reservation in limited:
+    for reservation in reservations:
         groups = {"condensation": [], "stage3": [], "evaporation": []}
         for row in reservation.get("consumers") or ():
             consumer = str(row.get("consumer"))
@@ -87,13 +92,47 @@ def test_report_c0_fe_split_o2_reservations(monkeypatch):
                 label = f"{consumer}/{species}"
             groups[group].append(f"{label}={demand:.17g}")
         lines.append(
-            f"A={float(reservation['available_mol']):.17g}; "
+            f"A={float(reservation['available_mol']):.17g} "
+            f"(pre_batch={float(reservation['pre_batch_available_mol']):.17g}, "
+            f"unscaled_credits={reservation['unscaled_o2_credit_mol_by_species']}); "
             f"condensation=[{','.join(groups['condensation'])}]; "
             f"stage3=[{','.join(groups['stage3'])}]; "
             f"oxidative_evaporation=[{','.join(groups['evaporation'])}]; "
-            f"SigmaD={float(reservation['demanded_mol']):.17g}; "
-            f"f={float(reservation['f']):.17g}"
+            f"gross_D={float(reservation['gross_demanded_mol']):.17g}; "
+            f"net_D={float(reservation['demanded_mol']):.17g} "
+            f"{reservation['net_demanded_mol_by_species']}; "
+            f"f={float(reservation['f']):.17g}; "
+            f"scaled={reservation['scaled_species']}"
         )
+        if float(reservation["f"]) < 1.0:
+            sequence = []
+            for transition in sim.atom_ledger.transitions[transition_start:]:
+                debit = sim._transition_species_mol(
+                    transition,
+                    side="debits",
+                    account="process.overhead_gas",
+                    species="O2",
+                )
+                credit = sim._transition_species_mol(
+                    transition,
+                    side="credits",
+                    account="process.overhead_gas",
+                    species="O2",
+                )
+                signed = credit - debit
+                if signed == 0.0:
+                    continue
+                scale_values = {
+                    float(flag["f"])
+                    for lot in (*transition.debits, *transition.credits)
+                    for flag in lot.meta.get("flags", ())
+                    if flag.get("code") == "overhead_o2_supply_limited"
+                }
+                scale = next(iter(scale_values), 1.0)
+                sequence.append(
+                    f"{transition.reason}:{signed:+.17g} mol:f={scale:.17g}"
+                )
+            lines.append(f"ordered_O2_sequence=[{'; '.join(sequence)}]")
     lines.append(f"flagged_lots=[{','.join(flagged_lots)}]")
     message = "\n".join(lines)
     assert len(message) < 4000, message

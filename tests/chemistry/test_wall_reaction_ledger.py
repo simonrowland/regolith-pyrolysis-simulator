@@ -1078,13 +1078,15 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
         cr3_stoich["O2_per_product_kg"]
     )
     assert al_rate_kg_hr >= al_kept_kg
+    fe_rate_kg_hr = 1.0e-8
     route = CondensationRouteResult(
-        wall_route_species_order=("AlO", "CrO2", "CrO3", "Na2"),
+        wall_route_species_order=("AlO", "CrO2", "CrO3", "Na2", "Fe"),
         remaining_by_species={
             "AlO": al_rate_kg_hr - al_kept_kg,
             "CrO2": 0.0,
             "CrO3": cr3_rate_kg_hr,
             "Na2": 0.0,
+            "Fe": 0.0,
         },
         wall_reaction_booking_by_species={
             "AlO": al_booking,
@@ -1118,6 +1120,7 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
             "CrO2": cr2_rate_kg_hr,
             "CrO3": cr3_rate_kg_hr,
             "Na2": na2_kg,
+            "Fe": fe_rate_kg_hr,
         },
     ))
 
@@ -1131,27 +1134,35 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
         "evaporate_CrO3",
         "evaporate_Na2",
         "condense_Na2",
+        "evaporate_Fe",
+        "condense_Fe",
     )
     actual_order = tuple(
         transition.name for transition in transitions
         if transition.name in expected_order
     )
     assert actual_order == expected_order
-    assert routed_species == ["AlO", "CrO2", "CrO3", "Na2"]
+    assert routed_species == ["AlO", "CrO2", "CrO3", "Na2", "Fe"]
     assert _transition_o2_mol(
         by_name["evaporate_AlO"], "credits",
     ) == pytest.approx(0.343e-9, rel=1e-12)
 
     reservation = route.overhead_o2_reservation
     assert reservation["status"] == "ok"
-    assert reservation["available_mol"] == available_o2_mol
-    assert reservation["demanded_mol"] > available_o2_mol
-    assert reservation["demanded_mol"] == pytest.approx(
+    assert reservation["available_mol"] == pytest.approx(
+        available_o2_mol + 0.343e-9,
+        rel=1e-12,
+    )
+    assert reservation["demanded_mol"] > reservation["available_mol"]
+    assert reservation["gross_demanded_mol"] == pytest.approx(
         math.fsum(row["demanded_mol"] for row in reservation["consumers"]),
         rel=1e-12,
     )
     factor = reservation["f"]
     assert 0.0 < factor < 1.0
+    assert set(reservation["scaled_species"]) == {
+        "AlO", "CrO2", "CrO3", "Na2",
+    }
     evap_demands = {
         row["species"]: row["demanded_mol"]
         for row in reservation["consumers"]
@@ -1160,6 +1171,24 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     assert set(evap_demands) == {"CrO2", "CrO3"}
     assert evap_demands == pytest.approx(
         {"CrO2": 3.333e-9, "CrO3": 1.530e-9},
+        rel=1e-12,
+    )
+    assert reservation[
+        "evaporation_o2_credit_mol_by_species"
+    ] == pytest.approx({"AlO": 0.343e-9}, rel=1e-12)
+    assert reservation[
+        "condensation_o2_credit_mol_by_species"
+    ]["CrO2"] == pytest.approx(3.333e-9, rel=1e-12)
+    assert reservation["net_demanded_mol_by_species"]["CrO2"] == pytest.approx(
+        0.0,
+        abs=1e-20,
+    )
+    assert reservation["demanded_mol"] == pytest.approx(
+        math.fsum(reservation["net_demanded_mol_by_species"].values()),
+        rel=1e-12,
+    )
+    assert factor == pytest.approx(
+        reservation["available_mol"] / reservation["demanded_mol"],
         rel=1e-12,
     )
     assert reservation[
@@ -1212,6 +1241,17 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
             code="overhead_o2_supply_limited",
             factor=factor,
         )
+    flagged_transition_names = {
+        transition.name
+        for transition in transitions
+        if any(
+            flag.get("code") == "overhead_o2_supply_limited"
+            for flag in _transition_flags(transition)
+        )
+    }
+    assert flagged_transition_names == {
+        transition.name for transition in scaled_transitions
+    }
     assert "reservation_refreshed_unlisted_consumer" not in reservation
     assert not any(
         flag.get("code") == "reservation_refreshed_unlisted_consumer"

@@ -16192,6 +16192,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # diagnostics and return a detached snapshot without clearing evidence.
         if self.paused_for_decision:
             return self._make_snapshot()
+        tick_transition_start = len(self.atom_ledger.transitions)
+        tick_opening_overhead_o2_mol = float(
+            self.atom_ledger.mol_by_account('process.overhead_gas').get(
+                'O2', 0.0,
+            ) or 0.0
+        )
         self._last_imcc_activity_shadow = {}
         o2_bubbler_refusal = self._o2_bubbler_control_refusal()
         if o2_bubbler_refusal is not None:
@@ -16443,7 +16449,29 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         ):
             self._configure_condensation_operating_conditions(evap_flux)
             self._apply_lab_surface_temperatures(sample_time_h=float(self.melt.hour) + 1.0)
-            overhead_flux = self._route_to_condensation(evap_flux)
+            prior_o2_delta = math.fsum(
+                self._transition_species_mol(
+                    transition,
+                    side='credits',
+                    account='process.overhead_gas',
+                    species='O2',
+                )
+                - self._transition_species_mol(
+                    transition,
+                    side='debits',
+                    account='process.overhead_gas',
+                    species='O2',
+                )
+                for transition in self.atom_ledger.transitions[
+                    tick_transition_start:
+                ]
+            )
+            overhead_flux = self._route_to_condensation(
+                evap_flux,
+                available_overhead_o2_mol=(
+                    tick_opening_overhead_o2_mol + prior_o2_delta
+                ),
+            )
             evap_flux = self._ledger_committed_evap_flux_this_tick
             inlet_flux = self._subsolidus_transport_inlet_flux(evap_flux)
             effective_transport_capacity = (

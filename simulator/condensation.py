@@ -2520,6 +2520,8 @@ class CondensationRouteResult:
         *,
         species_order: Iterable[str] = (),
         evaporation_o2_debit_mol_by_species: Mapping[str, float] | None = None,
+        evaporation_o2_credit_mol_by_species: Mapping[str, float] | None = None,
+        condensation_o2_credit_mol_by_species: Mapping[str, float] | None = None,
         committed_evaporation_species: Iterable[str] = (),
     ) -> Dict[str, Any]:
         """Reserve one exact overhead O2 balance across this route result."""
@@ -2529,6 +2531,7 @@ class CondensationRouteResult:
             return reservation
 
         available = float(available_mol)
+        pre_batch_available = available
         if not math.isfinite(available) or available < 0.0:
             return store({
                 "status": "invalid",
@@ -2557,6 +2560,28 @@ class CondensationRouteResult:
                 "status": "invalid",
                 "available_mol": available,
                 "reason": "invalid_overhead_o2_demand",
+            })
+        evaporation_credits = {
+            str(species): float(raw_credit)
+            for species, raw_credit in (
+                evaporation_o2_credit_mol_by_species or {}
+            ).items()
+        }
+        condensation_credits = {
+            str(species): float(raw_credit)
+            for species, raw_credit in (
+                condensation_o2_credit_mol_by_species or {}
+            ).items()
+        }
+        if any(
+            not math.isfinite(credit) or credit < 0.0
+            for credit in (*evaporation_credits.values(),
+                           *condensation_credits.values())
+        ):
+            return store({
+                "status": "invalid",
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_credit",
             })
         committed_evaporation = set(committed_evaporation_species)
         # Keep the common batch extent while this carrier's reserved debit
@@ -2702,9 +2727,51 @@ class CondensationRouteResult:
                     row["account"] = leg["account"]
                 consumers.append(row)
 
-        demanded = math.fsum(
-            float(row["demanded_mol"]) for row in consumers
-        )
+        gross_demanded_by_species: dict[str, float] = {}
+        for row in consumers:
+            species = str(row["species"])
+            gross_demanded_by_species[species] = (
+                gross_demanded_by_species.get(species, 0.0)
+                + float(row["demanded_mol"])
+            )
+        for species, demand in evaporation_demands.items():
+            gross_demanded_by_species[species] = (
+                gross_demanded_by_species.get(species, 0.0) + demand
+            )
+
+        # Evaporation coproduct credits are separate unscaled source lots;
+        # condensation O2 credits instead offset the same carrier's draw
+        # chain, unless that carrier has no O2 draw and the credit is free.
+        net_demanded_by_species = {
+            species: max(
+                0.0,
+                gross_demand
+                - condensation_credits.get(species, 0.0),
+            )
+            for species, gross_demand in gross_demanded_by_species.items()
+        }
+        unscaled_condensation_credits = {
+            species: credit
+            for species, credit in condensation_credits.items()
+            if gross_demanded_by_species.get(species, 0.0) == 0.0
+        }
+        unscaled_o2_credits = dict(evaporation_credits)
+        for species, credit in unscaled_condensation_credits.items():
+            unscaled_o2_credits[species] = (
+                unscaled_o2_credits.get(species, 0.0) + credit
+            )
+        available = math.fsum((
+            available,
+            *evaporation_credits.values(),
+            *unscaled_condensation_credits.values(),
+        ))
+        if not math.isfinite(available):
+            return store({
+                "status": "invalid",
+                "available_mol": available,
+                "reason": "invalid_overhead_o2_balance",
+            })
+        demanded = math.fsum(net_demanded_by_species.values())
         if not math.isfinite(demanded) or demanded < 0.0:
             return store({
                 "status": "invalid",
@@ -2714,14 +2781,29 @@ class CondensationRouteResult:
             })
 
         factor = min(1.0, available / demanded) if demanded > 0.0 else 1.0
+        scaled_evaporation_species = {
+            species for species, demand in evaporation_demands.items()
+            if demand > 0.0
+        }
+        scaled_condensation_species = {
+            str(row["species"])
+            for row in consumers
+            if float(row["demanded_mol"]) > 0.0
+        }
+        scaled_species = (
+            scaled_evaporation_species | scaled_condensation_species
+        )
 
         def submitted_by_species(extent: float) -> dict[str, float]:
             submitted_by_carrier: dict[str, float] = {}
             for carrier in carriers:
+                carrier_extent = (
+                    extent if carrier in scaled_species else 1.0
+                )
                 reaction = self.stage3_reactive_alkali_by_species.get(carrier, {})
                 reactive_debit = float(
                     reaction.get("oxygen_debit_mol") or 0.0
-                ) * extent
+                ) * carrier_extent
                 booking = self.wall_reaction_booking_by_species.get(carrier)
                 booking_debit = 0.0
                 if isinstance(booking, Mapping):
@@ -2736,10 +2818,10 @@ class CondensationRouteResult:
                             "products_mol": {},
                             "oxygen_debit_mol": float(
                                 leg.get("oxygen_debit_mol") or 0.0
-                            ) * extent,
+                            ) * carrier_extent,
                             "oxygen_credit_mol": float(
                                 leg.get("oxygen_credit_mol") or 0.0
-                            ) * extent,
+                            ) * carrier_extent,
                         })
                     aggregate = _wall_reaction_booking_aggregates(
                         scaled_legs
@@ -2765,33 +2847,17 @@ class CondensationRouteResult:
             }
 
         # Premise: overhead O2 is one shared limiting reagent for this batch.
-        # Algebra: for total demand D=sum(d_i) mol O2 and start balance A mol
-        # O2, use f=min(1,A/D); then every vapor extent and its products use f,
-        # with product mol derived at the reaction's O2 stoichiometry. Unit
-        # check: A and D are mol O2, so f is dimensionless. The candidate
-        # rounded debit vector is checked in commit order against A; if float
-        # multiplication puts that same vector above A, move the one shared f
-        # to its next representable value below and rebuild the vector. No leg
-        # is clamped alone. Limits: f -> 1 preserves green bit-for-bit, while
-        # f -> 0 books no O2-consuming leg or dependent product.
+        # Algebra: each draw chain contributes its gross O2 debit minus the
+        # O2 returned within that same scaled chain; independent source lots
+        # are added to A. With net batch demand D and available A, the one
+        # common extent is f=min(1,A/D). A and D are mol O2, so f is
+        # dimensionless. Only draw chains are scaled; no route is clamped on
+        # its own.
         planned = submitted_by_species(factor)
         planned_evaporation = submitted_evaporation_by_species(factor)
-        while True:
-            remaining = available
-            fits = True
-            for carrier in carriers:
-                for debit in (
-                    planned_evaporation.get(carrier, 0.0),
-                    planned.get(carrier, 0.0),
-                ):
-                    if debit > remaining:
-                        fits = False
-                        break
-                    remaining -= debit
-                if not fits:
-                    break
-            if fits or factor <= 0.0:
-                break
+        while math.fsum(
+            net_demanded_by_species.values()
+        ) * factor > available and factor > 0.0:
             factor = math.nextafter(factor, 0.0)
             planned = submitted_by_species(factor)
             planned_evaporation = submitted_evaporation_by_species(factor)
@@ -2805,14 +2871,37 @@ class CondensationRouteResult:
                 "demanded_mol": demanded,
                 "available_mol": available,
                 "f": factor,
+                "net_demanded_mol_by_species": dict(
+                    net_demanded_by_species
+                ),
                 "consumers": [dict(row) for row in consumers],
             }
         reservation = {
             "status": "ok",
             "demanded_mol": demanded,
             "available_mol": available,
+            "pre_batch_available_mol": pre_batch_available,
             "f": factor,
             "consumers": consumers,
+            "gross_demanded_mol": math.fsum(
+                gross_demanded_by_species.values()
+            ),
+            "net_demanded_mol_by_species": dict(
+                net_demanded_by_species
+            ),
+            "evaporation_o2_credit_mol_by_species": dict(
+                evaporation_credits
+            ),
+            "condensation_o2_credit_mol_by_species": dict(
+                condensation_credits
+            ),
+            "unscaled_o2_credit_mol_by_species": dict(
+                unscaled_o2_credits
+            ),
+            "scaled_species": tuple(sorted(scaled_species)),
+            "scaled_evaporation_species": tuple(
+                sorted(scaled_evaporation_species)
+            ),
             "submitted_o2_debit_mol_by_species": planned,
             "submitted_evaporation_o2_debit_mol_by_species": (
                 planned_evaporation

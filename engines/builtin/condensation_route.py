@@ -420,9 +420,9 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         consumers_with_reservation = tuple(
             dict(row) for row in reservation.get("consumers", ())
         )
-        o2_supply_flag = reservation.get("o2_supply_flag")
+        reservation_supply_flag = reservation.get("o2_supply_flag")
         if demanded_o2_mol > 0.0 and factor < 1.0 and not isinstance(
-            o2_supply_flag, Mapping,
+            reservation_supply_flag, Mapping,
         ):
             return self._route_refusal(
                 "missing_overhead_o2_supply_flag",
@@ -430,12 +430,25 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 demanded_mol=demanded_o2_mol,
                 available_mol=available_o2_mol,
             )
-        if current_condensed_kg <= 1e-12 and factor == 1.0:
+        scaled_species = set(reservation.get("scaled_species") or ())
+        if not scaled_species:
+            scaled_species = {
+                str(row.get("species"))
+                for row in consumers_with_reservation
+                if float(row.get("demanded_mol") or 0.0) > 0.0
+            }
+        species_factor = factor if species in scaled_species else 1.0
+        o2_supply_flag = (
+            reservation_supply_flag
+            if species in scaled_species and factor < 1.0
+            else None
+        )
+        if current_condensed_kg <= 1e-12 and species_factor == 1.0:
             return below_floor_noop(clear_plan=True)
 
         source_vapor_mol_adjustments: list[float] = []
         original_reactive_mol = reactive_mol
-        if factor < 1.0 and original_reactive_mol > 0.0:
+        if species_factor < 1.0 and original_reactive_mol > 0.0:
             oxygen_mol = math.fsum(
                 float(row.get("reserved_mol") or 0.0)
                 for row in consumers_with_reservation
@@ -473,10 +486,12 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 for leg in booking.get("reaction_legs") or ()
             )
         )
-        if factor < 1.0 and has_booked_o2:
+        if species_factor < 1.0 and has_booked_o2:
             try:
                 booking, unreacted_booking_vapor = (
-                    self._scale_o2_consuming_wall_booking(booking, factor)
+                    self._scale_o2_consuming_wall_booking(
+                        booking, species_factor,
+                    )
                 )
             except ValueError as exc:
                 return self._route_refusal(
