@@ -24026,6 +24026,9 @@ def _render_score_report_from_payloads_legacy(
             engine.value for engine in engines
         ),
         eligibility_census=eligibility_census,
+        reality_panel=reality_panel_report_payloads(
+            rows, observations=context.observations, engines=report_engines
+        ),
         headline_rows=aggregate.headline_records(engines=report_engines),
         e15_lines=_e15_report_lines(aggregate.e15_points, context.observations),
         flagged_rows=aggregate.flagged_records(),
@@ -25874,6 +25877,9 @@ def render_score_report_from_payloads(
         observations_present=observations is not None,
         all_numeric_records=all_numeric_records,
         eligibility_census=eligibility_census,
+        reality_panel=reality_panel_report_payloads(
+            rows, observations=observations, engines=engines
+        ),
         measured_headline_rows=measured_headline_rows,
         e15_lines=e15_lines,
         flagged_rows=flagged_rows,
@@ -26023,3 +26029,104 @@ def status_diff_rows(
                 }
             )
     return diffs, unmapped
+
+
+def reality_panel_report_payloads(
+    rows: Iterable[Mapping[str, object]],
+    *,
+    observations: Mapping[str, Observation] | None,
+    engines: Sequence[Engine],
+) -> dict[str, object]:
+    """Aggregate panel rows by the manifest's openimcc exposure class."""
+
+    from simulator.battery.reality_panel import (
+        REALITY_PANEL_ID,
+        load_reality_panel,
+    )
+
+    manifest = load_reality_panel()
+    exposure_by_source = {source.source_id: source.exposure_class for source in manifest}
+    manifest_counts = {
+        exposure_class: sum(
+            source.exposure_class == exposure_class for source in manifest
+        )
+        for exposure_class in ("diagnosis-exposed", "independent")
+    }
+    class_rows: dict[str, list[Mapping[str, object]]] = {
+        exposure_class: [] for exposure_class in manifest_counts
+    }
+    class_sources: dict[str, set[str]] = {
+        exposure_class: set() for exposure_class in manifest_counts
+    }
+
+    for row in rows:
+        if not isinstance(row, Mapping) or is_store_stamp_payload(row):
+            continue
+        reference = str(row.get("reference") or "")
+        candidate = row.get("candidate_observation")
+        candidate = candidate if isinstance(candidate, Mapping) else {}
+        source_id = candidate.get("source_id") or row.get("source_id")
+        if not source_id and observations is not None:
+            observation = observations.get(reference)
+            source_id = None if observation is None else observation.source_id
+        if not source_id and "::" in reference:
+            source_id = reference.split("::", 1)[0]
+        source_id = str(source_id or "")
+        exposure_class = exposure_by_source.get(source_id)
+        if exposure_class is None:
+            continue
+        class_rows[exposure_class].append(row)
+        class_sources[exposure_class].add(source_id)
+
+    headlines: list[dict[str, object]] = []
+    classes: dict[str, dict[str, object]] = {}
+    for exposure_class, selected in class_rows.items():
+        refused = sum(
+            str(row.get("status") or "") == ResidualStatus.REFUSED.value
+            for row in selected
+        )
+        numeric_rows = [
+            row for row in selected if isinstance(row.get("numeric"), Mapping)
+        ]
+        proxy_numeric = sum(
+            not row.get("score_eligible")
+            and FLAGGED_STRATUM_CATALOGUE_COMPOSITION
+            in _flagged_payload_strata(row)
+            for row in numeric_rows
+        )
+        refusal_counts = refusal_census_payloads(selected)
+        for headline in headline_payloads(
+            selected, engines, observations=observations
+        ):
+            if not headline.get("n_candidates"):
+                continue
+            record = {**headline, "exposure_class": exposure_class}
+            if exposure_class == "independent" and record.get("n_scored") == 1:
+                for field in (
+                    "n_inside_band",
+                    "n_banded",
+                    "n_no_band",
+                    "match_rate",
+                    "rms_dex",
+                    "median_dex",
+                    "median_abs_dex",
+                    "band_width_dex",
+                    "rms_over_band",
+                ):
+                    record[field] = None
+            headlines.append(record)
+        classes[exposure_class] = {
+            "manifest_source_count": manifest_counts[exposure_class],
+            "sources_present": len(class_sources[exposure_class]),
+            "n_candidates": len(selected),
+            "n_refused": refused,
+            "n_numeric": len(numeric_rows),
+            "n_numeric_but_proxy_stratum": proxy_numeric,
+            "refusal_counts": refusal_counts,
+        }
+
+    return {
+        "panel_id": REALITY_PANEL_ID,
+        "classes": classes,
+        "headline_rows": headlines,
+    }
