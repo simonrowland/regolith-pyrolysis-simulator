@@ -24461,16 +24461,21 @@ def _headline_payloads(
         if not isinstance(numeric, Mapping):
             continue
         stats["n_scored"] = int(stats["n_scored"]) + 1
-        try:
-            valid_value = as_decimal(numeric.get("value"))
-        except (TypeError, ValueError, ArithmeticError):
-            valid_value = None
-        if valid_value is not None:
-            if valid_value.is_finite():
-                stats["n_valid_numeric"] = int(stats["n_valid_numeric"]) + 1
-            else:
-                valid_value = None
-        if valid_value is not None:
+        numeric_value = None
+        valid_value = None
+        if (
+            include_contributor_counts
+            or numeric.get("operation") == MetricOperation.DEX.value
+        ):
+            try:
+                numeric_value = as_decimal(numeric.get("value"))
+            except (TypeError, ValueError, ArithmeticError):
+                numeric_value = None
+            if numeric_value is not None and numeric_value.is_finite():
+                valid_value = numeric_value
+        if include_contributor_counts and valid_value is not None:
+            stats["n_valid_numeric"] = int(stats["n_valid_numeric"]) + 1
+        if include_contributor_counts and valid_value is not None:
             if row.get("score_eligible"):
                 stats["n_valid_score_eligible"] = (
                     int(stats["n_valid_score_eligible"]) + 1
@@ -24502,16 +24507,10 @@ def _headline_payloads(
         if status == ResidualStatus.NO_BAND.value:
             stats["n_no_band"] = int(stats["n_no_band"]) + 1
         if numeric.get("operation") == MetricOperation.DEX.value:
-            if include_contributor_counts:
-                if valid_value is not None:
-                    stats["dex_values"].append(valid_value)  # type: ignore[union-attr]
-            else:
-                try:
-                    stats["dex_values"].append(  # type: ignore[union-attr]
-                        as_decimal(numeric.get("value"))
-                    )
-                except (TypeError, ValueError, ArithmeticError):
-                    pass
+            if numeric_value is not None and (
+                not include_contributor_counts or valid_value is not None
+            ):
+                stats["dex_values"].append(numeric_value)  # type: ignore[union-attr]
         band = numeric.get("decision_band")
         if (
             numeric.get("operation") == MetricOperation.DEX.value
@@ -24521,11 +24520,13 @@ def _headline_payloads(
             try:
                 width = as_decimal(band.get("value"))
                 valid_width = width.is_finite()
-                if not include_contributor_counts or (
-                    valid_value is not None and valid_width
-                ):
-                    stats["band_widths"].add(width)  # type: ignore[union-attr]
                 if valid_value is not None and valid_width:
+                    stats["band_widths"].add(width)  # type: ignore[union-attr]
+                if (
+                    include_contributor_counts
+                    and valid_value is not None
+                    and valid_width
+                ):
                     stats["n_valid_band_widths"] = (
                         int(stats["n_valid_band_widths"]) + 1
                     )
@@ -24604,9 +24605,11 @@ class _ResidualJsonlStream:
         sort_on_finalize: bool = True,
         compact_static_refusals: bool = False,
         observations: Mapping[str, Observation] | None = None,
+        include_reality_panel: bool = True,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
         self.observations = observations
+        self.include_reality_panel = include_reality_panel
         from simulator.battery.reality_panel import exposure_by_source
 
         self.panel_exposures = exposure_by_source() if sort_on_finalize else {}
@@ -24694,11 +24697,17 @@ class _ResidualJsonlStream:
             sort_order=sort_order,
             static_key=static_key,
             typed_numeric_value=(
-                None if numeric is None else str(numeric.value)
+                None
+                if not self.sort_on_finalize or numeric is None
+                else str(numeric.value)
             ),
             typed_band_value=(
                 None
-                if numeric is None or numeric.decision_band is None
+                if (
+                    not self.sort_on_finalize
+                    or numeric is None
+                    or numeric.decision_band is None
+                )
                 else str(numeric.decision_band.value)
             ),
         )
@@ -24744,13 +24753,15 @@ class _ResidualJsonlStream:
                 exposures=self.panel_exposures,
             )
             if held_out_rows:
-                self.panel_rows.extend(held_out_rows)
+                if self.include_reality_panel:
+                    self.panel_rows.extend(held_out_rows)
                 return
-            source_id = source_id_for_row(
-                payload, observations=self.observations
-            )
-            if source_id in self.panel_exposures:
-                self.panel_rows.extend(public_rows)
+            if self.include_reality_panel:
+                source_id = source_id_for_row(
+                    payload, observations=self.observations
+                )
+                if source_id in self.panel_exposures:
+                    self.panel_rows.extend(public_rows)
         if static_key is not None:
             self.static_refusal_counts[static_key] += 1
             return
@@ -24909,8 +24920,12 @@ class _ResidualJsonlStream:
             typed_headline_band_values=self.headline_band_values,
             typed_tier_band_values=self.tier_band_values,
         )
-        report_aggregate.reality_panel = reality_panel_report_payloads(
-            self.panel_rows, observations=context.observations, engines=engines
+        report_aggregate.reality_panel = (
+            reality_panel_report_payloads(
+                self.panel_rows, observations=context.observations, engines=engines
+            )
+            if self.include_reality_panel
+            else None
         )
         report_aggregate.tier_accumulator.selected = self.selected_reference_ids
         temporary_path: Path | None = None

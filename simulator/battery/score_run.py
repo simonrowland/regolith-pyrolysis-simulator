@@ -1246,11 +1246,21 @@ def _score_store_to_jsonl(
         raise ValueError("workers must be at least 1")
     if workers > 1 and handles:
         raise ValueError("spawned score workers open their own engine handles")
+    row_filter_active = (
+        bool(work_id)
+        or rail is not None
+        or bool(species_formulas)
+        or limit is not None
+        or not include_diagnostics
+        or measured_only
+        or _test_experiment_ids is not None
+    )
     stream = _ResidualJsonlStream(
         path,
         root=root,
         compact_static_refusals=compact_static_refusals,
         observations=None if context is None else context.observations,
+        include_reality_panel=not row_filter_active,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,

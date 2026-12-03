@@ -158,7 +158,9 @@ def _pin_reference_identities(record: PinBandRecord) -> tuple[str, ...]:
     reference = "" if parsed is None else parsed[0]
     return tuple(
         dict.fromkeys(
-            item for item in (reference, *record.aliases, record.old_key) if item
+            item
+            for item in (record.key, reference, *record.aliases, record.old_key)
+            if item
         )
     )
 

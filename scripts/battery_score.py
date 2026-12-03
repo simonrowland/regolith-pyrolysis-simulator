@@ -311,10 +311,6 @@ def _run_measured_headline(
             if metadata.aggregate is None
             else getattr(metadata.aggregate, "reality_panel", None)
         )
-        if reality_panel is None:
-            reality_panel = load_reality_panel_report(
-                battery / "reality-panels.json"
-            )
         residuals = _ResidualJsonlRows(
             residuals_partial,
             metadata=metadata,
@@ -362,7 +358,10 @@ def _run_measured_headline(
         report_partial.write_text(_measured_report(payload), encoding="utf-8")
         os.replace(summary_partial, summary_path)
         os.replace(report_partial, report_path)
-        write_reality_panel_report(battery / "reality-panels.json", reality_panel)
+        write_reality_panel_report(
+            battery / "reality-panels.json",
+            reality_panel,
+        )
         _replace_history_revision(battery / "score-history.jsonl", payload)
         print(
             f"measured headline residuals={written} wall={payload['wall_seconds']}s "
@@ -756,15 +755,13 @@ def main(argv: list[str] | None = None) -> int:
             row for row in comparison_rows if id(row) in public_ids
         )
         report_observations = public_observations(context.observations)
-        reality_panel = reality_panel_report_payloads(
-            payloads, observations=context.observations, engines=engines
-        )
-        reality_panel = (
-            load_reality_panel_report(
-                args.root / "data" / "battery" / "reality-panels.json"
+        panel_path = args.root / "data" / "battery" / "reality-panels.json"
+        if panel_path.is_file():
+            reality_panel = load_reality_panel_report(panel_path)
+        else:
+            reality_panel = reality_panel_report_payloads(
+                payloads, observations=context.observations, engines=engines
             )
-            or reality_panel
-        )
         recorded = load_residuals_stamp(residuals_path)
         live = derive_store_stamp(args.root)
         mismatch = emit_store_stamp_mismatch_warning(recorded, live)
@@ -927,6 +924,8 @@ def main(argv: list[str] | None = None) -> int:
     )
     report_aggregate = metadata.aggregate
     assert report_aggregate is not None
+    if studio_routed and hasattr(report_aggregate, "reality_panel"):
+        report_aggregate.reality_panel = None
     recorded = load_residuals_stamp(partial_path)
     live = derive_store_stamp(args.root)
     mismatch = emit_store_stamp_mismatch_warning(recorded, live)
@@ -1035,6 +1034,12 @@ def main(argv: list[str] | None = None) -> int:
                 iter_compilation_comparisons_jsonl(compilation_comparisons_partial_path)
             ),
         )
+        if studio_routed:
+            report = (
+                report.rstrip()
+                + "\n\nReality panel omitted for Studio-routed scores because local "
+                "and Studio panel aggregates are not combined.\n"
+            )
         summary_options = (
             {
                 "filters": filters,
