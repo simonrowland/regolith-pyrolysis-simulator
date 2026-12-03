@@ -4628,6 +4628,15 @@ class CondensationModel:
                 'alpha_s_provenance_by_species',
                 {},
             )
+            accumulated_alpha_by_species = dict(
+                self.last_sticking_alpha_provenance_notice.get(
+                    'alpha_s_by_species',
+                    {},
+                ) or {}
+            )
+            accumulated_alpha_by_species.update(
+                wall_sticking_alpha_by_species
+            )
             if isinstance(prior_alpha_provenance, Mapping):
                 for species, prior_by_surface in prior_alpha_provenance.items():
                     if not isinstance(prior_by_surface, Mapping):
@@ -4653,7 +4662,7 @@ class CondensationModel:
             # fields such as source_classes describe the same provenance that
             # the notice publishes.
             sticking_notice = wall_sticking_alpha_provenance_notice(
-                wall_sticking_alpha_by_species,
+                accumulated_alpha_by_species,
                 accumulated_alpha_provenance,
             )
             wall_carrier_authority_by_species: dict[str, dict[str, Any]] = {}
