@@ -861,6 +861,10 @@ def test_provider_publishes_zero_net_flux_without_debiting_it(monkeypatch):
             },
         },
         available_oxide_kg={'Na': 10.0, 'Unobtainium': 10.0},
+        evaporation_series_resistance={
+            'gas_resistance_enabled': True,
+            'melt_resistance_enabled': False,
+        },
     )
     assert zero_only.status == 'ok'
     assert zero_only.diagnostic['evaporation_flux_kg_hr'] == {}
