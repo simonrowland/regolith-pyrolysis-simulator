@@ -351,11 +351,6 @@ def rekey_cache(
                 ) from exc
             except PT1PersistentStoreCorrupt:
                 raise
-            except (TypeError, ValueError, OverflowError, ZeroDivisionError, KeyError) as exc:
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 stored request key cannot derive indexes during rekey: "
-                    f"{old_key_hash}"
-                ) from exc
             update_columns = tuple(
                 column
                 for column in (
