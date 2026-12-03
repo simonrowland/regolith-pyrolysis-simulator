@@ -2106,8 +2106,9 @@ class EvaporationMixin:
                 # sink and the balance pressure produced at that lower bound.
                 # The finite-capacity branch continues to use
                 # solve_capacity_shadow for inventory/bleed coupling.
+                # Coordinate movement is not closure: later species change
+                # the balance target, so only its residual ends the sweep.
                 for _ in range(50):
-                    previous = dict(candidate)
                     for species in balance_species:
                         low = sinks.get(species, 0.0)
                         low_trial = dict(candidate)
@@ -2163,14 +2164,6 @@ class EvaporationMixin:
                         candidate, state['partial_pressures_Pa']
                     )
                     if residual <= tolerance_Pa:
-                        break
-                    if max(
-                        (
-                            abs(candidate[s] - previous.get(s, 0.0))
-                            for s in balance_species_ids
-                        ),
-                        default=0.0,
-                    ) <= tolerance_Pa:
                         break
 
         if residual <= tolerance_Pa:
