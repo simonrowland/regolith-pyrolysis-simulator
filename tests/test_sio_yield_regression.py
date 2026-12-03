@@ -1344,16 +1344,15 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         return (
             si_mol * si_molar_mass_kg_mol,
             float(sim._surface_backpressure_partials_Pa["O2"]) / 1.0e5,
-            float(series["pO2_bar"]),
             float(series["P_eq_Pa"]),
         )
 
     # pO2 ~vacuum: tiny floor, near hard-vacuum suppression.
-    no_suppress, low_surface_pO2_bar, low_law_pO2_bar, low_P_eq_Pa = (
+    no_suppress, low_surface_pO2_bar, low_P_eq_Pa = (
         _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
     )
     # pO2 = 1 mbar: the lever asserts the 1/sqrt(pO2) Ellingham suppression.
-    o2_mode, high_surface_pO2_bar, high_law_pO2_bar, high_P_eq_Pa = (
+    o2_mode, high_surface_pO2_bar, high_P_eq_Pa = (
         _evolved_sio_kg_one_tick(pO2_mbar=1.0)
     )
 
@@ -1367,9 +1366,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     assert low_surface_pO2_bar > 0.0
     assert high_surface_pO2_bar > low_surface_pO2_bar
     # The same-step surface O2 partial is the physical pO2 boundary for the
-    # SiO pressure law. The provider diagnostic is retained separately to show
-    # which pressure the source resolver recorded, but it does not define this
-    # independent expected ratio.
+    # SiO pressure law, so use it to form the independent expected ratio.
     expected_pressure_ratio = (
         high_surface_pO2_bar / low_surface_pO2_bar
     ) ** exponent
