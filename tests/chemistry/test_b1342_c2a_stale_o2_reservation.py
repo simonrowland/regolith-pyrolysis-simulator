@@ -217,3 +217,38 @@ def test_provider_refuses_reservation_larger_than_live_o2(
         "submitted_overhead_o2_exceeds_reservation"
     )
     assert result.transition is None
+
+
+def test_organic_tar_wall_caller_routes_through_shared_dispatch(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "ci_carbonaceous_chondrite",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    sim.melt.temperature_C = 800.0
+    sim.condensation_model.wall_temperature_C = 300.0
+    tar_mol = 1.0e-6
+    sim.atom_ledger.load_external_mol(
+        OVERHEAD,
+        {"organic_tar": tar_mol},
+        source="organic tar condensation caller regression",
+        material_origin="reagent",
+    )
+
+    sim._apply_organic_tar_wall_deposit()
+
+    transition = next(
+        item for item in reversed(sim.atom_ledger.transitions)
+        if item.name == "condense_organic_tar"
+    )
+    overhead_debit = next(
+        lot for lot in transition.debits if lot.account == OVERHEAD
+    ).species_moles_for()
+    assert overhead_debit["organic_tar"] == tar_mol
+    assert not any(
+        lot.account == OVERHEAD and "O2" in lot.species_moles_for()
+        for lot in transition.debits
+    )
