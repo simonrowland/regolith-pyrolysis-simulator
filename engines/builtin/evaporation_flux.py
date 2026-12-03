@@ -1869,20 +1869,28 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 hkl_upper_bound=species in hkl_upper_bound_transport_species,
                 surface_oxygen_bound=surface_oxygen_bound,
             )
-            decision = publisher_effective_alpha(
-                species,
-                T_K,
-                alpha_by_species,
-                allow_unmeasured_alpha_fallback=(
-                    allow_unmeasured_alpha_fallback
-                ),
-                unmeasured_alpha_fallback_species_allowlist=(
-                    unmeasured_alpha_fallback_species_allowlist
-                ),
-            )
-            alpha_is_unmeasured = decision.unmeasured
-            alpha = decision.alpha
-            alpha_evaluation = dict(decision.evaluation)
+            # No kinetic coefficient is needed when the resolved gas pressure
+            # already closes the drive at zero; do not request alpha authority
+            # for a species that cannot evaporate in this step.
+            decision = None
+            alpha_is_unmeasured = False
+            alpha = 0.0
+            alpha_evaluation: dict[str, Any] = {}
+            if P_eq_Pa > P_bulk_Pa:
+                decision = publisher_effective_alpha(
+                    species,
+                    T_K,
+                    alpha_by_species,
+                    allow_unmeasured_alpha_fallback=(
+                        allow_unmeasured_alpha_fallback
+                    ),
+                    unmeasured_alpha_fallback_species_allowlist=(
+                        unmeasured_alpha_fallback_species_allowlist
+                    ),
+                )
+                alpha_is_unmeasured = decision.unmeasured
+                alpha = decision.alpha
+                alpha_evaluation = dict(decision.evaluation)
             if alpha_evaluation:
                 alpha_evaluations_by_species[species] = alpha_evaluation
             alpha_authority_status = alpha_evaluation.get(
@@ -1896,17 +1904,6 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 and available_parent_kg <= 1.0e-12
             ):
                 continue
-            if alpha_is_unmeasured or alpha_authority_status == PROXY_BRIDGE_ALPHA_STATUS:
-                unmeasured_alpha_fallback_species.append(species)
-
-            alpha_used_by_species[species] = alpha
-            uncertainty_pct = _flux_uncertainty_pct(
-                alpha,
-                alpha_envelope_by_species.get(species),
-            )
-            if uncertainty_pct is not None:
-                flux_uncertainty_pct[species] = uncertainty_pct
-
             try:
                 series_flux = _series_resistance_evaporation_flux_kg_m2_s(
                     species=species,
@@ -1943,7 +1940,8 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             J_kg_s_m2 = series_flux.flux_kg_s_m2
 
             series_diagnostic = series_flux.as_diagnostic()
-            series_diagnostic["authority_status"] = alpha_evaluation["authority_status"]
+            if alpha_authority_status is not None:
+                series_diagnostic["authority_status"] = alpha_authority_status
             if continuum_extrapolation is not None and uses_gas_resistance:
                 series_diagnostic["continuum_extrapolation_notice"] = dict(continuum_extrapolation)
             if alpha_authority_status is not None:
@@ -1978,6 +1976,20 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 # absent from the latest evaporation series.
                 zero_net_flux_kg_hr[str(species)] = 0.0
                 continue
+
+            if decision is not None:
+                alpha_used_by_species[species] = alpha
+                uncertainty_pct = _flux_uncertainty_pct(
+                    alpha,
+                    alpha_envelope_by_species.get(species),
+                )
+                if uncertainty_pct is not None:
+                    flux_uncertainty_pct[species] = uncertainty_pct
+                if (
+                    alpha_is_unmeasured
+                    or alpha_authority_status == PROXY_BRIDGE_ALPHA_STATUS
+                ):
+                    unmeasured_alpha_fallback_species.append(species)
 
             rate_kg_hr = J_kg_s_m2 * melt_surface_area_m2 * 3600.0
 
