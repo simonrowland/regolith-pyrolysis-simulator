@@ -11515,7 +11515,15 @@ def test_sso2_owner_gate_timeout_uses_flagged_floor_and_completes(monkeypatch):
     execution = build_sso2_owner_recipe_execution(hours=9)
 
     assert gate_calls
-    assert execution.status in {'ok', 'partial'}
+    assert execution.status in {'ok', 'partial'}, (
+        f"reason={execution.reason!r}; error={execution.error_message!r}; "
+        f"refusal={dict(execution.refusal_diagnostic or {})!r}; "
+        f"failure={execution.failure_exception!r}; "
+        "evaporation_diagnostic="
+        f"{getattr(execution.simulator, '_last_evaporation_flux_diagnostic', {})!r}; "
+        "surface_backpressure="
+        f"{getattr(execution.simulator, '_surface_backpressure_diagnostic', {})!r}"
+    )
     assert timeout_curves
     floor = next(
         curve for curve in timeout_curves
