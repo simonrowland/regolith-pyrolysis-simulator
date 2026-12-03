@@ -4825,7 +4825,7 @@ class CondensationModel:
             # This notice accumulates route provenance until the run-boundary
             # reset. An empty route has no newer alpha records and must not
             # erase records already observed in this run.
-            if sticking_notice:
+            if sticking_notice.get('alpha_s_by_species'):
                 self.last_sticking_alpha_provenance_notice = copy.deepcopy(
                     sticking_notice
                 )
