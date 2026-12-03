@@ -1,12 +1,35 @@
 from __future__ import annotations
 
-from simulator.battery.enums import Engine
+from decimal import Decimal
+
+from simulator.battery.enums import (
+    AmountBasis,
+    Engine,
+    ExecutionState,
+    MetricOperation,
+    NoticeKind,
+    Quantity,
+    Rail,
+    ResidualStatus,
+    SourceRelation,
+)
+from simulator.battery.records import (
+    CandidateRequest,
+    Composition,
+    DecisionBand,
+    Execution,
+    Notice,
+    Residual,
+    ResidualNumeric,
+)
 from simulator.battery.reality_panel import REALITY_PANEL_ID, load_reality_panel
 from simulator.battery.score import (
     ScoreContext,
     _render_score_report_from_payloads_legacy,
+    render_score_report,
     render_score_report_from_payloads,
 )
+from tests.battery import factories as F
 
 
 def _payload(
@@ -97,6 +120,8 @@ def test_score_report_shows_panel_aggregates_and_refusal_counts_only() -> None:
     )[0]
 
     assert "### independent" in panel_section
+    assert "suppressed: n<3" in panel_section
+    assert "None" not in panel_section
     assert "numeric-but-proxy-stratum: 1" in panel_section
     assert "`identity_unknown:fO2_Pa`: 1" in panel_section
     assert "synthetic-held-out-row" not in panel_section
@@ -112,4 +137,97 @@ def test_score_report_shows_panel_aggregates_and_refusal_counts_only() -> None:
         store_stamp={},
     )
     assert "## Reality panel: reality-panel-v1" in legacy
+    assert "suppressed: n<3" in legacy
     assert "`identity_unknown:fO2_Pa`: 1" in legacy
+
+
+def test_score_report_never_repeats_an_independent_proxy_value() -> None:
+    source = "kems-023-demaria-1973"
+    rows = (
+        _payload(
+            source,
+            f"{source}::synthetic-independent-proxy",
+            value="-0.54321",
+            score_eligible=False,
+            proxy=True,
+        ),
+    )
+
+    report = render_score_report_from_payloads(
+        rows,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        hostname="test",
+    )
+    legacy = _render_score_report_from_payloads_legacy(
+        rows,
+        context=ScoreContext({}, {}, {}, hostname="test"),
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        store_stamp={},
+    )
+
+    for output in (report, legacy):
+        assert "synthetic-independent-proxy" not in output
+        assert "-0.54321" not in output
+
+
+def test_typed_score_report_never_repeats_an_independent_proxy_value() -> None:
+    source = "kems-023-demaria-1973"
+    reference = f"{source}::synthetic-independent-proxy"
+    composition = Composition(
+        basis="sample_catalog_proxy",
+        components=(("SiO2", Decimal("0.5")), ("Na2O", Decimal("0.5"))),
+        amount_basis=AmountBasis.MOLE_FRACTION,
+        proxy_flag="composition_from_sample_catalog",
+    )
+    observation = F.observation(
+        reference,
+        "synthetic-exp",
+        F.activity_identity(
+            formula="SiO",
+            component_basis="SiO",
+            composition=composition,
+        ),
+        Decimal("1"),
+        source_id=source,
+    )
+    residual = Residual(
+        key=f"{reference}::internal-analytical",
+        reference=reference,
+        execution=Execution(ExecutionState.PRODUCED),
+        rail=Rail.VAPOUR,
+        status=ResidualStatus.NO_BAND,
+        source_relation=SourceRelation.INDEPENDENT,
+        score_eligible=False,
+        exclusions=(),
+        notices=(
+            Notice(
+                kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason="composition_from_other_laboratory: synthetic test",
+                origin="synthetic-test",
+            ),
+        ),
+        candidate_request=CandidateRequest(
+            "synthetic-exp", Quantity.ACTIVITY, Engine.INTERNAL_ANALYTICAL, "analytic"
+        ),
+        numeric=ResidualNumeric(
+            operation=MetricOperation.DEX,
+            unit="dimensionless",
+            value=Decimal("-0.54321"),
+            decision_band=DecisionBand(
+                Decimal("0.3"), "dimensionless", "synthetic test"
+            ),
+        ),
+    )
+    context = ScoreContext(
+        {}, {}, {observation.observation_id: observation}, hostname="test"
+    )
+
+    report = render_score_report(
+        (residual,),
+        context=context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+    )
+
+    assert "synthetic-independent-proxy" not in report
+    assert "-0.54321" not in report

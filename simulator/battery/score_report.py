@@ -54,8 +54,9 @@ def _reality_panel_report_lines(panel: Mapping[str, object] | None) -> list[str]
                 f"{summary.get('n_numeric_but_proxy_stratum', 0)}.",
                 "",
                 "| rail | engine | candidates | refused | numeric | score eligible | "
-                "inside band | RMS dex | median abs dex | RMS/band | no band | match rate |",
-                "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|",
+                "inside band | RMS dex | median abs dex | RMS/band | no band | "
+                "match rate | suppression |",
+                "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
             ]
         )
         selected = [
@@ -65,20 +66,28 @@ def _reality_panel_report_lines(panel: Mapping[str, object] | None) -> list[str]
             and row.get("exposure_class") == exposure_class
         ]
         if not selected:
-            lines.append("| (none) | — | 0 | 0 | 0 | 0 | 0 | — | — | — | 0 | — |")
+            lines.append("| (none) | — | 0 | 0 | 0 | 0 | 0 | — | — | — | 0 | — | — |")
         for row in selected:
             rate = row.get("match_rate")
             rate_text = "—" if rate is None else f"{float(rate):.3f}"
+            score_eligible = row.get("n_score_eligible")
+            score_eligible_text = (
+                "—" if score_eligible is None else str(score_eligible)
+            )
+            suppressed = row.get("suppressed")
+            suppression_text = (
+                "—" if suppressed is None else f"suppressed: {suppressed}"
+            )
             lines.append(
                 f"| {row.get('rail')} | {row.get('engine')} | "
                 f"{row.get('n_candidates', 0)} | {row.get('n_refused', 0)} | "
-                f"{row.get('n', 0)} | {row.get('n_score_eligible', 0)} | "
+                f"{row.get('n', 0)} | {score_eligible_text} | "
                 f"{row.get('n_inside_band') if row.get('n_inside_band') is not None else '—'} | "
                 f"{row.get('rms_dex') or '—'} | "
                 f"{row.get('median_abs_dex') or '—'} | "
                 f"{row.get('rms_over_band') or '—'} | "
                 f"{row.get('n_no_band') if row.get('n_no_band') is not None else '—'} | "
-                f"{rate_text} |"
+                f"{rate_text} | {suppression_text} |"
             )
         refusal_counts = summary.get("refusal_counts")
         refusal_counts = refusal_counts if isinstance(refusal_counts, Mapping) else {}

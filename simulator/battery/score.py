@@ -23819,6 +23819,10 @@ def candidate_rail_census(
     headline rail are returned in the second tuple, keyed by reason.
     """
 
+    from simulator.battery.reality_panel import exposure_by_source, is_independent_source
+
+    panel_exposures = exposure_by_source()
+
     rail_rows: dict[str, dict[str, object]] = {
         rail.value: {
             "rail": rail.value,
@@ -23831,6 +23835,8 @@ def candidate_rail_census(
     }
     unassigned: dict[str, dict[str, object]] = {}
     for obs in comparison_candidates(context):
+        if is_independent_source(obs.source_id, exposures=panel_exposures):
+            continue
         identity = obs.identity
         quantity = quantity_token(identity) if isinstance(identity, Identity) else None
         formula = (
@@ -23959,6 +23965,32 @@ def render_score_report(
     studio_hostname: str | None = None,
     root: Path | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        exposure_by_source,
+        is_independent_reference,
+        is_independent_source,
+    )
+
+    panel_exposures = exposure_by_source()
+    report_residuals = tuple(
+        residual
+        for residual in residuals
+        if not is_independent_reference(
+            residual.reference,
+            observations=context.observations,
+            exposures=panel_exposures,
+        )
+    )
+    report_context = replace(
+        context,
+        observations={
+            reference: observation
+            for reference, observation in context.observations.items()
+            if not is_independent_source(
+                observation.source_id, exposures=panel_exposures
+            )
+        },
+    )
     report = _render_score_report_from_payloads_legacy(
         _ResidualRowsPayloadView(residuals, context),
         context=context,
@@ -23970,11 +24002,11 @@ def render_score_report(
         store_stamp=derive_store_stamp(root or REPO_ROOT),
     )
     report = _append_quench_pair_diagnostics(
-        report, paired_quench_diagnostics(context)
+        report, paired_quench_diagnostics(report_context)
     )
     return format_element_retention_diagnostics(
         report,
-        element_retention_report_data(residuals, context.observations),
+        element_retention_report_data(report_residuals, report_context.observations),
     )
 
 
@@ -23991,6 +24023,58 @@ def _render_score_report_from_payloads_legacy(
     _aggregate: _ScorePayloadAccumulator | None = None,
     shard_failures: Sequence[Mapping[str, object]] = (),
 ) -> str:
+    from simulator.battery.reality_panel import (
+        exposure_by_source,
+        is_independent_reference,
+        is_independent_row,
+        is_independent_source,
+        reality_panel_report_payloads,
+    )
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    panel_exposures = exposure_by_source()
+    panel_observations = context.observations
+    reality_panel = reality_panel_report_payloads(
+        rows, observations=panel_observations, engines=engines
+    )
+    report_context = replace(
+        context,
+        observations={
+            reference: observation
+            for reference, observation in context.observations.items()
+            if not is_independent_source(
+                observation.source_id, exposures=panel_exposures
+            )
+        },
+    )
+    if isinstance(rows, _ResidualRowsPayloadView):
+        selected = rows.selected
+        report_residuals = tuple(
+            residual
+            for residual in rows.residuals
+            if not is_independent_reference(
+                residual.reference,
+                observations=context.observations,
+                exposures=panel_exposures,
+            )
+        )
+        filtered_rows = _ResidualRowsPayloadView(report_residuals, report_context)
+        filtered_rows.selected = {
+            reference
+            for reference in selected
+            if not is_independent_reference(
+                str(reference),
+                observations=context.observations,
+                exposures=panel_exposures,
+            )
+        }
+        rows = filtered_rows
+    else:
+        rows = _exclude_independent_report_rows(
+            rows, panel_observations, panel_exposures
+        )
+    context = report_context
     aggregate = _aggregate or _ScorePayloadAccumulator.from_rows(
         rows, context=context, engines=engines
     )
@@ -24026,9 +24110,7 @@ def _render_score_report_from_payloads_legacy(
             engine.value for engine in engines
         ),
         eligibility_census=eligibility_census,
-        reality_panel=reality_panel_report_payloads(
-            rows, observations=context.observations, engines=report_engines
-        ),
+        reality_panel=reality_panel,
         headline_rows=aggregate.headline_records(engines=report_engines),
         e15_lines=_e15_report_lines(aggregate.e15_points, context.observations),
         flagged_rows=aggregate.flagged_records(),
@@ -25052,6 +25134,9 @@ class _ScorePayloadAccumulator:
         self.context = context
         self.engines = tuple(engines)
         self.engine_names = {engine.value for engine in engines}
+        from simulator.battery.reality_panel import exposure_by_source
+
+        self.panel_exposures = exposure_by_source()
         self.static_refusals = tuple(dict(row) for row in static_refusals)
         self._row_metadata_cache: dict[
             str,
@@ -25355,8 +25440,15 @@ class _ScorePayloadAccumulator:
         row_metadata: _ScorePayloadRowMetadata | None = None,
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
+        from simulator.battery.reality_panel import is_independent_row
 
         metadata = row_metadata or self._row_metadata(row)
+        if is_independent_row(
+            row,
+            observations=self.context.observations,
+            exposures=self.panel_exposures,
+        ):
+            return metadata
         assumed_quantity = (
             None if metadata.observation is None
             else quantity_token(metadata.observation.identity)
@@ -25764,6 +25856,58 @@ class _FilteredPayloadRows:
         return (row for row in self.rows if self.predicate(row))
 
 
+def _exclude_independent_report_rows(
+    rows: Iterable[Mapping[str, object]],
+    observations: Mapping[str, Observation] | None,
+    exposures: Mapping[str, str],
+) -> Iterable[Mapping[str, object]]:
+    from simulator.battery.reality_panel import (
+        is_independent_reference,
+        is_independent_row,
+    )
+
+    independent_present = any(
+        is_independent_row(
+            row, observations=observations, exposures=exposures
+        )
+        for row in rows
+    )
+    if not independent_present:
+        return rows
+    filtered = _FilteredPayloadRows(
+        rows,
+        lambda row: not is_independent_row(
+            row, observations=observations, exposures=exposures
+        ),
+    )
+    for name in (
+        "_typed_family_band_values",
+        "_typed_headline_band_values",
+        "_typed_tier_band_values",
+    ):
+        if hasattr(filtered, name):
+            delattr(filtered, name)
+    selected = getattr(rows, "selected", None)
+    if selected is not None:
+        filtered.selected = {
+            reference
+            for reference in selected
+            if not is_independent_reference(
+                str(reference), observations=observations, exposures=exposures
+            )
+        }
+    selected_reference_ids = getattr(rows, "selected_reference_ids", None)
+    if selected_reference_ids is not None:
+        filtered.selected_reference_ids = frozenset(
+            reference
+            for reference in selected_reference_ids
+            if not is_independent_reference(
+                str(reference), observations=observations, exposures=exposures
+            )
+        )
+    return filtered
+
+
 def render_score_report_from_payloads(
     rows: Iterable[Mapping[str, object]],
     *,
@@ -25778,6 +25922,31 @@ def render_score_report_from_payloads(
     observations: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
 ) -> str:
+    from simulator.battery.reality_panel import (
+        exposure_by_source,
+        is_independent_row,
+        is_independent_source,
+        reality_panel_report_payloads,
+    )
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    panel_observations = observations
+    reality_panel = reality_panel_report_payloads(
+        rows, observations=observations, engines=engines
+    )
+    panel_exposures = exposure_by_source()
+    rows = _exclude_independent_report_rows(
+        rows, panel_observations, panel_exposures
+    )
+    if observations is not None:
+        observations = {
+            reference: observation
+            for reference, observation in observations.items()
+            if not is_independent_source(
+                observation.source_id, exposures=panel_exposures
+            )
+        }
     eligibility_census = eligibility_failure_census(
         rows,
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,
@@ -25877,9 +26046,7 @@ def render_score_report_from_payloads(
         observations_present=observations is not None,
         all_numeric_records=all_numeric_records,
         eligibility_census=eligibility_census,
-        reality_panel=reality_panel_report_payloads(
-            rows, observations=observations, engines=engines
-        ),
+        reality_panel=reality_panel,
         measured_headline_rows=measured_headline_rows,
         e15_lines=e15_lines,
         flagged_rows=flagged_rows,
@@ -26029,104 +26196,3 @@ def status_diff_rows(
                 }
             )
     return diffs, unmapped
-
-
-def reality_panel_report_payloads(
-    rows: Iterable[Mapping[str, object]],
-    *,
-    observations: Mapping[str, Observation] | None,
-    engines: Sequence[Engine],
-) -> dict[str, object]:
-    """Aggregate panel rows by the manifest's openimcc exposure class."""
-
-    from simulator.battery.reality_panel import (
-        REALITY_PANEL_ID,
-        load_reality_panel,
-    )
-
-    manifest = load_reality_panel()
-    exposure_by_source = {source.source_id: source.exposure_class for source in manifest}
-    manifest_counts = {
-        exposure_class: sum(
-            source.exposure_class == exposure_class for source in manifest
-        )
-        for exposure_class in ("diagnosis-exposed", "independent")
-    }
-    class_rows: dict[str, list[Mapping[str, object]]] = {
-        exposure_class: [] for exposure_class in manifest_counts
-    }
-    class_sources: dict[str, set[str]] = {
-        exposure_class: set() for exposure_class in manifest_counts
-    }
-
-    for row in rows:
-        if not isinstance(row, Mapping) or is_store_stamp_payload(row):
-            continue
-        reference = str(row.get("reference") or "")
-        candidate = row.get("candidate_observation")
-        candidate = candidate if isinstance(candidate, Mapping) else {}
-        source_id = candidate.get("source_id") or row.get("source_id")
-        if not source_id and observations is not None:
-            observation = observations.get(reference)
-            source_id = None if observation is None else observation.source_id
-        if not source_id and "::" in reference:
-            source_id = reference.split("::", 1)[0]
-        source_id = str(source_id or "")
-        exposure_class = exposure_by_source.get(source_id)
-        if exposure_class is None:
-            continue
-        class_rows[exposure_class].append(row)
-        class_sources[exposure_class].add(source_id)
-
-    headlines: list[dict[str, object]] = []
-    classes: dict[str, dict[str, object]] = {}
-    for exposure_class, selected in class_rows.items():
-        refused = sum(
-            str(row.get("status") or "") == ResidualStatus.REFUSED.value
-            for row in selected
-        )
-        numeric_rows = [
-            row for row in selected if isinstance(row.get("numeric"), Mapping)
-        ]
-        proxy_numeric = sum(
-            not row.get("score_eligible")
-            and FLAGGED_STRATUM_CATALOGUE_COMPOSITION
-            in _flagged_payload_strata(row)
-            for row in numeric_rows
-        )
-        refusal_counts = refusal_census_payloads(selected)
-        for headline in headline_payloads(
-            selected, engines, observations=observations
-        ):
-            if not headline.get("n_candidates"):
-                continue
-            record = {**headline, "exposure_class": exposure_class}
-            if exposure_class == "independent" and record.get("n_scored") == 1:
-                for field in (
-                    "n_inside_band",
-                    "n_banded",
-                    "n_no_band",
-                    "match_rate",
-                    "rms_dex",
-                    "median_dex",
-                    "median_abs_dex",
-                    "band_width_dex",
-                    "rms_over_band",
-                ):
-                    record[field] = None
-            headlines.append(record)
-        classes[exposure_class] = {
-            "manifest_source_count": manifest_counts[exposure_class],
-            "sources_present": len(class_sources[exposure_class]),
-            "n_candidates": len(selected),
-            "n_refused": refused,
-            "n_numeric": len(numeric_rows),
-            "n_numeric_but_proxy_stratum": proxy_numeric,
-            "refusal_counts": refusal_counts,
-        }
-
-    return {
-        "panel_id": REALITY_PANEL_ID,
-        "classes": classes,
-        "headline_rows": headlines,
-    }
