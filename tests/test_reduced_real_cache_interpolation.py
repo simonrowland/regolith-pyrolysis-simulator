@@ -437,7 +437,7 @@ def test_pt1_put_writes_missing_authority_shape_then_reader_misses(
     ) is None
 
 
-def test_pt1_invalid_stored_authority_schema_misses_and_is_replaceable(
+def test_pt1_invalid_stored_authority_schema_is_loud_and_not_replaceable(
     tmp_path: Path,
 ) -> None:
     db_path = tmp_path / "invalid-authority-schema.sqlite"
@@ -463,34 +463,44 @@ def test_pt1_invalid_stored_authority_schema_misses_and_is_replaceable(
             "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
             (payload_bytes, hashlib.sha256(payload_bytes).hexdigest(), key_hash),
         )
+    invalid_payload_row = (payload_bytes, hashlib.sha256(payload_bytes).hexdigest())
 
     store = PT1PersistentEquilibriumStore(db_path)
-    assert store.get(
-        artifact="equilibrium_post_record",
-        key=key,
-        key_bytes=key_bytes,
-        key_hash=key_hash,
-    ) is None
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="reduced-real-authority-v1",
+    ):
+        store.get(
+            artifact="equilibrium_post_record",
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        )
 
     current_payload = _interpolation_payload(
         liquid_fraction=0.7,
         sio_pa=7.0,
     )
-    PT0DeterminismStore("capture", db_path=db_path)._store(
-        "equilibrium_post_record",
-        key,
-        current_payload,
-        law_disclosures=[],
-    )
-    assert PT1PersistentEquilibriumStore(db_path).get(
-        artifact="equilibrium_post_record",
-        key=key,
-        key_bytes=key_bytes,
-        key_hash=key_hash,
-    ) is not None
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="reduced-real-authority-v1",
+    ):
+        PT0DeterminismStore("capture", db_path=db_path)._store(
+            "equilibrium_post_record",
+            key,
+            current_payload,
+            law_disclosures=[],
+        )
+    with sqlite3.connect(db_path) as conn:
+        stored_payload_row = conn.execute(
+            f"SELECT payload_bytes, payload_sha256 "
+            f"FROM {rrd.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert stored_payload_row == invalid_payload_row
 
 
-def test_pt0_invalid_authority_schema_misses_and_is_replaceable() -> None:
+def test_pt0_invalid_authority_schema_is_loud_and_not_replaceable() -> None:
     artifact = "equilibrium_post_record"
     key = _interpolation_key(
         "pt0-invalid-authority",
@@ -504,12 +514,22 @@ def test_pt0_invalid_authority_schema_misses_and_is_replaceable() -> None:
     entry = store._entries[key_hash]
     entry["payload"]["authority"]["schema"] = "invalid-schema"
     entry["payload_hash"] = rrd._sha256(canonical_json_bytes(entry["payload"]))
+    invalid_payload = copy.deepcopy(entry["payload"])
+    invalid_payload_hash = entry["payload_hash"]
 
-    with pytest.raises(PT0CacheMiss):
+    with pytest.raises(
+        rrd.PT0CacheCollision,
+        match="reduced-real-authority-v1",
+    ):
         store._lookup(artifact, key)
 
-    store._store(artifact, key, payload, law_disclosures=[])
-    assert store._lookup(artifact, key) == payload
+    with pytest.raises(
+        rrd.PT0CacheCollision,
+        match="reduced-real-authority-v1",
+    ):
+        store._store(artifact, key, payload, law_disclosures=[])
+    assert store._entries[key_hash]["payload"] == invalid_payload
+    assert store._entries[key_hash]["payload_hash"] == invalid_payload_hash
 
 
 @pytest.mark.parametrize(

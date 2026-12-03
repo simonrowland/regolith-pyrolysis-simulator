@@ -13799,6 +13799,91 @@ def test_pt0_fresh_write_categories_match_r81_for_both_stores(
     assert skipped_notice["kind"] == "reduced_real_cache_write_skipped"
     assert skipped_notice["category"] == "invalid-payload"
 
+    projected_nonfinite_store = PT0DeterminismStore(
+        "capture",
+        db_path=(
+            tmp_path / f"r83-projected-nonfinite-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+    )
+    projected_nonfinite_sim, projected_nonfinite_result = (
+        _pt0_equilibrium_capture_context(projected_nonfinite_store)
+    )
+    projected_nonfinite_result.vapor_pressures_Pa["SiO"] = math.inf
+    projected_nonfinite_store.capture_equilibrium(
+        projected_nonfinite_sim,
+        projected_nonfinite_result,
+    )
+    assert projected_nonfinite_store.entries == {}
+    assert projected_nonfinite_store.capture_sequence == []
+    assert projected_nonfinite_store.last_cache_state is None
+    if persistent:
+        assert _persistent_artifact_count(
+            projected_nonfinite_store.persistent_path,
+            artifact,
+        ) == 0
+    projected_nonfinite_notice = getattr(
+        projected_nonfinite_sim,
+        rrd.REPAIR_NOTICE_COLLECTOR_ATTRIBUTE,
+    )[0]
+    assert projected_nonfinite_notice["kind"] == "reduced_real_cache_write_skipped"
+    assert projected_nonfinite_notice["category"] == "invalid-payload"
+
+    nonfinite_notice_store = PT0DeterminismStore(
+        "capture",
+        db_path=(
+            tmp_path / f"r83-nonfinite-repair-notice-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+    )
+    nonfinite_notice_sim, nonfinite_notice_result = (
+        _pt0_equilibrium_capture_context(nonfinite_notice_store)
+    )
+    nonfinite_notice_key = nonfinite_notice_store._equilibrium_key(
+        nonfinite_notice_sim
+    )
+    nonfinite_notices = [{"value": math.inf}]
+    with pytest.raises(rrd.UncacheablePayload):
+        nonfinite_notice_store._store(
+            artifact,
+            nonfinite_notice_key,
+            original_projection(
+                artifact,
+                nonfinite_notice_sim,
+                nonfinite_notice_result,
+            ),
+            repair_notices=nonfinite_notices,
+            law_disclosures=[],
+        )
+    assert nonfinite_notice_store.entries == {}
+    assert nonfinite_notice_store.capture_sequence == []
+    if persistent:
+        assert _persistent_artifact_count(
+            nonfinite_notice_store.persistent_path,
+            artifact,
+        ) == 0
+    nonfinite_notice_store.capture_equilibrium(
+        nonfinite_notice_sim,
+        nonfinite_notice_result,
+        repair_notices=nonfinite_notices,
+    )
+    assert nonfinite_notice_store.entries == {}
+    assert nonfinite_notice_store.capture_sequence == []
+    assert nonfinite_notice_store.last_cache_state is None
+    if persistent:
+        assert _persistent_artifact_count(
+            nonfinite_notice_store.persistent_path,
+            artifact,
+        ) == 0
+    nonfinite_notice = getattr(
+        nonfinite_notice_sim,
+        rrd.REPAIR_NOTICE_COLLECTOR_ATTRIBUTE,
+    )[0]
+    assert nonfinite_notice["kind"] == "reduced_real_cache_write_skipped"
+    assert nonfinite_notice["category"] == "invalid-payload"
+
     strict_store = PT0DeterminismStore(
         "capture",
         db_path=(
@@ -13836,6 +13921,75 @@ def test_pt0_fresh_write_categories_match_r81_for_both_stores(
             strict_store.persistent_path,
             artifact,
         ) == 0
+
+
+@pytest.mark.parametrize("persistent", (False, True), ids=("memory", "pt1"))
+def test_pt0_fresh_unrecognized_backend_identity_is_stored_in_both_stores(
+    tmp_path: Path,
+    persistent: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    artifact = "equilibrium_post_record"
+    db_path = (
+        tmp_path / f"unrecognized-backend-{persistent}.sqlite"
+        if persistent
+        else None
+    )
+    capture = PT0DeterminismStore("capture", db_path=db_path)
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    key = capture._equilibrium_key(sim)
+    key_hash = _key_hash(key)
+    original_projection = rrd.canonical_replay_output_projection
+    invalid_payload = original_projection(artifact, sim, result)
+    invalid_payload["authority"]["backend"]["backend_name"] = "UnknownBackend"
+    invalid_payload_bytes = canonical_json_bytes(invalid_payload)
+    invalid_payload_hash = hashlib.sha256(invalid_payload_bytes).hexdigest()
+
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rrd,
+            "canonical_replay_output_projection",
+            lambda *_args: copy.deepcopy(invalid_payload),
+        )
+        capture.capture_equilibrium(sim, result)
+
+    if persistent:
+        assert _persistent_artifact_count(db_path, artifact) == 1
+
+        def stored_authority_row() -> tuple[bytes, str]:
+            with sqlite3.connect(db_path) as conn:
+                row = conn.execute(
+                    f"SELECT payload_bytes, payload_sha256 "
+                    f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                    (key_hash,),
+                ).fetchone()
+            assert row is not None
+            return bytes(row[0]), str(row[1])
+
+        stored_before = stored_authority_row()
+        assert stored_before == (invalid_payload_bytes, invalid_payload_hash)
+    else:
+        entry = capture._entries[key_hash]
+        assert entry["payload"] == invalid_payload
+        assert entry["payload_hash"] == invalid_payload_hash
+    assert capture.last_cache_state is None
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision,
+        match="unrecognized",
+    ):
+        capture._lookup_optional(artifact, key)
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision,
+        match="unrecognized",
+    ):
+        capture.capture_equilibrium(sim, result)
+    if persistent:
+        assert stored_authority_row() == stored_before
+    else:
+        assert capture._entries[key_hash]["payload"] == invalid_payload
+        assert capture._entries[key_hash]["payload_hash"] == invalid_payload_hash
 
 
 class _MemoryInterpolationCandidates:
@@ -14447,6 +14601,51 @@ def test_attached_pt1_exact_reader_hits_without_optional_indexes(
         replay._lookup("freeze_gate_curve", json.loads(key_bytes))
         == expected_payload
     )
+    assert replay.hits == 1
+
+
+def test_attached_pt1_exact_reader_ignores_unused_invalid_utf8_text(
+    tmp_path: Path,
+) -> None:
+    base_db = tmp_path / "attached-invalid-utf8-extra-column.sqlite"
+    local_db = tmp_path / "attached-invalid-utf8-reader.sqlite"
+    capture, _sim, _fO2, _curve = _capture_pt0_gate_curve(
+        base_db,
+        solidus_T_C=1100.0,
+    )
+    key_hash = str(capture.capture_sequence[-1]["hash"])
+    key = copy.deepcopy(capture.capture_sequence[-1]["key"])
+    with sqlite3.connect(base_db) as conn:
+        (stored_payload_bytes,) = conn.execute(
+            f"SELECT payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        expected_payload = json.loads(bytes(stored_payload_bytes))
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN unused_invalid_text TEXT"
+        )
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET unused_invalid_text = CAST(X'80' AS TEXT) "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        )
+        invalid_text_row = conn.execute(
+            f"SELECT typeof(unused_invalid_text), "
+            f"CAST(unused_invalid_text AS BLOB) "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert invalid_text_row == ("text", b"\x80")
+
+    replay = PT0DeterminismStore(
+        "replay",
+        db_path=local_db,
+        read_only_base_db_path=base_db,
+    )
+    assert replay._lookup("freeze_gate_curve", key) == expected_payload
     assert replay.hits == 1
 
 
