@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import re
 import subprocess
@@ -3920,42 +3921,12 @@ def test_web_projection_does_not_advance_until_campaign_complete_session():
         return projector, session
 
     projector, session = started_session(until_campaign_complete=True)
-    baseline_projector, baseline_session = started_session(
-        until_campaign_complete=False
-    )
 
     sim = session.simulator
     before_steps = len(session._step_results)
     before_campaign = sim.melt.campaign
     before_record = copy.deepcopy(sim.record)
     assert not session.is_complete()
-
-    # At the accepted b-1310 base, an ordinary zero-hour session takes no
-    # steps and its projection rewrites cost_rollup. Use that projection as
-    # the exact expected value for this one pre-existing record side effect.
-    execute_session = web_events.RunExecutor.execute_session
-
-    def base_execute_session(executor, current_session, **kwargs):
-        kwargs.pop("project_only", None)
-        return execute_session(executor, current_session, **kwargs)
-
-    with pytest.MonkeyPatch.context() as base_path:
-        base_path.setattr(
-            web_events.RunExecutor,
-            "execute_session",
-            base_execute_session,
-        )
-        baseline_payload = web_events._full_runner_payload(
-            baseline_session,
-            projector=baseline_projector,
-            status="partial",
-            reason="cancelled",
-            error_message="",
-        )
-    expected_record = copy.deepcopy(before_record)
-    expected_record.cost_rollup = copy.deepcopy(
-        baseline_session.simulator.record.cost_rollup
-    )
 
     payload = web_events._full_runner_payload(
         session,
@@ -3967,10 +3938,36 @@ def test_web_projection_does_not_advance_until_campaign_complete_session():
 
     assert len(session._step_results) == before_steps
     assert sim.melt.campaign is before_campaign
-    assert sim.record == expected_record
-    assert payload["run_metadata"].get("run_flags") == baseline_payload[
-        "run_metadata"
-    ].get("run_flags")
+    # Captured from the accepted b-1310 base e26c173b0 with the same ordinary
+    # zero-hour projection scenario. This pins green's cost_rollup rewrite
+    # independently of the candidate projection under test.
+    expected_cost_rollup_sha256 = (
+        "5265f73631d3db5a4bc3f63dd787ef5270336b34d0e664366fb791a93561ee51"
+    )
+    actual_cost_rollup_sha256 = hashlib.sha256(
+        json.dumps(
+            sim.record.cost_rollup,
+            sort_keys=True,
+            allow_nan=False,
+        ).encode()
+    ).hexdigest()
+    assert actual_cost_rollup_sha256 == expected_cost_rollup_sha256
+
+    before_record_without_rollup = copy.deepcopy(before_record.__dict__)
+    before_record_without_rollup.pop("cost_rollup")
+    actual_record_without_rollup = copy.deepcopy(sim.record.__dict__)
+    actual_record_without_rollup.pop("cost_rollup")
+    assert json.dumps(
+        actual_record_without_rollup,
+        sort_keys=True,
+        allow_nan=True,
+        default=str,
+    ) == json.dumps(
+        before_record_without_rollup,
+        sort_keys=True,
+        allow_nan=True,
+        default=str,
+    )
     assert "run_flags" not in payload["run_metadata"]
     assert not session.is_complete()
 
@@ -4003,9 +4000,7 @@ def test_recorded_document_on_unstarted_session_passes_through_flags():
     ).encode()
 
 
-def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes(
-    monkeypatch,
-):
+def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
     refusal_by_species = {
         "Mg": {
             "hot_wall": {
@@ -4075,24 +4070,15 @@ def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes(
     projector, session = make_session()
     actual = project(projector, session)
 
-    green_projector, green_session = make_session()
-    execute_session = web_events.RunExecutor.execute_session
-
-    def green_execute_session(executor, current_session, **kwargs):
-        kwargs.pop("project_only", None)
-        return execute_session(executor, current_session, **kwargs)
-
-    with monkeypatch.context() as green_path:
-        green_path.setattr(
-            web_events.RunExecutor,
-            "execute_session",
-            green_execute_session,
-        )
-        expected = project(green_projector, green_session)
-
     assert session.operator_decisions() == [operator_decision]
-    assert json.dumps(actual, sort_keys=True, allow_nan=False).encode() == (
-        json.dumps(expected, sort_keys=True, allow_nan=False).encode()
+    # Captured from the accepted b-1310 base e26c173b0 with this exact fixture.
+    # Hashing the full canonical payload catches any sticking or shadow-trace
+    # drift without comparing two calls to the candidate implementation.
+    actual_sha256 = hashlib.sha256(
+        json.dumps(actual, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    assert actual_sha256 == (
+        "19ed3592faecc18cd5fa0b471a327cc7ca1a541ac4a88243c6121301b43565e1"
     )
 
 
