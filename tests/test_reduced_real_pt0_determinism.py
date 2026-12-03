@@ -8120,10 +8120,16 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
         cold_store
     )
     assert cold_calls > 0
-    _capture_interpolation_class_guard_neighbors(cold_store)
+    warm_base_store = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / "interpolation-class-neighbors.sqlite",
+    )
+    _capture_interpolation_class_guard_neighbors(warm_base_store)
 
     attempted_interpolations: list[Mapping[str, Any]] = []
-    production_attempt = rrd.attempt_cached_interpolation
+    import simulator.reduced_real_cache_interpolation as interpolation
+
+    production_attempt = interpolation.attempt_cached_interpolation
 
     def record_interpolation_attempt(
         query_key: Mapping[str, Any],
@@ -8151,7 +8157,7 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
         return decoded
 
     monkeypatch.setattr(
-        rrd,
+        interpolation,
         "attempt_cached_interpolation",
         record_interpolation_attempt,
     )
@@ -8163,7 +8169,7 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
     warm_store = PT0DeterminismStore(
         "capture",
         db_path=tmp_path / "interpolation-class-warm.sqlite",
-        read_only_base_db_path=cold_store.persistent_path,
+        read_only_base_db_path=warm_base_store.persistent_path,
     )
     warm_sim, warm_snapshot, warm_calls = _run_interpolation_class_guard_hour(
         warm_store,
@@ -8288,7 +8294,9 @@ def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
         replay_interpolation_into_flux=True,
         run_step=False,
     )
-    interpolated = warm_store.cached_equilibrium(sim)
+    # Retrieve the evidence-only estimate, then pass it to the flux host to
+    # verify that the consumer forces a live equilibrium solve.
+    interpolated = warm_store.cached_equilibrium(sim, flux_consumer=False)
     assert interpolated is not None
     assert is_interpolated_equilibrium(
         interpolated,

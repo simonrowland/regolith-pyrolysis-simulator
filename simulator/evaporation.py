@@ -1640,12 +1640,17 @@ def _provider_resolved_flux_species(
     flux_overlay: Mapping[str, Any] | None = None,
     *,
     provider_status: Any,
+    projected_supply_kg_hr: Mapping[str, Any] | None = None,
 ) -> frozenset[str]:
     """Return ok-response rates and independent selector zero proofs."""
-    projected = project_publisher_vapour_rates(diagnostic)
+    supply = (
+        projected_supply_kg_hr
+        if isinstance(projected_supply_kg_hr, Mapping)
+        else project_publisher_vapour_rates(diagnostic).supply_kg_hr
+    )
     status_name = str(provider_status or '').strip().lower()
     resolved = (
-        {str(species) for species in projected.supply_kg_hr}
+        {str(species) for species in supply}
         if status_name == 'ok'
         else set()
     )
@@ -1854,6 +1859,7 @@ def _provider_response_refusal(
     provider_unavailable: Mapping[str, str],
     *,
     provider_warnings: Iterable[str] = (),
+    capacity_solve: bool = False,
 ) -> EvaporationFluxRefusal | None:
     """Preserve request failures while allowing explicit local outcomes."""
     status_name = str(status or '').strip().lower()
@@ -1862,22 +1868,29 @@ def _provider_response_refusal(
         diagnostic,
     ):
         return None
-    named_species = diagnostic.get('species')
-    species_named_refusal = (
-        status_name in {'refused', 'unavailable'}
-        and named_species is not None
-        and str(named_species) in provider_unavailable
-        and not diagnostic.get('reason')
-        and not diagnostic.get('missing_alpha')
-    )
-    local_typed_outcome = (
-        not diagnostic.get('reason')
-        and not diagnostic.get('missing_alpha')
-        and bool(provider_unavailable)
-    )
-    if species_named_refusal or local_typed_outcome:
-        return None
     reason = str(diagnostic.get('reason') or '').strip()
+    if capacity_solve:
+        # Consume the recorder's classification for the provider's named
+        # species; a peer's matching reason cannot localize this refusal.
+        named_species_reason = provider_unavailable.get(
+            str(diagnostic.get('species') or '')
+        )
+        named_stoich_refusal = (
+            status_name == 'refused'
+            and reason == INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC
+            and named_species_reason in {
+                reason,
+                INVALID_EVAPORATION_STOICHIOMETRY_REASON,
+            }
+            and not diagnostic.get('missing_alpha')
+        )
+        local_typed_outcome = (
+            not reason
+            and not diagnostic.get('missing_alpha')
+            and bool(provider_unavailable)
+        )
+        if named_stoich_refusal or local_typed_outcome:
+            return None
     missing_transport = diagnostic.get('missing_transport_parameters', {})
     if not reason and isinstance(missing_transport, Mapping) and missing_transport:
         warnings = tuple(str(warning) for warning in provider_warnings)
@@ -2032,6 +2045,7 @@ class _CapacityProviderTrialDecision:
     late_member_unavailable_by_species: Mapping[str, str]
     refusal: EvaporationFluxRefusal | None
     exclusion_notice: Mapping[str, Any] | None
+    rates_for_capacity_solve: Mapping[str, float]
 
 
 def _capacity_provider_trial_decision(
@@ -2042,34 +2056,33 @@ def _capacity_provider_trial_decision(
     *,
     expected_species: Iterable[str],
     selector_overlay: Mapping[str, Any],
-    final_debit_rates: Mapping[str, Any] | None = None,
-    publisher_zero_proof_diagnostic: Mapping[str, Any] | None = None,
+    liquid_fraction_factor: float,
+    fe_residual_kg_hr: float | None,
+    cleaned_melt_kg: Mapping[str, float],
+    available_o2_kg: float,
     provider_warnings: Iterable[str] = (),
 ) -> _CapacityProviderTrialDecision:
     """Own post-dispatch availability, resolved evidence, bound, and refusal."""
     expected_species = frozenset(str(species) for species in expected_species)
-    final_debit_rates = (
-        final_debit_rates
-        if isinstance(final_debit_rates, Mapping)
-        else (diagnostic.get('evaporation_flux_kg_hr') or {})
+    projected_rates = project_publisher_vapour_rates(
+        diagnostic,
+        liquid_fraction_factor=liquid_fraction_factor,
+        fe_residual_kg_hr=fe_residual_kg_hr,
     )
-    zero_proofs = (
-        publisher_zero_proof_diagnostic
-        if isinstance(publisher_zero_proof_diagnostic, Mapping)
-        else diagnostic
+    supply_rates: dict[str, float] = {}
+    rates_for_capacity_solve = host._analytic_evaporation_depletion_rates(
+        projected_rates.supply_kg_hr,
+        dt_hr=1.0,
+        phase_scalar=1.0,
+        cleaned_melt_kg=cleaned_melt_kg,
+        available_o2_kg=available_o2_kg,
+        supply_out=supply_rates,
     )
     resolved_provider_species = _provider_resolved_flux_species(
-        {
-            'evaporation_flux_kg_hr': final_debit_rates,
-            'zero_net_evaporation_flux': zero_proofs.get(
-                'zero_net_evaporation_flux'
-            ),
-            'below_threshold_evaporation_flux': zero_proofs.get(
-                'below_threshold_evaporation_flux'
-            ),
-        },
+        diagnostic,
         overlay,
         provider_status=status,
+        projected_supply_kg_hr=supply_rates,
     )
     unavailable = _record_unavailable_provider_flux_channels(
         host,
@@ -2084,6 +2097,7 @@ def _capacity_provider_trial_decision(
         diagnostic,
         unavailable,
         provider_warnings=provider_warnings,
+        capacity_solve=True,
     )
     if whole_response_refusal is not None:
         return _CapacityProviderTrialDecision(
@@ -2091,6 +2105,7 @@ def _capacity_provider_trial_decision(
             late_member_unavailable_by_species={},
             refusal=whole_response_refusal,
             exclusion_notice=None,
+            rates_for_capacity_solve=dict(rates_for_capacity_solve),
         )
     late_member_unavailable = _frozen_member_unavailable_by_species(
         host,
@@ -2129,6 +2144,7 @@ def _capacity_provider_trial_decision(
         late_member_unavailable_by_species=late_member_unavailable,
         refusal=refusal,
         exclusion_notice=exclusion_notice,
+        rates_for_capacity_solve=dict(rates_for_capacity_solve),
     )
 
 
@@ -2729,28 +2745,6 @@ class EvaporationMixin:
             )
             or ''
         ).strip().lower()
-        provider_refusal_species = set()
-        if isinstance(provider_diagnostic, Mapping):
-            invalid_stoich = provider_diagnostic.get(
-                INVALID_STOICHIOMETRY_BY_SPECIES_DIAGNOSTIC, {}
-            )
-            if isinstance(invalid_stoich, Mapping):
-                provider_refusal_species.update(
-                    str(species) for species in invalid_stoich
-                )
-            named_species = provider_diagnostic.get('species')
-            if (
-                provider_status_name in {'refused', 'unavailable'}
-                and named_species is not None
-                and not _transport_only_unavailable_result(
-                    provider_status_name,
-                    provider_diagnostic,
-                )
-            ):
-                provider_refusal_species.add(str(named_species))
-        provider_refusal_requested = bool(
-            provider_refusal_species.intersection(pressures)
-        )
         evidence = {
             'batch_channel_states': channel_states,
             'net_driving_force_by_species': dict(
@@ -2766,13 +2760,6 @@ class EvaporationMixin:
                 state, refusal_codes.get(str(species))
             )
         }
-        hard_channel_refusal = bool(channel_states) and all(
-            state == 'refusal'
-            and not _channel_is_typed_non_debit(
-                state, refusal_codes.get(str(species))
-            )
-            for species, state in channel_states.items()
-        )
         if not error:
             requested = (
                 frozenset(str(species) for species in requested_species_ids)
@@ -2841,8 +2828,11 @@ class EvaporationMixin:
                 not pressures
                 and provider_zero_reason
                 and overlay.get('batch_pa_by_species')
-                and not unavailable_species
+                and not capacity_solve
             ):
+                # Match the base's pre-provider empty-map return. A stored
+                # PressureValue can accompany a local refusal or upper
+                # bound, and is not wall-supply physical-zero proof.
                 return _VapourBatchResolutionOutcome(
                     resolved_species,
                     str(provider_zero_reason),
@@ -2884,25 +2874,15 @@ class EvaporationMixin:
                 not provider_was_called and bool(dispatchable_species)
             )
         else:
-            # Live evaporation keeps typed non-debit channels alongside
-            # species-local unavailable channels in the flagged tier. An
-            # eligible pressure is evidence only before dispatch; after an
-            # explicit provider-local failure, an omitted peer did not resolve.
+            # Live evaporation follows the base's status-based terminal
+            # behavior. A successful dispatch with unavailable species stays
+            # flagged even when no provider rate resolves.
             has_resolving_channel = bool(
                 resolved_species
-                or (
-                    dispatchable_species
-                    and (not provider_was_called or not provider_refusal_requested)
-                )
+                or dispatchable_species
                 or typed_non_debit_species
             )
         no_resolving_channel = not has_resolving_channel
-        provider_refusal_without_resolution = (
-            not capacity_solve
-            and provider_was_called
-            and provider_refusal_requested
-            and no_resolving_channel
-        )
         if (
             not error
             and not no_resolving_channel
@@ -2918,14 +2898,21 @@ class EvaporationMixin:
         if (
             not capacity_solve
             and not error
-            and unavailable_species
-            and not hard_channel_refusal
-            and not provider_refusal_without_resolution
-            and not positive_langmuir_drive
+            and (
+                provider_status_name == 'ok'
+                or (provider_status_name == '' and unavailable_species)
+                or _transport_only_unavailable_result(
+                    provider_status_name,
+                    provider_diagnostic or {},
+                )
+            )
             and not failed_surface_closure
         ):
             return _VapourBatchResolutionOutcome(
-                resolved_species, 'unresolved_species', evidence, None
+                resolved_species,
+                'unresolved_species' if unavailable_species else None,
+                evidence,
+                None,
             )
         if capacity_solve and not error and not unavailable_species:
             return _VapourBatchResolutionOutcome(

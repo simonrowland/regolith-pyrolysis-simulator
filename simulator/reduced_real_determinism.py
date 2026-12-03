@@ -1338,7 +1338,12 @@ class PT0DeterminismStore:
         )
         sim._last_reduced_real_cache_state = self.last_cache_state
 
-    def cached_equilibrium(self, sim: Any) -> EquilibriumResult | None:
+    def cached_equilibrium(
+        self,
+        sim: Any,
+        *,
+        flux_consumer: bool = True,
+    ) -> EquilibriumResult | None:
         if not self.write_through_enabled:
             return None
         if not self._cached_real_binding_eligible(sim):
@@ -1351,7 +1356,7 @@ class PT0DeterminismStore:
             physics_bucket_key=canonical_physics_bucket_key_from_replay_key(key),
             sim=sim,
             return_decoded=True,
-            flux_consumer=True,
+            flux_consumer=flux_consumer,
         )
         if payload is None:
             return None

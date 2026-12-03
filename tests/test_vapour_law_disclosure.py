@@ -3618,7 +3618,7 @@ class _DisclosureHitStore:
         accept_stored_memo({"law_disclosures": self.disclosures})
         return {"status": "replayed"}
 
-    def cached_equilibrium(self, _sim):
+    def cached_equilibrium(self, _sim, *, flux_consumer=False):
         self.calls.append("cached_equilibrium")
         accept_stored_memo({"law_disclosures": self.disclosures})
         return {"status": "cached"}

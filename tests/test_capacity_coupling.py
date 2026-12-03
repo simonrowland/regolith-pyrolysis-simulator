@@ -218,6 +218,18 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             "Fe": "unavailable_transport",
             "Si": "not_requested",
         }),
+        ("provider_refusal_sole_carrier", {
+            "Fe": "provider_refusal",
+            "Si": "not_requested",
+        }),
+        ("selected_peer_omitted", {
+            "Fe": "provider_refusal",
+            "Na": "selected_omitted",
+        }),
+        ("named_provider_refusal+resolved", {
+            "Fe": "provider_named_refusal",
+            "Si": "resolved",
+        }),
         ("provider_refusal+resolved", {
             "Fe": "provider_refusal",
             "Si": "resolved",
@@ -290,6 +302,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 if peer_species != zero_species and peer_state in {
                     "resolved",
                     "provider_refusal",
+                    "provider_named_refusal",
                 }:
                     del state_by_species[peer_species]
                     state_by_species["SiO"] = peer_state
@@ -377,12 +390,9 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             for state in state_by_species.values()
             if state != "not_requested"
         )
-        case_live_should_refuse = case_capacity_should_refuse and (
-            "provider_refusal" in active_states
-            or (
-                bool(active_states)
-                and all(state == "unavailable_catalog" for state in active_states)
-            )
+        case_live_should_refuse = "provider_named_refusal" in active_states
+        case_step_should_refuse = (
+            case_capacity_should_refuse or case_live_should_refuse
         )
         expected_refusal_reason = (
             "capacity_member_closure_failure"
@@ -523,8 +533,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     )
 
             if (
-                case_name.startswith("provider_refusal+")
-                or case_name.endswith("+provider_refusal")
+                any(
+                    state in {"provider_refusal", "provider_named_refusal"}
+                    for state in state_by_species.values()
+                )
                 or "unavailable_parent" in state_by_species.values()
                 or "closure_proven_zero" in state_by_species.values()
             ):
@@ -536,7 +548,17 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 refused_species_ids = {
                     species
                     for species, state in state_by_species.items()
-                    if state == "provider_refusal"
+                    if state in {"provider_refusal", "provider_named_refusal"}
+                }
+                named_refusal_species_ids = {
+                    species
+                    for species, state in state_by_species.items()
+                    if state == "provider_named_refusal"
+                }
+                omitted_species_ids = {
+                    species
+                    for species, state in state_by_species.items()
+                    if state == "selected_omitted"
                 }
 
                 def capture_and_refuse_provider_channel(provider, request):
@@ -594,9 +616,50 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                             provider,
                             replace(request, control_inputs=controls),
                         )
+                        named_refusals_in_request = sorted(
+                            named_refusal_species_ids.intersection(requested)
+                        )
+                        if named_refusals_in_request:
+                            diagnostic = dict(result.diagnostic or {})
+                            diagnostic.update({
+                                "species": named_refusals_in_request[0],
+                                "reason": "invalid_stoich_by_species",
+                            })
+                            result = replace(
+                                result,
+                                status="refused",
+                                diagnostic=diagnostic,
+                            )
+                    if omitted_species_ids.intersection(requested):
                         diagnostic = dict(result.diagnostic or {})
+                        output_rates = dict(
+                            diagnostic.get("evaporation_flux_kg_hr", {}) or {}
+                        )
+                        below = diagnostic.get("below_threshold_evaporation_flux")
+                        zero_net = dict(
+                            diagnostic.get("zero_net_evaporation_flux", {}) or {}
+                        )
+                        for omitted_species in omitted_species_ids:
+                            output_rates.pop(omitted_species, None)
+                            zero_net.pop(omitted_species, None)
+                            if isinstance(below, Mapping):
+                                below = dict(below)
+                                below_rates = dict(
+                                    below.get("fluxes_kg_hr", {}) or {}
+                                )
+                                below_rates.pop(omitted_species, None)
+                                below["fluxes_kg_hr"] = below_rates
+                        diagnostic["evaporation_flux_kg_hr"] = output_rates
+                        diagnostic["zero_net_evaporation_flux"] = zero_net
+                        if isinstance(below, Mapping):
+                            diagnostic["below_threshold_evaporation_flux"] = below
+                        result = replace(result, diagnostic=diagnostic)
+                    diagnostic = dict(result.diagnostic or {})
+                    if refused_species_ids.intersection(requested):
                         provider_statuses.append({
                             "status": result.status,
+                            "species": diagnostic.get("species"),
+                            "reason": diagnostic.get("reason"),
                             "invalid_stoich_by_species": dict(
                                 diagnostic.get("invalid_stoich_by_species", {}) or {}
                             ),
@@ -620,6 +683,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 state in {
                     "unavailable_parent",
                     "provider_refusal",
+                    "provider_named_refusal",
                     "closure_proven_zero",
                 }
                 for state in state_by_species.values()
@@ -700,6 +764,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 "unavailable_parent",
                 "unavailable_transport",
                 "provider_refusal",
+                "provider_named_refusal",
             }
         }
         zero_by_physics = set(zero_species_ids)
@@ -724,15 +789,48 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             },
         )
         assert (capacity_refusal is not None) is case_capacity_should_refuse, case_name
-        assert (step_refusal is not None) is case_capacity_should_refuse, case_name
+        assert (step_refusal is not None) is case_step_should_refuse, case_name
         if case_live_should_refuse:
-            assert (
-                live_refusal.reason
-                == "vapour_batch_no_debiting_pressure_outcome"
-            ), case_name
+            assert live_refusal.reason == "invalid_stoich_by_species", case_name
+            assert step_refusal.reason == "invalid_stoich_by_species", case_name
+        if case_name == "named_provider_refusal+resolved":
+            assert any(
+                refused["status"] == "refused"
+                and refused["species"] == "Fe"
+                and refused["reason"] == "invalid_stoich_by_species"
+                for refused in provider_statuses
+            ), provider_statuses
+            capacity_availability = capacity_sim._vapour_batch_hour_availability
+            assert "Fe" in capacity_availability["restarted_unavailable_species"]
+            assert "Fe" not in provider_request_maps_by_path["capacity"][-1]
+            assert any(
+                notice.get("kind")
+                == "capacity_solve_excludes_unavailable_species"
+                for notice in capacity_overlay.get("notices", ())
+                if isinstance(notice, Mapping)
+            )
         if case_capacity_should_refuse:
             assert capacity_refusal.reason == expected_refusal_reason, case_name
-            assert step_refusal.reason == expected_refusal_reason, case_name
+        if case_name == "provider_refusal_sole_carrier":
+            assert live_flux is not None, case_name
+            assert provider_statuses and provider_statuses[0]["status"] == "ok"
+        if case_name == "selected_peer_omitted":
+            assert live_flux is not None, case_name
+            assert any(
+                "Na" in request
+                for request in provider_request_maps_by_path["live"]
+            ), provider_request_maps_by_path
+            assert all(
+                "Na" not in rates
+                for rates in provider_rates_by_path["live"]
+            ), provider_rates_by_path
+            live_notices = {
+                str(notice.get("species"))
+                for notice in live_overlay.get("notices", ())
+                if isinstance(notice, Mapping)
+                and notice.get("kind") == "vapour_batch_unresolved"
+            }
+            assert "Fe" in live_notices, case_name
 
         excluded_booking_species = set(unavailable)
         booked_excluded_species = sorted(
@@ -858,13 +956,14 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     },
                 )
 
-        if case_name.startswith("provider_refusal+") or case_name.endswith(
-            "+provider_refusal"
+        if any(
+            state in {"provider_refusal", "provider_named_refusal"}
+            for state in state_by_species.values()
         ):
             refused_species_ids = {
                 species
                 for species, state in state_by_species.items()
-                if state == "provider_refusal"
+                if state in {"provider_refusal", "provider_named_refusal"}
             }
             for refused_species in refused_species_ids:
                 assert any(
@@ -898,6 +997,9 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             elif case_capacity_should_refuse:
                 assert capacity_refusal is not None, case_name
                 assert capacity_refusal.reason == expected_refusal_reason, case_name
+            elif "provider_named_refusal" in state_by_species.values():
+                assert live_refusal is not None, case_name
+                assert capacity_result is not None, case_name
             else:
                 assert live_flux is not None, case_name
                 assert capacity_result is not None, case_name
@@ -956,6 +1058,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         "resolved",
                         "closure_proven_zero",
                         "provider_refusal",
+                        "provider_named_refusal",
                     }
                     for state in state_by_species.values()
                 )
@@ -1075,7 +1178,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             assert provider_states_by_path["capacity"]
             live_dispatch_expected = any(
                 species not in zero_by_physics
-                and state in {"resolved", "provider_refusal"}
+                and state in {
+                    "resolved",
+                    "provider_refusal",
+                    "provider_named_refusal",
+                }
                 for species, state in state_by_species.items()
             )
             assert len(provider_request_maps_by_path["live"]) == len(
@@ -1226,6 +1333,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 "unavailable_parent",
                 "unavailable_transport",
                 "provider_refusal",
+                "provider_named_refusal",
             }
         }
         if len(unavailable) != 1:
@@ -3097,8 +3205,13 @@ def test_capacity_exclusion_set_ignores_unrequested_notice_and_pressure():
     from simulator.evaporation import _capacity_provider_trial_decision
 
     def decide(overlay):
+        def keep_supply_rates(rates, *, supply_out, **_kwargs):
+            supply_out.update(rates)
+            return dict(rates)
+
         host = SimpleNamespace(
             melt=SimpleNamespace(hour=0),
+            _analytic_evaporation_depletion_rates=keep_supply_rates,
             _vapour_batch_identity="batch-na-only",
             _vapour_batch_hour_availability={
                 "batch_identity": "batch-na-only",
@@ -3116,6 +3229,10 @@ def test_capacity_exclusion_set_ignores_unrequested_notice_and_pressure():
             overlay,
             expected_species={"Na"},
             selector_overlay={},
+            liquid_fraction_factor=1.0,
+            fe_residual_kg_hr=None,
+            cleaned_melt_kg={},
+            available_o2_kg=0.0,
         )
 
     unrequested_notice = decide({

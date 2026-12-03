@@ -8362,35 +8362,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             result = provider.dispatch(request)
             diagnostic = dict(result.diagnostic or {})
-            # Debit vector only. Rates at or below the 1e-12 kg/h floor
-            # stay out of this solve so the partials stay on the published
-            # flux closure. Wall supply reads the live publisher diagnostic
-            # after this solve, which keeps those rates.
-            rates = {
-                species: float(rate) * liquid_fraction_factor
-                for species, rate in dict(
-                    (result.diagnostic or {}).get(
-                        'evaporation_flux_kg_hr', {}
-                    ) or {}
-                ).items()
-            }
             residual_fe_mol = getattr(
                 self,
                 '_native_fe_vapor_residual_capacity_mol_this_hr',
                 None,
             )
-            if residual_fe_mol is not None and 'Fe' in rates:
-                rates['Fe'] = min(
-                    rates['Fe'],
-                    max(0.0, float(residual_fe_mol))
-                    * solver_molar_masses.get('Fe', 0.0),
-                )
-            rates = self._analytic_evaporation_depletion_rates(
-                rates,
-                dt_hr=1.0,
-                phase_scalar=1.0,
-                cleaned_melt_kg=frozen_cleaned_melt_kg,
-                available_o2_kg=frozen_overhead_o2_kg,
+            fe_residual_kg_hr = (
+                max(0.0, float(residual_fe_mol))
+                * solver_molar_masses.get('Fe', 0.0)
+                if residual_fe_mol is not None
+                else None
             )
             provider_decision = _capacity_provider_trial_decision(
                 self,
@@ -8399,10 +8380,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 iteration_overlay,
                 expected_species=iteration_flux_pressures or {},
                 selector_overlay=selection_flux_overlay,
-                final_debit_rates=rates,
-                publisher_zero_proof_diagnostic=diagnostic,
+                liquid_fraction_factor=liquid_fraction_factor,
+                fe_residual_kg_hr=fe_residual_kg_hr,
+                cleaned_melt_kg=frozen_cleaned_melt_kg,
+                available_o2_kg=frozen_overhead_o2_kg,
                 provider_warnings=getattr(result, 'warnings', ()) or (),
             )
+            rates = dict(provider_decision.rates_for_capacity_solve)
             if provider_decision.late_member_unavailable_by_species:
                 restart_or_refuse_capacity_members(
                     provider_decision.unavailable_by_species,
@@ -8416,7 +8400,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         provider_decision.late_member_unavailable_by_species
                     ),
                 )
-            diagnostic['vapour_batch_flux_overlay'] = iteration_overlay
             provider_refusal = provider_decision.refusal
             if provider_refusal is not None:
                 raise provider_refusal
@@ -10820,7 +10803,16 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 and getattr(store, 'write_through_enabled', False)
             )
             if cache_write_through and not bypass_interpolation:
-                cached_result = store.cached_equilibrium(self)
+                cached_result = store.cached_equilibrium(
+                    self,
+                    flux_consumer=bool(
+                        getattr(
+                            self,
+                            '_equilibrium_flux_consumer_this_hour',
+                            True,
+                        )
+                    ),
+                )
                 if cached_result is not None:
                     from simulator.reduced_real_cache_interpolation import (
                         is_interpolated_equilibrium,
@@ -17102,7 +17094,25 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # --- 4. Thermodynamic equilibrium ---
         # Query the melt backend for phase assemblage, activities,
         # and vapor pressures at the post-source, post-native composition.
-        equilibrium = self._get_equilibrium()
+        previous_flux_consumer = getattr(
+            self,
+            '_equilibrium_flux_consumer_this_hour',
+            None,
+        )
+        had_previous_flux_consumer = hasattr(
+            self,
+            '_equilibrium_flux_consumer_this_hour',
+        )
+        self._equilibrium_flux_consumer_this_hour = evaporation_campaign
+        try:
+            equilibrium = self._get_equilibrium()
+        finally:
+            if had_previous_flux_consumer:
+                self._equilibrium_flux_consumer_this_hour = (
+                    previous_flux_consumer
+                )
+            else:
+                del self._equilibrium_flux_consumer_this_hour
         if evaporation_campaign:
             from simulator.evaporation import (
                 _solve_live_equilibrium_after_interpolated_hit,
