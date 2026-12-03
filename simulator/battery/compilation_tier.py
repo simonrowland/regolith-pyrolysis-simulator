@@ -3774,7 +3774,7 @@ def predict_thermo_attempt(
             try:
                 (
                     predicted,
-                    crossing_K,
+                    fusion_verdict,
                     crossing_error,
                 ) = _janaf_fusion_entropy_with_crossing_reason(
                     identity.species.formula, temperature_K, polymorph
@@ -3800,14 +3800,17 @@ def predict_thermo_attempt(
                         authority=authority,
                     )
                 )
-            elif temperature_K != crossing_K:
+            elif (
+                fusion_verdict is not None
+                and temperature_K != fusion_verdict.crossing_K
+            ):
                 notice_list.append(
                     Notice(
                         kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
                         affected_quantities=(quantity,),
                         reason="janaf_fusion_transition_off_equilibrium",
                         origin=origin,
-                        band=f"fusion crossing at {crossing_K} K",
+                        band=fusion_verdict.band_diagnostic,
                         authority=authority,
                     )
                 )

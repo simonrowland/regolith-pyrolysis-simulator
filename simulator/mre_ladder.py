@@ -16,7 +16,7 @@ from simulator.chemistry.ellingham_thermo import (
     ellingham_segment_for_temperature,
 )
 from simulator.physical_constants import FARADAY
-from simulator.reference_data.janaf import janaf_fusion_energy, _fusion_table_points
+from simulator.reference_data.janaf import janaf_fusion_energy
 from simulator.scalar_boundary import is_declared_real_scalar
 
 # Static decomposition voltages at ~1873 K / ~1600 C (V).
@@ -206,6 +206,7 @@ def mre_decomposition_voltage_reference(
                         and f"{oxide}(l)" not in segment.phase_basis
                     ):
                         fusion = janaf_fusion_energy(fusion_key, T_K)
+                        fusion_verdict_detail = fusion.band_diagnostic
                         # Premise: mu_l = mu_cr + dG_fus on the pure-liquid
                         # activity standard. For n_ox mol oxide per mol O2,
                         # dG_liq = dG_cr + n_ox*dG_fus, hence E_liq = E_cr
@@ -218,21 +219,15 @@ def mre_decomposition_voltage_reference(
                             segment.n_ox * float(fusion.delta_g_fus_kJ_per_mol)
                             * 1000.0 / (4.0 * FARADAY)
                         )
-                        # Below the stable-liquid band, this is a metastable
-                        # liquid-standard extension, not certified liquid data.
-                        liquid_points, _ = _fusion_table_points(fusion.liquid_table)
-                        liquid_low = max(
-                            fusion.melting_temperature_K,
-                            fusion.accepted_melting_temperature_K,
-                        )
-                        if T_K < liquid_low:
+                        if fusion.liquid_standard_certification == "outside":
                             authoritative = False
                             status = (
-                                "out_of_domain:metastable_liquid_standard;"
+                                f"out_of_domain:{fusion.liquid_status}_liquid_standard;"
                                 "authority_level=extrapolated;"
-                                f"certified_band_K=[{liquid_low},{liquid_points[-1][0]}];"
-                                f"tables={fusion.crystal_table}/{fusion.liquid_table}"
+                                f"{fusion_verdict_detail}"
                             )
+                        else:
+                            status = f"{status} ({fusion_verdict_detail})"
                 except ValueError as exc:
                     # The liquid-standard term cannot be computed. d-019
                     # refuses that quantity and does not invent a voltage,
