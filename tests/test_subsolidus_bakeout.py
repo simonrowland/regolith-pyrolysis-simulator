@@ -770,9 +770,7 @@ def test_joint_release_stays_within_pipe_capacity():
     # at pipe capacity. That ceiling is not the species-balance pressure:
     # as q_i -> 0, the surface pressure tends to its sinks while the ceiling
     # remains 1 Pa. Keep the persisted vector tied to the balance owner.
-    expected_surface_partials_Pa = sim._surface_backpressure_vector_for_flux(
-        combined
-    )
+    surface_balance = sim._surface_backpressure_diagnostic
     # Premise: the SO2 Hertz–Knudsen source gives q=K(P_eq-p), with
     # K=alpha*A/sqrt(2*pi*M*R*T) in mol/(s Pa). The C0 extent and pipe
     # admission scales multiply q, so they multiply K by the same dimensionless
@@ -787,15 +785,28 @@ def test_joint_release_stays_within_pipe_capacity():
             * GAS_CONSTANT_J_MOL_K * temperature_K
         )
     )
-    surface_balance = sim._surface_backpressure_diagnostic
     so2_escape_C = surface_balance["conductance_mol_s_Pa"]["SO2"]
     so2_sink_Pa = surface_balance["sink_pressures_Pa"]["SO2"]
     so2_closed_form_Pa = (
         so2_surface_K * p_eq + so2_escape_C * so2_sink_Pa
     ) / (so2_surface_K + so2_escape_C)
-    assert so2_closed_form_Pa == pytest.approx(0.33469198, abs=5e-9)
-    assert expected_surface_partials_Pa["SO2"] == pytest.approx(
-        so2_closed_form_Pa, abs=5e-9
+    expected_surface_partials_Pa = {"SO2": so2_closed_form_Pa}
+    for species, rate_kg_hr in combined.species_kg_hr.items():
+        if species == "SO2" or rate_kg_hr <= 0.0:
+            continue
+        q_mol_s = rate_kg_hr / _molar(species) / 3600.0
+        escape_C = surface_balance["conductance_mol_s_Pa"][species]
+        sink_Pa = surface_balance["sink_pressures_Pa"][species]
+        expected_surface_partials_Pa[species] = sink_Pa + q_mol_s / escape_C
+    closed_form_surface_pressure_Pa = sum(
+        expected_surface_partials_Pa.values()
+    )
+    assert closed_form_surface_pressure_Pa == pytest.approx(
+        0.33469198, abs=5e-9
+    )
+    committed_surface_partials_Pa = sim._surface_backpressure_partials_Pa
+    assert committed_surface_partials_Pa == pytest.approx(
+        expected_surface_partials_Pa, abs=5e-9
     )
     expected_headspace = {
         species: pressure / 100.0
