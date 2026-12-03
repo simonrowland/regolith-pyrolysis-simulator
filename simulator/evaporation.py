@@ -2026,12 +2026,7 @@ class EvaporationMixin:
                 float(active_bound if active_bound is not None else fallback or 0.0),
             )
 
-        def _solve_coordinate(
-            species: str,
-            high: float,
-            *,
-            refresh_equilibrium_bound: bool = False,
-        ) -> dict[str, Any]:
+        def _solve_coordinate(species: str, high: float) -> dict[str, Any]:
             nonlocal flux, state, iterations
             low = sinks.get(species, 0.0)
 
@@ -2046,23 +2041,21 @@ class EvaporationMixin:
                     state['partial_pressures_Pa'].get(species, low)
                 )
 
-            if refresh_equilibrium_bound:
-                # Premise: this source's O2 coproduct contributes to pO2,
-                # and its catalog pO2 exponent is negative. As the candidate
-                # rate falls toward zero, pO2 falls and
-                # P_eq ∝ pO2**exponent rises, so a P_eq sampled at the lower
-                # endpoint can be below the zero-flux endpoint. Both bounds
-                # are Pa from the production resolver. Re-evaluate until its
-                # pressure bounds the endpoint; with no coproduct or a zero
-                # pO2 exponent, the first bound suffices.
-                for _ in range(max_iterations):
-                    high_residual = _residual_at_partial(high)
-                    if high_residual >= -tolerance_Pa:
-                        break
-                    refreshed_high = _active_equilibrium_bound(species, high)
-                    if refreshed_high <= high + tolerance_Pa:
-                        break
-                    high = refreshed_high
+            # Premise: this source's O2 coproduct contributes to pO2, and its
+            # catalog pO2 exponent is negative. As the candidate rate falls
+            # toward zero, pO2 falls and P_eq ∝ pO2**exponent rises, so a
+            # P_eq sampled at the lower endpoint can be below the zero-flux
+            # endpoint. Both bounds are Pa from the production resolver.
+            # Re-evaluate until its pressure bounds the endpoint; with no
+            # coproduct or a zero pO2 exponent, the first bound suffices.
+            for _ in range(max_iterations):
+                high_residual = _residual_at_partial(high)
+                if high_residual >= -tolerance_Pa:
+                    break
+                refreshed_high = _active_equilibrium_bound(species, high)
+                if refreshed_high <= high + tolerance_Pa:
+                    break
+                high = refreshed_high
 
             try:
                 root = self.overhead_model.solve_bounded_surface_partial_pressure(
@@ -2104,11 +2097,7 @@ class EvaporationMixin:
                     ),
                 )
 
-                root = _solve_coordinate(
-                    species,
-                    high,
-                    refresh_equilibrium_bound=True,
-                )
+                root = _solve_coordinate(species, high)
                 residual = float(root['residual_Pa'])
             else:
                 # Coupled source species and their coproducts share one

@@ -4654,21 +4654,6 @@ class CondensationModel:
                 wall_sticking_alpha_by_species,
                 accumulated_alpha_provenance,
             )
-            prior_source_classes = self.last_sticking_alpha_provenance_notice.get(
-                'source_classes',
-                (),
-            )
-            if isinstance(prior_source_classes, (list, tuple, set)):
-                sticking_notice['source_classes'] = sorted(
-                    {
-                        str(source_class)
-                        for source_class in (
-                            list(sticking_notice.get('source_classes', ()))
-                            + list(prior_source_classes)
-                        )
-                        if source_class
-                    }
-                )
             wall_carrier_authority_by_species: dict[str, dict[str, Any]] = {}
             wall_carrier_lineage_by_deposited_species: dict[str, Any] = {}
             for species, deposited_kg in wall_deposit_by_species.items():
@@ -8182,7 +8167,12 @@ def _wall_alpha_s(
     )
 
 
-def _sidecar_alpha_record(species: str, T_K: float | None = None) -> dict[str, Any]:
+def _sidecar_alpha_record(
+    species: str,
+    T_K: float | None = None,
+    *,
+    segment: PipeSegment | None = None,
+) -> dict[str, Any]:
     value_ref = (
         STICKING_FE_CONDENSATION_VALUE_REF
         if str(species) == 'Fe'
@@ -8203,6 +8193,7 @@ def _sidecar_alpha_record(species: str, T_K: float | None = None) -> dict[str, A
             f'{species}'
         ),
         T_K=T_K,
+        segment=segment,
     )
 
 
@@ -8312,7 +8303,7 @@ def _wall_alpha_record(
                 segment=segment,
                 source_class='material_liner_alpha',
             )
-    return _sidecar_alpha_record(species, T_K=T_K)
+    return _sidecar_alpha_record(species, T_K=T_K, segment=segment)
 
 
 
