@@ -2063,9 +2063,15 @@ class EvaporationMixin:
                     state['partial_pressures_Pa'].get(species, low)
                 )
 
+            # Coordinate roots must resolve to the same global pressure norm
+            # as the coupled residual; scaling by a trace species' tiny
+            # bracket can demand precision the 48-step physical bisection
+            # cannot provide and does not improve the published vector.
             coordinate_tolerance_Pa = (
                 self.overhead_model.surface_pressure_relative_tolerance_Pa(
-                    {'sink': low, 'equilibrium': high}
+                    candidate,
+                    state['partial_pressures_Pa'],
+                    sinks,
                 )
             )
             try:
