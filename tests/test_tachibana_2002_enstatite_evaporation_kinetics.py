@@ -387,6 +387,27 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             pressure_index
         ]
 
+    from simulator.battery.residue import _duration_seconds_with_source
+
+    tachibana_row = next(
+        observation
+        for observation in result.observations.values()
+        if observation.observation_id.startswith(
+            "tachibana-2002-enstatite-evaporation-kinetics::"
+            "tachibana_2002_table3_h2_2p0e6_mass_loss_fraction"
+        )
+        and observation.locator is not None
+        and observation.locator.note == "row=1"
+    )
+    duration_s, duration_source = _duration_seconds_with_source(
+        result.experiments[tachibana_row.experiment_id], tachibana_row
+    )
+    assert duration_s == 28800.0
+    assert duration_source == (
+        "point_conditions.duration_h (published_page=721, "
+        "pdf_page_index=8, table=3, row=1)"
+    )
+
     fraction_rows = {
         observation.locator.note.removeprefix("row="): observation
         for observation in result.observations.values()
