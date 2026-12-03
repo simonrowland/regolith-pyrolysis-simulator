@@ -1271,8 +1271,9 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     PN2_SWEEP. Per triage doc Option 1, this test now drives the
     simulator directly with CONTROLLED_O2 atmosphere where the floor
     DOES apply, preserving the lever-suppression assertion under the
-    right atmosphere semantics. Verifies the 1e-5 SiO drop still holds
-    via the proper finite-headspace path.
+    right atmosphere semantics. The check uses the solved same-step surface
+    pO2 and confirms that SiO equilibrium pressure follows its catalog
+    exponent while product release decreases.
     """
 
     from pathlib import Path
@@ -1289,7 +1290,9 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     )
     setpoints_data = yaml.safe_load((data_dir / "setpoints.yaml").read_text())
 
-    def _evolved_sio_kg_one_tick(*, pO2_mbar: float) -> float:
+    def _evolved_sio_kg_one_tick(
+        *, pO2_mbar: float
+    ) -> tuple[float, float, float]:
         sim = _build_sim(
             "lunar_mare_low_ti",
             vapor_pressure_data,
@@ -1324,19 +1327,47 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         si_mol = max(0.0, _si_product_mol_total() - initial_si_mol)
         from simulator.state import MOLAR_MASS
         si_molar_mass_kg_mol = MOLAR_MASS["Si"] / 1000.0
-        return si_mol * si_molar_mass_kg_mol
+        series = sim._last_evaporation_flux_diagnostic[
+            "evaporation_series_resistance"
+        ]["SiO"]
+        return (
+            si_mol * si_molar_mass_kg_mol,
+            float(sim._surface_backpressure_partials_Pa["O2"]) / 1.0e5,
+            float(series["P_eq_Pa"]),
+        )
 
     # pO2 ~vacuum: tiny floor, near hard-vacuum suppression.
-    no_suppress = _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
+    no_suppress, low_surface_pO2_bar, low_P_eq_Pa = (
+        _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
+    )
     # pO2 = 1 mbar: the lever asserts the 1/sqrt(pO2) Ellingham suppression.
-    o2_mode = _evolved_sio_kg_one_tick(pO2_mbar=1.0)
+    o2_mode, high_surface_pO2_bar, high_P_eq_Pa = (
+        _evolved_sio_kg_one_tick(pO2_mbar=1.0)
+    )
 
-    # pO2 is now applied once in VAPOR_PRESSURE.  The old <1e-5 guard encoded
-    # a double application: VP suppression plus a second flux-side pO2 factor.
-    # One 1e-6 mbar -> 1 mbar SiO suppression is ~1e-3.
-    assert o2_mode < no_suppress * 1.1e-3, (
+    # Premise: the SiO source row declares pO2_exponent=-1/2, so at equal
+    # temperature and activity P_eq=K*pO2**(-1/2). Dividing the two runs gives
+    # P_eq,high/P_eq,low=(pO2,high/pO2,low)**(-1/2); bar cancels in the ratio.
+    # Higher surface oxygen therefore lowers SiO equilibrium pressure. The
+    # product-mass ratio is not this pressure ratio: J also uses max(0,
+    # P_eq-P_bulk) and the same-step oxygen co-product changes P_bulk.
+    exponent = float(
+        condensation_module.VAPOR_PRESSURE_DATA["oxide_vapors"]["SiO"][
+            "pO2_exponent"
+        ]
+    )
+    assert low_surface_pO2_bar > 0.0
+    assert high_surface_pO2_bar > low_surface_pO2_bar
+    expected_pressure_ratio = (
+        high_surface_pO2_bar / low_surface_pO2_bar
+    ) ** exponent
+    assert high_P_eq_Pa / low_P_eq_Pa == pytest.approx(
+        expected_pressure_ratio, rel=1.0e-8
+    )
+    assert o2_mode < no_suppress, (
         f"o2_mode={o2_mode}, no_suppress={no_suppress}, "
-        f"ratio={o2_mode / max(no_suppress, 1e-300)}"
+        f"ratio={o2_mode / max(no_suppress, 1e-300)}, "
+        f"surface_pO2_bar={low_surface_pO2_bar}->{high_surface_pO2_bar}"
     )
 
 
