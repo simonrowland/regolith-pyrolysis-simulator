@@ -4521,9 +4521,11 @@ class CondensationModel:
                     for record in alpha_records
                 )
                 wall_sticking_alpha_provenance_by_species[species] = {
-                    str(record.get('segment', '')): dict(record)
-                    for record in alpha_records
-                    if record.get('segment')
+                    str(segment.name): dict(record)
+                    for segment, record in zip(
+                        candidate_segments,
+                        alpha_records,
+                    )
                 }
                 transport_notice = _transport_parameter_notice(
                     species,
@@ -8167,12 +8169,7 @@ def _wall_alpha_s(
     )
 
 
-def _sidecar_alpha_record(
-    species: str,
-    T_K: float | None = None,
-    *,
-    segment: PipeSegment | None = None,
-) -> dict[str, Any]:
+def _sidecar_alpha_record(species: str, T_K: float | None = None) -> dict[str, Any]:
     value_ref = (
         STICKING_FE_CONDENSATION_VALUE_REF
         if str(species) == 'Fe'
@@ -8193,7 +8190,6 @@ def _sidecar_alpha_record(
             f'{species}'
         ),
         T_K=T_K,
-        segment=segment,
     )
 
 
@@ -8303,7 +8299,7 @@ def _wall_alpha_record(
                 segment=segment,
                 source_class='material_liner_alpha',
             )
-    return _sidecar_alpha_record(species, T_K=T_K, segment=segment)
+    return _sidecar_alpha_record(species, T_K=T_K)
 
 
 
