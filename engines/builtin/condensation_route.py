@@ -383,13 +383,13 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             )
         )
 
+        live_available_o2_mol = float(
+            request.account_view.accounts.get(
+                "process.overhead_gas", {},
+            ).get("O2", 0.0)
+        )
         reservation = controls.get("overhead_o2_reservation")
         if not isinstance(reservation, Mapping):
-            available_o2_mol = float(
-                request.account_view.accounts.get(
-                    "process.overhead_gas", {},
-                ).get("O2", 0.0)
-            )
             single_route = CondensationRouteResult(
                 stage3_reactive_alkali_by_species={species: reaction},
                 wall_reaction_booking_by_species=(
@@ -397,7 +397,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 ),
             )
             reservation = single_route.reserve_overhead_oxygen(
-                available_o2_mol,
+                live_available_o2_mol,
                 species_order=(species,),
             )
         if reservation.get("status") != "ok":
@@ -867,6 +867,14 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 control_audit,
                 submitted_mol=submitted_o2_debit_mol,
                 reserved_mol=reserved_o2_debit_mol,
+            )
+        if submitted_o2_debit_mol > live_available_o2_mol:
+            return self._route_refusal(
+                "submitted_overhead_o2_exceeds_reservation",
+                control_audit,
+                submitted_mol=submitted_o2_debit_mol,
+                reserved_mol=reserved_o2_debit_mol,
+                available_mol=live_available_o2_mol,
             )
         if (
             submitted_o2_debit_mol != reserved_o2_debit_mol

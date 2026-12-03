@@ -6228,13 +6228,16 @@ class EvaporationMixin:
 
         reserve = getattr(route_result, 'overhead_o2_reservation', None)
         reserve_route = getattr(route_result, 'reserve_overhead_oxygen', None)
-        if reserve is None and callable(reserve_route):
+        if callable(reserve_route):
             overhead_o2_mol = float(
                 self.atom_ledger.mol_by_account('process.overhead_gas').get(
                     'O2', 0.0,
                 ) or 0.0
             )
-            reserve = reserve_route(overhead_o2_mol)
+            reserve = reserve_route(
+                overhead_o2_mol,
+                species_order=(species,),
+            )
         transition_meta = {
             'condensation_authority': dict(
                 getattr(route_result, 'condensation_authority_by_species', {})
