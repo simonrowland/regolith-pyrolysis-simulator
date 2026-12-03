@@ -331,7 +331,14 @@ from simulator.battery.leaderboard import leaderboard
 from simulator.battery.score import load_residuals_jsonl
 
 rows = load_residuals_jsonl(Path("data/battery/residuals.jsonl"))
-page = leaderboard(rows, engine="openimcc", level="row", order="best", limit=10)
+page = leaderboard(
+    rows,
+    reality_panel_path=Path("data/battery/reality-panels.json"),
+    engine="openimcc",
+    level="row",
+    order="best",
+    limit=10,
+)
 ```
 
 ### JSON schema: `battery-leaderboard.v1`

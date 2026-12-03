@@ -1018,6 +1018,27 @@ def _score_shard_worker_error_result(
     )
 
 
+def _parse_score_shard_order_record(
+    value: object,
+) -> tuple[str, int, int, int, str | None, str | None] | None:
+    if (
+        not isinstance(value, list)
+        or len(value) != 6
+        or not isinstance(value[0], str)
+        or any(type(item) is not int for item in value[1:4])
+        or any(item is not None and not isinstance(item, str) for item in value[4:])
+    ):
+        return None
+    return (
+        value[0],
+        value[1],
+        value[2],
+        value[3],
+        value[4],
+        value[5],
+    )
+
+
 def _initialize_score_worker(
     predict: Callable[..., EnginePrediction] | None,
     engine_cache_path_scope_state: tuple[bool, str | None] = (False, None),
@@ -1154,31 +1175,19 @@ def _materialize_failed_score_shard(
                         if (
                             not isinstance(payload, Mapping)
                             or is_store_stamp_payload(payload)
-                            or not isinstance(order_value, list)
-                            or len(order_value) != 6
-                            or not isinstance(order_value[0], str)
-                            or any(
-                                type(value) is not int for value in order_value[1:4]
-                            )
-                            or any(
-                                value is not None and not isinstance(value, str)
-                                for value in order_value[4:]
-                            )
                         ):
                             continue
-                        stable_order = (
-                            order_value[0],
-                            order_value[1],
-                            order_value[2],
-                            order_value[3],
-                        )
+                        order_record = _parse_score_shard_order_record(order_value)
+                        if order_record is None:
+                            continue
+                        stable_order = order_record[:4]
                         if stable_order in completed_orders:
                             continue
                         recovered_stream.append_payload_line(
                             line,
                             sort_order=stable_order,
-                            typed_numeric_value=order_value[4],
-                            typed_band_value=order_value[5],
+                            typed_numeric_value=order_record[4],
+                            typed_band_value=order_record[5],
                         )
                         completed_orders.add(stable_order)
         _score_store_with_decisions(
@@ -1420,33 +1429,18 @@ def _score_store_to_jsonl(
                                     or is_store_stamp_payload(payload)
                                 ):
                                     continue
-                                order_value = json.loads(order_file.readline())
-                                if (
-                                    not isinstance(order_value, list)
-                                    or len(order_value) != 6
-                                    or not isinstance(order_value[0], str)
-                                    or any(
-                                        type(value) is not int
-                                        for value in order_value[1:4]
-                                    )
-                                    or any(
-                                        value is not None and not isinstance(value, str)
-                                        for value in order_value[4:]
-                                    )
-                                ):
+                                order_record = _parse_score_shard_order_record(
+                                    json.loads(order_file.readline())
+                                )
+                                if order_record is None:
                                     raise ValueError(
                                         "score shard has an invalid serial-order entry"
                                     )
                                 stream.append_payload_line(
                                     line,
-                                    sort_order=(
-                                        order_value[0],
-                                        order_value[1],
-                                        order_value[2],
-                                        order_value[3],
-                                    ),
-                                    typed_numeric_value=order_value[4],
-                                    typed_band_value=order_value[5],
+                                    sort_order=order_record[:4],
+                                    typed_numeric_value=order_record[4],
+                                    typed_band_value=order_record[5],
                                 )
                             if order_file.read(1):
                                 raise ValueError(

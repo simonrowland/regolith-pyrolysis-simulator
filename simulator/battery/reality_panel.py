@@ -80,13 +80,21 @@ def load_reality_panel_report(path: Path) -> dict[str, object] | None:
     if not path.is_file():
         return None
     payload = json.loads(path.read_text(encoding="utf-8"))
+    return _parse_reality_panel_report_payload(payload, str(path))
+
+
+def _parse_reality_panel_report_payload(
+    payload: object, source: str
+) -> dict[str, object]:
+    """Validate a decoded persisted panel report for path and archive readers."""
+
     if (
         not isinstance(payload, dict)
         or payload.get("panel_id") != REALITY_PANEL_ID
         or not isinstance(payload.get("classes"), Mapping)
         or not isinstance(payload.get("headline_rows"), list)
     ):
-        raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {path}")
+        raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {source}")
     return payload
 
 
@@ -177,11 +185,29 @@ def partition_panel_rows(
     panel_exposures = exposure_by_source() if exposures is None else exposures
     public_rows: list[Any] = []
     held_out_rows: list[Any] = []
+    pin_reference_identities = None
     for row in rows:
-        if is_independent_source(
-            source_id_for_row(row, observations=observations),
-            exposures=panel_exposures,
-        ):
+        if hasattr(row, "aliases") and hasattr(row, "old_key"):
+            if pin_reference_identities is None:
+                from simulator.battery.pins import _pin_reference_identities
+
+                pin_reference_identities = _pin_reference_identities
+            held_out = any(
+                is_independent_source(identity, exposures=panel_exposures)
+                or is_independent_source(
+                    source_id_for_row(
+                        {"reference": identity}, observations=observations
+                    ),
+                    exposures=panel_exposures,
+                )
+                for identity in pin_reference_identities(row)
+            )
+        else:
+            held_out = is_independent_source(
+                source_id_for_row(row, observations=observations),
+                exposures=panel_exposures,
+            )
+        if held_out:
             held_out_rows.append(row)
         else:
             public_rows.append(row)

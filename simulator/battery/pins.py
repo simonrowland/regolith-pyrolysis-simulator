@@ -149,6 +149,20 @@ def pin_to_plain(record: PinBandRecord) -> dict[str, Any]:
     return payload
 
 
+def _pin_reference_identities(record: PinBandRecord) -> tuple[str, ...]:
+    """Return the reference identities used by the live pin checker."""
+
+    from simulator.battery.score import _residual_key_parts
+
+    parsed = _residual_key_parts(record.key)
+    reference = "" if parsed is None else parsed[0]
+    return tuple(
+        dict.fromkeys(
+            item for item in (reference, *record.aliases, record.old_key) if item
+        )
+    )
+
+
 def load_pins(path: Path | None = None) -> dict[str, Any]:
     target = path or PINS_PATH
     doc = load_yaml(target)
@@ -450,11 +464,7 @@ def _pin_failures_from_live(
             # A short pin key is not a residual key. Its channel is the last
             # field only when the key actually has a separator.
             channel = record.key.rsplit("::", 1)[-1] if "::" in record.key else None
-        references = frozenset(
-            item
-            for item in (reference, *record.aliases, record.old_key)
-            if item
-        )
+        references = frozenset(_pin_reference_identities(record))
         engine = _pin_channel_engine(channel)
         pins.append((record, references, quantity, channel, engine, reference or None))
         wanted_references.update(references)

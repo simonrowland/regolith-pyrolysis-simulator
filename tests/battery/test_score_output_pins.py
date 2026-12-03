@@ -2224,6 +2224,124 @@ def test_streamed_report_preserves_typed_decimal_zero_in_pin_band(
         stream.close()
 
 
+def _green_decimal_band_residual_pin() -> bytes:
+    lines: list[str] = []
+    changed = False
+    for line in PIN_RESIDUAL_JSONL.splitlines():
+        payload = json.loads(line)
+        if payload.get("reference") == "fixture-measured-vapour":
+            decision_band = payload["numeric"]["decision_band"]
+            assert decision_band["value"] == "1"
+            # Residual JSONL uses the canonical Decimal text; reports retain
+            # the original typed token through the shard-order sidecar.
+            decision_band["value"] = "0.3"
+            line = json.dumps(
+                payload,
+                sort_keys=True,
+                ensure_ascii=False,
+                separators=(",", ":"),
+            )
+            changed = True
+        lines.append(line)
+    assert changed
+    return ("\n".join(lines) + "\n").encode("utf-8")
+
+
+def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    from simulator.battery import score_run
+
+    context, engine, fixture_residuals, fixture_candidates = _streaming_score_fixture()
+    original = fixture_residuals["fixture-measured-vapour"]
+    assert original.numeric is not None
+    assert original.numeric.decision_band is not None
+    fixture_residuals["fixture-measured-vapour"] = replace(
+        original,
+        numeric=replace(
+            original.numeric,
+            decision_band=replace(
+                original.numeric.decision_band, value=Decimal("0.30")
+            ),
+        ),
+    )
+    engines = (engine,)
+    root = score_mod.REPO_ROOT
+    monkeypatch.setattr(
+        score_mod, "derive_store_stamp", lambda _root=None: dict(FIXTURE_STORE_STAMP)
+    )
+    monkeypatch.setattr(
+        score_mod,
+        "_compile_residual_with_lineage",
+        lambda reference, _engine, **_kwargs: (
+            fixture_residuals[reference.observation_id],
+            fixture_candidates.get(
+                fixture_residuals[reference.observation_id].candidate or ""
+            ),
+        ),
+    )
+
+    def run_parallel(path: Path, *, recover: bool) -> tuple[bytes, bytes, str]:
+        with monkeypatch.context() as scoped:
+            scoped.setattr(score_run, "_score_fork_blockers", lambda **_kwargs: ())
+            scoped.setattr(
+                score_mod,
+                "_partition_score_refs",
+                lambda refs, workers: (tuple(refs[::2]), tuple(refs[1::2])),
+            )
+
+            def run_inline(tasks, worker, *, initializer, initargs, **_kwargs):
+                initializer(*initargs)
+                results = [worker(task) for task in tasks]
+                assert len(results) == 2
+                if recover:
+                    scoped.setattr(
+                        score_mod,
+                        "_score_store_with_decisions",
+                        lambda *_args, **_kwargs: ((), {}, []),
+                    )
+                    results[0] = replace(
+                        results[0], failure="RuntimeError: simulated shard recovery"
+                    )
+                return results
+
+            scoped.setattr(score_mod, "supervised_process_map", run_inline)
+            written, metadata = score_mod._score_store_to_jsonl(
+                context,
+                path,
+                root=root,
+                engines=engines,
+                workers=2,
+            )
+            assert written == 2
+            assert metadata.aggregate is not None
+            partial = path.with_name(path.name + ".partial")
+            summary = path.with_suffix(".summary.json")
+            score_mod._write_headline_summary_from_accumulator_json(
+                metadata.aggregate,
+                summary,
+                store_stamp=FIXTURE_STORE_STAMP,
+            )
+            report = score_mod._render_score_report_from_payloads_legacy(
+                score_mod._ResidualJsonlRows(partial, metadata=metadata),
+                context=context,
+                engines=engines,
+                store_stamp=FIXTURE_STORE_STAMP,
+                _aggregate=metadata.aggregate,
+            )
+            return partial.read_bytes(), summary.read_bytes(), report
+
+    green_bytes = _green_decimal_band_residual_pin()
+    merged = run_parallel(tmp_path / "decimal-band-merged.jsonl", recover=False)
+    recovered = run_parallel(tmp_path / "decimal-band-recovered.jsonl", recover=True)
+
+    assert merged[0] == green_bytes
+    assert recovered[0] == green_bytes
+    assert merged[1] == recovered[1]
+    assert merged[2] == recovered[2]
+    assert "0.30" in merged[2]
+
+
 def test_retained_nasa_liquid_thermo_rows_keep_numeric_output_and_bands(
     tmp_path: Path,
 ) -> None:

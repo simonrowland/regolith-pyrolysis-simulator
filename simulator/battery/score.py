@@ -24065,7 +24065,7 @@ def _render_score_report_from_payloads_legacy(
     if _rows_are_public:
         reality_panel = _reality_panel
         if reality_panel is None and _aggregate is not None:
-            reality_panel = _aggregate.reality_panel
+            reality_panel = getattr(_aggregate, "reality_panel", None)
         report_context = replace(
             context,
             observations=public_observations(context.observations) or {},

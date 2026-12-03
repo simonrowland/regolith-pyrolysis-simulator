@@ -35,6 +35,7 @@ from simulator.battery.score import (
 from simulator.battery.reality_panel import (
     EXPOSURE_CLASS_ORDER,
     load_reality_panel_report,
+    _parse_reality_panel_report_payload,
     partition_panel_rows,
     reality_panel_markdown_lines,
     reality_panel_report_payloads,
@@ -53,28 +54,53 @@ def _state_value(value: object) -> object | None:
 
 
 @contextmanager
+def _open_battery_archive_member(
+    path: Path, member_name: str
+) -> Iterator[BinaryIO | None]:
+    """Open one named member in a battery archive, if it is present."""
+
+    with tarfile.open(path, "r:gz") as archive:
+        try:
+            member = archive.getmember(member_name)
+        except KeyError:
+            yield None
+            return
+        source = archive.extractfile(member)
+        if source is None:
+            raise ValueError(f"{path}: cannot read {member_name}")
+        try:
+            yield source
+        finally:
+            source.close()
+
+
+@contextmanager
 def _open_residual_jsonl(path: Path) -> Iterator[BinaryIO]:
     """Open residuals directly, or stream the residual member from a battery archive."""
 
     if path.name.endswith(".tgz"):
-        with tarfile.open(path, "r:gz") as archive:
-            try:
-                member = archive.getmember("data/battery/residuals.jsonl")
-            except KeyError as exc:
-                raise ValueError(f"{path}: missing data/battery/residuals.jsonl") from exc
-            source = archive.extractfile(member)
+        member_name = "data/battery/residuals.jsonl"
+        with _open_battery_archive_member(path, member_name) as source:
             if source is None:
-                raise ValueError(f"{path}: cannot read data/battery/residuals.jsonl")
-            try:
-                yield source
-            finally:
-                source.close()
+                raise ValueError(f"{path}: missing {member_name}")
+            yield source
     elif path.suffix == ".gz":
         with gzip.open(path, "rb") as source:
             yield source
     else:
         with path.open("rb") as source:
             yield source
+
+
+def _reality_panel_from_archive(path: Path) -> dict[str, object] | None:
+    if not path.name.endswith(".tgz"):
+        return None
+    member_name = "data/battery/reality-panels.json"
+    with _open_battery_archive_member(path, member_name) as source:
+        if source is None:
+            return None
+        payload = json.load(source)
+    return _parse_reality_panel_report_payload(payload, f"{path}:{member_name}")
 
 
 def _row_identity(row: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -793,6 +819,16 @@ def _engine_filter_values(engine: str | Sequence[str] | None) -> set[str] | None
     return normalized
 
 
+def _panel_rows_for_engine_selection(
+    rows: Sequence[Mapping[str, Any]], engine_values: set[str] | None
+) -> tuple[Mapping[str, Any], ...]:
+    if engine_values is None:
+        return tuple(rows)
+    return tuple(
+        row for row in rows if _row_engine(row).casefold() in engine_values
+    )
+
+
 def _group_ranked_rows(
     scored_rows: Sequence[Mapping[str, Any]],
     *,
@@ -910,6 +946,7 @@ def _leaderboard_with_panel_report(
     if limit < 0 or offset < 0:
         raise ValueError("limit and offset must be non-negative")
 
+    engine_values = _engine_filter_values(engine)
     if iter(rows) is rows:
         rows = tuple(rows)
     if _rows_are_public:
@@ -919,7 +956,9 @@ def _leaderboard_with_panel_report(
         source_rows = tuple(rows)
         public_rows, _held_out_rows = partition_panel_rows(source_rows)
         reality_panel = reality_panel_report_payloads(
-            source_rows, observations=None, engines=()
+            _panel_rows_for_engine_selection(source_rows, engine_values),
+            observations=None,
+            engines=(),
         )
     rows = public_rows
 
@@ -958,7 +997,6 @@ def _leaderboard_with_panel_report(
             }
             if temperature_filter["min"] > temperature_filter["max"]:
                 raise ValueError("explicit temperature bounds do not overlap the run")
-    engine_values = _engine_filter_values(engine)
     engine_json = None if engine_values is None else sorted(engine_values)
 
     scored_rows: list[dict[str, Any]] = []
@@ -1476,15 +1514,19 @@ def main(argv: Sequence[str] | None = None) -> int:
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
         source_rows = tuple(_iter_archive_rows(args.archive))
         public_rows, _held_out_rows = partition_panel_rows(source_rows)
-        reality_panel = reality_panel_report_payloads(
-            source_rows, observations=None, engines=()
-        )
-        reality_panel = (
-            load_reality_panel_report(
+        reality_panel = _reality_panel_from_archive(args.archive)
+        if reality_panel is None:
+            reality_panel = load_reality_panel_report(
                 args.archive.parent / "reality-panels.json"
             )
-            or reality_panel
-        )
+        if reality_panel is None:
+            reality_panel = reality_panel_report_payloads(
+                _panel_rows_for_engine_selection(
+                    source_rows, _engine_filter_values(args.engine)
+                ),
+                observations=None,
+                engines=(),
+            )
         result, reality_panel = _leaderboard_with_panel_report(
             _with_refusal_attribution(
                 iter(public_rows),

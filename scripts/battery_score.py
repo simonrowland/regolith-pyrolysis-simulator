@@ -309,12 +309,12 @@ def _run_measured_headline(
         reality_panel = (
             None
             if metadata.aggregate is None
-            else metadata.aggregate.reality_panel
+            else getattr(metadata.aggregate, "reality_panel", None)
         )
-        reality_panel = (
-            load_reality_panel_report(battery / "reality-panels.json")
-            or reality_panel
-        )
+        if reality_panel is None:
+            reality_panel = load_reality_panel_report(
+                battery / "reality-panels.json"
+            )
         residuals = _ResidualJsonlRows(
             residuals_partial,
             metadata=metadata,
@@ -777,7 +777,7 @@ def main(argv: list[str] | None = None) -> int:
             loaded = load_pins(pins_file)
             key_map = loaded["key_map"]
             public_pins, _held_out_pins = partition_panel_rows(
-                loaded["pin_band_records"]
+                loaded["pin_band_records"], observations=context.observations
             )
             failures = _pin_failures_from_payloads(
                 public_payloads,
@@ -999,7 +999,7 @@ def main(argv: list[str] | None = None) -> int:
             loaded = load_pins(pins_file)
             key_map = loaded["key_map"]
             public_pins, _held_out_pins = partition_panel_rows(
-                loaded["pin_band_records"]
+                loaded["pin_band_records"], observations=context.observations
             )
             failures = _pin_failures_from_payloads(
                 payloads,
@@ -1070,7 +1070,7 @@ def main(argv: list[str] | None = None) -> int:
         os.replace(compilation_comparisons_partial_path, compilation_comparisons_path)
         write_reality_panel_report(
             output_directory / "reality-panels.json",
-            report_aggregate.reality_panel,
+            getattr(report_aggregate, "reality_panel", None),
         )
     finally:
         compilation_comparisons_partial_path.unlink(missing_ok=True)

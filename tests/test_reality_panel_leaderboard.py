@@ -387,6 +387,28 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             "value": "0.30",
         }
         rows.append(row)
+    page_rows = [
+        *rows,
+        _row("public-source", "public-page-row-1", value="0.01"),
+        _row("public-source", "public-page-row-2", value="0.02"),
+    ]
+    page_n = leaderboard(page_rows, feedstock="all", level="row", limit=1)
+    page_n_plus_one = leaderboard(
+        page_rows, feedstock="all", level="row", limit=2
+    )
+    assert json.dumps(page_n["reality_panels"], sort_keys=True) == json.dumps(
+        page_n_plus_one["reality_panels"], sort_keys=True
+    )
+
+    measured_rows = []
+    for row in rows:
+        measured_row = json.loads(json.dumps(row))
+        measured_row["candidate_request"]["engine"] = "vaporock"
+        measured_row["candidate_observation"]["engine"]["name"] = "vaporock"
+        measured_row["key"] = measured_row["key"].replace(
+            "::internal-analytical", "::vaporock"
+        )
+        measured_rows.append(measured_row)
 
     root = tmp_path / "score-root"
     battery = root / "data" / "battery"
@@ -436,11 +458,11 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             path, root=root, observations=score_context.observations
         )
         try:
-            if not _kwargs.get("measured_only"):
-                for row in rows:
-                    stream.append_payload_line(
-                        json.dumps(row, sort_keys=True, separators=(",", ":")).encode()
-                    )
+            selected_rows = measured_rows if _kwargs.get("measured_only") else rows
+            for row in selected_rows:
+                stream.append_payload_line(
+                    json.dumps(row, sort_keys=True, separators=(",", ":")).encode()
+                )
             stream.finalize(context=score_context, engines=engines)
             assert stream.report_aggregate is not None
             metadata = SimpleNamespace(
@@ -481,7 +503,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     ) == 0
     report_only = (battery / "score-report.md").read_text(encoding="utf-8")
     summary = (battery / "score-summary.json").read_text(encoding="utf-8")
-    sidecar = sidecar_path.read_text(encoding="utf-8")
+    report_only_sidecar = sidecar_path.read_text(encoding="utf-8")
 
     monkeypatch.setattr(
         scorer_cli.subprocess,
@@ -495,20 +517,33 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             "--engine-cache",
             str(engine_cache_path),
             "--engines",
-            "internal-analytical",
+            "vaporock",
             "--measured-headline",
         ]
     ) == 0
     measured_summary = (battery / "score-summary.json").read_text(encoding="utf-8")
     measured_report = (battery / "score-report.md").read_text(encoding="utf-8")
-    assert json.loads(measured_summary)["reality_panels"] == json.loads(sidecar)
+    sidecar = sidecar_path.read_text(encoding="utf-8")
+    measured_panel = json.loads(measured_summary)["reality_panels"]
+    assert measured_panel == json.loads(sidecar)
+    assert measured_panel["headline_rows"][0]["engine"] == "vaporock"
+    assert measured_panel != json.loads(report_only_sidecar)
     assert "## Reality panel: reality-panel-v1" in measured_report
+
+    score_archive = tmp_path / "score-output.tgz"
+    with tarfile.open(score_archive, "w:gz") as archive:
+        archive.add(battery / "residuals.jsonl", arcname="data/battery/residuals.jsonl")
+        archive.add(sidecar_path, arcname="data/battery/reality-panels.json")
+    with tarfile.open(score_archive, "r:gz") as archive:
+        archived_panel = archive.extractfile("data/battery/reality-panels.json")
+        assert archived_panel is not None
+        assert archived_panel.read().decode("utf-8") == sidecar
 
     leaderboard_json = battery / "leaderboard.json"
     assert main(
         [
             "--archive",
-            str(battery / "residuals.jsonl"),
+            str(score_archive),
             "--feedstock",
             "all",
             "--format",
@@ -517,8 +552,14 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             str(leaderboard_json),
         ]
     ) == 0
+    published_rows = [
+        json.loads(line)
+        for line in (battery / "residuals.jsonl")
+        .read_text(encoding="utf-8")
+        .splitlines()[1:]
+    ]
     python_result = leaderboard(
-        (),
+        published_rows,
         feedstock="all",
         level="row",
         limit=10,
@@ -531,7 +572,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     assert main(
         [
             "--archive",
-            str(battery / "residuals.jsonl"),
+            str(score_archive),
             "--feedstock",
             "all",
             "--format",
@@ -545,7 +586,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     assert main(
         [
             "--archive",
-            str(battery / "residuals.jsonl"),
+            str(score_archive),
             "--feedstock",
             "all",
             "--format",
@@ -569,7 +610,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
         leaderboard_data_json,
     )
     assert all(path.is_file() for path in artifacts)
-    assert json.loads(summary)["reality_panels"] == json.loads(sidecar)
+    assert json.loads(summary)["reality_panels"] == json.loads(report_only_sidecar)
     assert json.loads(leaderboard_json.read_text(encoding="utf-8"))[
         "reality_panels"
     ] == json.loads(sidecar)
@@ -608,10 +649,13 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
 
 
 def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
-    tmp_path: Path, monkeypatch
+    tmp_path: Path, monkeypatch, capsys
 ) -> None:
     source = "kems-023-demaria-1973"
-    hidden_key = f"{source}::HELDOUT_PIN_SENTINEL::p_sat::vapour::internal-analytical"
+    hidden_key = "legacy-pin-key-without-source-prefix"
+    hidden_alias = (
+        f"{source}::HELDOUT_PIN_SENTINEL::p_sat::vapour::internal-analytical"
+    )
     public_key = "public-source::PUBLIC_PIN_SENTINEL::p_sat::vapour::internal-analytical"
     hidden_centre = "876543.210987"
     hidden_band = "0.271828"
@@ -634,6 +678,7 @@ def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
         "pin_band_records": [
             {
                 "key": hidden_key,
+                "aliases": [hidden_alias],
                 "expected_outcome": "match",
                 "evidence": "held-out test fixture",
                 "centre": hidden_centre,
@@ -705,6 +750,7 @@ def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
         ["--root", str(root), "--engine-cache", str(engine_cache_path)]
     ) == 0
     normal_report = (battery / "score-report.md").read_text(encoding="utf-8")
+    normal_console = capsys.readouterr()
 
     (battery / "residuals.jsonl").write_text(
         json.dumps(stamp) + "\n", encoding="utf-8"
@@ -719,12 +765,22 @@ def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
         ]
     ) == 0
     report_only = (battery / "score-report.md").read_text(encoding="utf-8")
+    report_only_console = capsys.readouterr()
 
-    for report in (normal_report, report_only):
+    for report, console in (
+        (normal_report, normal_console),
+        (report_only, report_only_console),
+    ):
+        output = report + console.out + console.err
         assert public_key in report
         assert "no_live_residual_for_reference" in report
-        for sentinel in (hidden_key, hidden_centre, hidden_band):
-            assert sentinel not in report
+        for sentinel in (
+            hidden_key,
+            hidden_alias,
+            hidden_centre,
+            hidden_band,
+        ):
+            assert sentinel not in output
 
 
 def test_reality_panel_sentinel_is_absent_from_every_report_path(
