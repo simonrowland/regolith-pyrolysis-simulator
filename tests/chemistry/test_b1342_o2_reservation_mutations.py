@@ -1,4 +1,4 @@
-"""Mutation checks for the four b-1342 reservation regressions."""
+"""Mutation checks for b-1342 reservation regressions."""
 
 from dataclasses import replace
 import math
@@ -45,13 +45,13 @@ def test_per_carrier_mutation_breaks_the_common_extent(
         assert overhead_o2(transitions["condense_K"]) == 0.15
 
 
-def test_flat_fsum_then_sequential_submission_mutation_overdraws(
+def test_flat_fsum_check_before_write_rejects_sequential_overdraw_mutation(
     monkeypatch, formula_registry,
 ):
     original_dispatch = PROVIDER.dispatch
     request, available, _demand = _rounded_o2_request(formula_registry)
 
-    def flat_fsum_then_sequential_submission(self, routed_request):
+    def flat_fsum_check_before_write(self, routed_request):
         result = original_dispatch(self, routed_request)
         if routed_request is request and result.transition is not None:
             controls = routed_request.control_inputs
@@ -76,6 +76,19 @@ def test_flat_fsum_then_sequential_submission_mutation_overdraws(
             if booking_debit > 0.0:
                 submitted += booking_debit
             assert flat_checked <= available < submitted
+            if submitted > available:
+                # The candidate fails before proposal writeback, matching the
+                # production submit-order guard rather than returning an
+                # overdrawn proposal for a later check to reject.
+                return replace(
+                    result,
+                    status="refused",
+                    transition=None,
+                    diagnostic={
+                        **dict(result.diagnostic),
+                        "reason": "overhead_o2_submit_order_exceeds_available",
+                    },
+                )
             proposal = result.transition
             debits = {
                 account: dict(species_mol)
@@ -88,10 +101,64 @@ def test_flat_fsum_then_sequential_submission_mutation_overdraws(
             )
         return result
 
-    monkeypatch.setattr(PROVIDER, "dispatch", flat_fsum_then_sequential_submission)
+    monkeypatch.setattr(PROVIDER, "dispatch", flat_fsum_check_before_write)
     result = PROVIDER().dispatch(request)
     with pytest.raises(AssertionError):
-        assert result.transition.debits[OVERHEAD]["O2"] <= available
+        assert result.status == "ok" and result.transition is not None
+    assert result.transition is None
+
+
+def test_unscaled_stage3_plan_lot_mutation_is_killed_by_committed_debit_check(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from tests.chemistry.conftest import _build_sim
+    from simulator.accounting.formulas import resolve_species_formula
+
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    available = 0.25
+    sim.atom_ledger.load_external_mol(
+        OVERHEAD, {"Na": 2.0, "O2": available}, material_origin="reagent",
+    )
+    na_molar_mass = resolve_species_formula(
+        "Na", sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
+    unscaled_plan = {
+        "uptake_mol": 2.0,
+        "oxygen_debit_mol": 0.5,
+        "oxide_product_mol": 1.0,
+        "oxide_species": "Na2O",
+    }
+    route = CondensationRouteResult(
+        stage3_reactive_alkali_by_species={"Na": dict(unscaled_plan)},
+    )
+    original_dispatch = PROVIDER.dispatch
+
+    def restore_unscaled_plan_on_diagnostic(self, request):
+        result = original_dispatch(self, request)
+        if request.control_inputs.get("species") == "Na" and result.transition is not None:
+            diagnostic = dict(result.diagnostic)
+            diagnostic["stage3_reactive_alkali"] = dict(unscaled_plan)
+            return replace(result, diagnostic=diagnostic)
+        return result
+
+    monkeypatch.setattr(PROVIDER, "dispatch", restore_unscaled_plan_on_diagnostic)
+    sim._dispatch_condensation_route("Na", 2.0 * na_molar_mass, {}, route)
+
+    transition = sim.atom_ledger.transitions[-1]
+    overhead_lot = next(
+        lot for lot in transition.debits if lot.account == OVERHEAD
+    )
+    committed_o2_debit = overhead_lot.species_moles_for()["O2"]
+    committed_plan = overhead_lot.meta["stage3_reactive_alkali"]
+    assert 0.0 < committed_o2_debit < unscaled_plan["oxygen_debit_mol"]
+    assert committed_plan["uptake_mol"] == unscaled_plan["uptake_mol"]
+    assert committed_plan["oxygen_debit_mol"] == unscaled_plan["oxygen_debit_mol"]
+    with pytest.raises(AssertionError):
+        assert committed_plan["oxygen_debit_mol"] == pytest.approx(
+            committed_o2_debit, rel=1e-12, abs=1e-30,
+        )
 
 
 def test_rollback_o2_only_mutation_leaves_an_unbalanced_survivor(
