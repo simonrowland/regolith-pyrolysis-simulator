@@ -229,6 +229,12 @@ with n, n inside band, RMS dex, signed and absolute median dex, band width and R
 reports the candidate census, flagged strata, condition hulls, the compilation tier, the refusal
 census, admission, the notice backlog and pin failures. Dex statistics use dex residuals only.
 `score-summary.json` holds the headline in machine-readable form.
+Independent reality-panel residuals are removed before report builders, pin and status-diff
+checks, and summary writers. The report and scorer summary JSON include the optional
+`reality_panels` aggregate when panel rows are present. Summary JSON keeps its existing v1 or
+v1.1 schema id and keys; the additive panel field uses the same exposure split and suppression
+rules as the leaderboard. Independent statistics with fewer than three contributing valid
+values are suppressed.
 
 ## Hero charts
 
@@ -308,7 +314,9 @@ Use `--format md`, `json`, or `csv`; `--out` writes the selected format to a fil
 output also writes the same page as sibling JSON. Independent reality-panel rows are excluded
 from ranked rows and row dumps; the panel is reported only as exposure-split aggregates. With
 `--format csv --out <name>.csv`, panel data is written to the sibling `<name>-reality-panels.csv`;
-the existing ranked CSV columns and rows stay unchanged. `--limit` defaults to 10 and `--offset`
+CSV stdout contains only the ranked table. If a CSV `--out` run has no panel rows, it removes a
+stale sibling panel file. The existing ranked CSV columns and rows stay unchanged. `--limit`
+defaults to 10 and `--offset`
 defaults to 0. The output's `total` counts all ranked rows or groups before paging. Filters include
 `--engine` (repeat it to select multiple engines), `--rail`, `--species`, and `--unit`. CSV begins
 with a metadata comment containing `total`, `limit`, `offset`, and `refused_count` before its header.

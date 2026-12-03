@@ -20037,12 +20037,25 @@ def write_residuals_jsonl(
     *,
     root: Path | None = None,
 ) -> None:
+    from simulator.battery.reality_panel import partition_panel_rows
+
+    rows = [
+        json.loads(
+            dumps_residual_line(
+                residual, candidates.get(residual.candidate or "")
+            )
+        )
+        for residual in residuals
+    ]
+    public_rows, _held_out_rows = partition_panel_rows(rows)
+    public_ids = {id(row) for row in public_rows}
     path.parent.mkdir(parents=True, exist_ok=True)
     stamp = derive_store_stamp(root or REPO_ROOT)
     lines = [dumps_store_stamp(stamp)]
     lines.extend(
-        dumps_residual_line(residual, candidates.get(residual.candidate or ""))
-        for residual in residuals
+        json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
+        for row in rows
+        if id(row) in public_ids
     )
     path.write_text("\n".join(lines) + ("\n" if lines else ""), encoding="utf-8")
 
@@ -23594,14 +23607,36 @@ def write_headline_summary_json(
 ) -> None:
     """Write the tier-separated accuracy ratchet input."""
 
+    from simulator.battery.reality_panel import (
+        partition_panel_rows,
+        public_observations,
+        reality_panel_report_payloads,
+    )
+
+    residuals = tuple(residuals)
+    public_residuals, _held_out_residuals = partition_panel_rows(
+        residuals, observations=context.observations
+    )
+    public_context = replace(
+        context, observations=public_observations(context.observations) or {}
+    )
+    all_payloads = tuple(_ResidualRowsPayloadView(residuals, context))
+    public_payloads = tuple(
+        _ResidualRowsPayloadView(public_residuals, public_context)
+    )
+    reality_panel = reality_panel_report_payloads(
+        all_payloads, observations=context.observations, engines=engines
+    )
     stamp = derive_store_stamp(root or REPO_ROOT)
     payload = headline_summary_payload(
-        headline_records(residuals, context=context, engines=engines),
+        headline_records(public_residuals, context=public_context, engines=engines),
         store_stamp=stamp,
     )
     payload["assumed_band"] = _assumed_band_summary(
-        (to_plain(row) for row in residuals), context.observations
+        public_payloads, public_context.observations
     )
+    if reality_panel is not None:
+        payload["reality_panels"] = reality_panel
     path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(
         json.dumps(payload, sort_keys=True, ensure_ascii=False, indent=2) + "\n",
@@ -23819,10 +23854,6 @@ def candidate_rail_census(
     headline rail are returned in the second tuple, keyed by reason.
     """
 
-    from simulator.battery.reality_panel import exposure_by_source, is_independent_source
-
-    panel_exposures = exposure_by_source()
-
     rail_rows: dict[str, dict[str, object]] = {
         rail.value: {
             "rail": rail.value,
@@ -23835,8 +23866,6 @@ def candidate_rail_census(
     }
     unassigned: dict[str, dict[str, object]] = {}
     for obs in comparison_candidates(context):
-        if is_independent_source(obs.source_id, exposures=panel_exposures):
-            continue
         identity = obs.identity
         quantity = quantity_token(identity) if isinstance(identity, Identity) else None
         formula = (
@@ -23966,40 +23995,60 @@ def render_score_report(
     root: Path | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
-        exposure_by_source,
-        is_independent_reference,
-        is_independent_source,
+        partition_panel_rows,
+        public_observations,
+        reality_panel_report_payloads,
     )
 
-    panel_exposures = exposure_by_source()
-    report_residuals = tuple(
-        residual
-        for residual in residuals
-        if not is_independent_reference(
-            residual.reference,
-            observations=context.observations,
-            exposures=panel_exposures,
-        )
+    selected_references = getattr(residuals, "selected", ())
+    residuals = tuple(residuals)
+    pin_failures = tuple(pin_failures)
+    status_diff = tuple(status_diff)
+    unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
+    public_inputs, _held_out_inputs = partition_panel_rows(
+        combined, observations=context.observations
     )
+    public_ids = {id(row) for row in public_inputs}
+    public_residuals = tuple(row for row in residuals if id(row) in public_ids)
+    public_pins = tuple(row for row in pin_failures if id(row) in public_ids)
+    public_diffs = tuple(row for row in status_diff if id(row) in public_ids)
+    public_unmapped = tuple(
+        key
+        for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+        if id(row) in public_ids
+    )
+    report_residuals = tuple(public_residuals)
     report_context = replace(
         context,
-        observations={
-            reference: observation
-            for reference, observation in context.observations.items()
-            if not is_independent_source(
-                observation.source_id, exposures=panel_exposures
-            )
-        },
+        observations=public_observations(context.observations) or {},
     )
+    selected = selected_references
+    if selected:
+        original_observations = context.observations
+        public_selected = {
+            reference
+            for reference in selected
+            if reference not in original_observations
+            or reference in report_context.observations
+        }
+    else:
+        public_selected = set()
+    public_view = _ResidualRowsPayloadView(report_residuals, report_context)
+    public_view.selected = public_selected
+    panel_rows = tuple(_ResidualRowsPayloadView(residuals, context))
+    reality_panel = reality_panel_report_payloads(panel_rows, observations=context.observations, engines=engines)
     report = _render_score_report_from_payloads_legacy(
-        _ResidualRowsPayloadView(residuals, context),
-        context=context,
+        public_view,
+        context=report_context,
         engines=engines,
-        pin_failures=pin_failures,
-        status_diff=status_diff,
-        unmapped_legacy_keys=unmapped_legacy_keys,
+        pin_failures=public_pins,
+        status_diff=public_diffs,
+        unmapped_legacy_keys=public_unmapped,
         studio_hostname=studio_hostname,
         store_stamp=derive_store_stamp(root or REPO_ROOT),
+        _rows_are_public=True,
+        _reality_panel=reality_panel,
     )
     report = _append_quench_pair_diagnostics(
         report, paired_quench_diagnostics(report_context)
@@ -24022,57 +24071,53 @@ def _render_score_report_from_payloads_legacy(
     store_stamp: Mapping[str, object] | None = None,
     _aggregate: _ScorePayloadAccumulator | None = None,
     shard_failures: Sequence[Mapping[str, object]] = (),
+    _rows_are_public: bool = False,
+    _reality_panel: Mapping[str, object] | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
-        exposure_by_source,
-        is_independent_reference,
-        is_independent_row,
-        is_independent_source,
+        partition_panel_rows,
+        public_observations,
         reality_panel_report_payloads,
     )
 
     if iter(rows) is rows:
         rows = tuple(rows)
-    panel_exposures = exposure_by_source()
-    panel_observations = context.observations
-    reality_panel = reality_panel_report_payloads(
-        rows, observations=panel_observations, engines=engines
-    )
-    report_context = replace(
-        context,
-        observations={
-            reference: observation
-            for reference, observation in context.observations.items()
-            if not is_independent_source(
-                observation.source_id, exposures=panel_exposures
-            )
-        },
-    )
-    if isinstance(rows, _ResidualRowsPayloadView):
-        selected = rows.selected
-        report_residuals = tuple(
-            residual
-            for residual in rows.residuals
-            if not is_independent_reference(
-                residual.reference,
-                observations=context.observations,
-                exposures=panel_exposures,
-            )
+    input_rows = rows
+    if _rows_are_public:
+        reality_panel = _reality_panel
+        if reality_panel is None and _aggregate is not None:
+            reality_panel = _aggregate.reality_panel
+        report_context = replace(
+            context,
+            observations=public_observations(context.observations) or {},
         )
-        filtered_rows = _ResidualRowsPayloadView(report_residuals, report_context)
-        filtered_rows.selected = {
-            reference
-            for reference in selected
-            if not is_independent_reference(
-                str(reference),
-                observations=context.observations,
-                exposures=panel_exposures,
-            )
-        }
-        rows = filtered_rows
     else:
-        rows = _exclude_independent_report_rows(
-            rows, panel_observations, panel_exposures
+        source_rows = tuple(rows)
+        source_pins = tuple(pin_failures)
+        source_diffs = tuple(status_diff)
+        unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+        public_inputs, held_out_inputs = partition_panel_rows(
+            (*source_rows, *source_pins, *source_diffs, *unmapped_keys),
+            observations=context.observations,
+        )
+        public_ids = {id(row) for row in public_inputs}
+        public_rows = tuple(row for row in source_rows if id(row) in public_ids)
+        pin_failures = tuple(row for row in source_pins if id(row) in public_ids)
+        status_diff = tuple(row for row in source_diffs if id(row) in public_ids)
+        unmapped_legacy_keys = tuple(
+            key
+            for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+            if id(row) in public_ids
+        )
+        reality_panel = reality_panel_report_payloads(
+            source_rows,
+            observations=context.observations,
+            engines=engines,
+        )
+        rows = public_rows if held_out_inputs else input_rows
+        report_context = replace(
+            context,
+            observations=public_observations(context.observations) or {},
         )
     context = report_context
     aggregate = _aggregate or _ScorePayloadAccumulator.from_rows(
@@ -24261,6 +24306,12 @@ def _empty_headline_payload_stats() -> dict[str, object]:
         "n_no_band": 0,
         "dex_values": [],
         "band_widths": set(),
+        "n_valid_numeric": 0,
+        "n_valid_score_eligible": 0,
+        "n_valid_inside_band": 0,
+        "n_valid_banded": 0,
+        "n_valid_no_band": 0,
+        "n_valid_band_widths": 0,
     }
 
 
@@ -24272,6 +24323,7 @@ def _headline_payload_record(
     *,
     typed_widths: Iterable[str] | None = None,
     include_eligible_references: bool = True,
+    include_contributor_counts: bool = False,
 ) -> dict[str, object]:
     dex_values = stats["dex_values"]
     band_widths = stats["band_widths"]
@@ -24313,6 +24365,19 @@ def _headline_payload_record(
         "decision_strata": [],
         "data_scatter_ratio": None if rms_over_band is None else str(rms_over_band),
     }
+    if include_contributor_counts:
+        record.update(
+            {
+                "n_banded": stats["n_banded"],
+                "_n_valid_numeric": stats["n_valid_numeric"],
+                "_n_dex_contributors": len(dex_values),
+                "_n_band_width_contributors": stats["n_valid_band_widths"],
+                "_n_score_eligible_contributors": stats["n_valid_score_eligible"],
+                "_n_inside_band_contributors": stats["n_valid_inside_band"],
+                "_n_banded_contributors": stats["n_valid_banded"],
+                "_n_no_band_contributors": stats["n_valid_no_band"],
+            }
+        )
     if not include_eligible_references:
         record.pop("n_eligible_references")
     return record
@@ -24339,6 +24404,24 @@ def headline_payloads(
     tier: str = "measured",
     hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
     observations: Mapping[str, Observation] | None = None,
+) -> list[dict[str, object]]:
+    return _headline_payloads(
+        rows,
+        engines,
+        tier=tier,
+        hulls=hulls,
+        observations=observations,
+    )
+
+
+def _headline_payloads(
+    rows: Iterable[Mapping[str, object]],
+    engines: Sequence[Engine],
+    *,
+    tier: str = "measured",
+    hulls: dict[tuple[str, str, str], _ConditionHull] | None = None,
+    observations: Mapping[str, Observation] | None = None,
+    include_contributor_counts: bool = False,
 ) -> list[dict[str, object]]:
     if tier not in {"measured", "compilation"}:
         raise ValueError(f"unknown headline tier {tier!r}")
@@ -24373,6 +24456,31 @@ def headline_payloads(
         if not isinstance(numeric, Mapping):
             continue
         stats["n_scored"] = int(stats["n_scored"]) + 1
+        try:
+            valid_value = as_decimal(numeric.get("value"))
+        except (TypeError, ValueError, ArithmeticError):
+            valid_value = None
+        if valid_value is not None:
+            if valid_value.is_finite():
+                stats["n_valid_numeric"] = int(stats["n_valid_numeric"]) + 1
+            else:
+                valid_value = None
+        if valid_value is not None:
+            if row.get("score_eligible"):
+                stats["n_valid_score_eligible"] = (
+                    int(stats["n_valid_score_eligible"]) + 1
+                )
+            if status == ResidualStatus.MATCH.value:
+                stats["n_valid_inside_band"] = (
+                    int(stats["n_valid_inside_band"]) + 1
+                )
+            if status in {
+                ResidualStatus.MATCH.value,
+                ResidualStatus.MISMATCH.value,
+            }:
+                stats["n_valid_banded"] = int(stats["n_valid_banded"]) + 1
+            if status == ResidualStatus.NO_BAND.value:
+                stats["n_valid_no_band"] = int(stats["n_valid_no_band"]) + 1
         if hulls is not None:
             from simulator.battery.compilation_tier import reference_observation
 
@@ -24389,10 +24497,16 @@ def headline_payloads(
         if status == ResidualStatus.NO_BAND.value:
             stats["n_no_band"] = int(stats["n_no_band"]) + 1
         if numeric.get("operation") == MetricOperation.DEX.value:
-            try:
-                stats["dex_values"].append(as_decimal(numeric.get("value")))  # type: ignore[union-attr]
-            except (TypeError, ValueError, ArithmeticError):
-                pass
+            if include_contributor_counts:
+                if valid_value is not None:
+                    stats["dex_values"].append(valid_value)  # type: ignore[union-attr]
+            else:
+                try:
+                    stats["dex_values"].append(  # type: ignore[union-attr]
+                        as_decimal(numeric.get("value"))
+                    )
+                except (TypeError, ValueError, ArithmeticError):
+                    pass
         band = numeric.get("decision_band")
         if (
             numeric.get("operation") == MetricOperation.DEX.value
@@ -24400,7 +24514,16 @@ def headline_payloads(
             and band.get("unit") == "dimensionless"
         ):
             try:
-                stats["band_widths"].add(as_decimal(band.get("value")))  # type: ignore[union-attr]
+                width = as_decimal(band.get("value"))
+                valid_width = width.is_finite()
+                if not include_contributor_counts or (
+                    valid_value is not None and valid_width
+                ):
+                    stats["band_widths"].add(width)  # type: ignore[union-attr]
+                if valid_value is not None and valid_width:
+                    stats["n_valid_band_widths"] = (
+                        int(stats["n_valid_band_widths"]) + 1
+                    )
             except (TypeError, ValueError, ArithmeticError):
                 pass
     out: list[dict[str, object]] = []
@@ -24420,6 +24543,7 @@ def headline_payloads(
             stats,
             typed_widths=typed_widths,
             include_eligible_references=False,
+            include_contributor_counts=include_contributor_counts,
         )
         if relation:
             record.update(_redox_source_relation_fields(relation))
@@ -24474,8 +24598,14 @@ class _ResidualJsonlStream:
         store_stamp: Mapping[str, object] | None = None,
         sort_on_finalize: bool = True,
         compact_static_refusals: bool = False,
+        observations: Mapping[str, Observation] | None = None,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
+        self.observations = observations
+        from simulator.battery.reality_panel import exposure_by_source
+
+        self.panel_exposures = exposure_by_source() if sort_on_finalize else {}
+        self.panel_rows: list[Mapping[str, object]] = []
         self.partial_path = path.with_name(path.name + ".partial")
         self.root = root or REPO_ROOT
         self.compact_static_refusals = compact_static_refusals
@@ -24521,6 +24651,7 @@ class _ResidualJsonlStream:
         ] = defaultdict(set)
         self.report_aggregate: _ScorePayloadAccumulator | None = None
         self.count = 0
+        self.input_count = 0
         self.selected_reference_ids: set[str] = set()
         self._last_flush = time.monotonic()
 
@@ -24545,24 +24676,14 @@ class _ResidualJsonlStream:
         *,
         sort_order: tuple[str, int, int, int] | None = None,
     ) -> None:
-        if self.compact_static_refusals:
-            static_key = _static_refusal_summary_key(residual)
-            if static_key is not None:
-                self.static_refusal_counts[static_key] += 1
-                return
+        static_key = (
+            _static_refusal_summary_key(residual)
+            if self.compact_static_refusals
+            else None
+        )
         line = dumps_residual_line(residual, candidate).encode("utf-8")
-        numeric = residual.numeric
-        decision_band = None if numeric is None else numeric.decision_band
-        band_value = None if decision_band is None else str(decision_band.value)
-        numeric_value = None if numeric is None else str(numeric.value)
-        self._append_line(
-            line,
-            rail="" if residual.rail is None else residual.rail.value,
-            reference=residual.reference,
-            key=residual.key,
-            band_value=band_value,
-            numeric_value=numeric_value,
-            sort_order=sort_order,
+        self._append_payload(
+            line, json.loads(line), sort_order=sort_order, static_key=static_key
         )
 
     def append_payload_line(
@@ -24574,6 +24695,38 @@ class _ResidualJsonlStream:
         payload = json.loads(line)
         if not isinstance(payload, Mapping):
             raise ValueError("score shard row is not an object")
+        self._append_payload(line, payload, sort_order=sort_order)
+
+    def _append_payload(
+        self,
+        line: bytes,
+        payload: Mapping[str, object],
+        *,
+        sort_order: tuple[str, int, int, int] | None,
+        static_key: tuple[str, str, str] | None = None,
+    ) -> None:
+        self.input_count += 1
+        if self.sort_on_finalize:
+            from simulator.battery.reality_panel import (
+                partition_panel_rows,
+                source_id_for_row,
+            )
+
+            public_rows, held_out_rows = partition_panel_rows(
+                (payload,), observations=self.observations,
+                exposures=self.panel_exposures,
+            )
+            if held_out_rows:
+                self.panel_rows.extend(held_out_rows)
+                return
+            source_id = source_id_for_row(
+                payload, observations=self.observations
+            )
+            if source_id in self.panel_exposures:
+                self.panel_rows.extend(public_rows)
+        if static_key is not None:
+            self.static_refusal_counts[static_key] += 1
+            return
         numeric = payload.get("numeric")
         band = numeric.get("decision_band") if isinstance(numeric, Mapping) else None
         band_value = (
@@ -24702,13 +24855,27 @@ class _ResidualJsonlStream:
             "rail COLLATE BINARY, reference COLLATE BINARY, key COLLATE BINARY, "
             "order_ref COLLATE BINARY, order_point, order_engine, order_subrow, seq)"
         )
-        report_aggregate = _ScorePayloadAccumulator(
+        from simulator.battery.reality_panel import (
+            public_observations,
+            reality_panel_report_payloads,
+        )
+
+        report_context = replace(
             context,
+            observations=public_observations(
+                context.observations, exposures=self.panel_exposures
+            ) or {},
+        )
+        report_aggregate = _ScorePayloadAccumulator(
+            report_context,
             engines,
             static_refusals=self.static_refusals,
             typed_family_band_values=self.band_values,
             typed_headline_band_values=self.headline_band_values,
             typed_tier_band_values=self.tier_band_values,
+        )
+        report_aggregate.reality_panel = reality_panel_report_payloads(
+            self.panel_rows, observations=context.observations, engines=engines
         )
         report_aggregate.tier_accumulator.selected = self.selected_reference_ids
         temporary_path: Path | None = None
@@ -25134,9 +25301,7 @@ class _ScorePayloadAccumulator:
         self.context = context
         self.engines = tuple(engines)
         self.engine_names = {engine.value for engine in engines}
-        from simulator.battery.reality_panel import exposure_by_source
-
-        self.panel_exposures = exposure_by_source()
+        self.reality_panel: Mapping[str, object] | None = None
         self.static_refusals = tuple(dict(row) for row in static_refusals)
         self._row_metadata_cache: dict[
             str,
@@ -25440,15 +25605,7 @@ class _ScorePayloadAccumulator:
         row_metadata: _ScorePayloadRowMetadata | None = None,
     ) -> _ScorePayloadRowMetadata:
         from simulator.battery.compilation_tier import _tier_cell_from_payload_fields
-        from simulator.battery.reality_panel import is_independent_row
-
         metadata = row_metadata or self._row_metadata(row)
-        if is_independent_row(
-            row,
-            observations=self.context.observations,
-            exposures=self.panel_exposures,
-        ):
-            return metadata
         assumed_quantity = (
             None if metadata.observation is None
             else quantity_token(metadata.observation.identity)
@@ -25760,6 +25917,8 @@ class _ScorePayloadAccumulator:
             static_refusals=self.static_refusals,
         )
         payload["assumed_band"] = self.assumed_bands.payload()
+        if self.reality_panel is not None:
+            payload["reality_panels"] = self.reality_panel
         return payload
 
 
@@ -25772,6 +25931,41 @@ def write_headline_summary_from_payloads_json(
     origins: Mapping[str, str] | None = None,
     store_stamp: Mapping[str, object] | None = None,
 ) -> None:
+    from simulator.battery.reality_panel import (
+        partition_panel_rows,
+        public_observations,
+        reality_panel_report_payloads,
+    )
+
+    rows = tuple(rows)
+    public_rows, _held_out_rows = partition_panel_rows(
+        rows, observations=observations
+    )
+    reality_panel = reality_panel_report_payloads(
+        rows, observations=observations, engines=engines
+    )
+    public_obs = public_observations(observations)
+    _write_headline_summary_from_public_payloads_json(
+        public_rows,
+        path,
+        engines=engines,
+        observations=public_obs,
+        origins=origins,
+        store_stamp=store_stamp,
+        reality_panel=reality_panel,
+    )
+
+
+def _write_headline_summary_from_public_payloads_json(
+    rows: Iterable[Mapping[str, object]],
+    path: Path,
+    *,
+    engines: Sequence[Engine],
+    observations: Mapping[str, Observation] | None = None,
+    origins: Mapping[str, str] | None = None,
+    store_stamp: Mapping[str, object] | None = None,
+    reality_panel: Mapping[str, object] | None = None,
+) -> None:
     rows = tuple(rows)
     payload = headline_summary_payload(
         headline_payload_records(
@@ -25783,6 +25977,8 @@ def write_headline_summary_from_payloads_json(
         store_stamp=store_stamp,
     )
     payload["assumed_band"] = _assumed_band_summary(rows, observations)
+    if reality_panel is not None:
+        payload["reality_panels"] = reality_panel
     _write_headline_summary_payload_json(payload, path)
 
 
@@ -25856,58 +26052,6 @@ class _FilteredPayloadRows:
         return (row for row in self.rows if self.predicate(row))
 
 
-def _exclude_independent_report_rows(
-    rows: Iterable[Mapping[str, object]],
-    observations: Mapping[str, Observation] | None,
-    exposures: Mapping[str, str],
-) -> Iterable[Mapping[str, object]]:
-    from simulator.battery.reality_panel import (
-        is_independent_reference,
-        is_independent_row,
-    )
-
-    independent_present = any(
-        is_independent_row(
-            row, observations=observations, exposures=exposures
-        )
-        for row in rows
-    )
-    if not independent_present:
-        return rows
-    filtered = _FilteredPayloadRows(
-        rows,
-        lambda row: not is_independent_row(
-            row, observations=observations, exposures=exposures
-        ),
-    )
-    for name in (
-        "_typed_family_band_values",
-        "_typed_headline_band_values",
-        "_typed_tier_band_values",
-    ):
-        if hasattr(filtered, name):
-            delattr(filtered, name)
-    selected = getattr(rows, "selected", None)
-    if selected is not None:
-        filtered.selected = {
-            reference
-            for reference in selected
-            if not is_independent_reference(
-                str(reference), observations=observations, exposures=exposures
-            )
-        }
-    selected_reference_ids = getattr(rows, "selected_reference_ids", None)
-    if selected_reference_ids is not None:
-        filtered.selected_reference_ids = frozenset(
-            reference
-            for reference in selected_reference_ids
-            if not is_independent_reference(
-                str(reference), observations=observations, exposures=exposures
-            )
-        )
-    return filtered
-
-
 def render_score_report_from_payloads(
     rows: Iterable[Mapping[str, object]],
     *,
@@ -25923,30 +26067,67 @@ def render_score_report_from_payloads(
     origins: Mapping[str, str] | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
-        exposure_by_source,
-        is_independent_row,
-        is_independent_source,
+        partition_panel_rows,
+        public_observations,
         reality_panel_report_payloads,
     )
 
     if iter(rows) is rows:
         rows = tuple(rows)
-    panel_observations = observations
+    input_rows = rows
+    source_rows = tuple(rows)
+    pin_failures = tuple(pin_failures)
+    status_diff = tuple(status_diff)
+    unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+    combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
+    public_inputs, held_out_inputs = partition_panel_rows(
+        combined, observations=observations
+    )
+    public_ids = {id(row) for row in public_inputs}
+    public_rows = tuple(row for row in source_rows if id(row) in public_ids)
+    public_pins = tuple(row for row in pin_failures if id(row) in public_ids)
+    public_diffs = tuple(row for row in status_diff if id(row) in public_ids)
+    public_unmapped = tuple(
+        key
+        for key, row in zip(unmapped_legacy_keys, unmapped_keys)
+        if id(row) in public_ids
+    )
     reality_panel = reality_panel_report_payloads(
-        rows, observations=observations, engines=engines
+        source_rows, observations=observations, engines=engines
     )
-    panel_exposures = exposure_by_source()
-    rows = _exclude_independent_report_rows(
-        rows, panel_observations, panel_exposures
+    return _render_score_report_from_public_payloads(
+        public_rows if held_out_inputs else input_rows,
+        engines=engines,
+        hostname=hostname,
+        pin_failures=public_pins,
+        status_diff=public_diffs,
+        unmapped_legacy_keys=public_unmapped,
+        studio_hostname=studio_hostname,
+        store_stamp=store_stamp,
+        mismatch_warning=mismatch_warning,
+        observations=public_observations(observations),
+        origins=origins,
+        reality_panel=reality_panel,
     )
-    if observations is not None:
-        observations = {
-            reference: observation
-            for reference, observation in observations.items()
-            if not is_independent_source(
-                observation.source_id, exposures=panel_exposures
-            )
-        }
+
+
+def _render_score_report_from_public_payloads(
+    rows: Iterable[Mapping[str, object]],
+    *,
+    engines: Sequence[Engine],
+    hostname: str,
+    pin_failures: Sequence[Mapping[str, object]] = (),
+    status_diff: Sequence[Mapping[str, object]] = (),
+    unmapped_legacy_keys: Sequence[str] = (),
+    studio_hostname: str | None = None,
+    store_stamp: Mapping[str, object] | None = None,
+    mismatch_warning: str | None = None,
+    observations: Mapping[str, Observation] | None = None,
+    origins: Mapping[str, str] | None = None,
+    reality_panel: Mapping[str, object] | None = None,
+) -> str:
+    if iter(rows) is rows:
+        rows = tuple(rows)
     eligibility_census = eligibility_failure_census(
         rows,
         conjunct_names=SCORE_ELIGIBLE_CONJUNCTS,

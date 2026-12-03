@@ -24,6 +24,7 @@ import sys
 import tempfile
 import time
 from collections.abc import Mapping
+from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -46,9 +47,9 @@ from simulator.battery.pins import (  # noqa: E402
 )
 from simulator.battery.score import (  # noqa: E402
     SCORE_ENGINE_SET,
+    _render_score_report_from_public_payloads,
     _render_score_report_from_payloads_legacy,
     _ResidualJsonlRows,
-    _count_residuals_jsonl,
     derive_store_stamp,
     emit_store_stamp_mismatch_warning,
     engines_from_names,
@@ -57,14 +58,18 @@ from simulator.battery.score import (  # noqa: E402
     load_score_context,
     _matches_species_filter,
     normalize_species_filters,
-    render_score_report_from_payloads,
     _score_store_to_jsonl,
     SpeciesFilterError,
     status_diff_rows,
     update_decision_band_ratchet,
-    write_headline_summary_from_payloads_json,
     _write_headline_summary_from_accumulator_json,
+    _write_headline_summary_from_public_payloads_json,
     measured_engine_rail_records,
+)
+from simulator.battery.reality_panel import (  # noqa: E402
+    partition_panel_rows,
+    public_observations,
+    reality_panel_report_payloads,
 )
 from simulator.engine_cache import (  # noqa: E402
     _configured_engine_cache_path,
@@ -716,8 +721,28 @@ def main(argv: list[str] | None = None) -> int:
         args.root / "data" / "battery" / "compilation-comparisons.jsonl"
     )
     if args.report_only:
-        payloads = _ResidualJsonlRows(residuals_path)
+        payloads = tuple(_ResidualJsonlRows(residuals_path))
         context = load_score_context(args.root)
+        old_rows = tuple(load_legacy_score_rows(args.root))
+        comparison_rows = tuple(
+            iter_compilation_comparisons_jsonl(compilation_comparisons_path)
+            if compilation_comparisons_path.is_file()
+            else ()
+        )
+        public_inputs, _held_out_inputs = partition_panel_rows(
+            (*payloads, *old_rows, *comparison_rows),
+            observations=context.observations,
+        )
+        public_ids = {id(row) for row in public_inputs}
+        public_payloads = tuple(row for row in payloads if id(row) in public_ids)
+        public_old_rows = tuple(row for row in old_rows if id(row) in public_ids)
+        public_comparison_rows = tuple(
+            row for row in comparison_rows if id(row) in public_ids
+        )
+        report_observations = public_observations(context.observations)
+        reality_panel = reality_panel_report_payloads(
+            payloads, observations=context.observations, engines=engines
+        )
         recorded = load_residuals_stamp(residuals_path)
         live = derive_store_stamp(args.root)
         mismatch = emit_store_stamp_mismatch_warning(recorded, live)
@@ -729,23 +754,18 @@ def main(argv: list[str] | None = None) -> int:
         if pins_file.is_file():
             loaded = load_pins(pins_file)
             key_map = loaded["key_map"]
-            comparisons = (
-                iter_compilation_comparisons_jsonl(compilation_comparisons_path)
-                if compilation_comparisons_path.is_file()
-                else None
-            )
             failures = _pin_failures_from_payloads(
-                payloads,
+                public_payloads,
                 loaded["pin_band_records"],
-                compilation_comparisons=comparisons,
+                compilation_comparisons=iter(public_comparison_rows),
             )
         diffs, unmapped = status_diff_rows(
-            old_rows=load_legacy_score_rows(args.root),
-            new_rows=payloads,
+            old_rows=public_old_rows,
+            new_rows=public_payloads,
             key_map=key_map,
         )
-        report = render_score_report_from_payloads(
-            payloads,
+        report = _render_score_report_from_public_payloads(
+            public_payloads,
             engines=engines,
             hostname=socket.gethostname(),
             pin_failures=failures,
@@ -753,32 +773,34 @@ def main(argv: list[str] | None = None) -> int:
             unmapped_legacy_keys=unmapped,
             store_stamp=recorded,
             mismatch_warning=mismatch,
-            observations=context.observations,
+            observations=report_observations,
             origins=context.origins,
+            reality_panel=reality_panel,
         )
         report = format_nasa9_fit_comparison_stratum(
             report,
             nasa9_fit_comparison_report_data(
-                iter_compilation_comparisons_jsonl(compilation_comparisons_path)
+                public_comparison_rows
             ),
         )
         summary_path = args.root / "data" / "battery" / "score-summary.json"
         summary_partial_path = summary_path.with_name(summary_path.name + ".partial")
         report_partial_path = report_path.with_name(report_path.name + ".partial")
         report_partial_path.write_text(report, encoding="utf-8")
-        write_headline_summary_from_payloads_json(
-            payloads,
+        _write_headline_summary_from_public_payloads_json(
+            public_payloads,
             summary_partial_path,
             engines=engines,
-            observations=context.observations,
+            observations=report_observations,
             origins=context.origins,
             store_stamp=recorded,
+            reality_panel=reality_panel,
         )
         _attach_engine_cache_summary(summary_partial_path, engine_cache_path)
         os.replace(summary_partial_path, summary_path)
         os.replace(report_partial_path, report_path)
         print(
-            f"report-only residuals={_count_residuals_jsonl(residuals_path)} "
+            f"report-only residuals={len(public_payloads)} "
             f"pin_failures={len(failures)}"
         )
         return 0
@@ -899,8 +921,12 @@ def main(argv: list[str] | None = None) -> int:
     key_map: dict[str, str] = {}
     scored = report_aggregate.scored_count
     try:
-        _write_compilation_comparisons_jsonl(
+        compilation_context = replace(
             context,
+            observations=public_observations(context.observations) or {},
+        )
+        _write_compilation_comparisons_jsonl(
+            compilation_context,
             compilation_comparisons_partial_path,
             engines=engines,
             invoke_pure_phase=not studio_routed,
@@ -917,9 +943,13 @@ def main(argv: list[str] | None = None) -> int:
                 with compilation_comparisons_partial_path.open(
                     "a", encoding="utf-8"
                 ) as stream:
-                    for row in iter_compilation_comparisons_jsonl(
-                        studio_comparisons_path
-                    ):
+                    studio_rows = tuple(
+                        iter_compilation_comparisons_jsonl(studio_comparisons_path)
+                    )
+                    public_studio_rows, _held_out_studio_rows = partition_panel_rows(
+                        studio_rows, observations=context.observations
+                    )
+                    for row in public_studio_rows:
                         channel = row.get("comparison_channel")
                         if not isinstance(channel, str) or not channel.startswith(
                             "nasa9_fit:"
@@ -946,8 +976,11 @@ def main(argv: list[str] | None = None) -> int:
                     compilation_comparisons_partial_path
                 ),
             )
+        old_rows, _held_out_legacy_rows = partition_panel_rows(
+            load_legacy_score_rows(args.root), observations=context.observations
+        )
         diffs, unmapped = status_diff_rows(
-            old_rows=load_legacy_score_rows(args.root),
+            old_rows=old_rows,
             new_rows=payloads,
             key_map=key_map,
         )
@@ -962,6 +995,7 @@ def main(argv: list[str] | None = None) -> int:
             store_stamp=recorded,
             _aggregate=report_aggregate,
             shard_failures=metadata.shard_failures,
+            _rows_are_public=True,
         )
         report = format_nasa9_fit_comparison_stratum(
             report,

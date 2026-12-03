@@ -89,10 +89,13 @@ def _report_selected_species_count(
     species_formulas: Sequence[str],
     stream: _ResidualJsonlStream,
 ) -> None:
-    stream.selected_reference_ids.update(obs.observation_id for obs in prepared.refs)
+    from simulator.battery.reality_panel import partition_panel_rows
+
+    public_refs, _held_out_refs = partition_panel_rows(prepared.refs)
+    stream.selected_reference_ids.update(obs.observation_id for obs in public_refs)
     if species_formulas:
         print(
-            f"species references selected={len(prepared.refs)} "
+            f"species references selected={len(public_refs)} "
             f"formulas={','.join(species_formulas)}",
             flush=True,
         )
@@ -1232,6 +1235,7 @@ def _score_store_to_jsonl(
         path,
         root=root,
         compact_static_refusals=compact_static_refusals,
+        observations=context.observations,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,
@@ -1436,7 +1440,7 @@ def _score_store_to_jsonl(
                                 raise ValueError(
                                     "score shard has extra serial-order entries"
                                 )
-                    if stream.count != shard_count:
+                    if stream.input_count != shard_count:
                         raise ValueError(
                             "score shard row count does not match merged output"
                         )
