@@ -2299,121 +2299,128 @@ def _unverified_apparatus_notices(
         fact = _missing_apparatus_fact(
             check,
             experiment=experiment,
-            allow_calibration=predict_and_flag or allow_calibration,
-            allow_missing_calibration=predict_and_flag or kems_activity,
+            allow_calibration=allow_calibration,
+            allow_missing_calibration=kems_activity,
             allow_missing_geometry=predict_and_flag or kems_activity,
-            allow_unknown_method=predict_and_flag or unknown_method_activity,
+            allow_unknown_method=(
+                predict_and_flag and quantity is not Quantity.ACTIVITY_COEFFICIENT
+            )
+            or unknown_method_activity,
         )
         if fact is None:
             return ()
         missing[fact] = detail
+        if fact == "calibration_not_grounded":
+            notice_text = detail.get("calibration_notice")
+            if isinstance(notice_text, str):
+                calibration_notice = notice_text
+            reason = detail.get("reason")
+            if isinstance(reason, str):
+                calibration_reason = reason
     if not missing:
         return ()
     notices: list[Notice] = []
     apparatus_missing = set(missing) - {"calibration_not_grounded"}
-    if predict_and_flag:
-        if "calibration_not_grounded" in missing:
-            notices.append(
-                Notice(
-                    kind=NoticeKind.UNVERIFIED_APPARATUS,
-                    affected_quantities=(quantity,),
-                    reason=(
-                        "calibration_not_grounded: "
-                        f"{calibration_notice or 'Calibration is not grounded.'}"
-                        + (f" ({calibration_reason})" if calibration_reason else "")
-                    ),
-                    origin=reference.observation_id,
-                )
+    stated_default = (
+        "engine-native input path on the unchanged row; no method, apparatus, "
+        "or regime value is inferred"
+    )
+    if "calibration_not_grounded" in missing:
+        calibration_detail = missing["calibration_not_grounded"]
+        original_reason = calibration_notice or "Calibration is not grounded."
+        if calibration_reason:
+            original_reason += f" ({calibration_reason})"
+        notices.append(
+            Notice(
+                kind=NoticeKind.UNVERIFIED_APPARATUS,
+                affected_quantities=(quantity,),
+                reason=(
+                    f"calibration_not_grounded: original_reason={original_reason}; "
+                    "check_detail="
+                    f"{json.dumps(calibration_detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; "
+                    f"default={stated_default}"
+                ),
+                origin=reference.observation_id,
+                authority=Authority.EXTRAPOLATED,
             )
-        if apparatus_missing:
+        )
+
+    for fact in sorted(apparatus_missing):
+        detail = missing[fact]
+        if fact == "in_cell_partial_pressure_sum":
+            pressure_detail = detail.get("pressure_sum_detail")
+            if isinstance(pressure_detail, Mapping):
+                detail = pressure_detail
+            original_reason = str(
+                detail.get("reason")
+                or "printed in-cell pressure sum is unavailable"
+            )
+            pressure_limit = detail.get("pressure_limit_Pa")
+            limit_basis = detail.get("limit_basis")
+            limit_source = detail.get("limit_source")
+            regime_limit = (
+                f"{pressure_limit} Pa" if pressure_limit is not None else "unavailable"
+            )
+            limit_detail = "; ".join(
+                str(value) for value in (limit_source, limit_basis) if value
+            )
+            if limit_detail:
+                regime_limit += f" ({limit_detail})"
+            reason = (
+                "apparatus_unverified:in_cell_partial_pressure_sum; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"regime_limit={regime_limit}; default={stated_default}"
+            )
+            band = (
+                f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
+                if pressure_limit is not None
+                else "free-molecular in-cell pressure limit unavailable"
+            )
+        elif fact == "method_unknown" and unknown_method_activity:
             original_reason = (
-                "unknown" if gates.reason is None else gates.reason.value
+                "published activity has a typed condensed reference but its "
+                "experiment method is not stated"
             )
-            notices.append(
-                Notice(
-                    kind=NoticeKind.UNVERIFIED_APPARATUS,
-                    affected_quantities=(quantity,),
-                    reason=(
-                        "apparatus_unverified: predict_and_flag default="
-                        "engine-native input path on the unchanged row; no method, "
-                        "apparatus, or regime value is inferred; "
-                        f"original_reason={original_reason}"
-                    ),
-                    origin=reference.observation_id,
-                    authority=Authority.EXTRAPOLATED,
-                )
+            reason = (
+                f"method_unknown: original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
             )
-    else:
-        for fact in sorted(missing):
-            detail = missing[fact]
-            if fact == "in_cell_partial_pressure_sum":
-                pressure_detail = detail.get("pressure_sum_detail")
-                if isinstance(pressure_detail, Mapping):
-                    detail = pressure_detail
-                original_reason = str(
-                    detail.get("reason")
-                    or "printed in-cell pressure sum is unavailable"
-                )
-                pressure_limit = detail.get("pressure_limit_Pa")
-                limit_basis = detail.get("limit_basis")
-                limit_source = detail.get("limit_source")
-                regime_limit = (
-                    f"{pressure_limit} Pa"
-                    if pressure_limit is not None
-                    else "unavailable"
-                )
-                limit_detail = "; ".join(
-                    str(value)
-                    for value in (limit_source, limit_basis)
-                    if value
-                )
-                if limit_detail:
-                    regime_limit += f" ({limit_detail})"
-                notices.append(
-                    Notice(
-                        kind=NoticeKind.UNVERIFIED_APPARATUS,
-                        affected_quantities=(quantity,),
-                        reason=(
-                            f"apparatus_unverified:in_cell_partial_pressure_sum; "
-                            f"original_reason={original_reason}; "
-                            "authority=extrapolated; "
-                            f"regime_limit={regime_limit}"
-                        ),
-                        origin=reference.observation_id,
-                        band=(
-                            f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
-                            if pressure_limit is not None
-                            else "free-molecular in-cell pressure limit unavailable"
-                        ),
-                        authority=Authority.EXTRAPOLATED,
-                    )
-                )
-                continue
-            if fact == "calibration_not_grounded":
-                reason = (
-                    "calibration_not_grounded: "
-                    f"{calibration_notice or 'Calibration is not grounded.'}"
-                    + (f" ({calibration_reason})" if calibration_reason else "")
-                )
-            elif fact == "method_unknown" and unknown_method_activity:
-                reason = (
-                    "method_unknown: published activity has a typed condensed "
-                    "reference but its experiment method is not stated"
-                )
-            elif fact == "method_unknown":
-                reason = "method_unknown: " + str(
-                    detail.get("reason") or "pressure series method is not stated"
-                )
-            else:
-                reason = f"apparatus_unverified:{fact}"
-            notices.append(
-                Notice(
-                    kind=NoticeKind.UNVERIFIED_APPARATUS,
-                    affected_quantities=(quantity,),
-                    reason=reason,
-                    origin=reference.observation_id,
-                )
+            band = None
+        elif fact == "method_unknown":
+            original_reason = str(
+                detail.get("reason") or "pressure series method is not stated"
             )
+            reason = (
+                f"method_unknown: original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
+            )
+            band = None
+        else:
+            original_reason = str(
+                detail.get("reason")
+                or ("unknown" if gates.reason is None else gates.reason.value)
+            )
+            reason = (
+                f"apparatus_unverified:{fact}; original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
+            )
+            band = None
+        notices.append(
+            Notice(
+                kind=NoticeKind.UNVERIFIED_APPARATUS,
+                affected_quantities=(quantity,),
+                reason=reason,
+                origin=reference.observation_id,
+                band=band,
+                authority=Authority.EXTRAPOLATED,
+            )
+        )
     return tuple(notices)
 
 

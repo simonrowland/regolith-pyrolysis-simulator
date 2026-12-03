@@ -1142,25 +1142,23 @@ def test_p_partial_without_composition_still_refuses_identity() -> None:
 
 
 @pytest.mark.parametrize(
-    ("typed_not_printed", "expected_reason", "expected_record_status"),
+    ("typed_not_printed", "expected_notice_detail", "expected_record_status"),
     (
         (
             False,
-            "calibration_not_grounded: No calibration entry has been recorded yet. "
-            "(KEMS pressure requires a recorded calibration)",
+            "No calibration entry has been recorded yet.",
             "not_recorded",
         ),
         (
             True,
-            "calibration_not_grounded: The source record says the calibration was "
-            "not printed. (KEMS pressure requires a recorded calibration)",
+            "The source record says the calibration was not printed.",
             "not_printed",
         ),
     ),
 )
 def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
     typed_not_printed: bool,
-    expected_reason: str,
+    expected_notice_detail: str,
     expected_record_status: str,
 ) -> None:
     from simulator.battery.validity import run_validity_gates
@@ -1225,7 +1223,15 @@ def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
         for item in residual.notices
         if item.reason.startswith("calibration_not_grounded:")
     )
-    assert notice.reason == expected_reason
+    assert notice.reason.startswith(
+        "calibration_not_grounded: original_reason="
+    )
+    assert expected_notice_detail in notice.reason
+    assert "KEMS pressure requires a recorded calibration" in notice.reason
+    assert "check_detail=" in notice.reason
+    assert "authority=extrapolated" in notice.reason
+    assert "default=engine-native input path on the unchanged row" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
     assert flagged_strata(residual.notices) == (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
@@ -4842,7 +4848,14 @@ def test_thermo_unknown_method_is_not_underdetermined_apparatus() -> None:
     assert residual.score_eligible is True
 
 
-def test_unknown_method_on_vapour_is_typed_method_unknown() -> None:
+def test_unknown_method_on_vapour_is_predicted_and_flagged_per_d460() -> None:
+    '''d-460: "Refusal is only for rows no engine can call. Any other unknown
+    (method, pressure, phase, apparatus knob, regime, basis, reference state,
+    source relation, alpha) takes a stated default with a typed flag in the
+    flagged tier; never silent, no default written into an extract."'''
+
+    from simulator.battery.score import headline_rows
+
     exp = _unknown_method_experiment()
     gate = underdetermined_apparatus(exp, Quantity.P_SAT)
     assert gate.passed is False
@@ -4859,12 +4872,30 @@ def test_unknown_method_on_vapour_is_typed_method_unknown() -> None:
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id="work-1",
     )
-    residual, _ = _compile(ref, exp, _predict(Decimal("0.1"), ident))
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.numeric is None
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.METHOD_UNKNOWN
-    assert residual.refusal.reason is not RefusalReason.UNDERDETERMINED_APPARATUS
+    residual, _ = _compile(
+        ref,
+        exp,
+        _predict(Decimal("0.1"), ident),
+        review="reviewed",
+    )
+    assert residual.status is ResidualStatus.NO_BAND
+    assert residual.numeric is not None
+    assert residual.score_eligible is False
+    notice = next(
+        item
+        for item in residual.notices
+        if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    assert notice.reason.startswith(
+        "method_unknown: original_reason=source does not state method"
+    )
+    assert "check_detail=" in notice.reason
+    assert "default=engine-native input path on the unchanged row" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
+    context = _context(F.work(), exp, ref, review="reviewed")
+    assert headline_rows(
+        (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
+    )[0]["n"] == 0
 
 
 def _browning_potter_pa(temperature_K: float) -> float:
@@ -5567,12 +5598,18 @@ def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:
 @pytest.mark.parametrize(
     "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
 )
-def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unknown_method_still_refuses(
+def test_published_typed_activity_flags_coeff_refuses_and_pressure_flags(
     quantity: Quantity,
 ) -> None:
+    '''d-460: "Refusal is only for rows no engine can call. Any other unknown
+    (method, pressure, phase, apparatus knob, regime, basis, reference state,
+    source relation, alpha) takes a stated default with a typed flag in the
+    flagged tier; never silent, no default written into an extract."'''
+
     from simulator.battery.score import (
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
         flagged_strata,
+        headline_rows,
     )
 
     experiment = _unknown_method_experiment()
@@ -5614,10 +5651,21 @@ def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unk
         for item in residual.notices
         if item.kind is NoticeKind.UNVERIFIED_APPARATUS
     )
-    assert "method_unknown" in notice.reason
+    assert notice.reason.startswith(
+        "method_unknown: original_reason=published activity has a typed condensed "
+        "reference but its experiment method is not stated"
+    )
+    assert "check_detail=" in notice.reason
+    assert "source does not state method" in notice.reason
+    assert "default=engine-native input path on the unchanged row" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
     assert flagged_strata(residual.notices) == (
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     )
+    context = _context(F.work(), experiment, activity, review="reviewed")
+    assert headline_rows(
+        (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
+    )[0]["n"] == 0
 
     pressure_identities = (
         (F.psat_identity("Na"), Decimal("0.1")),
@@ -5632,15 +5680,30 @@ def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unk
             evidence=EvidenceClass.MEASURED_DIRECT,
             source_id="published-pressure-work",
         )
-        refused, _candidate = _compile(
+        flagged, _candidate = _compile(
             pressure,
             experiment,
             _predict(value, pressure_identity),
             review="reviewed",
         )
-        assert refused.status is ResidualStatus.REFUSED
-        assert refused.refusal is not None
-        assert refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
+        assert flagged.status is ResidualStatus.NO_BAND
+        assert flagged.numeric is not None
+        assert flagged.score_eligible is False
+        notice = next(
+            item
+            for item in flagged.notices
+            if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+        )
+        assert notice.reason.startswith(
+            "method_unknown: original_reason=source does not state method"
+        )
+        assert "check_detail=" in notice.reason
+        assert "default=engine-native input path on the unchanged row" in notice.reason
+        assert notice.authority is Authority.EXTRAPOLATED
+        context = _context(F.work(), experiment, pressure, review="reviewed")
+        assert headline_rows(
+            (flagged,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
+        )[0]["n"] == 0
 
     untyped_identity = replace(
         identity,
@@ -5662,7 +5725,14 @@ def test_published_typed_activity_unknown_method_scores_flagged_and_pressure_unk
     )
     assert untyped_refused.status is ResidualStatus.REFUSED
     assert untyped_refused.refusal is not None
-    assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
+    assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
+    assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
+    untyped_notice = next(
+        notice
+        for notice in untyped_refused.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    assert untyped_notice.reason.startswith("method_unknown:")
 
 
 def test_richter_langmuir_alpha_still_fails_exposed_area() -> None:
@@ -5972,18 +6042,41 @@ def test_kems_activity_with_unverified_regime_scores_in_flagged_stratum(
     assert residual.numeric.decision_band is None
     assert residual.score_eligible is False
     assert residual.refusal is None
+    pressure_check = next(
+        check
+        for check in gates.checks
+        if check.name == "in_cell_partial_pressure_sum"
+    )
+    geometry_check = next(
+        check for check in gates.checks if check.name == "geometry_determinants"
+    )
     apparatus_notices = [
         item
         for item in residual.notices
         if item.kind is NoticeKind.UNVERIFIED_APPARATUS
     ]
-    assert any(
-        item.reason.startswith("apparatus_unverified:in_cell_partial_pressure_sum")
+    pressure_notice = next(
+        item
         for item in apparatus_notices
+        if item.reason.startswith("apparatus_unverified:in_cell_partial_pressure_sum")
     )
-    assert any(
-        item.reason == "apparatus_unverified:geometry_determinants"
+    assert pressure_check.detail["reason"] in pressure_notice.reason
+    assert "check_detail=" in pressure_notice.reason
+    pressure_limit = pressure_check.detail["pressure_limit_Pa"]
+    assert f"regime_limit={pressure_limit} Pa" in pressure_notice.reason
+    assert pressure_notice.band == (
+        f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
+    )
+    geometry_notice = next(
+        item
         for item in apparatus_notices
+        if item.reason.startswith("apparatus_unverified:geometry_determinants")
+    )
+    assert "check_detail=" in geometry_notice.reason
+    for missing_fact in geometry_check.detail["missing"]:
+        assert f'"{missing_fact}"' in geometry_notice.reason
+    assert all(
+        item.authority is Authority.EXTRAPOLATED for item in apparatus_notices
     )
     assert FLAGGED_STRATUM_UNVERIFIED_APPARATUS in flagged_strata(
         residual.notices
@@ -6342,11 +6435,18 @@ def test_kems_activity_with_possible_geometry_ranges_stays_flagged(
 @pytest.mark.parametrize(
     "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
 )
-def test_uncalibrated_kems_activity_uses_calibration_not_grounded_stratum(
+def test_uncalibrated_kems_activity_preserves_calibration_stratum(
     quantity: Quantity,
 ) -> None:
+    '''d-460: "Refusal is only for rows no engine can call. Any other unknown
+    (method, pressure, phase, apparatus knob, regime, basis, reference state,
+    source relation, alpha) takes a stated default with a typed flag in the
+    flagged tier; never silent, no default written into an extract."'''
+
     from simulator.battery.score import (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        headline_rows,
         flagged_strata,
     )
 
@@ -6373,15 +6473,56 @@ def test_uncalibrated_kems_activity_uses_calibration_not_grounded_stratum(
     if quantity is Quantity.ACTIVITY_COEFFICIENT:
         assert gates.passed is False
         assert gates.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+        calibration_check = next(
+            check for check in gates.checks if check.name == "kems_calibration"
+        )
+        assert calibration_check.passed is False
+        assert calibration_check.detail["flag"] == "calibration_not_grounded"
         residual, _ = _compile(
             reference,
             experiment,
             _predict(Decimal("0.2"), identity),
             review="reviewed",
         )
-        assert residual.status is ResidualStatus.REFUSED
-        assert residual.refusal is not None
-        assert residual.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+        assert residual.status is ResidualStatus.NO_BAND
+        assert residual.numeric is not None
+        assert residual.score_eligible is False
+        calibration_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.reason.startswith("calibration_not_grounded:")
+        )
+        assert calibration_notice.reason.startswith(
+            "calibration_not_grounded: original_reason="
+        )
+        assert (
+            "KEMS activity requires a recorded calibration"
+            in calibration_notice.reason
+        )
+        assert "check_detail=" in calibration_notice.reason
+        assert "authority=extrapolated" in calibration_notice.reason
+        assert (
+            "default=engine-native input path on the unchanged row"
+            in calibration_notice.reason
+        )
+        assert calibration_notice.authority is Authority.EXTRAPOLATED
+        apparatus_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.reason.startswith("apparatus_unverified:geometry_determinants")
+        )
+        assert "original_reason=underdetermined_apparatus" in apparatus_notice.reason
+        assert '"calibration"' in apparatus_notice.reason
+        assert '"orifice_area_m2"' in apparatus_notice.reason
+        assert "default=engine-native input path on the unchanged row" in apparatus_notice.reason
+        assert flagged_strata(residual.notices) == (
+            FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+            FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        )
+        context = _context(F.work(), experiment, reference, review="reviewed")
+        assert headline_rows(
+            (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
+        )[0]["n"] == 0
         return
 
     calibration_check = next(
@@ -6405,10 +6546,15 @@ def test_uncalibrated_kems_activity_uses_calibration_not_grounded_stratum(
         for notice in residual.notices
         if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
     )
-    assert notice.reason == (
-        "calibration_not_grounded: No calibration entry has been recorded yet. "
-        "(KEMS activity requires a recorded calibration)"
+    assert notice.reason.startswith(
+        "calibration_not_grounded: original_reason=No calibration entry has been "
+        "recorded yet."
     )
+    assert "KEMS activity requires a recorded calibration" in notice.reason
+    assert "check_detail=" in notice.reason
+    assert "authority=extrapolated" in notice.reason
+    assert "default=engine-native input path on the unchanged row" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
     assert flagged_strata(residual.notices) == (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
     )
