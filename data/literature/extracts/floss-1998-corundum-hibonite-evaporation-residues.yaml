@@ -17048,11 +17048,19 @@ species:
         synthetic_CA6_as_printed: high-purity Al2O3 and CaCO3, doped with 0.8 wt% MgO, 1.6 wt% TiO2 and approximately
           200 ppm each of Hf, Zr, Y, Sc, Nb, V, Sr and Ba, plus all 14 REE; sintered at 1500 °C for 2 h, weighed,
           then evaporated at 2100 °C
+        synthetic_CA6_recipe_quote_as_printed: '~200 ppm each of the refractory trace elements'
         synthetic_RTE_as_printed: two samples containing only REE and RTE oxides; Table 8 gives selected starting
           composition values; sintered at 1500 °C for 2 h, then evaporated at 2400 °C
+        synthetic_RTE_recipe_quote_as_printed: >-
+          Two samples containing only oxides of the REE and RTE (the starting
+          composition is given in Table 8) were also sintered at 1500 °C for
+          2 h and then evaporated at 2400 °C.
         temperature_monitor_as_printed: single-color optical pyrometer
         heating_rate_C_min_as_printed: '100'
         duration_as_printed: between 1 and 120 min across runs; per-run assignment not printed
+        duration_quote_as_printed: >-
+          All samples were heated at 100 °C/min to their peak temperatures and
+          held there for times between 1 and 120 min.
         cooling_as_printed: Samples were cooled radiatively by turning off the power supply after the prescribed
           time.
         pressure_as_printed: high-vacuum furnace; no numeric total pressure reported
@@ -17154,6 +17162,446 @@ species:
         units_as_printed: ppm
       observation_id: floss_1998_context_0678
       units: ppm
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Hf
+        column: Starting* (wt%)
+        table_row_number: 3
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Hf
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0679
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Zr
+        column: Starting* (wt%)
+        table_row_number: 4
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Zr
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0680
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Y
+        column: Starting* (wt%)
+        table_row_number: 5
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Y
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0681
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Sc
+        column: Starting* (wt%)
+        table_row_number: 6
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Sc
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0682
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Nb
+        column: Starting* (wt%)
+        table_row_number: 7
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Nb
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0683
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: V
+        column: Starting* (wt%)
+        table_row_number: 8
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: V
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0684
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Sr
+        column: Starting* (wt%)
+        table_row_number: 9
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Sr
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0685
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Ba
+        column: Starting* (wt%)
+        table_row_number: 10
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Ba
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0686
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: La
+        column: Starting* (wt%)
+        table_row_number: 11
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: La
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0687
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Ce
+        column: Starting* (wt%)
+        table_row_number: 12
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Ce
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0688
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Pr
+        column: Starting* (wt%)
+        table_row_number: 13
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Pr
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0689
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Nd
+        column: Starting* (wt%)
+        table_row_number: 14
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Nd
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0690
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Sm
+        column: Starting* (wt%)
+        table_row_number: 15
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Sm
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0691
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Eu
+        column: Starting* (wt%)
+        table_row_number: 16
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Eu
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0692
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Gd
+        column: Starting* (wt%)
+        table_row_number: 17
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Gd
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0693
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Tb
+        column: Starting* (wt%)
+        table_row_number: 18
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Tb
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0694
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Dy
+        column: Starting* (wt%)
+        table_row_number: 19
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Dy
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0695
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Ho
+        column: Starting* (wt%)
+        table_row_number: 20
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Ho
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0696
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Er
+        column: Starting* (wt%)
+        table_row_number: 21
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Er
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0697
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Tm
+        column: Starting* (wt%)
+        table_row_number: 22
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Tm
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0698
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Yb
+        column: Starting* (wt%)
+        table_row_number: 23
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Yb
+        value_as_printed: '3.68'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0699
+      units: wt%
+    - type: starting_composition_analysis
+      locator:
+        source_path: tables/floss-1998-corundum-hibonite-evaporation-residues/floss-1998-corundum-hibonite-evaporation-residues-cell-audit.csv
+        page: 13
+        pdf_page_index: 12
+        published_page: 203
+        table: '8'
+        row: Lu
+        column: Starting* (wt%)
+        table_row_number: 24
+        table_column_number: 2
+        note: Table 8 Starting* cell checked against the rendered page; table footnote states O-free basis.
+      values:
+        quantity_as_printed: starting composition analysis
+        analyte_as_printed: Lu
+        value_as_printed: '3.69'
+        basis_as_printed: O-free wt%
+        basis_quote_as_printed: '*Calculated on an O-free basis; b.d. = below detection.'
+      observation_id: floss_1998_context_0700
+      units: wt%
   Al2O3:
     observations:
     - observation_id: floss_1998_p005_t03_r03_c04_mh_7_al2o3
