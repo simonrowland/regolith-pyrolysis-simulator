@@ -2339,7 +2339,10 @@ def test_parallel_merge_and_recovery_preserve_green_decimal_band_bytes(
     assert recovered[0] == green_bytes
     assert merged[1] == recovered[1]
     assert merged[2] == recovered[2]
-    assert "0.30" in merged[2]
+    assert '"band_width_dex": "0.3"' in merged[1].decode("utf-8")
+    assert '"band_width_dex": "0.30"' not in merged[1].decode("utf-8")
+    assert "0.3" in merged[2]
+    assert "0.30" not in merged[2]
 
 
 def test_retained_nasa_liquid_thermo_rows_keep_numeric_output_and_bands(

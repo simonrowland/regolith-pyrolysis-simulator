@@ -92,15 +92,23 @@ def _open_residual_jsonl(path: Path) -> Iterator[BinaryIO]:
             yield source
 
 
-def _reality_panel_from_archive(path: Path) -> dict[str, object] | None:
+def _reality_panel_from_archive(
+    path: Path,
+) -> tuple[bool, dict[str, object] | None]:
     if not path.name.endswith(".tgz"):
-        return None
+        return False, None
     member_name = "data/battery/reality-panels.json"
     with _open_battery_archive_member(path, member_name) as source:
         if source is None:
-            return None
+            return False, None
         payload = json.load(source)
-    return _parse_reality_panel_report_payload(payload, f"{path}:{member_name}")
+    ledger_name = "data/battery/residuals.jsonl"
+    with _open_battery_archive_member(path, ledger_name) as ledger:
+        if ledger is None:
+            return True, None
+        return True, _parse_reality_panel_report_payload(
+            payload, f"{path}:{member_name}", ledger=ledger
+        )
 
 
 def _row_identity(row: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -655,7 +663,7 @@ def _observation_id(row: Mapping[str, Any]) -> str:
 def _scored_leaderboard_row(
     row: Mapping[str, Any],
     *,
-    source: str | None,
+    source: str,
     row_rail: str,
     row_species: str,
     row_engine: str,
@@ -694,7 +702,7 @@ def _scored_leaderboard_row(
         "residual": residual,
         "flagged": bool(flags),
         "observation_id": observation_id,
-        "source": source or source_id_for_row(row) or "unknown",
+        "source": source,
         "T_K": None if temperature is None else float(temperature),
         "observed": None if observed_decimal is None else float(observed_decimal),
         "predicted": None if predicted_decimal is None else float(predicted_decimal),
@@ -1005,7 +1013,13 @@ def _leaderboard_with_panel_report(
         if not isinstance(payload, Mapping) or is_store_stamp_payload(payload):
             continue
         row = payload
-        source = source_id_for_row(row)
+        candidate = _mapping(row.get("candidate_observation"))
+        source = candidate.get("source_id") or row.get("source_id")
+        if not source:
+            observation_id = _observation_id(row)
+            if "::" in observation_id:
+                source = observation_id.split("::", 1)[0]
+        source = "unknown" if not source else str(source)
         if _is_refused_row(row):
             refused_count += 1
             continue
@@ -1170,7 +1184,9 @@ def leaderboard(
     )
     if reality_panel_path is not None:
         reality_panel = load_reality_panel_report(reality_panel_path)
-        if reality_panel is not None:
+        if reality_panel is None:
+            result.pop("reality_panels", None)
+        else:
             result["reality_panels"] = reality_panel
     return result
 
@@ -1514,12 +1530,21 @@ def main(argv: Sequence[str] | None = None) -> int:
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
         source_rows = tuple(_iter_archive_rows(args.archive))
         public_rows, _held_out_rows = partition_panel_rows(source_rows)
-        reality_panel = _reality_panel_from_archive(args.archive)
-        if reality_panel is None:
-            reality_panel = load_reality_panel_report(
-                args.archive.parent / "reality-panels.json"
-            )
-        if reality_panel is None:
+        has_panel_sidecar, reality_panel = _reality_panel_from_archive(args.archive)
+        if not has_panel_sidecar:
+            sibling_sidecar = args.archive.parent / "reality-panels.json"
+            if sibling_sidecar.is_file():
+                has_panel_sidecar = True
+                with sibling_sidecar.open(encoding="utf-8") as source:
+                    payload = json.load(source)
+                with _open_battery_archive_member(
+                    args.archive, "data/battery/residuals.jsonl"
+                ) as ledger:
+                    if ledger is not None:
+                        reality_panel = _parse_reality_panel_report_payload(
+                            payload, str(sibling_sidecar), ledger=ledger
+                        )
+        if not has_panel_sidecar:
             reality_panel = reality_panel_report_payloads(
                 _panel_rows_for_engine_selection(
                     source_rows, _engine_filter_values(args.engine)

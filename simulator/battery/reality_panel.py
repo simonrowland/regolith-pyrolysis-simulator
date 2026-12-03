@@ -2,12 +2,13 @@
 
 from __future__ import annotations
 
+import hashlib
 import json
 import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, BinaryIO
 
 import yaml
 
@@ -75,18 +76,20 @@ def load_reality_panel() -> tuple[RealityPanelSource, ...]:
 
 
 def load_reality_panel_report(path: Path) -> dict[str, object] | None:
-    """Read a persisted, already-suppressed panel aggregate when present."""
+    """Read a persisted panel aggregate only for the ledger it describes."""
 
-    if not path.is_file():
+    ledger_path = path.with_name("residuals.jsonl")
+    if not path.is_file() or not ledger_path.is_file():
         return None
     payload = json.loads(path.read_text(encoding="utf-8"))
-    return _parse_reality_panel_report_payload(payload, str(path))
+    with ledger_path.open("rb") as ledger:
+        return _parse_reality_panel_report_payload(payload, str(path), ledger=ledger)
 
 
 def _parse_reality_panel_report_payload(
-    payload: object, source: str
-) -> dict[str, object]:
-    """Validate a decoded persisted panel report for path and archive readers."""
+    payload: object, source: str, *, ledger: BinaryIO
+) -> dict[str, object] | None:
+    """Validate a decoded panel report against the exact ledger bytes."""
 
     if (
         not isinstance(payload, dict)
@@ -95,13 +98,29 @@ def _parse_reality_panel_report_payload(
         or not isinstance(payload.get("headline_rows"), list)
     ):
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {source}")
-    return payload
+    ledger_sha256 = payload.get("ledger_sha256")
+    if (
+        not isinstance(ledger_sha256, str)
+        or len(ledger_sha256) != 64
+        or any(character not in "0123456789abcdef" for character in ledger_sha256)
+        or _sha256_stream(ledger) != ledger_sha256
+    ):
+        return None
+    return {key: value for key, value in payload.items() if key != "ledger_sha256"}
+
+
+def _sha256_stream(stream: BinaryIO) -> str:
+    digest = hashlib.sha256()
+    while chunk := stream.read(1024 * 1024):
+        digest.update(chunk)
+    return digest.hexdigest()
 
 
 def write_reality_panel_report(
-    path: Path, report: Mapping[str, object] | None
+    path: Path,
+    report: Mapping[str, object] | None,
 ) -> None:
-    """Atomically persist the aggregate panel payload beside its score summary."""
+    """Atomically persist the aggregate panel payload beside its score ledger."""
 
     if report is None:
         path.unlink(missing_ok=True)
@@ -109,10 +128,13 @@ def write_reality_panel_report(
         return
     if report.get("panel_id") != REALITY_PANEL_ID:
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {path}")
+    ledger_path = path.with_name("residuals.jsonl")
+    with ledger_path.open("rb") as ledger:
+        bound_report = {**report, "ledger_sha256": _sha256_stream(ledger)}
     path.parent.mkdir(parents=True, exist_ok=True)
     partial = path.with_name(path.name + ".partial")
     partial.write_text(
-        json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        json.dumps(bound_report, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
         encoding="utf-8",
     )
     os.replace(partial, path)

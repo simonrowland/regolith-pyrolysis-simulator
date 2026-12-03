@@ -103,6 +103,10 @@ is unique. Filtered runs combine the species, rail, work, limit and engine restr
 the full scoring context and write labelled subset artifacts under `data/battery/subsets/`
 instead of replacing the published headline files. In particular, `--work` and `--rail` no longer
 refresh the published headline artifacts; run an unfiltered score to refresh those files.
+Scorer reality-panel aggregates are omitted on runs with row-selection filters
+(`--work`, `--rail`, `--species`, `--limit`, or `--measured-headline`) because changing the
+selected rows could expose a held-out result by differencing panels. Selecting engines alone
+does not suppress the panel.
 Hashimoto and Sossi source checks still see all 24 and 43 extracted runs, while residue integration
 runs only for experiments represented by selected references.
 
@@ -361,6 +365,8 @@ and aggregate headline rows grouped by rail and engine. Independent-source rows 
 those rows; statistics with fewer than three contributing numeric rows are suppressed. Markdown
 and the sibling JSON carry the same aggregates. JSON keeps the `battery-leaderboard.v1` schema id
 because this field is optional and additive.
+The persisted scorer sidecar records `ledger_sha256` for the exact sibling `residuals.jsonl` bytes;
+readers ignore it when the digest is missing or does not match.
 
 The `filters` object has these keys:
 
