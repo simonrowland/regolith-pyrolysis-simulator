@@ -305,8 +305,11 @@ python -m simulator.battery.leaderboard --archive scores.tgz --run hero-run.json
 ```
 
 Use `--format md`, `json`, or `csv`; `--out` writes the selected format to a file. Markdown file
-output also writes the same page as sibling JSON. `--limit` defaults to 10 and `--offset` defaults
-to 0. The output's `total` counts all ranked rows or groups before paging. Filters include
+output also writes the same page as sibling JSON. Independent reality-panel rows are excluded
+from ranked rows and row dumps; the panel is reported only as exposure-split aggregates. With
+`--format csv --out <name>.csv`, panel data is written to the sibling `<name>-reality-panels.csv`;
+the existing ranked CSV columns and rows stay unchanged. `--limit` defaults to 10 and `--offset`
+defaults to 0. The output's `total` counts all ranked rows or groups before paging. Filters include
 `--engine` (repeat it to select multiple engines), `--rail`, `--species`, and `--unit`. CSV begins
 with a metadata comment containing `total`, `limit`, `offset`, and `refused_count` before its header.
 
@@ -325,7 +328,8 @@ page = leaderboard(rows, engine="openimcc", level="row", order="best", limit=10)
 
 ### JSON schema: `battery-leaderboard.v1`
 
-JSON output is a stable, versioned interface. The top-level object has exactly these keys:
+JSON output is a stable, versioned interface. The top-level object has these required keys and
+the optional `reality_panels` key when panel rows are present:
 
 | Key | Meaning |
 |---|---|
@@ -335,6 +339,13 @@ JSON output is a stable, versioned interface. The top-level object has exactly t
 | `limit` | Maximum number of returned rows. |
 | `offset` | Number of ranked rows skipped before returning this page. |
 | `rows` | Page of row-level predictions or group summaries. |
+| `reality_panels` | Exposure-split aggregate report for `reality-panel-v1`; independent statistics with fewer than three contributing numeric rows carry `suppressed: n<3` and no values. |
+
+`reality_panels` contains the panel id, per-exposure-class counts and refusal counts by reason,
+and aggregate headline rows grouped by rail and engine. Independent-source rows never appear in
+those rows; statistics with fewer than three contributing numeric rows are suppressed. Markdown
+and the sibling JSON carry the same aggregates. JSON keeps the `battery-leaderboard.v1` schema id
+because this field is optional and additive.
 
 The `filters` object has these keys:
 
@@ -349,11 +360,12 @@ The `filters` object has these keys:
 | `unit` | Selected unit block, or `null` when unit blocks are ranked separately. |
 | `temperature_K` | `{min, max, source}` temperature bounds, or `null` if none are declared. |
 | `run_envelope` | Report-derived hero context, or `null` without `--run`; its keys are listed below. |
-| `refused_count` | Total refused rows in the input, counted before feedstock, engine, rail, species, unit, temperature, or run-envelope filters. All refusals are excluded from ranking; this is not a filter-specific count. Refusals have no unit and remain counted with `--unit`. |
+| `refused_count` | Refused non-independent rows in the input, counted before feedstock, engine, rail, species, unit, temperature, or run-envelope filters. Independent refusal counts appear only in `reality_panels`. This is not a filter-specific count. Refusals have no unit and remain counted with `--unit`. |
 | `rank_policy` | Text describing the within-unit ranking and unit-block order. |
 
-Markdown output lists input-wide refusal totals by engine and rail, using `unknown` for a
-blank rail. These buckets are printed regardless of active filters; they include known
+Markdown output lists input-wide refusal totals for non-independent rows by engine and rail,
+using `unknown` for a blank rail. Independent refusal reasons appear only in the panel aggregates.
+These buckets are printed regardless of active filters; they include known
 matches and non-matches and do not show counts matching the selected filters. For example,
 with five refusals and `--engine openimcc --rail vapour --species Fe`, the CLI prints:
 
