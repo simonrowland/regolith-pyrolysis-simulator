@@ -234,14 +234,18 @@ reports the candidate census, flagged strata, condition hulls, the compilation t
 census, admission, the notice backlog and pin failures. Dex statistics use dex residuals only.
 `score-summary.json` holds the headline in machine-readable form.
 Independent reality-panel residuals are removed before report builders, pin and status-diff
-checks, and summary writers. The report and scorer summary JSON include the optional
-`reality_panels` aggregate when panel rows are present. Summary JSON keeps its existing v1 or
-v1.1 schema id and keys; the additive panel field uses the same exposure split and suppression
-rules as the leaderboard. Independent statistics with fewer than three contributing valid
-values are suppressed.
-If a scorer run applies a row-selection filter, its panel is `{"omitted": "row_filter_active"}`;
-recovered or otherwise incomplete runs use `{"omitted": "partial_run"}`. Only complete,
-unfiltered runs publish independent aggregates. Engine selection alone does not omit the panel.
+checks, and summary writers. The report and scorer summary JSON include `reality_panels` only when
+independent rows are in scope. They read a digest-matching sidecar when available and otherwise
+include its typed omission marker. With no independent rows in scope, they add no panel field or
+section. Summary JSON keeps its existing v1 or v1.1 schema id and keys; the additive panel field
+uses the same exposure split and suppression rules as the leaderboard. Markdown renders an
+omission as `Panel omitted: <reason>.` Independent statistics with fewer than three contributing
+valid values are suppressed.
+If a scorer run applies a row-selection filter while independent rows are in scope, its panel is
+`{"omitted": "row_filter_active"}`; recovered or otherwise incomplete runs use
+`{"omitted": "partial_run"}`. Only complete, unfiltered runs publish independent aggregates.
+Selecting fewer than all score engines is a subset run and carries no panel content; selecting
+the full engine set does not by itself omit the panel.
 
 ## Hero charts
 
@@ -282,6 +286,13 @@ history path starts empty; `--append-history --landing-sha <sha>` adds the curre
 the scorer's residual ledger. It reads `.tgz` score archives and residual JSONL directly; it never
 runs the scorer or creates a second store. Flagged numeric predictions remain in the ranking and
 carry their notice kinds. Refused rows never rank and are counted in the output header.
+
+The scorer writes independent reality-panel aggregates to the sibling
+`reality-panels.json`, bound to the exact `residuals.jsonl` bytes. This repository has no score
+archive packer. An archive without a `data/battery/reality-panels.json` member carries no panel; if
+it contains independent rows, the leaderboard reports
+`{"panel_id":"reality-panel-v1","omitted":"partial_run"}`. The in-memory Python handoff below
+reads the sidecar explicitly and checks its ledger digest.
 
 By default, the leaderboard selects species that can be formed from the nonzero oxide components
 in the `lunar_mare_low_ti` feedstock. The `all` feedstock setting skips that species filter. Without
@@ -350,8 +361,10 @@ page = leaderboard(
 
 ### JSON schema: `battery-leaderboard.v1`
 
-JSON output is a stable, versioned interface. The top-level object has these required keys and
-the optional `reality_panels` key when panel rows are present:
+JSON output is a stable, versioned interface. The top-level object has these required keys. When
+independent rows are in scope, it also has a `reality_panels` aggregate from a digest-matching
+sidecar, or an omission marker when the panel cannot be published. With no independent rows in
+scope, it has no `reality_panels` key:
 
 | Key | Meaning |
 |---|---|
@@ -361,7 +374,7 @@ the optional `reality_panels` key when panel rows are present:
 | `limit` | Maximum number of returned rows. |
 | `offset` | Number of ranked rows skipped before returning this page. |
 | `rows` | Page of row-level predictions or group summaries. |
-| `reality_panels` | Exposure-split aggregate report for `reality-panel-v1`; independent statistics with fewer than three contributing numeric rows carry `suppressed: n<3` and no values. |
+| `reality_panels` | Exposure-split aggregate report for `reality-panel-v1`; independent statistics with fewer than three contributing numeric rows carry `suppressed: n<3` and no values, or a typed omission marker when held-out rows exist but the sidecar is absent or invalid. |
 
 `reality_panels` contains the panel id, per-exposure-class counts and refusal counts by reason,
 and aggregate headline rows grouped by rail and engine. Independent-source rows never appear in

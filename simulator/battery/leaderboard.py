@@ -26,7 +26,6 @@ from simulator.battery.enums import MetricOperation, NoticeKind
 from simulator.battery.identity import PA_PER_BAR_DEC
 from simulator.config import load_config_bundle
 from simulator.battery.score import (
-    _ResidualJsonlRows,
     _engine_from_payload,
     _flagged_payload_strata,
     _median_rms_from_float64,
@@ -36,9 +35,10 @@ from simulator.battery.score import (
 from simulator.battery.reality_panel import (
     EXPOSURE_CLASS_ORDER,
     _parse_reality_panel_report_payload,
+    load_reality_panel_report_for_rows,
+    omitted_reality_panel,
     partition_panel_rows,
     reality_panel_markdown_lines,
-    reality_panel_report_payloads,
     source_id_for_row,
 )
 
@@ -841,16 +841,6 @@ def _engine_filter_values(engine: str | Sequence[str] | None) -> set[str] | None
     return normalized
 
 
-def _panel_rows_for_engine_selection(
-    rows: Sequence[Mapping[str, Any]], engine_values: set[str] | None
-) -> tuple[Mapping[str, Any], ...]:
-    if engine_values is None:
-        return tuple(rows)
-    return tuple(
-        row for row in rows if _row_engine(row).casefold() in engine_values
-    )
-
-
 def _group_ranked_rows(
     scored_rows: Sequence[Mapping[str, Any]],
     *,
@@ -976,11 +966,13 @@ def _leaderboard_with_panel_report(
         reality_panel = _reality_panel
     else:
         source_rows = tuple(rows)
-        public_rows, _held_out_rows = partition_panel_rows(source_rows)
-        reality_panel = reality_panel_report_payloads(
-            _panel_rows_for_engine_selection(source_rows, engine_values),
-            observations=None,
-            engines=(),
+        public_rows, held_out_rows = partition_panel_rows(source_rows)
+        reality_panel = (
+            _reality_panel
+            if _reality_panel is not None
+            else (
+                omitted_reality_panel("partial_run") if held_out_rows else None
+            )
         )
     rows = public_rows
 
@@ -1181,18 +1173,12 @@ def leaderboard(
 ) -> dict[str, Any]:
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
-    ranked_ledger_path = rows.path if isinstance(rows, _ResidualJsonlRows) else None
-    ranked_ledger_bytes = None
-    if ranked_ledger_path is None:
-        ranked_input_rows = tuple(rows)
-    else:
-        with _open_residual_jsonl(ranked_ledger_path) as source:
-            ranked_ledger_bytes = source.read()
-        ranked_input_rows = tuple(
-            _iter_residual_jsonl_rows(
-                io.BytesIO(ranked_ledger_bytes), ranked_ledger_path
-            )
-        )
+    ranked_input_rows = tuple(rows)
+    reality_panel = (
+        load_reality_panel_report_for_rows(reality_panel_path, ranked_input_rows)
+        if reality_panel_path is not None
+        else None
+    )
     result, _panel = _leaderboard_with_panel_report(
         ranked_input_rows,
         feedstock=feedstock,
@@ -1207,29 +1193,8 @@ def leaderboard(
         run=run,
         tmin_K=tmin_K,
         tmax_K=tmax_K,
+        _reality_panel=reality_panel,
     )
-    if reality_panel_path is not None:
-        result.pop("reality_panels", None)
-        reality_panel = None
-        ledger_is_scorer_sibling = (
-            ranked_ledger_path is not None
-            and ranked_ledger_path.name in {"residuals.jsonl", "residuals.jsonl.gz"}
-            and ranked_ledger_path.parent.resolve()
-            == reality_panel_path.parent.resolve()
-            and reality_panel_path.name == "reality-panels.json"
-        )
-        if (
-            ledger_is_scorer_sibling
-            and ranked_ledger_bytes is not None
-        ):
-            payload = json.loads(reality_panel_path.read_text(encoding="utf-8"))
-            reality_panel = _parse_reality_panel_report_payload(
-                payload,
-                str(reality_panel_path),
-                ledger=io.BytesIO(ranked_ledger_bytes),
-            )
-        if reality_panel is not None:
-            result["reality_panels"] = reality_panel
     return result
 
 
@@ -1581,7 +1546,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         refused_by_engine_rail: dict[tuple[str, str], int] = defaultdict(int)
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
         source_rows = tuple(_iter_archive_rows(args.archive))
-        public_rows, _held_out_rows = partition_panel_rows(source_rows)
+        public_rows, held_out_rows = partition_panel_rows(source_rows)
         has_panel_sidecar, reality_panel = _reality_panel_from_archive(args.archive)
         if not has_panel_sidecar and args.archive.name.endswith(".tgz"):
             sibling_sidecar = args.archive.parent / "reality-panels.json"
@@ -1596,14 +1561,8 @@ def main(argv: Sequence[str] | None = None) -> int:
                         reality_panel = _parse_reality_panel_report_payload(
                             payload, str(sibling_sidecar), ledger=ledger
                         )
-        if not has_panel_sidecar:
-            reality_panel = reality_panel_report_payloads(
-                _panel_rows_for_engine_selection(
-                    source_rows, _engine_filter_values(args.engine)
-                ),
-                observations=None,
-                engines=(),
-            )
+        if reality_panel is None and held_out_rows:
+            reality_panel = omitted_reality_panel("partial_run")
         result, reality_panel = _leaderboard_with_panel_report(
             _with_refusal_attribution(
                 iter(public_rows),
@@ -1652,7 +1611,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 panel_path = args.out.with_name(
                     f"{args.out.stem}-reality-panels.csv"
                 )
-                if reality_panel is None:
+                if reality_panel is None or "omitted" in reality_panel:
                     panel_path.unlink(missing_ok=True)
                 else:
                     panel_path.write_text(

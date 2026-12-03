@@ -435,8 +435,10 @@ def _pin_failures_from_live(
 ) -> list[dict[str, Any]]:
     """Join pins by reference, quantity, and their typed comparison channel."""
 
+    from simulator.battery.reality_panel import partition_panel_rows
     from simulator.battery.score import _residual_key_parts
 
+    records, _held_out_records = partition_panel_rows(records)
     pins: list[
         tuple[
             PinBandRecord,
