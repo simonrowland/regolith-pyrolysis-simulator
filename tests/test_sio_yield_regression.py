@@ -724,7 +724,16 @@ def test_sio_yield_diagnostics_include_wall_sticking_alpha_notice():
     assert notice["severity"] == "warning"
     assert notice["code"] == "wall_deposit_sticking_alpha_uncertified"
     assert notice["source_class"] == "status_bearing_material_alpha"
-    assert "cited_hkl_accommodation" in notice["source_classes"]
+    mg_records = notice.get("alpha_s_provenance_by_species", {}).get("Mg", {})
+    mg_source_classes = sorted({
+        str(record.get("source_class"))
+        for record in mg_records.values()
+        if isinstance(record, dict) and record.get("source_class")
+    })
+    assert "cited_hkl_accommodation" in notice["source_classes"], (
+        f"source_classes={notice['source_classes']!r}; "
+        f"Mg_record_source_classes={mg_source_classes!r}"
+    )
     assert "uncertified_na_analogy_default" in notice["source_classes"]
     assert "Mg" in notice["species"]
     assert notice["alpha_s_by_species"]["Mg"] == pytest.approx(0.2)
@@ -1280,6 +1289,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     import yaml
     from simulator.state import Atmosphere, CampaignPhase
     from tests.chemistry.conftest import _build_sim
+    from simulator.vapour_rail.calibration import FROZEN_ANALYTICAL_FAMILIES
 
     data_dir = Path(__file__).resolve().parent.parent / "data"
     vapor_pressure_data = yaml.safe_load(
@@ -1351,11 +1361,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     # Higher surface oxygen therefore lowers SiO equilibrium pressure. The
     # product-mass ratio is not this pressure ratio: J also uses max(0,
     # P_eq-P_bulk) and the same-step oxygen co-product changes P_bulk.
-    exponent = float(
-        condensation_module.VAPOR_PRESSURE_DATA["oxide_vapors"]["SiO"][
-            "pO2_exponent"
-        ]
-    )
+    exponent = float(FROZEN_ANALYTICAL_FAMILIES["SiO"].pO2_exponent)
     assert low_surface_pO2_bar > 0.0
     assert high_surface_pO2_bar > low_surface_pO2_bar
     expected_pressure_ratio = (
