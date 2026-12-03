@@ -2016,6 +2016,16 @@ class EvaporationMixin:
         tolerance_Pa = max(1.0e-7, 1.0e-9 * max(candidate.values(), default=0.0))
         max_iterations = 48
 
+        def _active_equilibrium_bound(species: str, fallback: Any) -> float:
+            active_flux_pressures = dict(
+                getattr(self, '_last_evaporation_flux_pressures_Pa', {}) or {}
+            )
+            active_bound = active_flux_pressures.get(species)
+            return max(
+                0.0,
+                float(active_bound if active_bound is not None else fallback or 0.0),
+            )
+
         def _solve_coordinate(species: str, high: float) -> dict[str, Any]:
             nonlocal flux, state, iterations
             low = sinks.get(species, 0.0)
@@ -2030,6 +2040,22 @@ class EvaporationMixin:
                 return float(pressure) - float(
                     state['partial_pressures_Pa'].get(species, low)
                 )
+
+            # Premise: this source's O2 coproduct contributes to pO2, and its
+            # catalog pO2 exponent is negative. As the candidate rate falls
+            # toward zero, pO2 falls and P_eq ∝ pO2**exponent rises, so a
+            # P_eq sampled at the lower endpoint can be below the zero-flux
+            # endpoint. Both bounds are Pa from the production resolver.
+            # Re-evaluate until its pressure bounds the endpoint; with no
+            # coproduct or a zero pO2 exponent, the first bound suffices.
+            for _ in range(max_iterations):
+                high_residual = _residual_at_partial(high)
+                if high_residual >= -tolerance_Pa:
+                    break
+                refreshed_high = _active_equilibrium_bound(species, high)
+                if refreshed_high <= high + tolerance_Pa:
+                    break
+                high = refreshed_high
 
             try:
                 root = self.overhead_model.solve_bounded_surface_partial_pressure(
@@ -2105,27 +2131,17 @@ class EvaporationMixin:
                             species_series = dict(
                                 current_series.get(species, {}) or {}
                             )
-                            active_flux_pressures = dict(
-                                getattr(
-                                    self,
-                                    '_last_evaporation_flux_pressures_Pa',
-                                    {},
-                                )
-                                or {}
-                            )
-                            active_bound = active_flux_pressures.get(species)
                             # Bracket against the pressure this provider
                             # invocation actually used. The equilibrium
                             # object's map can be below the batch-selected
                             # pressure, leaving positive flux at the supposed
                             # zero-flux endpoint and no valid root bracket.
-                            source_bound = (
-                                active_bound
-                                if active_bound is not None
-                                else species_series.get(
+                            source_bound = _active_equilibrium_bound(
+                                species,
+                                species_series.get(
                                     'P_eq_Pa',
                                     equilibrium_pressures.get(species, low),
-                                )
+                                ),
                             )
                             high = max(
                                 low,
