@@ -45,66 +45,72 @@ def test_per_carrier_mutation_breaks_the_common_extent(
         assert overhead_o2(transitions["condense_K"]) == 0.15
 
 
-def test_flat_fsum_check_before_write_rejects_sequential_overdraw_mutation(
+def test_flat_fsum_vector_reaches_provider_o2_reservation_guard(
     monkeypatch, formula_registry,
 ):
-    original_dispatch = PROVIDER.dispatch
+    original_reserve = CondensationRouteResult.reserve_overhead_oxygen
+    original_route_refusal = PROVIDER._route_refusal
     request, available, _demand = _rounded_o2_request(formula_registry)
+    observed_refusals = []
+    flat_vectors = []
 
-    def flat_fsum_check_before_write(self, routed_request):
-        result = original_dispatch(self, routed_request)
-        if routed_request is request and result.transition is not None:
-            controls = routed_request.control_inputs
-            reactive = float(
-                controls["stage3_reactive_alkali"]["oxygen_debit_mol"]
+    def build_flat_fsum_vector(self, available_mol, *, species_order=()):
+        reservation = original_reserve(
+            self, available_mol, species_order=species_order,
+        )
+        if (
+            reservation.get("status") != "ok"
+            or reservation["demanded_mol"] <= 0.0
+        ):
+            return reservation
+        factor = min(
+            1.0,
+            float(available_mol) / float(reservation["demanded_mol"]),
+        )
+        consumers = [dict(row) for row in reservation["consumers"]]
+        scaled_demands_by_species = {}
+        for row in consumers:
+            scaled = float(row["demanded_mol"]) * factor
+            row["reserved_mol"] = scaled
+            scaled_demands_by_species.setdefault(str(row["species"]), []).append(
+                scaled,
             )
-            baffle = float(
-                controls["wall_reaction_booking"]["baffle_oxygen_debit_mol"]
-            )
-            wall = float(
-                controls["wall_reaction_booking"]["wall_oxygen_debit_mol"]
-            )
-            demands = (reactive, baffle, wall)
-            factor = min(1.0, available / math.fsum(demands))
-            flat_checked = math.fsum(amount * factor for amount in demands)
-            baffle_debit = baffle * factor
-            wall_debit = wall * factor
-            booking_debit = baffle_debit
-            if wall_debit > 0.0:
-                booking_debit += wall_debit
-            submitted = reactive * factor
-            if booking_debit > 0.0:
-                submitted += booking_debit
-            assert flat_checked <= available < submitted
-            if submitted > available:
-                # The candidate fails before proposal writeback, matching the
-                # production submit-order guard rather than returning an
-                # overdrawn proposal for a later check to reject.
-                return replace(
-                    result,
-                    status="refused",
-                    transition=None,
-                    diagnostic={
-                        **dict(result.diagnostic),
-                        "reason": "overhead_o2_submit_order_exceeds_available",
-                    },
-                )
-            proposal = result.transition
-            debits = {
-                account: dict(species_mol)
-                for account, species_mol in proposal.debits.items()
-            }
-            debits[OVERHEAD]["O2"] = submitted
-            result = replace(
-                result,
-                transition=replace(proposal, debits=debits),
-            )
-        return result
+        flat_vector = {
+            species: math.fsum(terms)
+            for species, terms in scaled_demands_by_species.items()
+        }
+        flat_vectors.append(flat_vector)
+        mutated = {
+            **reservation,
+            "f": factor,
+            "consumers": consumers,
+            "submitted_o2_debit_mol_by_species": flat_vector,
+        }
+        object.__setattr__(self, "overhead_o2_reservation", mutated)
+        return mutated
 
-    monkeypatch.setattr(PROVIDER, "dispatch", flat_fsum_check_before_write)
+    monkeypatch.setattr(
+        CondensationRouteResult,
+        "reserve_overhead_oxygen",
+        build_flat_fsum_vector,
+    )
+    # The captured reason makes this test fail if the provider guard is removed.
+    monkeypatch.setattr(PROVIDER, "_route_refusal", staticmethod(
+        lambda reason, audit, **diagnostic: (
+            observed_refusals.append(reason),
+            original_route_refusal(reason, audit, **diagnostic),
+        )[1]
+    ))
     result = PROVIDER().dispatch(request)
-    with pytest.raises(AssertionError):
-        assert result.status == "ok" and result.transition is not None
+
+    assert flat_vectors[0]["Na"] <= available
+    assert observed_refusals == ["submitted_overhead_o2_exceeds_reservation"]
+    assert result.status == "refused"
+    assert result.diagnostic["reason"] == (
+        "submitted_overhead_o2_exceeds_reservation"
+    )
+    assert result.diagnostic["submitted_mol"] > result.diagnostic["reserved_mol"]
+    assert result.diagnostic["submitted_mol"] > available
     assert result.transition is None
 
 
