@@ -1869,12 +1869,6 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 hkl_upper_bound=species in hkl_upper_bound_transport_species,
                 surface_oxygen_bound=surface_oxygen_bound,
             )
-            delta_p_Pa = max(0.0, P_eq_Pa - P_bulk_Pa)
-            if delta_p_Pa <= 0:
-                # P_eq <= P_bulk. Net flux is the computed zero of
-                # J = k * max(0, P_eq - P_bulk), not an absent rate.
-                zero_net_flux_kg_hr[str(species)] = 0.0
-                continue
             decision = publisher_effective_alpha(
                 species,
                 T_K,
@@ -1978,6 +1972,10 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             )
             series_flux_diagnostics[species] = series_diagnostic
             if J_kg_s_m2 <= 0:
+                # Preserve the pressure and transport record for a computed
+                # zero. The series law floors J at max(0, P_eq - P_bulk), so
+                # bulk backpressure can suppress a species without making it
+                # absent from the latest evaporation series.
                 zero_net_flux_kg_hr[str(species)] = 0.0
                 continue
 
