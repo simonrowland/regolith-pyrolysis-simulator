@@ -344,7 +344,7 @@ def test_depletion_output_ignores_tier_one_phase_context_fields(
     assert actual.total_kg_hr == expected.total_kg_hr
 
 
-def test_o2_consuming_vapors_share_overhead_o2_reactant(
+def test_o2_consuming_vapor_waits_for_tick_reservation(
     vapor_pressure_data, feedstocks_data, setpoints_data
 ):
     sim = _build_sim(
@@ -356,7 +356,7 @@ def test_o2_consuming_vapors_share_overhead_o2_reactant(
     available_o2_kg = 0.001
     sim.atom_ledger.load_external(
         "process.overhead_gas", {"O2": available_o2_kg},
-        source="test O2 reactant",
+        source="test O2 reservation boundary",
         material_origin="feedstock",
     )
     stoich = sim._evaporation_stoich("CrO2", _species_data(sim, "CrO2"))
@@ -377,18 +377,8 @@ def test_o2_consuming_vapors_share_overhead_o2_reactant(
     )
     parent_only_o2_draw_kg = parent_only_product_kg * abs(
         stoich["O2_per_product_kg"])
-    expected_fraction = max(
-        0.0,
-        min(
-            math.nextafter(1.0, 0.0),
-            -math.expm1(-(parent_only_o2_draw_kg / available_o2_kg)),
-        ),
-    )
-    expected_o2_draw_kg = available_o2_kg * expected_fraction
-
-    assert required_o2_kg <= available_o2_kg
-    assert required_o2_kg < parent_only_o2_draw_kg
-    assert required_o2_kg == pytest.approx(expected_o2_draw_kg, rel=1e-12)
+    assert required_o2_kg > available_o2_kg
+    assert required_o2_kg == pytest.approx(parent_only_o2_draw_kg, rel=1e-12)
 
 
 def test_representative_c2a_parent_pool_depletes_as_tail_not_dump(
