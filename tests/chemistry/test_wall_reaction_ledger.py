@@ -1099,7 +1099,9 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     original_dispatch = sim._dispatch_only
     routed_species = []
 
-    def require_route_reservation(intent, *, control_inputs):
+    def require_route_reservation(
+        intent, *, control_inputs, **_dispatch_context,
+    ):
         if intent is ChemistryIntent.CONDENSATION_ROUTE:
             reservation = control_inputs.get("overhead_o2_reservation")
             assert reservation is not None

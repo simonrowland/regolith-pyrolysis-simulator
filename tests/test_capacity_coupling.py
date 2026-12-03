@@ -1201,6 +1201,15 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         sim.atom_ledger.total_kg_by_account("process.cleaned_melt")
     )
     transport_calls = _record_transport_estimates(sim)
+    route_results = []
+    original_route = sim.condensation_model.route
+
+    def capture_route(*args, **kwargs):
+        result = original_route(*args, **kwargs)
+        route_results.append(result)
+        return result
+
+    monkeypatch.setattr(sim.condensation_model, "route", capture_route)
 
     snapshot = sim.step()
 
@@ -1234,6 +1243,57 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     }
     assert released_kg_hr <= capacity_kg_hr + _NONTRIVIAL_FLUX_KG_HR
     assert demand_kg_hr - capacity_kg_hr > _NONTRIVIAL_FLUX_KG_HR
+
+    # Capture the batch plan while the production route runner applies it.
+    # The reservation is stored on this same route result before any vapor
+    # or condensation transition commits.
+    batch_reservations = [
+        result.overhead_o2_reservation
+        for result in route_results
+        if isinstance(result.overhead_o2_reservation, dict)
+        and any(
+            row["consumer"] == "oxidative_evaporation"
+            and row["demanded_mol"] > 0.0
+            for row in result.overhead_o2_reservation["consumers"]
+        )
+    ]
+    reservation = batch_reservations[-1]
+    available_o2_mol = reservation["available_mol"]
+    demanded_o2_mol = reservation["demanded_mol"]
+    factor = reservation["f"]
+    assert demanded_o2_mol > available_o2_mol
+    assert 0.0 < factor < 1.0
+    supply_flag = reservation["o2_supply_flag"]
+    assert supply_flag["code"] == "overhead_o2_supply_limited"
+    assert supply_flag["available_mol"] == available_o2_mol
+    assert supply_flag["demanded_mol"] == demanded_o2_mol
+    assert supply_flag["f"] == factor
+    oxidative_species = {
+        row["species"]
+        for row in reservation["consumers"]
+        if row["consumer"] == "oxidative_evaporation"
+        and row["demanded_mol"] > 0.0
+    }
+    flagged_evaporation = {}
+    for transition in sim.atom_ledger.transitions:
+        if not transition.reason.startswith("evaporate_"):
+            continue
+        flags = tuple(
+            flag
+            for lot in (*transition.debits, *transition.credits)
+            for flag in lot.meta.get("flags", ())
+            if flag.get("code") == "overhead_o2_supply_limited"
+        )
+        if flags:
+            flagged_evaporation[
+                transition.reason.removeprefix("evaporate_")
+            ] = flags
+    assert set(flagged_evaporation) == oxidative_species
+    assert all(
+        flag["f"] == factor
+        for flags in flagged_evaporation.values()
+        for flag in flags
+    )
 
     def _committed_vapor_kg(species: str) -> float:
         credited = 0.0
@@ -1273,8 +1333,13 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     ) <= _NONTRIVIAL_FLUX_KG_HR
     assert sim._subsolidus_pending_release is None
     assert snapshot.mass_balance_error_pct <= 5.0e-12
+    # Premise: the tick-wide O2 plan is short (A < ΣD), so its one extent f
+    # scales each oxidative-evaporation lot carrying the flag above. The
+    # transport state reports 100 * saturation.combined; with this limited
+    # batch it is 99.99796521879644%, while full O2 supply keeps the 100% cap
+    # pin. The assertions above tie the moved pin to its reservation and lot.
     assert snapshot.overhead.transport_saturation_pct == pytest.approx(
-        100.0,
+        99.99796521879644,
         rel=0.0,
         abs=100.0 * _NONTRIVIAL_FLUX_KG_HR / capacity_kg_hr,
     )

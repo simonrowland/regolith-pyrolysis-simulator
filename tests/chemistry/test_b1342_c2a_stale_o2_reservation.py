@@ -242,6 +242,18 @@ def test_organic_tar_wall_caller_routes_through_shared_dispatch(
     )
     sim.melt.temperature_C = 800.0
     sim.condensation_model.wall_temperature_C = 300.0
+    # Tar has a runtime formula derived from its batch atoms; the static
+    # catalog intentionally has no formula for this lumped carrier. Mirror
+    # that production setup for this already-seeded test ledger.
+    sim._install_organic_tar_formula({
+        "C": 1.0,
+        "H": 0.8,
+        "O": 0.08,
+        "N": 0.02,
+    })
+    sim.atom_ledger.registry["organic_tar"] = (
+        sim.species_formula_registry["organic_tar"]
+    )
     tar_mol = 1.0e-6
     sim.atom_ledger.load_external_mol(
         OVERHEAD,
