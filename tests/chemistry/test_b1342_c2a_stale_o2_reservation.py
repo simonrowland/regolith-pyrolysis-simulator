@@ -219,6 +219,58 @@ def test_provider_refuses_reservation_larger_than_live_o2(
     assert result.transition is None
 
 
+def test_later_o2_consumer_gets_its_own_reservation_after_refresh(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    booking, _na2_kg, _na2_mol = _sodium_dimer_booking(
+        sim.species_formula_registry,
+    )
+    demand_mol = booking["baffle_oxygen_debit_mol"]
+    route = CondensationRouteResult(
+        wall_route_species_order=("Na2", "K"),
+        wall_reaction_booking_by_species={"Na2": booking},
+        stage3_reactive_alkali_by_species={
+            "K": {
+                "uptake_mol": 1.0,
+                "oxygen_debit_mol": 2.0 * demand_mol,
+                "oxide_product_mol": 1.0,
+                "oxide_species": "K2O",
+            },
+        },
+    )
+
+    initial = route.reserve_overhead_oxygen(
+        4.0 * demand_mol,
+        species_order=("Na2", "K"),
+    )
+    stale_refresh = route.reserve_overhead_oxygen(
+        0.5 * demand_mol,
+        species_order=("Na2",),
+    )
+    # Let D be the production Na2 booking's O2 debit in mol. The first
+    # refreshed allocation spends the remaining 0.5D; the next O2 consumer
+    # still needs an explicit reservation at the new zero balance.
+    later = route.reserve_overhead_oxygen(
+        0.0,
+        species_order=("K",),
+    )
+
+    assert initial["submitted_o2_debit_mol_by_species"]["K"] > 0.0
+    assert stale_refresh["submitted_o2_debit_mol_by_species"]["Na2"] <= (
+        0.5 * demand_mol
+    )
+    assert later["status"] == "ok"
+    assert later["available_mol"] == 0.0
+    assert "K" in later["submitted_o2_debit_mol_by_species"]
+    assert later["submitted_o2_debit_mol_by_species"]["K"] == 0.0
+
+
 def test_organic_tar_wall_caller_routes_through_shared_dispatch(
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
