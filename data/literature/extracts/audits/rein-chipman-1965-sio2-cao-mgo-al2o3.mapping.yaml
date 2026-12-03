@@ -1,0 +1,36 @@
+source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+method: MinerU table draft and pdftotext, with render checks of flagged cells and plot reads.
+printed_tables:
+  - label: I
+    pdf_page: 2
+    published_page: 416
+    mineru_table_key: p002-t01
+    row_count: 26
+    destination: table_i_inputs
+    columns: [compound and phase, formation free-energy equation, reference]
+    scope: Calculation inputs, with formation from elements distinguished from formation from constituent oxides.
+  - label: II
+    pdf_page: 2
+    published_page: 416
+    mineru_table_key: p002-t02
+    row_count: 4
+    destination: table_ii_inputs
+    columns: [temperature °C, reduction reaction free energy, log K, K]
+    scope: Calculation inputs for the two reduction reactions.
+    audit: For SiC, the printed quotient uses a_Si cubed. MinerU's squared numerator is incorrect.
+  - label: III
+    pdf_page: 6
+    published_page: 420
+    mineru_table_key: p006-t03
+    row_count: 2
+    destination: table_iii_alloy_runs
+    columns: [run, initial Si %, final Si %, final C %, CO partial pressure atm, N Si, N C, a Si]
+    audit: The reported silica activity 0.46 for accepted run 85-2 is in prose on PDF page 7.
+  - label: IV
+    pdf_page: 7
+    published_page: 421
+    mineru_table_key: p007-t04
+    row_count: 2
+    destination: table_iv activity observations
+    columns: [solid phases, x SiO2, x CaO, x AlO1.5, log a SiO2, log a CaO, log a AlO1.5]
+    audit: Positive log a CaO and log a AlO1.5 in row b are printed literally and remain typed refusals.
