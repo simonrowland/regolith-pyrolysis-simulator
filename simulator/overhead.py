@@ -51,7 +51,7 @@ from __future__ import annotations
 
 import math
 from dataclasses import dataclass
-from typing import Any, Callable, Mapping, Optional
+from typing import Any, Callable, Mapping, Optional, Sequence
 
 from simulator.environment import (
     controlled_background_partial_pressure,
@@ -84,6 +84,11 @@ O2_KG_PER_MOL = MOLAR_MASS['O2'] / 1000.0  # kg/mol — O2 molar mass; g/mol -> 
 # sweep throughput. The stated engineering default is not a measured or fitted
 # flow; its use is identified by the typed sweep_throughput_defaulted flag.
 DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S = 0.01
+
+# Each nested surface-balance bisection stops when the bracket is this
+# fraction of its initial width. The iteration cap is
+# ceil(log2(width/tol))+2 with tol = this fraction times the width.
+SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE = 1.0e-12
 
 # 0.5.4 W7 (CW5 historical-audit closure, 2026-05-28): default
 # mean molar mass for the pipe-conductance ideal-gas density when
@@ -1554,6 +1559,1120 @@ class OverheadGasModel:
             'bracket_width_history_Pa': tuple(bracket_width_history),
         }
 
+    @staticmethod
+    def surface_balance_iteration_cap(
+        bracket_width_Pa: float,
+        relative_tolerance: float = SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE,
+    ) -> int:
+        """Return ``ceil(log2(width/tol))+2`` for one monotone bisection.
+
+        ``tol`` is ``relative_tolerance * width``. Each accepted step halves
+        the bracket, so that many halvings land inside the tolerance. The
+        two extra passes cover the final midpoint and one round-off step.
+        A non-positive width is already a point.
+        """
+
+        width = float(bracket_width_Pa)
+        fraction = float(relative_tolerance)
+        if not math.isfinite(width) or not math.isfinite(fraction):
+            raise OverheadConfigurationError(
+                'surface balance bracket width and tolerance must be finite'
+            )
+        if width <= 0.0 or fraction <= 0.0 or fraction >= 1.0:
+            return 2
+        ratio = width / (fraction * width)
+        return math.ceil(math.log2(ratio)) + 2
+
+    @staticmethod
+    def surface_balance_closed_form_flux_mol_s(
+        *,
+        surface_conductance_mol_s_Pa: float,
+        escape_conductance_mol_s_Pa: float,
+        equilibrium_pressure_Pa: float,
+        sink_pressure_Pa: float,
+    ) -> float:
+        """Return ``q`` from the same balance as the closed-form partial.
+
+        ``q = C (p - p_sink)`` with ``p`` from
+        :meth:`surface_balance_closed_form_partial_Pa`, clipped at 0.
+        """
+
+        partial_Pa = OverheadGasModel.surface_balance_closed_form_partial_Pa(
+            surface_conductance_mol_s_Pa=surface_conductance_mol_s_Pa,
+            escape_conductance_mol_s_Pa=escape_conductance_mol_s_Pa,
+            equilibrium_pressure_Pa=equilibrium_pressure_Pa,
+            sink_pressure_Pa=sink_pressure_Pa,
+        )
+        sink_Pa = max(0.0, float(sink_pressure_Pa))
+        if partial_Pa <= sink_Pa:
+            return 0.0
+        return float(escape_conductance_mol_s_Pa) * (partial_Pa - sink_Pa)
+
+    def _bisect_monotone_surface(
+        self,
+        *,
+        low_Pa: float,
+        high_Pa: float,
+        residual_at_value: Callable[[float], float],
+        iteration_count: list[int],
+    ) -> dict[str, Any]:
+        """Bisect an increasing residual on ``[low, high]`` and count steps.
+
+        The residual must be at or below zero at ``low`` and at or above
+        zero at ``high``. A miss raises ``surface_backpressure_non_convergence``;
+        the bracket construction is what makes a miss a bug rather than a
+        recoverable midpoint.
+        """
+
+        low = float(low_Pa)
+        high = max(low, float(high_Pa))
+        width = high - low
+        if width <= 0.0:
+            residual = float(residual_at_value(low))
+            if not math.isfinite(residual):
+                raise OverheadConfigurationError(
+                    'surface balance residual must be finite at its bounds'
+                )
+            return {
+                'partial_pressure_Pa': low,
+                'residual_Pa': abs(residual),
+                'tolerance_Pa': 0.0,
+                'iterations': 0,
+            }
+        tolerance_Pa = SURFACE_BALANCE_RELATIVE_WIDTH_TOLERANCE * width
+        cap = self.surface_balance_iteration_cap(width)
+        try:
+            root = self.solve_bounded_surface_partial_pressure(
+                sink_pressure_Pa=low,
+                equilibrium_pressure_Pa=high,
+                residual_at_partial=residual_at_value,
+                tolerance_Pa=tolerance_Pa,
+                max_iterations=cap,
+            )
+        except OverheadConfigurationError as exc:
+            message = str(exc)
+            if (
+                'does not bracket' in message
+                or 'did not reach its relative pressure tolerance' in message
+            ):
+                raise OverheadConfigurationError(
+                    'surface_backpressure_non_convergence: ' + message
+                ) from exc
+            raise
+        iteration_count[0] += int(root['iterations'])
+        return root
+
+    @staticmethod
+    def _surface_species_conductance_mol_s_Pa(
+        record: Mapping[str, Any],
+        total_pressure_Pa: float,
+        *,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+    ) -> float:
+        """Return ``K(P)=A/(R(P) M)`` in mol/(s·Pa).
+
+        Premise: at fixed temperature the gas-film diffusivity scales as
+        ``1/P``, so ``R_gas(P)=R_gas(P_ref)*P/P_ref``. Interface and melt
+        resistances stay fixed. ``K→∞`` when the series resistance is zero
+        and the area is positive; the caller treats that as the duct limit
+        ``q→C(P_eq-p_sink)``.
+        """
+
+        r_interface = float(record['r_interface'])
+        r_melt = float(record['r_melt'])
+        r_gas_reference = float(record['r_gas'])
+        molar_mass_kg_mol = float(record['molar_mass_kg_mol'])
+        if (
+            not all(
+                math.isfinite(value)
+                for value in (
+                    r_interface,
+                    r_melt,
+                    r_gas_reference,
+                    molar_mass_kg_mol,
+                    area_m2,
+                    total_pressure_Pa,
+                )
+            )
+            or min(r_interface, r_melt, r_gas_reference, area_m2) < 0.0
+            or molar_mass_kg_mol <= 0.0
+            or total_pressure_Pa < 0.0
+        ):
+            raise OverheadConfigurationError(
+                'surface balance series terms must be finite and nonnegative'
+            )
+        if r_gas_reference > 0.0:
+            if (
+                not math.isfinite(reference_film_pressure_Pa)
+                or reference_film_pressure_Pa <= 0.0
+            ):
+                raise OverheadConfigurationError(
+                    'positive gas resistance requires its reference film pressure'
+                )
+            r_gas = (
+                r_gas_reference
+                * total_pressure_Pa
+                / reference_film_pressure_Pa
+            )
+        else:
+            r_gas = 0.0
+        resistance = r_interface + r_melt + r_gas
+        if resistance < 0.0 or not math.isfinite(resistance):
+            raise OverheadConfigurationError(
+                'surface balance series resistance must be finite'
+            )
+        if resistance == 0.0:
+            if area_m2 == 0.0:
+                return 0.0
+            return math.inf
+        if area_m2 == 0.0:
+            return 0.0
+        return area_m2 / (resistance * molar_mass_kg_mol)
+
+    @staticmethod
+    def _surface_equilibrium_pressure_Pa(
+        record: Mapping[str, Any],
+        oxygen_partial_Pa: float,
+    ) -> float:
+        """Return ``P_eq(pO2)=P_eq_ref*(pO2/p_ref)^n`` when ``n`` is known.
+
+        The batch already evaluated ``P_eq_ref`` at ``p_ref``. A zero
+        exponent, or a non-positive reference, keeps that value: the
+        mass-action ratio is undefined at vacuum, so a non-positive trial
+        also keeps the batch pressure. That vacuum value is not an upper
+        bound when ``e<0``; the outer bracket's high end accounts for the
+        power law above vacuum instead of inventing a floor. Units: both
+        oxygen pressures are Pa, so the ratio is dimensionless and ``P_eq``
+        stays in Pa.
+        """
+
+        equilibrium_Pa = max(0.0, float(record['p_eq_ref_Pa']))
+        exponent = float(record['p_o2_exponent'])
+        reference_Pa = float(record['p_o2_ref_Pa'])
+        if (
+            not math.isfinite(exponent)
+            or exponent == 0.0
+            or not math.isfinite(reference_Pa)
+            or reference_Pa <= 0.0
+            or not math.isfinite(oxygen_partial_Pa)
+            or oxygen_partial_Pa <= 0.0
+        ):
+            return equilibrium_Pa
+        scaled = equilibrium_Pa * (oxygen_partial_Pa / reference_Pa) ** exponent
+        if not math.isfinite(scaled) or scaled < 0.0:
+            raise OverheadConfigurationError(
+                'surface balance equilibrium pressure left the finite domain'
+            )
+        return scaled
+
+    def _surface_inner_flux_mol_s(
+        self,
+        record: Mapping[str, Any],
+        *,
+        total_pressure_Pa: float,
+        oxygen_partial_Pa: float,
+        escape_conductance_mol_s_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+    ) -> tuple[float, float]:
+        """Solve one species at fixed total pressure and oxygen partial.
+
+        Premise: ``q=K(P)(P_eq(pO2)-p)`` and ``p=p_sink+q/C``. Algebra:
+        ``q=K C (P_eq-p_sink)/(K+C)`` for ``P_eq>p_sink``, else ``q=0``.
+        Units: ``K`` and ``C`` are mol/(s·Pa), so ``q`` is mol/s and ``p``
+        is Pa. Limits: ``C→∞`` gives ``q→K(P_eq-p_sink)``; ``K→∞`` gives
+        ``q→C(P_eq-p_sink)``; ``P_eq<=p_sink`` or ``K=0`` gives ``q=0``
+        and ``p=p_sink``. ``nu→0`` drops the oxygen coordinate and leaves
+        this single-species root.
+        """
+
+        sink_Pa = max(0.0, float(record['sink_Pa']))
+        equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
+            record, oxygen_partial_Pa
+        )
+        conductance = self._surface_species_conductance_mol_s_Pa(
+            record,
+            total_pressure_Pa,
+            area_m2=area_m2,
+            reference_film_pressure_Pa=reference_film_pressure_Pa,
+        )
+        escape = float(escape_conductance_mol_s_Pa)
+        if not math.isfinite(escape) or escape <= 0.0:
+            raise OverheadConfigurationError(
+                'surface_backpressure_closed_line'
+            )
+        if math.isinf(conductance):
+            if equilibrium_Pa <= sink_Pa:
+                return 0.0, sink_Pa
+            return escape * (equilibrium_Pa - sink_Pa), equilibrium_Pa
+        partial_Pa = self.surface_balance_closed_form_partial_Pa(
+            surface_conductance_mol_s_Pa=conductance,
+            escape_conductance_mol_s_Pa=escape,
+            equilibrium_pressure_Pa=equilibrium_Pa,
+            sink_pressure_Pa=sink_Pa,
+        )
+        if partial_Pa <= sink_Pa:
+            return 0.0, sink_Pa
+        return escape * (partial_Pa - sink_Pa), partial_Pa
+
+    def solve_nested_monotone_surface_balance(
+        self,
+        *,
+        cover_pressure_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+        species: Sequence[Mapping[str, Any]],
+        oxygen_species: str,
+        oxygen_sink_Pa: float,
+        carrier_molar_flow_mol_s: float,
+        conductance_at_total_pressure: Callable[[float], Mapping[str, Any]] | None,
+        carrier_gas: str | None = None,
+    ) -> dict[str, Any]:
+        """Close the surface balance by three nested monotone levels.
+
+        The vapour batch is resolved once per step. This method uses only
+        that step's ``K_j(P)``, ``P_eq,j(pO2)`` and ``C_j``.
+
+        Inner, one species at a trial total ``P`` and oxygen partial:
+        ``q_j=K_j C_j (P_eq,j-p_sink,j)/(K_j+C_j)``, clipped at 0, and
+        ``p_j=p_sink,j+q_j/C_j``. No iteration.
+
+        Middle, duct total pressure, oxygen held fixed. ``K_j`` falls with
+        ``P`` because the film diffusivity scales as ``1/P``, and ``C_j``
+        is constant (molecular) or increases with ``P`` (transitional and
+        continuum). Both make ``p_j`` fall, so
+        ``F(P)=P_cover+sum_j p_j(P)-P`` is strictly decreasing. The
+        increasing residual passed to bisection is ``-F``. Bracket
+        ``[P_cover, P_cover+sum_j max(P_eq,j, p_sink,j)+p_O2_budget]``.
+        ``F(P_cover)>=0`` because every source partial is nonnegative.
+        ``F(high)<=0`` because each vapour partial is at most
+        ``max(P_eq, p_sink)`` for any positive ``K`` and ``C``, and the
+        oxygen budget uses the largest ``K`` and the smallest ``C`` in the
+        bracket (both at ``P_cover`` when those monotonicities hold). When
+        ``p_sink<=P_eq`` the vapour part of the bracket is the ruled
+        ``[P_cover, P_cover+sum P_eq]``. A regime jump that breaks the
+        decrease is a missed bracket and raises.
+
+        Outer, shared coproduct oxygen, only when some ``nu_j`` is nonzero.
+        A zero stoichiometric coefficient leaves no coproduct unknown, and
+        the batch ``P_eq`` is kept. For a non-positive exponent, ``P_eq``
+        falls as ``pO2`` rises, so ``q_j`` and
+        ``G(pO2)=p_O2,sink+sum_j nu_j q_j/C_O2-pO2`` fall. Bracket
+        ``[p_sink, p_sink+q_O2(p_sink)/C_O2]``. The increasing residual is
+        ``-G``. That high end is an upper bound only when ``q(p_sink)`` is
+        the maximum. A non-positive oxygen sink makes the mass-action ratio
+        undefined, so the equilibrium helper returns the batch pressure
+        there; for ``e<0`` the power law on ``(0, p_ref)`` lies above that
+        batch pressure. The high end is then the power-law crossover in
+        :meth:`_negative_exponent_oxygen_high_Pa`, not a second sample of
+        the understated sink. A positive exponent is not promised monotone;
+        a miss raises ``surface_backpressure_non_convergence`` instead of
+        damping or sweeping.
+
+        Carrier sweep (``B>0``): total pressure is the fixed cover, so
+        there is no middle level. ``p_j=P_cover q_j/(B+sum q)``. The
+        shared denominator ``S=B+sum q`` (including coproduct oxygen) has
+        one increasing residual
+        ``R(S)=S-B-sum q_j(S)-max(0, sum nu_j q_j)``, bracketed from ``B``
+        to ``B+sum (1+max(nu,0)) K P_eq``. For one species and ``nu=0``
+        that is the ruled one-dimensional bisection in ``q_j``. Oxygen's
+        partial is the mole-fraction share ``P q_O2/S``, not the duct law,
+        because the carrier balance replaces the cover rather than adding
+        a duct drop. ``B=0`` is the duct law and must not take this path.
+
+        Tolerance is ``1e-12`` of the bracket width. The cap is
+        ``ceil(log2(width/tol))+2``. A miss raises; the returned point is
+        never an unconverged midpoint.
+        """
+
+        records = [dict(record) for record in species]
+        cover_Pa = max(0.0, float(cover_pressure_Pa))
+        if not math.isfinite(cover_Pa):
+            raise OverheadConfigurationError(
+                'surface balance cover pressure must be finite'
+            )
+        oxygen_sink = max(0.0, float(oxygen_sink_Pa))
+        carrier_flow = float(carrier_molar_flow_mol_s)
+        if not math.isfinite(carrier_flow) or carrier_flow < 0.0:
+            raise OverheadConfigurationError(
+                'carrier_molar_flow_mol_s must be finite and nonnegative'
+            )
+        iteration_count = [0]
+        if carrier_flow > 0.0:
+            return self._solve_carrier_nested_surface_balance(
+                records=records,
+                cover_Pa=cover_Pa,
+                area_m2=float(area_m2),
+                reference_film_pressure_Pa=float(reference_film_pressure_Pa),
+                oxygen_species=str(oxygen_species),
+                carrier_flow=carrier_flow,
+                carrier_gas=carrier_gas,
+                iteration_count=iteration_count,
+            )
+        if conductance_at_total_pressure is None:
+            raise OverheadConfigurationError(
+                'duct surface balance requires an escape-conductance callback'
+            )
+        return self._solve_duct_nested_surface_balance(
+            records=records,
+            cover_Pa=cover_Pa,
+            area_m2=float(area_m2),
+            reference_film_pressure_Pa=float(reference_film_pressure_Pa),
+            oxygen_species=str(oxygen_species),
+            oxygen_sink_Pa=oxygen_sink,
+            conductance_at_total_pressure=conductance_at_total_pressure,
+            iteration_count=iteration_count,
+        )
+
+    def _surface_escape_state(
+        self,
+        total_pressure_Pa: float,
+        conductance_at_total_pressure: Callable[[float], Mapping[str, Any]],
+    ) -> dict[str, Any]:
+        state = dict(conductance_at_total_pressure(float(total_pressure_Pa)))
+        if state.get('status') == 'closed_line':
+            raise OverheadConfigurationError('surface_backpressure_closed_line')
+        if state.get('status') != 'ok':
+            raise OverheadConfigurationError(
+                'surface balance escape state is not solvable'
+            )
+        return state
+
+    def _duct_source_at_pressure(
+        self,
+        records: Sequence[Mapping[str, Any]],
+        *,
+        total_pressure_Pa: float,
+        oxygen_partial_Pa: float,
+        oxygen_species: str,
+        oxygen_sink_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+        state: Mapping[str, Any],
+    ) -> dict[str, Any]:
+        conductances = dict(state.get('conductance_mol_s_Pa') or {})
+        flows: dict[str, float] = {}
+        partials: dict[str, float] = {}
+        for record in records:
+            species = str(record['species'])
+            if species not in conductances:
+                raise OverheadConfigurationError(
+                    f'surface balance is missing escape conductance for {species}'
+                )
+            flow_mol_s, partial_Pa = self._surface_inner_flux_mol_s(
+                record,
+                total_pressure_Pa=total_pressure_Pa,
+                oxygen_partial_Pa=oxygen_partial_Pa,
+                escape_conductance_mol_s_Pa=float(conductances[species]),
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+            flows[species] = flow_mol_s
+            partials[species] = partial_Pa
+        oxygen_flow = sum(
+            float(record['nu_o2']) * flows[str(record['species'])]
+            for record in records
+        )
+        oxygen_flow = max(0.0, oxygen_flow)
+        oxygen_partial = 0.0
+        if oxygen_flow > 0.0:
+            if oxygen_species not in conductances:
+                raise OverheadConfigurationError(
+                    'surface balance is missing escape conductance for oxygen'
+                )
+            oxygen_conductance = float(conductances[oxygen_species])
+            if (
+                not math.isfinite(oxygen_conductance)
+                or oxygen_conductance <= 0.0
+            ):
+                raise OverheadConfigurationError(
+                    'surface_backpressure_closed_line'
+                )
+            oxygen_partial = oxygen_sink_Pa + oxygen_flow / oxygen_conductance
+            partials[oxygen_species] = oxygen_partial
+            flows[oxygen_species] = oxygen_flow
+        return {
+            'flows_mol_s': flows,
+            'partial_pressures_Pa': partials,
+            'oxygen_flow_mol_s': oxygen_flow,
+            'oxygen_partial_Pa': oxygen_partial,
+            'state': dict(state),
+        }
+
+    def _solve_duct_total_pressure(
+        self,
+        records: Sequence[Mapping[str, Any]],
+        *,
+        cover_Pa: float,
+        oxygen_partial_Pa: float,
+        oxygen_species: str,
+        oxygen_sink_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+        conductance_at_total_pressure: Callable[[float], Mapping[str, Any]],
+        iteration_count: list[int],
+    ) -> dict[str, Any]:
+        low_state = self._surface_escape_state(
+            cover_Pa, conductance_at_total_pressure
+        )
+        low_solution = self._duct_source_at_pressure(
+            records,
+            total_pressure_Pa=cover_Pa,
+            oxygen_partial_Pa=oxygen_partial_Pa,
+            oxygen_species=oxygen_species,
+            oxygen_sink_Pa=oxygen_sink_Pa,
+            area_m2=area_m2,
+            reference_film_pressure_Pa=reference_film_pressure_Pa,
+            state=low_state,
+        )
+        low_conductances = dict(low_state.get('conductance_mol_s_Pa') or {})
+        budget = 0.0
+        oxygen_flow_budget = 0.0
+        for record in records:
+            species = str(record['species'])
+            equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
+                record, oxygen_partial_Pa
+            )
+            sink_Pa = max(0.0, float(record['sink_Pa']))
+            # p_j <= max(P_eq, p_sink) for every finite positive K and C.
+            budget += max(equilibrium_Pa, sink_Pa)
+            conductance = self._surface_species_conductance_mol_s_Pa(
+                record,
+                cover_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+            if math.isinf(conductance):
+                drive = max(0.0, equilibrium_Pa - sink_Pa)
+                species_max_flow = (
+                    float(low_conductances[species]) * drive
+                    if drive > 0.0
+                    else 0.0
+                )
+            else:
+                species_max_flow = conductance * max(
+                    0.0, equilibrium_Pa - sink_Pa
+                )
+            nu = max(0.0, float(record['nu_o2']))
+            if nu > 0.0 and species_max_flow > 0.0:
+                oxygen_conductance = float(low_conductances.get(
+                    oxygen_species, 0.0
+                ) or 0.0
+                )
+                if oxygen_conductance <= 0.0:
+                    raise OverheadConfigurationError(
+                        'surface_backpressure_closed_line'
+                    )
+                # q_O2/C at the low total, where K is largest and C is
+                # smallest when the film and duct laws are monotone.
+                oxygen_flow_budget += (
+                    nu * species_max_flow / oxygen_conductance
+                )
+        if oxygen_flow_budget > 0.0:
+            # The published oxygen partial is the sink plus that drop.
+            budget += oxygen_sink_Pa + oxygen_flow_budget
+        high_Pa = cover_Pa + budget
+        holder: dict[str, Any] = {'solution': low_solution}
+
+        def _residual(total_pressure_Pa: float) -> float:
+            state = self._surface_escape_state(
+                total_pressure_Pa, conductance_at_total_pressure
+            )
+            solution = self._duct_source_at_pressure(
+                records,
+                total_pressure_Pa=float(total_pressure_Pa),
+                oxygen_partial_Pa=oxygen_partial_Pa,
+                oxygen_species=oxygen_species,
+                oxygen_sink_Pa=oxygen_sink_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+                state=state,
+            )
+            holder['solution'] = solution
+            source_sum = sum(solution['partial_pressures_Pa'].values())
+            return float(total_pressure_Pa) - cover_Pa - source_sum
+
+        if high_Pa <= cover_Pa:
+            return low_solution
+        root = self._bisect_monotone_surface(
+            low_Pa=cover_Pa,
+            high_Pa=high_Pa,
+            residual_at_value=_residual,
+            iteration_count=iteration_count,
+        )
+        solution = dict(holder['solution'])
+        solution['root'] = root
+        return solution
+
+    def _negative_exponent_oxygen_high_Pa(
+        self,
+        records: Sequence[Mapping[str, Any]],
+        *,
+        ruled_high_Pa: float,
+        cover_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+        oxygen_conductance_mol_s_Pa: float,
+        escape_conductance_mol_s_Pa: Mapping[str, float],
+    ) -> float:
+        """Extend the outer high end when ``e<0`` and the sink is vacuum.
+
+        Premise: ``K`` falls with total pressure, so ``K(P)<=K(P_cover)``
+        for ``P>=P_cover``, and ``q<=K(P_eq-p_sink)<=K(P_cover)*P_eq`` when
+        ``K`` is finite. A zero series resistance uses the cover escape
+        conductance in that role (``q→C(P_eq-p_sink)``). Escape conductance
+        does not fall with ``P`` on the molecular, transitional, or
+        continuum owners, so ``C_O2(P)>=C_O2(P_cover)`` and
+
+        ``p_O2(p) <= sum_j nu_j K_j(P_cover) P_eq,j(p) / C_O2(P_cover)``.
+
+        For ``e_j<0`` and ``p>0``, ``P_eq,j=P_eq_ref,j*(p/p_ref,j)^{e_j}``.
+        One term ``B*(p/p_ref)^e`` with
+        ``B=nu*K*P_eq_ref/C_O2`` (Pa) equals ``p`` at
+
+        ``p* = (B * p_ref^{-e})^{1/(1-e)}``.
+
+        ``p_ref^{-e}`` is ``Pa^{-e}``, the product is ``Pa^{1-e}``, and the
+        outer power returns Pa. At ``p_high = sum_{e=0} B_j + sum_{e<0} p*_j``
+        each falling term is at most its ``p*_j`` (because ``p_high>=p*_j``
+        and ``e_j<0``) and each flat term equals its ``B_j``, so the sum is
+        at most ``p_high``. The true partial is at most that sum, and the
+        increasing residual ``p-p_O2`` is nonnegative.
+
+        The ruled high end already has that sign when this upper bound at
+        the ruled end does not exceed it (the power law has fallen enough,
+        including every ``p_ref`` at or below that end). Otherwise the
+        vacuum evaluation of ``P_eq`` is the batch value and is not the
+        maximum. As ``e→0``, ``p*→B``, which is the ruled ``q/C`` end. A
+        positive exponent is not on this bound; the caller keeps the ruled
+        end and a miss raises. A conductance that grows faster than
+        ``C_O2`` makes the bound short and raises the same way.
+        """
+
+        oxygen_conductance = float(oxygen_conductance_mol_s_Pa)
+        if (
+            not math.isfinite(oxygen_conductance)
+            or oxygen_conductance <= 0.0
+            or not math.isfinite(ruled_high_Pa)
+            or ruled_high_Pa <= 0.0
+        ):
+            return float(ruled_high_Pa)
+        # scale is nu*K/C_O2, so scale*P_eq(p) is that species' oxygen
+        # partial bound in Pa. P_eq(p) stays on the equilibrium helper.
+        terms: list[tuple[Mapping[str, Any], float, float, float, float, bool]] = []
+        for record in records:
+            nu = max(0.0, float(record['nu_o2']))
+            if nu <= 0.0:
+                continue
+            exponent = float(record['p_o2_exponent'])
+            reference_Pa = float(record['p_o2_ref_Pa'])
+            if not math.isfinite(exponent) or exponent > 0.0:
+                # Positive exponents are not promised monotone.
+                return float(ruled_high_Pa)
+            conductance = self._surface_species_conductance_mol_s_Pa(
+                record,
+                cover_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+            if math.isinf(conductance):
+                conductance = float(
+                    escape_conductance_mol_s_Pa.get(str(record['species']), 0.0)
+                    or 0.0
+                )
+            if not math.isfinite(conductance) or conductance <= 0.0:
+                continue
+            equilibrium_Pa = max(0.0, float(record['p_eq_ref_Pa']))
+            scale_per_Pa = nu * conductance / oxygen_conductance
+            coefficient_Pa = scale_per_Pa * equilibrium_Pa
+            if not math.isfinite(coefficient_Pa) or coefficient_Pa <= 0.0:
+                continue
+            power = (
+                exponent < 0.0
+                and math.isfinite(reference_Pa)
+                and reference_Pa > 0.0
+            )
+            terms.append((
+                record, scale_per_Pa, coefficient_Pa, reference_Pa, exponent, power,
+            ))
+        if not any(power for _record, _scale, _coefficient, _reference, _exponent, power in terms):
+            return float(ruled_high_Pa)
+
+        def _bound_at(pressure_Pa: float) -> float:
+            total = 0.0
+            for record, scale_per_Pa, _coefficient, _reference, _exponent, _power in terms:
+                total += scale_per_Pa * self._surface_equilibrium_pressure_Pa(
+                    record, pressure_Pa
+                )
+            return total
+
+        if _bound_at(float(ruled_high_Pa)) <= float(ruled_high_Pa):
+            return float(ruled_high_Pa)
+        high_Pa = 0.0
+        for _record, _scale, coefficient_Pa, reference_Pa, exponent, power in terms:
+            if not power:
+                high_Pa += coefficient_Pa
+                continue
+            # log(p*) = (log(B) - e log(p_ref)) / (1-e)
+            try:
+                log_pressure = (
+                    math.log(coefficient_Pa)
+                    - exponent * math.log(reference_Pa)
+                ) / (1.0 - exponent)
+                high_Pa += math.exp(log_pressure)
+            except (OverflowError, ValueError) as exc:
+                raise OverheadConfigurationError(
+                    'surface balance equilibrium pressure left the finite domain'
+                ) from exc
+        if not math.isfinite(high_Pa):
+            raise OverheadConfigurationError(
+                'surface balance equilibrium pressure left the finite domain'
+            )
+        return max(float(ruled_high_Pa), high_Pa)
+
+    def _solve_duct_nested_surface_balance(
+        self,
+        *,
+        records: Sequence[Mapping[str, Any]],
+        cover_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+        oxygen_species: str,
+        oxygen_sink_Pa: float,
+        conductance_at_total_pressure: Callable[[float], Mapping[str, Any]],
+        iteration_count: list[int],
+    ) -> dict[str, Any]:
+        # A zero stoichiometric coefficient leaves no coproduct unknown.
+        # P_eq then stays at the batch value (exponent 0 in the inner law
+        # when the trial oxygen partial is non-positive).
+        oxygen_coupled = any(float(record['nu_o2']) != 0.0 for record in records)
+        if not oxygen_coupled:
+            solution = self._solve_duct_total_pressure(
+                records,
+                cover_Pa=cover_Pa,
+                oxygen_partial_Pa=0.0,
+                oxygen_species=oxygen_species,
+                oxygen_sink_Pa=oxygen_sink_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+                conductance_at_total_pressure=conductance_at_total_pressure,
+                iteration_count=iteration_count,
+            )
+            return self._nested_balance_result(
+                solution,
+                iteration_count=iteration_count[0],
+                carrier_flow=0.0,
+                carrier_gas=None,
+                carrier_partial_Pa=None,
+                total_pressure_Pa=cover_Pa + sum(
+                    solution['partial_pressures_Pa'].values()
+                ),
+            )
+        low_solution = self._solve_duct_total_pressure(
+            records,
+            cover_Pa=cover_Pa,
+            oxygen_partial_Pa=oxygen_sink_Pa,
+            oxygen_species=oxygen_species,
+            oxygen_sink_Pa=oxygen_sink_Pa,
+            area_m2=area_m2,
+            reference_film_pressure_Pa=reference_film_pressure_Pa,
+            conductance_at_total_pressure=conductance_at_total_pressure,
+            iteration_count=iteration_count,
+        )
+        # oxygen_partial_Pa is p_sink + q(p_sink)/C when q_O2>0, which is
+        # the ruled high end. A zero coproduct leaves nothing to bisect.
+        # A vacuum sink plus e<0 does not make that q the maximum; the
+        # power-law crossover extends the end until the bound certifies it.
+        high_Pa = float(low_solution['oxygen_partial_Pa'])
+        if (
+            float(low_solution['oxygen_flow_mol_s']) <= 0.0
+            or high_Pa <= oxygen_sink_Pa
+        ):
+            return self._nested_balance_result(
+                low_solution,
+                iteration_count=iteration_count[0],
+                carrier_flow=0.0,
+                carrier_gas=None,
+                carrier_partial_Pa=None,
+                total_pressure_Pa=cover_Pa + sum(
+                    low_solution['partial_pressures_Pa'].values()
+                ),
+            )
+        if oxygen_sink_Pa <= 0.0:
+            low_conductances = dict(
+                low_solution.get('state', {}).get('conductance_mol_s_Pa') or {}
+            )
+            high_Pa = self._negative_exponent_oxygen_high_Pa(
+                records,
+                ruled_high_Pa=high_Pa,
+                cover_Pa=cover_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+                oxygen_conductance_mol_s_Pa=float(
+                    low_conductances.get(oxygen_species, 0.0) or 0.0
+                ),
+                escape_conductance_mol_s_Pa=low_conductances,
+            )
+        holder: dict[str, Any] = {'solution': low_solution}
+
+        def _oxygen_residual(oxygen_partial_Pa: float) -> float:
+            solution = self._solve_duct_total_pressure(
+                records,
+                cover_Pa=cover_Pa,
+                oxygen_partial_Pa=float(oxygen_partial_Pa),
+                oxygen_species=oxygen_species,
+                oxygen_sink_Pa=oxygen_sink_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+                conductance_at_total_pressure=conductance_at_total_pressure,
+                iteration_count=iteration_count,
+            )
+            holder['solution'] = solution
+            return float(oxygen_partial_Pa) - float(solution['oxygen_partial_Pa'])
+
+        root = self._bisect_monotone_surface(
+            low_Pa=oxygen_sink_Pa,
+            high_Pa=high_Pa,
+            residual_at_value=_oxygen_residual,
+            iteration_count=iteration_count,
+        )
+        solution = holder['solution']
+        return self._nested_balance_result(
+            solution,
+            iteration_count=iteration_count[0],
+            carrier_flow=0.0,
+            carrier_gas=None,
+            carrier_partial_Pa=None,
+            total_pressure_Pa=cover_Pa + sum(
+                solution['partial_pressures_Pa'].values()
+            ),
+            root=root,
+        )
+
+    def _carrier_flows_at_denominator(
+        self,
+        records: Sequence[Mapping[str, Any]],
+        *,
+        denominator_mol_s: float,
+        total_pressure_Pa: float,
+        oxygen_partial_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+    ) -> tuple[dict[str, float], float]:
+        flows: dict[str, float] = {}
+        for record in records:
+            species = str(record['species'])
+            conductance = self._surface_species_conductance_mol_s_Pa(
+                record,
+                total_pressure_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+            equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
+                record, oxygen_partial_Pa
+            )
+            if (
+                conductance <= 0.0
+                or equilibrium_Pa <= 0.0
+                or denominator_mol_s <= 0.0
+            ):
+                flows[species] = 0.0
+                continue
+            if math.isinf(conductance):
+                raise OverheadConfigurationError(
+                    'carrier balance has no finite flow at zero surface resistance'
+                )
+            if total_pressure_Pa <= 0.0:
+                flows[species] = conductance * equilibrium_Pa
+                continue
+            # q = K (P_eq - P q/S) rearranges to q = K P_eq S / (S + K P).
+            # p = P q/S is then <= min(P, P_eq). As S→∞, q→K P_eq (no
+            # backpressure). As K→0, q→0.
+            flows[species] = (
+                conductance
+                * equilibrium_Pa
+                * denominator_mol_s
+                / (denominator_mol_s + conductance * total_pressure_Pa)
+            )
+        oxygen_flow = max(
+            0.0,
+            sum(
+                float(record['nu_o2']) * flows[str(record['species'])]
+                for record in records
+            ),
+        )
+        return flows, oxygen_flow
+
+    def _solve_carrier_denominator(
+        self,
+        records: Sequence[Mapping[str, Any]],
+        *,
+        carrier_flow: float,
+        total_pressure_Pa: float,
+        oxygen_partial_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+        iteration_count: list[int],
+    ) -> dict[str, Any]:
+        def _flows(denominator_mol_s: float) -> tuple[dict[str, float], float]:
+            return self._carrier_flows_at_denominator(
+                records,
+                denominator_mol_s=denominator_mol_s,
+                total_pressure_Pa=total_pressure_Pa,
+                oxygen_partial_Pa=oxygen_partial_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+
+        high_flow = carrier_flow
+        for record in records:
+            conductance = self._surface_species_conductance_mol_s_Pa(
+                record,
+                total_pressure_Pa,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+            )
+            equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
+                record, oxygen_partial_Pa
+            )
+            if math.isinf(conductance):
+                raise OverheadConfigurationError(
+                    'carrier balance has no finite flow at zero surface resistance'
+                )
+            species_max = max(0.0, conductance) * max(0.0, equilibrium_Pa)
+            nu = max(0.0, float(record['nu_o2']))
+            high_flow += (1.0 + nu) * species_max
+        holder: dict[str, Any] = {}
+
+        def _residual(denominator_mol_s: float) -> float:
+            flows, oxygen_flow = _flows(float(denominator_mol_s))
+            holder['flows'] = flows
+            holder['oxygen_flow'] = oxygen_flow
+            return (
+                float(denominator_mol_s)
+                - carrier_flow
+                - sum(flows.values())
+                - oxygen_flow
+            )
+
+        root = self._bisect_monotone_surface(
+            low_Pa=carrier_flow,
+            high_Pa=high_flow,
+            residual_at_value=_residual,
+            iteration_count=iteration_count,
+        )
+        if 'flows' not in holder:
+            flows, oxygen_flow = _flows(carrier_flow)
+        else:
+            flows = holder['flows']
+            oxygen_flow = holder['oxygen_flow']
+        denominator = float(root['partial_pressure_Pa'])
+        return {
+            'flows_mol_s': flows,
+            'oxygen_flow_mol_s': oxygen_flow,
+            'denominator_mol_s': denominator,
+            'root': root,
+        }
+
+    def _solve_carrier_nested_surface_balance(
+        self,
+        *,
+        records: Sequence[Mapping[str, Any]],
+        cover_Pa: float,
+        area_m2: float,
+        reference_film_pressure_Pa: float,
+        oxygen_species: str,
+        carrier_flow: float,
+        carrier_gas: str | None,
+        iteration_count: list[int],
+    ) -> dict[str, Any]:
+        oxygen_depends_on_partial = any(
+            float(record['p_o2_exponent']) != 0.0 for record in records
+        )
+
+        def _assemble(solved: Mapping[str, Any]) -> dict[str, Any]:
+            denominator = float(solved['denominator_mol_s'])
+            flows = dict(solved['flows_mol_s'])
+            oxygen_flow = float(solved['oxygen_flow_mol_s'])
+            partials: dict[str, float] = {}
+            if denominator > 0.0 and cover_Pa > 0.0:
+                for species, flow in flows.items():
+                    if flow > 0.0:
+                        partials[species] = cover_Pa * flow / denominator
+                if oxygen_flow > 0.0:
+                    partials[oxygen_species] = cover_Pa * oxygen_flow / denominator
+                    flows[oxygen_species] = oxygen_flow
+                carrier_partial = cover_Pa * carrier_flow / denominator
+            else:
+                carrier_partial = cover_Pa
+            solution = {
+                'flows_mol_s': flows,
+                'partial_pressures_Pa': partials,
+                'oxygen_flow_mol_s': oxygen_flow,
+                'oxygen_partial_Pa': partials.get(oxygen_species, 0.0),
+                'state': {
+                    'regime': 'carrier_balance',
+                    'status': 'ok',
+                    'knudsen_number': None,
+                    'conductance_mol_s_Pa': {},
+                    'sink_pressures_Pa': {},
+                    'flags': [],
+                },
+                'root': solved.get('root'),
+            }
+            return self._nested_balance_result(
+                solution,
+                iteration_count=iteration_count[0],
+                carrier_flow=carrier_flow,
+                carrier_gas=carrier_gas,
+                carrier_partial_Pa=carrier_partial,
+                total_pressure_Pa=cover_Pa,
+                root=solved.get('root'),
+            )
+
+        if not oxygen_depends_on_partial or cover_Pa <= 0.0:
+            solved = self._solve_carrier_denominator(
+                records,
+                carrier_flow=carrier_flow,
+                total_pressure_Pa=cover_Pa,
+                oxygen_partial_Pa=0.0,
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+                iteration_count=iteration_count,
+            )
+            return _assemble(solved)
+        holder: dict[str, Any] = {}
+
+        def _oxygen_residual(oxygen_partial_Pa: float) -> float:
+            solved = self._solve_carrier_denominator(
+                records,
+                carrier_flow=carrier_flow,
+                total_pressure_Pa=cover_Pa,
+                oxygen_partial_Pa=float(oxygen_partial_Pa),
+                area_m2=area_m2,
+                reference_film_pressure_Pa=reference_film_pressure_Pa,
+                iteration_count=iteration_count,
+            )
+            holder['solved'] = solved
+            denominator = float(solved['denominator_mol_s'])
+            share = (
+                cover_Pa * float(solved['oxygen_flow_mol_s']) / denominator
+                if denominator > 0.0
+                else 0.0
+            )
+            return float(oxygen_partial_Pa) - share
+
+        root = self._bisect_monotone_surface(
+            low_Pa=0.0,
+            high_Pa=cover_Pa,
+            residual_at_value=_oxygen_residual,
+            iteration_count=iteration_count,
+        )
+        solved = dict(holder['solved'])
+        solved['root'] = root
+        return _assemble(solved)
+
+    @staticmethod
+    def _nested_balance_result(
+        solution: Mapping[str, Any],
+        *,
+        iteration_count: int,
+        carrier_flow: float,
+        carrier_gas: str | None,
+        carrier_partial_Pa: float | None,
+        total_pressure_Pa: float,
+        root: Mapping[str, Any] | None = None,
+    ) -> dict[str, Any]:
+        selected = root if root is not None else solution.get('root')
+        if isinstance(selected, Mapping):
+            residual_Pa = float(selected.get('residual_Pa', 0.0) or 0.0)
+            tolerance_Pa = float(selected.get('tolerance_Pa', 0.0) or 0.0)
+        else:
+            residual_Pa = 0.0
+            tolerance_Pa = 0.0
+        return {
+            'partial_pressures_Pa': dict(solution['partial_pressures_Pa']),
+            'flows_mol_s': dict(solution['flows_mol_s']),
+            'residual_Pa': residual_Pa,
+            'tolerance_Pa': tolerance_Pa,
+            'iterations': int(iteration_count),
+            'conductance_state': dict(solution.get('state') or {}),
+            'carrier_molar_flow_mol_s': carrier_flow,
+            'carrier_gas': carrier_gas,
+            'carrier_partial_pressure_Pa': carrier_partial_Pa,
+            'total_pressure_Pa': float(total_pressure_Pa),
+            'oxygen_partial_Pa': float(solution.get('oxygen_partial_Pa', 0.0) or 0.0),
+        }
+
+    def solve_fixed_flux_total_pressure(
+        self,
+        *,
+        cover_pressure_Pa: float,
+        state_at_total_pressure: Callable[[float], Mapping[str, Any]],
+    ) -> dict[str, Any]:
+        """Bisect the duct total for a flux whose molar flows are already fixed.
+
+        A carrier-balance probe is already the fixed-total solution and is
+        returned as-is. Otherwise ``p_i=p_sink,i+q_i/C_i(P)`` and
+        ``F(P)=P_cover+sum p_i-P``. The low end is the cover. The high end
+        is the cover plus the source sum evaluated there: ``C`` does not
+        fall with ``P`` on the molecular, transitional, or continuum
+        owners, so each ``p_i`` falls or stays and ``F(high)<=0``. The
+        increasing residual is ``-F``. Pressure-independent ``C`` still has
+        that unique root; it is not accepted from the first regime guess.
+        """
+
+        cover_Pa = max(0.0, float(cover_pressure_Pa))
+        probe = dict(state_at_total_pressure(cover_Pa))
+        if probe.get('regime') == 'carrier_balance' or probe.get('status') != 'ok':
+            return {
+                **probe,
+                'iterations': int(probe.get('iterations', 0) or 0),
+                'residual_Pa': float(probe.get('residual_Pa', 0.0) or 0.0),
+                'tolerance_Pa': float(probe.get('tolerance_Pa', 0.0) or 0.0),
+            }
+        source_at_low = sum(
+            max(0.0, float(pressure))
+            for pressure in dict(probe.get('partial_pressures_Pa') or {}).values()
+        )
+        high_Pa = cover_Pa + source_at_low
+        holder: dict[str, Any] = {'state': probe}
+        iteration_count = [0]
+
+        def _residual(total_pressure_Pa: float) -> float:
+            state = dict(state_at_total_pressure(float(total_pressure_Pa)))
+            if state.get('status') != 'ok':
+                raise OverheadConfigurationError(
+                    'surface_backpressure_closed_line'
+                )
+            holder['state'] = state
+            source_sum = sum(
+                max(0.0, float(pressure))
+                for pressure in dict(state.get('partial_pressures_Pa') or {}).values()
+            )
+            return float(total_pressure_Pa) - cover_Pa - source_sum
+
+        if high_Pa <= cover_Pa:
+            return {
+                **probe,
+                'iterations': 0,
+                'residual_Pa': 0.0,
+                'tolerance_Pa': 0.0,
+            }
+        root = self._bisect_monotone_surface(
+            low_Pa=cover_Pa,
+            high_Pa=high_Pa,
+            residual_at_value=_residual,
+            iteration_count=iteration_count,
+        )
+        return {
+            **holder['state'],
+            'iterations': iteration_count[0],
+            'residual_Pa': float(root['residual_Pa']),
+            'tolerance_Pa': float(root['tolerance_Pa']),
+        }
+
     def surface_backpressure_partials(
         self,
         evap_flux: EvaporationFlux,
@@ -1790,8 +2909,8 @@ class OverheadGasModel:
                 # The repository's Clausing asymptote is certified at L/D>=10.
                 # Keep the same 4d/(3L) prediction for the shipped 8.33
                 # geometry, but surface its out-of-domain use instead of
-                # pretending it is certified. The resulting transmission is
-                # dimensionless and remains in (0,1].
+                # pretending it is certified. The extrapolation below is
+                # capped at the orifice, so the value passed on is in (0, 1].
                 flags.append('molecular_long_tube_extrapolation')
         elif regime is KnudsenRegime.TRANSITIONAL:
             flags.append('transitional_flow')
@@ -1834,17 +2953,24 @@ class OverheadGasModel:
                         knudsen_number=knudsen_number,
                     )
                 else:
-                    # Premise: Clausing's long-tube asymptote is
-                    # tau=4d/(3L); the shipped L/D=8.33 geometry sits just
-                    # outside its certified L/D>=10 band. Algebra keeps that
-                    # flagged asymptote and feeds tau to the existing tube
-                    # owner. Units: d/L and tau are dimensionless; the tube
-                    # owner returns area[m2] * thermal speed[m/s] * tau,
-                    # hence m3/s. The molecular limit remains
-                    # pressure-independent; as L/d grows tau -> 0 and normal
-                    # in-domain long-tube handling takes over at L/D=10.
-                    transmission_probability = 4.0 * diameter_m / (
-                        3.0 * length_m
+                    # Premise: Clausing's long-tube asymptote is tau=4d/(3L),
+                    # certified for L/D>=10. The shipped L/D=8.33 geometry
+                    # gives tau=4/(3*8.33)≈0.160, still below the orifice.
+                    # A throat wider than about 4L/3 (the 10 m² test throat
+                    # at L=1 m) makes the bare asymptote larger than 1.
+                    # Algebra: a tube cannot transmit more than the aperture,
+                    # so the flagged extrapolation is tau=min(1, 4d/(3L)).
+                    # At L/D=4/3 both expressions equal 1, so the cap is
+                    # continuous there. The in-domain owner still refuses
+                    # L/D<10; this cap is only the extrapolation. Units:
+                    # d/L and tau are dimensionless. The tube owner returns
+                    # area[m²] * thermal speed[m/s] * tau, hence m³/s.
+                    # As L/d grows, tau→0 and the certified branch takes
+                    # over at L/D=10. The shipped 8.33 value is unchanged
+                    # because min(1, 0.160)=0.160.
+                    transmission_probability = min(
+                        1.0,
+                        4.0 * diameter_m / (3.0 * length_m),
                     )
                     speed_m3_s = molecular_tube_conductance_m3_s(
                         diameter_m,

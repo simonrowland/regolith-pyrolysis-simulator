@@ -16328,6 +16328,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 self._surface_backpressure_diagnostic = {
                     'partial_pressures_Pa': dict(capacity_surface_partials_Pa),
+                    'committed_flux_balance': True,
                     'balance_flux_kg_hr': dict(
                         self._surface_backpressure_source_flux(
                             live_effective_flux
@@ -16546,6 +16547,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
             )
         self._surface_backpressure_partials_Pa = dict(surface_partials_Pa)
+        # snapshot.evap_flux is this melt-debit flux, not the
+        # solid-augmented inlet. Stamp its source balance even when the
+        # capacity shadow wrote the diagnostic before bakeout or the pipe
+        # cap changed the rates.
+        self._surface_backpressure_diagnostic = {
+            **dict(self._surface_backpressure_diagnostic or {}),
+            'committed_flux_balance': True,
+            'balance_flux_kg_hr': dict(
+                self._surface_backpressure_source_flux(evap_flux).species_kg_hr
+            ),
+            'partial_pressures_Pa': dict(surface_partials_Pa),
+        }
         self._melt_headspace_composition_mbar = {
             species: pressure / 100.0
             for species, pressure in surface_partials_Pa.items()
