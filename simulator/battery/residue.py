@@ -1701,9 +1701,10 @@ def _duration_seconds_with_source(
     experiment_duration = (
         None if schedule is None else getattr(schedule, "total_duration_s", None)
     )
-    if experiment_duration is not None:
+    experiment_duration_s = _located_point(experiment_duration)
+    if experiment_duration_s is not None:
         return (
-            _located_point(experiment_duration),
+            experiment_duration_s,
             source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
         )
 

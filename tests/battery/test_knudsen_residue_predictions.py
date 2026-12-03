@@ -242,6 +242,21 @@ def test_printed_row_duration_fallback_is_mutation_sensitive(extent_point, monke
     assert duration_s == 7200.0
     assert source.startswith("point_conditions.duration_s")
 
+    unknown_experiment_duration = replace(
+        experiment,
+        thermal_schedule=replace(
+            experiment.thermal_schedule,
+            total_duration_s=Located(
+                State.unknown("not_published"), locator
+            ),
+        ),
+    )
+    duration_s, source = _duration_seconds_with_source(
+        unknown_experiment_duration, row
+    )
+    assert duration_s == 3600.0
+    assert source.startswith("point_conditions.duration_h")
+
     unlocated_row = replace(
         row,
         point_conditions={
