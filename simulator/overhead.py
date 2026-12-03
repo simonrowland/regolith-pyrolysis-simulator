@@ -1472,20 +1472,43 @@ class OverheadGasModel:
         # pressure; K,C are both mol/(s Pa), so the ratio is dimensionless.
         # As K/C→0, p→p_sink; as K/C→∞, p→P_eq from below. Thus for
         # positive net q, p_sink <= p < P_eq and no second time step is needed.
+        # From q=K(P_eq-p)=C(p-p_sink), C→∞ gives q→K(P_eq-p_sink),
+        # K→∞ gives q→C(P_eq-p_sink), and P_eq<=p_sink gives q=0.
         return (K * P_eq + C * p_sink) / (K + C)
 
     @staticmethod
+    def surface_pressure_relative_tolerance_Pa(
+        *partial_pressure_maps: Mapping[str, float],
+    ) -> float:
+        """Return a pressure-scale-relative closure tolerance."""
+        scale = max(
+            (
+                abs(float(pressure))
+                for partials in partial_pressure_maps
+                for pressure in partials.values()
+                if math.isfinite(float(pressure))
+            ),
+            default=0.0,
+        )
+        # A fractional residual scales closure across vacuum and vented cases.
+        return 1.0e-9 * scale
+
     def solve_bounded_surface_partial_pressure(
+        self,
         *,
         sink_pressure_Pa: float,
         equilibrium_pressure_Pa: float,
         residual_at_partial: Callable[[float], float],
-        tolerance_Pa: float = 1.0e-7,
+        tolerance_Pa: float | None = None,
         max_iterations: int = 48,
     ) -> dict[str, Any]:
         """Close one monotone species balance inside ``[p_sink, P_eq]``."""
         low = max(0.0, float(sink_pressure_Pa))
         high = max(low, float(equilibrium_pressure_Pa))
+        if tolerance_Pa is None:
+            tolerance_Pa = self.surface_pressure_relative_tolerance_Pa(
+                {'sink': low, 'equilibrium': high}
+            )
         f_low = float(residual_at_partial(low))
         f_high = float(residual_at_partial(high))
         if not math.isfinite(f_low) or not math.isfinite(f_high):
@@ -1501,6 +1524,7 @@ class OverheadGasModel:
         bracket_width_history: list[float] = []
         partial_pressure = low
         residual = f_low
+        # 48 halvings resolve a 100 Pa physical bracket below 1e-12 Pa.
         for iteration in range(1, max_iterations + 1):
             partial_pressure = 0.5 * (low + high)
             residual = float(residual_at_partial(partial_pressure))
@@ -1517,10 +1541,14 @@ class OverheadGasModel:
             else:
                 high = partial_pressure
         else:
-            iteration = max_iterations
+            raise OverheadConfigurationError(
+                'surface balance did not reach its relative pressure tolerance '
+                f'within {max_iterations} bisections'
+            )
         return {
             'partial_pressure_Pa': partial_pressure,
             'residual_Pa': abs(residual),
+            'tolerance_Pa': tolerance_Pa,
             'iterations': iteration,
             'residual_history_Pa': tuple(residual_history),
             'bracket_width_history_Pa': tuple(bracket_width_history),
