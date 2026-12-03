@@ -329,7 +329,8 @@ from simulator.battery.validate import (
 from simulator.battery.validity import (
     GateCheck,
     GateOutcome,
-    KEMS_GEOMETRY_FACTS,
+    _missing_apparatus_fact,
+    _require_gate_check,
     _calibration_grounded,
     _partial_pressure_observations_by_experiment,
     apparatus_geometry_interval_notice,
@@ -2141,77 +2142,6 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
-def _require_gate_check(check: object) -> GateCheck:
-    if not isinstance(check, GateCheck) or not isinstance(
-        getattr(check, "passed", None), bool
-    ):
-        raise TypeError("invalid gate check: expected GateCheck with boolean passed")
-    return check
-
-
-def _missing_apparatus_fact(
-    check: GateCheck,
-    *,
-    allow_calibration: bool,
-    allow_missing_calibration: bool = False,
-    allow_missing_geometry: bool = False,
-    allow_unknown_method: bool,
-) -> str | None:
-    check = _require_gate_check(check)
-    name = check.name
-    detail = check.detail
-    if not isinstance(detail, Mapping):
-        detail = {}
-    if (
-        name == "method"
-        and not check.passed
-        and allow_unknown_method
-    ):
-        return "method_unknown"
-    if name == "background_pressure_stated" and not check.passed:
-        return "background_pressure"
-    if name == "orifice_knudsen" and not check.passed:
-        reason = str(detail.get("reason") or "").casefold()
-        if "unknown" in reason or "not published" in reason or "missing" in reason:
-            return "orifice_knudsen"
-        return None
-    if name == "background_pressure" and not check.passed:
-        # A stated high or straddling background is an explicit invalid input,
-        # not an unverified apparatus fact.
-        return None
-    if (
-        name == "kems_calibration"
-        and allow_missing_calibration
-        and not check.passed
-    ):
-        missing = detail.get("missing")
-        if isinstance(missing, (list, tuple, set)) and set(missing) == {"calibration"}:
-            return "calibration"
-    if name == "in_cell_partial_pressure_sum" and not check.passed:
-        if detail.get("printed_partial_pressure_sum_Pa") is None:
-            return "in_cell_partial_pressure_sum"
-        return None
-    if name == "geometry_determinants":
-        missing = detail.get("missing")
-        if detail.get("invalid"):
-            return None
-        if (
-            allow_calibration
-            and isinstance(missing, (list, tuple, set))
-            and set(missing) == {"calibration"}
-        ):
-            return "calibration"
-        missing_geometry = set(KEMS_GEOMETRY_FACTS)
-        if (
-            allow_missing_geometry
-            and isinstance(missing, (list, tuple, set))
-            and bool(missing)
-            and set(missing) <= missing_geometry
-        ):
-            return "geometry_determinants"
-    return None
-
-
 def _has_calibration_not_grounded(checks: Iterable[GateCheck]) -> bool:
     for candidate in checks:
         check = _require_gate_check(candidate)
@@ -2357,6 +2287,7 @@ def _unverified_apparatus_notices(
             continue
         fact = _missing_apparatus_fact(
             check,
+            experiment=experiment,
             allow_calibration=allow_calibration,
             allow_missing_calibration=kems_activity,
             allow_missing_geometry=kems_activity,

@@ -137,6 +137,79 @@ def _pass(checks: list[GateCheck]) -> GateOutcome:
     return GateOutcome(passed=True, checks=tuple(checks))
 
 
+def _require_gate_check(check: object) -> GateCheck:
+    if not isinstance(check, GateCheck) or not isinstance(
+        getattr(check, "passed", None), bool
+    ):
+        raise TypeError("invalid gate check: expected GateCheck with boolean passed")
+    return check
+
+
+def _missing_apparatus_fact(
+    check: GateCheck,
+    *,
+    experiment: Experiment,
+    allow_calibration: bool = False,
+    allow_missing_calibration: bool = False,
+    allow_missing_geometry: bool = False,
+    allow_unknown_method: bool = False,
+) -> str | None:
+    """Name absent apparatus evidence while leaving explicit failures refused."""
+
+    check = _require_gate_check(check)
+    if check.passed:
+        return None
+    detail = check.detail if isinstance(check.detail, Mapping) else {}
+    if (
+        check.name == "method"
+        and allow_unknown_method
+        and experiment.method.is_unknown
+    ):
+        return "method_unknown"
+    if check.name == "background_pressure_stated":
+        return "background_pressure"
+    if check.name == "orifice_knudsen":
+        reason = str(detail.get("reason") or "").casefold()
+        if "unknown" in reason or "not published" in reason or "missing" in reason:
+            return "orifice_knudsen"
+        return None
+    if check.name == "background_pressure":
+        # A stated high or straddling background is an explicit failure.
+        return None
+    if check.name == "kems_calibration":
+        missing = detail.get("missing")
+        if (
+            allow_missing_calibration
+            and isinstance(missing, (list, tuple, set))
+            and set(missing) == {"calibration"}
+        ):
+            return "calibration"
+    if check.name == "in_cell_partial_pressure_sum":
+        # The gate records a lower bound here when it alone proves the cell is
+        # over the limit. That is an explicit regime failure, not absent input.
+        if detail.get("printed_partial_pressure_sum_Pa") is None:
+            return "in_cell_partial_pressure_sum"
+        return None
+    if check.name == "geometry_determinants":
+        missing = detail.get("missing")
+        if detail.get("invalid"):
+            return None
+        if (
+            allow_calibration
+            and isinstance(missing, (list, tuple, set))
+            and set(missing) == {"calibration"}
+        ):
+            return "calibration"
+        if (
+            allow_missing_geometry
+            and isinstance(missing, (list, tuple, set))
+            and missing
+            and set(missing) <= set(KEMS_GEOMETRY_FACTS)
+        ):
+            return "geometry_determinants"
+    return None
+
+
 def _located_decimal(located: Located[Value | Decimal] | None) -> Decimal | None:
     if located is None or not located.state.is_value or located.state.value is None:
         return None
