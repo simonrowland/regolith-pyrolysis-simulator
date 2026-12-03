@@ -7,6 +7,7 @@ from pathlib import Path
 
 from simulator.battery.enums import (
     AdmissionStatus,
+    Authority,
     Engine,
     EvidenceClass,
     NoticeKind,
@@ -195,7 +196,7 @@ def test_hastie_figure_rows_without_supported_inputs_keep_typed_refusals(
             assert prediction.refusal_detail["reason"] == "quantity_unknown"
 
 
-def test_hastie_unknown_kms_regime_rows_still_refuse_with_their_reason(
+def test_hastie_unknown_kms_regime_rows_are_flagged_before_engine_refusals(
     tmp_path,
 ) -> None:
     works, experiments, observations = _hastie_store(tmp_path)
@@ -236,7 +237,14 @@ def test_hastie_unknown_kms_regime_rows_still_refuse_with_their_reason(
             )
             assert residual.numeric is None
             assert residual.refusal is not None
-            assert residual.refusal.reason is RefusalReason.EFFUSION_REGIME_UNVERIFIED
+            assert residual.refusal.reason is not RefusalReason.EFFUSION_REGIME_UNVERIFIED
+            assert any(
+                notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                and notice.authority is Authority.EXTRAPOLATED
+                and "engine-native input path on the unchanged row" in notice.reason
+                and "original_reason=effusion_regime_unverified" in notice.reason
+                for notice in residual.notices
+            )
 
 
 def test_hastie_fig5_points_use_the_printed_initial_glass_proxy(tmp_path) -> None:

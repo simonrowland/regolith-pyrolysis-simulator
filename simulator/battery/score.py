@@ -2165,7 +2165,7 @@ def _unverified_apparatus_notices(
     experiment: Experiment | None,
     gates: GateOutcome,
 ) -> tuple[Notice, ...]:
-    """Return apparatus notices for KEMS rows."""
+    """Flag missing apparatus evidence on vapour and melt-activity rows."""
 
     if experiment is None:
         return ()
@@ -2177,6 +2177,12 @@ def _unverified_apparatus_notices(
         return ()
     if reference.admission.status is not AdmissionStatus.ADMITTED:
         return ()
+    formula = identity.species.formula if identity.species is not None else ""
+    predict_and_flag = rail_for_quantity(quantity, species_formula=formula) in {
+        Rail.VAPOUR,
+        Rail.MELT_ACTIVITY,
+    }
+
     author_reported_pressure = (
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
@@ -2216,11 +2222,10 @@ def _unverified_apparatus_notices(
         and author_reported_activity
         and typed_condensed_reference
     )
-    if not unknown_method_activity and (
-        not experiment.method.is_value
-        or experiment.method.value is not MethodToken.KNUDSEN_EFFUSION
-    ):
-        return ()
+    legacy_method_allowed = unknown_method_activity or (
+        experiment.method.is_value
+        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+    )
     kems_activity = (
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
@@ -2231,12 +2236,6 @@ def _unverified_apparatus_notices(
         and quantity is Quantity.ACTIVITY
         and author_reported_activity
         and comparison_method_cell_constant_cancels(reference.provenance)
-    )
-    measured_pressure = (
-        quantity in {Quantity.P_SAT, Quantity.P_PARTIAL}
-        and author_reported_pressure
-        and reference.evidence.class_.is_value
-        and reference.evidence.class_.value in MEASURED_EVIDENCE
     )
     calibration_flagged_partial_pressure = (
         quantity is Quantity.P_PARTIAL
@@ -2253,7 +2252,13 @@ def _unverified_apparatus_notices(
         and author_reported_activity
         and _has_calibration_not_grounded(gates.checks)
     )
-    if not (
+    measured_pressure = (
+        quantity in {Quantity.P_SAT, Quantity.P_PARTIAL}
+        and author_reported_pressure
+        and reference.evidence.class_.is_value
+        and reference.evidence.class_.value in MEASURED_EVIDENCE
+    )
+    legacy_admission = (
         measured_pressure
         or figure_only_partial_pressure
         or kems_activity
@@ -2261,8 +2266,10 @@ def _unverified_apparatus_notices(
         or unknown_method_activity
         or calibration_flagged_partial_pressure
         or calibration_flagged_activity
-    ):
+    )
+    if not predict_and_flag and (not legacy_method_allowed or not legacy_admission):
         return ()
+
     allow_calibration = (
         author_reported_pressure
         or kems_activity
@@ -2279,7 +2286,11 @@ def _unverified_apparatus_notices(
             detail = {}
         if check.passed:
             if (
-                (allow_calibration or calibration_flagged_partial_pressure)
+                (
+                    predict_and_flag
+                    or allow_calibration
+                    or calibration_flagged_partial_pressure
+                )
                 and _has_calibration_not_grounded((check,))
             ):
                 missing["calibration_not_grounded"] = detail
@@ -2293,10 +2304,10 @@ def _unverified_apparatus_notices(
         fact = _missing_apparatus_fact(
             check,
             experiment=experiment,
-            allow_calibration=allow_calibration,
-            allow_missing_calibration=kems_activity,
-            allow_missing_geometry=kems_activity,
-            allow_unknown_method=unknown_method_activity,
+            allow_calibration=predict_and_flag or allow_calibration,
+            allow_missing_calibration=predict_and_flag or kems_activity,
+            allow_missing_geometry=predict_and_flag or kems_activity,
+            allow_unknown_method=predict_and_flag or unknown_method_activity,
         )
         if fact is None:
             return ()
@@ -2304,72 +2315,110 @@ def _unverified_apparatus_notices(
     if not missing:
         return ()
     notices: list[Notice] = []
-    for fact in sorted(missing):
-        detail = missing[fact]
-        if fact == "in_cell_partial_pressure_sum":
-            pressure_detail = detail.get("pressure_sum_detail")
-            if isinstance(pressure_detail, Mapping):
-                detail = pressure_detail
-            original_reason = str(
-                detail.get("reason") or "printed in-cell pressure sum is unavailable"
-            )
-            pressure_limit = detail.get("pressure_limit_Pa")
-            limit_basis = detail.get("limit_basis")
-            limit_source = detail.get("limit_source")
-            regime_limit = (
-                f"{pressure_limit} Pa"
-                if pressure_limit is not None
-                else "unavailable"
-            )
-            limit_detail = "; ".join(
-                str(value) for value in (limit_source, limit_basis) if value
-            )
-            if limit_detail:
-                regime_limit += f" ({limit_detail})"
+    apparatus_missing = set(missing) - {"calibration_not_grounded"}
+    if predict_and_flag:
+        if "calibration_not_grounded" in missing:
             notices.append(
                 Notice(
                     kind=NoticeKind.UNVERIFIED_APPARATUS,
                     affected_quantities=(quantity,),
                     reason=(
-                        f"apparatus_unverified:{fact}; original_reason={original_reason}; "
-                        "authority=extrapolated; "
-                        f"regime_limit={regime_limit}"
+                        "calibration_not_grounded: "
+                        f"{calibration_notice or 'Calibration is not grounded.'}"
+                        + (f" ({calibration_reason})" if calibration_reason else "")
                     ),
                     origin=reference.observation_id,
-                    band=(
-                        f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
-                        if pressure_limit is not None
-                        else "free-molecular in-cell pressure limit unavailable"
+                )
+            )
+        if apparatus_missing:
+            original_reason = (
+                "unknown" if gates.reason is None else gates.reason.value
+            )
+            notices.append(
+                Notice(
+                    kind=NoticeKind.UNVERIFIED_APPARATUS,
+                    affected_quantities=(quantity,),
+                    reason=(
+                        "apparatus_unverified: predict_and_flag default="
+                        "engine-native input path on the unchanged row; no method, "
+                        "apparatus, or regime value is inferred; "
+                        f"original_reason={original_reason}"
                     ),
+                    origin=reference.observation_id,
                     authority=Authority.EXTRAPOLATED,
                 )
             )
-            continue
-        if fact == "calibration_not_grounded":
-            reason = (
-                f"calibration_not_grounded: "
-                f"{calibration_notice or 'Calibration is not grounded.'}"
-                + (f" ({calibration_reason})" if calibration_reason else "")
+    else:
+        for fact in sorted(missing):
+            detail = missing[fact]
+            if fact == "in_cell_partial_pressure_sum":
+                pressure_detail = detail.get("pressure_sum_detail")
+                if isinstance(pressure_detail, Mapping):
+                    detail = pressure_detail
+                original_reason = str(
+                    detail.get("reason")
+                    or "printed in-cell pressure sum is unavailable"
+                )
+                pressure_limit = detail.get("pressure_limit_Pa")
+                limit_basis = detail.get("limit_basis")
+                limit_source = detail.get("limit_source")
+                regime_limit = (
+                    f"{pressure_limit} Pa"
+                    if pressure_limit is not None
+                    else "unavailable"
+                )
+                limit_detail = "; ".join(
+                    str(value)
+                    for value in (limit_source, limit_basis)
+                    if value
+                )
+                if limit_detail:
+                    regime_limit += f" ({limit_detail})"
+                notices.append(
+                    Notice(
+                        kind=NoticeKind.UNVERIFIED_APPARATUS,
+                        affected_quantities=(quantity,),
+                        reason=(
+                            f"apparatus_unverified:in_cell_partial_pressure_sum; "
+                            f"original_reason={original_reason}; "
+                            "authority=extrapolated; "
+                            f"regime_limit={regime_limit}"
+                        ),
+                        origin=reference.observation_id,
+                        band=(
+                            f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
+                            if pressure_limit is not None
+                            else "free-molecular in-cell pressure limit unavailable"
+                        ),
+                        authority=Authority.EXTRAPOLATED,
+                    )
+                )
+                continue
+            if fact == "calibration_not_grounded":
+                reason = (
+                    "calibration_not_grounded: "
+                    f"{calibration_notice or 'Calibration is not grounded.'}"
+                    + (f" ({calibration_reason})" if calibration_reason else "")
+                )
+            elif fact == "method_unknown" and unknown_method_activity:
+                reason = (
+                    "method_unknown: published activity has a typed condensed "
+                    "reference but its experiment method is not stated"
+                )
+            elif fact == "method_unknown":
+                reason = "method_unknown: " + str(
+                    detail.get("reason") or "pressure series method is not stated"
+                )
+            else:
+                reason = f"apparatus_unverified:{fact}"
+            notices.append(
+                Notice(
+                    kind=NoticeKind.UNVERIFIED_APPARATUS,
+                    affected_quantities=(quantity,),
+                    reason=reason,
+                    origin=reference.observation_id,
+                )
             )
-        elif fact == "method_unknown" and unknown_method_activity:
-            reason = (
-                "method_unknown: published activity has a typed condensed "
-                "reference but its experiment method is not stated"
-            )
-        elif fact == "method_unknown":
-            reason = "method_unknown: " + str(
-                detail.get("reason") or "pressure series method is not stated"
-            )
-        else:
-            reason = f"apparatus_unverified:{fact}"
-        notices.append(
-            Notice(
-                kind=NoticeKind.UNVERIFIED_APPARATUS,
-                affected_quantities=(quantity,),
-                reason=reason,
-                origin=reference.observation_id,
-            )
-        )
     return tuple(notices)
 
 
