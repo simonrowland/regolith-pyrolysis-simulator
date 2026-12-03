@@ -1994,6 +1994,103 @@ def test_pn2_sweep_uses_flagged_default_carrier_throughput():
     assert state["partial_pressures_Pa"]["Na"] == pytest.approx(
         expected_na_partial_Pa
     )
+    expected_carrier_partial_Pa = 1000.0 * (
+        DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+        / (
+            DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+            + na_molar_flow_mol_s
+        )
+    )
+    assert state["carrier_partial_pressure_Pa"] == pytest.approx(
+        expected_carrier_partial_Pa
+    )
+    assert (
+        state["carrier_partial_pressure_Pa"]
+        + sum(state["partial_pressures_Pa"].values())
+    ) == pytest.approx(sum(cover.values()))
+    full_partials = sim.overhead_model.surface_balance_full_partials(
+        sim.melt,
+        cover,
+        state["partial_pressures_Pa"],
+        carrier_gas=state["carrier_gas"],
+        carrier_molar_flow_mol_s=state["carrier_molar_flow_mol_s"],
+        carrier_partial_pressure_Pa=state["carrier_partial_pressure_Pa"],
+    )
+    assert full_partials["N2"] == pytest.approx(expected_carrier_partial_Pa)
+    assert sum(full_partials.values()) == pytest.approx(sum(cover.values()))
+    committed_partials = sim._surface_backpressure_vector_for_flux(flux)
+    assert committed_partials["N2"] == pytest.approx(
+        expected_carrier_partial_Pa
+    )
+    assert committed_partials["Na"] == pytest.approx(expected_na_partial_Pa)
+    assert sum(committed_partials.values()) == pytest.approx(sum(cover.values()))
+
+
+def test_pn2_carrier_cover_is_replaced_by_fixed_total_balance_shares():
+    sim = _gas_train_sim()
+    sim.melt.atmosphere = Atmosphere.PN2_SWEEP
+    sim.melt.p_total_mbar = 10.0
+    sim.melt.pO2_mbar = 2.0
+    cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+    flux = EvaporationFlux(
+        species_kg_hr={"Na": 0.009, "O2": 0.001},
+        total_kg_hr=0.010,
+    )
+    state = sim.overhead_model.surface_backpressure_partials(
+        flux,
+        sim.melt,
+        sim.train,
+        cover_partials_Pa=cover,
+        species_formula_registry=sim.species_formula_registry,
+        species_ids=("Na", "O2"),
+    )
+
+    full_partials = sim.overhead_model.surface_balance_full_partials(
+        sim.melt,
+        cover,
+        state["partial_pressures_Pa"],
+        carrier_gas=state["carrier_gas"],
+        carrier_molar_flow_mol_s=state["carrier_molar_flow_mol_s"],
+        carrier_partial_pressure_Pa=state["carrier_partial_pressure_Pa"],
+    )
+    assert full_partials["O2"] == pytest.approx(
+        state["partial_pressures_Pa"]["O2"]
+    )
+    assert full_partials["O2"] != pytest.approx(
+        cover["O2"] + state["partial_pressures_Pa"]["O2"]
+    )
+    assert sum(full_partials.values()) == pytest.approx(sum(cover.values()))
+
+
+def test_zero_pn2_carrier_throughput_uses_duct_balance():
+    sim = _gas_train_sim()
+    sim.melt.atmosphere = Atmosphere.PN2_SWEEP
+    sim.melt.p_total_mbar = 10.0
+    sim.melt.pO2_mbar = 0.0
+    flux = EvaporationFlux(
+        species_kg_hr={"Na": 0.009},
+        total_kg_hr=0.009,
+    )
+    state = sim.overhead_model.surface_backpressure_partials(
+        flux,
+        sim.melt,
+        sim.train,
+        cover_partials_Pa=sim.overhead_model.surface_cover_partials_Pa(
+            sim.melt
+        ),
+        carrier_molar_flow_mol_s=0.0,
+        species_formula_registry=sim.species_formula_registry,
+        species_ids=("Na",),
+        carrier_gas="N2",
+    )
+    na_molar_flow_mol_s = (
+        0.009 / (MOLAR_MASS["Na"] / 1000.0) / 3600.0
+    )
+    assert state["regime"] != "carrier_balance"
+    assert state["partial_pressures_Pa"]["Na"] == pytest.approx(
+        state["sink_pressures_Pa"]["Na"]
+        + na_molar_flow_mol_s / state["conductance_mol_s_Pa"]["Na"]
+    )
 
 
 def test_c4_na_backpressure_closes_in_same_step():

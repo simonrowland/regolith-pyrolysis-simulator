@@ -1568,12 +1568,19 @@ class EvaporationMixin:
                     'evaporation_flux_kg_hr': dict(flux.species_kg_hr),
                 },
             )
-        surface_partials = dict(cover)
-        for species, pressure in state['partial_pressures_Pa'].items():
-            surface_partials[str(species)] = (
-                surface_partials.get(str(species), 0.0)
-                + max(0.0, float(pressure))
-            )
+        surface_partials = self.overhead_model.surface_balance_full_partials(
+            self.melt,
+            cover,
+            state['partial_pressures_Pa'],
+            carrier_gas=state.get('carrier_gas')
+            or self._resolve_condensation_carrier_gas(),
+            carrier_molar_flow_mol_s=state.get(
+                'carrier_molar_flow_mol_s'
+            ),
+            carrier_partial_pressure_Pa=state.get(
+                'carrier_partial_pressure_Pa'
+            ),
+        )
         self._surface_backpressure_partials_Pa = surface_partials
         self._surface_backpressure_diagnostic = {
             **state,
@@ -1635,12 +1642,12 @@ class EvaporationMixin:
         cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
 
         def _full_partials(surface_partials: Mapping[str, float]) -> dict[str, float]:
-            result = dict(cover)
-            for species, partial in surface_partials.items():
-                result[str(species)] = result.get(str(species), 0.0) + max(
-                    0.0, float(partial)
-                )
-            return result
+            return self.overhead_model.surface_balance_full_partials(
+                self.melt,
+                cover,
+                surface_partials,
+                carrier_gas=self._resolve_condensation_carrier_gas(),
+            )
 
         # Seed the source provider at the declared cover only. This discovers
         # which species can actually evaporate this tick before requiring
