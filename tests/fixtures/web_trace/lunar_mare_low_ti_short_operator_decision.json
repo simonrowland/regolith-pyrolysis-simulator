@@ -1476,6 +1476,17 @@
       "end_mass_kg": 998.8,
       "energy_electrical_plus_evaporation_kWh": 0.0,
       "energy_scope": "electrical_plus_known_evaporation_enthalpy",
+      "flags": [
+        {
+          "code": "campaign_time_cap_unconverged",
+          "detail": {
+            "campaign": "C0",
+            "stop_detail": "maximum_hold",
+            "successor": "C0B"
+          },
+          "kind": "campaign_stop"
+        }
+      ],
       "furnace_heat_status": "partial",
       "mass_lost_kg": 0.0,
       "rump_expectation": {
@@ -2879,6 +2890,18 @@
       "end_mass_kg": 998.8,
       "energy_electrical_plus_evaporation_kWh": 0.0,
       "energy_scope": "electrical_plus_known_evaporation_enthalpy",
+      "flags": [
+        {
+          "code": "campaign_time_cap_unconverged",
+          "detail": {
+            "campaign": "C0B",
+            "pending_decision": "PATH_AB",
+            "stop_detail": "max_hours",
+            "successor": null
+          },
+          "kind": "campaign_stop"
+        }
+      ],
       "furnace_heat_status": "partial",
       "mass_lost_kg": 0.0,
       "rump_expectation": {
