@@ -1211,7 +1211,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reference_data/janaf.py:_compiled_table_by_id': {
         "path": 'simulator/reference_data/janaf.py',
-        "line": 1391,
+        "line": 1410,
         "kind": 'lru',
         "name": '_compiled_table_by_id',
         "carries_disclosure": False,
@@ -1267,7 +1267,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reference_data/janaf.py:_formation_gibbs_rows_kj_per_mol': {
         "path": 'simulator/reference_data/janaf.py',
-        "line": 1400,
+        "line": 1419,
         "kind": 'lru',
         "name": '_formation_gibbs_rows_kj_per_mol',
         "carries_disclosure": False,
@@ -1275,7 +1275,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reference_data/janaf.py:_fusion_table_points': {
         "path": 'simulator/reference_data/janaf.py',
-        "line": 1742,
+        "line": 2082,
         "kind": 'lru',
         "name": '_fusion_table_points',
         "carries_disclosure": False,
@@ -1283,7 +1283,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reference_data/janaf.py:_fusion_missing_gibbs_temperatures': {
         "path": 'simulator/reference_data/janaf.py',
-        "line": 1782,
+        "line": 2122,
         "kind": 'lru',
         "name": '_fusion_missing_gibbs_temperatures',
         "carries_disclosure": False,
