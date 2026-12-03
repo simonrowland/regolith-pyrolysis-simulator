@@ -156,6 +156,7 @@ def validate_cache_source_rows(
                 raw_row,
                 store_kind="pt1",
                 strict_source_validation=True,
+                scope="full",
                 preserve_seed_policy_runtime_errors=(
                     preserve_seed_policy_runtime_errors
                 ),

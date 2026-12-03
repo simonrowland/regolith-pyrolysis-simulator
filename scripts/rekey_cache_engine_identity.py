@@ -83,6 +83,7 @@ def _key_from_stored_row(
     admitted = _admit_stored_row(
         values,
         store_kind="pt1",
+        scope="key",
         validate_store_schema_version=current_layout,
         validate_interpolation_domain=current_layout,
         key_only=not current_layout,

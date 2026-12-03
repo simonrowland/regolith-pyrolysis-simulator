@@ -2402,13 +2402,38 @@ def test_rekey_rejects_legacy_key_that_is_not_a_json_object(
 ) -> None:
     db_path = tmp_path / "legacy-non-object-key.db"
     _write_rekey_table_with_physics_column(db_path)
+    key_bytes = b"[]"
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ?",
+            (key_hash, key_hash, key_bytes),
+        )
+
+    with pytest.raises(PT1PersistentStoreCorrupt, match="not an object"):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=current_corpus_version(),
+            dry_run=True,
+        )
+
+
+def test_rekey_rejects_non_object_legacy_key_with_stale_hash(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "legacy-non-object-key-stale-hash.db"
+    _write_rekey_table_with_physics_column(db_path)
     with sqlite3.connect(db_path) as conn:
         conn.execute(
             f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} SET key_bytes = ?",
             (b"[]",),
         )
 
-    with pytest.raises(PT1PersistentStoreCorrupt, match="not an object"):
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="key bytes hash mismatch",
+    ):
         rekey.rekey_cache(
             db_path,
             target_corpus_version=current_corpus_version(),

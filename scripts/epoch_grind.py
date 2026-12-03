@@ -1145,9 +1145,14 @@ def _seed_cache_rows_from_base(
                     row,
                     store_kind="pt1",
                     strict_source_validation=True,
+                    scope="full",
                 )
             else:
-                admitted = _admit_stored_row(row, store_kind="pt1")
+                admitted = _admit_stored_row(
+                    row,
+                    store_kind="pt1",
+                    scope="full",
+                )
             assert admitted is not None
             seeded_sources.append(point)
         seed_ids = [str(point["point_id"]) for point in seeded_sources]
@@ -1199,7 +1204,12 @@ def _current_seed_epoch_identity() -> dict[str, Any]:
 
 
 def _seed_row_key_payload(row: sqlite3.Row) -> dict[str, Any]:
-    admitted = _admit_stored_row(row, store_kind="pt1", key_only=True)
+    admitted = _admit_stored_row(
+        row,
+        store_kind="pt1",
+        key_only=True,
+        scope="full",
+    )
     assert admitted is not None
     return dict(admitted.entry["key"])
 

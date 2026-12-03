@@ -25,7 +25,15 @@ from enum import Enum
 from functools import lru_cache
 from pathlib import Path
 from types import UnionType
-from typing import Any, ClassVar, Union, get_args, get_origin, get_type_hints
+from typing import (
+    Any,
+    ClassVar,
+    Literal,
+    Union,
+    get_args,
+    get_origin,
+    get_type_hints,
+)
 
 from simulator.backend_names import (
     ANALYTICAL_BACKEND_CLASS_DISPLAY_NAME,
@@ -1982,6 +1990,7 @@ class PT0DeterminismStore:
                 key=key,
                 key_bytes=key_bytes,
                 key_hash=key_hash,
+                scope="full",
             )
             if existing_admission is None:
                 existing = None
@@ -2389,6 +2398,7 @@ class PT0DeterminismStore:
                 validate_interpolation_domain=True,
                 validate_physics_bucket_index=False,
                 strict_vapor_gate=self.strict_vapor_gate,
+                scope="full",
             )
             decoded = None if admitted is None else admitted.decoded_payload
             if decoded is None:
@@ -2429,6 +2439,7 @@ class PT0DeterminismStore:
                     physics_bucket_hash=physics_bucket_hash,
                     validate_interpolation_domain=True,
                     strict_vapor_gate=self.strict_vapor_gate,
+                    scope="full",
                 )
                 if admitted is not None and admitted.decoded_payload is not None:
                     return admitted.entry, admitted.decoded_payload
@@ -2453,6 +2464,7 @@ class PT0DeterminismStore:
                 physics_bucket_hash=physics_bucket_hash,
                 validate_interpolation_domain=True,
                 strict_vapor_gate=self.strict_vapor_gate,
+                scope="full",
             )
             if admitted is not None and admitted.decoded_payload is not None:
                 return admitted.entry, admitted.decoded_payload
@@ -2669,6 +2681,7 @@ class PT0DeterminismStore:
             validate_interpolation_domain=True,
             validate_physics_bucket_index=physics_bucket_hash is not None,
             strict_vapor_gate=self.strict_vapor_gate,
+            scope="full",
         )
         return None if admitted is None else admitted.decoded_payload
 
@@ -2782,8 +2795,9 @@ def _pt1_row_byte_integrity(
     raw_row: Mapping[str, Any],
     *,
     require_checksums: bool | None = None,
+    opaque_legacy_payloads: bool,
 ) -> _PT1RowByteIntegrity:
-    """Validate stored byte hashes and payload encoding before row admission."""
+    """Validate key bytes and payload bytes unless the owner marks them opaque."""
 
     row = dict(raw_row)
     row_hash = str(row.get("key_hash", ""))
@@ -2822,7 +2836,10 @@ def _pt1_row_byte_integrity(
             key_hash=row_hash,
             require_checksums=require_checksums,
         )
-    elif row.get("payload_bytes") is not None or row.get("payload_sha256") is not None:
+    elif not opaque_legacy_payloads and (
+        row.get("payload_bytes") is not None
+        or row.get("payload_sha256") is not None
+    ):
         payload_bytes, payload = _pt1_row_payload_integrity(
             row,
             key_hash=row_hash,
@@ -3301,11 +3318,15 @@ def _admit_stored_row(
     preserve_seed_policy_runtime_errors: bool = False,
     key_only: bool = False,
     validate_canonical_key_bytes: bool = False,
+    scope: Literal["key", "full"] = "full",
 ) -> _AdmittedStoredRow | None:
     """Admit one row using source-import or ordinary-reader check order.
 
-    Both paths validate stored integrity first. Source imports then enforce
-    policy/provenance before codec admission and preserve stale rows opaquely.
+    Key scope leaves legacy payloads without a current codec opaque; current
+    codec and current-layout rows retain their stored-byte checks. Full scope
+    verifies carried payload bytes for every layout. Source imports then
+    enforce policy/provenance before codec admission and preserve stale rows
+    opaquely.
     Ordinary readers check the codec, decode payload shape, and only then
     evaluate strict-vapor policy on a replayable current-codec row.
     Attached recapture may validate source provenance independently of the
@@ -3495,13 +3516,27 @@ def _admit_stored_row(
                 f"PT-1 row is missing artifact: {row_hash}"
             )
         row_artifact = str(row.get("artifact", "unknown"))
+        expected_codec_version = _payload_codec_version(row_artifact)
         store_schema_version = row.get("store_schema_version")
         current_layout = (
             store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
         )
+        current_payload_codec = (
+            expected_codec_version is not None
+            and _payload_codec_stamp_matches(
+                expected_codec_version,
+                row.get("payload_codec_version"),
+            )
+        )
+        key_scope = (
+            scope == "key"
+            and not current_layout
+            and not current_payload_codec
+        )
         byte_integrity = _pt1_row_byte_integrity(
             row,
             require_checksums=current_layout,
+            opaque_legacy_payloads=key_scope,
         )
         row_key = _pt1_row_key(byte_integrity.key_bytes, key_hash=row_hash)
         if (
@@ -3513,7 +3548,7 @@ def _admit_stored_row(
                 "PT-1 cache source row canonical/provenance mismatch: "
                 "fields=artifact"
             )
-        if key_only:
+        if key_only or key_scope:
             if validate_canonical_key_bytes:
                 _validate_pt1_row_key_canonical_bytes(
                     row_key,
@@ -3710,7 +3745,6 @@ def _admit_stored_row(
                 "PT-1 cache source row invalid storage types: "
                 "fields=payload_codec_version"
             )
-        expected_codec_version = _payload_codec_version(row_artifact)
         if not _payload_codec_stamp_matches(
             expected_codec_version,
             payload_codec_version,
@@ -4236,6 +4270,7 @@ class PT1PersistentEquilibriumStore:
                     key_bytes=key_bytes,
                     key_hash=key_hash,
                     validate_store_schema_version=True,
+                    scope="full",
                 )
             if existing is not None:
                 assert existing_admission is not None
@@ -4373,6 +4408,7 @@ class PT1PersistentEquilibriumStore:
                     strict_source_validation=self.strict_vapor_gate,
                     validate_source_provenance=True,
                     strict_vapor_gate=self.strict_vapor_gate,
+                    scope="full",
                 )
                 for field in (
                     "request_schema_version",
@@ -4594,6 +4630,7 @@ class PT1PersistentEquilibriumStore:
                         validate_physics_bucket_index=False,
                         validate_unselected_ladder_indexes=False,
                         strict_vapor_gate=self.strict_vapor_gate,
+                        scope="full",
                     )
                     assert admitted is not None
                     if admitted.stale_payload_codec:
@@ -4742,6 +4779,7 @@ class PT1PersistentEquilibriumStore:
             validate_physics_bucket_index=False,
             validate_unselected_ladder_indexes=False,
             strict_vapor_gate=strict_vapor_gate,
+            scope="full",
         )
         assert admitted is not None
         return admitted.entry, admitted.decoded_payload
@@ -5123,6 +5161,7 @@ class PT1PersistentEquilibriumStore:
             validate_physics_bucket_index=False,
             validate_unselected_ladder_indexes=False,
             strict_vapor_gate=strict_vapor_gate,
+            scope="full",
         )
         assert admitted is not None
         entry = dict(admitted.entry)
@@ -5156,6 +5195,7 @@ class PT1PersistentEquilibriumStore:
             validate_interpolation_domain=True,
             validate_unselected_ladder_indexes=False,
             strict_vapor_gate=strict_vapor_gate,
+            scope="full",
         )
         assert admitted is not None
         return admitted.entry, admitted.decoded_payload
@@ -5243,7 +5283,10 @@ def _copy_pt1_equilibrium_rows(
             admitted = _pt1_row_admission(
                 _PT1RowAdmissionRequest(
                     row,
-                    admission_options={"validate_interpolation_domain": True},
+                    admission_options={
+                        "validate_interpolation_domain": True,
+                        "scope": "full",
+                    },
                     return_admission=True,
                 )
             )
@@ -5308,6 +5351,7 @@ def _copy_pt1_equilibrium_rows(
                             "strict_source_validation": strict_source_validation,
                             "strict_vapor_gate": strict_source_validation,
                             "validate_interpolation_domain": True,
+                            "scope": "full",
                             "validate_store_schema_version": (
                                 source_store_stamp is not None
                             ),
@@ -5364,6 +5408,7 @@ def _copy_pt1_equilibrium_rows(
                         merge_stored_sidecars(),
                         store_kind="pt1",
                         validate_interpolation_domain=True,
+                        scope="full",
                     )
                     assert (
                         merged_admission is not None

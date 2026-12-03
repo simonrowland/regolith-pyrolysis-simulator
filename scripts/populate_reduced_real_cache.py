@@ -681,6 +681,7 @@ def _admit_cache_payload_row(
         store_kind="pt1",
         strict_source_validation=strict_source_validation,
         validate_store_schema_version=validate_store_schema_version,
+        scope="full",
     )
 
 
