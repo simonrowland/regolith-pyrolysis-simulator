@@ -1158,6 +1158,10 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
         math.fsum(row["demanded_mol"] for row in reservation["consumers"]),
         rel=1e-12,
     )
+    assert all(
+        row["consumer"] != "overhead_bleed"
+        for row in reservation["consumers"]
+    )
     factor = reservation["f"]
     assert 0.0 < factor < 1.0
     assert set(reservation["scaled_species"]) == {

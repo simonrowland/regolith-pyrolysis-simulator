@@ -1211,6 +1211,7 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
 
     monkeypatch.setattr(sim.condensation_model, "route", capture_route)
 
+    transition_start = len(sim.atom_ledger.transitions)
     snapshot = sim.step()
 
     # Default-off skips the optional shadow. This step still hits the
@@ -1268,9 +1269,25 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         ),
         rel=1e-12,
     )
+    assert reservation["unscaled_o2_credit_mol_by_species"]["SiO"] > 0.0
+    assert reservation["unscaled_o2_credit_mol_by_species"]["CrO"] > 0.0
     assert demanded_o2_mol <= available_o2_mol
     assert factor == 1.0
     assert reservation["o2_supply_flag"] is None
+    assert all(
+        row["consumer"] != "overhead_bleed"
+        for row in reservation["consumers"]
+    )
+    tick_transitions = sim.atom_ledger.transitions[transition_start:]
+    bleed_index = next(
+        index for index, transition in enumerate(tick_transitions)
+        if transition.reason == "overhead_bleed"
+    )
+    batch_last_index = max(
+        index for index, transition in enumerate(tick_transitions)
+        if transition.reason.startswith(("evaporate_", "condense_"))
+    )
+    assert bleed_index > batch_last_index
     flagged_evaporation = {}
     flagged_transitions = set()
     for transition in sim.atom_ledger.transitions:

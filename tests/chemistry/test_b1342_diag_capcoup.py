@@ -77,6 +77,7 @@ def test_report_c0_fe_split_o2_reservations(monkeypatch):
     ]
     for reservation in reservations:
         groups = {"condensation": [], "stage3": [], "evaporation": []}
+        evaporation_demand_by_species = {}
         for row in reservation.get("consumers") or ():
             consumer = str(row.get("consumer"))
             species = str(row.get("species"))
@@ -84,6 +85,7 @@ def test_report_c0_fe_split_o2_reservations(monkeypatch):
             if consumer == "oxidative_evaporation":
                 group = "evaporation"
                 label = species
+                evaporation_demand_by_species[species] = demand
             elif consumer == "stage3_reactive_alkali":
                 group = "stage3"
                 label = species
@@ -91,6 +93,12 @@ def test_report_c0_fe_split_o2_reservations(monkeypatch):
                 group = "condensation"
                 label = f"{consumer}/{species}"
             groups[group].append(f"{label}={demand:.17g}")
+        for species in ("CrO2", "CrO3"):
+            if species in evaporation_demand_by_species:
+                assert evaporation_demand_by_species[species] == pytest.approx(
+                    reservation["net_demanded_mol_by_species"][species],
+                    rel=1e-12,
+                )
         lines.append(
             f"A={float(reservation['available_mol']):.17g} "
             f"(pre_batch={float(reservation['pre_batch_available_mol']):.17g}, "
@@ -122,15 +130,25 @@ def test_report_c0_fe_split_o2_reservations(monkeypatch):
                 signed = credit - debit
                 if signed == 0.0:
                     continue
-                scale_values = {
-                    float(flag["f"])
-                    for lot in (*transition.debits, *transition.credits)
-                    for flag in lot.meta.get("flags", ())
-                    if flag.get("code") == "overhead_o2_supply_limited"
-                }
-                scale = next(iter(scale_values), 1.0)
+                lot_scales = []
+                for side, lots in (
+                    ("debit", transition.debits),
+                    ("credit", transition.credits),
+                ):
+                    for lot in lots:
+                        scale_values = {
+                            float(flag["f"])
+                            for flag in lot.meta.get("flags", ())
+                            if flag.get("code") == "overhead_o2_supply_limited"
+                        }
+                        scale = next(iter(scale_values), 1.0)
+                        species = ",".join(sorted(lot.species_kg))
+                        lot_scales.append(
+                            f"{side}:{lot.account}:{species}={scale:.17g}"
+                        )
                 sequence.append(
-                    f"{transition.reason}:{signed:+.17g} mol:f={scale:.17g}"
+                    f"{transition.reason}:{signed:+.17g} mol "
+                    f"lots=[{','.join(lot_scales)}]"
                 )
             lines.append(f"ordered_O2_sequence=[{'; '.join(sequence)}]")
     lines.append(f"flagged_lots=[{','.join(flagged_lots)}]")

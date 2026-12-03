@@ -300,11 +300,19 @@ def _project_evaporation_overhead_source_mol_hr(
         vapor_oxygen_atoms = float(
             formula.elements.get('O', 0.0) or 0.0
         )
+        # Match the transition provider: an explicit overhead destination
+        # always credits overhead; with no destination, oxygen-bearing vapor
+        # also sends its coproduct there. The fo2 buffer is an explicit route.
+        oxygen_credited_to_overhead = (
+            oxygen_destination == 'process.overhead_gas'
+            or (
+                not oxygen_destination
+                and vapor_oxygen_atoms > 0.0
+            )
+        )
         if (
             o2_kg_hr < 0.0
-            or (oxygen_destination != 'reservoir.fo2_buffer'
-                and (vapor_oxygen_atoms > 0.0
-                     or oxygen_destination == 'process.overhead_gas'))
+            or oxygen_credited_to_overhead
         ):
             source_mol_hr['O2'] = (
                 source_mol_hr.get('O2', 0.0)
@@ -320,7 +328,7 @@ def _project_evaporation_overhead_source_mol_hr(
             )
         if (
             o2_kg_hr > 0.0
-            and oxygen_destination == 'process.overhead_gas'
+            and oxygen_credited_to_overhead
             and o2_credit_mol_hr_by_species is not None
         ):
             o2_credit_mol_hr_by_species[species] = (

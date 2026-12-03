@@ -16524,6 +16524,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         configured_capacity, _cold_train = self._cold_train_capacity_policy()
         bleed_result = None
         if finite_headspace_enabled:
+            # Chemistry's reservation has already bounded this batch's O2
+            # draws. Bleed is residual headspace outflow after the batch; it
+            # is not a competing consumer and never scales chemistry lots.
             bleed_result = self._dispatch_overhead_bleed(
                 capacity_result=capacity_result,
                 effective_transport_capacity=effective_transport_capacity,

@@ -2687,6 +2687,11 @@ class CondensationRouteResult:
         for carrier in carriers:
             evaporation_debit = evaporation_demands.get(carrier, 0.0)
             if evaporation_debit > 0.0:
+                # These rates are molecular O2: Cr2O3 + 1/2 O2 -> 2 CrO2
+                # consumes 1/4 mol O2/mol CrO2; Cr2O3 + 3/2 O2 -> 2 CrO3
+                # consumes 3/4 mol O2/mol CrO3. The source projection
+                # converts kg vapor/h × kg O2/kg vapor ÷ M(O2) to mol O2/h;
+                # the one-hour tick makes each row a mol O2 draw.
                 consumers.append({
                     "consumer": "oxidative_evaporation",
                     "species": carrier,
@@ -2733,10 +2738,6 @@ class CondensationRouteResult:
             gross_demanded_by_species[species] = (
                 gross_demanded_by_species.get(species, 0.0)
                 + float(row["demanded_mol"])
-            )
-        for species, demand in evaporation_demands.items():
-            gross_demanded_by_species[species] = (
-                gross_demanded_by_species.get(species, 0.0) + demand
             )
 
         # Evaporation coproduct credits are separate unscaled source lots;

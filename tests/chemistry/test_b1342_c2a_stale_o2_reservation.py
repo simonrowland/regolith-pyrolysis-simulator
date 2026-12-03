@@ -5,6 +5,7 @@ from simulator.accounting.formulas import resolve_species_formula
 from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
 from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.condensation import CondensationRouteResult
+from simulator.state import CampaignPhase
 from tests.chemistry.conftest import _build_sim
 from tests.chemistry.test_wall_reaction_ledger import _book
 
@@ -232,7 +233,7 @@ def test_later_o2_consumer_gets_its_own_reservation_after_refresh(
 
 
 def test_organic_tar_wall_caller_routes_through_shared_dispatch(
-    vapor_pressure_data, feedstocks_data, setpoints_data,
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
     sim = _build_sim(
         "ci_carbonaceous_chondrite",
@@ -240,40 +241,43 @@ def test_organic_tar_wall_caller_routes_through_shared_dispatch(
         feedstocks_data,
         setpoints_data,
     )
+    sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 800.0
     sim.condensation_model.wall_temperature_C = 300.0
-    # Tar has a runtime formula derived from its batch atoms; the static
-    # catalog intentionally has no formula for this lumped carrier. Mirror
-    # that production setup for this already-seeded test ledger.
-    sim._install_organic_tar_formula({
-        "C": 1.0,
-        "H": 0.8,
-        "O": 0.08,
-        "N": 0.02,
-    })
-    sim.atom_ledger.registry["organic_tar"] = (
-        sim.species_formula_registry["organic_tar"]
+    # Stage 0 derives tar and its formula from the feedstock. Let one real
+    # campaign step reach the production wall caller with that live ledger.
+    initial_tar_mol = sim.atom_ledger.mol_by_account(OVERHEAD).get(
+        "organic_tar", 0.0,
     )
-    tar_mol = 1.0e-6
-    sim.atom_ledger.load_external_mol(
-        OVERHEAD,
-        {"organic_tar": tar_mol},
-        source="organic tar condensation caller regression",
-        # Production derives tar from the loaded feedstock. Use that same
-        # origin so this fixture does not invent a mixed-origin carbon pool.
-        material_origin="feedstock",
-    )
+    assert initial_tar_mol > 0.0
+    assert "organic_tar" in sim.species_formula_registry
+    tar_at_production_call = []
+    original_apply = sim._apply_organic_tar_wall_deposit
 
-    sim._apply_organic_tar_wall_deposit()
+    def capture_production_call():
+        tar_at_production_call.append(
+            sim.atom_ledger.mol_by_account(OVERHEAD).get("organic_tar", 0.0)
+        )
+        original_apply()
+
+    monkeypatch.setattr(
+        sim, "_apply_organic_tar_wall_deposit", capture_production_call,
+    )
+    transition_start = len(sim.atom_ledger.transitions)
+    sim.step()
+
+    assert len(tar_at_production_call) == 1
 
     transition = next(
-        item for item in reversed(sim.atom_ledger.transitions)
+        item for item in reversed(
+            sim.atom_ledger.transitions[transition_start:]
+        )
         if item.name == "condense_organic_tar"
     )
     overhead_debit = next(
         lot for lot in transition.debits if lot.account == OVERHEAD
     ).species_moles_for()
-    assert overhead_debit["organic_tar"] == tar_mol
+    assert 0.0 < overhead_debit["organic_tar"] <= tar_at_production_call[0]
     assert not any(
         lot.account == OVERHEAD and "O2" in lot.species_moles_for()
         for lot in transition.debits
