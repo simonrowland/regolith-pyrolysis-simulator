@@ -4614,13 +4614,8 @@ class CondensationModel:
                 wall_sticking_alpha_provenance_notice,
             )
 
-            sticking_notice = wall_sticking_alpha_provenance_notice(
-                wall_sticking_alpha_by_species,
-                wall_sticking_alpha_provenance_by_species,
-            )
-            current_alpha_provenance = sticking_notice.get(
-                'alpha_s_provenance_by_species',
-                {},
+            current_alpha_provenance = (
+                wall_sticking_alpha_provenance_by_species or {}
             )
             accumulated_alpha_provenance = copy.deepcopy(
                 current_alpha_provenance
@@ -4652,9 +4647,12 @@ class CondensationModel:
                             accumulated_by_surface[str(surface)] = copy.deepcopy(
                                 dict(prior_record)
                             )
-            sticking_notice = dict(sticking_notice)
-            sticking_notice['alpha_s_provenance_by_species'] = (
-                accumulated_alpha_provenance
+            # Rebuild the summary from the accumulated records so derived
+            # fields such as source_classes describe the same provenance that
+            # the notice publishes.
+            sticking_notice = wall_sticking_alpha_provenance_notice(
+                wall_sticking_alpha_by_species,
+                accumulated_alpha_provenance,
             )
             wall_carrier_authority_by_species: dict[str, dict[str, Any]] = {}
             wall_carrier_lineage_by_deposited_species: dict[str, Any] = {}
