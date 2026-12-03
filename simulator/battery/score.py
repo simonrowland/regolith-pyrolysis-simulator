@@ -12603,6 +12603,11 @@ def _predict_phase_row(
     )
 
 
+def _residue_exception_provenance(exc: object) -> dict[str, object]:
+    provenance = getattr(exc, "provenance", None)
+    return dict(provenance) if isinstance(provenance, Mapping) else {}
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -12678,7 +12683,6 @@ def _predict_mass_loss_with_residue(
             refusal = RefusalReason.METRIC_DOMAIN
             execution = ExecutionState.NOT_PROBED
         elif reason in {
-            "evaporation_coefficients_not_sourced", "alpha_not_sourced",
             "area_shape_not_self_similar", "preheat_bound_not_negligible",
         }:
             refusal = RefusalReason.UNDERDETERMINED_APPARATUS
@@ -12687,10 +12691,9 @@ def _predict_mass_loss_with_residue(
             refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
             execution = ExecutionState.ATTEMPTED_UNAVAILABLE
         detail: dict[str, object] = {"reason": reason, "detail": exc.detail}
+        detail.update(_residue_exception_provenance(exc))
         if reason.endswith("_not_stated"):
             detail["missing_input"] = exc.detail
-        elif reason in {"evaporation_coefficients_not_sourced", "alpha_not_sourced"}:
-            detail["missing_input"] = Quantity.EVAPORATION_COEFFICIENT_ALPHA
         if refusal is RefusalReason.UNSUPPORTED:
             detail.update({"engine": engine.value, "capability": exc.detail})
         payload = getattr(exc, "below_threshold_omissions", None)
@@ -12713,6 +12716,7 @@ def _predict_mass_loss_with_residue(
             "engine": engine.value,
             "detail": exc.detail,
         }
+        detail.update(_residue_exception_provenance(exc))
         payload = getattr(exc, "below_threshold_omissions", None)
         if isinstance(payload, str) and payload:
             detail["below_threshold_omissions"] = payload
@@ -12728,14 +12732,46 @@ def _predict_mass_loss_with_residue(
             identity=identity,
         )
 
+    alpha_assumed_contributions = json.loads(
+        result.engine_metadata.get("alpha_assumed_contributions", "{}")
+    )
+
+    def alpha_assumed_notice_reason(flag: str) -> str:
+        channel = flag.removeprefix("mass_loss_alpha_assumed_unity:")
+        reason = (
+            "apparatus_unverified:evaporation_alpha_assumed_unity; "
+            f"channel={channel}; alpha=1.0; assumed evaporation alpha=1.0; not measured"
+        )
+        by_channel = alpha_assumed_contributions.get("channels", {})
+        channel_result = by_channel.get(channel) if isinstance(by_channel, Mapping) else None
+        if not isinstance(channel_result, Mapping):
+            return reason
+        disclosure = {
+            "channel_contribution_kg": channel_result.get("contribution_kg"),
+            "channel_fraction_of_point": channel_result.get("fraction_of_point"),
+            "total_assumed_alpha_contribution_kg": alpha_assumed_contributions.get(
+                "total_contribution_kg"
+            ),
+            "total_assumed_alpha_fraction_of_point": alpha_assumed_contributions.get(
+                "fraction_of_point"
+            ),
+            "one_sided_range_kg": alpha_assumed_contributions.get("one_sided_range_kg"),
+        }
+        return f"{reason}; disclosure={json.dumps(disclosure, sort_keys=True)}"
+
     notices = tuple(
         Notice(
-            kind=(NoticeKind.OUT_OF_CERTIFIED_BAND if (
+            kind=(NoticeKind.UNVERIFIED_APPARATUS if flag.startswith(
+                "mass_loss_alpha_assumed_unity:"
+            ) else NoticeKind.OUT_OF_CERTIFIED_BAND if (
                 "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
                 or flag.startswith("alpha_extrapolated:")
             ) else NoticeKind.FALLBACK),
             affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
-            reason=flag,
+            reason=(
+                alpha_assumed_notice_reason(flag)
+                if flag.startswith("mass_loss_alpha_assumed_unity:") else flag
+            ),
             origin=f"engine:{engine.value}",
         )
         for flag in result.engine_flags
@@ -12757,9 +12793,16 @@ def _predict_mass_loss_with_residue(
         coefficient_sources=(*sources, *json.loads(result.engine_metadata.get("alpha_sources", "[]"))),
         lineage_complete=False,
         identity=identity,
+        refusal_detail={
+            "duration_s": result.engine_metadata.get("duration_s"),
+            "duration_source": result.engine_metadata.get("duration_source"),
+            "alpha_by_channel": json.loads(
+                result.engine_metadata.get("alpha_by_channel", "[]")
+            ),
+        },
         version=(
             "method_class=calculated_residue_integrator; "
-            "sourced_alpha; bounded_unsourced_channels_and_preheat; self_similar_printed_area"
+            "sourced_and_assumed_alpha; bounded_preheat; self_similar_printed_area"
         ),
     )
 
@@ -16988,12 +17031,15 @@ def _knudsen_residue_prediction(
     from simulator.battery.residue import (
         ResidueEngineNonconvergence, ResidueInventoryRefusal,
         _element_retention_ratio_from_inventories,
+        _duration_seconds_with_source,
         _printed_fm_definition,
         predict_knudsen_residue_composition,
         _require_element_retention_transport_inputs,
     )
 
     experiment = context.experiments.get(reference.experiment_id)
+    duration_s = None
+    duration_source = None
     try:
         cache_source_id = (
             f"knudsen:{reference.experiment_id}:{reference.identity.temperature_K}:"
@@ -17017,11 +17063,11 @@ def _knudsen_residue_prediction(
                 )
         provenance = {k: v for k, v in result.items() if k != "notices"}
         if is_retention:
+            duration_s, duration_source = _duration_seconds_with_source(
+                experiment, reference
+            )
             definition, definition_record = _printed_fm_definition(
                 (reference.point_conditions or {}).get("fm_definition")
-            )
-            thermal_schedule = (
-                None if experiment is None else experiment.thermal_schedule
             )
             pressure_environment = (
                 None if experiment is None else experiment.pressure_environment
@@ -17043,11 +17089,7 @@ def _knudsen_residue_prediction(
                     )
             _require_element_retention_transport_inputs(
                 {
-                    "duration": (
-                        None
-                        if thermal_schedule is None
-                        else thermal_schedule.total_duration_s
-                    ),
+                    "duration": duration_s,
                     "temperature": reference.identity.temperature_K,
                     "fO2": fO2_input,
                     "starting_composition": result.get("initial_inventory_mol"),
@@ -17064,6 +17106,8 @@ def _knudsen_residue_prediction(
                     ),
                 }
             )
+            provenance["duration_s"] = duration_s
+            provenance["duration_source"] = duration_source
             value = _element_retention_ratio_from_inventories(
                 result.get("initial_inventory_mol") or {},
                 result.get("final_inventory_mol") or {},
@@ -17099,6 +17143,12 @@ def _knudsen_residue_prediction(
             refusal_detail=provenance,
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+        if duration_source is not None:
+            exc.provenance = {
+                **_residue_exception_provenance(exc),
+                "duration_s": duration_s,
+                "duration_source": duration_source,
+            }
         return EnginePrediction(
             engine=engine, channel=ENGINE_CHANNELS[engine],
             execution=Execution(state=ExecutionState.ATTEMPTED_UNAVAILABLE if isinstance(exc, ResidueEngineNonconvergence) else ExecutionState.NOT_PROBED),

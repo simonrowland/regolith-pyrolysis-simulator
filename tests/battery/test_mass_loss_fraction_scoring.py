@@ -48,12 +48,16 @@ pytestmark = pytest.mark.usefixtures("_close_openimcc_worker_between_tests")
 
 @pytest.fixture
 def without_sourced_alpha_context(monkeypatch):
-    """Exercise d-204 even when the extraction offer is overlaid by CI."""
+    """Exercise d-460 even when the extraction offer is overlaid by CI."""
     original = score_module.load_yaml
 
     def load_without_fits(path):
         document = original(path)
-        if path.name == "kems-010-richter-2007.yaml":
+        if path.name in {
+            "kems-010-richter-2007.yaml",
+            "kems-015-hashimoto-1983.yaml",
+            "kems-026-markova-1984.yaml",
+        }:
             document = deepcopy(document)
             for block in document.get("species", {}).values():
                 block["context"] = [
@@ -64,6 +68,38 @@ def without_sourced_alpha_context(monkeypatch):
         return document
 
     monkeypatch.setattr(score_module, "load_yaml", load_without_fits)
+
+
+@pytest.fixture
+def unity_alpha_records(monkeypatch):
+    import simulator.battery.residue as residue
+
+    records = []
+    original = residue._assumed_unity_alpha_channel
+
+    def capture(species, parent_oxide, alpha_source, **kwargs):
+        channel, record = original(
+            species, parent_oxide, alpha_source, **kwargs
+        )
+        records.append(record)
+        return channel, record
+
+    monkeypatch.setattr(residue, "_assumed_unity_alpha_channel", capture)
+    return records
+
+
+def _assert_preheat_after_unity_alpha(prediction, records) -> None:
+    magnesium = [record for record in records if record["channel"] == "Mg"]
+    assert magnesium
+    assert all(record["alpha_assumed"] is True for record in magnesium)
+    assert all(record["alpha_value"] == 1.0 for record in magnesium)
+    assert all(
+        record["alpha_source"] == "assumed evaporation alpha=1.0; not measured"
+        for record in magnesium
+    )
+    assert prediction.value is None
+    assert prediction.refusal_reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    assert prediction.refusal_detail["reason"] == "preheat_bound_not_negligible"
 
 
 @pytest.fixture(scope="module")
@@ -136,22 +172,6 @@ def _richter_rep5_run(experiment):
     )
 
 
-_EVAPORATION_COEFFICIENTS_NOT_SOURCED = (
-    "per-species evaporation coefficients are not sourced for this work"
-)
-
-
-def _assert_evaporation_coefficients_not_sourced(prediction) -> None:
-    assert prediction.value is None, prediction.value
-    assert prediction.refusal_reason is RefusalReason.UNDERDETERMINED_APPARATUS, (
-        prediction.refusal_reason
-    )
-    detail = prediction.refusal_detail
-    assert detail["reason"] == "evaporation_coefficients_not_sourced"
-    assert detail["detail"] == _EVAPORATION_COEFFICIENTS_NOT_SOURCED
-    assert detail["missing_input"] is Quantity.EVAPORATION_COEFFICIENT_ALPHA
-
-
 def _extract_mass_loss_selection(source_id: str, observation_id: str):
     document = load_yaml(LITERATURE / "extracts" / f"{source_id}.yaml")
     assert isinstance(document, dict)
@@ -175,9 +195,13 @@ def test_pyrolysis_yield_mass_loss_uses_bulk_dispatch(
         for row in markova_result.observations.values()
         if row.experiment_id.endswith("::VI")
         and quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
-        and row.value.point == 0
+        and row.point_conditions.get("duration_h") is not None
+        and row.point_conditions["duration_h"].state.is_value
     )
     markova_experiment = markova_result.experiments[markova.experiment_id]
+    step_duration = markova.point_conditions["duration_h"]
+    assert step_duration.state.value == Decimal("0.25")
+    assert step_duration.locator.note == "15 minutes for each printed temperature step."
 
     prediction = predict_with_engine(
         Engine.OPENIMCC,
@@ -187,7 +211,9 @@ def test_pyrolysis_yield_mass_loss_uses_bulk_dispatch(
 
     assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
     assert prediction.refusal_detail["reason"] == "duration_not_stated"
-    assert prediction.refusal_detail["missing_input"] == "thermal_schedule.total_duration_s"
+    assert "15 minutes for each printed temperature step." in prediction.refusal_detail[
+        "missing_input"
+    ]
     assert _initial_oxide_wt_percent(markova_experiment.sample) == pytest.approx(
         {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95},
         abs=0.01,
@@ -329,47 +355,40 @@ def test_finalize_never_promotes_untyped_observation_map_to_initial(
 
 @pytest.mark.parametrize("sample_id", ("R-11", "R-14"))
 @pytest.mark.usefixtures("without_sourced_alpha_context")
-def test_richter_rows_refuse_unsourced_evaporation_coefficients(
-    fresh_mass_loss_extracts, sample_id
+def test_richter_rows_use_unity_alpha_before_preheat_refusal(
+    mass_loss_rows, sample_id, unity_alpha_records
 ) -> None:
-    richter_result, _markova_result = fresh_mass_loss_extracts
-    row = next(
-        row
-        for row in richter_result.observations.values()
-        if quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
-        and f"row={sample_id.lower()}" in row.observation_id
+    richter, r11_experiment, _markova, _markova_experiment, r14, r14_experiment = (
+        mass_loss_rows
     )
-    experiment = richter_result.experiments[row.experiment_id]
+    row, experiment = (
+        (richter, r11_experiment) if sample_id == "R-11" else (r14, r14_experiment)
+    )
 
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
 
-    _assert_evaporation_coefficients_not_sourced(prediction)
+    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
 
 
 @pytest.mark.parametrize(
     "source_id",
     ("kems-015-hashimoto-1983", "kems-026-markova-1984"),
 )
-def test_any_source_refuses_unsourced_evaporation_coefficients(
-    fresh_mass_loss_extracts, source_id
+def test_cross_source_mass_loss_row_does_not_borrow_area_evidence(
+    mass_loss_rows, source_id
 ) -> None:
-    """The predictor does not exempt a source, including Hashimoto 1983."""
-    richter_result, _markova_result = fresh_mass_loss_extracts
-    row = next(
-        row
-        for row in richter_result.observations.values()
-        if quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
-        and "row=r-11" in row.observation_id
-    )
-    experiment = richter_result.experiments[row.experiment_id]
+    """A Richter row cannot use a different source's area measurements."""
+    richter, experiment, *_ = mass_loss_rows
 
     prediction = predict_with_engine(
         Engine.OPENIMCC,
-        replace(row, source_id=source_id),
+        replace(richter, source_id=source_id),
         experiment=experiment,
     )
 
-    _assert_evaporation_coefficients_not_sourced(prediction)
+    assert prediction.value is None
+    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert prediction.refusal_detail["reason"] == "sample_area_endpoints_not_stated"
 
 
 def test_richter_r14_mass_loss_uses_source_declared_initial_glass_not_final_residue(
@@ -389,7 +408,7 @@ def test_richter_r14_mass_loss_uses_source_declared_initial_glass_not_final_resi
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
 def test_richter_catalogue_sibling_keeps_initial_through_finalization(
-    monkeypatch,
+    monkeypatch, unity_alpha_records,
 ) -> None:
     source = LITERATURE / "extracts" / "kems-010-richter-2007.yaml"
     document = deepcopy(load_yaml(source))
@@ -464,7 +483,7 @@ def test_richter_catalogue_sibling_keeps_initial_through_finalization(
     )
 
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=migrated)
-    _assert_evaporation_coefficients_not_sourced(prediction)
+    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
 
 
 def test_mendybaev_func5_keeps_serialization_equivalent_table1_start() -> None:
@@ -500,8 +519,8 @@ def test_mendybaev_func5_keeps_serialization_equivalent_table1_start() -> None:
 
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
-def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
-    mass_loss_rows,
+def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
+    mass_loss_rows, unity_alpha_records,
 ) -> None:
     richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
         mass_loss_rows
@@ -513,7 +532,7 @@ def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
         experiment=_richter_rep5_run(experiment),
     )
 
-    _assert_evaporation_coefficients_not_sourced(prediction)
+    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
     assert prediction.notices == ()
     context = load_score_context(sources=("kems-010-richter-2007",))
     context = replace(
@@ -534,7 +553,7 @@ def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
     assert scored.numeric is None
     assert scored.refusal is not None
     assert scored.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
-    assert scored.refusal.detail["reason"] == "evaporation_coefficients_not_sourced"
+    assert scored.refusal.detail["reason"] == "preheat_bound_not_negligible"
 
 
 def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:

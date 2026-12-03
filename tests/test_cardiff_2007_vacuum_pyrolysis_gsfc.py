@@ -48,3 +48,35 @@ def test_hsc_equilibrium_outputs_are_model_derived_and_mutation_sensitive():
     row["values"]["method_class"] = "quoted_attributed"
     with pytest.raises(AssertionError):
         _assert_model_rows(mutated)
+
+
+def test_mls1a_starting_composition_is_only_cross_referenced() -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    row = next(
+        observation
+        for species in document["species"].values()
+        for observation in species.get("observations", [])
+        if observation["observation_id"]
+        == "cardiff_2007_table1_fresnel_pyrolysis_log"
+    )
+    assert row["locator"]["table"] == "1"
+    assert row["locator"]["pdf_page_index"] == 3
+    values = row["values"]
+    assert values["n_tests"] == 12
+    assert values["feedstock_composition_table"] == {
+        "status": "omitted",
+        "reason": "not_printed_in_this_source",
+        "cited": "Weiblen, Murawa and Reid 1990 for MLS-1A",
+    }
+    assert values["MLS-1A_as_printed"] == (
+        "MLS-1A is derived from a high-titanium basalt that approximates the "
+        "chemical composition of Apollo 11 soil (Fig. 9 caption)"
+    )
+    mls1a_tests = [
+        item for item in values["tests"] if item["sample"].casefold() == "mls-1a"
+    ]
+    assert [(item["test"], item["duration_min"]) for item in mls1a_tests] == [
+        (11, 52.0),
+        (12, 9.0),
+    ]
+    assert all("composition" not in item for item in mls1a_tests)
