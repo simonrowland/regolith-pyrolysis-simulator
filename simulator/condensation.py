@@ -8970,8 +8970,10 @@ def _keep_declared_wall_deposit(
 ) -> tuple[float, float]:
     """Assign captured vapor to its declared wall-reaction ladder.
 
-    The returned oxygen balance is unchanged; the batch owner reserves all
-    recorded oxygen-consuming legs together before any route commits. A
+    The returned oxygen balance is the walk balance after the assigned
+    oxidative wall legs' debits. Stage-3 does not debit this walk balance; the
+    batch owner reserves all recorded oxygen-consuming legs together before
+    any route commits. A
     species with no wall block is unchanged. A declared ladder that leaves
     vapor unbooked returns that mass to the flowing stream.
     """
