@@ -998,15 +998,6 @@ class _ReducedRealAuthoritySchemaInvalid(RuntimeError):
     """An invalid authority schema makes a stored row a loud replay error."""
 
 
-def _caused_by_invalid_authority_schema(exc: BaseException) -> bool:
-    cause: BaseException | None = exc
-    while cause is not None:
-        if isinstance(cause, _ReducedRealAuthoritySchemaInvalid):
-            return True
-        cause = cause.__cause__
-    return False
-
-
 def _authoritative_melt_fO2_log(sim: Any) -> float:
     reader = getattr(sim, "_current_melt_redox_fO2_log", None)
     if callable(reader):
@@ -1390,9 +1381,21 @@ class PT0DeterminismStore:
         if dependency_vector_from_replay_key(key) != expected_dependency_vector:
             self._mark_uncacheable_capture(sim)
             return
-        payload = canonical_replay_output_projection(
-            "equilibrium_post_record", sim, result
-        )
+        try:
+            payload = canonical_replay_output_projection(
+                "equilibrium_post_record", sim, result
+            )
+        except PT0NonFinitePayload:
+            indexability_error = _ladder_indexability(key)
+            if indexability_error is not None:
+                self._mark_uncacheable_capture(sim, reason=indexability_error)
+                return
+            key_hash = _sha256(canonical_json_bytes(key))
+            self._mark_uncacheable_capture(
+                sim,
+                reason=UncacheablePayload("equilibrium_post_record", key_hash),
+            )
+            return
         if not self._cached_real_binding_eligible(sim):
             self._mark_uncacheable_capture(sim)
             return
@@ -1931,20 +1934,17 @@ class PT0DeterminismStore:
                 payload_codec_version=payload_codec_version,
                 keys=(key,),
             )
-        except PT0CacheCollision as exc:
-            if _caused_by_invalid_authority_schema(exc):
-                # R6 stores fresh payloads even when replay admission will
-                # reject them. Reads of the committed row remain loud.
-                decoded_payload = None
-            else:
-                raise
+        except PT0CacheCollision:
+            # R6 stores fresh payloads even when replay admission rejects
+            # their authority. Reads of the committed row remain loud.
+            decoded_payload = None
         try:
             payload_bytes = canonical_json_bytes(payload)
         except PT0NonFinitePayload as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
         try:
             repair_notices_json = encode_repair_notices_json(repair_notices)
-        except TypeError as exc:
+        except (TypeError, PT0NonFinitePayload) as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
         payload_hash = _sha256(payload_bytes)
         physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
@@ -2017,7 +2017,10 @@ class PT0DeterminismStore:
                     key_hash=key_hash,
                 )
             except PT1PersistentStoreCorrupt as exc:
-                if not _caused_by_invalid_authority_schema(exc):
+                cause = exc.__cause__
+                if not isinstance(cause, PT0CacheCollision) or isinstance(
+                    cause, PT1PersistentStoreCorrupt
+                ):
                     raise
                 persisted = None
             if persisted is None:
@@ -4047,7 +4050,14 @@ class PT1PersistentEquilibriumStore:
             ).fetchone()
             local_row_exists = existing is not None
             if existing is None:
-                existing = next(self._fetch_candidates(conn, key_hash), None)
+                existing = next(
+                    self._fetch_candidates(
+                        conn,
+                        key_hash,
+                        include_source_indexes=True,
+                    ),
+                    None,
+                )
             insert_source = None
             effective_notices_json = repair_notices_json
             existing_admission = None
@@ -4831,6 +4841,8 @@ class PT1PersistentEquilibriumStore:
         self,
         conn: sqlite3.Connection,
         key_hash: str,
+        *,
+        include_source_indexes: bool = False,
     ) -> Iterator[sqlite3.Row]:
         tables = [PT1_EQUILIBRIUM_TABLE]
         read_only_table = self._read_only_equilibrium_table(conn)
@@ -4868,37 +4880,40 @@ class PT1PersistentEquilibriumStore:
                 if "payload_sha256" in table_columns
                 else "NULL"
             )
-            if "." in table:
-                row = conn.execute(
-                    f"SELECT * FROM {table} WHERE key_hash = ?",
-                    (key_hash,),
-                ).fetchone()
-            else:
-                row = conn.execute(
-                    f"""
-                    SELECT
-                        key_hash,
-                        artifact,
-                        store_schema_version,
-                        request_schema_version,
-                        {key_checksum_column} AS key_sha256,
-                        {payload_checksum_column} AS payload_sha256,
-                        {codec_version_column} AS payload_codec_version,
-                        key_bytes,
-                        payload_bytes,
-                        code_version,
-                        corpus_version,
-                        engine_version,
-                        data_digests_json,
-                        created_at,
-                        git_dirty,
-                        {repair_column} AS repair_notices_json,
-                        {law_column} AS law_disclosures_json
-                    FROM {table}
-                    WHERE key_hash = ?
-                    """,
-                    (key_hash,),
-                ).fetchone()
+            columns = [
+                "key_hash",
+                "artifact",
+                "store_schema_version",
+                "request_schema_version",
+                f"{key_checksum_column} AS key_sha256",
+                f"{payload_checksum_column} AS payload_sha256",
+                f"{codec_version_column} AS payload_codec_version",
+                "key_bytes",
+                "payload_bytes",
+                "code_version",
+                "corpus_version",
+                "engine_version",
+                "data_digests_json",
+                "created_at",
+                "git_dirty",
+                f"{repair_column} AS repair_notices_json",
+                f"{law_column} AS law_disclosures_json",
+            ]
+            if include_source_indexes:
+                columns.extend(
+                    f'"{column}"'
+                    for column in _pt1_physics_index_column_names()
+                    if column in table_columns
+                )
+            selected_columns = ",\n                        ".join(columns)
+            row = conn.execute(
+                f"""
+                SELECT {selected_columns}
+                FROM {table}
+                WHERE key_hash = ?
+                """,
+                (key_hash,),
+            ).fetchone()
             if row is not None:
                 yield row
 
