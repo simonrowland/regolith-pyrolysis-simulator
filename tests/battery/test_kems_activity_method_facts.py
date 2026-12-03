@@ -51,12 +51,18 @@ def test_stolyarova_2021_located_method_facts_keep_real_rows_refused():
         assert fact.state.is_value and fact.state.value == expected
         assert fact.locator is not None and fact.locator.page == page
     assert "sensitivity" not in calibration
+    assert calibration["comparison"].locator.note == (
+        "В один отсек эффузионной камеры загружали изучаемый образец, "
+        "а во второй ‒ образец сравнения, индивидуальный TiO2."
+    )
 
     for observation in tio2_rows:
         row_experiment = experiments[observation.experiment_id]
         fact = observation.point_conditions["activity_method"]
         assert fact.state.is_value and fact.state.value == "direct_comparison"
-        assert fact.locator is not None and fact.locator.table == "3"
+        assert fact.locator is not None
+        assert fact.locator.table == "3"
+        assert fact.locator.equation == "10"
         assert "I(TiO2+)/I°(TiO2+)" in fact.locator.note
         assert "sensitivity" not in observation.point_conditions
         assert "sensitivity" not in row_experiment.conditions
@@ -65,10 +71,23 @@ def test_stolyarova_2021_located_method_facts_keep_real_rows_refused():
             observation, row_experiment
         ) == UNKNOWN
 
+    al2o3_rows_22_to_28 = {
+        observation.observation_id
+        for observation in al2o3_rows
+        if any(
+            f"Al2O3_activity_row_{row_number:02d}" in observation.observation_id
+            for row_number in range(22, 29)
+        )
+    }
+    assert len(al2o3_rows_22_to_28) == 7
+
     for observation in al2o3_rows:
-        fact = observation.point_conditions["activity_method"]
-        assert fact.state.is_value and fact.state.value == "gibbs_duhem_integration"
-        assert fact.locator is not None and fact.locator.figure == "4"
+        if observation.observation_id in al2o3_rows_22_to_28:
+            assert "activity_method" not in observation.point_conditions
+        else:
+            fact = observation.point_conditions["activity_method"]
+            assert fact.state.is_value and fact.state.value == "gibbs_duhem_integration"
+            assert fact.locator is not None and fact.locator.figure == "4"
         assert select_method_class_band(
             observation, experiments[observation.experiment_id]
         ) == UNKNOWN
