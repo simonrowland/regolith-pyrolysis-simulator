@@ -652,22 +652,25 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     sim = session.simulator
     sim.melt.temperature_C = 1700.0
     original_estimate = sim.overhead_model.estimate_transport_state
+    transport_reader_pressures = []
 
     def low_pressure_transport(evap_flux, melt, **kwargs):
         state = dict(original_estimate(evap_flux, melt, **kwargs))
-        state["pressure_mbar"] = 1.0e-6
+        # The legacy transport estimate is deliberately unlike the committed
+        # surface reader. The condensation warning must use the latter.
+        state["pressure_mbar"] = 1.0
         state["vapor_pressure_mbar"] = min(
             float(state["vapor_pressure_mbar"]),
             state["pressure_mbar"],
         )
+        transport_reader_pressures.append(state["pressure_mbar"])
         return state
 
     monkeypatch.setattr(
         sim.overhead_model, "estimate_transport_state", low_pressure_transport
     )
-    # Condenser routing now gets its total pressure from the same-step surface
-    # vector, not estimate_transport_state.pressure_mbar. Keep the injected
-    # 1e-6 mbar regime on that actual diagnostic input too.
+    # Condenser routing gets pressure from the same-step surface vector, not
+    # estimate_transport_state.pressure_mbar.
     monkeypatch.setattr(
         sim,
         "_surface_backpressure_vector_for_committed_flux",
@@ -680,6 +683,8 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     assert document["status"] in {"ok", "partial"}
     assert diagnostic["status"] == "warning"
     assert diagnostic["reason"] == "knudsen_outside_viscous_flow"
+    assert transport_reader_pressures
+    assert transport_reader_pressures[-1] == pytest.approx(1.0)
     assert diagnostic["overhead_pressure_mbar"] == pytest.approx(1.0e-6)
     assert any(
         segment["regime"] == KnudsenRegime.FREE_MOLECULAR.value
