@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import json
+import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
@@ -70,6 +72,42 @@ def load_reality_panel() -> tuple[RealityPanelSource, ...]:
             RealityPanelSource(source_id, exposure_class, basis.strip())
         )
     return tuple(sources)
+
+
+def load_reality_panel_report(path: Path) -> dict[str, object] | None:
+    """Read a persisted, already-suppressed panel aggregate when present."""
+
+    if not path.is_file():
+        return None
+    payload = json.loads(path.read_text(encoding="utf-8"))
+    if (
+        not isinstance(payload, dict)
+        or payload.get("panel_id") != REALITY_PANEL_ID
+        or not isinstance(payload.get("classes"), Mapping)
+        or not isinstance(payload.get("headline_rows"), list)
+    ):
+        raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {path}")
+    return payload
+
+
+def write_reality_panel_report(
+    path: Path, report: Mapping[str, object] | None
+) -> None:
+    """Atomically persist the aggregate panel payload beside its score summary."""
+
+    if report is None:
+        path.unlink(missing_ok=True)
+        path.with_name(path.name + ".partial").unlink(missing_ok=True)
+        return
+    if report.get("panel_id") != REALITY_PANEL_ID:
+        raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {path}")
+    path.parent.mkdir(parents=True, exist_ok=True)
+    partial = path.with_name(path.name + ".partial")
+    partial.write_text(
+        json.dumps(report, indent=2, sort_keys=True, ensure_ascii=False) + "\n",
+        encoding="utf-8",
+    )
+    os.replace(partial, path)
 
 
 def exposure_by_source() -> dict[str, str]:
@@ -169,29 +207,6 @@ def public_observations(
     }
 
 
-def is_independent_reference(
-    reference: str,
-    *,
-    observations: Mapping[str, Any] | None = None,
-    exposures: Mapping[str, str] | None = None,
-) -> bool:
-    observation = None if observations is None else observations.get(reference)
-    source_id = None if observation is None else observation.source_id
-    if not source_id and "::" in reference:
-        source_id = reference.split("::", 1)[0]
-    return is_independent_source(source_id, exposures=exposures)
-
-
-def is_independent_row(
-    row: Mapping[str, Any],
-    *,
-    observations: Mapping[str, Any] | None = None,
-    exposures: Mapping[str, str] | None = None,
-) -> bool:
-    source_id = source_id_for_row(row, observations=observations)
-    return is_independent_source(source_id, exposures=exposures)
-
-
 def reality_panel_report_payloads(
     rows: Iterable[Mapping[str, object]],
     *,
@@ -268,9 +283,12 @@ def reality_panel_report_payloads(
                 continue
             record = {**headline, "exposure_class": exposure_class}
             if exposure_class == "independent":
+                for field in ("median_dex", "median_abs_dex"):
+                    record.pop(field, None)
                 _suppress_small_independent_statistics(record)
             else:
                 _remove_contributor_counts(record)
+                record.pop("mean_dex", None)
             headlines.append(record)
         classes[exposure_class] = {
             "manifest_source_count": manifest_counts[exposure_class],
@@ -315,8 +333,7 @@ def _suppress_small_independent_statistics(
             "n_no_band",
             "match_rate",
             "rms_dex",
-            "median_dex",
-            "median_abs_dex",
+            "mean_dex",
             "band_width_dex",
             "rms_over_band",
             "data_scatter_ratio",
@@ -333,7 +350,7 @@ def _suppress_small_independent_statistics(
     else:
         record["n_score_eligible"] = score_eligible_n
     if dex_n < threshold:
-        for field in ("rms_dex", "median_dex", "median_abs_dex"):
+        for field in ("rms_dex", "mean_dex"):
             record[field] = None
         suppressed = True
     if band_width_n < threshold:
@@ -400,9 +417,9 @@ def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str
                 f"{summary.get('n_numeric_but_proxy_stratum', 0)}.",
                 "",
                 "| rail | engine | candidates | refused | numeric | score eligible | "
-                "inside band | banded | RMS dex | median abs dex | RMS/band | "
-                "no band | match rate | suppression |",
-                "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+                "inside band | banded | RMS dex | mean dex | median abs dex | "
+                "RMS/band | no band | match rate | suppression |",
+                "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
             ]
         )
         selected = [
@@ -413,7 +430,7 @@ def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str
         ]
         if not selected:
             lines.append(
-                "| (none) | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | 0 | — | — |"
+                "| (none) | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | 0 | — | — |"
             )
         for row in selected:
             rate = row.get("match_rate")
@@ -436,6 +453,7 @@ def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str
                 row.get("n_inside_band"),
                 row.get("n_banded"),
                 row.get("rms_dex"),
+                row.get("mean_dex"),
                 row.get("median_abs_dex"),
                 row.get("rms_over_band"),
                 row.get("n_no_band"),

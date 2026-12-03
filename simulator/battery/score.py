@@ -24369,6 +24369,11 @@ def _headline_payload_record(
         record.update(
             {
                 "n_banded": stats["n_banded"],
+                "mean_dex": (
+                    None
+                    if not dex_values
+                    else str(sum(dex_values, Decimal(0)) / len(dex_values))
+                ),
                 "_n_valid_numeric": stats["n_valid_numeric"],
                 "_n_dex_contributors": len(dex_values),
                 "_n_band_width_contributors": stats["n_valid_band_widths"],
@@ -24682,8 +24687,20 @@ class _ResidualJsonlStream:
             else None
         )
         line = dumps_residual_line(residual, candidate).encode("utf-8")
+        numeric = residual.numeric
         self._append_payload(
-            line, json.loads(line), sort_order=sort_order, static_key=static_key
+            line,
+            json.loads(line),
+            sort_order=sort_order,
+            static_key=static_key,
+            typed_numeric_value=(
+                None if numeric is None else str(numeric.value)
+            ),
+            typed_band_value=(
+                None
+                if numeric is None or numeric.decision_band is None
+                else str(numeric.decision_band.value)
+            ),
         )
 
     def append_payload_line(
@@ -24691,11 +24708,19 @@ class _ResidualJsonlStream:
         line: bytes,
         *,
         sort_order: tuple[str, int, int, int] | None = None,
+        typed_numeric_value: str | None = None,
+        typed_band_value: str | None = None,
     ) -> None:
         payload = json.loads(line)
         if not isinstance(payload, Mapping):
             raise ValueError("score shard row is not an object")
-        self._append_payload(line, payload, sort_order=sort_order)
+        self._append_payload(
+            line,
+            payload,
+            sort_order=sort_order,
+            typed_numeric_value=typed_numeric_value,
+            typed_band_value=typed_band_value,
+        )
 
     def _append_payload(
         self,
@@ -24704,6 +24729,8 @@ class _ResidualJsonlStream:
         *,
         sort_order: tuple[str, int, int, int] | None,
         static_key: tuple[str, str, str] | None = None,
+        typed_numeric_value: str | None = None,
+        typed_band_value: str | None = None,
     ) -> None:
         self.input_count += 1
         if self.sort_on_finalize:
@@ -24729,16 +24756,20 @@ class _ResidualJsonlStream:
             return
         numeric = payload.get("numeric")
         band = numeric.get("decision_band") if isinstance(numeric, Mapping) else None
-        band_value = (
-            str(band["value"])
-            if isinstance(band, Mapping) and band.get("value") is not None
-            else None
-        )
-        numeric_value = (
-            str(numeric["value"])
-            if isinstance(numeric, Mapping) and numeric.get("value") is not None
-            else None
-        )
+        band_value = typed_band_value
+        if band_value is None:
+            band_value = (
+                str(band["value"])
+                if isinstance(band, Mapping) and band.get("value") is not None
+                else None
+            )
+        numeric_value = typed_numeric_value
+        if numeric_value is None:
+            numeric_value = (
+                str(numeric["value"])
+                if isinstance(numeric, Mapping) and numeric.get("value") is not None
+                else None
+            )
         self._append_line(
             line.rstrip(b"\r\n"),
             rail=str(payload.get("rail") or ""),
@@ -24766,7 +24797,11 @@ class _ResidualJsonlStream:
             # The sidecar is written first. After both flushes, each complete
             # residual line has exactly one recoverable serial-order entry.
             self._order_file.write(
-                json.dumps(stable_order, ensure_ascii=False, separators=(",", ":"))
+                json.dumps(
+                    (*stable_order, numeric_value, band_value),
+                    ensure_ascii=False,
+                    separators=(",", ":"),
+                )
                 + "\n"
             )
             self._order_file.flush()

@@ -1155,10 +1155,14 @@ def _materialize_failed_score_shard(
                             not isinstance(payload, Mapping)
                             or is_store_stamp_payload(payload)
                             or not isinstance(order_value, list)
-                            or len(order_value) != 4
+                            or len(order_value) != 6
                             or not isinstance(order_value[0], str)
                             or any(
-                                type(value) is not int for value in order_value[1:]
+                                type(value) is not int for value in order_value[1:4]
+                            )
+                            or any(
+                                value is not None and not isinstance(value, str)
+                                for value in order_value[4:]
                             )
                         ):
                             continue
@@ -1173,6 +1177,8 @@ def _materialize_failed_score_shard(
                         recovered_stream.append_payload_line(
                             line,
                             sort_order=stable_order,
+                            typed_numeric_value=order_value[4],
+                            typed_band_value=order_value[5],
                         )
                         completed_orders.add(stable_order)
         _score_store_with_decisions(
@@ -1235,7 +1241,7 @@ def _score_store_to_jsonl(
         path,
         root=root,
         compact_static_refusals=compact_static_refusals,
-        observations=context.observations,
+        observations=None if context is None else context.observations,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,
@@ -1417,11 +1423,15 @@ def _score_store_to_jsonl(
                                 order_value = json.loads(order_file.readline())
                                 if (
                                     not isinstance(order_value, list)
-                                    or len(order_value) != 4
+                                    or len(order_value) != 6
                                     or not isinstance(order_value[0], str)
                                     or any(
                                         type(value) is not int
-                                        for value in order_value[1:]
+                                        for value in order_value[1:4]
+                                    )
+                                    or any(
+                                        value is not None and not isinstance(value, str)
+                                        for value in order_value[4:]
                                     )
                                 ):
                                     raise ValueError(
@@ -1435,12 +1445,14 @@ def _score_store_to_jsonl(
                                         order_value[2],
                                         order_value[3],
                                     ),
+                                    typed_numeric_value=order_value[4],
+                                    typed_band_value=order_value[5],
                                 )
                             if order_file.read(1):
                                 raise ValueError(
                                     "score shard has extra serial-order entries"
                                 )
-                    if stream.input_count != shard_count:
+                    if getattr(stream, "input_count", stream.count) != shard_count:
                         raise ValueError(
                             "score shard row count does not match merged output"
                         )

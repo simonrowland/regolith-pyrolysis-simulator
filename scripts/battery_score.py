@@ -67,9 +67,12 @@ from simulator.battery.score import (  # noqa: E402
     measured_engine_rail_records,
 )
 from simulator.battery.reality_panel import (  # noqa: E402
+    load_reality_panel_report,
     partition_panel_rows,
     public_observations,
+    reality_panel_markdown_lines,
     reality_panel_report_payloads,
+    write_reality_panel_report,
 )
 from simulator.engine_cache import (  # noqa: E402
     _configured_engine_cache_path,
@@ -238,6 +241,7 @@ def _measured_report(payload: Mapping[str, object]) -> str:
     if failures:
         lines.extend(_score_shard_failure_report_lines(failures))
         lines.append("")
+    lines.extend(reality_panel_markdown_lines(payload.get("reality_panels")))
     return "\n".join(lines)
 
 
@@ -302,6 +306,15 @@ def _run_measured_headline(
                 handles=score_handles,
                 workers=workers,
             )
+        reality_panel = (
+            None
+            if metadata.aggregate is None
+            else metadata.aggregate.reality_panel
+        )
+        reality_panel = (
+            load_reality_panel_report(battery / "reality-panels.json")
+            or reality_panel
+        )
         residuals = _ResidualJsonlRows(
             residuals_partial,
             metadata=metadata,
@@ -335,6 +348,8 @@ def _run_measured_headline(
                 local_runtime_identities=metadata.engine_cache_runtime_identities,
             ),
         }
+        if reality_panel is not None:
+            payload["reality_panels"] = reality_panel
         if metadata.shard_failures:
             payload["score_shard_failures"] = [
                 dict(failure) for failure in metadata.shard_failures
@@ -347,6 +362,7 @@ def _run_measured_headline(
         report_partial.write_text(_measured_report(payload), encoding="utf-8")
         os.replace(summary_partial, summary_path)
         os.replace(report_partial, report_path)
+        write_reality_panel_report(battery / "reality-panels.json", reality_panel)
         _replace_history_revision(battery / "score-history.jsonl", payload)
         print(
             f"measured headline residuals={written} wall={payload['wall_seconds']}s "
@@ -743,6 +759,12 @@ def main(argv: list[str] | None = None) -> int:
         reality_panel = reality_panel_report_payloads(
             payloads, observations=context.observations, engines=engines
         )
+        reality_panel = (
+            load_reality_panel_report(
+                args.root / "data" / "battery" / "reality-panels.json"
+            )
+            or reality_panel
+        )
         recorded = load_residuals_stamp(residuals_path)
         live = derive_store_stamp(args.root)
         mismatch = emit_store_stamp_mismatch_warning(recorded, live)
@@ -754,9 +776,12 @@ def main(argv: list[str] | None = None) -> int:
         if pins_file.is_file():
             loaded = load_pins(pins_file)
             key_map = loaded["key_map"]
+            public_pins, _held_out_pins = partition_panel_rows(
+                loaded["pin_band_records"]
+            )
             failures = _pin_failures_from_payloads(
                 public_payloads,
-                loaded["pin_band_records"],
+                public_pins,
                 compilation_comparisons=iter(public_comparison_rows),
             )
         diffs, unmapped = status_diff_rows(
@@ -799,6 +824,10 @@ def main(argv: list[str] | None = None) -> int:
         _attach_engine_cache_summary(summary_partial_path, engine_cache_path)
         os.replace(summary_partial_path, summary_path)
         os.replace(report_partial_path, report_path)
+        write_reality_panel_report(
+            args.root / "data" / "battery" / "reality-panels.json",
+            reality_panel,
+        )
         print(
             f"report-only residuals={len(public_payloads)} "
             f"pin_failures={len(failures)}"
@@ -969,9 +998,12 @@ def main(argv: list[str] | None = None) -> int:
         if pins_file.is_file():
             loaded = load_pins(pins_file)
             key_map = loaded["key_map"]
+            public_pins, _held_out_pins = partition_panel_rows(
+                loaded["pin_band_records"]
+            )
             failures = _pin_failures_from_payloads(
                 payloads,
-                loaded["pin_band_records"],
+                public_pins,
                 compilation_comparisons=iter_compilation_comparisons_jsonl(
                     compilation_comparisons_partial_path
                 ),
@@ -1036,6 +1068,10 @@ def main(argv: list[str] | None = None) -> int:
         os.replace(report_partial_path, report_path)
         os.replace(partial_path, residuals_path)
         os.replace(compilation_comparisons_partial_path, compilation_comparisons_path)
+        write_reality_panel_report(
+            output_directory / "reality-panels.json",
+            report_aggregate.reality_panel,
+        )
     finally:
         compilation_comparisons_partial_path.unlink(missing_ok=True)
     if subset:

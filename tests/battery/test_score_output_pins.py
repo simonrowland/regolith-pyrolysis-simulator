@@ -2155,6 +2155,75 @@ def test_direct_and_streamed_score_outputs_match_byte_pins(
     )
 
 
+def test_streamed_report_preserves_typed_decimal_zero_in_pin_band(
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
+) -> None:
+    context, engine, fixture_residuals, fixture_candidates = _streaming_score_fixture()
+    original = fixture_residuals["fixture-measured-vapour"]
+    assert original.numeric is not None
+    assert original.numeric.decision_band is not None
+    residual = replace(
+        original,
+        numeric=replace(
+            original.numeric,
+            decision_band=replace(
+                original.numeric.decision_band, value=Decimal("0.30")
+            ),
+        ),
+    )
+    engines = (engine,)
+    root = score_mod.REPO_ROOT
+    monkeypatch.setattr(
+        score_mod, "derive_store_stamp", lambda _root=None: dict(FIXTURE_STORE_STAMP)
+    )
+    direct_jsonl = tmp_path / "decimal-band-direct.jsonl"
+    score_mod.write_residuals_jsonl(
+        (residual,), fixture_candidates, direct_jsonl, root=root
+    )
+    direct_summary = tmp_path / "decimal-band-direct-summary.json"
+    score_mod.write_headline_summary_json(
+        (residual,), direct_summary, context=context, engines=engines, root=root
+    )
+    direct_report = score_mod.render_score_report(
+        (residual,), context=context, engines=engines, root=root
+    )
+
+    streamed_path = tmp_path / "decimal-band-streamed.jsonl"
+    stream = score_mod._ResidualJsonlStream(
+        streamed_path,
+        root=root,
+        store_stamp=FIXTURE_STORE_STAMP,
+        observations=context.observations,
+    )
+    try:
+        stream.append(
+            residual,
+            fixture_candidates.get(residual.candidate or ""),
+        )
+        stream.finalize(context=context, engines=engines)
+        assert stream.report_aggregate is not None
+        partial = streamed_path.with_name(streamed_path.name + ".partial")
+        streamed_summary = tmp_path / "decimal-band-streamed-summary.json"
+        score_mod._write_headline_summary_from_accumulator_json(
+            stream.report_aggregate,
+            streamed_summary,
+            store_stamp=FIXTURE_STORE_STAMP,
+        )
+        streamed_report = score_mod._render_score_report_from_payloads_legacy(
+            score_mod._ResidualJsonlRows(partial),
+            context=context,
+            engines=engines,
+            store_stamp=FIXTURE_STORE_STAMP,
+            _aggregate=stream.report_aggregate,
+        )
+        assert direct_jsonl.read_bytes() == partial.read_bytes()
+        assert direct_summary.read_bytes() == streamed_summary.read_bytes()
+        assert direct_report == streamed_report
+        assert "0.30" in streamed_summary.read_text(encoding="utf-8") or "0.30" in streamed_report
+    finally:
+        stream.close()
+
+
 def test_retained_nasa_liquid_thermo_rows_keep_numeric_output_and_bands(
     tmp_path: Path,
 ) -> None:
