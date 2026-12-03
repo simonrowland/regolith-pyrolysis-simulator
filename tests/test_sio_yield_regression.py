@@ -1366,10 +1366,13 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     exponent = float(FROZEN_ANALYTICAL_FAMILIES["SiO"].pO2_exponent)
     assert low_surface_pO2_bar > 0.0
     assert high_surface_pO2_bar > low_surface_pO2_bar
-    # P_eq was resolved from the provider's recorded pressure-law pO2. The
-    # same-step surface pO2 is a separate solved boundary because the O2
-    # coproduct enters its gas balance after the source-law publication.
-    expected_pressure_ratio = (high_law_pO2_bar / low_law_pO2_bar) ** exponent
+    # The same-step surface O2 partial is the physical pO2 boundary for the
+    # SiO pressure law. The provider diagnostic is retained separately to show
+    # which pressure the source resolver recorded, but it does not define this
+    # independent expected ratio.
+    expected_pressure_ratio = (
+        high_surface_pO2_bar / low_surface_pO2_bar
+    ) ** exponent
     assert high_P_eq_Pa / low_P_eq_Pa == pytest.approx(
         expected_pressure_ratio, rel=1.0e-8
     )
