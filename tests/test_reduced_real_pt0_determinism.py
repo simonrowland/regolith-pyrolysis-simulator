@@ -13564,11 +13564,12 @@ def _assert_pt0_store_writer_admission_boundaries(
                 disallowed_payload,
                 law_disclosures=[],
             )
-        assert store._store(artifact, key, 7, law_disclosures=[]) is True
+        with pytest.raises(GrindSourceGateError, match="payload must be a mapping"):
+            store._store(artifact, key, 7, law_disclosures=[])
         key_hash = _key_hash(dict(key))
         if persistent_enabled:
             assert store.entries == {}
-            assert _persistent_artifact_count(db_path, artifact) == 1
+            assert _persistent_artifact_count(db_path, artifact) == 0
             assert store.persistent_store is not None
             assert store.persistent_store.get(
                 artifact=artifact,
@@ -13577,13 +13578,12 @@ def _assert_pt0_store_writer_admission_boundaries(
                 key_hash=key_hash,
             ) is None
         else:
-            assert store.entries[key_hash]["payload"] == 7
-            with pytest.raises(PT0CacheMiss):
-                store._lookup(artifact, key)
+            assert store.entries == {}
+            assert store._lookup_optional(artifact, key) is None
         assert store.live_fills == 0
         assert store.last_cache_state is None
         if db_path is not None:
-            assert _persistent_artifact_count(db_path, artifact) == 1
+            assert _persistent_artifact_count(db_path, artifact) == 0
 
     memory = PT0DeterminismStore("capture")
     assert memory._store(artifact, key, 7, law_disclosures=[]) is True
@@ -13635,16 +13635,117 @@ def test_pt0_fresh_write_categories_match_r81_for_both_stores(
         )
         capture.capture_equilibrium(sim, result)
 
+    key_hash = _key_hash(key)
+    invalid_payload_bytes = canonical_json_bytes(invalid_authority)
+    invalid_payload_hash = hashlib.sha256(invalid_payload_bytes).hexdigest()
     if persistent:
         assert _persistent_artifact_count(db_path, artifact) == 1
         assert capture.entries == {}
-    else:
-        assert capture.entries[_key_hash(key)]["payload"] == invalid_authority
-    assert capture.last_cache_state is None
-    assert capture._lookup_optional(artifact, key) is None
 
-    capture.capture_equilibrium(sim, result)
-    assert capture._lookup_optional(artifact, key) == valid_payload
+        def stored_authority_row() -> tuple[bytes, str]:
+            with sqlite3.connect(db_path) as conn:
+                row = conn.execute(
+                    f"SELECT payload_bytes, payload_sha256 "
+                    f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                    (key_hash,),
+                ).fetchone()
+            assert row is not None
+            return bytes(row[0]), str(row[1])
+
+        stored_before = stored_authority_row()
+        assert stored_before == (invalid_payload_bytes, invalid_payload_hash)
+    else:
+        entry = capture.entries[key_hash]
+        assert entry["payload"] == invalid_authority
+        assert entry["payload_hash"] == invalid_payload_hash
+    assert capture.last_cache_state is None
+    with pytest.raises(
+        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision,
+        match="reduced-real-authority-v1",
+    ):
+        capture._lookup_optional(artifact, key)
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt if persistent else rrd.PT0CacheCollision,
+        match="reduced-real-authority-v1",
+    ):
+        capture.capture_equilibrium(sim, result)
+    if persistent:
+        assert stored_authority_row() == stored_before
+    else:
+        assert capture.entries[key_hash]["payload"] == invalid_authority
+        assert capture.entries[key_hash]["payload_hash"] == invalid_payload_hash
+
+    uncacheable_key_store = PT0DeterminismStore(
+        "capture",
+        db_path=(
+            tmp_path / f"r82-nonfinite-model-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+    )
+    nonfinite_model_key = copy.deepcopy(key)
+    nonfinite_model_key["model"]["mode"] = math.inf
+    with monkeypatch.context() as patch:
+        patch.setattr(
+            rrd,
+            "canonical_json_bytes",
+            lambda *_args, **_kwargs: pytest.fail(
+                "non-finite model reached canonical_json_bytes"
+            ),
+        )
+        with pytest.raises(rrd.UncacheableKey):
+            uncacheable_key_store._store(
+                artifact,
+                nonfinite_model_key,
+                valid_payload,
+                law_disclosures=[],
+            )
+    assert uncacheable_key_store.entries == {}
+    assert uncacheable_key_store.capture_sequence == []
+    if persistent:
+        assert _persistent_artifact_count(
+            uncacheable_key_store.persistent_path,
+            artifact,
+        ) == 0
+
+    invalid_notice_store = PT0DeterminismStore(
+        "capture",
+        db_path=(
+            tmp_path / f"r82-invalid-repair-notice-{persistent}.sqlite"
+            if persistent
+            else None
+        ),
+    )
+    invalid_notices = [{"kind": "valid"}, None]
+    with pytest.raises(rrd.UncacheablePayload):
+        invalid_notice_store._store(
+            artifact,
+            key,
+            valid_payload,
+            repair_notices=invalid_notices,
+            law_disclosures=[],
+        )
+    assert invalid_notice_store.entries == {}
+    assert invalid_notice_store.capture_sequence == []
+    if persistent:
+        assert _persistent_artifact_count(
+            invalid_notice_store.persistent_path,
+            artifact,
+        ) == 0
+    invalid_notice_sim, invalid_notice_result = _pt0_equilibrium_capture_context(
+        invalid_notice_store
+    )
+    invalid_notice_store.capture_equilibrium(
+        invalid_notice_sim,
+        invalid_notice_result,
+        repair_notices=invalid_notices,
+    )
+    assert invalid_notice_store.capture_sequence == []
+    assert getattr(
+        invalid_notice_sim,
+        rrd.REPAIR_NOTICE_COLLECTOR_ATTRIBUTE,
+    )[0]["category"] == "invalid-payload"
 
     nonfinite_store = PT0DeterminismStore(
         "capture",
@@ -14131,17 +14232,18 @@ def test_strict_pt1_put_policy_refuses_checksum_valid_non_mapping_payload(
     )
     store = rrd.PT1PersistentEquilibriumStore(db_path, strict_vapor_gate=True)
 
-    store.put(
-        artifact=artifact,
-        key=key,
-        key_bytes=key_bytes,
-        key_hash=hashlib.sha256(key_bytes).hexdigest(),
-        payload=payload,
-        payload_bytes=payload_bytes,
-        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
-    )
+    with pytest.raises(GrindSourceGateError, match="payload must be a mapping"):
+        store.put(
+            artifact=artifact,
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=hashlib.sha256(key_bytes).hexdigest(),
+            payload=payload,
+            payload_bytes=payload_bytes,
+            payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+        )
 
-    assert _persistent_artifact_count(db_path, artifact) == 1
+    assert _persistent_artifact_count(db_path, artifact) == 0
     assert store.get(
         artifact=artifact,
         key=key,

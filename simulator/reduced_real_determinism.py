@@ -792,8 +792,6 @@ def _decode_payload_for_admission(
                     keys[0],
                     payload,
                 )
-            except _ReducedRealAuthoritySchemaInvalid:
-                return None
             except RuntimeError as exc:
                 # The caller decides whether a corrupt replay is a PT-0
                 # collision or a PT-1 persistent-store error.
@@ -997,7 +995,16 @@ class UncacheablePayload(ValueError):
 
 
 class _ReducedRealAuthoritySchemaInvalid(RuntimeError):
-    """An invalid payload schema is a replay miss, not authority corruption."""
+    """An invalid authority schema makes a stored row a loud replay error."""
+
+
+def _caused_by_invalid_authority_schema(exc: BaseException) -> bool:
+    cause: BaseException | None = exc
+    while cause is not None:
+        if isinstance(cause, _ReducedRealAuthoritySchemaInvalid):
+            return True
+        cause = cause.__cause__
+    return False
 
 
 def _authoritative_melt_fO2_log(sim: Any) -> float:
@@ -1910,24 +1917,35 @@ class PT0DeterminismStore:
             keys=(key,),
         ) == "payload.json_number":
             raise UncacheablePayload(artifact, key_hash)
-        if self.strict_vapor_gate and isinstance(payload, Mapping):
+        if self.strict_vapor_gate:
             assert_strict_vapor_pt1_row(
                 artifact=artifact,
                 key=key,
                 payload=payload,
                 key_hash=key_hash,
             )
-        decoded_payload = _decode_payload_for_admission(
-            artifact,
-            payload,
-            payload_codec_version=payload_codec_version,
-            keys=(key,),
-        )
+        try:
+            decoded_payload = _decode_payload_for_admission(
+                artifact,
+                payload,
+                payload_codec_version=payload_codec_version,
+                keys=(key,),
+            )
+        except PT0CacheCollision as exc:
+            if _caused_by_invalid_authority_schema(exc):
+                # R6 stores fresh payloads even when replay admission will
+                # reject them. Reads of the committed row remain loud.
+                decoded_payload = None
+            else:
+                raise
         try:
             payload_bytes = canonical_json_bytes(payload)
         except PT0NonFinitePayload as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
-        repair_notices_json = encode_repair_notices_json(repair_notices)
+        try:
+            repair_notices_json = encode_repair_notices_json(repair_notices)
+        except TypeError as exc:
+            raise UncacheablePayload(artifact, key_hash) from exc
         payload_hash = _sha256(payload_bytes)
         physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
         physics_bucket_bytes = canonical_json_bytes(physics_bucket_key)
@@ -1991,12 +2009,17 @@ class PT0DeterminismStore:
                 physics_bucket_hash=physics_bucket_hash,
                 law_disclosures=incoming_disclosures,
             )
-            persisted = self.persistent_store.get(
-                artifact=artifact,
-                key=key,
-                key_bytes=key_bytes,
-                key_hash=key_hash,
-            )
+            try:
+                persisted = self.persistent_store.get(
+                    artifact=artifact,
+                    key=key,
+                    key_bytes=key_bytes,
+                    key_hash=key_hash,
+                )
+            except PT1PersistentStoreCorrupt as exc:
+                if not _caused_by_invalid_authority_schema(exc):
+                    raise
+                persisted = None
             if persisted is None:
                 self.last_cache_state = None
                 return True
@@ -4002,13 +4025,12 @@ class PT1PersistentEquilibriumStore:
                 field="payload",
                 key_hash=key_hash,
             )
-            if isinstance(stored_payload, Mapping):
-                assert_strict_vapor_pt1_row(
-                    artifact=artifact,
-                    key=key,
-                    payload=stored_payload,
-                    key_hash=key_hash,
-                )
+            assert_strict_vapor_pt1_row(
+                artifact=artifact,
+                key=key,
+                payload=stored_payload,
+                key_hash=key_hash,
+            )
         physics_bucket_bytes = bytes(candidate_row["physics_key_bytes"])
         physics_bucket_hash = str(candidate_row["physics_bucket_sha256"])
         physics_bucket_key = _pt1_row_json(
@@ -7154,7 +7176,7 @@ def record_repair_notice(sim: Any, notice: Mapping[str, Any]) -> None:
 def _repair_notices_for_capture(
     sim: Any,
     notices: Sequence[Mapping[str, Any]] | None,
-) -> list[dict[str, Any]]:
+) -> Sequence[Mapping[str, Any]]:
     source = (
         getattr(sim, REPAIR_NOTICE_COLLECTOR_ATTRIBUTE, ())
         if notices is None
@@ -7162,8 +7184,7 @@ def _repair_notices_for_capture(
     )
     if not isinstance(source, Sequence) or isinstance(source, (str, bytes)):
         raise TypeError("PT-1 repair notice collector must be a sequence")
-    encoded = encode_repair_notices_json(source)
-    return decode_repair_notices_json(encoded) or []
+    return source
 
 
 def _row_repair_notices(row: Mapping[str, Any] | sqlite3.Row) -> str | None:
@@ -7965,8 +7986,8 @@ def _derive_pt1_key_indexes(
     *,
     include_ladder_distances: bool = True,
 ) -> _PT1DerivedKeyIndexes:
-    key_bytes = canonical_json_bytes(key)
     bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    key_bytes = canonical_json_bytes(key)
     bucket_bytes = canonical_json_bytes(bucket_key)
     bucket_hash = _sha256(bucket_bytes)
     return _PT1DerivedKeyIndexes(
@@ -8088,6 +8109,16 @@ def _ladder_indexability(
     rung_tag: str | None = None,
     query_key: Mapping[str, Any] | None = None,
 ) -> UncacheableKey | None:
+    first_rung = rung_tag or PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0]
+    model = key.get("model", {})
+    replay_scope = key.get("replay_scope")
+    if "model" not in key and isinstance(replay_scope, Mapping):
+        model = replay_scope.get("model", {})
+    try:
+        _json_ready(model, "$.model")
+    except PT0NonFinitePayload:
+        return UncacheableKey(first_rung, "model")
+
     if query_key is not None:
         source_indexability = _ladder_indexability(
             query_key,
@@ -8118,7 +8149,6 @@ def _ladder_indexability(
         key = projected_key
 
     composition, composition_error = _replay_key_composition_shape(key)
-    first_rung = rung_tag or PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0]
     if composition_error is not None or composition is None:
         return UncacheableKey(
             first_rung,
