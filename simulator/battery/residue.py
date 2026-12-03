@@ -1678,6 +1678,49 @@ def _located_point(located: object | None) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _duration_seconds_with_source(
+    experiment: object | None, observation: object | None
+) -> tuple[float | None, str]:
+    """Use the experiment duration, or a located printed row duration if absent."""
+
+    def source_label(field: str, located: object | None) -> str:
+        locator = getattr(located, "locator", None)
+        if locator is None:
+            return field
+        parts = [
+            f"{name}={value}"
+            for name in ("page", "published_page", "pdf_page_index", "table")
+            if (value := getattr(locator, name, None)) is not None
+        ]
+        note = getattr(locator, "note", None)
+        if note is not None:
+            parts.append(str(note))
+        return f"{field} ({', '.join(parts)})" if parts else field
+
+    schedule = getattr(experiment, "thermal_schedule", None)
+    experiment_duration = (
+        None if schedule is None else getattr(schedule, "total_duration_s", None)
+    )
+    if experiment_duration is not None:
+        return (
+            _located_point(experiment_duration),
+            source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
+        )
+
+    point_conditions = getattr(observation, "point_conditions", None)
+    if isinstance(point_conditions, Mapping):
+        for field in ("duration_s", "duration_h"):
+            located = point_conditions.get(field)
+            if located is None or getattr(located, "locator", None) is None:
+                continue
+            duration = _located_point(located)
+            if field == "duration_h" and duration is not None:
+                # 1 h × 3600 s/h = 3600 s; reuse the battery's seconds-per-hour constant.
+                duration *= _SECONDS_PER_HOUR
+            return duration, source_label(f"point_conditions.{field}", located)
+    return None, "no located experiment or row duration"
+
+
 def _initial_oxide_wt_percent(sample: object) -> dict[str, float]:
     initial = getattr(sample, "initial_composition", None)
     state = None if initial is None else getattr(initial, "state", None)
@@ -2191,14 +2234,18 @@ def predict_mass_loss_fraction(
 
     sample = getattr(experiment, "sample", None)
     wt_pct = _initial_oxide_wt_percent(sample)
-    schedule = getattr(experiment, "thermal_schedule", None)
-    duration_s = _located_point(
-        None if schedule is None else getattr(schedule, "total_duration_s", None)
+    duration_s, duration_source = _duration_seconds_with_source(
+        experiment, observation
     )
     if duration_s is None or duration_s <= 0.0:
-        raise ResidueInventoryRefusal(
+        refusal = ResidueInventoryRefusal(
             "duration_not_stated", "thermal_schedule.total_duration_s"
         )
+        refusal.provenance = {
+            "duration_s": duration_s,
+            "duration_source": duration_source,
+        }
+        raise refusal
     if temperature_K is None or not math.isfinite(float(temperature_K)):
         raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
     sample_mass_kg = _located_point(getattr(sample, "mass_kg", None))
@@ -2517,6 +2564,8 @@ def predict_mass_loss_fraction(
         metadata["mass_loss_bound"] = json.dumps(diagnostics, sort_keys=True)
         metadata["sourced_alphas"] = json.dumps(fits, sort_keys=True)
         metadata["alpha_sources"] = json.dumps([fit["source_observation_id"] for fit in fits.values()])
+        metadata["duration_s"] = str(duration_s)
+        metadata["duration_source"] = duration_source
         payload = omission_payload()
         if payload is not None:
             metadata["below_threshold_omissions"] = payload
