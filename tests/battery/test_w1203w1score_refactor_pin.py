@@ -1,4 +1,4 @@
-"""Pin the existing distinction before moving apparatus-gate ownership."""
+"""Pin the apparatus classifier's missing-versus-failed distinction."""
 
 from simulator.battery.score import GateCheck, _missing_apparatus_fact
 from tests.battery.factories import kems_experiment

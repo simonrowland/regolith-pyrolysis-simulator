@@ -194,17 +194,20 @@ def _missing_apparatus_fact(
         missing = detail.get("missing")
         if detail.get("invalid"):
             return None
+        missing_facts = (
+            set(missing) if isinstance(missing, (list, tuple, set)) else set()
+        )
+        geometry_facts = set(KEMS_GEOMETRY_FACTS)
         if (
             allow_calibration
-            and isinstance(missing, (list, tuple, set))
-            and set(missing) == {"calibration"}
+            and missing_facts == {"calibration"}
         ):
             return "calibration"
         if (
             allow_missing_geometry
-            and isinstance(missing, (list, tuple, set))
-            and missing
-            and set(missing) <= set(KEMS_GEOMETRY_FACTS)
+            and missing_facts & geometry_facts
+            and missing_facts
+            <= geometry_facts | ({"calibration"} if allow_calibration else set())
         ):
             return "geometry_determinants"
     return None
