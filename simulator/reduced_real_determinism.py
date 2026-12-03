@@ -223,6 +223,13 @@ class _AdmittedStoredRow:
 
 
 @dataclasses.dataclass(frozen=True)
+class _PT1RowByteIntegrity:
+    key_bytes: bytes
+    payload: Any
+    payload_bytes: bytes | None
+
+
+@dataclasses.dataclass(frozen=True)
 class _PT1KeyIndexValidation:
     key: Mapping[str, Any]
     key_bytes: bytes
@@ -1917,13 +1924,6 @@ class PT0DeterminismStore:
         key_bytes = canonical_json_bytes(key)
         key_hash = _sha256(key_bytes)
         payload_codec_version = _payload_codec_version(artifact)
-        if _admission_rejection(
-            artifact,
-            payload,
-            payload_codec_version=payload_codec_version,
-            keys=(key,),
-        ) == "payload.json_number":
-            raise UncacheablePayload(artifact, key_hash)
         if self.strict_vapor_gate:
             assert_strict_vapor_pt1_row(
                 artifact=artifact,
@@ -1955,7 +1955,13 @@ class PT0DeterminismStore:
             decoded_payload = None
         try:
             payload_bytes = canonical_json_bytes(payload)
-        except PT0NonFinitePayload as exc:
+        except (
+            TypeError,
+            ValueError,
+            OverflowError,
+            RecursionError,
+            UnicodeError,
+        ) as exc:
             raise UncacheablePayload(artifact, key_hash) from exc
         try:
             repair_notices_json = encode_repair_notices_json(repair_notices)
@@ -2772,8 +2778,74 @@ def _pt1_row_payload_integrity(
     return payload_bytes, payload_value
 
 
+def _pt1_row_byte_integrity(
+    raw_row: Mapping[str, Any],
+    *,
+    require_checksums: bool | None = None,
+) -> _PT1RowByteIntegrity:
+    """Validate stored byte hashes and payload encoding before row admission."""
+
+    row = dict(raw_row)
+    row_hash = str(row.get("key_hash", ""))
+    row_artifact = str(row.get("artifact", "unknown"))
+    if require_checksums is None:
+        require_checksums = (
+            row.get("store_schema_version")
+            in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+        )
+
+    key_bytes = _pt1_row_bytes(
+        row.get("key_bytes"),
+        field="key",
+        key_hash=row_hash,
+    )
+    if require_checksums and "key_sha256" not in row:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row is missing key_sha256: {row_hash}"
+        )
+    if row.get("key_hash") != row_hash or (
+        "key_sha256" in row and row["key_sha256"] != row_hash
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row key hash mismatch for {row_artifact}: {row_hash}"
+        )
+    if _sha256(key_bytes) != row_hash:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row key bytes hash mismatch for {row_artifact}: {row_hash}"
+        )
+    current_layout = (
+        row.get("store_schema_version") in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+    )
+    if current_layout:
+        payload_bytes, payload = _pt1_row_payload_integrity(
+            row,
+            key_hash=row_hash,
+            require_checksums=require_checksums,
+        )
+    else:
+        # Legacy payload bytes belong to their row codec; they are not current
+        # canonical JSON columns for this shared check.
+        payload = None
+        payload_bytes = None
+    return _PT1RowByteIntegrity(
+        key_bytes=key_bytes,
+        payload=payload,
+        payload_bytes=payload_bytes,
+    )
+
+
 def _pt1_row_key(raw: bytes, *, key_hash: str) -> Mapping[str, Any]:
     value = _pt1_row_json(raw, field="key", key_hash=key_hash)
+    return _validate_pt1_row_key_shape(value, key_hash=key_hash)
+
+
+def _validate_pt1_row_key_shape(
+    value: Any,
+    *,
+    key_hash: str,
+) -> Mapping[str, Any]:
+    """Require a mapping key within the supported stored nesting depth."""
+
     if not isinstance(value, Mapping):
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row request key is not an object (mapping): {key_hash}"
@@ -2790,6 +2862,36 @@ def _pt1_row_key(raw: bytes, *, key_hash: str) -> Mapping[str, Any]:
         elif isinstance(nested, list):
             pending.extend((item, depth + 1) for item in nested)
     return value
+
+
+def _validate_pt1_physics_bucket_query_bytes(
+    row: Mapping[str, Any],
+    *,
+    physics_bucket_bytes: bytes,
+    physics_bucket_hash: str,
+) -> None:
+    """Keep the exact bucket-byte refusal ahead of decoding the row key."""
+
+    row_hash = str(row.get("key_hash", ""))
+    if row["physics_bucket_schema_version"] != PHYSICS_BUCKET_SCHEMA_VERSION:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row physics bucket schema drift: "
+            f"{row['physics_bucket_schema_version']} != "
+            f"{PHYSICS_BUCKET_SCHEMA_VERSION}"
+        )
+    if row["physics_bucket_sha256"] != physics_bucket_hash:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row physics bucket hash mismatch: {physics_bucket_hash}"
+        )
+    stored_bucket_bytes = _pt1_row_bytes(
+        row.get("physics_key_bytes"),
+        field="physics bucket key",
+        key_hash=row_hash,
+    )
+    if stored_bucket_bytes != physics_bucket_bytes:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row physics bucket bytes mismatch: {physics_bucket_hash}"
+        )
 
 
 def _validate_pt1_key_indexes(
@@ -2813,6 +2915,9 @@ def _validate_pt1_key_indexes(
     validate_physics_bucket_index: bool = True,
     validate_unselected_ladder_indexes: bool = True,
     derived_indexes: _PT1DerivedKeyIndexes | None = None,
+    byte_integrity: _PT1RowByteIntegrity | None = None,
+    stored_key: Mapping[str, Any] | None = None,
+    physics_bucket_query_prevalidated: bool = False,
 ) -> _PT1KeyIndexValidation:
     """Validate PT1 row key and the index fields selected by its caller."""
 
@@ -2832,33 +2937,35 @@ def _validate_pt1_key_indexes(
         )
         stored_bucket_bytes = normalized_bucket_bytes
 
-    # Query index checks run before decoding either JSON blob, preserving the
-    # loud integrity result for compound key/index corruption.
+    # Bucket schema, hash, and bytes were preflighted before row byte decoding
+    # by ordinary reads; replay-scope checks remain after that byte validation.
     if physics_bucket_hash is not None:
-        if row["physics_bucket_schema_version"] != PHYSICS_BUCKET_SCHEMA_VERSION:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 row physics bucket schema drift: "
-                f"{row['physics_bucket_schema_version']} != "
-                f"{PHYSICS_BUCKET_SCHEMA_VERSION}"
-            )
-        if row["physics_bucket_sha256"] != physics_bucket_hash:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row physics bucket hash mismatch: {physics_bucket_hash}"
-            )
+        if not physics_bucket_query_prevalidated:
+            if row["physics_bucket_schema_version"] != PHYSICS_BUCKET_SCHEMA_VERSION:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 row physics bucket schema drift: "
+                    f"{row['physics_bucket_schema_version']} != "
+                    f"{PHYSICS_BUCKET_SCHEMA_VERSION}"
+                )
+            if row["physics_bucket_sha256"] != physics_bucket_hash:
+                raise PT1PersistentStoreCorrupt(
+                    f"PT-1 row physics bucket hash mismatch: {physics_bucket_hash}"
+                )
         if row["replay_scope_sha256"] != _replay_scope_hash(physics_bucket_key):
             raise PT1PersistentStoreCorrupt(
                 f"PT-1 row replay scope hash mismatch: {physics_bucket_hash}"
             )
-        if stored_bucket_bytes is None:
-            _pt1_row_bytes(
-                row["physics_key_bytes"],
-                field="physics bucket key",
-                key_hash=row_hash,
-            )
-        if stored_bucket_bytes != physics_bucket_bytes:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row physics bucket bytes mismatch: {physics_bucket_hash}"
-            )
+        if not physics_bucket_query_prevalidated:
+            if stored_bucket_bytes is None:
+                _pt1_row_bytes(
+                    row["physics_key_bytes"],
+                    field="physics bucket key",
+                    key_hash=row_hash,
+                )
+            if stored_bucket_bytes != physics_bucket_bytes:
+                raise PT1PersistentStoreCorrupt(
+                    f"PT-1 row physics bucket bytes mismatch: {physics_bucket_hash}"
+                )
     if rung_tag is not None:
         assert rung_key is not None and rung_hash is not None
         if row[_physics_ladder_hash_column(rung_tag)] != rung_hash:
@@ -2876,21 +2983,31 @@ def _validate_pt1_key_indexes(
             f"PT-1 row replay scope hash mismatch: {row_hash}"
         )
 
-    row_key_bytes = _pt1_row_bytes(row["key_bytes"], field="key", key_hash=row_hash)
-    if require_checksums and "key_sha256" not in row:
-        raise PT1PersistentStoreCorrupt(
-            f"PT-1 row is missing key_sha256: {row_hash}"
+    if byte_integrity is None:
+        row_key_bytes = _pt1_row_bytes(
+            row["key_bytes"],
+            field="key",
+            key_hash=row_hash,
         )
-    if row["key_hash"] != row_hash or (
-        "key_sha256" in row and row["key_sha256"] != row_hash
-    ):
-        raise PT1PersistentStoreCorrupt(
-            f"PT-1 row key hash mismatch for {row_artifact}: {row_hash}"
-        )
-    if _sha256(row_key_bytes) != row_hash:
-        raise PT1PersistentStoreCorrupt(
-            f"PT-1 row key bytes hash mismatch for {row_artifact}: {row_hash}"
-        )
+        if require_checksums and "key_sha256" not in row:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row is missing key_sha256: {row_hash}"
+            )
+        if row["key_hash"] != row_hash or (
+            "key_sha256" in row and row["key_sha256"] != row_hash
+        ):
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row key hash mismatch for {row_artifact}: {row_hash}"
+            )
+        if _sha256(row_key_bytes) != row_hash:
+            raise PT1PersistentStoreCorrupt(
+                f"PT-1 row key bytes hash mismatch for {row_artifact}: {row_hash}"
+            )
+        row_key = _pt1_row_key(row_key_bytes, key_hash=row_hash)
+    else:
+        row_key_bytes = byte_integrity.key_bytes
+        assert stored_key is not None
+        row_key = stored_key
     if key_hash is not None and row_hash != key_hash:
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row key hash mismatch for {row_artifact}: {key_hash}"
@@ -2899,7 +3016,6 @@ def _validate_pt1_key_indexes(
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row canonical request bytes mismatch: {row_hash}"
         )
-    row_key = _pt1_row_key(row_key_bytes, key_hash=row_hash)
     if row.get("key_bytes") != row_key_bytes:
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row key bytes changed while reading: {row_hash}"
@@ -3197,6 +3313,7 @@ def _admit_stored_row(
     validate_unselected_ladder_indexes: bool = True,
     strict_vapor_gate: bool = False,
     preserve_seed_policy_runtime_errors: bool = False,
+    key_only: bool = False,
 ) -> _AdmittedStoredRow | None:
     """Admit one row using source-import or ordinary-reader check order.
 
@@ -3388,6 +3505,43 @@ def _admit_stored_row(
         row_hash = str(row["key_hash"])
         row_artifact = str(row["artifact"])
         store_schema_version = row.get("store_schema_version")
+        current_layout = (
+            store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+        )
+        if physics_bucket_hash is not None:
+            assert physics_bucket_bytes is not None
+            _validate_pt1_physics_bucket_query_bytes(
+                row,
+                physics_bucket_bytes=physics_bucket_bytes,
+                physics_bucket_hash=physics_bucket_hash,
+            )
+        byte_integrity = _pt1_row_byte_integrity(
+            row,
+            require_checksums=current_layout,
+        )
+        row_key = _pt1_row_key(byte_integrity.key_bytes, key_hash=row_hash)
+        if "artifact" in row_key and row_key["artifact"] != row_artifact:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 cache source row canonical/provenance mismatch: "
+                "fields=artifact"
+            )
+        if key_only:
+            return _AdmittedStoredRow(
+                {
+                    "artifact": row_artifact,
+                    "key": copy.deepcopy(dict(row_key)),
+                    "key_hash": row_hash,
+                },
+                None,
+            )
+        row_payload_bytes = byte_integrity.payload_bytes
+        row_payload = byte_integrity.payload
+        if not current_layout or row_payload_bytes is None:
+            row_payload_bytes, row_payload = _pt1_row_payload_integrity(
+                row,
+                key_hash=row_hash,
+                require_checksums=current_layout,
+            )
         if validate_store_schema_version and (
             store_schema_version not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
         ):
@@ -3395,18 +3549,10 @@ def _admit_stored_row(
                 "PT-1 row store schema version drift: "
                 f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
             )
-        current_layout = (
-            store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
-        )
         repair_notices_json = _row_repair_notices(row)
         validate_repair_notices_json(repair_notices_json)
         law_disclosures = _law_disclosures_from_json(
             row.get("law_disclosures_json")
-        )
-        row_payload_bytes, row_payload = _pt1_row_payload_integrity(
-            row,
-            key_hash=row_hash,
-            require_checksums=current_layout,
         )
         try:
             index_validation = _validate_pt1_key_indexes(
@@ -3429,6 +3575,9 @@ def _admit_stored_row(
                 ),
                 validate_physics_bucket_index=validate_physics_bucket_index,
                 validate_unselected_ladder_indexes=validate_unselected_ladder_indexes,
+                byte_integrity=byte_integrity,
+                stored_key=row_key,
+                physics_bucket_query_prevalidated=physics_bucket_hash is not None,
             )
         except UncacheableKey as exc:
             raise PT1PersistentStoreCorrupt(
@@ -3445,11 +3594,6 @@ def _admit_stored_row(
         stored_bucket_schema = index_validation.stored_bucket_schema
         ladder_values = index_validation.ladder_values
         nonfinite_requested_rung = False
-        if "artifact" in row_key and row_key["artifact"] != row_artifact:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 cache source row canonical/provenance mismatch: "
-                "fields=artifact"
-            )
         if (
             strict_source_validation
             and output_columns is None

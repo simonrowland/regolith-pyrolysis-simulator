@@ -144,6 +144,22 @@ def _has_current_layout(columns: set[str]) -> bool:
     ) <= columns
 
 
+def _current_layout_rekey_columns(table_columns: set[str]) -> tuple[str, ...]:
+    known_columns = (
+        *_PT1_SOURCE_REQUIRED_TEXT_FIELDS,
+        "key_bytes",
+        "payload_bytes",
+        "payload_codec_version",
+        "corpus_version",
+        "engine_version",
+        "git_dirty",
+        "repair_notices_json",
+        "law_disclosures_json",
+        *_pt1_physics_index_column_names(),
+    )
+    return tuple(column for column in known_columns if column in table_columns)
+
+
 def _count_rows_needing_rekey(
     conn: sqlite3.Connection,
     *,
@@ -153,7 +169,13 @@ def _count_rows_needing_rekey(
     count = 0
     table_columns = _table_columns(conn)
     current_layout = _has_current_layout(table_columns)
-    selection = "*" if current_layout else "key_bytes"
+    if current_layout:
+        selection = ", ".join(
+            f'"{column}"'
+            for column in _current_layout_rekey_columns(table_columns)
+        )
+    else:
+        selection = "key_bytes"
     for row in conn.execute(
         f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
     ):
@@ -259,7 +281,10 @@ def rekey_cache(
             if column in table_columns
         )
         if current_layout:
-            selection = "*"
+            selection = ", ".join(
+                f'"{column}"'
+                for column in _current_layout_rekey_columns(table_columns)
+            )
         else:
             selected_columns = ["key_hash", "key_bytes", "engine_version"]
             selected_columns.extend(

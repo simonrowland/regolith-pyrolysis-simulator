@@ -236,6 +236,53 @@ def test_rekey_current_layout_admits_full_row_for_count_and_write(
         assert kwargs["validate_interpolation_domain"] is True
 
 
+def test_rekey_current_layout_ignores_unused_invalid_utf8_text(
+    tmp_path: Path,
+    target_corpus_version: str,
+) -> None:
+    db_path = tmp_path / "current-layout-invalid-utf8-rekey.db"
+    key_hash, _payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN unused_invalid_text TEXT"
+        )
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET unused_invalid_text = CAST(X'80' AS TEXT) WHERE key_hash = ?",
+            (key_hash,),
+        )
+        invalid_text_row = conn.execute(
+            f"SELECT typeof(unused_invalid_text), "
+            f"CAST(unused_invalid_text AS BLOB) "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert invalid_text_row == ("text", b"\x80")
+
+    result = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
+
+    assert result.rows_before == 1
+    assert result.rows_updated == 1
+    with sqlite3.connect(db_path) as conn:
+        stored = conn.execute(
+            f"SELECT corpus_version, engine_version, "
+            f"typeof(unused_invalid_text), CAST(unused_invalid_text AS BLOB) "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert stored == (target_corpus_version, "one", "text", b"\x80")
+
+
 @pytest.mark.parametrize("corruption", ("payload-checksum", "repair-notices"))
 def test_rekey_current_layout_still_validates_carried_integrity(
     tmp_path: Path,
