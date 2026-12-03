@@ -310,7 +310,7 @@ def test_hastie_fig4_rows_refuse_when_method_and_pressure_sum_are_missing(
             assert (
                 _missing_apparatus_fact(
                     method_check,
-                    allow_calibration=False,
+                    experiment=experiment,
                     allow_unknown_method=True,
                 )
                 == "method_unknown"
@@ -327,8 +327,7 @@ def test_hastie_fig4_rows_refuse_when_method_and_pressure_sum_are_missing(
             assert (
                 _missing_apparatus_fact(
                     pressure_sum_check,
-                    allow_calibration=False,
-                    allow_unknown_method=True,
+                    experiment=experiment,
                 )
                 == "in_cell_partial_pressure_sum"
             )
