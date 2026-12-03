@@ -2522,9 +2522,6 @@ class CondensationRouteResult:
     ) -> Dict[str, Any]:
         """Reserve one exact overhead O2 balance across this route result."""
 
-        if self.overhead_o2_reservation is not None:
-            return self.overhead_o2_reservation
-
         def store(reservation: Dict[str, Any]) -> Dict[str, Any]:
             object.__setattr__(self, "overhead_o2_reservation", reservation)
             return reservation
@@ -2543,6 +2540,46 @@ class CondensationRouteResult:
                 | set(self.wall_reaction_booking_by_species)
             )
         )
+        # Keep the common batch extent while this carrier's reserved debit
+        # still fits. A stale refresh replaces it with a single-carrier plan,
+        # so a later O2 consumer missing from that plan is refreshed as well.
+        existing = self.overhead_o2_reservation
+        if isinstance(existing, Mapping):
+            if existing.get("status") != "ok":
+                return existing
+            planned = existing.get("submitted_o2_debit_mol_by_species")
+            if isinstance(planned, Mapping):
+                try:
+                    allocation_fits = True
+                    for carrier in carriers:
+                        reaction = self.stage3_reactive_alkali_by_species.get(
+                            carrier, {},
+                        )
+                        booking = self.wall_reaction_booking_by_species.get(
+                            carrier,
+                        )
+                        requires_reservation = (
+                            float(reaction.get("oxygen_debit_mol") or 0.0) > 0.0
+                        )
+                        if isinstance(booking, Mapping):
+                            requires_reservation = requires_reservation or any(
+                                float(booking.get(key) or 0.0) > 0.0
+                                for key in (
+                                    "baffle_oxygen_debit_mol",
+                                    "wall_oxygen_debit_mol",
+                                )
+                            )
+                        if (
+                            requires_reservation
+                            and carrier not in planned
+                        ) or float(planned.get(carrier, 0.0) or 0.0) > available:
+                            allocation_fits = False
+                            break
+                except (TypeError, ValueError):
+                    allocation_fits = False
+                if allocation_fits:
+                    return existing
+
         consumers: list[dict[str, Any]] = []
         for carrier in carriers:
             reaction = self.stage3_reactive_alkali_by_species.get(carrier, {})
