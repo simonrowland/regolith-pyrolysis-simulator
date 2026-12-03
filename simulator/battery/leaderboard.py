@@ -33,10 +33,8 @@ from simulator.battery.score import (
     is_store_stamp_payload,
 )
 from simulator.battery.reality_panel import (
-    REALITY_PANEL_ID,
-    exposure_by_source,
-    exposure_for_source,
-    is_independent_row,
+    partition_panel_rows,
+    reality_panel_markdown_lines,
     reality_panel_report_payloads,
     source_id_for_row,
 )
@@ -167,13 +165,10 @@ def _with_refusal_attribution(
     rail_filter: str | None,
     species_filter: str | None,
 ) -> Iterator[Mapping[str, Any]]:
-    panel_exposures = exposure_by_source()
     for payload in rows:
         if not isinstance(payload, Mapping) or is_store_stamp_payload(payload):
             continue
-        if _is_refused_row(payload) and not is_independent_row(
-            payload, exposures=panel_exposures
-        ):
+        if _is_refused_row(payload):
             engine = _row_engine(payload)
             rail = str(payload.get("rail") or "").strip()
             species = _row_formula(payload)
@@ -901,6 +896,8 @@ def _leaderboard_with_panel_report(
     run: Mapping[str, Any] | None = None,
     tmin_K: float | None = None,
     tmax_K: float | None = None,
+    _rows_are_public: bool = False,
+    _reality_panel: dict[str, Any] | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
@@ -910,6 +907,19 @@ def _leaderboard_with_panel_report(
         raise ValueError("order must be 'worst' or 'best'")
     if limit < 0 or offset < 0:
         raise ValueError("limit and offset must be non-negative")
+
+    if iter(rows) is rows:
+        rows = tuple(rows)
+    if _rows_are_public:
+        public_rows = tuple(rows)
+        reality_panel = _reality_panel
+    else:
+        source_rows = tuple(rows)
+        public_rows, _held_out_rows = partition_panel_rows(source_rows)
+        reality_panel = reality_panel_report_payloads(
+            source_rows, observations=None, engines=()
+        )
+    rows = public_rows
 
     config = load_config_bundle(ROOT / "data")
     feedstock_id = str(feedstock).strip()
@@ -949,8 +959,6 @@ def _leaderboard_with_panel_report(
     engine_values = _engine_filter_values(engine)
     engine_json = None if engine_values is None else sorted(engine_values)
 
-    panel_exposures = exposure_by_source()
-    panel_rows: list[Mapping[str, Any]] = []
     scored_rows: list[dict[str, Any]] = []
     refused_count = 0
     for payload in rows:
@@ -958,14 +966,8 @@ def _leaderboard_with_panel_report(
             continue
         row = payload
         source = source_id_for_row(row)
-        exposure_class = exposure_for_source(source, exposures=panel_exposures)
-        if exposure_class is not None:
-            panel_rows.append(row)
         if _is_refused_row(row):
-            if exposure_class != "independent":
-                refused_count += 1
-            continue
-        if exposure_class == "independent":
+            refused_count += 1
             continue
         row_rail = str(row.get("rail") or "")
         row_species = _row_formula(row)
@@ -1078,9 +1080,6 @@ def _leaderboard_with_panel_report(
         "offset": offset,
         "rows": ranked[offset : offset + limit],
     }
-    reality_panel = reality_panel_report_payloads(
-        panel_rows, observations=None, engines=()
-    )
     if reality_panel is not None:
         result["reality_panels"] = reality_panel
     return result, reality_panel
@@ -1128,83 +1127,6 @@ def _display(value: object) -> str:
     if isinstance(value, float):
         return f"{value:.6g}"
     return str(value)
-
-
-def _reality_panel_markdown_lines(panel: Mapping[str, Any] | None) -> list[str]:
-    if panel is None:
-        return []
-    panel_id = str(panel.get("panel_id") or REALITY_PANEL_ID)
-    classes = _mapping(panel.get("classes"))
-    headline_rows = _sequence(panel.get("headline_rows"))
-    lines = [
-        "",
-        f"## Reality panel: {panel_id}",
-        "",
-        "Results are split by openimcc exposure class. Independent-source rows are "
-        "omitted from ranked rows and shown only as aggregates.",
-    ]
-    for exposure_class in ("diagnosis-exposed", "independent"):
-        summary = _mapping(classes.get(exposure_class))
-        refusal_counts = _mapping(summary.get("refusal_counts"))
-        lines.extend(
-            [
-                "",
-                f"### {exposure_class}",
-                "",
-                f"Manifest sources: {summary.get('manifest_source_count', 0)}; "
-                f"sources with rows: {summary.get('sources_present', 0)}; "
-                f"candidate residuals: {summary.get('n_candidates', 0)}; "
-                f"refused: {summary.get('n_refused', 0)}; "
-                f"numeric: {summary.get('n_numeric', 0)}; "
-                "numeric-but-proxy-stratum: "
-                f"{summary.get('n_numeric_but_proxy_stratum', 0)}.",
-                "",
-                "| rail | engine | candidates | refused | numeric | score eligible | "
-                "inside band | RMS dex | median abs dex | RMS/band | no band | "
-                "match rate | suppression |",
-                "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
-            ]
-        )
-        aggregates = [
-            _mapping(row)
-            for row in headline_rows
-            if _mapping(row).get("exposure_class") == exposure_class
-        ]
-        if not aggregates:
-            lines.append("| (none) | — | 0 | 0 | 0 | 0 | 0 | — | — | — | 0 | — | — |")
-        else:
-            for row in aggregates:
-                rate = row.get("match_rate")
-                rate_text = "—" if rate is None else f"{float(rate):.3f}"
-                score_eligible = row.get("n_score_eligible")
-                score_eligible_text = (
-                    "—" if score_eligible is None else str(score_eligible)
-                )
-                suppressed = row.get("suppressed")
-                suppression_text = (
-                    "—" if suppressed is None else f"suppressed: {suppressed}"
-                )
-                lines.append(
-                    f"| {row.get('rail')} | {row.get('engine')} | "
-                    f"{row.get('n_candidates', 0)} | "
-                    f"{row.get('n_refused', 0)} | {row.get('n', 0)} | "
-                    f"{score_eligible_text} | "
-                    f"{row.get('n_inside_band') if row.get('n_inside_band') is not None else '—'} | "
-                    f"{_display(row.get('rms_dex'))} | "
-                    f"{_display(row.get('median_abs_dex'))} | "
-                    f"{_display(row.get('rms_over_band'))} | "
-                    f"{row.get('n_no_band') if row.get('n_no_band') is not None else '—'} | "
-                    f"{rate_text} | {suppression_text} |"
-                )
-        if refusal_counts:
-            lines.extend(["", "Refusals by reason:"])
-            lines.extend(
-                f"- `{reason}`: {count}"
-                for reason, count in sorted(refusal_counts.items())
-            )
-        else:
-            lines.extend(["", "Refusals by reason: none."])
-    return lines
 
 
 def _markdown(
@@ -1288,7 +1210,7 @@ def _markdown(
     )
     if not rows:
         lines.append("No ranked rows on this page.")
-        lines.extend(_reality_panel_markdown_lines(reality_panel))
+        lines.extend(reality_panel_markdown_lines(reality_panel))
         return "\n".join(lines) + "\n"
 
     if filters.get("level") == "row":
@@ -1339,7 +1261,7 @@ def _markdown(
                 value = ", ".join(str(item) for item in value or [])
             cells.append(_display(value).replace("|", "\\|"))
         lines.append("| " + " | ".join(cells) + " |")
-    lines.extend(_reality_panel_markdown_lines(reality_panel))
+    lines.extend(reality_panel_markdown_lines(reality_panel))
     return "\n".join(lines) + "\n"
 
 
@@ -1534,9 +1456,14 @@ def main(argv: Sequence[str] | None = None) -> int:
             run = loaded_run
         refused_by_engine_rail: dict[tuple[str, str], int] = defaultdict(int)
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
+        source_rows = tuple(_iter_archive_rows(args.archive))
+        public_rows, _held_out_rows = partition_panel_rows(source_rows)
+        reality_panel = reality_panel_report_payloads(
+            source_rows, observations=None, engines=()
+        )
         result, reality_panel = _leaderboard_with_panel_report(
             _with_refusal_attribution(
-                _iter_archive_rows(args.archive),
+                iter(public_rows),
                 refused_by_engine_rail,
                 unattributed_refusals,
                 rail_filter=args.rail,
@@ -1554,6 +1481,8 @@ def main(argv: Sequence[str] | None = None) -> int:
             run=run,
             tmin_K=args.tmin_K,
             tmax_K=args.tmax_K,
+            _rows_are_public=True,
+            _reality_panel=reality_panel,
         )
         if args.format == "md":
             rendered = _markdown(
@@ -1576,13 +1505,16 @@ def main(argv: Sequence[str] | None = None) -> int:
                     else args.out.with_suffix(".json")
                 )
                 json_path.write_text(_json_text(result), encoding="utf-8")
-            elif args.format == "csv" and reality_panel is not None:
+            elif args.format == "csv":
                 panel_path = args.out.with_name(
                     f"{args.out.stem}-reality-panels.csv"
                 )
-                panel_path.write_text(
-                    _reality_panel_csv_text(reality_panel), encoding="utf-8"
-                )
+                if reality_panel is None:
+                    panel_path.unlink(missing_ok=True)
+                else:
+                    panel_path.write_text(
+                        _reality_panel_csv_text(reality_panel), encoding="utf-8"
+                    )
     except (OSError, ValueError, tarfile.TarError) as exc:
         print(f"battery leaderboard: {exc}", file=sys.stderr)
         return 2

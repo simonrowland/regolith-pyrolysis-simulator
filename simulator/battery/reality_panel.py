@@ -19,6 +19,7 @@ _MANIFEST_PATH = (
     / "reality-panel-v1.yaml"
 )
 _EXPOSURE_CLASSES = frozenset({"diagnosis-exposed", "independent"})
+EXPOSURE_CLASS_ORDER = ("diagnosis-exposed", "independent")
 
 # Groups smaller than this can expose an individual independent-source result.
 MIN_INDEPENDENT_AGGREGATE_N = 3
@@ -89,28 +90,83 @@ def is_independent_source(
 
 
 def source_id_for_row(
-    row: Mapping[str, Any],
+    row: Any,
     *,
     observations: Mapping[str, Any] | None = None,
 ) -> str:
-    candidate = row.get("candidate_observation")
-    candidate = candidate if isinstance(candidate, Mapping) else {}
-    source_id = candidate.get("source_id") or row.get("source_id")
-    reference = str(row.get("reference") or row.get("observation_id") or "")
-    request = row.get("candidate_request")
-    request = request if isinstance(request, Mapping) else {}
-    if not reference:
+    if isinstance(row, Mapping):
+        candidate = row.get("candidate_observation")
+        candidate = candidate if isinstance(candidate, Mapping) else {}
+        source_id = candidate.get("source_id") or row.get("source_id")
         reference = str(
-            request.get("observation_id") or request.get("experiment_id") or ""
+            row.get("reference")
+            or row.get("observation_id")
+            or row.get("reference_id")
+            or candidate.get("observation_id")
+            or ""
         )
-    if not reference:
-        reference = str(candidate.get("observation_id") or "")
+        request = row.get("candidate_request")
+        request = request if isinstance(request, Mapping) else {}
+        if not reference:
+            reference = str(
+                request.get("observation_id") or request.get("experiment_id") or ""
+            )
+        key = str(
+            row.get("key") or row.get("old_key") or row.get("new_key") or ""
+        )
+    else:
+        source_id = getattr(row, "source_id", None)
+        reference = str(getattr(row, "reference", "") or "")
+        key = str(getattr(row, "key", "") or "")
     if not source_id and observations is not None:
         observation = observations.get(reference)
         source_id = None if observation is None else observation.source_id
     if not source_id and "::" in reference:
         source_id = reference.split("::", 1)[0]
+    if not source_id and "::" in key:
+        source_id = key.split("::", 1)[0]
     return str(source_id or "")
+
+
+def partition_panel_rows(
+    rows: Iterable[Any],
+    *,
+    observations: Mapping[str, Any] | None = None,
+    exposures: Mapping[str, str] | None = None,
+) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
+    """Split rows once at an output boundary into public and independent rows."""
+
+    panel_exposures = exposure_by_source() if exposures is None else exposures
+    public_rows: list[Any] = []
+    held_out_rows: list[Any] = []
+    for row in rows:
+        if is_independent_source(
+            source_id_for_row(row, observations=observations),
+            exposures=panel_exposures,
+        ):
+            held_out_rows.append(row)
+        else:
+            public_rows.append(row)
+    return tuple(public_rows), tuple(held_out_rows)
+
+
+def public_observations(
+    observations: Mapping[str, Any] | None,
+    *,
+    exposures: Mapping[str, str] | None = None,
+) -> Mapping[str, Any] | None:
+    if observations is None:
+        return None
+    panel_exposures = exposure_by_source() if exposures is None else exposures
+    public_rows, _held_out_rows = partition_panel_rows(
+        observations.values(), exposures=panel_exposures
+    )
+    public_ids = {id(observation) for observation in public_rows}
+    return {
+        reference: observation
+        for reference, observation in observations.items()
+        if id(observation) in public_ids
+    }
 
 
 def is_independent_reference(
@@ -146,11 +202,9 @@ def reality_panel_report_payloads(
 
     from simulator.battery.score import (
         FLAGGED_STRATUM_CATALOGUE_COMPOSITION,
-        _engine_from_residual_key,
         _flagged_payload_strata,
-        _headline_payload_admits,
-        _source_relation_headline_key,
-        headline_payloads,
+        as_decimal,
+        _headline_payloads,
         is_store_stamp_payload,
         refusal_census_payloads,
     )
@@ -161,7 +215,7 @@ def reality_panel_report_payloads(
         exposure_class: sum(
             source.exposure_class == exposure_class for source in manifest
         )
-        for exposure_class in ("diagnosis-exposed", "independent")
+        for exposure_class in EXPOSURE_CLASS_ORDER
     }
     class_rows: dict[str, list[Mapping[str, object]]] = {
         exposure_class: [] for exposure_class in manifest_counts
@@ -186,51 +240,37 @@ def reality_panel_report_payloads(
     headlines: list[dict[str, object]] = []
     classes: dict[str, dict[str, object]] = {}
     for exposure_class, selected in class_rows.items():
-        numeric_rows = [
-            row for row in selected if isinstance(row.get("numeric"), Mapping)
-        ]
-        dex_counts: dict[tuple[str, str, str], int] = {}
-        if exposure_class == "independent":
-            for row in selected:
-                numeric = row.get("numeric")
-                if (
-                    not _headline_payload_admits(row, tier="measured")
-                    or not isinstance(numeric, Mapping)
-                    or numeric.get("operation") != "dex"
-                ):
-                    continue
-                rail = str(row.get("rail") or "")
-                request = row.get("candidate_request")
-                request = request if isinstance(request, Mapping) else {}
-                engine = str(
-                    request.get("engine")
-                    or _engine_from_residual_key(row.get("key"))
-                )
-                relation = _source_relation_headline_key(
-                    rail, engine, str(row.get("source_relation") or "")
-                )
-                group = (rail, engine, relation)
-                dex_counts[group] = dex_counts.get(group, 0) + 1
+        numeric_rows: list[Mapping[str, object]] = []
+        for row in selected:
+            numeric = row.get("numeric")
+            if not isinstance(numeric, Mapping):
+                continue
+            try:
+                value = as_decimal(numeric.get("value"))
+            except (TypeError, ValueError, ArithmeticError):
+                continue
+            if not value.is_finite():
+                continue
+            numeric_rows.append(row)
         proxy_numeric = sum(
             not row.get("score_eligible")
             and FLAGGED_STRATUM_CATALOGUE_COMPOSITION
             in _flagged_payload_strata(row)
             for row in numeric_rows
         )
-        for headline in headline_payloads(
-            selected, engines, observations=observations
+        for headline in _headline_payloads(
+            selected,
+            engines,
+            observations=observations,
+            include_contributor_counts=True,
         ):
             if not headline.get("n_candidates"):
                 continue
             record = {**headline, "exposure_class": exposure_class}
             if exposure_class == "independent":
-                group = (
-                    str(record.get("rail") or ""),
-                    str(record.get("engine") or ""),
-                    str(record.get("source_relation") or ""),
-                )
-                dex_count = dex_counts.get(group, 0)
-                _suppress_small_independent_statistics(record, dex_count=dex_count)
+                _suppress_small_independent_statistics(record)
+            else:
+                _remove_contributor_counts(record)
             headlines.append(record)
         classes[exposure_class] = {
             "manifest_source_count": manifest_counts[exposure_class],
@@ -252,10 +292,22 @@ def reality_panel_report_payloads(
 
 
 def _suppress_small_independent_statistics(
-    record: dict[str, object], *, dex_count: int
+    record: dict[str, object],
 ) -> None:
-    if int(record.get("n_scored") or 0) < MIN_INDEPENDENT_AGGREGATE_N:
-        fields = (
+    threshold = MIN_INDEPENDENT_AGGREGATE_N
+    valid_numeric_n = int(record.pop("_n_valid_numeric", 0))
+    dex_n = int(record.pop("_n_dex_contributors", 0))
+    band_width_n = int(record.pop("_n_band_width_contributors", 0))
+    score_eligible_n = int(record.pop("_n_score_eligible_contributors", 0))
+    inside_band_n = int(record.pop("_n_inside_band_contributors", 0))
+    banded_n = int(record.pop("_n_banded_contributors", 0))
+    no_band_n = int(record.pop("_n_no_band_contributors", 0))
+    suppressed = False
+
+    if valid_numeric_n < threshold:
+        for field in (
+            "n",
+            "n_scored",
             "n_score_eligible",
             "n_inside_band",
             "n_match",
@@ -268,33 +320,137 @@ def _suppress_small_independent_statistics(
             "band_width_dex",
             "rms_over_band",
             "data_scatter_ratio",
-        )
-        for field in fields:
-            record[field] = None
-        record["suppressed"] = f"n<{MIN_INDEPENDENT_AGGREGATE_N}"
-        return
-
-    suppressed = False
-    if dex_count < MIN_INDEPENDENT_AGGREGATE_N:
-        for field in (
-            "rms_dex",
-            "median_dex",
-            "median_abs_dex",
-            "band_width_dex",
-            "rms_over_band",
-            "data_scatter_ratio",
         ):
             record[field] = None
+        record["suppressed"] = f"n<{threshold}"
+        return
+
+    record["n"] = valid_numeric_n
+    record["n_scored"] = valid_numeric_n
+    if score_eligible_n < threshold:
+        record["n_score_eligible"] = None
         suppressed = True
-    record["band_width_dex"] = None
-    record["rms_over_band"] = None
-    record["data_scatter_ratio"] = None
-    if int(record.get("n_banded") or 0) < MIN_INDEPENDENT_AGGREGATE_N:
+    else:
+        record["n_score_eligible"] = score_eligible_n
+    if dex_n < threshold:
+        for field in ("rms_dex", "median_dex", "median_abs_dex"):
+            record[field] = None
+        suppressed = True
+    if band_width_n < threshold:
+        record["band_width_dex"] = None
+        record["rms_over_band"] = None
+        record["data_scatter_ratio"] = None
+        suppressed = True
+    if banded_n < threshold:
         for field in ("n_inside_band", "n_match", "n_banded", "match_rate"):
             record[field] = None
         suppressed = True
-    if int(record.get("n_no_band") or 0) < MIN_INDEPENDENT_AGGREGATE_N:
+    else:
+        record["n_inside_band"] = inside_band_n
+        record["n_match"] = inside_band_n
+        record["n_banded"] = banded_n
+        record["match_rate"] = inside_band_n / banded_n
+    if no_band_n < threshold:
         record["n_no_band"] = None
         suppressed = True
+    else:
+        record["n_no_band"] = no_band_n
     if suppressed:
         record["suppressed"] = f"n<{MIN_INDEPENDENT_AGGREGATE_N}"
+
+
+def _remove_contributor_counts(record: dict[str, object]) -> None:
+    for key in tuple(record):
+        if key.startswith("_n_"):
+            record.pop(key)
+
+
+def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str]:
+    if panel is None:
+        return []
+    panel_id = str(panel.get("panel_id") or REALITY_PANEL_ID)
+    classes = panel.get("classes")
+    classes = classes if isinstance(classes, Mapping) else {}
+    headline_rows = panel.get("headline_rows")
+    headline_rows = headline_rows if isinstance(headline_rows, Sequence) else ()
+    lines = [
+        "",
+        f"## Reality panel: {panel_id}",
+        "",
+        "Results are split by openimcc exposure class. Independent-source rows are "
+        "omitted from ordinary outputs and reported only as aggregates; refused "
+        "rows appear as counts by reason.",
+    ]
+    for exposure_class in EXPOSURE_CLASS_ORDER:
+        summary = classes.get(exposure_class)
+        summary = summary if isinstance(summary, Mapping) else {}
+        refusal_counts = summary.get("refusal_counts")
+        refusal_counts = refusal_counts if isinstance(refusal_counts, Mapping) else {}
+        lines.extend(
+            [
+                "",
+                f"### {exposure_class}",
+                "",
+                f"Manifest sources: {summary.get('manifest_source_count', 0)}; "
+                f"sources with rows: {summary.get('sources_present', 0)}; "
+                f"candidate residuals: {summary.get('n_candidates', 0)}; "
+                f"refused: {summary.get('n_refused', 0)}; "
+                f"numeric: {summary.get('n_numeric', 0)}; "
+                "numeric-but-proxy-stratum: "
+                f"{summary.get('n_numeric_but_proxy_stratum', 0)}.",
+                "",
+                "| rail | engine | candidates | refused | numeric | score eligible | "
+                "inside band | banded | RMS dex | median abs dex | RMS/band | "
+                "no band | match rate | suppression |",
+                "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
+            ]
+        )
+        selected = [
+            row
+            for row in headline_rows
+            if isinstance(row, Mapping)
+            and row.get("exposure_class") == exposure_class
+        ]
+        if not selected:
+            lines.append(
+                "| (none) | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | 0 | — | — |"
+            )
+        for row in selected:
+            rate = row.get("match_rate")
+            rate_text = "—" if rate is None else f"{float(rate):.3f}"
+            score_eligible = row.get("n_score_eligible")
+            score_eligible_text = (
+                "—" if score_eligible is None else str(score_eligible)
+            )
+            suppressed = row.get("suppressed")
+            suppression_text = (
+                "—" if suppressed is None else f"suppressed: {suppressed}"
+            )
+            cells = (
+                row.get("rail"),
+                row.get("engine"),
+                row.get("n_candidates", 0),
+                row.get("n_refused", 0),
+                row.get("n", 0),
+                score_eligible_text,
+                row.get("n_inside_band"),
+                row.get("n_banded"),
+                row.get("rms_dex"),
+                row.get("median_abs_dex"),
+                row.get("rms_over_band"),
+                row.get("n_no_band"),
+                rate_text,
+                suppression_text,
+            )
+            lines.append(
+                "| " + " | ".join("—" if value is None else str(value) for value in cells) + " |"
+            )
+        if refusal_counts:
+            lines.extend(["", "Refusals by reason:"])
+            lines.extend(
+                f"- `{reason}`: {count}"
+                for reason, count in sorted(refusal_counts.items())
+            )
+        else:
+            lines.extend(["", "Refusals by reason: none."])
+    return lines

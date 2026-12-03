@@ -13,6 +13,7 @@ from typing import Iterable, Mapping, Protocol, Sequence
 
 from simulator.battery.enums import Engine
 from simulator.battery.records import Observation
+from simulator.battery.reality_panel import reality_panel_markdown_lines
 from simulator.battery.score_report_data import (
     ElementRetentionReportData,
     EligibilityFailureCensus,
@@ -21,85 +22,6 @@ from simulator.battery.score_report_data import (
 
 
 REPORT_HEADING = "# Battery score report (schema v2.1)"
-
-
-def _reality_panel_report_lines(panel: Mapping[str, object] | None) -> list[str]:
-    if panel is None:
-        return []
-    panel_id = str(panel.get("panel_id") or "reality-panel-v1")
-    classes = panel.get("classes")
-    classes = classes if isinstance(classes, Mapping) else {}
-    headline_rows = panel.get("headline_rows")
-    headline_rows = headline_rows if isinstance(headline_rows, Sequence) else ()
-    lines = [
-        "",
-        f"## Reality panel: {panel_id}",
-        "",
-        "Panel aggregates are split by openimcc exposure class. Independent-source "
-        "results are aggregate-only; refused rows appear as counts by reason.",
-    ]
-    for exposure_class in ("diagnosis-exposed", "independent"):
-        summary = classes.get(exposure_class)
-        summary = summary if isinstance(summary, Mapping) else {}
-        lines.extend(
-            [
-                "",
-                f"### {exposure_class}",
-                "",
-                f"Manifest sources: {summary.get('manifest_source_count', 0)}; "
-                f"sources with rows: {summary.get('sources_present', 0)}; "
-                f"candidate residuals: {summary.get('n_candidates', 0)}; "
-                f"refused: {summary.get('n_refused', 0)}; "
-                "numeric-but-proxy-stratum: "
-                f"{summary.get('n_numeric_but_proxy_stratum', 0)}.",
-                "",
-                "| rail | engine | candidates | refused | numeric | score eligible | "
-                "inside band | RMS dex | median abs dex | RMS/band | no band | "
-                "match rate | suppression |",
-                "|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---|",
-            ]
-        )
-        selected = [
-            row
-            for row in headline_rows
-            if isinstance(row, Mapping)
-            and row.get("exposure_class") == exposure_class
-        ]
-        if not selected:
-            lines.append("| (none) | — | 0 | 0 | 0 | 0 | 0 | — | — | — | 0 | — | — |")
-        for row in selected:
-            rate = row.get("match_rate")
-            rate_text = "—" if rate is None else f"{float(rate):.3f}"
-            score_eligible = row.get("n_score_eligible")
-            score_eligible_text = (
-                "—" if score_eligible is None else str(score_eligible)
-            )
-            suppressed = row.get("suppressed")
-            suppression_text = (
-                "—" if suppressed is None else f"suppressed: {suppressed}"
-            )
-            lines.append(
-                f"| {row.get('rail')} | {row.get('engine')} | "
-                f"{row.get('n_candidates', 0)} | {row.get('n_refused', 0)} | "
-                f"{row.get('n', 0)} | {score_eligible_text} | "
-                f"{row.get('n_inside_band') if row.get('n_inside_band') is not None else '—'} | "
-                f"{row.get('rms_dex') or '—'} | "
-                f"{row.get('median_abs_dex') or '—'} | "
-                f"{row.get('rms_over_band') or '—'} | "
-                f"{row.get('n_no_band') if row.get('n_no_band') is not None else '—'} | "
-                f"{rate_text} | {suppression_text} |"
-            )
-        refusal_counts = summary.get("refusal_counts")
-        refusal_counts = refusal_counts if isinstance(refusal_counts, Mapping) else {}
-        if refusal_counts:
-            lines.extend(["", "Refusals by reason:"])
-            lines.extend(
-                f"- `{reason}`: {count}"
-                for reason, count in sorted(refusal_counts.items())
-            )
-        else:
-            lines.extend(["", "Refusals by reason: none."])
-    return lines
 
 
 def format_assumed_band_report(report: str, data: Mapping[str, object]) -> str:
@@ -661,7 +583,7 @@ def render_legacy_score_report_markdown(
                 f"{row['n_no_band']} | {rate_s} |"
             )
     lines.extend(e15_lines)
-    lines.extend(_reality_panel_report_lines(reality_panel))
+    lines.extend(reality_panel_markdown_lines(reality_panel))
     lines.extend(
         [
             "",
@@ -904,7 +826,7 @@ def render_payload_score_report_markdown(
         )
     if observations_present:
         lines.extend(e15_lines)
-    lines.extend(_reality_panel_report_lines(reality_panel))
+    lines.extend(reality_panel_markdown_lines(reality_panel))
     lines.extend(
         [
             "",
