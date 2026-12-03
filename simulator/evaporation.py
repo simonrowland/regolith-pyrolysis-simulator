@@ -11,6 +11,7 @@ from typing import Any, NamedTuple
 
 from simulator.alpha_kinetics import (
     ALPHA_AUTHORITY_STATUS_FIELD,
+    ANALYTICAL_UPPER_BOUND_ALPHA_STATUS,
     PROXY_BRIDGE_ALPHA_STATUS,
     parse_alpha_contract,
 )
@@ -1524,7 +1525,9 @@ class EvaporationMixin:
             )
         except OverheadConfigurationError as exc:
             text = str(exc)
-            if 'surface_backpressure_non_convergence' in text:
+            if 'surface_backpressure_no_finite_root' in text:
+                reason = 'surface_backpressure_no_finite_root'
+            elif 'surface_backpressure_non_convergence' in text:
                 reason = 'surface_backpressure_non_convergence'
             elif 'surface_backpressure_closed_line' in text:
                 reason = 'surface_backpressure_closed_line'
@@ -1867,6 +1870,21 @@ class EvaporationMixin:
                 {species: molar_mass_kg_mol}, {}
             )
             nu_o2 = max(0.0, float(projected.get('O2', 0.0) or 0.0))
+            # Elemental Ti is the analytical ceiling whose liquid-oxide
+            # exponent is already on the closure provenance. The batch
+            # pressure used the melt fugacity. The duct coproduct partial
+            # is a different coordinate, and (p_duct/p_melt)^-1 drives
+            # that ceiling through the 1e-12 kg/hr floor. Sister TiO does
+            # not carry the exponent here. The 1400 C seed has no Ti
+            # status, so this does not move that head total. Other e=-1
+            # analytical carriers are not this ceiling.
+            batch_kinetic_ceiling = (
+                species == 'Ti'
+                and seed_flux.alpha_authority_status_by_species.get('Ti')
+                == ANALYTICAL_UPPER_BOUND_ALPHA_STATUS
+            )
+            if batch_kinetic_ceiling:
+                exponent = 0.0
             species_records.append({
                 'species': species,
                 'sink_Pa': float(sinks.get(species, 0.0) or 0.0),
@@ -1878,6 +1896,7 @@ class EvaporationMixin:
                 'r_gas': r_gas,
                 'molar_mass_kg_mol': molar_mass_kg_mol,
                 'nu_o2': nu_o2,
+                'batch_kinetic_ceiling': batch_kinetic_ceiling,
             })
         oxygen_coupled = any(
             float(record['nu_o2']) > 0.0 for record in species_records
@@ -1929,7 +1948,9 @@ class EvaporationMixin:
             )
         except OverheadConfigurationError as exc:
             text = str(exc)
-            if 'surface_backpressure_non_convergence' in text:
+            if 'surface_backpressure_no_finite_root' in text:
+                reason = 'surface_backpressure_no_finite_root'
+            elif 'surface_backpressure_non_convergence' in text:
                 reason = 'surface_backpressure_non_convergence'
             elif 'surface_backpressure_closed_line' in text:
                 reason = 'surface_backpressure_closed_line'
