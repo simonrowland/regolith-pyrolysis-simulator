@@ -32,6 +32,10 @@ from simulator.battery.score import (
     _reference_from_metric,
     is_store_stamp_payload,
 )
+from simulator.battery.reality_panel import (
+    REALITY_PANEL_ID,
+    load_reality_panel,
+)
 
 TEMPERATURE_MARGIN_K = 100.0
 
@@ -618,6 +622,65 @@ def _observation_id(row: Mapping[str, Any]) -> str:
     return str(request.get("observation_id") or request.get("experiment_id") or "")
 
 
+def _source_id(row: Mapping[str, Any]) -> str:
+    candidate = _mapping(row.get("candidate_observation"))
+    source = candidate.get("source_id") or row.get("source_id")
+    observation_id = _observation_id(row)
+    if not source and "::" in observation_id:
+        source = observation_id.split("::", 1)[0]
+    return str(source or "unknown")
+
+
+def _scored_leaderboard_row(
+    row: Mapping[str, Any], *, source: str | None = None
+) -> dict[str, Any] | None:
+    row_rail = str(row.get("rail") or "")
+    row_species = _row_formula(row)
+    row_engine = _row_engine(row)
+    if not row_rail or not row_species:
+        return None
+    numeric = _mapping(row.get("numeric"))
+    operation, unit_label = _metric_unit(numeric)
+    residual = _number(numeric.get("value"))
+    residual_decimal = _hero_decimal(numeric.get("value"))
+    if residual is None or residual_decimal is None:
+        return None
+
+    candidate = _mapping(row.get("candidate_observation"))
+    predicted_decimal = _decimal_point(candidate.get("value"))
+    try:
+        operation_enum = MetricOperation(operation)
+    except ValueError:
+        operation_enum = None
+    observed_decimal = (
+        _reference_from_metric(operation_enum, predicted_decimal, residual_decimal)
+        if operation_enum is not None and predicted_decimal is not None
+        else None
+    )
+    observation_id = _observation_id(row)
+    flags = _row_flags(
+        row, d139_uncalibrated_kems=_is_d139_uncalibrated_kems_row(row)
+    )
+    return {
+        "rail": row_rail,
+        "species": row_species,
+        "engine": row_engine,
+        "unit": unit_label,
+        "residual": residual,
+        "flagged": bool(flags),
+        "observation_id": observation_id,
+        "source": source or _source_id(row),
+        "T_K": (
+            None
+            if (temperature := _hero_metric_temperature(row)) is None
+            else float(temperature)
+        ),
+        "observed": None if observed_decimal is None else float(observed_decimal),
+        "predicted": None if predicted_decimal is None else float(predicted_decimal),
+        "flags": flags,
+    }
+
+
 def _iter_archive_rows(archive: Path) -> Iterator[Mapping[str, Any]]:
     with _open_residual_jsonl(archive) as source:
         for line_number, line in enumerate(source, start=1):
@@ -735,7 +798,97 @@ def _engine_filter_values(engine: str | Sequence[str] | None) -> set[str] | None
     return normalized
 
 
-def leaderboard(
+def _group_ranked_rows(
+    scored_rows: Sequence[Mapping[str, Any]],
+    *,
+    envelope: Mapping[str, Any] | None,
+    order: str,
+) -> list[dict[str, Any]]:
+    groups: dict[tuple[str, str, str, str], dict[str, Any]] = {}
+    for row in scored_rows:
+        key = (row["rail"], row["species"], row["engine"], row["unit"])
+        group = groups.setdefault(
+            key,
+            {
+                "rail": row["rail"],
+                "species": row["species"],
+                "engine": row["engine"],
+                "unit": row["unit"],
+                "values": [],
+                "unflagged_values": [],
+                "worst": [],
+                "flagged_n": 0,
+            },
+        )
+        group["values"].append(row["residual"])
+        if row["flagged"]:
+            group["flagged_n"] += 1
+        else:
+            group["unflagged_values"].append(row["residual"])
+        if row["observation_id"]:
+            group["worst"].append((abs(row["residual"]), row["observation_id"]))
+
+    evaporated = _mapping(_mapping(envelope).get("evaporated_mol_by_species"))
+    groups_by_unit: dict[str, list[dict[str, Any]]] = defaultdict(list)
+    for group in groups.values():
+        stats = _median_rms_from_float64(group["values"])
+        median, rms = stats if stats is not None else (None, None)
+        unflagged_stats = _median_rms_from_float64(group["unflagged_values"])
+        _unflagged_median, unflagged_rms = (
+            unflagged_stats if unflagged_stats is not None else (None, None)
+        )
+        worst_ids: list[str] = []
+        seen_ids: set[str] = set()
+        for _magnitude, observation_id in sorted(
+            group["worst"], key=lambda item: (-item[0], item[1])
+        ):
+            if observation_id in seen_ids:
+                continue
+            seen_ids.add(observation_id)
+            worst_ids.append(observation_id)
+            if len(worst_ids) == 3:
+                break
+        values = group["values"]
+        output = {
+            "rail": group["rail"],
+            "species": group["species"],
+            "engine": group["engine"],
+            "unit": group["unit"],
+            "n": len(values),
+            "flagged_n": group["flagged_n"],
+            "rms": None if rms is None else float(rms),
+            "rms_unflagged_only": (
+                None if unflagged_rms is None else float(unflagged_rms)
+            ),
+            "median": None if median is None else float(median),
+            "bias": math.fsum(values) / len(values) if values else None,
+            "hero_evaporated_mol": _number(evaporated.get(group["species"])),
+            "worst_observation_ids": worst_ids,
+        }
+        groups_by_unit[group["unit"]].append(output)
+
+    units = sorted(
+        groups_by_unit,
+        key=lambda value: (value != "dex", str(value).casefold()),
+    )
+    ranked: list[dict[str, Any]] = []
+    for unit_block in units:
+        block = groups_by_unit[unit_block]
+        block.sort(
+            key=lambda row: (
+                row["rms"] is None,
+                (row["rms"] or 0.0) if order == "best" else -(row["rms"] or 0.0),
+                row["rail"],
+                row["species"],
+                row["engine"],
+            )
+        )
+        for rank, row in enumerate(block, start=1):
+            ranked.append({"rank": rank, **row})
+    return ranked
+
+
+def _leaderboard_with_panel_report(
     rows: Sequence[Mapping[str, Any]] | Iterator[Mapping[str, Any]],
     *,
     feedstock: str = "lunar_mare_low_ti",
@@ -750,7 +903,7 @@ def leaderboard(
     run: Mapping[str, Any] | None = None,
     tmin_K: float | None = None,
     tmax_K: float | None = None,
-) -> dict[str, Any]:
+) -> tuple[dict[str, Any], dict[str, Any]]:
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
     if level not in {"row", "group"}:
@@ -798,14 +951,50 @@ def leaderboard(
     engine_values = _engine_filter_values(engine)
     engine_json = None if engine_values is None else sorted(engine_values)
 
+    panel_sources = load_reality_panel()
+    exposure_by_source = {
+        source.source_id: source.exposure_class for source in panel_sources
+    }
+    exposure_classes = ("diagnosis-exposed", "independent")
+    panel_rows: dict[str, list[Mapping[str, Any]]] = {
+        exposure_class: [] for exposure_class in exposure_classes
+    }
+    panel_scored_rows: dict[str, list[dict[str, Any]]] = {
+        exposure_class: [] for exposure_class in exposure_classes
+    }
+    panel_sources_present: dict[str, set[str]] = {
+        exposure_class: set() for exposure_class in exposure_classes
+    }
+    panel_numeric_counts = dict.fromkeys(exposure_classes, 0)
+    panel_refusal_counts: dict[str, dict[str, int]] = {
+        exposure_class: defaultdict(int) for exposure_class in exposure_classes
+    }
     scored_rows: list[dict[str, Any]] = []
     refused_count = 0
     for payload in rows:
         if not isinstance(payload, Mapping) or is_store_stamp_payload(payload):
             continue
         row = payload
+        source = _source_id(row)
+        exposure_class = exposure_by_source.get(source)
+        panel_scored_row: dict[str, Any] | None = None
+        if exposure_class is not None:
+            panel_rows[exposure_class].append(row)
+            panel_sources_present[exposure_class].add(source)
+            if isinstance(row.get("numeric"), Mapping):
+                panel_numeric_counts[exposure_class] += 1
+            if not _is_refused_row(row):
+                panel_scored_row = _scored_leaderboard_row(row, source=source)
+                if panel_scored_row is not None:
+                    panel_scored_rows[exposure_class].append(panel_scored_row)
         if _is_refused_row(row):
             refused_count += 1
+            if exposure_class is not None:
+                refusal = _mapping(row.get("refusal"))
+                reason = str(refusal.get("reason") or "refused")
+                panel_refusal_counts[exposure_class][reason] += 1
+            continue
+        if exposure_class == "independent":
             continue
         row_rail = str(row.get("rail") or "")
         row_species = _row_formula(row)
@@ -847,48 +1036,10 @@ def leaderboard(
                     and float(temperature) > temperature_filter["max"]
                 ):
                     continue
-
-        residual = _number(numeric.get("value"))
-        residual_decimal = _hero_decimal(numeric.get("value"))
-        if residual is None or residual_decimal is None:
-            continue
-
-        candidate = _mapping(row.get("candidate_observation"))
-        predicted_decimal = _decimal_point(candidate.get("value"))
-        try:
-            operation_enum = MetricOperation(operation)
-        except ValueError:
-            operation_enum = None
-        observed_decimal = (
-            _reference_from_metric(operation_enum, predicted_decimal, residual_decimal)
-            if operation_enum is not None and predicted_decimal is not None
-            else None
-        )
-        observation_id = _observation_id(row)
-        source = candidate.get("source_id") or row.get("source_id")
-        if not source and "::" in observation_id:
-            source = observation_id.split("::", 1)[0]
-        if not source:
-            source = "unknown"
-        flags = _row_flags(
-            row, d139_uncalibrated_kems=_is_d139_uncalibrated_kems_row(row)
-        )
-        scored_rows.append(
-            {
-                "rail": row_rail,
-                "species": row_species,
-                "engine": row_engine,
-                "unit": unit_label,
-                "residual": residual,
-                "flagged": bool(flags),
-                "observation_id": observation_id,
-                "source": str(source),
-                "T_K": None if temperature is None else float(temperature),
-                "observed": None if observed_decimal is None else float(observed_decimal),
-                "predicted": None if predicted_decimal is None else float(predicted_decimal),
-                "flags": flags,
-            }
-        )
+        if panel_scored_row is None:
+            panel_scored_row = _scored_leaderboard_row(row, source=source)
+        if panel_scored_row is not None:
+            scored_rows.append(panel_scored_row)
 
     if level == "row":
         units = sorted(
@@ -928,87 +1079,9 @@ def leaderboard(
                     }
                 )
     else:
-        groups: dict[tuple[str, str, str, str], dict[str, Any]] = {}
-        for row in scored_rows:
-            key = (row["rail"], row["species"], row["engine"], row["unit"])
-            group = groups.setdefault(
-                key,
-                {
-                    "rail": row["rail"],
-                    "species": row["species"],
-                    "engine": row["engine"],
-                    "unit": row["unit"],
-                    "values": [],
-                    "unflagged_values": [],
-                    "worst": [],
-                    "flagged_n": 0,
-                },
-            )
-            group["values"].append(row["residual"])
-            if row["flagged"]:
-                group["flagged_n"] += 1
-            else:
-                group["unflagged_values"].append(row["residual"])
-            if row["observation_id"]:
-                group["worst"].append((abs(row["residual"]), row["observation_id"]))
-
-        evaporated = _mapping(_mapping(envelope).get("evaporated_mol_by_species"))
-        groups_by_unit: dict[str, list[dict[str, Any]]] = defaultdict(list)
-        for group in groups.values():
-            stats = _median_rms_from_float64(group["values"])
-            median, rms = stats if stats is not None else (None, None)
-            unflagged_stats = _median_rms_from_float64(group["unflagged_values"])
-            _unflagged_median, unflagged_rms = (
-                unflagged_stats if unflagged_stats is not None else (None, None)
-            )
-            worst_ids: list[str] = []
-            seen_ids: set[str] = set()
-            for _magnitude, observation_id in sorted(
-                group["worst"], key=lambda item: (-item[0], item[1])
-            ):
-                if observation_id in seen_ids:
-                    continue
-                seen_ids.add(observation_id)
-                worst_ids.append(observation_id)
-                if len(worst_ids) == 3:
-                    break
-            values = group["values"]
-            output = {
-                "rail": group["rail"],
-                "species": group["species"],
-                "engine": group["engine"],
-                "unit": group["unit"],
-                "n": len(values),
-                "flagged_n": group["flagged_n"],
-                "rms": None if rms is None else float(rms),
-                "rms_unflagged_only": (
-                    None if unflagged_rms is None else float(unflagged_rms)
-                ),
-                "median": None if median is None else float(median),
-                "bias": math.fsum(values) / len(values) if values else None,
-                "hero_evaporated_mol": _number(evaporated.get(group["species"])),
-                "worst_observation_ids": worst_ids,
-            }
-            groups_by_unit[group["unit"]].append(output)
-
-        units = sorted(
-            groups_by_unit,
-            key=lambda value: (value != "dex", str(value).casefold()),
+        ranked = _group_ranked_rows(
+            scored_rows, envelope=envelope, order=order
         )
-        ranked = []
-        for unit_block in units:
-            block = groups_by_unit[unit_block]
-            block.sort(
-                key=lambda row: (
-                    row["rms"] is None,
-                    (row["rms"] or 0.0) if order == "best" else -(row["rms"] or 0.0),
-                    row["rail"],
-                    row["species"],
-                    row["engine"],
-                )
-            )
-            for rank, row in enumerate(block, start=1):
-                ranked.append({"rank": rank, **row})
 
     filters = {
         "feedstock": feedstock_id,
@@ -1027,7 +1100,7 @@ def leaderboard(
             else "within unit blocks; dex first, then remaining units alphabetically"
         ),
     }
-    return {
+    result = {
         "schema": "battery-leaderboard.v1",
         "filters": filters,
         "total": len(ranked),
@@ -1035,6 +1108,76 @@ def leaderboard(
         "offset": offset,
         "rows": ranked[offset : offset + limit],
     }
+    panel_classes: dict[str, dict[str, Any]] = {}
+    for exposure_class in exposure_classes:
+        aggregate_rows = _group_ranked_rows(
+            panel_scored_rows[exposure_class], envelope=None, order="worst"
+        )
+        aggregates: list[dict[str, Any]] = []
+        for aggregate in aggregate_rows:
+            clean = {
+                key: value
+                for key, value in aggregate.items()
+                if key
+                not in {
+                    "rank",
+                    "bias",
+                    "hero_evaporated_mol",
+                    "worst_observation_ids",
+                }
+            }
+            if exposure_class == "independent" and clean["n"] == 1:
+                for field in ("rms", "rms_unflagged_only", "median"):
+                    clean.pop(field, None)
+            aggregates.append(clean)
+        panel_classes[exposure_class] = {
+            "manifest_source_count": sum(
+                source.exposure_class == exposure_class for source in panel_sources
+            ),
+            "sources_present": len(panel_sources_present[exposure_class]),
+            "n_candidates": len(panel_rows[exposure_class]),
+            "n_refused": sum(panel_refusal_counts[exposure_class].values()),
+            "n_numeric": panel_numeric_counts[exposure_class],
+            "refusal_counts": dict(sorted(panel_refusal_counts[exposure_class].items())),
+            "aggregates": aggregates,
+        }
+    return result, {"panel_id": REALITY_PANEL_ID, "classes": panel_classes}
+
+
+def leaderboard(
+    rows: Sequence[Mapping[str, Any]] | Iterator[Mapping[str, Any]],
+    *,
+    feedstock: str = "lunar_mare_low_ti",
+    engine: str | Sequence[str] | None = None,
+    level: str = "row",
+    order: str = "worst",
+    limit: int = 10,
+    offset: int = 0,
+    rail: str | None = None,
+    species: str | None = None,
+    unit: str | None = None,
+    run: Mapping[str, Any] | None = None,
+    tmin_K: float | None = None,
+    tmax_K: float | None = None,
+) -> dict[str, Any]:
+    """Rank priced residuals by prediction or by rail/species/engine/unit group."""
+
+    result, _panel = _leaderboard_with_panel_report(
+        rows,
+        feedstock=feedstock,
+        engine=engine,
+        level=level,
+        order=order,
+        limit=limit,
+        offset=offset,
+        rail=rail,
+        species=species,
+        unit=unit,
+        run=run,
+        tmin_K=tmin_K,
+        tmax_K=tmax_K,
+    )
+    return result
 
 
 def _display(value: object) -> str:
@@ -1045,11 +1188,67 @@ def _display(value: object) -> str:
     return str(value)
 
 
+def _reality_panel_markdown_lines(panel: Mapping[str, Any] | None) -> list[str]:
+    if panel is None:
+        return []
+    panel_id = str(panel.get("panel_id") or REALITY_PANEL_ID)
+    classes = _mapping(panel.get("classes"))
+    lines = [
+        "",
+        f"## Reality panel: {panel_id}",
+        "",
+        "Results are split by openimcc exposure class. Independent-source rows are "
+        "omitted from ranked rows and shown only as aggregates.",
+    ]
+    for exposure_class in ("diagnosis-exposed", "independent"):
+        summary = _mapping(classes.get(exposure_class))
+        refusal_counts = _mapping(summary.get("refusal_counts"))
+        aggregates = _sequence(summary.get("aggregates"))
+        lines.extend(
+            [
+                "",
+                f"### {exposure_class}",
+                "",
+                f"Manifest sources: {summary.get('manifest_source_count', 0)}; "
+                f"sources with rows: {summary.get('sources_present', 0)}; "
+                f"candidate residuals: {summary.get('n_candidates', 0)}; "
+                f"refused: {summary.get('n_refused', 0)}; "
+                f"numeric: {summary.get('n_numeric', 0)}.",
+                "",
+                "| rail | species | engine | unit | n | flagged | RMS | "
+                "RMS unflagged | median |",
+                "|---|---|---|---|---:|---:|---:|---:|---:|",
+            ]
+        )
+        if not aggregates:
+            lines.append("| (none) | — | — | — | 0 | 0 | — | — | — |")
+        else:
+            for raw in aggregates:
+                row = _mapping(raw)
+                lines.append(
+                    f"| {row.get('rail')} | {row.get('species')} | "
+                    f"{row.get('engine')} | {row.get('unit')} | {row.get('n', 0)} | "
+                    f"{row.get('flagged_n', 0)} | {_display(row.get('rms'))} | "
+                    f"{_display(row.get('rms_unflagged_only'))} | "
+                    f"{_display(row.get('median'))} |"
+                )
+        if refusal_counts:
+            lines.extend(["", "Refusals by reason:"])
+            lines.extend(
+                f"- `{reason}`: {count}"
+                for reason, count in sorted(refusal_counts.items())
+            )
+        else:
+            lines.extend(["", "Refusals by reason: none."])
+    return lines
+
+
 def _markdown(
     result: Mapping[str, Any],
     *,
     refused_by_engine_rail: Mapping[tuple[str, str], int] | None = None,
     unattributed_refusals: Mapping[tuple[str, str], int] | None = None,
+    reality_panel: Mapping[str, Any] | None = None,
 ) -> str:
     filters = _mapping(result.get("filters"))
     rows = _sequence(result.get("rows"))
@@ -1125,6 +1324,7 @@ def _markdown(
     )
     if not rows:
         lines.append("No ranked rows on this page.")
+        lines.extend(_reality_panel_markdown_lines(reality_panel))
         return "\n".join(lines) + "\n"
 
     if filters.get("level") == "row":
@@ -1175,6 +1375,7 @@ def _markdown(
                 value = ", ".join(str(item) for item in value or [])
             cells.append(_display(value).replace("|", "\\|"))
         lines.append("| " + " | ".join(cells) + " |")
+    lines.extend(_reality_panel_markdown_lines(reality_panel))
     return "\n".join(lines) + "\n"
 
 
@@ -1263,7 +1464,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             run = loaded_run
         refused_by_engine_rail: dict[tuple[str, str], int] = defaultdict(int)
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
-        result = leaderboard(
+        result, reality_panel = _leaderboard_with_panel_report(
             _with_refusal_attribution(
                 _iter_archive_rows(args.archive),
                 refused_by_engine_rail,
@@ -1289,6 +1490,7 @@ def main(argv: Sequence[str] | None = None) -> int:
                 result,
                 refused_by_engine_rail=refused_by_engine_rail,
                 unattributed_refusals=unattributed_refusals,
+                reality_panel=reality_panel,
             )
         else:
             rendered = {"json": _json_text, "csv": _csv_text}[args.format](result)
