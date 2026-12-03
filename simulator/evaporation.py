@@ -5437,6 +5437,7 @@ class EvaporationMixin:
         stoich_by_species: Mapping[str, Mapping[str, Any]],
         *,
         o2_debit_mol_hr_by_species: dict[str, float] | None = None,
+        o2_credit_mol_hr_by_species: dict[str, float] | None = None,
     ) -> dict[str, float]:
         resolved_stoich = dict(stoich_by_species)
         for species, raw_rate in rates_kg_hr.items():
@@ -5453,6 +5454,7 @@ class EvaporationMixin:
             resolved_stoich,
             self.species_formula_registry,
             o2_debit_mol_hr_by_species=o2_debit_mol_hr_by_species,
+            o2_credit_mol_hr_by_species=o2_credit_mol_hr_by_species,
         )
 
     def _scale_wall_supply_computed(self, scale: float) -> None:

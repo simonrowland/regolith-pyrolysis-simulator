@@ -259,7 +259,9 @@ def test_organic_tar_wall_caller_routes_through_shared_dispatch(
         OVERHEAD,
         {"organic_tar": tar_mol},
         source="organic tar condensation caller regression",
-        material_origin="reagent",
+        # Production derives tar from the loaded feedstock. Use that same
+        # origin so this fixture does not invent a mixed-origin carbon pool.
+        material_origin="feedstock",
     )
 
     sim._apply_organic_tar_wall_deposit()
