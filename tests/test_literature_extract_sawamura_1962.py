@@ -73,7 +73,9 @@ def test_sawamura_1962_derived_cao_activities():
     assert anchor["locator"]["page"] == 2
     assert anchor["locator"]["published_page"] == 9
     assert anchor["locator"]["table"] == "4"
-    assert anchor["values"]["emf_mV"] == "30"
+    assert anchor["values"]["emf_mV"] == "30", (
+        f"{CONTEXT_ANCHOR} printed emf_mV {anchor['values']['emf_mV']} != 30"
+    )
     assert anchor["values"]["analysis_sample"] == "11"
     assert anchor["values"]["composition_wt_pct"] == {
         "CaO": "32.6",
@@ -184,4 +186,23 @@ def test_sawamura_1962_pin_rejects_flipped_activity_sign(monkeypatch):
 
     monkeypatch.setattr(migrate, "load_yaml", flipped_sign)
     with pytest.raises(AssertionError, match="sawamura_1962_a_al2o3_10_r0p6"):
+        test_sawamura_1962_derived_cao_activities()
+
+
+def test_sawamura_1962_pin_rejects_mutated_emf(monkeypatch):
+    original = migrate.load_yaml
+
+    def wrong_emf(path):
+        document = original(path)
+        if path == EXTRACT:
+            anchor = next(
+                row
+                for row in document["species"]["CaO"]["context"]
+                if row["observation_id"] == CONTEXT_ANCHOR
+            )
+            anchor["values"]["emf_mV"] = "31"
+        return document
+
+    monkeypatch.setattr(migrate, "load_yaml", wrong_emf)
+    with pytest.raises(AssertionError, match="30"):
         test_sawamura_1962_derived_cao_activities()
