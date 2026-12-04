@@ -16404,7 +16404,7 @@ def test_pt1_bucket_reader_scans_attached_rows_without_optional_indexes(
     )
 
     assert entry is not None
-    assert entry["key"] == key
+    assert canonical_json_bytes(entry["key"]) == canonical_json_bytes(key)
 
 
 def test_pt1_attached_partial_layout_rejects_legacy_stamp_as_corrupt(
