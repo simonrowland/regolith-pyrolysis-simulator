@@ -493,7 +493,9 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             try:
                 booking, unreacted_booking_vapor = (
                     self._scale_wall_booking_for_o2_limited_chain(
-                        booking, species_factor,
+                        booking,
+                        species_factor,
+                        whole_chain=source_vapor_already_scaled,
                     )
                 )
             except ValueError as exc:
@@ -1281,13 +1283,19 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
     def _scale_wall_booking_for_o2_limited_chain(
         booking: Mapping[str, Any],
         factor: float,
+        *,
+        whole_chain: bool = True,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Scale every booked leg in the O2-limited vapor chain.
+        """Scale oxygen-consuming legs or their linked vapor chain.
 
         A linked wall leg may return oxygen without drawing it itself. It
-        still belongs to the vapor lot constrained by an upstream oxidative
-        evaporation draw, so scaling only legs with an oxygen debit leaves
-        product credits at the unscaled extent.
+        belongs to the same extent when upstream evaporation consumes O2.
+        Otherwise only legs with a positive O2 debit are reagent-limited.
+
+        Premise: f is reserved mol O2 / demanded mol O2, so it is a common
+        dimensionless extent for consumers of that reagent. A sibling leg
+        with zero O2 debit keeps its own extent; if evaporation draws O2, all
+        wall legs share the vapor lot and use the evaporation extent too.
         """
 
         raw_legs = booking.get("reaction_legs") or ()
@@ -1314,7 +1322,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             oxygen_credit = float(leg.get("oxygen_credit_mol") or 0.0)
             products = dict(leg.get("products_mol") or {})
             vapor_mol = float(leg.get("vapour_mol") or 0.0)
-            scaled_vapor_mol = vapor_mol * factor
+            leg_factor = factor if whole_chain or oxygen_debit > 0.0 else 1.0
+            scaled_vapor_mol = vapor_mol * leg_factor
             if surface == "baffle":
                 baffle_original_mol += vapor_mol
                 baffle_scaled_mol += scaled_vapor_mol
@@ -1335,11 +1344,11 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 )
             leg["vapour_mol"] = scaled_vapor_mol
             products = {
-                str(product): float(mol) * factor
+                str(product): float(mol) * leg_factor
                 for product, mol in products.items()
             }
-            oxygen_debit *= factor
-            oxygen_credit *= factor
+            oxygen_debit *= leg_factor
+            oxygen_credit *= leg_factor
             leg["products_mol"] = products
             leg["oxygen_debit_mol"] = oxygen_debit
             leg["oxygen_credit_mol"] = oxygen_credit

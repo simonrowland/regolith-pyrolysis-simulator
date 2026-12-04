@@ -2732,13 +2732,16 @@ class CondensationRouteResult:
                     row["account"] = leg["account"]
                 consumers.append(row)
 
-        gross_demanded_by_species: dict[str, float] = {}
+        gross_demand_terms_by_species: dict[str, list[float]] = {}
         for row in consumers:
             species = str(row["species"])
-            gross_demanded_by_species[species] = (
-                gross_demanded_by_species.get(species, 0.0)
-                + float(row["demanded_mol"])
+            gross_demand_terms_by_species.setdefault(species, []).append(
+                float(row["demanded_mol"])
             )
+        gross_demanded_by_species = {
+            species: math.fsum(terms)
+            for species, terms in gross_demand_terms_by_species.items()
+        }
 
         # Credits on carriers with no O2 draw are unscaled sources that
         # increase the batch's available balance. An evaporation coproduct is
@@ -2858,13 +2861,19 @@ class CondensationRouteResult:
         # Algebra: each draw contributes its debit minus only an O2 credit
         # committed with that draw; independent source lots are added to A.
         # With batch demand D and available A, the common extent is
-        # f=min(1,A/D). A and D are mol O2, so f is dimensionless. Only draw
-        # chains are scaled; no route is clamped on its own.
+        # f=min(1,A/D). A and D are mol O2, so f is dimensionless. The writer
+        # aggregates legs in a different order, so check its submitted vector
+        # too and step f down only when that vector exceeds the live supply.
         planned = submitted_by_species(factor)
         planned_evaporation = submitted_evaporation_by_species(factor)
-        while math.fsum(
-            net_demanded_by_species.values()
-        ) * factor > available and factor > 0.0:
+
+        def submitted_total() -> float:
+            return math.fsum((
+                *planned.values(),
+                *planned_evaporation.values(),
+            ))
+
+        while submitted_total() > available and factor > 0.0:
             factor = math.nextafter(factor, 0.0)
             planned = submitted_by_species(factor)
             planned_evaporation = submitted_evaporation_by_species(factor)

@@ -1332,9 +1332,33 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
         )
         for species, draw_mol in raw_draws_mol.items()
     }
+    cr3_molar_mass = resolve_species_formula(
+        "CrO3", sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
+    cr3_booking, cr3_kept_kg, _cr3_o2_left, _cr3_mass = _book(
+        sim.species_formula_registry,
+        "CrO3",
+        pO2_Pa=50.0,
+        p_local_pa=1.0e6,
+        captured_mol=0.5 * rates_kg_hr["CrO3"] / cr3_molar_mass,
+        oxygen_mol=0.0,
+        surface="wall",
+    )
+    assert cr3_booking is not None
+    cr3_raw_credit = cr3_booking["wall_oxygen_credit_mol"]
+    assert cr3_raw_credit > 0.0
+    cr3_raw_leg = dict(cr3_booking["reaction_legs"][0])
     route = CondensationRouteResult(
         wall_route_species_order=("CrO2", "CrO3"),
-        remaining_by_species=dict(rates_kg_hr),
+        remaining_by_species={
+            "CrO2": rates_kg_hr["CrO2"],
+            "CrO3": rates_kg_hr["CrO3"] - cr3_kept_kg,
+        },
+        wall_deposit_fraction_by_species={"CrO3": 1.0},
+        wall_deposit_account_fractions_by_species={
+            "CrO3": {_CHROMIA: 1.0},
+        },
+        wall_reaction_booking_by_species={"CrO3": cr3_booking},
     )
     monkeypatch.setattr(
         sim.condensation_model,
@@ -1390,7 +1414,142 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
         "submitted_evaporation_o2_debit_mol_by_species"
     ]["CrO3"] == expected_final_draw
     assert actual_draws[-1] == expected_final_draw
-    assert final_available_mol == 0.0
+    committed_credit = _transition_o2_mol(
+        by_name["condense_CrO3"], "credits",
+    )
+    scaled_cr3_leg = route.wall_reaction_booking_by_species[
+        "CrO3"
+    ]["reaction_legs"][0]
+    cr3_extent = actual_draws[-1] / raw_draws_mol["CrO3"]
+    assert scaled_cr3_leg["vapour_mol"] == pytest.approx(
+        cr3_raw_leg["vapour_mol"] * cr3_extent, rel=1e-12,
+    )
+    assert scaled_cr3_leg["oxygen_credit_mol"] == pytest.approx(
+        cr3_raw_leg["oxygen_credit_mol"] * cr3_extent, rel=1e-12,
+    )
+    assert committed_credit == pytest.approx(
+        cr3_raw_credit * cr3_extent, rel=1e-12,
+    )
+    assert final_available_mol == pytest.approx(
+        committed_credit, rel=1e-10, abs=1e-24,
+    )
     assert abs(math.fsum(actual_draws) - available_o2_mol) <= math.ulp(
         available_o2_mol
     )
+
+
+@pytest.mark.usefixtures("production_configured_condensation_route")
+def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    sim.melt.campaign = CampaignPhase.C2A
+    sim.melt.campaign_hour = 3
+    sim.melt.hour = 124
+
+    raw_draws_mol = {"CrO2": 1.00052e-6, "CrO3": 3.28e-10}
+    oxygen_molar_mass = resolve_species_formula(
+        "O2", sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
+    stoich_by_species = {
+        species: sim._evaporation_stoich(
+            species,
+            sim.vapor_pressures["oxide_vapors"][species],
+        )
+        for species in raw_draws_mol
+    }
+    rates_kg_hr = {
+        species: draw_mol * oxygen_molar_mass / abs(
+            stoich_by_species[species]["O2_per_product_kg"]
+        )
+        for species, draw_mol in raw_draws_mol.items()
+    }
+    opening_o2_mol = float(
+        sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0) or 0.0
+    )
+    available_o2_mol = (
+        raw_draws_mol["CrO2"]
+        + 0.5 * raw_draws_mol["CrO3"]
+    )
+    assert opening_o2_mol < available_o2_mol
+    sim.atom_ledger.load_external_mol(
+        _OVERHEAD,
+        {"O2": available_o2_mol - opening_o2_mol},
+        source="nonfinal evaporation consumer regression",
+        material_origin="reagent",
+    )
+    sim.atom_ledger.mark_amalgamated_pool(_OVERHEAD, ("O",))
+
+    ti_booking, _ti_kept_kg, _ti_o2_left, _ti_molar_mass = _book(
+        sim.species_formula_registry,
+        "TiO",
+        pO2_Pa=50.0,
+        p_local_pa=1.0e6,
+        captured_mol=1.0,
+        oxygen_mol=10.0,
+        surface="wall",
+    )
+    assert ti_booking is not None
+    assert ti_booking["wall_oxygen_debit_mol"] > 0.0
+    route = CondensationRouteResult(
+        wall_route_species_order=("CrO2", "CrO3", "TiO"),
+        remaining_by_species=dict(rates_kg_hr),
+        wall_reaction_booking_by_species={"TiO": ti_booking},
+    )
+    original_reserve = route.reserve_overhead_oxygen
+
+    def stale_batch_plan(available_mol, **kwargs):
+        return original_reserve(available_mol + 1.0, **kwargs)
+
+    monkeypatch.setattr(route, "reserve_overhead_oxygen", stale_batch_plan)
+    monkeypatch.setattr(
+        sim.condensation_model,
+        "route",
+        lambda _flux, _melt: route,
+    )
+    live_before_cr3 = {}
+    original_credit = sim._credit_evaporation_transition
+
+    def record_cr3_balance(species, *args, **kwargs):
+        if species == "CrO3":
+            live_before_cr3[species] = float(
+                sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0)
+                or 0.0
+            )
+        return original_credit(species, *args, **kwargs)
+
+    monkeypatch.setattr(
+        sim, "_credit_evaporation_transition", record_cr3_balance,
+    )
+    transition_start = len(sim.atom_ledger.transitions)
+
+    sim._route_to_condensation(EvaporationFlux(
+        species_kg_hr=rates_kg_hr,
+    ))
+
+    transitions = sim.atom_ledger.transitions[transition_start:]
+    by_name = {transition.name: transition for transition in transitions}
+    reservation = route.overhead_o2_reservation
+    consumers = reservation["consumers"]
+    assert consumers[-1]["species"] == "TiO"
+    assert consumers[-1]["consumer"] != "oxidative_evaporation"
+    assert "evaporate_CrO3" in by_name
+    actual_cr3_draw = _transition_o2_mol(
+        by_name["evaporate_CrO3"], "debits",
+    )
+    assert actual_cr3_draw == live_before_cr3["CrO3"]
+    cr3_consumer = next(
+        row for row in consumers
+        if row["consumer"] == "oxidative_evaporation"
+        and row["species"] == "CrO3"
+    )
+    assert cr3_consumer["reserved_mol"] == actual_cr3_draw
+    assert reservation[
+        "submitted_evaporation_o2_debit_mol_by_species"
+    ]["CrO3"] == actual_cr3_draw
+    assert sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0) >= 0.0

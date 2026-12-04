@@ -1,9 +1,15 @@
+import math
+
 import pytest
 
 from simulator.accounting.exceptions import OverdraftError
 from simulator.accounting.formulas import resolve_species_formula
-from simulator.condensation import CondensationRouteResult
+from simulator.condensation import (
+    WALL_DEPOSIT_ACCOUNT,
+    CondensationRouteResult,
+)
 from simulator.chemistry.kernel.errors import ProposalRejected
+from simulator.state import CampaignPhase, EvaporationFlux
 from tests.chemistry.conftest import _build_sim
 from tests.chemistry.test_b1342_review_probe import (
     OVERHEAD,
@@ -12,6 +18,10 @@ from tests.chemistry.test_b1342_review_probe import (
     green_provider,
     request_for,
     sodium_dimer_booking,
+)
+from tests.chemistry.test_wall_reaction_ledger import (
+    _book,
+    _transition_o2_mol as _o2_transition_moles,
 )
 
 
@@ -148,6 +158,7 @@ def _competing_carrier_case(
         wall_route_species_order=("Na", "K"),
         wall_reaction_booking_by_species=bookings,
     )
+    route.reserve_overhead_oxygen(0.2, species_order=("Na", "K"))
     return sim, demands, vapor_mol, route
 
 
@@ -200,6 +211,298 @@ def test_competing_carriers_use_one_precomputed_extent(
         if lot.account == "process.condensation_train"
     ).species_moles_for()["K2O"] == 0.3
     assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) >= 0.0
+
+
+def test_fe_redox_respeciation_never_spends_overhead_o2_slack(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    sim.melt.temperature_C = 1600.0
+    sim.melt.oxygen_reservoir.exchange_o2_mol = 0.0
+    sim.atom_ledger.load_external_mol(
+        OVERHEAD,
+        {"O2": 6.0e-13},
+        source="Fe redox live-balance regression",
+        material_origin="reagent",
+    )
+    sim.atom_ledger.mark_amalgamated_pool(OVERHEAD, ("O",))
+    available = float(sim.atom_ledger.mol_by_account(OVERHEAD)["O2"])
+
+    diagnostic = sim._apply_fe_redox_respeciation(
+        fO2_log_override=0.0,
+        update_reservoir_state=False,
+    )
+
+    transition = sim.atom_ledger.transitions[-1]
+    assert transition.name == "fe_redox_respeciation"
+    committed = math.fsum(
+        lot.species_moles_for().get("O2", 0.0)
+        for lot in transition.debits
+        if lot.account == OVERHEAD
+    )
+    assert diagnostic["required_o2_mol"] > available
+    assert 0.0 < committed <= available
+    assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) >= 0.0
+    assert diagnostic["respeciation_status"] == "partial"
+    flag = next(
+        row for row in diagnostic["flags"]
+        if row["code"] == "overhead_o2_supply_limited"
+    )
+    assert flag["available_mol"] == available
+    assert flag["f"] == pytest.approx(
+        committed / diagnostic["required_o2_mol"], rel=1e-14,
+    )
+
+
+_O2_LIMITED_WALL_LADDER = (
+    "TiO", "AlO", "Al2O", "Al2", "Al2O2", "Ca2", "CrO",
+    "SiO", "K2", "Mg2", "Na2", "Si2", "Si3",
+)
+_O2_LIMITED_EVAPORATION = ("AlO2", "CrO2", "CrO3")
+
+
+def _run_o2_limited_evaporation_path(
+    species, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    sim.melt.campaign = CampaignPhase.C2A
+    sim.melt.campaign_hour = 3
+    sim.melt.hour = 124
+    sim.melt.temperature_C = 1600.0
+    stoich = sim._evaporation_stoich(
+        species, sim.vapor_pressures["oxide_vapors"][species],
+    )
+    oxygen_per_kg = abs(float(stoich["O2_per_product_kg"]))
+    assert oxygen_per_kg > 0.0
+    oxygen_molar_mass = resolve_species_formula(
+        "O2", sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
+    opening = float(
+        sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) or 0.0
+    )
+    rate_kg_hr = max(
+        1.0e-6,
+        4.0 * opening * oxygen_molar_mass / oxygen_per_kg,
+    )
+    projected: dict[str, float] = {}
+    sim._project_evaporation_overhead_source_mol_hr(
+        {species: rate_kg_hr},
+        {species: stoich},
+        o2_debit_mol_hr_by_species=projected,
+    )
+    evaporation_demand = float(projected[species])
+    molar_mass = resolve_species_formula(
+        species, sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
+    capture_mol = 0.5 * rate_kg_hr / molar_mass
+    booking, kept_kg, _oxygen_left, _molar_mass = _book(
+        sim.species_formula_registry,
+        species,
+        pO2_Pa=50.0,
+        p_local_pa=1.0e6,
+        captured_mol=capture_mol,
+        oxygen_mol=10.0 * capture_mol,
+        surface="wall",
+    )
+    assert booking is not None
+    wall_demand = math.fsum(
+        float(leg.get("oxygen_debit_mol") or 0.0)
+        for leg in booking["reaction_legs"]
+    )
+    total_demand = evaporation_demand + wall_demand
+    available_target = 0.5 * (opening + total_demand)
+    assert total_demand > opening
+    sim.atom_ledger.load_external_mol(
+        OVERHEAD,
+        {"O2": available_target - opening},
+        source="O2-limited evaporation writer regression",
+        material_origin="reagent",
+    )
+    sim.atom_ledger.mark_amalgamated_pool(OVERHEAD, ("O",))
+    available = float(sim.atom_ledger.mol_by_account(OVERHEAD)["O2"])
+    route = CondensationRouteResult(
+        wall_route_species_order=(species,),
+        remaining_by_species={species: max(0.0, rate_kg_hr - kept_kg)},
+        wall_deposit_fraction_by_species={species: 1.0},
+        wall_deposit_account_fractions_by_species={
+            species: {WALL_DEPOSIT_ACCOUNT: 1.0},
+        },
+        wall_reaction_booking_by_species={species: booking},
+    )
+    sim.condensation_model.route = lambda _flux, _melt: route
+    raw_booking = {
+        **booking,
+        "reaction_legs": [dict(leg) for leg in booking["reaction_legs"]],
+    }
+    transition_start = len(sim.atom_ledger.transitions)
+
+    sim._route_to_condensation(EvaporationFlux(
+        species_kg_hr={species: rate_kg_hr},
+    ))
+
+    transitions = sim.atom_ledger.transitions[transition_start:]
+    by_name = {transition.name: transition for transition in transitions}
+    reservation = route.overhead_o2_reservation
+    assert reservation["status"] == "ok"
+    assert reservation["demanded_mol"] > reservation["available_mol"]
+    assert reservation["f"] < 1.0
+    assert f"evaporate_{species}" in by_name
+    assert f"condense_{species}" in by_name
+    committed_debit = math.fsum(
+        _o2_transition_moles(transition, "debits")
+        for transition in transitions
+    )
+    assert committed_debit <= available
+    assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) >= 0.0
+
+    scaled_booking = route.wall_reaction_booking_by_species[species]
+    factor = reservation["f"]
+    for raw_leg, scaled_leg in zip(
+        raw_booking["reaction_legs"], scaled_booking["reaction_legs"],
+    ):
+        for field in (
+            "vapour_mol", "oxygen_debit_mol", "oxygen_credit_mol",
+        ):
+            assert scaled_leg[field] == pytest.approx(
+                raw_leg[field] * factor, rel=1e-10, abs=1e-24,
+            )
+        for product, amount in raw_leg["products_mol"].items():
+            assert scaled_leg["products_mol"][product] == pytest.approx(
+                amount * factor, rel=1e-10, abs=1e-24,
+            )
+    return sim, route, raw_booking, by_name
+
+
+@pytest.mark.parametrize(
+    "species", (*_O2_LIMITED_WALL_LADDER, *_O2_LIMITED_EVAPORATION),
+)
+def test_o2_limited_production_writers_cover_wall_and_evaporation_paths(
+    species, vapor_pressure_data, feedstocks_data, setpoints_data,
+    formula_registry,
+):
+    if species in _O2_LIMITED_EVAPORATION:
+        sim, route, _raw_booking, transitions = (
+            _run_o2_limited_evaporation_path(
+                species, vapor_pressure_data, feedstocks_data, setpoints_data,
+            )
+        )
+        available = route.overhead_o2_reservation["available_mol"]
+        all_transitions = tuple(transitions.values())
+    else:
+        sim = _build_sim(
+            "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data,
+            setpoints_data,
+        )
+        opening = float(
+            sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) or 0.0
+        )
+        seed_booking, _kept, _left, _mass = _book(
+            formula_registry,
+            species,
+            pO2_Pa=50.0,
+            p_local_pa=1.0e6,
+            captured_mol=1.0,
+            oxygen_mol=10.0,
+            surface="wall",
+        )
+        assert seed_booking is not None
+        seed_demand = math.fsum(
+            float(leg.get("oxygen_debit_mol") or 0.0)
+            for leg in seed_booking["reaction_legs"]
+        )
+        assert seed_demand > 0.0
+        captured_mol = max(1.0, 2.0 * opening / seed_demand)
+        booking, kept_kg, _left, molar_mass = _book(
+            formula_registry,
+            species,
+            pO2_Pa=50.0,
+            p_local_pa=1.0e6,
+            captured_mol=captured_mol,
+            oxygen_mol=10.0 * captured_mol,
+            surface="wall",
+        )
+        assert booking is not None
+        demand = math.fsum(
+            float(leg.get("oxygen_debit_mol") or 0.0)
+            for leg in booking["reaction_legs"]
+        )
+        available = 0.5 * (opening + demand)
+        vapor_mol = math.fsum(
+            float(leg.get("vapour_mol") or 0.0)
+            for leg in booking["reaction_legs"]
+        )
+        sim.atom_ledger.load_external_mol(
+            OVERHEAD,
+            {species: max(captured_mol, vapor_mol), "O2": available - opening},
+            source="O2-limited wall writer regression",
+            material_origin="reagent",
+        )
+        sim.atom_ledger.mark_amalgamated_pool(OVERHEAD, ("O",))
+        route = CondensationRouteResult(
+            wall_route_species_order=(species,),
+            wall_deposit_fraction_by_species={species: 1.0},
+            wall_deposit_account_fractions_by_species={
+                species: {WALL_DEPOSIT_ACCOUNT: 1.0},
+            },
+            wall_reaction_booking_by_species={species: booking},
+        )
+        transition_start = len(sim.atom_ledger.transitions)
+        sim._dispatch_condensation_route(species, kept_kg, {}, route)
+        all_transitions = tuple(sim.atom_ledger.transitions[transition_start:])
+        assert route.overhead_o2_reservation["f"] < 1.0
+        assert route.overhead_o2_reservation["demanded_mol"] > available
+        scaled = route.wall_reaction_booking_by_species[species]
+        for raw_leg, scaled_leg in zip(
+            booking["reaction_legs"], scaled["reaction_legs"],
+        ):
+            extent = route.overhead_o2_reservation["f"] if (
+                float(raw_leg.get("oxygen_debit_mol") or 0.0) > 0.0
+            ) else 1.0
+            assert scaled_leg["vapour_mol"] == pytest.approx(
+                float(raw_leg["vapour_mol"]) * extent,
+                rel=1e-10,
+                abs=1e-24,
+            )
+            assert scaled_leg["oxygen_debit_mol"] == pytest.approx(
+                float(raw_leg.get("oxygen_debit_mol") or 0.0) * extent,
+                rel=1e-10,
+                abs=1e-24,
+            )
+    committed_debit = math.fsum(
+        _o2_transition_moles(transition, "debits")
+        for transition in all_transitions
+    )
+    assert committed_debit <= available
+    assert all(
+        amount >= 0.0
+        for amount in sim.atom_ledger.mol_by_account(OVERHEAD).values()
+    )
+
+
+@pytest.mark.parametrize("species", ("CrO2", "CrO3"))
+def test_o2_limited_cr_wall_credit_uses_common_extent(
+    species, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    _sim, route, raw_booking, transitions = _run_o2_limited_evaporation_path(
+        species, vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    raw_credit = math.fsum((
+        float(raw_booking.get("baffle_oxygen_credit_mol") or 0.0),
+        float(raw_booking.get("wall_oxygen_credit_mol") or 0.0),
+    ))
+    assert raw_credit > 0.0
+    committed_credit = _o2_transition_moles(
+        transitions[f"condense_{species}"], "credits",
+    )
+    assert committed_credit == pytest.approx(
+        raw_credit * route.overhead_o2_reservation["f"],
+        rel=1e-10,
+        abs=1e-24,
+    )
 
 
 def test_zero_supply_noop_keeps_the_typed_flag_on_route_result(

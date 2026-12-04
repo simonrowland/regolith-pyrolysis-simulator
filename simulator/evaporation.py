@@ -5927,7 +5927,7 @@ class EvaporationMixin:
         committed_species_kg_hr: dict[str, float] = {}
         evaporation_transitions = {}
         residual_species_kg_hr: dict[str, float] = {}
-        final_scaled_evaporation_draw: dict[str, Any] = {}
+        scaled_evaporation_draws: dict[str, dict[str, Any]] = {}
 
         def scale_routed_species(species: str, extent: float) -> None:
             if species in route_result.remaining_by_species:
@@ -5960,10 +5960,10 @@ class EvaporationMixin:
             if species not in evap_flux.species_kg_hr:
                 return
             if (
-                final_scaled_evaporation_draw.get("species") == species
-                and not final_scaled_evaporation_draw.get("applied")
+                species in scaled_evaporation_draws
+                and not scaled_evaporation_draws[species].get("applied")
             ):
-                consumer = final_scaled_evaporation_draw["consumer"]
+                consumer = scaled_evaporation_draws[species]["consumer"]
                 raw_debit = float(consumer["demanded_mol"])
                 raw_rate = float(
                     evaporation_rates_for_reservation.get(species, 0.0)
@@ -6047,29 +6047,69 @@ class EvaporationMixin:
                         if planned_rate > 0.0 else 0.0
                     )
                     scale_routed_species(species, relative_extent)
+                    booking_by_species = getattr(
+                        route_result, "wall_reaction_booking_by_species", None,
+                    )
+                    booking = (
+                        booking_by_species.get(species)
+                        if isinstance(booking_by_species, dict) else None
+                    )
+                    if isinstance(booking, Mapping) and relative_extent != 1.0:
+                        route_provider = self._chem_registry.authoritative_for(
+                            ChemistryIntent.CONDENSATION_ROUTE
+                        )
+                        booking, _ = (
+                            route_provider._scale_wall_booking_for_o2_limited_chain(
+                                booking,
+                                relative_extent,
+                                whole_chain=True,
+                            )
+                        )
+                        booking_by_species[species] = booking
                     debit_species_kg_hr[species] *= relative_extent
                     planned_residual_species_kg_hr[species] = exact_rate
                     residual_species_kg_hr[species] = exact_rate
                     rate_kg_hr = exact_rate
 
-                    consumer["reserved_mol"] = actual_debit
+                    for reserved_consumer in reservation.get("consumers", ()):
+                        if reserved_consumer.get("species") != species:
+                            continue
+                        if reserved_consumer.get("consumer") == "oxidative_evaporation":
+                            reserved_consumer["reserved_mol"] = actual_debit
+                        else:
+                            reserved_consumer["reserved_mol"] = (
+                                float(reserved_consumer["demanded_mol"])
+                                * factor
+                                * relative_extent
+                            )
                     submitted_evaporation = reservation.get(
                         "submitted_evaporation_o2_debit_mol_by_species",
                     )
                     if isinstance(submitted_evaporation, dict):
                         submitted_evaporation[species] = actual_debit
+                    submitted_route = reservation.get(
+                        "submitted_o2_debit_mol_by_species",
+                    )
+                    if isinstance(submitted_route, dict):
+                        submitted_route[species] = float(
+                            submitted_route.get(species, 0.0) or 0.0
+                        ) * relative_extent
                     supply_flag = reservation.get("o2_supply_flag")
                     if isinstance(supply_flag, dict):
                         for flagged_consumer in supply_flag.get(
                             "consumers", (),
                         ):
-                            if (
-                                flagged_consumer.get("consumer")
-                                == "oxidative_evaporation"
-                                and flagged_consumer.get("species") == species
-                            ):
+                            if flagged_consumer.get("species") != species:
+                                continue
+                            if flagged_consumer.get("consumer") == "oxidative_evaporation":
                                 flagged_consumer["reserved_mol"] = actual_debit
-                final_scaled_evaporation_draw["applied"] = True
+                            else:
+                                flagged_consumer["reserved_mol"] = (
+                                    float(flagged_consumer["demanded_mol"])
+                                    * factor
+                                    * relative_extent
+                                )
+                scaled_evaporation_draws[species]["applied"] = True
             overhead_before_kg = float(
                 self.atom_ledger.kg_by_account('process.overhead_gas').get(
                     species, 0.0,
@@ -6259,20 +6299,15 @@ class EvaporationMixin:
             species: factor for species in scaled_chain_species
         }
         reservation_consumers = tuple(reservation.get('consumers') or ())
-        if (
-            factor < 1.0
-            and reservation_consumers
-            and reservation_consumers[-1].get('consumer')
-            == 'oxidative_evaporation'
-        ):
-            final_consumer = dict(reservation_consumers[-1])
-            final_species = str(final_consumer.get('species') or '')
-            if final_species in scaled_chain_species:
-                final_scaled_evaporation_draw.update({
-                    "consumer": reservation_consumers[-1],
-                    "species": final_species,
+        for consumer in reservation_consumers:
+            if consumer.get('consumer') != 'oxidative_evaporation':
+                continue
+            species = str(consumer.get('species') or '')
+            if species in evap_flux.species_kg_hr:
+                scaled_evaporation_draws[species] = {
+                    "consumer": consumer,
                     "applied": False,
-                })
+                }
         for species in scaled_chain_species:
             species_factor = scale_by_species[species]
             scale_routed_species(species, species_factor)
