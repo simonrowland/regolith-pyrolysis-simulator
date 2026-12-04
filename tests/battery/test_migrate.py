@@ -1282,6 +1282,65 @@ def test_flemetakis_approximate_sample_mass_reaches_value_without_row_growth(
     assert sample_masses[0].approximate is True
 
 
+def test_chang_off_1600_activity_flag_reaches_migration_notice(
+    tmp_path: Path,
+) -> None:
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+        flagged_strata,
+    )
+
+    result = _migrate_real_extract(
+        tmp_path, "chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml"
+    )
+    flagged = [
+        row
+        for row in result.observations.values()
+        if any(
+            notice.reason
+            == "source_flagged_less_reliable: flag=activity_reference_temperature_assumed"
+            for notice in row.notices
+        )
+    ]
+    assert len(flagged) == 15
+    assert all(row.value.point is not None for row in flagged)
+    assert FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata(
+        flagged[0].notices
+    )
+
+
+def test_source_value_flags_reuse_existing_notice_stratum() -> None:
+    from simulator.battery.migrate import _source_value_flag_notices
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+        flagged_strata,
+    )
+
+    notices = _source_value_flag_notices(
+        {
+            "flag": "synthetic_activity_flag",
+            "post_quench_flag": True,
+            "measurement_stage": "post-quench glass",
+            "quench_provenance": "preservation is not explicitly asserted",
+            "points": [{"table3_flag": "** samples containing Cr6+"}],
+            "marker_reading_notes": {
+                "overlap_unresolved": [{"flag": "overlap_unresolved"}]
+            },
+        },
+        quantity=Quantity.ACTIVITY,
+        origin="synthetic-flagged-activity",
+    )
+    assert len(notices) == 3
+    reasons = {notice.reason for notice in notices}
+    assert "source_flagged_less_reliable: flag=synthetic_activity_flag" in reasons
+    assert any("post_quench_flag=true" in reason for reason in reasons)
+    assert any("table3_flag=** samples containing Cr6+" in reason for reason in reasons)
+    assert all(
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata((notice,))
+        for notice in notices
+    )
+
+
 def test_ueshima_quoted_fe_activity_migrates_with_attribution_and_coordinates(
     tmp_path: Path,
 ) -> None:

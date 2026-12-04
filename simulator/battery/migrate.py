@@ -10830,6 +10830,43 @@ def _mapping_flag(node: object, names: frozenset[str]) -> str | None:
     return None
 
 
+def _source_value_flag_notices(
+    values: Mapping[str, Any], *, quantity: Quantity | None, origin: str
+) -> tuple[Notice, ...]:
+    """Keep value-level extract qualifications on the existing notice path."""
+
+    if not isinstance(quantity, Quantity):
+        return ()
+    flags: list[str] = []
+    raw_value_flag = values.get("flag")
+    if isinstance(raw_value_flag, str) and raw_value_flag.strip():
+        flags.append(f"flag={raw_value_flag.strip()}")
+    if values.get("post_quench_flag") is True:
+        details = "; ".join(
+            f"{key}={values[key]}"
+            for key in ("measurement_stage", "quench_provenance")
+            if values.get(key)
+        )
+        flags.append("post_quench_flag=true" + (f"; {details}" if details else ""))
+    points = values.get("points")
+    if isinstance(points, (list, tuple)):
+        for point in points:
+            if not isinstance(point, Mapping):
+                continue
+            table3_flag = point.get("table3_flag")
+            if isinstance(table3_flag, str) and table3_flag.strip():
+                flags.append(f"table3_flag={table3_flag.strip()}")
+    return tuple(
+        Notice(
+            kind=NoticeKind.SOURCE_DISAGREEMENT,
+            affected_quantities=(quantity,),
+            reason=f"source_flagged_less_reliable: {flag}",
+            origin=origin,
+        )
+        for flag in dict.fromkeys(flags)
+    )
+
+
 def _mapping_key(node: object, names: frozenset[str]) -> str | None:
     if isinstance(node, Mapping):
         for key, value in node.items():
@@ -29981,6 +30018,9 @@ class Migrator:
         observation_notices: list[Notice] = []
         observation_notices.extend(
             _notice_from_plain(notice) for notice in (obs.get("notices") or ())
+        )
+        observation_notices.extend(
+            _source_value_flag_notices(values, quantity=q_token, origin=obs_id)
         )
         if ambient_pressure_notice is not None:
             observation_notices.append(ambient_pressure_notice)

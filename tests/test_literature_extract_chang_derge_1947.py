@@ -80,10 +80,12 @@ def test_chang_derge_1947_table_14_and_excluded_figure():
         temperature = _temperature(observation_id)
         values = row["values"]
         if temperature == "1600":
+            assert "flag" not in values, observation_id
             assert values["method_class"] == "measured_direct", observation_id
             assert values["activity"] == values["activity_as_printed"], observation_id
             assert values["admission_status"] == "admitted", observation_id
             continue
+        assert values["flag"] == "activity_reference_temperature_assumed", observation_id
         assert values["admission_status"] == "admitted", observation_id
         assert values["method_class"] == "measured_reduced", observation_id
         assert Decimal(values["activity"]) == _derived_activity(
@@ -103,6 +105,11 @@ def test_chang_derge_1947_table_14_and_excluded_figure():
     assert len(_slag_rows(rows)) == 20
     assert "chang_derge_1947_fig28_excluded" not in rows
     migrated = rows[ANCHOR]
+    assert any(
+        notice.reason
+        == "source_flagged_less_reliable: flag=activity_reference_temperature_assumed"
+        for notice in migrated.notices
+    )
     assert migrated.locator.page == 25
     assert migrated.locator.published_page == 114
     assert migrated.value.point == expected, ANCHOR
