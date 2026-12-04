@@ -85,11 +85,15 @@ def _commit_stage3_collection_tick(
         },
         material_origin="reagent",
     )
-    if reverse_reservation_species_order:
-        result.reserve_overhead_oxygen(
-            retained_o2_mol,
-            species_order=tuple(reversed(result.wall_route_species_order)),
-        )
+    reservation_order = (
+        tuple(reversed(result.wall_route_species_order))
+        if reverse_reservation_species_order
+        else result.wall_route_species_order
+    )
+    result.reserve_overhead_oxygen(
+        retained_o2_mol,
+        species_order=reservation_order,
+    )
     first_transition = len(sim.atom_ledger.transitions)
     for species, rate_kg_hr in rates.items():
         metadata = dict(

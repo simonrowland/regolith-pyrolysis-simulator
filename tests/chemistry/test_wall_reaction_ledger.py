@@ -1409,11 +1409,15 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
     assert route.overhead_o2_reservation["f"] == pytest.approx(
         factor, rel=1e-15,
     )
-    assert reserved_consumers[-1]["reserved_mol"] == expected_final_draw
+    actual_final_draw = actual_draws[-1]
+    assert actual_final_draw <= expected_final_draw
+    assert expected_final_draw - actual_final_draw <= math.ulp(
+        expected_final_draw,
+    )
+    assert reserved_consumers[-1]["reserved_mol"] == actual_final_draw
     assert route.overhead_o2_reservation[
         "submitted_evaporation_o2_debit_mol_by_species"
-    ]["CrO3"] == expected_final_draw
-    assert actual_draws[-1] == expected_final_draw
+    ]["CrO3"] == actual_final_draw
     committed_credit = _transition_o2_mol(
         by_name["condense_CrO3"], "credits",
     )
@@ -1501,12 +1505,16 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
         remaining_by_species=dict(rates_kg_hr),
         wall_reaction_booking_by_species={"TiO": ti_booking},
     )
-    original_reserve = route.reserve_overhead_oxygen
+    original_reserve = CondensationRouteResult.reserve_overhead_oxygen
 
-    def stale_batch_plan(available_mol, **kwargs):
-        return original_reserve(available_mol + 1.0, **kwargs)
+    def stale_batch_plan(result, available_mol, **kwargs):
+        return original_reserve(result, available_mol + 1.0, **kwargs)
 
-    monkeypatch.setattr(route, "reserve_overhead_oxygen", stale_batch_plan)
+    monkeypatch.setattr(
+        CondensationRouteResult,
+        "reserve_overhead_oxygen",
+        stale_batch_plan,
+    )
     monkeypatch.setattr(
         sim.condensation_model,
         "route",

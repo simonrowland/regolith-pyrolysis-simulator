@@ -213,6 +213,71 @@ def test_competing_carriers_use_one_precomputed_extent(
     assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) >= 0.0
 
 
+def test_o2_limited_sio_condensation_commits_a_mass_balanced_transition(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data,
+        setpoints_data,
+    )
+    sim.melt.temperature_C = 1600.0
+    model = sim.condensation_model
+    model.train.collection_route["stage3_route"] = "through"
+    model.retained_vapor_mol["O2"] = 0.01
+    route = model.route(
+        EvaporationFlux(species_kg_hr={"SiO": 1.0}),
+        sim.melt,
+    )
+    kept_kg = (
+        route.condensed_for_species("SiO")
+        + float(route.wall_deposit_by_species.get("SiO", 0.0) or 0.0)
+    )
+    booking = route.wall_reaction_booking_by_species["SiO"]
+    demanded_o2_mol = math.fsum(
+        float(leg.get("oxygen_debit_mol") or 0.0)
+        for leg in booking["reaction_legs"]
+    )
+    assert kept_kg > 0.0
+    assert demanded_o2_mol > 0.0
+    assert any(
+        float(leg.get("oxygen_debit_mol") or 0.0) == 0.0
+        for leg in booking["reaction_legs"]
+    )
+
+    available_o2_mol = 0.5 * demanded_o2_mol
+    sim.atom_ledger.load_external_mol(
+        OVERHEAD,
+        {
+            "SiO": kept_kg / resolve_species_formula(
+                "SiO", sim.species_formula_registry,
+            ).molar_mass_kg_per_mol(),
+            "O2": available_o2_mol,
+        },
+        source="O2-limited SiO condensation regression",
+        material_origin="reagent",
+    )
+    sim.atom_ledger.mark_amalgamated_pool(OVERHEAD, ("O",))
+    reservation = route.reserve_overhead_oxygen(
+        available_o2_mol,
+        species_order=("SiO",),
+    )
+    assert reservation["status"] == "ok"
+    assert reservation["f"] < 1.0
+
+    transition_start = len(sim.atom_ledger.transitions)
+    sim._dispatch_condensation_route("SiO", kept_kg, {}, route)
+
+    committed = sim.atom_ledger.transitions[transition_start:]
+    transition = next(row for row in committed if row.name == "condense_SiO")
+    transition.validate_conservation(sim.species_formula_registry)
+    assert sim._transition_species_mol(
+        transition,
+        side="debits",
+        account=OVERHEAD,
+        species="O2",
+    ) <= available_o2_mol
+
+
 def test_fe_redox_respeciation_never_spends_overhead_o2_slack(
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
