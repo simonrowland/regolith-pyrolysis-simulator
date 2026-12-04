@@ -15004,7 +15004,8 @@ def _stable_condensed_phase_at_temperature(
     phase = Phase.CR if temperature_K < melting_point_K else Phase.L
     near = abs(temperature_K - melting_point_K) <= Decimal("25")
     reason = (
-        "d-460 stated default: phase not printed; stable condensed phase at T; "
+        "d-460 stated default: phase not printed; chose "
+        f"{phase.value} as stable condensed phase at T; "
         f"T={temperature_K} K; melting_point_K={melting_point_K} K from {citation}"
     )
     if near:
@@ -15058,7 +15059,11 @@ def _reservoir_phase_default_notice(
     ):
         return None
     return Notice(
-        kind=NoticeKind.INPUT_OMITTED,
+        kind=(
+            NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+            if phase.is_value
+            else NoticeKind.INPUT_OMITTED
+        ),
         affected_quantities=(quantity,),
         reason=f"reservoir phase omitted from source; {phase.reason}",
         origin=observation_id,
@@ -15454,10 +15459,24 @@ def _partial_pressure_identity_fields(
     if reservoir is not None:
         known["reservoir"] = reservoir
         if reservoir.is_value and reservoir.value is not None:
-            provenance.append(
-                "identity.reservoir=source condensed parent "
-                f"{reservoir.value.formula}({reservoir.value.phase.value})"
-            )
+            phase = reservoir.value.phase
+            if (phase.reason or "").startswith("d-460 stated default:"):
+                if phase.is_value:
+                    provenance.append(
+                        "identity.reservoir=source-stated parent formula "
+                        f"{reservoir.value.formula}; phase={phase.value.value} "
+                        "defaulted under d-460"
+                    )
+                else:
+                    provenance.append(
+                        "identity.reservoir=source-stated parent formula "
+                        f"{reservoir.value.formula}"
+                    )
+            else:
+                provenance.append(
+                    "identity.reservoir=source condensed parent "
+                    f"{reservoir.value.formula}({phase.value})"
+                )
     else:
         known["reservoir"] = State.unknown(_PRESSURE_IDENTITY_UNKNOWN["reservoir"])
 
