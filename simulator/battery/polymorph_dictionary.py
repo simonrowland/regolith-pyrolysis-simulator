@@ -144,9 +144,14 @@ JANAF_TRANSITION_ALIASES: dict[tuple[str, Polymorph], Polymorph] = {
 # standard states (Chase 1998: alpha through 1135 K, beta 1135–2125 K).
 # The letter is that element's card suffix. It is not a second allotrope
 # and it is not an alias for any other formula.
+# JANAF B-001 prints beta for the crystal B-002 stores as beta_rhombohedral.
+# That pair is one allotrope for formula B. Phosphorus red and black stay
+# distinct, and beta on any other formula stays beta.
 CEA_ELEMENT_ALLOTROPE_ALIASES: dict[tuple[str, str], Polymorph] = {
     ("Zr", "a"): Polymorph.ALPHA,
     ("Zr", "b"): Polymorph.BETA,
+    ("B", "beta"): Polymorph.BETA_RHOMBOHEDRAL,
+    ("B", "beta_rhombohedral"): Polymorph.BETA_RHOMBOHEDRAL,
 }
 
 # Printed names / legacy free-form strings → closed token. Not a qualifier-only
@@ -403,7 +408,8 @@ def canonicalize_janaf_transition(formula: str, token: Polymorph) -> Polymorph:
 def canonical_element_allotrope(formula: str, token: str | None) -> str | None:
     """One allotrope identity for an elemental token.
 
-    Formula-scoped CEA letters are applied first. Other printed names use
+    Formula-scoped aliases are applied first: CEA ``Zr(a)`` / ``Zr(b)``,
+    and boron ``beta`` / ``beta_rhombohedral``. Other printed names use
     ``POLYMORPH_ALIASES``. An unrecognised token stays itself, so two
     distinct labels still compare as distinct. ``None`` is an omitted
     allotrope.
