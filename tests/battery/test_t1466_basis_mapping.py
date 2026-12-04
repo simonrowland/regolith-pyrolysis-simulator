@@ -339,6 +339,63 @@ def test_b677_mgo_formation_uses_the_printed_magnesium_table(tmp_path: Path) -> 
     assert below.refusal_detail["reason"] == "ellingham-formation-outside-segment"
 
 
+def _magnesium_reactant_phase(cell):
+    reactants = [
+        term
+        for term in cell.identity.reaction.value.terms
+        if term.species.formula == "Mg" and term.coefficient < 0
+    ]
+    assert len(reactants) == 1
+    return reactants[0].species.phase.value
+
+
+def test_b677_mg_gas_cells_find_their_own_decision_band_keys(tmp_path: Path) -> None:
+    """B677 Mg(g) changes reactant with T. Each cell's band key uses that reaction."""
+
+    from simulator.battery.score import (
+        DERIVED_BAND_INSUFFICIENT_SOURCES,
+        ScoreContext,
+        _group_token,
+        _source_alignment_group_key,
+        _source_band_catalog,
+    )
+
+    result = _migrate_record(tmp_path, B677, "table-0107.json")
+    gibbs = _observation(result, B677, "table-0107", Quantity.DELTA_FG)
+    cold = _cell_at(gibbs, "600")
+    hot = _cell_at(gibbs, "1000")
+    assert _magnesium_reactant_phase(cold) is Phase.CR
+    assert _magnesium_reactant_phase(hot) is Phase.L
+    cold_key = _source_alignment_group_key(cold, tier="compilation")
+    hot_key = _source_alignment_group_key(hot, tier="compilation")
+    assert cold_key is not None and hot_key is not None
+    assert cold_key["axes"]["reaction"] != hot_key["axes"]["reaction"]
+    context = ScoreContext(
+        works={},
+        experiments={},
+        observations={gibbs.observation_id: gibbs},
+        origins={},
+        root=tmp_path,
+        hostname="pin",
+    )
+    bands, _records, reasons = _source_band_catalog(context, {})
+    cold_token = _group_token(cold_key)
+    hot_token = _group_token(hot_key)
+    assert reasons[cold_token] == DERIVED_BAND_INSUFFICIENT_SOURCES
+    assert reasons[hot_token] == DERIVED_BAND_INSUFFICIENT_SOURCES
+    assert cold_token not in bands
+    assert hot_token not in bands
+    stamped = dict(cold_key)
+    stamped_axes = dict(cold_key["axes"])
+    stamped_axes["temperature_K"] = hot_key["axes"]["temperature_K"]
+    stamped["axes"] = stamped_axes
+    stamped["aligned_T_K"] = hot_key["aligned_T_K"]
+    stamped_token = _group_token(stamped)
+    assert stamped_token != hot_token
+    assert stamped_token not in reasons
+    assert stamped_token not in bands
+
+
 def _b592_printed_raw(document: dict, column: str) -> str:
     return str(document["rows"][0]["cells"][column]["raw"])
 

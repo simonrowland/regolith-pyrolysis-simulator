@@ -191,6 +191,7 @@ from simulator.battery.migrate import (
     _phase_for_sample_description,
     _phase_for_recorded_vapour_sample,
     _hold_reason_notice,
+    _REFERENCE_CHANGES_INSIDE_SERIES,
     _STANDARD_PRESSURE_UNPRINTED_REASON,
     _standard_pressure_ambiguity_uncertainty,
     phase_for_sample_form,
@@ -9066,6 +9067,20 @@ def _source_band_catalog(
         alignment_template: dict[str, object] | None = None
         alignment_profile: object | None = None
         template_identity: Identity | None = None
+        # Formation alignment includes the reaction. A series whose element
+        # reference changes with temperature must file each cell under that
+        # cell's reaction; a temperature stamp of the first cell hides the
+        # later key from the scorer's own-cell lookup.
+        parent_identity = parent.identity
+        parent_reaction = (
+            parent_identity.reaction if isinstance(parent_identity, Identity) else None
+        )
+        reaction_changes = (
+            isinstance(parent_reaction, State)
+            and parent_reaction.is_unknown
+            and bool(parent_reaction.reason)
+            and _REFERENCE_CHANGES_INSIDE_SERIES in parent_reaction.reason
+        )
         slots = _compilation_series_slots(parent, origin)
         if slots is None:
             for cell in _iter_compilation_series_cells(parent, origin):
@@ -9092,7 +9107,7 @@ def _source_band_catalog(
         for temperature, magnitude, occurrence in slots:
             if not magnitude.is_finite():
                 continue
-            if alignment_template is None:
+            if reaction_changes or alignment_template is None:
                 cell = _series_point_cell(parent, temperature, magnitude, occurrence)
                 if not isinstance(cell.identity, Identity):
                     continue
@@ -9101,10 +9116,11 @@ def _source_band_catalog(
                 key_doc = _source_alignment_group_key(cell, tier=tier)
                 if key_doc is None:
                     continue
-                alignment_template = key_doc
-                alignment_profile = profile_for(cell.identity)
-                template_identity = cell.identity
                 recorded_identity = cell.identity
+                if not reaction_changes:
+                    alignment_template = key_doc
+                    alignment_profile = profile_for(cell.identity)
+                    template_identity = cell.identity
             else:
                 assert template_identity is not None
                 key_doc = dict(alignment_template)
