@@ -17,14 +17,13 @@ if str(ROOT) not in sys.path:
 from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
 from simulator.battery.pins import (
     PIN_COMPILATION_CHANNEL_ENGINES,
+    _UNATTRIBUTED_PIN_COUNT_FIELD,
     load_pins,
     pin_failures,
 )
 from simulator.battery.reality_panel import (
-    _UNATTRIBUTED_PIN_COUNT_FIELD,
     _build_identity_resolver,
     _load_reality_panel_observation_catalog,
-    partition_pin_failures,
 )
 from simulator.battery.score import load_residuals_jsonl
 
@@ -84,7 +83,6 @@ def main(argv: list[str] | None = None) -> int:
         resolver=resolver,
         comparisons=comparisons,
     )
-    failures = list(partition_pin_failures(failures, resolver=resolver))
     in_band = [row for row in comparisons if row["within_pin_band"] == "true"]
     out_of_band = [row for row in comparisons if row["within_pin_band"] == "false"]
     unmapped = [row for row in failures if row["reason"] == "unmapped_pin_channel"]

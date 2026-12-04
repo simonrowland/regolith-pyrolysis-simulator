@@ -34,10 +34,6 @@ EXPOSURE_CLASS_ORDER = ("diagnosis-exposed", "independent")
 # Groups smaller than this can expose an individual independent-source result.
 MIN_INDEPENDENT_AGGREGATE_N = 3
 
-# The committed public JANAF pin entries retain this legacy namespace; do not
-# treat other unresolvable `::` segments as source evidence.
-_LEGACY_PUBLIC_PIN_PREFIXES = ("janaf::",)
-
 # A new supported row identity must be added to the invariant matrix in
 # tests/test_reality_panel_leaderboard.py.
 PANEL_IDENTITY_FORMS = (
@@ -401,15 +397,22 @@ def _observation_source_index(
         experiment_id = field("experiment_id")
         identities: list[object] = [
             key,
+            source_id,
             observation_id,
             experiment_id,
             field("id"),
         ]
         # Migrations preserve the original ids inside these catalog fields;
         # index the exact originals here instead of parsing output identifiers.
-        source_prefix = f"{source_id}::"
-        if isinstance(observation_id, str) and observation_id.startswith(source_prefix):
-            legacy_observation_id = observation_id[len(source_prefix) :]
+        if isinstance(observation_id, str):
+            source_token, separator, legacy_observation_id = observation_id.partition(
+                "::"
+            )
+        else:
+            separator = ""
+            legacy_observation_id = ""
+            source_token = ""
+        if separator and source_token == str(source_id):
             for generated_suffix in ("::T=", "::field:", "::row=", "::h="):
                 legacy_observation_id = legacy_observation_id.split(
                     generated_suffix, 1
@@ -446,11 +449,6 @@ class _RealityPanelIdentityResolver:
         self.exposures = {
             source.source_id: source.exposure_class for source in self.manifest
         }
-        # Resolve only prefixes owned by this manifest; arbitrary `::` segments
-        # are not source evidence.
-        self._qualified_source_prefixes = tuple(
-            (f"{source_id}::", source_id) for source_id in self.exposures
-        )
         self.observation_sources = _observation_source_index(observations)
         self.comparison_sources: dict[str, tuple[str, ...]] = {}
         from simulator.battery.pins import _pin_comparison_key
@@ -478,21 +476,37 @@ class _RealityPanelIdentityResolver:
         source_ids = list(self.observation_sources.get(value, ()))
         if value in self.exposures and value not in source_ids:
             source_ids.append(value)
-        for prefix, source_id in self._qualified_source_prefixes:
-            if value.startswith(prefix) and source_id not in source_ids:
-                source_ids.append(source_id)
-        return tuple(
-            source_id for source_id in source_ids if source_id in self.exposures
-        )
+        return tuple(source_ids)
+
+    def register_source_identity(self, identity: str, source_id: str) -> None:
+        sources = self.observation_sources.setdefault(identity, ())
+        if source_id not in sources:
+            self.observation_sources[identity] = (*sources, source_id)
+
+    def _comparison_key_identifiers(self, value: str) -> tuple[str, ...]:
+        """Return catalog identities embedded in a supported comparison key."""
+
+        if self._pin_comparison_key(value) is None:
+            return ()
+        parts = value.split("::")
+        if len(parts) != 4:
+            return ()
+        compilation_id, point, _channel, _quantity = parts
+        record_id, marker, _temperature = point.rpartition(":T=")
+        if not marker or not record_id:
+            return ()
+        return tuple(dict.fromkeys((compilation_id, record_id)))
 
     def source_ids(
         self, row: Any, *, resolve_comparison_keys: bool = True
     ) -> tuple[str, ...]:
         sources: list[str] = []
         for form, value in _row_identifier_values(row):
-            for source_id in self._sources_for_identifier(value):
-                if source_id not in sources:
-                    sources.append(source_id)
+            identifiers = (value, *self._comparison_key_identifiers(value))
+            for identifier in identifiers:
+                for source_id in self._sources_for_identifier(identifier):
+                    if source_id not in sources:
+                        sources.append(source_id)
             if (
                 resolve_comparison_keys
                 and form
@@ -520,6 +534,17 @@ class _RealityPanelIdentityResolver:
             for source_id in self.source_ids(row)
         )
 
+    def source_class(self, row: Any) -> str:
+        source_ids = self.source_ids(row)
+        if not source_ids:
+            return "unresolvable"
+        if any(
+            self.exposures.get(source_id) == "independent"
+            for source_id in source_ids
+        ):
+            return "held-out"
+        return "public"
+
     def source_id(self, row: Any) -> str:
         source_ids = self.source_ids(row)
         return next(
@@ -529,18 +554,6 @@ class _RealityPanelIdentityResolver:
                 if self.exposures.get(source_id) == "independent"
             ),
             source_ids[0] if source_ids else "",
-        )
-
-    def has_known_public_source(self, row: Any) -> bool:
-        identifiers = _row_identifier_values(row)
-        return any(
-            source_id not in self.exposures
-            for _form, value in identifiers
-            for source_id in self.observation_sources.get(value, ())
-        ) or any(
-            value.startswith(prefix)
-            for _form, value in identifiers
-            for prefix in _LEGACY_PUBLIC_PIN_PREFIXES
         )
 
 
@@ -577,45 +590,6 @@ def partition_panel_rows(
         else:
             public_rows.append(row)
     return tuple(public_rows), tuple(held_out_rows)
-
-
-_UNATTRIBUTED_PIN_COUNT_FIELD = "unattributed_unmatched_count"
-
-
-def partition_pin_failures(
-    failures: Iterable[Mapping[str, object]],
-    *,
-    resolver: _RealityPanelIdentityResolver,
-) -> tuple[dict[str, object], ...]:
-    """Keep attributable public pin details; count unknown unmatched pins."""
-
-    public_rows, _held_out_rows = partition_panel_rows(failures, resolver=resolver)
-    detailed: list[dict[str, object]] = []
-    counts_by_reason: dict[str, int] = {}
-    for failure in public_rows:
-        row = dict(failure)
-        preaggregated = row.pop(_UNATTRIBUTED_PIN_COUNT_FIELD, None)
-        if preaggregated is not None:
-            reason = str(row.get("reason") or "unmatched")
-            counts_by_reason[reason] = counts_by_reason.get(reason, 0) + int(
-                preaggregated
-            )
-            continue
-        reason = str(row.get("reason") or "unmatched")
-        if (
-            not resolver.source_ids(row)
-            and not resolver.has_known_public_source(row)
-        ):
-            counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
-            continue
-        detailed.append(row)
-    return tuple(detailed) + tuple(
-        {
-            "reason": reason,
-            _UNATTRIBUTED_PIN_COUNT_FIELD: count,
-        }
-        for reason, count in sorted(counts_by_reason.items())
-    )
 
 
 def public_observations(

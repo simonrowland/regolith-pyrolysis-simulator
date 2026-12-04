@@ -875,7 +875,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 25380,
+        "line": 25376,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,

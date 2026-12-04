@@ -2100,6 +2100,13 @@ def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) 
         "load_pins",
         lambda _path: {"pin_band_records": (pin,)},
     )
+    monkeypatch.setattr(
+        checker,
+        "_load_reality_panel_observation_catalog",
+        lambda _root: {
+            key: {"observation_id": key, "source_id": "janaf"},
+        },
+    )
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text("", encoding="utf-8")
     sidecar = tmp_path / "compilation-comparisons.jsonl"

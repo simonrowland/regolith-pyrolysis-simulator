@@ -14639,8 +14639,21 @@ def test_missing_live_result_is_coverage_failure() -> None:
         pin_band_unit="dimensionless",
     )
     failures = pin_failures([], [record], observations={})
-    assert failures
-    assert failures[0]["reason"] == "no_live_residual_for_reference"
+    assert failures == [
+        {
+            "reason": "no_live_residual_for_reference",
+            "unattributed_unmatched_count": 1,
+        }
+    ]
+
+
+def _pin_test_observations() -> dict[str, dict[str, str]]:
+    return {
+        "pin-ref": {
+            "observation_id": "pin-ref",
+            "source_id": "public-pin-fixture-source",
+        }
+    }
 
 
 def _pin_test_record(channel: str) -> PinBandRecord:
@@ -14675,7 +14688,7 @@ def test_pin_failures_matches_legacy_channel_by_identity() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1.05"))],
         [_pin_test_record("ellingham")],
-        observations={},
+        observations=_pin_test_observations(),
     )
 
     assert failures == []
@@ -14720,7 +14733,7 @@ def test_pin_payloads_match_legacy_channel_by_identity() -> None:
             }
         ],
         [_pin_test_record("ellingham")],
-        observations={},
+        observations=_pin_test_observations(),
         comparisons=comparisons,
     )
 
@@ -14743,7 +14756,9 @@ def test_pin_failures_deduplicate_identical_pin_keys() -> None:
     pin = replace(pin, aliases=(pin.key,), old_key=pin.key)
 
     failures = pin_failures(
-        [_pin_test_residual(Decimal("1.01"))], [pin], observations={}
+        [_pin_test_residual(Decimal("1.01"))],
+        [pin],
+        observations=_pin_test_observations(),
     )
 
     assert failures == []
@@ -14761,7 +14776,7 @@ def test_compilation_pin_join_uses_sidecar_not_engine_residuals() -> None:
             }
         ],
         [_pin_test_record("nasa_cea_9")],
-        observations={},
+        observations=_pin_test_observations(),
         compilation_comparisons=[
             {
                 "reference_id": "pin-ref#t1100v1.03",
@@ -14788,14 +14803,16 @@ def test_pin_failures_reports_unmapped_channel() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1"))],
         [_pin_test_record("nasa_cea_vs_ellingham")],
-        observations={},
+        observations=_pin_test_observations(),
     )
 
     assert failures[0]["reason"] == "unmapped_pin_channel"
     assert failures[0]["channel"] == "nasa_cea_vs_ellingham"
 
     absent_unmapped_failures = pin_failures(
-        [], [_pin_test_record("nasa_cea_vs_ellingham")], observations={}
+        [],
+        [_pin_test_record("nasa_cea_vs_ellingham")],
+        observations=_pin_test_observations(),
     )
     assert absent_unmapped_failures[0]["reason"] == "unmapped_pin_channel"
 
@@ -14809,7 +14826,7 @@ def test_pin_failures_reports_unmapped_channel() -> None:
             }
         ],
         [_pin_test_record("nasa_cea_vs_ellingham")],
-        observations={},
+        observations=_pin_test_observations(),
     )
     assert exact_key_failures[0]["reason"] == "unmapped_pin_channel"
 
@@ -14830,7 +14847,7 @@ def test_pin_failures_reports_ambiguous_matches() -> None:
     failures = pin_failures(
         [],
         [_pin_test_record("ellingham")],
-        observations={},
+        observations=_pin_test_observations(),
         compilation_comparisons=sidecar_rows,
     )
 
@@ -14842,7 +14859,7 @@ def test_pin_failures_rejects_outside_band_live_value() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1.051"))],
         [_pin_test_record("ellingham")],
-        observations={},
+        observations=_pin_test_observations(),
     )
 
     assert failures[0]["reason"] == "outside_pin_band"

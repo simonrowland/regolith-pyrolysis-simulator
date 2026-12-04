@@ -13,10 +13,7 @@ from typing import Iterable, Mapping, Protocol, Sequence
 
 from simulator.battery.enums import Engine
 from simulator.battery.records import Observation
-from simulator.battery.reality_panel import (
-    _UNATTRIBUTED_PIN_COUNT_FIELD,
-    reality_panel_markdown_lines,
-)
+from simulator.battery.reality_panel import reality_panel_markdown_lines
 from simulator.battery.score_report_data import (
     ElementRetentionReportData,
     EligibilityFailureCensus,
@@ -30,6 +27,8 @@ REPORT_HEADING = "# Battery score report (schema v2.1)"
 def _pin_failure_report_lines(
     pin_failures: Sequence[Mapping[str, object]],
 ) -> list[str]:
+    from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD
+
     if not pin_failures:
         return ["None."]
     failure_count = sum(

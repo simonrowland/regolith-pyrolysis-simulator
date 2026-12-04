@@ -51,7 +51,13 @@ from simulator.battery.records import (
     ResidualNumeric,
     ResidualRefusal,
 )
-from simulator.battery.pins import PinBandRecord, pin_failures, pin_to_plain
+from simulator.battery.pins import (
+    PinBandRecord,
+    _register_pin_evidence_identities,
+    load_pins,
+    pin_failures,
+    pin_to_plain,
+)
 from simulator.battery.score import (
     SCORE_ENGINE_SET,
     ScoreContext,
@@ -214,13 +220,19 @@ def _matrix_observations(
     catalog = catalog or _load_reality_panel_observation_catalog(
         leaderboard_module.ROOT
     )
-    source_prefix = f"{_REAL_PANEL_SOURCE}::{_REAL_PANEL_OBSERVATION_ID}::"
-    record = next(
-        observation
-        for observation in catalog.values()
-        if observation.get("source_id") == _REAL_PANEL_SOURCE
-        and str(observation.get("observation_id") or "").startswith(source_prefix)
-    )
+    record = None
+    for observation in catalog.values():
+        identity_parts = str(observation.get("observation_id") or "").split(
+            "::", 2
+        )
+        if (
+            observation.get("source_id") == _REAL_PANEL_SOURCE
+            and len(identity_parts) >= 2
+            and identity_parts[1] == _REAL_PANEL_OBSERVATION_ID
+        ):
+            record = observation
+            break
+    assert record is not None
     observation = F.observation(
         str(record["observation_id"]),
         str(record["experiment_id"]),
@@ -235,7 +247,7 @@ def _matrix_legacy_comparison_key() -> tuple[str, str]:
     from simulator.battery.pins import _pin_comparison_key
 
     legacy = (
-        f"{_REAL_PANEL_OBSERVATION_ID}::table1:T=1800::"
+        f"matrix-compilation-id::{_REAL_PANEL_OBSERVATION_ID}:T=1800::"
         "nasa_cea_9::delta_fG_kJ_mol"
     )
     canonical = _pin_comparison_key(legacy)
@@ -348,18 +360,6 @@ def _heldout_row_for_identity_form(
         )
     elif form == "comparison_key":
         row["comparison_key"] = canonical_key
-        row["reference"] = _MATRIX_REFERENCE
-        comparisons = (
-            {
-                "reference_id": _REAL_PANEL_EXPERIMENT_ID,
-                "comparison_key": canonical_key,
-                "quantity": "delta_fG",
-                "comparison_channel": "nasa_cea_9",
-                "status": "match",
-                "value": _MATRIX_RESIDUAL,
-                "band": _MATRIX_BAND,
-            },
-        )
     elif form == "alias":
         row["aliases"] = [_REAL_PANEL_OBSERVATION_ID]
     elif form in {"key", "old_key", "new_key"}:
@@ -480,6 +480,11 @@ def _matrix_output(
     monkeypatch.setattr(score_module, "load_score_context", lambda _root=None: context)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None: context)
+    monkeypatch.setattr(
+        pin_sidecar_cli,
+        "_load_reality_panel_observation_catalog",
+        lambda _root=None: context.observations,
+    )
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
@@ -658,13 +663,13 @@ def _matrix_output(
         )
         try:
             if typed_residual is None:
-                for public_row in public_rows:
+                for unfiltered_row in (row,):
                     stream.append_payload_line(
                         json.dumps(
-                            public_row, sort_keys=True, separators=(",", ":")
+                            unfiltered_row, sort_keys=True, separators=(",", ":")
                         ).encode()
                     )
-            elif not resolver.is_held_out(typed_residual):
+            else:
                 stream.append(typed_residual, None)
             stream.finalize(context=context, engines=(Engine.INTERNAL_ANALYTICAL,))
             return stream.partial_path.read_text(encoding="utf-8"), stream.count
@@ -676,15 +681,11 @@ def _matrix_output(
             monkeypatch.setattr(
                 score_module,
                 "dumps_residual_line",
-                lambda *_args: json.dumps(public_rows[0]),
+                lambda *_args: json.dumps(row),
             )
-            residual_input = (
-                (SimpleNamespace(candidate=None),) if public_rows else ()
-            )
+            residual_input = (SimpleNamespace(candidate=None),)
         else:
-            residual_input = (
-                () if resolver.is_held_out(typed_residual) else (typed_residual,)
-            )
+            residual_input = (typed_residual,)
         score_module.write_residuals_jsonl(
             residual_input, context.observations, path, root=root
         )
@@ -699,8 +700,11 @@ def _matrix_output(
             json.dumps({"pin_band_records": [pin_to_plain(compilation_pin)]}),
             encoding="utf-8",
         )
-        fresh_console = ""
-        _fresh_markdown, _fresh_summary, fresh_console = fresh_score_files()
+        fresh_score_files()
+        (battery / "residuals.jsonl").write_bytes(residuals.read_bytes())
+        (battery / "compilation-comparisons.jsonl").write_bytes(
+            comparison_path.read_bytes()
+        )
         assert scorer_cli.main(
             [
                 "--root",
@@ -711,15 +715,14 @@ def _matrix_output(
             ]
         ) == 0
         report_only_console = capsys.readouterr()
-        markdown = (score_directory / "score-report.md").read_text(encoding="utf-8")
+        markdown = (battery / "score-report.md").read_text(encoding="utf-8")
         summary = json.loads(
-            (score_directory / "score-summary.json").read_text(encoding="utf-8")
+            (battery / "score-summary.json").read_text(encoding="utf-8")
         )
         return (
             (
                 markdown
                 + json.dumps(summary)
-                + fresh_console
                 + report_only_console.out
                 + report_only_console.err
             ),
@@ -734,12 +737,13 @@ def _matrix_output(
         )
     if output_path in {"pin_failures", "check_compilation_pin_sidecar"}:
         if output_path == "pin_failures":
+            fresh_score_files()
             comparisons_out: list[dict[str, str]] = []
             failures = pin_failures(
-                (typed_residual,) if typed_residual is not None else (row,),
-                (normal_pin,),
+                tuple(score_module.load_residuals_jsonl(residuals)),
+                (compilation_pin,),
                 observations=context.observations,
-                resolver=resolver,
+                resolver=_build_identity_resolver(context.observations),
                 comparisons=comparisons_out,
             )
             rendered = json.dumps({"failures": failures, "comparisons": comparisons_out})
@@ -762,8 +766,6 @@ def _matrix_output(
         output = capsys.readouterr().out
         pins_total = re.search(r"\bpins_total=(\d+)\b", output)
         assert pins_total is not None, output
-        if checker_status:
-            assert '"unattributed_unmatched_count": 1' in output
         return output, 0
     if output_path == "archive":
         archive = root / "matrix.tgz"
@@ -839,16 +841,16 @@ def test_reality_panel_identity_output_matrix(
         _heldout_row_for_identity_form("comparison_key")
     )
     matrix_failures: list[str] = []
-    if opaque_comparison_row["comparison_key"] != opaque_comparisons[0][
-        "comparison_key"
-    ]:
-        matrix_failures.append("opaque pin fixture is not linked by its comparison")
-    if _build_identity_resolver(catalog).source_ids(opaque_pin):
-        matrix_failures.append("opaque pin unexpectedly resolves without comparison")
-    if _build_identity_resolver(
-        catalog, comparison_rows=opaque_comparisons
-    ).source_ids(opaque_pin) != (_REAL_PANEL_SOURCE,):
-        matrix_failures.append("opaque pin does not resolve through its comparison")
+    if "comparison_key" not in opaque_comparison_row or opaque_comparisons:
+        matrix_failures.append(
+            "comparison-key-only fixture has a linking comparison"
+        )
+    if _build_identity_resolver(catalog).source_ids(opaque_pin) != (
+        _REAL_PANEL_SOURCE,
+    ):
+        matrix_failures.append(
+            "comparison-key-only pin does not resolve through its embedded record id"
+        )
     tyurnina_id = (
         "tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample1_tmelt"
     )
@@ -905,15 +907,6 @@ def test_reality_panel_identity_output_matrix(
                 matrix_failures.append(
                     f"{form}/{output_path}: legacy experiment id leaked"
                 )
-            if form == "comparison_key" and output_path == "report-only":
-                if not (
-                    "no_compilation_comparison_for_reference: 1 unattributed"
-                    in rendered
-                ):
-                    matrix_failures.append(
-                        "comparison_key/report-only: unmatched pin count was not reported"
-                    )
-
     control = _row("public-matrix-source", "public-matrix-control", value=_MATRIX_RESIDUAL)
     control["candidate_observation"]["value"] = {
         "kind": "point",
@@ -985,6 +978,20 @@ def test_panel_identity_resolution_requires_observation_catalog() -> None:
             assert "requires observations" in str(exc)
         else:
             raise AssertionError("catalog-less panel identity resolution succeeded")
+
+
+def test_committed_pin_catalog_resolves_every_source_identity() -> None:
+    observations = _load_reality_panel_observation_catalog(
+        leaderboard_module.ROOT
+    )
+    resolver = _build_identity_resolver(observations)
+    records = load_pins()["pin_band_records"]
+    _register_pin_evidence_identities(records, resolver)
+
+    unresolved = sum(
+        not resolver.source_ids(record) for record in records
+    )
+    assert unresolved == 0, f"{unresolved} committed pin identities did not resolve"
 
 
 def test_row_json_mismatch_without_heldout_rows_emits_no_panel(
@@ -1795,13 +1802,14 @@ def test_single_independent_proxy_is_absent_from_every_leaderboard_output() -> N
 
 def test_leaderboard_uses_candidate_request_for_held_out_source_attribution() -> None:
     source = "kems-023-demaria-1973"
-    row = _row(source, f"{source}::synthetic-independent-proxy", value="-0.54321")
+    observation_id = next(iter(_matrix_observations()))
+    row = _row(source, observation_id, value="-0.54321")
     row.pop("source_id")
     row.pop("candidate_observation")
     row.pop("reference")
     row["candidate_request"] = {
         "engine": "internal-analytical",
-        "observation_id": f"{source}::synthetic-independent-proxy",
+        "observation_id": observation_id,
     }
 
     result = leaderboard([row], feedstock="all", level="row", limit=10)
@@ -2568,7 +2576,7 @@ def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
     source = "kems-023-demaria-1973"
-    hidden_key = "legacy-pin-key-without-source-prefix"
+    hidden_key = "opaque-legacy-pin-key"
     hidden_alias = (
         f"{source}::HELDOUT_PIN_SENTINEL::p_sat::vapour::internal-analytical"
     )
@@ -2736,7 +2744,9 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
     from scripts import check_compilation_pin_sidecar as checker
 
     source = "kems-023-demaria-1973"
-    reference = f"{source}::synthetic-compilation-pin"
+    observations = _load_reality_panel_observation_catalog(checker.ROOT)
+    reference = next(iter(_matrix_observations(observations)))
+    assert observations[reference]["source_id"] == source
     pin_key = "LEGACY_OPAQUE_COMPILATION_PIN_SENTINEL::nasa_cea_9"
     centre = "876543.210987"
     band = "0.271828"
@@ -2765,7 +2775,7 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
         [],
         [record],
         compilation_comparisons=[comparison],
-        observations={},
+        observations=observations,
         comparisons=comparisons,
     )
     direct_output = json.dumps({"failures": failures, "comparisons": comparisons})
@@ -2848,7 +2858,27 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         return [held_out, *invalid_rows, *public], public
 
     full_rows, public_rows = payload_rows()
-    context = ScoreContext({}, {}, {})
+    work = F.work(source)
+    experiment = F.tabulation_experiment(work_id=work.work_id)
+    observation = F.observation(
+        sentinel_key,
+        experiment.experiment_id,
+        F.psat_identity("Na", T_K=Decimal("1800")),
+        Decimal(live_sentinel),
+        source_id=source,
+    )
+    context = ScoreContext(
+        {work.work_id: work},
+        {experiment.experiment_id: experiment},
+        {sentinel_key: observation},
+    )
+    heldout_pin = PinBandRecord(
+        key=sentinel_key,
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="held-out sentinel fixture",
+        centre=Decimal("0"),
+        pin_band_value=Decimal("0.05"),
+    )
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: store_stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: store_stamp)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
@@ -2856,28 +2886,11 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
     monkeypatch.setattr(scorer_cli, "load_pins", lambda _path: {
         "key_map": {},
-        "pin_band_records": [],
+        "pin_band_records": [heldout_pin],
     })
     monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
     monkeypatch.setattr(scorer_cli, "format_nasa9_fit_comparison_stratum", lambda report, _data: report)
     monkeypatch.setattr(scorer_cli, "nasa9_fit_comparison_report_data", lambda rows: tuple(rows))
-
-    def pin_failures(rows, *_args, **kwargs):
-        failures = [
-            {
-                "key": row["key"],
-                "live": row["candidate_observation"]["value"]["point"],
-                "outcome": row["pin_outcome"],
-            }
-            for row in rows
-            if row.get("pin_outcome")
-        ]
-        comparisons = tuple(kwargs.get("compilation_comparisons") or ())
-        if any("SENTINELHELDOUT" in str(row.get("reference_id")) for row in comparisons):
-            failures.append(
-                {"key": sentinel_key, "live": "0.7134251", "outcome": pin_sentinel}
-            )
-        return failures
 
     def status_diffs(*, old_rows, new_rows, key_map):
         all_rows = (*tuple(old_rows), *tuple(new_rows))
@@ -2885,7 +2898,6 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             return ([{"key": sentinel_key, "status": "STATUS_SENTINEL"}], [])
         return ([], [])
 
-    monkeypatch.setattr(scorer_cli, "_pin_failures_from_payloads", pin_failures)
     monkeypatch.setattr(scorer_cli, "status_diff_rows", status_diffs)
     monkeypatch.setattr(
         scorer_cli,
@@ -2968,7 +2980,9 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         ),
     )
     typed_all = (typed_holdout, typed_public)
-    pin_diagnostic = ({"key": sentinel_key, "outcome": pin_sentinel},)
+    pin_diagnostic = tuple(
+        pin_failures([], (heldout_pin,), observations=context.observations)
+    )
     status_diagnostic = ({"old_key": sentinel_key, "new_status": "STATUS_SENTINEL"},)
 
     typed_summaries = []
@@ -2983,7 +2997,9 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             engines=(Engine.INTERNAL_ANALYTICAL,),
             root=tmp_path,
         )
-        write_residuals_jsonl(residuals, {}, ledger_path, root=tmp_path)
+        write_residuals_jsonl(
+            residuals, context.observations, ledger_path, root=tmp_path
+        )
         typed_summaries.append(summary_path.read_text(encoding="utf-8"))
         typed_ledgers.append(ledger_path.read_text(encoding="utf-8"))
     assert _panel_free_json(typed_summaries[0]) == _panel_free_json(typed_summaries[1])
@@ -3047,8 +3063,8 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
 
     stream_rows = full_rows
     compact_refusal = F.residual(
-        key=f"{source}::SENTINELHELDOUT_COMPACT_REFUSAL",
-        reference=f"{source}::SENTINELHELDOUT_COMPACT_REFUSAL",
+        key=sentinel_key,
+        reference=sentinel_key,
         status=ResidualStatus.REFUSED,
         rail=Rail.VAPOUR,
         execution=ExecutionState.UNSUPPORTED,

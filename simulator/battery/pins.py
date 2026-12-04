@@ -31,6 +31,8 @@ DIFFERENTIAL_LEDGER = (
 )
 VAPOUR_PINS = REPO_ROOT / "data" / "vapour_rail_validation_pins.yaml"
 
+_UNATTRIBUTED_PIN_COUNT_FIELD = "unattributed_unmatched_count"
+
 
 class PinWidenError(ValueError):
     """Raised when a pin_band would widen relative to the committed baseline."""
@@ -434,6 +436,46 @@ def _pin_failures_from_payloads(
     )
 
 
+def _register_pin_evidence_identities(
+    records: Sequence[PinBandRecord], resolver
+) -> None:
+    """Resolve committed non-observation pins from their declared evidence."""
+
+    from simulator.battery.score import _residual_key_parts
+
+    evidence_sources: dict[Path, frozenset[str]] = {}
+    for record in records:
+        evidence_path = Path(record.evidence)
+        if not evidence_path.is_absolute():
+            evidence_path = REPO_ROOT / evidence_path
+        if evidence_path not in evidence_sources:
+            source_ids: set[str] = set()
+            if evidence_path.is_file():
+                with evidence_path.open(encoding="utf-8") as source_file:
+                    for line in source_file:
+                        indentation = len(line) - len(line.lstrip())
+                        field, separator, value = line.lstrip().partition(":")
+                        if not separator:
+                            continue
+                        if field == "source_id" or (
+                            indentation == 0 and field == "kind"
+                        ):
+                            identity = value.split("#", 1)[0].strip().strip("'\"")
+                            if identity:
+                                source_ids.add(identity)
+            evidence_sources[evidence_path] = frozenset(source_ids)
+        parsed = _residual_key_parts(record.key)
+        if parsed is None:
+            continue
+        # Source ownership comes from the structured key's source field and
+        # must match an identity explicitly declared by its evidence document.
+        source_id = parsed[0].split("::", 1)[0]
+        if source_id not in evidence_sources[evidence_path]:
+            continue
+        for identity in _pin_reference_identities(record):
+            resolver.register_source_identity(identity, source_id)
+
+
 def _pin_failures_from_live(
     records: Sequence[PinBandRecord],
     rows: Iterable[Residual | Mapping[str, object]],
@@ -460,6 +502,7 @@ def _pin_failures_from_live(
         observations, comparison_rows=comparison_rows
     )
     residual_rows = tuple(rows)
+    _register_pin_evidence_identities(records, identity_resolver)
     if comparison_rows is None:
         public_comparisons = ()
         held_out_comparisons = ()
@@ -614,10 +657,13 @@ def _pin_failures_from_live(
                 by_comparison_key.setdefault(live.key, []).append(live)
 
     failures: list[dict[str, Any]] = []
+    matched_comparisons: list[tuple[dict[str, str], PinBandRecord, str]] = []
     for record, references, quantity, channel, engine, reference in pins:
         base = {
             "key": record.key,
             "reference": reference,
+            "aliases": list(record.aliases),
+            "old_key": record.old_key,
             "centre": None if record.centre is None else str(record.centre),
             "pin_band": None
             if record.pin_band_value is None
@@ -813,8 +859,7 @@ def _pin_failures_from_live(
                     ),
                 }
             )
-        if comparisons is not None:
-            comparisons.append(comparison)
+        matched_comparisons.append((comparison, record, reference))
         if delta > record.pin_band_value:
             failures.append(
                 {
@@ -823,7 +868,41 @@ def _pin_failures_from_live(
                     **{key: value for key, value in comparison.items() if key != "key"},
                 }
             )
-    return failures
+    visible_failures: list[dict[str, Any]] = []
+    counts_by_reason: dict[str, int] = {}
+    for failure in failures:
+        source_class = identity_resolver.source_class(failure)
+        if source_class == "held-out":
+            continue
+        if source_class == "unresolvable":
+            reason = str(failure.get("reason") or "unmatched")
+            counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
+            continue
+        visible_failures.append(failure)
+
+    if comparisons is not None:
+        comparisons.extend(
+            comparison
+            for comparison, record, reference in matched_comparisons
+            if identity_resolver.source_class(
+                {
+                    "key": record.key,
+                    "aliases": record.aliases,
+                    "old_key": record.old_key,
+                    "reference": reference,
+                }
+            )
+            == "public"
+        )
+
+    visible_failures.extend(
+        {
+            "reason": reason,
+            _UNATTRIBUTED_PIN_COUNT_FIELD: count,
+        }
+        for reason, count in sorted(counts_by_reason.items())
+    )
+    return visible_failures
 
 
 def tombstone_for_changed_identity(old: PinBandRecord, *, new_key: str) -> PinBandRecord:

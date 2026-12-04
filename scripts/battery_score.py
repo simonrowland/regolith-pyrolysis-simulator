@@ -71,7 +71,6 @@ from simulator.battery.reality_panel import (  # noqa: E402
     _write_reality_panel_report_for_ledger,
     _reality_panel_sidecar_path,
     decide_reality_panel,
-    partition_pin_failures,
     partition_panel_rows,
     public_observations,
     reality_panel_markdown_lines,
@@ -751,19 +750,7 @@ def main(argv: list[str] | None = None) -> int:
         args.root / "data" / "battery" / "compilation-comparisons.jsonl"
     )
     if args.report_only:
-        filters = _scoring_filter_record(
-            engines=engines,
-            rail=rail,
-            work_id=args.work,
-            limit=args.limit,
-            species_formulas=(),
-        )
-        subset = _is_subset_run(filters)
-        output_directory = _scoring_output_directory(
-            args.root, filters, subset=subset
-        )
-        if subset and not (output_directory / "residuals.jsonl").is_file():
-            output_directory = args.root / "data" / "battery"
+        output_directory = args.root / "data" / "battery"
         residuals_path = output_directory / "residuals.jsonl"
         report_path = output_directory / "score-report.md"
         compilation_comparisons_path = (
@@ -819,7 +806,6 @@ def main(argv: list[str] | None = None) -> int:
                 compilation_comparisons=comparison_rows,
                 resolver=resolver,
             )
-            failures = list(partition_pin_failures(failures, resolver=resolver))
         diffs, unmapped = status_diff_rows(
             old_rows=public_old_rows,
             new_rows=public_payloads,

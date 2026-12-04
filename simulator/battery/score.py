@@ -24008,7 +24008,6 @@ def render_score_report(
     from simulator.battery.reality_panel import (
         _reality_panel_sidecar_path,
         load_reality_panel_report_for_rows,
-        partition_pin_failures,
         partition_panel_rows,
         public_observations,
     )
@@ -24021,7 +24020,6 @@ def render_score_report(
     resolver = _score_report_identity_resolver(
         context.observations, output_directory=report_directory
     )
-    pin_failures = partition_pin_failures(pin_failures, resolver=resolver)
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
     public_inputs, _held_out_inputs = partition_panel_rows(
@@ -24102,7 +24100,6 @@ def _render_score_report_from_payloads_legacy(
 ) -> str:
     from simulator.battery.reality_panel import (
         decide_reality_panel,
-        partition_pin_failures,
         partition_panel_rows,
         public_observations,
         _reality_panel_sidecar_path,
@@ -24115,7 +24112,6 @@ def _render_score_report_from_payloads_legacy(
         context.observations,
         output_directory=context.root / "data" / "battery",
     )
-    pin_failures = partition_pin_failures(pin_failures, resolver=resolver)
     if _rows_are_public:
         reality_panel = _reality_panel
         if reality_panel is None and _aggregate is not None:
@@ -26148,7 +26144,6 @@ def render_score_report_from_payloads(
     from simulator.battery.reality_panel import (
         _reality_panel_sidecar_path,
         decide_reality_panel,
-        partition_pin_failures,
         partition_panel_rows,
         public_observations,
     )
@@ -26163,7 +26158,6 @@ def render_score_report_from_payloads(
     resolver = _score_report_identity_resolver(
         observations, output_directory=report_directory
     )
-    pin_failures = partition_pin_failures(pin_failures, resolver=resolver)
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
     public_inputs, held_out_inputs = partition_panel_rows(
