@@ -4912,6 +4912,72 @@ def _iron_saturated_feo_comparison(
     )
 
 
+def _fusion_comparison_bridge_block(
+    reference: Observation, *, engine: Engine | None = None
+) -> str | None:
+    """First gate that makes the fusion owner return this row unchanged.
+
+    ``_fusion_comparison_reference_with_verdict`` calls this for the silent
+    structural returns (admission, quantity, reference state, Temkin, species,
+    component basis, convention, phase, point, rejected polymorph). None means
+    those gates passed. A readiness clause that names this owner calls this
+    same function, so the two cannot drift. Later missing-input notices stay
+    in the owner; they are not these gates.
+    """
+
+    identity = reference.identity
+    if reference.admission.status is not AdmissionStatus.ADMITTED:
+        return "not_admitted"
+    if not isinstance(identity, Identity):
+        return "not_identity"
+    if quantity_token(identity) is not Quantity.ACTIVITY:
+        return "not_activity"
+    if (
+        identity.reference_state is None
+        or not identity.reference_state.is_value
+        or not isinstance(identity.reference_state.value, StandardState)
+    ):
+        return "no_reference_state"
+    standard_state = identity.reference_state.value
+    if standard_state.convention is ReferenceStateConvention.TEMKIN:
+        return "temkin"
+    formula = standard_state.endmember.formula
+    species = identity.species
+    if species is None or species.formula != formula:
+        return "species"
+    if standard_state.component_basis != formula:
+        return "basis"
+    if (
+        standard_state.convention
+        is not ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
+    ):
+        return "convention"
+    observed_reference_phase = phase_token(standard_state.endmember)
+    magemin_native_formula = False
+    if engine is Engine.MAGEMIN:
+        from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
+
+        magemin_native_formula = formula in MAGEMIN_NATIVE_MELT_ACTIVITIES
+    if not (
+        observed_reference_phase is Phase.CR
+        or (
+            engine is Engine.MAGEMIN
+            and magemin_native_formula
+            and observed_reference_phase is Phase.L
+        )
+    ):
+        return "phase"
+    if (
+        reference.value.kind is not ValueKind.POINT
+        or reference.value.point is None
+        or reference.value.point <= 0
+    ):
+        return "point"
+    if _source_polymorph_is_rejected(standard_state.endmember.polymorph):
+        return "rejected_polymorph"
+    return None
+
+
 def fusion_comparison_reference(
     reference: Observation, *, engine: Engine | None = None
 ) -> Observation:
@@ -4974,17 +5040,10 @@ def _fusion_comparison_reference_with_verdict(
                 ),
                 None,
             )
-    if (
-        reference.admission.status is not AdmissionStatus.ADMITTED
-        or not isinstance(identity, Identity)
-        or quantity_token(identity) is not Quantity.ACTIVITY
-        or identity.reference_state is None
-        or not identity.reference_state.is_value
-        or not isinstance(identity.reference_state.value, StandardState)
-    ):
-        return reference, None
-    standard_state = identity.reference_state.value
-    if standard_state.convention is ReferenceStateConvention.TEMKIN:
+    # Same gates the readiness clause reads. Temkin still attaches its notice;
+    # every other block is the unchanged return this owner already had.
+    block = _fusion_comparison_bridge_block(reference, engine=engine)
+    if block == "temkin":
         # Only the iron-saturated Fe(1-x)O(l) shape above has an owner path.
         notice = Notice(
             kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
@@ -5003,6 +5062,9 @@ def _fusion_comparison_reference_with_verdict(
             ),
             None,
         )
+    if block is not None:
+        return reference, None
+    standard_state = identity.reference_state.value
     formula = standard_state.endmember.formula
     observed_reference_phase = phase_token(standard_state.endmember)
     magemin_native_reference = any(
@@ -5011,31 +5073,6 @@ def _fusion_comparison_reference_with_verdict(
         )
         for notice in reference.notices
     )
-    magemin_native_formula = False
-    if engine is Engine.MAGEMIN:
-        from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
-
-        magemin_native_formula = formula in MAGEMIN_NATIVE_MELT_ACTIVITIES
-    if (
-        identity.species.formula != formula
-        or standard_state.component_basis != formula
-        or standard_state.convention is not ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
-        or (
-            observed_reference_phase is not Phase.CR
-            and not (
-                engine is Engine.MAGEMIN
-                and magemin_native_formula
-                and observed_reference_phase is Phase.L
-            )
-        )
-        or reference.value.kind is not ValueKind.POINT
-        or reference.value.point is None
-        or reference.value.point <= 0
-    ):
-        return reference, None
-
-    if _source_polymorph_is_rejected(standard_state.endmember.polymorph):
-        return reference, None
 
     if engine is not None:
         from simulator.battery.waypoints import MELT_ACTIVITY_ENGINES

@@ -316,7 +316,98 @@ def _reference_labels(state: StandardState, reported: str) -> tuple[str, str]:
     )
 
 
-def _unconverted_reference_clause(state: StandardState, reported: str) -> str:
+def _fusion_bridge_block(observation, engine: str | None) -> str | None:
+    """Gate from the fusion owner, or None when that owner would convert.
+
+    The token is ``_fusion_comparison_bridge_block``. This readiness path
+    does not keep a second copy of those conditions.
+    """
+
+    if observation is None:
+        return "no_observation"
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import _fusion_comparison_bridge_block
+
+    parsed = None
+    if engine is not None:
+        try:
+            parsed = Engine(engine)
+        except ValueError:
+            parsed = None
+    return _fusion_comparison_bridge_block(observation, engine=parsed)
+
+
+def _fusion_block_clause(block: str, state: StandardState, observation) -> str:
+    """Name the gate that stopped the fusion owner, in the owner's order."""
+
+    formula = state.endmember.formula
+    if block == "not_activity":
+        from simulator.battery.enums import Quantity
+        from simulator.battery.identity import quantity_token
+
+        quantity = None
+        identity = getattr(observation, "identity", None)
+        if identity is not None:
+            quantity = quantity_token(identity)
+        if quantity is Quantity.ACTIVITY_COEFFICIENT or quantity is None:
+            return (
+                "fusion bridge converts activities only; "
+                "no owned solid-to-liquid coefficient conversion"
+            )
+        return (
+            "fusion bridge converts activities only; "
+            f"no owned solid-to-liquid {quantity.value} conversion"
+        )
+    if block == "basis":
+        return (
+            "fusion bridge requires component_basis equal to the formula; "
+            f"basis {state.component_basis} is not {formula}"
+        )
+    if block == "species":
+        species = "unknown"
+        identity = getattr(observation, "identity", None)
+        if identity is not None and identity.species is not None:
+            species = identity.species.formula
+        return (
+            "fusion bridge requires the measured species to be the formula; "
+            f"species {species} is not {formula}"
+        )
+    if block == "point":
+        return (
+            "fusion bridge converts a positive activity point only; "
+            "no owned conversion of a non-positive point"
+        )
+    if block == "not_admitted":
+        return "fusion bridge converts admitted activities only"
+    if block == "phase":
+        return (
+            "fusion bridge converts a crystal reference or a MAGEMin native "
+            "liquid; this phase blocks it"
+        )
+    if block == "convention":
+        return "fusion bridge converts a Raoultian pure-endmember reference only"
+    if block == "rejected_polymorph":
+        return "fusion bridge does not convert a rejected source polymorph"
+    if block == "not_identity":
+        return "fusion bridge converts an identity activity only"
+    if block == "no_reference_state":
+        return "fusion bridge requires a printed standard-state reference"
+    if block == "temkin":
+        return "no owned Temkin-reference conversion"
+    if block == "no_observation":
+        return (
+            "fusion bridge gates were not read; this request has no observation"
+        )
+    return "no owned reference-state conversion"
+
+
+def _unconverted_reference_clause(
+    state: StandardState,
+    reported: str,
+    *,
+    observation=None,
+    engine: str | None = None,
+) -> str:
     """Name the quantity this contract does not own.
 
     Premise: under d-460 a pure-substance reference difference is a conversion
@@ -330,7 +421,9 @@ def _unconverted_reference_clause(state: StandardState, reported: str) -> str:
     dimensionless and the activity stays dimensionless. Sanity: ΔG_fus is
     0 at the JANAF crossing, so the factor is 1. This gap does not multiply
     by that factor again. A row that still reaches it was not converted,
-    and the clause names the missing quantity.
+    and the clause names the missing quantity. The ownership sentence is
+    emitted only when ``_fusion_comparison_bridge_block`` is None: that is
+    the row the fusion owner would convert. Any other token names that gate.
     """
 
     formula = state.endmember.formula
@@ -349,29 +442,43 @@ def _unconverted_reference_clause(state: StandardState, reported: str) -> str:
     )
     if phase is Phase.CR:
         if owned_fusion:
-            return (
-                "JANAF fusion comparison owns this solid reference "
-                "and was not applied"
-            )
+            block = _fusion_bridge_block(observation, engine)
+            if block is None:
+                return (
+                    "JANAF fusion comparison owns this solid reference "
+                    "and was not applied"
+                )
+            return _fusion_block_clause(block, state, observation)
         return f"missing JANAF fusion table pair for {formula}"
     if phase is Phase.G:
         return "no owned conversion from a gas reference"
     if phase is Phase.L and reported.startswith("typed-"):
         return f"no owned map from {formula} onto a reported endmember"
     if phase is Phase.L and owned_fusion and reported == "raoultian_native_crystal_activity":
-        return "liquid-to-crystal JANAF fusion comparison was not applied"
+        block = _fusion_bridge_block(observation, engine)
+        if block is None:
+            return "liquid-to-crystal JANAF fusion comparison was not applied"
+        return _fusion_block_clause(block, state, observation)
     if phase is Phase.L:
         return f"no owned conversion onto {reported}"
     return "no owned reference-state conversion"
 
 
-def _reference_gap(state: StandardState, reported: str) -> ReadinessGap:
-    row, engine = _reference_labels(state, reported)
-    clause = _unconverted_reference_clause(state, reported)
+def _reference_gap(
+    state: StandardState,
+    reported: str,
+    *,
+    observation=None,
+    engine: str | None = None,
+) -> ReadinessGap:
+    row, engine_side = _reference_labels(state, reported)
+    clause = _unconverted_reference_clause(
+        state, reported, observation=observation, engine=engine,
+    )
     return ReadinessGap(
         "reference_state",
         GapReason.REFERENCE_STATE_MISMATCH,
-        (f"{row}; {clause}", engine),
+        (f"{row}; {clause}", engine_side),
     )
 
 
@@ -636,7 +743,9 @@ def melt_activity_requests(
                 results.append(_not_applicable(
                     provenance,
                     engine,
-                    (_reference_gap(state, engine_side),),
+                    (_reference_gap(
+                        state, engine_side, observation=observation, engine=engine,
+                    ),),
                 ))
                 continue
             results.append(_not_applicable(provenance, engine))
@@ -685,7 +794,9 @@ def melt_activity_requests(
             results.append(_not_applicable(
                 provenance,
                 engine,
-                (_reference_gap(state, engine_side),),
+                (_reference_gap(
+                    state, engine_side, observation=observation, engine=engine,
+                ),),
             ))
             continue
         if engine_status is not ReadinessStatus.READY:
