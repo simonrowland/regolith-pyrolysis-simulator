@@ -340,13 +340,21 @@ def r11_inputs():
 
 
 def test_r11_area_shape_and_documented_schedule(fig3_source, r11_inputs):
-    from simulator.battery.residue import _mass_loss_area_inputs, _mass_loss_thermal_segments
+    from simulator.battery.residue import (
+        _duration_seconds_with_source,
+        _mass_loss_area_inputs,
+        _mass_loss_thermal_segments,
+    )
 
     row, experiment = r11_inputs
     assert _mass_loss_area_inputs(experiment, row, fig3_source) == pytest.approx(
         (0.0000913, 0.0000800, 0.10)
     )
-    maximum, duration, segments = _mass_loss_thermal_segments(experiment, 2073.15)
+    duration_s, _duration_source = _duration_seconds_with_source(experiment, row)
+    assert duration_s == 5400.0
+    maximum, duration, segments = _mass_loss_thermal_segments(
+        experiment, 2073.15, duration_s
+    )
     assert (maximum, duration) == (1173.15, 3600.0)
     assert sum(seconds for _, seconds in segments) == pytest.approx(9300.0)
     assert (1673.15, 1200.0) in segments

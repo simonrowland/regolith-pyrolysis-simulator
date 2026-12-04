@@ -12900,6 +12900,7 @@ def _predict_mass_loss_with_residue(
             refusal = RefusalReason.ATTEMPTED_UNAVAILABLE
             execution = ExecutionState.ATTEMPTED_UNAVAILABLE
         detail: dict[str, object] = {"reason": reason, "detail": exc.detail}
+        detail.update(_residue_exception_provenance(exc))
         if reason.endswith("_not_stated"):
             detail["missing_input"] = exc.detail
         elif reason in {"evaporation_coefficients_not_sourced", "alpha_not_sourced"}:
@@ -12927,6 +12928,7 @@ def _predict_mass_loss_with_residue(
             "engine": engine.value,
             "detail": exc.detail,
         }
+        detail.update(_residue_exception_provenance(exc))
         payload = getattr(exc, "below_threshold_omissions", None)
         if isinstance(payload, str) and payload:
             detail["below_threshold_omissions"] = payload

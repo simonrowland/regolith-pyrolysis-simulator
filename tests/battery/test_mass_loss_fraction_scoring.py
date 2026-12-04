@@ -647,7 +647,7 @@ def test_mendybaev_func5_keeps_serialization_equivalent_table1_start() -> None:
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
 def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
-    mass_loss_rows, unity_alpha_records, monkeypatch,
+    mass_loss_rows, monkeypatch,
 ) -> None:
     import simulator.battery.residue as residue_module
 
@@ -675,7 +675,7 @@ def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
         experiment=_richter_rep5_run(experiment),
     )
 
-    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
+    _assert_evaporation_coefficients_not_sourced(prediction)
     assert not any(
         notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
         for notice in prediction.notices
@@ -704,7 +704,7 @@ def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
 
 @pytest.mark.usefixtures("without_sourced_alpha_context")
 def test_unknown_mass_loss_method_default_is_flagged_before_preheat_refusal(
-    mass_loss_rows, unity_alpha_records,
+    mass_loss_rows,
 ) -> None:
     richter, experiment, *_ = mass_loss_rows
     experiment = replace(_richter_rep5_run(experiment), method=None)
@@ -713,13 +713,51 @@ def test_unknown_mass_loss_method_default_is_flagged_before_preheat_refusal(
         Engine.OPENIMCC, richter, experiment=experiment
     )
 
-    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
+    _assert_evaporation_coefficients_not_sourced(prediction)
     assert any(
         notice.kind is NoticeKind.FALLBACK
         and notice.reason.startswith("mass_loss_method_assumption:")
         and "kinetic upper bound" in notice.reason
         for notice in prediction.notices
     )
+
+
+@pytest.mark.usefixtures("without_sourced_alpha_context")
+def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
+    mass_loss_rows,
+) -> None:
+    richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
+        mass_loss_rows
+    )
+
+    prediction = predict_with_engine(
+        Engine.OPENIMCC,
+        richter,
+        experiment=_richter_rep5_run(experiment),
+    )
+
+    _assert_evaporation_coefficients_not_sourced(prediction)
+    assert prediction.notices == ()
+    context = load_score_context(sources=("kems-010-richter-2007",))
+    context = replace(
+        context,
+        experiments={
+            **context.experiments,
+            experiment.experiment_id: _richter_rep5_run(experiment),
+        },
+    )
+    scored, _candidate = compile_residual(
+        richter,
+        Engine.OPENIMCC,
+        context=context,
+        prediction=prediction,
+        comparison_ids={richter.observation_id},
+    )
+    assert scored.status is ResidualStatus.REFUSED
+    assert scored.numeric is None
+    assert scored.refusal is not None
+    assert scored.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    assert scored.refusal.detail["reason"] == "evaporation_coefficients_not_sourced"
 
 
 def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:

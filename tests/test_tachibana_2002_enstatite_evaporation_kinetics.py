@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -427,6 +428,14 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             observation=tachibana_row,
         )
     assert row_refusal.value.reason == "residue_method_unsupported"
+    with pytest.raises(ResidueInventoryRefusal) as other_h2_refusal:
+        predict_mass_loss_fraction(
+            "internal-analytical",
+            result.experiments[tachibana_row.experiment_id],
+            temperature_K=float(tachibana_row.identity.temperature_K.value),
+            observation=replace(tachibana_row, source_id="other-h2-work"),
+        )
+    assert other_h2_refusal.value.reason == "residue_method_unsupported"
     assert row_refusal.value.provenance == {
         "duration_s": 28800.0,
         "duration_source": duration_source,

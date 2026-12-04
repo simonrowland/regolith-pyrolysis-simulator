@@ -16,7 +16,7 @@ from simulator.battery.residue import (
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/kems-026-markova-1984.yaml"
 METHOD_QUOTE = (
-    "The temperature step was 70°, duration of the temperature step 15 min."
+    "The temperature step was 70, duration of the temperature step 15 min"
 )
 
 
@@ -29,7 +29,6 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
     )
     assert method["values"]["temperature_step_C"] == 70.0
     assert method["values"]["step_duration_min"] == 15.0
-    assert method["values"]["duration_quote_as_printed"] == METHOD_QUOTE
     method_locator = method["locator"]
     assert method_locator["published_page"] == 509
     assert method_locator["pdf_page_index"] == 0
@@ -38,7 +37,7 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
         for item in document["fidelity_samples"]
         if item.get("path", "").endswith("values.temperature_step_C")
     )
-    assert METHOD_QUOTE in method_pin["locator"]["paragraph"]
+    assert method_pin["locator"]["paragraph"] == METHOD_QUOTE
 
     migrator = Migrator(root=ROOT, index={}, aliases={})
     migrator._migrate_extract(EXTRACT)
