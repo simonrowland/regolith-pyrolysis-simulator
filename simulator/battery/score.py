@@ -26164,7 +26164,7 @@ def _legacy_bucket(row: Mapping[str, object]) -> str:
         return "refused"
     if status in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}:
         return "scored"
-    return "excluded"
+    return "no_band"
 
 
 def load_legacy_score_rows(root: Path | None = None) -> list[dict[str, object]]:

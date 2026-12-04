@@ -550,11 +550,95 @@ def test_same_element_reaction_with_different_phase_is_not_definitional():
     assert attempt.value is not None
 
 
+def test_nonreference_crystal_allotrope_is_not_definitional():
+    """Ca-003 beta at 298.15 K is not the alpha reference species."""
+
+    from simulator.battery.compilation_tier import _reaction_label
+    from simulator.battery.enums import ResidualExclusionKind
+    from simulator.battery.generators.janaf import (
+        _element_reference_state,
+        _formation_basis_at_temperature,
+    )
+    from simulator.battery.migrate import make_species
+    from simulator.battery.records import polymorph_token
+
+    temperature = Decimal("298.15")
+    reference_state, _count, _locator, _note, _convention = (
+        _element_reference_state("Ca", temperature)
+    )
+    assert reference_state.is_value
+    reference = reference_state.value
+    assert polymorph_token(reference) is Polymorph.ALPHA
+    beta = make_species("Ca", State.of(Phase.CR), State.of(Polymorph.BETA))
+    basis = _formation_basis_at_temperature("Ca", beta, temperature)
+    assert basis.reaction.is_value
+    label = _reaction_label(basis.reaction.value)
+    assert label != "Ca(cr) -> Ca(cr)"
+    assert "Ca(cr,alpha)" in label
+    assert "Ca(cr,beta)" in label
+    identity = replace(
+        F.o2_identity(temperature),
+        quantity=Quantity.DELTA_FH,
+        species=beta,
+        reaction=basis.reaction,
+        formation_elements=basis.formation_elements,
+    )
+    observation = F.observation(
+        "ca-003-beta-298",
+        "exp-1",
+        identity,
+        Decimal("1.056"),
+    )
+    attempt = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, observation)
+    assert attempt.exclusion is None
+
+    control = replace(
+        identity,
+        species=reference,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(reference, Fraction(1)),
+                    ReactionTerm(reference, Fraction(-1)),
+                )
+            )
+        ),
+    )
+    control_observation = F.observation(
+        "ca-alpha-identity-298",
+        "exp-1",
+        control,
+        Decimal(0),
+    )
+    control_attempt = predict_thermo_attempt(
+        Engine.INTERNAL_ANALYTICAL, control_observation
+    )
+    assert control_attempt.exclusion is not None
+    assert (
+        control_attempt.exclusion.kind
+        is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+    )
+    assert control_attempt.exclusion.reaction != "Ca(cr) -> Ca(cr)"
+    assert "Ca(cr,alpha)" in control_attempt.exclusion.reaction
+    assert "beta" not in control_attempt.exclusion.reaction
+
+
 @pytest.mark.parametrize("quantity", (Quantity.CP, Quantity.S))
 def test_definitional_species_nonformation_thermo_remains_scored(quantity):
+    species = Species("O2", Phase.G)
+    legal = replace(_gas_thermo("O2", quantity, Decimal("298.15")), species=species)
+    # Cp and S permit reaction only as not_applicable. The formation gate
+    # still has to see the identity reaction; stripping it would skip the gate.
     identity = replace(
-        _gas_thermo("O2", quantity, Decimal("298.15")),
-        reaction=State.not_applicable("not a formation quantity"),
+        legal,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(species, Fraction(1)),
+                    ReactionTerm(species, Fraction(-1)),
+                )
+            )
+        ),
     )
     predicted = F.observation(
         f"o2-{quantity.value}-298", "exp-1", identity, Decimal(0)
@@ -562,7 +646,10 @@ def test_definitional_species_nonformation_thermo_remains_scored(quantity):
     attempt = predict_thermo_attempt(Engine.NASA_CEA_9, predicted)
     assert attempt.exclusion is None
     assert attempt.value is not None
-    observation = replace(predicted, value=Value.point_of(attempt.value))
+    observation = replace(
+        F.observation(f"o2-{quantity.value}-298-scored", "exp-1", legal, Decimal(0)),
+        value=Value.point_of(attempt.value),
+    )
     residual, _ = compile_residual(
         observation,
         Engine.NASA_CEA_9,
@@ -7215,7 +7302,7 @@ def test_compilation_tier_is_beside_measured_and_same_source_is_flagged() -> Non
         "out-of-band | n no band | n same-source |"
     ) in compilation_report
     assert (
-        f"`compilations-janaf` | `delta_fG` | 1 | 1 | 0 | "
+        f"`compilations-janaf` | `delta_fG` | 1 | 1 | 0 | 0 | "
         f"{abs(residual.numeric.value)}"
     ) in compilation_report
     summary = next(
@@ -7329,7 +7416,7 @@ def test_out_of_range_reaction_is_not_formation_gibbs() -> None:
     )
     census = report.split("## Refusal census", 1)[1].split("## Admission", 1)[0]
     assert "ellingham-formation-outside-segment" not in census
-    assert "| internal-analytical | 1 | 1 |" in report
+    assert "| internal-analytical | 1 | 0 | 1 | 0 |" in report
     beta = F.oxide_identity(
         "Na2O",
         Phase.CR,

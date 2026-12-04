@@ -25,9 +25,9 @@ silicate anions. For pure FeO both fractions are one, so `a_FeO = 1`.
 `exclusion` object with `kind = "definitional-identity"`, a human-readable
 `reason`, and the resolved `reaction`. It has no numeric or refusal payload
 and is never score eligible. This exclusion is used for elemental formation
-identities whose formula and phase match the JANAF reference state at the
-observation temperature. It applies to ΔfH, ΔfG, and log Kf only; other
-properties for that species remain ordinary comparisons. Older residuals omit
+identities whose formula, phase, polymorph, and charge match the JANAF
+reference species at the observation temperature. It applies to ΔfH, ΔfG, and
+log Kf only; other properties for that species remain ordinary comparisons. Older residuals omit
 the optional `exclusion` field and retain their existing status tokens.
 
 For Distin, keep the measured reference distinct from that model

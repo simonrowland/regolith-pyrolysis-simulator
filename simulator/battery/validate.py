@@ -2715,7 +2715,8 @@ def _validate_residual_with_indexes(
                 _issue(
                     f"{path}.score_eligible",
                     RefusalReason.CONDITIONAL_FIELD,
-                    "score_eligible cannot be true when status is refused",
+                    "score_eligible cannot be true when status is "
+                    f"{residual.status.value}",
                 )
             )
         if reference is not None:

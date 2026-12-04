@@ -1230,7 +1230,9 @@ def test_borisov_redox_headline_is_unknown_pending_kc91_registration(tmp_path):
     )
     assert fit_row[2] == "unknown"
     assert fit_row[3] == "31"
-    assert fit_row[5] == fit_row[6] == "0"
+    assert fit_row[4] == "31"
+    assert fit_row[5] == "0"
+    assert fit_row[6] == fit_row[7] == "0"
 
     measured_completed = subprocess.run(
         [
@@ -1389,12 +1391,14 @@ def test_borisov_redox_headline_paths_keep_unknown_source_relation(tmp_path):
         for line in report.splitlines()
         if line.startswith("| redox | internal-analytical | ")
         if (parts := [part.strip() for part in line.strip("|").split("|")])
-        and len(parts) == 15
+        and len(parts) == 16
     }
     assert set(report_rows) == {"unknown"}
     unknown_row = report_rows["unknown"]
     assert unknown_row[3] == "31"
-    assert unknown_row[5] == unknown_row[6] == "0"
+    assert unknown_row[4] == "31"
+    assert unknown_row[5] == "0"
+    assert unknown_row[6] == unknown_row[7] == "0"
 
     measured_completed = subprocess.run(
         [

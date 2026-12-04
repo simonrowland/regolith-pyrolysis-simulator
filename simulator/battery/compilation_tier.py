@@ -1211,10 +1211,11 @@ def _reaction_label(reaction) -> str:
             if (term.coefficient > 0) != positive:
                 continue
             phase = phase_token(term.species)
-            species = (
-                f"{term.species.formula}({phase.value})"
-                if phase is not None
-                else term.species.formula
+            poly = polymorph_token(term.species)
+            species = _element_basis_label(
+                term.species.formula,
+                phase,
+                None if poly is None else poly.value,
             )
             coefficient = abs(term.coefficient)
             terms.append(
@@ -1232,7 +1233,13 @@ def _definitional_identity_exclusion(
     reaction,
     temperature_K: Decimal,
 ) -> ResidualExclusion | None:
-    """Identify a net-zero elemental formation reaction in its JANAF state."""
+    """Identify a net-zero elemental formation reaction in its JANAF species.
+
+    The reference species is the one ``_element_reference_state`` returns,
+    allotrope included. A crystal form that is not that species stays scored.
+    An unknown reference, including an exact transition where both phases
+    apply, returns None.
+    """
 
     target = identity.species
     if target is None:
@@ -1247,11 +1254,7 @@ def _definitional_identity_exclusion(
         or charge_value(target) != 0
         or composition is None
         or len(composition) != 1
-        or any(
-            not _is_formation_target_species(identity, term.species)
-            or charge_value(term.species) != 0
-            for term in reaction.terms
-        )
+        or any(charge_value(term.species) != 0 for term in reaction.terms)
         or sum((term.coefficient for term in reaction.terms), Fraction(0)) != 0
     ):
         return None
@@ -1265,18 +1268,62 @@ def _definitional_identity_exclusion(
     if not reference_state.is_value:
         return None
     reference_species = reference_state.value
-    if (
-        reference_species.formula != target.formula
-        or phase_token(reference_species) is not target_phase
+
+    def matches(species: Species) -> bool:
+        return (
+            species.formula == reference_species.formula
+            and phase_token(species) is phase_token(reference_species)
+            and polymorph_token(species) is polymorph_token(reference_species)
+            and charge_value(species) == charge_value(reference_species)
+        )
+
+    if not matches(target) or any(
+        not matches(term.species) for term in reaction.terms
     ):
         return None
+    phase = phase_token(reference_species)
+    poly = polymorph_token(reference_species)
+    label = _element_basis_label(
+        reference_species.formula,
+        phase,
+        None if poly is None else poly.value,
+    )
     return ResidualExclusion(
         kind=ResidualExclusionKind.DEFINITIONAL_IDENTITY,
         reason=(
-            f"{target.formula}({target_phase.value}) is the elemental reference "
+            f"{label} is the elemental reference "
             f"state at {temperature_K} K and the formation reaction has zero net extent"
         ),
         reaction=_reaction_label(reaction),
+    )
+
+
+def _point_is_definitional(identity: Identity) -> bool:
+    """Whether this point's own formation reaction is a definitional identity.
+
+    Counted once per point, on the same grain as reachable. Engines are not
+    asked: a predict= census fans one point out over the whole engine set.
+    """
+
+    quantity = quantity_token(identity)
+    if quantity not in FORMATION_QUANTITIES:
+        return False
+    temperature = identity.temperature_K
+    if (
+        not isinstance(temperature, State)
+        or not temperature.is_value
+        or temperature.value is None
+    ):
+        return False
+    temperature_K = as_decimal(temperature.value)
+    if temperature_K <= 0:
+        return False
+    reaction = _explicit_reaction(identity)
+    if reaction is None:
+        return False
+    return (
+        _definitional_identity_exclusion(identity, reaction, temperature_K)
+        is not None
     )
 
 
@@ -6346,6 +6393,10 @@ def compilation_tier_census(
             row = bucket(family, token.value if token is not None else "unknown")
             row["reachable"] += 1
             reachable += 1
+            if isinstance(point.identity, Identity) and _point_is_definitional(
+                point.identity
+            ):
+                row["definitional"] += 1
 
     for residual in scored_residuals:
         observation = reference_observation(context.observations, residual.reference)
@@ -6365,7 +6416,6 @@ def compilation_tier_census(
         if residual.execution.state is ExecutionState.PRODUCED:
             row["engine_values"] += 1
         if residual.status is ResidualStatus.EXCLUDED:
-            row["definitional"] += 1
             continue
         if residual.numeric is None or residual.status is ResidualStatus.REFUSED:
             if residual.refusal is not None:
