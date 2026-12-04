@@ -42,6 +42,7 @@ from simulator.battery.enums import (
     NoticeKind,
     PerBasis,
     Phase,
+    PhaseRole,
     Polymorph,
     Quantity,
     QUANTITY_UNITS,
@@ -5534,6 +5535,105 @@ def test_static_equilibrium_pressure_sums_valid_reported_components() -> None:
     assert prediction.value is not None
     assert float(prediction.value) == pytest.approx(33991.26166001457)
     assert prediction.unit == "Pa"
+
+
+@pytest.mark.parametrize(
+    ("quantity", "formula", "sample_phase", "phase_role"),
+    (
+        (
+            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+            "SiO2",
+            Phase.L,
+            PhaseRole.SLAG,
+        ),
+        (Quantity.ACTIVITY, "Mn", Phase.L, PhaseRole.METAL),
+        (Quantity.ACTIVITY, "Cr2O3", Phase.CR, None),
+    ),
+    ids=("phase-composition", "metal-activity", "crystalline-oxide-activity"),
+)
+def test_static_equilibrium_non_slag_melt_rows_refuse_before_predictor(
+    quantity: Quantity,
+    formula: str,
+    sample_phase: Phase,
+    phase_role: PhaseRole | None,
+) -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    identity = replace(
+        F.activity_identity(formula=formula, component_basis=formula),
+        quantity=quantity,
+        species=Species(
+            formula,
+            sample_phase,
+            polymorph=(
+                State.unknown("source does not state polymorph")
+                if sample_phase is Phase.CR
+                else None
+            ),
+        ),
+        phase_role=None if phase_role is None else State.of(phase_role),
+    )
+    reference = F.observation(
+        f"static-method-{quantity.value}-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.5"),
+        source_id="static-source",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert calls == []
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.detail["reason"] == (
+        "static_equilibrium_method_is_vapour_rail_only"
+    )
+
+
+def test_rein_chipman_slag_silica_activity_reaches_predictor() -> None:
+    experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
+    # The extract omits phase_role; its SiO2 activity is from the slag phase.
+    identity = F.activity_identity(formula="SiO2", component_basis="SiO2")
+    reference = F.observation(
+        "rein_chipman_1965_fig2_sio2_1600_low",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.07943"),
+        source_id="rein-chipman-1965-sio2-cao-mgo-al2o3",
+    )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.07943"), observation.identity)
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=ScoreContext(
+            works={},
+            experiments={experiment.experiment_id: experiment},
+            observations={reference.observation_id: reference},
+        ),
+        predict=predict,
+    )
+
+    assert residual.rail is Rail.MELT_ACTIVITY
+    assert calls == [Engine.INTERNAL_ANALYTICAL]
 
 
 def test_static_equilibrium_melt_activity_reaches_predictor() -> None:

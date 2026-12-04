@@ -8,6 +8,9 @@ from pathlib import Path
 import pytest
 import yaml
 
+from simulator.battery.enums import PhaseRole
+from simulator.battery.migrate import Migrator
+
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/barcza-1979-mn-slag-metal-equilibrium.yaml"
@@ -56,6 +59,25 @@ def test_barcza_table_vi_is_bound_to_independent_render_transcription() -> None:
     context["values"]["rows_as_printed"][0]["cells"][0] = "7,01"
     with pytest.raises(AssertionError):
         _assert_context_grid_matches_render(changed_extract, TABLE_VI_CONTEXT, headers, grid, 13)
+
+
+def test_table_v_activity_phase_labels_migrate_to_identity() -> None:
+    migrator = Migrator(root=ROOT, index={}, aliases={})
+    migrator._migrate_extract(EXTRACT)
+
+    expected_roles = {
+        "barcza_1979_table_v_slag_MnO_activity": PhaseRole.SLAG,
+        "barcza_1979_table_v_slag_SiO2_activity": PhaseRole.SLAG,
+        "barcza_1979_table_v_alloy_Mn_activity": PhaseRole.METAL,
+        "barcza_1979_table_v_alloy_Si_activity": PhaseRole.METAL,
+    }
+    for observation_id, expected_role in expected_roles.items():
+        row = migrator.result.observations[
+            f"barcza-1979-mn-slag-metal-equilibrium::{observation_id}"
+        ]
+        assert row.identity.phase_role is not None
+        assert row.identity.phase_role.is_value
+        assert row.identity.phase_role.value is expected_role
 
 
 def test_barcza_table_iii_is_bound_to_independent_render_transcription() -> None:
