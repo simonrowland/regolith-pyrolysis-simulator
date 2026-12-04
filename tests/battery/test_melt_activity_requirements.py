@@ -900,6 +900,41 @@ def test_reference_mismatch_names_the_missing_quantity():
     )
 
 
+def test_magemin_omitted_dimer_keeps_the_squared_crystal():
+    """An omitted AlO1.5 or CrO1.5 solid squares onto the dimer and stays a crystal.
+
+    MAGEMin has no native melt activity for Al2O3 or Cr2O3. The rewritten
+    formula is absent, so the owner returns that squared crystal. Indexing
+    the native table with the rewritten formula raises KeyError.
+    """
+
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import (
+        REFERENCE_POLYMORPH_INFERRED_REASON,
+        fusion_comparison_reference,
+    )
+    from tests.battery.test_d338_reference_polymorph import _omitted_solid
+
+    rows = (
+        ("AlO1.5", "0.0253", Decimal("0.00064009")),
+        ("CrO1.5", "0.2", Decimal("0.04")),
+    )
+    for formula, printed, squared in rows:
+        reference = _omitted_solid(
+            formula, Decimal("1873"), "polymorph not named", point=printed,
+        )
+        comparison = fusion_comparison_reference(reference, engine=Engine.MAGEMIN)
+        assert comparison.value.point == squared
+        assert (
+            comparison.identity.reference_state.value.endmember.phase.value
+            is Phase.CR
+        )
+        assert any(
+            notice.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
+            for notice in comparison.notices
+        )
+
+
 def test_accepted_reference_is_named_on_the_payload():
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
