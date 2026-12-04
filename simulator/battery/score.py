@@ -334,7 +334,8 @@ from simulator.battery.validate import (
 from simulator.battery.validity import (
     GateCheck,
     GateOutcome,
-    KEMS_GEOMETRY_FACTS,
+    _missing_apparatus_fact,
+    _require_gate_check,
     _calibration_grounded,
     _partial_pressure_observations_by_experiment,
     apparatus_geometry_interval_notice,
@@ -2164,77 +2165,6 @@ def _initial_charge_composition_notice(reference: Observation) -> Notice | None:
     )
 
 
-def _require_gate_check(check: object) -> GateCheck:
-    if not isinstance(check, GateCheck) or not isinstance(
-        getattr(check, "passed", None), bool
-    ):
-        raise TypeError("invalid gate check: expected GateCheck with boolean passed")
-    return check
-
-
-def _missing_apparatus_fact(
-    check: GateCheck,
-    *,
-    allow_calibration: bool,
-    allow_missing_calibration: bool = False,
-    allow_missing_geometry: bool = False,
-    allow_unknown_method: bool,
-) -> str | None:
-    check = _require_gate_check(check)
-    name = check.name
-    detail = check.detail
-    if not isinstance(detail, Mapping):
-        detail = {}
-    if (
-        name == "method"
-        and not check.passed
-        and allow_unknown_method
-    ):
-        return "method_unknown"
-    if name == "background_pressure_stated" and not check.passed:
-        return "background_pressure"
-    if name == "orifice_knudsen" and not check.passed:
-        reason = str(detail.get("reason") or "").casefold()
-        if "unknown" in reason or "not published" in reason or "missing" in reason:
-            return "orifice_knudsen"
-        return None
-    if name == "background_pressure" and not check.passed:
-        # A stated high or straddling background is an explicit invalid input,
-        # not an unverified apparatus fact.
-        return None
-    if (
-        name == "kems_calibration"
-        and allow_missing_calibration
-        and not check.passed
-    ):
-        missing = detail.get("missing")
-        if isinstance(missing, (list, tuple, set)) and set(missing) == {"calibration"}:
-            return "calibration"
-    if name == "in_cell_partial_pressure_sum" and not check.passed:
-        if detail.get("printed_partial_pressure_sum_Pa") is None:
-            return "in_cell_partial_pressure_sum"
-        return None
-    if name == "geometry_determinants":
-        missing = detail.get("missing")
-        if detail.get("invalid"):
-            return None
-        if (
-            allow_calibration
-            and isinstance(missing, (list, tuple, set))
-            and set(missing) == {"calibration"}
-        ):
-            return "calibration"
-        missing_geometry = set(KEMS_GEOMETRY_FACTS)
-        if (
-            allow_missing_geometry
-            and isinstance(missing, (list, tuple, set))
-            and bool(missing)
-            and set(missing) <= missing_geometry
-        ):
-            return "geometry_determinants"
-    return None
-
-
 def _has_calibration_not_grounded(checks: Iterable[GateCheck]) -> bool:
     for candidate in checks:
         check = _require_gate_check(candidate)
@@ -2253,7 +2183,7 @@ def _unverified_apparatus_notices(
     experiment: Experiment | None,
     gates: GateOutcome,
 ) -> tuple[Notice, ...]:
-    """Return apparatus notices for KEMS rows."""
+    """Flag missing apparatus evidence on vapour and melt-activity rows."""
 
     if experiment is None:
         return ()
@@ -2265,6 +2195,12 @@ def _unverified_apparatus_notices(
         return ()
     if reference.admission.status is not AdmissionStatus.ADMITTED:
         return ()
+    formula = identity.species.formula if identity.species is not None else ""
+    predict_and_flag = rail_for_quantity(quantity, species_formula=formula) in {
+        Rail.VAPOUR,
+        Rail.MELT_ACTIVITY,
+    }
+
     author_reported_pressure = (
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
@@ -2297,18 +2233,20 @@ def _unverified_apparatus_notices(
         and reference.evidence.class_.is_value
         and reference.evidence.class_.value is EvidenceClass.FIGURE_ONLY
     )
-    unknown_method_activity = (
+    quoted_activity = (
+        reference.evidence.class_.is_value
+        and reference.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+    )
+    unknown_method_melt_activity = (
         experiment.method.is_unknown
-        and gates.reason is RefusalReason.METHOD_UNKNOWN
-        and quantity is Quantity.ACTIVITY
-        and author_reported_activity
+        and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        and (author_reported_activity or quoted_activity)
         and typed_condensed_reference
     )
-    if not unknown_method_activity and (
-        not experiment.method.is_value
-        or experiment.method.value is not MethodToken.KNUDSEN_EFFUSION
-    ):
-        return ()
+    legacy_method_allowed = unknown_method_melt_activity or (
+        experiment.method.is_value
+        and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
+    )
     kems_activity = (
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
@@ -2319,12 +2257,6 @@ def _unverified_apparatus_notices(
         and quantity is Quantity.ACTIVITY
         and author_reported_activity
         and comparison_method_cell_constant_cancels(reference.provenance)
-    )
-    measured_pressure = (
-        quantity in {Quantity.P_SAT, Quantity.P_PARTIAL}
-        and author_reported_pressure
-        and reference.evidence.class_.is_value
-        and reference.evidence.class_.value in MEASURED_EVIDENCE
     )
     calibration_flagged_partial_pressure = (
         quantity is Quantity.P_PARTIAL
@@ -2341,16 +2273,24 @@ def _unverified_apparatus_notices(
         and author_reported_activity
         and _has_calibration_not_grounded(gates.checks)
     )
-    if not (
+    measured_pressure = (
+        quantity in {Quantity.P_SAT, Quantity.P_PARTIAL}
+        and author_reported_pressure
+        and reference.evidence.class_.is_value
+        and reference.evidence.class_.value in MEASURED_EVIDENCE
+    )
+    legacy_admission = (
         measured_pressure
         or figure_only_partial_pressure
         or kems_activity
         or comparison_activity
-        or unknown_method_activity
+        or unknown_method_melt_activity
         or calibration_flagged_partial_pressure
         or calibration_flagged_activity
-    ):
+    )
+    if not predict_and_flag and (not legacy_method_allowed or not legacy_admission):
         return ()
+
     allow_calibration = (
         author_reported_pressure
         or kems_activity
@@ -2367,7 +2307,11 @@ def _unverified_apparatus_notices(
             detail = {}
         if check.passed:
             if (
-                (allow_calibration or calibration_flagged_partial_pressure)
+                (
+                    predict_and_flag
+                    or allow_calibration
+                    or calibration_flagged_partial_pressure
+                )
                 and _has_calibration_not_grounded((check,))
             ):
                 missing["calibration_not_grounded"] = detail
@@ -2380,81 +2324,137 @@ def _unverified_apparatus_notices(
             continue
         fact = _missing_apparatus_fact(
             check,
+            experiment=experiment,
             allow_calibration=allow_calibration,
             allow_missing_calibration=kems_activity,
-            allow_missing_geometry=kems_activity,
-            allow_unknown_method=unknown_method_activity,
+            allow_missing_geometry=predict_and_flag or kems_activity,
+            allow_unknown_method=(
+                predict_and_flag and quantity is not Quantity.ACTIVITY_COEFFICIENT
+            )
+            or unknown_method_melt_activity,
         )
         if fact is None:
             return ()
         missing[fact] = detail
+        if fact == "calibration_not_grounded":
+            notice_text = detail.get("calibration_notice")
+            if isinstance(notice_text, str):
+                calibration_notice = notice_text
+            reason = detail.get("reason")
+            if isinstance(reason, str):
+                calibration_reason = reason
+    if unknown_method_melt_activity and "method_unknown" not in missing:
+        missing["method_unknown"] = {
+            "reason": "source does not state method",
+            "method_reason": experiment.method.reason,
+        }
     if not missing:
         return ()
     notices: list[Notice] = []
-    for fact in sorted(missing):
+    apparatus_missing = set(missing) - {"calibration_not_grounded"}
+    stated_default = (
+        "engine-native input path on the unchanged row; no method, apparatus, "
+        "or regime value is inferred"
+    )
+    if "calibration_not_grounded" in missing:
+        calibration_detail = missing["calibration_not_grounded"]
+        original_reason = calibration_notice or "Calibration is not grounded."
+        if calibration_reason:
+            original_reason += f" ({calibration_reason})"
+        notices.append(
+            Notice(
+                kind=NoticeKind.UNVERIFIED_APPARATUS,
+                affected_quantities=(quantity,),
+                reason=(
+                    f"calibration_not_grounded: original_reason={original_reason}; "
+                    "check_detail="
+                    f"{json.dumps(calibration_detail, sort_keys=True, default=str)}; "
+                    "authority=extrapolated; "
+                    f"default={stated_default}"
+                ),
+                origin=reference.observation_id,
+                authority=Authority.EXTRAPOLATED,
+            )
+        )
+
+    for fact in sorted(apparatus_missing):
         detail = missing[fact]
         if fact == "in_cell_partial_pressure_sum":
             pressure_detail = detail.get("pressure_sum_detail")
             if isinstance(pressure_detail, Mapping):
                 detail = pressure_detail
             original_reason = str(
-                detail.get("reason") or "printed in-cell pressure sum is unavailable"
+                detail.get("reason")
+                or "printed in-cell pressure sum is unavailable"
             )
             pressure_limit = detail.get("pressure_limit_Pa")
             limit_basis = detail.get("limit_basis")
             limit_source = detail.get("limit_source")
             regime_limit = (
-                f"{pressure_limit} Pa"
-                if pressure_limit is not None
-                else "unavailable"
+                f"{pressure_limit} Pa" if pressure_limit is not None else "unavailable"
             )
             limit_detail = "; ".join(
                 str(value) for value in (limit_source, limit_basis) if value
             )
             if limit_detail:
                 regime_limit += f" ({limit_detail})"
-            notices.append(
-                Notice(
-                    kind=NoticeKind.UNVERIFIED_APPARATUS,
-                    affected_quantities=(quantity,),
-                    reason=(
-                        f"apparatus_unverified:{fact}; original_reason={original_reason}; "
-                        "authority=extrapolated; "
-                        f"regime_limit={regime_limit}"
-                    ),
-                    origin=reference.observation_id,
-                    band=(
-                        f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
-                        if pressure_limit is not None
-                        else "free-molecular in-cell pressure limit unavailable"
-                    ),
-                    authority=Authority.EXTRAPOLATED,
-                )
-            )
-            continue
-        if fact == "calibration_not_grounded":
             reason = (
-                f"calibration_not_grounded: "
-                f"{calibration_notice or 'Calibration is not grounded.'}"
-                + (f" ({calibration_reason})" if calibration_reason else "")
+                "apparatus_unverified:in_cell_partial_pressure_sum; "
+                f"original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                "authority=extrapolated; "
+                f"regime_limit={regime_limit}; default={stated_default}"
             )
-        elif fact == "method_unknown" and unknown_method_activity:
+            band = (
+                f"free-molecular in-cell pressure sum <= {pressure_limit} Pa"
+                if pressure_limit is not None
+                else "free-molecular in-cell pressure limit unavailable"
+            )
+        elif fact == "method_unknown" and unknown_method_melt_activity:
+            published_quantity = (
+                "activity coefficient"
+                if quantity is Quantity.ACTIVITY_COEFFICIENT
+                else "activity"
+            )
+            original_reason = (
+                f"published {published_quantity} has a typed condensed reference "
+                "but its experiment method is not stated"
+            )
             reason = (
-                "method_unknown: published activity has a typed condensed "
-                "reference but its experiment method is not stated"
+                f"method_unknown: original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
             )
+            band = None
         elif fact == "method_unknown":
-            reason = "method_unknown: " + str(
+            original_reason = str(
                 detail.get("reason") or "pressure series method is not stated"
             )
+            reason = (
+                f"method_unknown: original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
+            )
+            band = None
         else:
-            reason = f"apparatus_unverified:{fact}"
+            original_reason = str(
+                detail.get("reason")
+                or ("unknown" if gates.reason is None else gates.reason.value)
+            )
+            reason = (
+                f"apparatus_unverified:{fact}; original_reason={original_reason}; "
+                f"check_detail={json.dumps(detail, sort_keys=True, default=str)}; "
+                f"authority=extrapolated; default={stated_default}"
+            )
+            band = None
         notices.append(
             Notice(
                 kind=NoticeKind.UNVERIFIED_APPARATUS,
                 affected_quantities=(quantity,),
                 reason=reason,
                 origin=reference.observation_id,
+                band=band,
+                authority=Authority.EXTRAPOLATED,
             )
         )
     return tuple(notices)
@@ -18988,6 +18988,17 @@ def _compile_residual_with_lineage(
         source_relation: SourceRelation = SourceRelation.UNKNOWN,
         exclusions: tuple[str, ...] = (),
     ) -> tuple[Residual, Observation | None]:
+        residual_notices = notices
+        if quantity is Quantity.ACTIVITY_COEFFICIENT and candidate is None:
+            # A method flag describes a prediction, not a numberless refusal.
+            residual_notices = tuple(
+                notice
+                for notice in notices
+                if not (
+                    notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                    and notice.reason.startswith("method_unknown:")
+                )
+            )
         return _refused_residual(
             reference,
             engine,
@@ -18997,7 +19008,7 @@ def _compile_residual_with_lineage(
             reason,
             detail,
             execution,
-            notices,
+            residual_notices,
             check_refs=_check_refs(gates, reason),
             extra_notices=extra_notices,
             candidate=candidate,
