@@ -2215,14 +2215,14 @@ def _unverified_apparatus_notices(
         and reference.evidence.class_.is_value
         and reference.evidence.class_.value is EvidenceClass.FIGURE_ONLY
     )
-    unknown_method_activity = (
+    unknown_method_melt_activity = (
         experiment.method.is_unknown
         and gates.reason is RefusalReason.METHOD_UNKNOWN
-        and quantity is Quantity.ACTIVITY
+        and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
         and author_reported_activity
         and typed_condensed_reference
     )
-    legacy_method_allowed = unknown_method_activity or (
+    legacy_method_allowed = unknown_method_melt_activity or (
         experiment.method.is_value
         and experiment.method.value is MethodToken.KNUDSEN_EFFUSION
     )
@@ -2263,7 +2263,7 @@ def _unverified_apparatus_notices(
         or figure_only_partial_pressure
         or kems_activity
         or comparison_activity
-        or unknown_method_activity
+        or unknown_method_melt_activity
         or calibration_flagged_partial_pressure
         or calibration_flagged_activity
     )
@@ -2310,7 +2310,7 @@ def _unverified_apparatus_notices(
             allow_unknown_method=(
                 predict_and_flag and quantity is not Quantity.ACTIVITY_COEFFICIENT
             )
-            or unknown_method_activity,
+            or unknown_method_melt_activity,
         )
         if fact is None:
             return ()
@@ -2384,10 +2384,15 @@ def _unverified_apparatus_notices(
                 if pressure_limit is not None
                 else "free-molecular in-cell pressure limit unavailable"
             )
-        elif fact == "method_unknown" and unknown_method_activity:
+        elif fact == "method_unknown" and unknown_method_melt_activity:
+            published_quantity = (
+                "activity coefficient"
+                if quantity is Quantity.ACTIVITY_COEFFICIENT
+                else "activity"
+            )
             original_reason = (
-                "published activity has a typed condensed reference but its "
-                "experiment method is not stated"
+                f"published {published_quantity} has a typed condensed reference "
+                "but its experiment method is not stated"
             )
             reason = (
                 f"method_unknown: original_reason={original_reason}; "

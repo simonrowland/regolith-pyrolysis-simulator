@@ -501,9 +501,15 @@ def test_zero_iron_does_not_demand_oxygen():
     assert "fO2_log" not in results[0].payload
 
 
-def test_missing_composition_is_refused_and_not_defaulted():
+@pytest.mark.parametrize(
+    "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
+)
+def test_missing_composition_is_refused_and_not_defaulted(quantity):
     experiment, bench, observation = _case(
-        composition=None, identity_composition=None, formula="SiO2",
+        composition=None,
+        identity_composition=None,
+        formula="SiO2",
+        quantity=quantity,
     )
     # _case copies composition into the identity. Pass unknown on both sides.
     observation = replace(
@@ -1246,10 +1252,14 @@ def test_coefficient_without_a_gamma_map_is_refused(monkeypatch):
     assert prediction.refusal_detail["reason"] == "engine_reported_activity_not_coefficient"
 
 
-def test_temperature_interval_is_refused():
+@pytest.mark.parametrize(
+    "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
+)
+def test_temperature_interval_is_refused(quantity):
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
         temperature=Value(ValueKind.INTERVAL, interval_low=Decimal("1400"), interval_high=Decimal("1500")),
+        quantity=quantity,
         formula="SiO2",
     )
     results = _melt(experiment, bench, observation)

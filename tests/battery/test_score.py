@@ -5633,8 +5633,9 @@ def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:
 @pytest.mark.parametrize(
     "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
 )
-def test_published_typed_activity_flags_coeff_refuses_and_pressure_flags(
+def test_published_typed_activity_and_coefficient_flags_pressure(
     quantity: Quantity,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     '''d-460: "Refusal is only for rows no engine can call. Any other unknown
     (method, pressure, phase, apparatus knob, regime, basis, reference state,
@@ -5671,28 +5672,35 @@ def test_published_typed_activity_flags_coeff_refuses_and_pressure_flags(
         review="reviewed",
     )
 
-    if quantity is Quantity.ACTIVITY_COEFFICIENT:
-        assert residual.status is ResidualStatus.REFUSED
-        assert residual.refusal is not None
-        assert residual.refusal.reason is RefusalReason.METHOD_UNKNOWN
-        return
+    published_quantity = (
+        "activity coefficient"
+        if quantity is Quantity.ACTIVITY_COEFFICIENT
+        else "activity"
+    )
 
-    assert residual.status is not ResidualStatus.REFUSED
-    assert residual.numeric is not None
-    assert residual.score_eligible is False
-    notice = next(
-        item
-        for item in residual.notices
-        if item.kind is NoticeKind.UNVERIFIED_APPARATUS
-    )
-    assert notice.reason.startswith(
-        "method_unknown: original_reason=published activity has a typed condensed "
-        "reference but its experiment method is not stated"
-    )
-    assert "check_detail=" in notice.reason
-    assert "source does not state method" in notice.reason
-    assert "default=engine-native input path on the unchanged row" in notice.reason
-    assert notice.authority is Authority.EXTRAPOLATED
+    def assert_unknown_method_flagged(candidate):
+        assert candidate.status is not ResidualStatus.REFUSED
+        assert candidate.numeric is not None
+        assert candidate.score_eligible is False
+        candidate_notice = next(
+            item
+            for item in candidate.notices
+            if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+        )
+        assert candidate_notice.reason.startswith(
+            "method_unknown: original_reason=published "
+            f"{published_quantity} has a typed condensed reference but its "
+            "experiment method is not stated"
+        )
+        assert "check_detail=" in candidate_notice.reason
+        assert "source does not state method" in candidate_notice.reason
+        assert (
+            "default=engine-native input path on the unchanged row"
+            in candidate_notice.reason
+        )
+        assert candidate_notice.authority is Authority.EXTRAPOLATED
+
+    assert_unknown_method_flagged(residual)
     assert flagged_strata(residual.notices) == (
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     )
@@ -5700,6 +5708,36 @@ def test_published_typed_activity_flags_coeff_refuses_and_pressure_flags(
     _assert_flagged_residual_is_excluded_from_measured_headline(
         residual, context, Engine.INTERNAL_ANALYTICAL
     )
+
+    if quantity is Quantity.ACTIVITY_COEFFICIENT:
+        original_owner = score_mod._unverified_apparatus_notices
+
+        def coefficient_method_refusal_mutant(reference, experiment, gates):
+            if (
+                reference.observation_id == activity.observation_id
+                and experiment.method.is_unknown
+                and gates.reason is RefusalReason.METHOD_UNKNOWN
+            ):
+                return ()
+            return original_owner(reference, experiment, gates)
+
+        with monkeypatch.context() as mutation:
+            mutation.setattr(
+                score_mod,
+                "_unverified_apparatus_notices",
+                coefficient_method_refusal_mutant,
+            )
+            mutated, _candidate = _compile(
+                activity,
+                experiment,
+                _predict(Decimal("0.3"), identity),
+                review="reviewed",
+            )
+            assert mutated.status is ResidualStatus.REFUSED
+            assert mutated.refusal is not None
+            assert mutated.refusal.reason is RefusalReason.METHOD_UNKNOWN
+            with pytest.raises(AssertionError):
+                assert_unknown_method_flagged(mutated)
 
     pressure_identities = (
         (F.psat_identity("Na"), Decimal("0.1")),
@@ -5761,12 +5799,43 @@ def test_published_typed_activity_flags_coeff_refuses_and_pressure_flags(
     assert untyped_refused.refusal is not None
     assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
     assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
-    untyped_notice = next(
-        notice
-        for notice in untyped_refused.notices
-        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+    if quantity is Quantity.ACTIVITY:
+        untyped_notice = next(
+            notice
+            for notice in untyped_refused.notices
+            if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        )
+        assert untyped_notice.reason.startswith("method_unknown:")
+    else:
+        assert not any(
+            notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+            for notice in untyped_refused.notices
+        )
+
+    nonnumeric_activity = F.observation(
+        "published-cao-activity-unknown-method-no-numeric-value",
+        experiment.experiment_id,
+        identity,
+        Value(
+            ValueKind.UNAVAILABLE,
+            unavailable_reason="source has no numeric activity value",
+        ),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="published-activity-work",
     )
-    assert untyped_notice.reason.startswith("method_unknown:")
+    nonnumeric_refused, _candidate = _compile(
+        nonnumeric_activity,
+        experiment,
+        _predict(Decimal("0.3"), identity),
+        review="reviewed",
+    )
+    assert nonnumeric_refused.status is ResidualStatus.REFUSED
+    assert nonnumeric_refused.refusal is not None
+    assert nonnumeric_refused.refusal.reason is RefusalReason.METRIC_DOMAIN
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in nonnumeric_refused.notices
+    )
 
 
 def test_richter_langmuir_alpha_still_fails_exposed_area() -> None:
