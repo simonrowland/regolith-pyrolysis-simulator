@@ -217,7 +217,17 @@ def test_isolated_migration_scores_exact_tokens_and_preserves_printed_conditions
         if phase_token == "g":
             assert "standard_pressure_Pa" not in row.point_conditions
             assert source_values["fugacity_standard_state_as_printed"] == "unit fugacity"
-            assert row.identity.standard_pressure_Pa is None or row.identity.standard_pressure_Pa.is_unknown
+            if source_values["quantity"] == "S":
+                pressure = row.identity.standard_pressure_Pa
+                assert pressure is not None and pressure.is_value
+                assert pressure.value == Decimal("101325")
+                assert pressure.reason is not None
+                assert "pdftotext-layout.txt:335-336,387" in pressure.reason
+            else:
+                assert (
+                    row.identity.standard_pressure_Pa is None
+                    or row.identity.standard_pressure_Pa.is_unknown
+                )
         else:
             pressure = row.point_conditions["standard_pressure_Pa"]
             assert pressure.state.is_value
