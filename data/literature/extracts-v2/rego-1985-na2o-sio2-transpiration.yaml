@@ -158,6 +158,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 1; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -245,8 +255,8 @@ observations:
           - '0.8211'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000026511341469498895707544596317777278989185290639102'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '102844.875'
@@ -328,6 +338,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 1; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -376,8 +396,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -528,6 +547,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 1; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -742,6 +771,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 2; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -829,8 +868,8 @@ observations:
           - '0.8166'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000026198833298171630556948946892888817393593411703929'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '102236.925'
@@ -912,6 +951,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 2; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -960,8 +1009,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -1112,6 +1160,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 2; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -1326,6 +1384,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 3; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -1413,8 +1481,8 @@ observations:
           - '0.7782'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000025630713823666354742707996340769178640328273126113'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101122.35'
@@ -1496,6 +1564,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 3; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -1544,8 +1622,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -1696,6 +1773,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 3; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -1910,6 +1997,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 4; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -1997,8 +2094,8 @@ observations:
           - '0.7248'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000025733545069765089935686348239195345502848000969807'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101325'
@@ -2080,6 +2177,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 4; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -2128,8 +2235,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -2280,6 +2386,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 4; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -2494,6 +2610,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 5; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -2581,8 +2707,8 @@ observations:
           - '0.7252'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000024563415041898019746843214311960367176730836059803'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '98994.525'
@@ -2664,6 +2790,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 5; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -2712,8 +2848,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -2864,6 +2999,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 5; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -3078,6 +3223,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 6; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -3165,8 +3320,8 @@ observations:
           - '0.6906'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000025991523859089583563713305368318381906082110576978'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101831.625'
@@ -3248,6 +3403,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 6; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -3296,8 +3461,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -3448,6 +3612,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 6; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -3662,6 +3836,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 7; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -3749,8 +3933,8 @@ observations:
           - '0.6941'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.000000000002604327401822477148683615825670939858130834597358'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101932.95'
@@ -3832,6 +4016,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 7; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -3880,8 +4074,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -4032,6 +4225,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 7; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -4246,6 +4449,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 8; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -4333,8 +4546,8 @@ observations:
           - '0.6482'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000025170520837183768470501031533066768921115374818225'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100210.425'
@@ -4416,6 +4629,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 8; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -4464,8 +4687,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -4616,6 +4838,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 8; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -4830,6 +5062,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 9; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -4917,8 +5159,8 @@ observations:
           - '0.6512'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000024866041531918167676338334412770246761096955308494'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '99602.475'
@@ -5000,6 +5242,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 9; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -5048,8 +5300,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -5200,6 +5451,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 9; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -5414,6 +5675,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 10; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -5501,8 +5772,8 @@ observations:
           - '0.6511'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000025068821867068076511576005487724781775185782474192'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100007.775'
@@ -5584,6 +5855,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 10; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -5632,8 +5913,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -5784,6 +6064,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 10; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -5998,6 +6288,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 11; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -6085,8 +6385,8 @@ observations:
           - '0.6289'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000024916659415070522291686635309328065563282255255593'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '99703.8'
@@ -6168,6 +6468,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 11; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -6216,8 +6526,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -6368,6 +6677,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 11; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -6582,6 +6901,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 12; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -6669,8 +6998,8 @@ observations:
           - '0.6326'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.000000000002604327401822477148683615825670939858130834597358'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101932.95'
@@ -6752,6 +7081,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 12; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -6800,8 +7139,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -6952,6 +7290,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 12; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -7166,6 +7514,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 13; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -7253,8 +7611,8 @@ observations:
           - '0.5937'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000025888177942089413417204138304418757355723451663615'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101628.975'
@@ -7336,6 +7694,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 13; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -7384,8 +7752,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -7536,6 +7903,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 13; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -7750,6 +8127,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 14; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -7837,8 +8224,8 @@ observations:
           - '0.5871'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000025528088445928117016322689067463641184770151678153'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100919.7'
@@ -7920,6 +8307,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 14; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -7968,8 +8365,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -8120,6 +8516,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 14; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -8334,6 +8740,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 15; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -8421,8 +8837,8 @@ observations:
           - '0.5354'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000025888177942089413417204138304418757355723451663615'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101628.975'
@@ -8504,6 +8920,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 15; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -8552,8 +8978,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -8704,6 +9129,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 15; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -8918,6 +9353,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 16; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -9005,8 +9450,8 @@ observations:
           - '0.776'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.000000000007154477785190479491282001651378754456721398801992'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '99399.825'
@@ -9088,6 +9533,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 16; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -9136,8 +9591,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -9288,6 +9742,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 16; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -9502,6 +9966,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 17; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -9589,8 +10063,8 @@ observations:
           - '0.7804'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000074045898492986052709189247323349190504720798422879'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101122.35'
@@ -9672,6 +10146,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 17; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -9720,8 +10204,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -9872,6 +10355,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 17; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -10086,6 +10579,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 18; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -10173,8 +10676,8 @@ observations:
           - '0.7767'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000072716423106592188088664911557237367478067009049198'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100210.425'
@@ -10256,6 +10759,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 18; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -10304,8 +10817,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -10456,6 +10968,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 18; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -10670,6 +11192,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 19; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -10757,8 +11289,8 @@ observations:
           - '0.7736'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000073010821279724107270758481869407086382134640607289'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100413.075'
@@ -10840,6 +11372,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 19; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -10888,8 +11430,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -11040,6 +11581,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 19; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -11254,6 +11805,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 20; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -11341,8 +11902,8 @@ observations:
           - '0.7753'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000073010821279724107270758481869407086382134640607289'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100413.075'
@@ -11424,6 +11985,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 20; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -11472,8 +12043,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -11624,6 +12194,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 20; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -11838,6 +12418,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 21; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -11925,8 +12515,8 @@ observations:
           - '0.7782'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000074045898492986052709189247323349190504720798422879'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101122.35'
@@ -12008,6 +12598,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 21; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -12056,8 +12656,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -12208,6 +12807,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 21; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -12422,6 +13031,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 22; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -12509,8 +13128,8 @@ observations:
           - '0.7253'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000072863547850185202282239923467768976854359730307407'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100311.75'
@@ -12592,6 +13211,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 22; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -12640,8 +13269,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -12792,6 +13420,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 22; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -13006,6 +13644,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 23; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -13093,8 +13741,8 @@ observations:
           - '0.7187'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000072863547850185202282239923467768976854359730307407'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100311.75'
@@ -13176,6 +13824,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 23; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -13224,8 +13882,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -13376,6 +14033,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 23; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -13590,6 +14257,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 24; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -13677,8 +14354,8 @@ observations:
           - '0.7207'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000073305814196640155983499219398378076009023794452654'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100615.725'
@@ -13760,6 +14437,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 24; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -13808,8 +14495,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -13960,6 +14646,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 24; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -14174,6 +14870,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 25; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -14261,8 +14967,8 @@ observations:
           - '0.6816'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000072863547850185202282239923467768976854359730307407'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100311.75'
@@ -14344,6 +15050,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 25; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -14392,8 +15108,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -14544,6 +15259,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 25; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -14758,6 +15483,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 26; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -14845,8 +15580,8 @@ observations:
           - '0.6836'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000073158243395209235302294069991930115512702338109528'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100514.4'
@@ -14928,6 +15663,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 26; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -14976,8 +15721,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -15128,6 +15872,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 26; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -15342,6 +16096,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 27; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -15429,8 +16193,8 @@ observations:
           - '0.6791'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000072863547850185202282239923467768976854359730307407'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100311.75'
@@ -15512,6 +16276,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 27; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -15560,8 +16334,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -15712,6 +16485,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 27; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -15926,6 +16709,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 28; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -16013,8 +16806,8 @@ observations:
           - '0.6431'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000073010821279724107270758481869407086382134640607289'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100413.075'
@@ -16096,6 +16889,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 28; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -16144,8 +16947,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -16296,6 +17098,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 28; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -16510,6 +17322,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 29; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -16597,8 +17419,8 @@ observations:
           - '0.6414'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000073158243395209235302294069991930115512702338109528'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '100514.4'
@@ -16680,6 +17502,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 29; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -16728,8 +17560,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -16880,6 +17711,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 29; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -17094,6 +17935,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 30; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -17181,8 +18032,8 @@ observations:
           - '0.6391'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000074640642277091464943832606609120507459169357000003'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101527.65'
@@ -17264,6 +18115,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 30; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -17312,8 +18173,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -17464,6 +18324,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 30; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -17678,6 +18548,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 31; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -17765,8 +18645,8 @@ observations:
           - '0.5934'
         amount_basis: mole_fraction
     fO2_Pa:
-      tag: value
-      value: '0.0000000000074789699937982753271619964725530490072784774238428'
+      tag: unknown
+      reason: No numeric oxygen potential is printed for the CO/graphite experiments.
     total_pressure_Pa:
       tag: value
       value: '101628.975'
@@ -17848,6 +18728,16 @@ observations:
         published_page: 316
         pdf_page_index: 3
         table: I
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 31; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
@@ -17896,8 +18786,7 @@ observations:
         output_unit: K
         references: []
   derivation:
-    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa=derived
-      via oxygen_condition graphite_c_co_buffer; not a printed measurement; experiment.fO2_control.buffer,experiment.conditions.temperature_K,experiment.pressure_environment.total_pressure_Pa
+    relation: identity.total_pressure_Pa=experiment.pressure_environment.total_pressure_Pa (printed experiment scope); identity.fO2_Pa remains unknown because no numeric oxygen potential is printed for the CO/graphite experiments
     inputs:
     - pdf:rego-1985-na2o-sio2-transpiration
     parameters: []
@@ -18048,6 +18937,16 @@ observations:
         published_page: 313
         pdf_page_index: 0
         equation: '4'
+    pCO_Pa:
+      state:
+        tag: unknown
+        reason: p(CO) is not stated per run; Table I reports total pressure, CO flow, and CO collected, but no separate p(CO) value.
+      locator:
+        page: 4
+        published_page: 316
+        pdf_page_index: 3
+        table: 'I'
+        note: Table I run 31; total pressure, CO flow, and CO collected are printed, but no separate p(CO) value.
     fO2_log:
       state:
         tag: unknown
