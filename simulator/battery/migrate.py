@@ -15073,22 +15073,216 @@ def _pressure_reservoir_from_payload(
     raw: object,
     parent_formula: str | None,
     phase: Phase | None,
+    *,
+    temperature_K: Decimal | None = None,
+    source_context: Mapping[str, Any] | None = None,
 ) -> State[Species] | None:
+    formula = parent_formula
+    raw_phase: object = None
+    raw_polymorph: object = None
     if isinstance(raw, Mapping):
-        try:
-            if raw.get("tag") is not None:
-                return _state_from_plain(raw, _species_from_plain)
-            if raw.get("formula") is not None:
-                return State.of(_species_from_plain(raw))
-        except (KeyError, TypeError, ValueError):
-            return State.unknown("source condensed reservoir is not decodable")
-    if raw not in (None, ""):
+        if raw.get("tag") is not None:
+            try:
+                stored = _state_from_plain(raw, _species_from_plain)
+            except (KeyError, TypeError, ValueError):
+                return State.unknown("source condensed reservoir is not decodable")
+            if stored.is_value and stored.value is not None:
+                species = stored.value
+                if (
+                    species.phase.is_value
+                    and species.phase.value is Phase.CR
+                    and species.polymorph is None
+                ):
+                    species = replace(
+                        species,
+                        polymorph=State.unknown(
+                            "source does not state polymorph",
+                            rejection_kind=PolymorphRejectionKind.OMITTED,
+                        ),
+                    )
+                return State.of(species)
+            return stored
+        formula = _extract_formula_token(raw.get("formula")) or formula
+        raw_phase = raw.get("phase")
+        raw_polymorph = raw.get("polymorph")
+    elif raw not in (None, ""):
         token = _extract_formula_token(raw)
-        if token is not None and phase is not None:
-            return State.of(make_species(token, phase))
-    if parent_formula is not None and phase is not None:
-        return State.of(make_species(parent_formula, phase))
+        formula = token or formula
+    if formula is None:
+        return None
+
+    phase_state: State[Phase] | None = None
+    if raw_phase not in (None, ""):
+        try:
+            phase_state = _state_from_plain(raw_phase, lambda value: Phase(str(value)))
+        except (TypeError, ValueError):
+            return State.unknown("source condensed reservoir phase is not decodable")
+    elif phase is not None:
+        phase_state = State.of(phase)
+    else:
+        phase_state = _stable_condensed_phase_at_temperature(
+            formula,
+            temperature_K,
+            source_context=source_context,
+        )
+    polymorph_state: State[Polymorph] | None = None
+    if raw_polymorph not in (None, ""):
+        try:
+            polymorph_state = _polymorph_state_from_plain(raw_polymorph)
+        except (TypeError, ValueError):
+            return State.unknown("source reservoir polymorph is not decodable")
+    return State.of(make_species(formula, phase_state, polymorph_state))
+
+
+@lru_cache(maxsize=32)
+def _janaf_melting_point(formula: str) -> tuple[Decimal, str] | None:
+    """Read a printed solid-to-liquid transition from the checked JANAF manifest."""
+
+    from simulator.reference_data.janaf import load_manifest
+
+    entries = load_manifest().get("entries")
+    if not isinstance(entries, list):
+        return None
+    transitions: dict[Decimal, str] = {}
+    for entry in entries:
+        if (
+            not isinstance(entry, Mapping)
+            or entry.get("formula_normalised") != formula
+            or entry.get("phase") != "cr"
+        ):
+            continue
+        for issue in entry.get("parse_ambiguities") or ():
+            if not isinstance(issue, Mapping):
+                continue
+            raw_line = str(issue.get("raw_line") or "")
+            if "LIQUID" not in raw_line.upper():
+                continue
+            match = re.match(r"\s*(\d+(?:\.\d+)?)\s", raw_line)
+            if match is None:
+                continue
+            temperature = Decimal(match.group(1))
+            transitions[temperature] = (
+                f"NIST-JANAF 4th table {entry.get('table_id')}: {raw_line.strip()}"
+            )
+    if len(transitions) != 1:
+        return None
+    return next(iter(transitions.items()))
+
+
+def _stable_condensed_phase_at_temperature(
+    formula: str,
+    temperature_K: Decimal | None,
+    *,
+    source_context: Mapping[str, Any] | None,
+) -> State[Phase]:
+    """Apply d-460 to an unprinted phase using this source's or JANAF's Tm."""
+
+    melting_points = (source_context or {}).get("melting_points_by_formula", {})
+    candidates = melting_points.get(formula, ()) if isinstance(melting_points, Mapping) else ()
+    distinct: dict[Decimal, str] = {}
+    for candidate in candidates:
+        if not isinstance(candidate, Mapping):
+            continue
+        value = _as_dec_or_none(candidate.get("temperature_K"))
+        if value is None:
+            continue
+        locator = candidate.get("locator")
+        citation = (
+            f"this source observation {candidate.get('observation_id')}"
+            + (f" at {locator}" if locator else "")
+            + (f": {candidate.get('quote')}" if candidate.get("quote") else "")
+        )
+        distinct[value] = citation
+    if len(distinct) == 1:
+        melting_point_K, citation = next(iter(distinct.items()))
+    elif not distinct:
+        janaf = _janaf_melting_point(formula)
+        if janaf is None:
+            reason = (
+                "d-460 stated default: phase not printed; stable condensed phase "
+                f"at T unresolved because melting_point_K is missing for {formula}"
+            )
+            return State.unknown(reason)
+        melting_point_K, citation = janaf
+    else:
+        reason = (
+            "d-460 stated default: phase not printed; stable condensed phase "
+            f"at T unresolved because source has conflicting melting points for {formula}"
+        )
+        return State.unknown(reason)
+    if temperature_K is None or temperature_K <= 0:
+        return State.unknown(
+            "d-460 stated default: phase not printed; stable condensed phase "
+            f"at T unresolved because temperature_K is missing for {formula}; {citation}"
+        )
+    phase = Phase.CR if temperature_K < melting_point_K else Phase.L
+    near = abs(temperature_K - melting_point_K) <= Decimal("25")
+    reason = (
+        "d-460 stated default: phase not printed; chose "
+        f"{phase.value} as stable condensed phase at T; "
+        f"T={temperature_K} K; melting_point_K={melting_point_K} K from {citation}"
+    )
+    if near:
+        reason += "; reference_phase_near_melting"
+    return State(StateTag.VALUE, value=phase, reason=reason)
+
+
+def _pressure_observation_temperature_K(
+    obs: Mapping[str, Any], values: Mapping[str, Any]
+) -> Decimal | None:
+    for payload in (values, obs):
+        for key in ("T_K", "temperature_K"):
+            value = _as_dec_or_none(payload.get(key))
+            if value is not None:
+                return value
+    points = values.get("points")
+    if isinstance(points, (list, tuple)):
+        for point in points:
+            if not isinstance(point, Mapping):
+                continue
+            value = _as_dec_or_none(point.get("T_K"))
+            if value is not None:
+                return value
+            celsius = _as_dec_or_none(point.get("T_C"))
+            if celsius is not None:
+                return celsius + Decimal("273.15")
+    conditions = obs.get("point_conditions")
+    if isinstance(conditions, Mapping):
+        temperature = conditions.get("temperature_K")
+        if isinstance(temperature, Mapping):
+            state = temperature.get("state")
+            if isinstance(state, Mapping):
+                value = state.get("value")
+                if isinstance(value, Mapping):
+                    return _as_dec_or_none(value.get("point"))
+                return _as_dec_or_none(value)
     return None
+
+
+def _reservoir_phase_default_notice(
+    reservoir: object, quantity: Quantity | None, observation_id: str
+) -> Notice | None:
+    if not isinstance(reservoir, State) or not reservoir.is_value or quantity is None:
+        return None
+    species = reservoir.value
+    if not isinstance(species, Species):
+        return None
+    phase = species.phase
+    if not isinstance(phase, State) or not (phase.reason or "").startswith(
+        "d-460 stated default:"
+    ):
+        return None
+    return Notice(
+        kind=(
+            NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
+            if phase.is_value
+            else NoticeKind.INPUT_OMITTED
+        ),
+        affected_quantities=(quantity,),
+        reason=f"reservoir phase omitted from source; {phase.reason}",
+        origin=observation_id,
+        authority=Authority.CONVENTION,
+    )
 
 
 def _pressure_numeric_with_unit(
@@ -15282,6 +15476,7 @@ def _pressure_identity_context(
     context: dict[str, Any] = {
         "standard_states": [],
         "condensed_forms": [],
+        "melting_points_by_formula": {},
         "reactions": [],
         "validity_flags": [],
         "source_text": _extract_text(
@@ -15300,6 +15495,20 @@ def _pressure_identity_context(
         validity_flags = values.get("validity_flags")
         if isinstance(validity_flags, Mapping):
             context["validity_flags"].append(validity_flags)
+        if values.get("property_kind") == "melting_point":
+            melting_point = _as_dec_or_none(values.get("temperature_K"))
+            if melting_point is not None:
+                candidates = context["melting_points_by_formula"].setdefault(
+                    str(formula), []
+                )
+                candidates.append(
+                    {
+                        "temperature_K": melting_point,
+                        "observation_id": obs.get("observation_id"),
+                        "quote": values.get("quote_as_printed"),
+                        "locator": obs.get("locator"),
+                    }
+                )
         quantity, _reason = map_quantity(
             obs.get("type"), values, units=obs.get("units"), row=obs
         )
@@ -15440,14 +15649,48 @@ def _partial_pressure_identity_fields(
         )
 
     raw_reservoir = _pressure_payload_value(obs, values, "reservoir")
-    reservoir = _pressure_reservoir_from_payload(raw_reservoir, parent_formula, phase)
+    printed_reservoir = _pressure_payload_value(
+        obs, values, "reservoir_as_printed"
+    )
+    if raw_reservoir is None and printed_reservoir not in (None, ""):
+        printed_formula = (
+            _reference_formula_token(str(printed_reservoir).strip("[]() \t"))
+            if isinstance(printed_reservoir, str)
+            else None
+        )
+        raw_reservoir = (
+            {"formula": parent_formula or printed_formula}
+            if parent_formula or printed_formula
+            else None
+        )
+    reservoir = _pressure_reservoir_from_payload(
+        raw_reservoir,
+        parent_formula,
+        phase,
+        temperature_K=_pressure_observation_temperature_K(obs, values),
+        source_context=source_context,
+    )
     if reservoir is not None:
         known["reservoir"] = reservoir
         if reservoir.is_value and reservoir.value is not None:
-            provenance.append(
-                "identity.reservoir=source condensed parent "
-                f"{reservoir.value.formula}({reservoir.value.phase.value})"
-            )
+            phase = reservoir.value.phase
+            if (phase.reason or "").startswith("d-460 stated default:"):
+                if phase.is_value:
+                    provenance.append(
+                        "identity.reservoir=source-stated parent formula "
+                        f"{reservoir.value.formula}; phase={phase.value.value} "
+                        "defaulted under d-460"
+                    )
+                else:
+                    provenance.append(
+                        "identity.reservoir=source-stated parent formula "
+                        f"{reservoir.value.formula}"
+                    )
+            else:
+                provenance.append(
+                    "identity.reservoir=source condensed parent "
+                    f"{reservoir.value.formula}({phase.value})"
+                )
     else:
         known["reservoir"] = State.unknown(_PRESSURE_IDENTITY_UNKNOWN["reservoir"])
 
@@ -25690,6 +25933,8 @@ class Migrator:
         quantity: Quantity | None = None,
         species_formula: str | None = None,
         source_values: Mapping[str, Any] | None = None,
+        source_observation: Mapping[str, Any] | None = None,
+        source_context: Mapping[str, Any] | None = None,
         source_provenance: Mapping[str, Any] | None = None,
         point_values: Mapping[str, Any] | None = None,
     ) -> tuple[dict[str, Any], tuple[str, ...]]:
@@ -25708,10 +25953,48 @@ class Migrator:
         """
 
         experiment = self.result.experiments.get(experiment_id)
-        if experiment is None:
-            return {}, ()
         known: dict[str, Any] = {}
         provenance: list[str] = []
+        source_row = source_observation or {}
+        source_data = source_values or {}
+        if (
+            quantity
+            in {
+                Quantity.P_PARTIAL,
+                Quantity.P_SAT,
+                Quantity.EVAPORATION_COEFFICIENT_ALPHA,
+            }
+            and species_formula is not None
+        ):
+            raw_reservoir = _pressure_payload_value(
+                source_row, source_data, "reservoir"
+            )
+            parent_formula = _pressure_parent_formula(source_row, source_data)
+            if raw_reservoir is None and _pressure_payload_value(
+                source_row, source_data, "reservoir_as_printed"
+            ) not in (None, ""):
+                raw_reservoir = {"formula": parent_formula} if parent_formula else None
+            reservoir = _pressure_reservoir_from_payload(
+                raw_reservoir,
+                parent_formula,
+                None,
+                temperature_K=_pressure_observation_temperature_K(
+                    source_row, source_data
+                ),
+                source_context=source_context,
+            )
+            if reservoir is not None:
+                known["reservoir"] = reservoir
+                if reservoir.is_value and reservoir.value is not None:
+                    provenance.append(
+                        "identity.reservoir=source condensed reservoir payload "
+                        f"{reservoir.value.formula}"
+                    )
+        if experiment is None:
+            return known, tuple(provenance)
+        existing = dict(existing)
+        if "reservoir" in known:
+            existing.setdefault("reservoir", known["reservoir"])
 
         def has_pure_component_composition(state: State[Any] | None) -> bool:
             return (
@@ -29351,12 +29634,36 @@ class Migrator:
             quantity=q_token,
             species_formula=species.formula,
             source_values=values if isinstance(values, Mapping) else None,
+            source_observation=obs,
+            source_context=source_context,
             source_provenance=(
                 obs.get("provenance")
                 if isinstance(obs.get("provenance"), Mapping)
                 else None
             ),
         )
+        source_reservoir = experiment_identity.get("reservoir")
+        if (
+            q_token
+            in {
+                Quantity.P_PARTIAL,
+                Quantity.P_SAT,
+                Quantity.EVAPORATION_COEFFICIENT_ALPHA,
+            }
+            and isinstance(source_reservoir, State)
+            and source_reservoir.is_value
+            and (
+                "reservoir" not in ident_kwargs
+                or (
+                    isinstance(ident_kwargs["reservoir"], State)
+                    and ident_kwargs["reservoir"].is_unknown
+                )
+            )
+        ):
+            # The profile merge below may omit axes that the profile does not
+            # compare. A printed condensed reservoir is still part of this
+            # observation's identity and must reach the validator and scorer.
+            ident_kwargs["reservoir"] = source_reservoir
         pressure_for_oxygen = ident_kwargs.get("total_pressure_Pa")
         existing_pressure = pressure_for_oxygen
         pressure_can_fill = existing_pressure is None or (
@@ -30636,6 +30943,13 @@ class Migrator:
                 obs=obs if isinstance(obs, Mapping) else None,
                 species=identity.species,
             )
+        phase_default_notice = _reservoir_phase_default_notice(
+            ident_kwargs.get("reservoir"),
+            q_token if isinstance(q_token, Quantity) else None,
+            obs_id,
+        )
+        if phase_default_notice is not None:
+            observation_notices.append(phase_default_notice)
         observation = Observation(
             observation_id=obs_id,
             experiment_id=experiment_id,
@@ -32972,6 +33286,13 @@ class Migrator:
                 from_fallback=oxygen_decision_fallback,
             )
         )
+        phase_default_notice = _reservoir_phase_default_notice(
+            identity.reservoir,
+            q_token_point if isinstance(q_token_point, Quantity) else None,
+            point_id,
+        )
+        if phase_default_notice is not None:
+            child_notices.append(phase_default_notice)
         observation = Observation(
             observation_id=point_id,
             experiment_id=experiment_id,

@@ -39,6 +39,12 @@ those oxides account for the whole sample. The reason carries the printed
 oxide sum in wt%, read from the derivation inputs. Such residuals remain
 visible in the `oxide-from-element-mass-percent-composition` flagged stratum.
 
+The `stated_default_condensed_phase` notice records a d-460 `cr` or `l` phase
+default for a condensed reservoir whose source leaves phase unstated. Its
+reason names the chosen token, temperature, and melting-point source. Residuals
+with this notice remain visible in the `stated-default-condensed-phase` flagged
+stratum.
+
 **Range-only NASA-9 fit points.** An accepted fit with no source-printed grid is
 evaluated at `Tmin`, `Tmax`, and every interior multiple of 100 K. If that gives
 more than 11 points, it is evaluated at 11 evenly spaced points including both
