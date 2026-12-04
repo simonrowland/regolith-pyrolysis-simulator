@@ -278,6 +278,107 @@ def test_o2_limited_sio_condensation_commits_a_mass_balanced_transition(
     ) <= available_o2_mol
 
 
+def test_condensation_only_o2_limit_keeps_sio_source_and_sibling_extent(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data,
+        setpoints_data,
+    )
+    sim.melt.campaign = CampaignPhase.C2A
+    sim.melt.campaign_hour = 3
+    sim.melt.hour = 124
+    sim.melt.temperature_C = 1600.0
+    model = sim.condensation_model
+    model.train.collection_route["stage3_route"] = "through"
+    model.retained_vapor_mol["O2"] = 0.01
+    rates = {"SiO": 1.0, "CrO2": 1.0}
+    route = model.route(EvaporationFlux(species_kg_hr=rates), sim.melt)
+    sio_booking = route.wall_reaction_booking_by_species["SiO"]
+    raw_sio_legs = [dict(leg) for leg in sio_booking["reaction_legs"]]
+    assert any(float(leg.get("oxygen_debit_mol") or 0.0) > 0.0
+               for leg in raw_sio_legs)
+    assert any(float(leg.get("oxygen_debit_mol") or 0.0) == 0.0
+               for leg in raw_sio_legs)
+
+    stoich_by_species = {
+        species: sim._evaporation_stoich(
+            species,
+            sim.vapor_pressures["oxide_vapors"].get(species)
+            or sim.vapor_pressures["metals"].get(species)
+            or {},
+        )
+        for species in rates
+    }
+    evaporation_debits = {}
+    evaporation_credits = {}
+    sim._project_evaporation_overhead_source_mol_hr(
+        rates,
+        stoich_by_species,
+        o2_debit_mol_hr_by_species=evaporation_debits,
+        o2_credit_mol_hr_by_species=evaporation_credits,
+    )
+    opening_o2_mol = float(
+        sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) or 0.0
+    )
+    probe = route.reserve_overhead_oxygen(
+        opening_o2_mol,
+        species_order=route.wall_route_species_order,
+        evaporation_o2_debit_mol_by_species=evaporation_debits,
+        evaporation_o2_credit_mol_by_species=evaporation_credits,
+    )
+    assert probe["status"] == "ok"
+    assert probe["demanded_mol"] > opening_o2_mol
+    target_o2_mol = max(opening_o2_mol, 0.5 * probe["demanded_mol"])
+    if target_o2_mol > opening_o2_mol:
+        sim.atom_ledger.load_external_mol(
+            OVERHEAD,
+            {"O2": target_o2_mol - opening_o2_mol},
+            source="mixed SiO/CrO2 oxygen reservation regression",
+            material_origin="reagent",
+        )
+    object.__setattr__(route, "overhead_o2_reservation", None)
+    monkeypatch.setattr(model, "route", lambda _flux, _melt: route)
+
+    transition_start = len(sim.atom_ledger.transitions)
+    sim._route_to_condensation(EvaporationFlux(species_kg_hr=rates))
+
+    transitions = sim.atom_ledger.transitions[transition_start:]
+    by_name = {transition.name: transition for transition in transitions}
+    reservation = route.overhead_o2_reservation
+    assert reservation["status"] == "ok"
+    assert reservation["f"] < 1.0
+    source_mol = sim._transition_species_mol(
+        by_name["evaporate_SiO"],
+        side="credits",
+        account=OVERHEAD,
+        species="SiO",
+    )
+    assert source_mol == pytest.approx(
+        rates["SiO"] / resolve_species_formula(
+            "SiO", sim.species_formula_registry,
+        ).molar_mass_kg_per_mol(),
+        rel=1e-12,
+    )
+    sio_transition = by_name["condense_SiO"]
+    sio_transition.validate_conservation(sim.species_formula_registry)
+    scaled_legs = route.wall_reaction_booking_by_species[
+        "SiO"
+    ]["reaction_legs"]
+    for raw_leg, scaled_leg in zip(raw_sio_legs, scaled_legs):
+        extent = reservation["f"] if (
+            float(raw_leg.get("oxygen_debit_mol") or 0.0) > 0.0
+        ) else 1.0
+        for product, mol in raw_leg["products_mol"].items():
+            assert scaled_leg["products_mol"][product] == pytest.approx(
+                float(mol) * extent, rel=1e-10, abs=1e-24,
+            )
+    assert all(
+        amount >= 0.0
+        for amount in sim.atom_ledger.mol_by_account(OVERHEAD).values()
+    )
+
+
 def test_fe_redox_respeciation_never_spends_overhead_o2_slack(
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):

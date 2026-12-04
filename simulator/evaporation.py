@@ -6288,15 +6288,20 @@ class EvaporationMixin:
                     'uncommitted_overhead_o2_reservation_credit',
                     reservation,
                 )
-        # The reservation's scaled set is the whole O2-drawing chain: it can
-        # include an evaporation coproduct linked to a condensation draw, as
-        # well as an oxidative-evaporation draw and its condensation return.
+        # An oxidative evaporation draw limits the source parcel and every
+        # linked condensation leg. A condensation-only draw limits its own
+        # O2-consuming reaction legs in the route provider; reducing the
+        # source rate here would also shrink O2-independent sibling capture.
         scaled_chain_species = (
             set(reservation.get('scaled_species') or ())
             if factor < 1.0 else set()
         )
+        scaled_source_species = (
+            set(reservation.get('scaled_evaporation_species') or ())
+            if factor < 1.0 else set()
+        )
         scale_by_species = {
-            species: factor for species in scaled_chain_species
+            species: factor for species in scaled_source_species
         }
         reservation_consumers = tuple(reservation.get('consumers') or ())
         for consumer in reservation_consumers:
@@ -6308,7 +6313,7 @@ class EvaporationMixin:
                     "consumer": consumer,
                     "applied": False,
                 }
-        for species in scaled_chain_species:
+        for species in scaled_source_species:
             species_factor = scale_by_species[species]
             scale_routed_species(species, species_factor)
         debit_species_kg_hr = {
