@@ -81,8 +81,10 @@ from simulator.scalar_boundary import is_declared_real_scalar
 O2_KG_PER_MOL = MOLAR_MASS['O2'] / 1000.0  # kg/mol — O2 molar mass; g/mol -> kg/mol
 
 # Current PN2 recipes declare cover pressure and carrier identity, but no
-# sweep throughput. The stated engineering default is not a measured or fitted
-# flow; its use is identified by the typed sweep_throughput_defaulted flag.
+# sweep throughput. 0.01 mol/s is an uncertified operator default (d-460):
+# no measurement or fit owns it. At 10 mbar it removes about three quarters
+# of the film-limited SiO rate (C = B/P against the series K). Every carrier
+# record that uses it carries the typed sweep_throughput_defaulted flag.
 DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S = 0.01
 
 # Each nested surface-balance bisection stops when the bracket is this
@@ -1985,6 +1987,7 @@ class OverheadGasModel:
         carrier_molar_flow_mol_s: float,
         conductance_at_total_pressure: Callable[[float], Mapping[str, Any]] | None,
         carrier_gas: str | None = None,
+        cover_oxygen_Pa: float = 0.0,
     ) -> dict[str, Any]:
         """Close the surface balance by three nested monotone levels.
 
@@ -2013,8 +2016,11 @@ class OverheadGasModel:
 
         Outer, shared coproduct oxygen, only when some ``nu_j`` is nonzero.
         A zero stoichiometric coefficient leaves no coproduct unknown, and
-        the batch ``P_eq`` is kept. The increasing residual is
-        ``p - (p_sink + q_O2/C_O2)``. For every exponent ``e<1`` it becomes
+        the batch ``P_eq`` is kept. The bisected unknown is the duct drop.
+        The law's oxygen is that drop plus the imposed cover partial: the
+        cover is already inside ``P_cover``, so the partial added on top of
+        it stays ``p_sink + q_O2/C``. The increasing residual is
+        ``p_drop - (p_sink + q_O2/C_O2)``. For every exponent ``e<1`` it becomes
         nonnegative at a finite ``p``, including a vacuum sink where
         ``e<0`` puts the power law on ``(0, p_ref)`` above the batch
         pressure returned at ``p=0``. The high end starts at the ruled
@@ -2088,6 +2094,7 @@ class OverheadGasModel:
             oxygen_sink_Pa=oxygen_sink,
             conductance_at_total_pressure=conductance_at_total_pressure,
             iteration_count=iteration_count,
+            cover_oxygen_Pa=max(0.0, float(cover_oxygen_Pa)),
         )
 
     def _surface_escape_state(
@@ -2115,11 +2122,22 @@ class OverheadGasModel:
         area_m2: float,
         reference_film_pressure_Pa: float,
         state: Mapping[str, Any],
+        cover_oxygen_Pa: float = 0.0,
     ) -> dict[str, Any]:
         conductances = dict(state.get('conductance_mol_s_Pa') or {})
         flows: dict[str, float] = {}
         partials: dict[str, float] = {}
         terms: dict[str, dict[str, float]] = {}
+        # Premise: the melt boundary is the imposed cover oxygen plus the
+        # coproduct drop. Algebra: p_law = p_cover,O2 + p_drop, with
+        # p_drop the bisected unknown (p_sink + q_O2/C at the root).
+        # Units: Pa. The total-pressure sum already contains p_cover
+        # inside P_cover, so p_drop is the only oxygen partial stacked
+        # on it; adding p_cover again would double-count. Limit:
+        # p_cover,O2 = 0 is the drop-only law.
+        law_oxygen_Pa = max(0.0, float(cover_oxygen_Pa)) + max(
+            0.0, float(oxygen_partial_Pa)
+        )
         for record in records:
             species = str(record['species'])
             if species not in conductances:
@@ -2129,7 +2147,7 @@ class OverheadGasModel:
             flow_mol_s, partial_Pa, term = self._surface_inner_flux_mol_s(
                 record,
                 total_pressure_Pa=total_pressure_Pa,
-                oxygen_partial_Pa=oxygen_partial_Pa,
+                oxygen_partial_Pa=law_oxygen_Pa,
                 escape_conductance_mol_s_Pa=float(conductances[species]),
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
@@ -2180,9 +2198,13 @@ class OverheadGasModel:
         reference_film_pressure_Pa: float,
         conductance_at_total_pressure: Callable[[float], Mapping[str, Any]],
         iteration_count: list[int],
+        cover_oxygen_Pa: float = 0.0,
     ) -> dict[str, Any]:
         low_state = self._surface_escape_state(
             cover_Pa, conductance_at_total_pressure
+        )
+        law_oxygen_Pa = max(0.0, float(cover_oxygen_Pa)) + max(
+            0.0, float(oxygen_partial_Pa)
         )
         low_solution = self._duct_source_at_pressure(
             records,
@@ -2193,6 +2215,7 @@ class OverheadGasModel:
             area_m2=area_m2,
             reference_film_pressure_Pa=reference_film_pressure_Pa,
             state=low_state,
+            cover_oxygen_Pa=cover_oxygen_Pa,
         )
         low_conductances = dict(low_state.get('conductance_mol_s_Pa') or {})
         budget = 0.0
@@ -2229,7 +2252,7 @@ class OverheadGasModel:
                     budget += sink_Pa + species_max_flow / species_conductance
             else:
                 equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
-                    record, oxygen_partial_Pa
+                    record, law_oxygen_Pa
                 )
                 # p_j <= max(P_eq, p_sink) for every finite positive K and C.
                 budget += max(equilibrium_Pa, sink_Pa)
@@ -2284,6 +2307,7 @@ class OverheadGasModel:
                 area_m2=area_m2,
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
                 state=state,
+                cover_oxygen_Pa=cover_oxygen_Pa,
             )
             holder['solution'] = solution
             source_sum = sum(solution['partial_pressures_Pa'].values())
@@ -2520,11 +2544,14 @@ class OverheadGasModel:
         oxygen_sink_Pa: float,
         conductance_at_total_pressure: Callable[[float], Mapping[str, Any]],
         iteration_count: list[int],
+        cover_oxygen_Pa: float = 0.0,
     ) -> dict[str, Any]:
-        # A zero stoichiometric coefficient leaves no coproduct unknown.
-        # P_eq then stays at the batch value (exponent 0 in the inner law
-        # when the trial oxygen partial is non-positive).
+        # A zero stoichiometric coefficient leaves no coproduct drop to
+        # bisect. The law oxygen is the imposed cover partial. A
+        # non-positive cover keeps the batch P_eq (the inner law's
+        # exponent is inactive at a non-positive trial).
         oxygen_coupled = any(float(record['nu_o2']) != 0.0 for record in records)
+        cover_oxygen = max(0.0, float(cover_oxygen_Pa))
         if not oxygen_coupled:
             solution = self._solve_duct_total_pressure(
                 records,
@@ -2536,6 +2563,7 @@ class OverheadGasModel:
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
                 conductance_at_total_pressure=conductance_at_total_pressure,
                 iteration_count=iteration_count,
+                cover_oxygen_Pa=cover_oxygen,
             )
             return self._nested_balance_result(
                 solution,
@@ -2558,6 +2586,7 @@ class OverheadGasModel:
             reference_film_pressure_Pa=reference_film_pressure_Pa,
             conductance_at_total_pressure=conductance_at_total_pressure,
             iteration_count=iteration_count,
+            cover_oxygen_Pa=cover_oxygen,
         )
         # oxygen_partial_Pa is p_sink + q(p_sink)/C when q_O2>0, the
         # finite trial. A zero coproduct leaves nothing to bisect. The
@@ -2605,6 +2634,7 @@ class OverheadGasModel:
                 reference_film_pressure_Pa=reference_film_pressure_Pa,
                 conductance_at_total_pressure=conductance_at_total_pressure,
                 iteration_count=iteration_count,
+                cover_oxygen_Pa=cover_oxygen,
             )
             holder['solution'] = solution
             return float(oxygen_partial_Pa) - float(solution['oxygen_partial_Pa'])
@@ -2661,10 +2691,16 @@ class OverheadGasModel:
             )
             equilibrium_ref_Pa = max(0.0, float(record['p_eq_ref_Pa']))
             exponent = float(record.get('p_o2_exponent') or 0.0)
-            # q = K (P_eq - P q/S) rearranges to q = K P_eq S / (S + K P),
-            # which is the closed form at p_sink=0 with C = S/P. As S→∞,
-            # q→K P_eq. As K→0 or P_eq→0, q→0. A non-positive denominator
-            # has no mole fraction, so q and C are both zero.
+            # Premise: a well-mixed headspace has one outflow S (mol/s)
+            # and mole fraction x = p/P, so the species escape is
+            # x*S = p*S/P. Balance against the film law q = K(P_eq - p)
+            # gives K(P_eq - p) = p*S/P. Algebra: q = K P_eq C / (K + C)
+            # with C = S/P, which is q = K P_eq S / (S + K P) at p_sink=0.
+            # Units: K and C are mol/(s·Pa), q is mol/s. Limits: S→∞
+            # (C→∞) gives q→K P_eq, the film-limited Hertz-Knudsen rate
+            # with the gas film still inside K. S→0 gives q→0. K→0 or
+            # P_eq→0 also gives q→0. A non-positive denominator has no
+            # mole fraction, so q and C are both zero.
             if (
                 conductance <= 0.0
                 or equilibrium_Pa <= 0.0

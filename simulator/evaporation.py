@@ -1722,7 +1722,8 @@ class EvaporationMixin:
 
         The series row still holds the batch pressure at ``p_ref``. The
         published value uses the species record the nested solve used,
-        evaluated at the partial oxygen the caller passes. A zero
+        evaluated at the partial oxygen the caller passes, and stores
+        that oxygen (bar) and its exponent on the same row. A zero
         exponent, including the Ti ceiling, keeps the batch pressure.
         """
 
@@ -1746,6 +1747,17 @@ class EvaporationMixin:
                     oxygen_Pa,
                 )
             )
+            # Same oxygen and exponent the nested law used. pO2_bar is
+            # that partial in bar (Pa / 1e5), so P_eq/P_eq_ref is
+            # (pO2_bar / p_ref_bar)^exponent from the printed row.
+            try:
+                exponent = float(record.get('p_o2_exponent') or 0.0)
+            except (TypeError, ValueError):
+                exponent = 0.0
+            if math.isfinite(exponent):
+                series['pO2_exponent'] = exponent
+            if math.isfinite(oxygen_Pa) and oxygen_Pa > 0.0:
+                series['pO2_bar'] = oxygen_Pa / PA_PER_BAR
 
     def _calculate_surface_closed_evaporation(self, equilibrium: Any) -> EvaporationFlux:
         """Evaluate source flux on its same-step upstream surface balance."""
@@ -2104,6 +2116,7 @@ class EvaporationMixin:
                 oxygen_species='O2',
                 oxygen_sink_Pa=float(sinks.get('O2', 0.0) or 0.0),
                 carrier_molar_flow_mol_s=carrier_flow,
+                cover_oxygen_Pa=float(cover.get('O2', 0.0) or 0.0),
                 conductance_at_total_pressure=_conductance_at_total,
                 carrier_gas=(
                     initial_state.get('carrier_gas') or carrier_gas
