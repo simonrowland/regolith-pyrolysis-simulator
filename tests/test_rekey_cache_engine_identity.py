@@ -845,11 +845,12 @@ def test_rekey_compact_invalid_utf8_disclosures_survive_preview_and_update(
 
     with sqlite3.connect(db_path) as conn:
         stored_disclosures = conn.execute(
-            f"SELECT CAST(law_disclosures_json AS BLOB) "
+            f"SELECT typeof(law_disclosures_json), "
+            f"CAST(law_disclosures_json AS BLOB) "
             f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
-        ).fetchone()[0]
+        ).fetchone()
     assert updated.rows_updated == 1
-    assert stored_disclosures == invalid_disclosures
+    assert stored_disclosures == ("text", invalid_disclosures)
 
 
 @pytest.mark.parametrize(

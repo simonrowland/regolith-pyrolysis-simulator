@@ -1082,6 +1082,14 @@ class _UnknownLawDisclosures:
     """Typed unknown that remains unknown when cache entries are copied."""
 
 
+@dataclasses.dataclass(frozen=True)
+class _PT1RawLawDisclosures:
+    """Preserve a projected sidecar's bytes and SQLite storage class."""
+
+    value: Any
+    sqlite_type: str | None
+
+
 _UNKNOWN_LAW_DISCLOSURES = _UnknownLawDisclosures()
 
 
@@ -1171,6 +1179,8 @@ def _law_disclosures_from_json(
 ) -> Any:
     from simulator.vapour_rail.run_disclosure import parse_stored_disclosure_field
 
+    if isinstance(raw, _PT1RawLawDisclosures):
+        raw = raw.value
     if isinstance(raw, _UnknownLawDisclosures):
         return _UNKNOWN_LAW_DISCLOSURES
     if raw is None:
@@ -1206,6 +1216,7 @@ def _law_disclosures_for_write(
     incoming_raw: Any,
     *,
     purpose: Literal["merge", "recapture"],
+    payload_is_stale: bool = False,
 ) -> Any:
     """Choose one PT1 disclosure value to persist without losing raw unknowns."""
 
@@ -1214,6 +1225,10 @@ def _law_disclosures_for_write(
     existing_malformed = isinstance(existing, _UnknownLawDisclosures)
     incoming_malformed = isinstance(incoming, _UnknownLawDisclosures)
 
+    if purpose == "recapture" and payload_is_stale:
+        if incoming_malformed:
+            return incoming_raw
+        return _law_disclosures_json(incoming)
     if existing_malformed:
         return existing_raw
     if purpose == "merge" and incoming_malformed:
@@ -3492,6 +3507,8 @@ _PT1_STORED_ROW_ADMISSION_COLUMNS = {
     ),
 }
 
+_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN = "_law_disclosures_json_sqlite_type"
+
 
 def _pt1_table_columns(conn: sqlite3.Connection, table: str) -> tuple[str, ...]:
     if "." in table:
@@ -3518,14 +3535,49 @@ def _pt1_sql_projection(
     available_columns: Iterable[str] | None = None,
 ) -> str:
     available = None if available_columns is None else set(available_columns)
-    return ", ".join(
-        (
-            f'NULL AS "{column}"'
-            if available is not None and column not in available
-            else f'"{column}"'
+    projected: list[str] = []
+    for column in columns:
+        if column == "law_disclosures_json":
+            if available is not None and column not in available:
+                projected.extend(
+                    (
+                        'NULL AS "law_disclosures_json"',
+                        f'NULL AS "{_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN}"',
+                    )
+                )
+            else:
+                projected.extend(
+                    (
+                        'CASE WHEN typeof("law_disclosures_json") = \'text\' '
+                        'THEN CAST("law_disclosures_json" AS BLOB) '
+                        'ELSE "law_disclosures_json" END '
+                        'AS "law_disclosures_json"',
+                        'typeof("law_disclosures_json") '
+                        f'AS "{_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN}"',
+                    )
+                )
+        elif available is not None and column not in available:
+            projected.append(f'NULL AS "{column}"')
+        else:
+            projected.append(f'"{column}"')
+    return ", ".join(projected)
+
+
+def _pt1_sql_value(column: str, value: Any) -> tuple[str, Any]:
+    if column != "law_disclosures_json" or not isinstance(
+        value, _PT1RawLawDisclosures
+    ):
+        return "?", value
+    if value.sqlite_type == "text" and value.value is not None:
+        raw_bytes = (
+            value.value.encode("utf-8")
+            if isinstance(value.value, str)
+            else bytes(value.value)
         )
-        for column in columns
-    )
+        return "CAST(? AS TEXT)", sqlite3.Binary(raw_bytes)
+    if value.sqlite_type == "blob" and value.value is not None:
+        return "?", sqlite3.Binary(bytes(value.value))
+    return "?", value.value
 
 
 def _pt1_reader_projection(conn: sqlite3.Connection, table: str) -> str:
@@ -3572,6 +3624,11 @@ def _validate_pt1_structural_integrity(
     """
 
     row = dict(raw_row)
+    if _PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN in row:
+        row["law_disclosures_json"] = _PT1RawLawDisclosures(
+            row.get("law_disclosures_json"),
+            row.pop(_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN),
+        )
     columns = None if table_columns is None else set(table_columns)
     raw_key_hash = row.get("key_hash")
     row_hash = str(raw_key_hash) if raw_key_hash is not None else "unknown"
@@ -4641,6 +4698,8 @@ class PT1PersistentEquilibriumStore:
             effective_notices_json = repair_notices_json
             existing_admission = None
             existing_fields = None
+            stale_payload = False
+            stale_payload_codec = False
             if existing is not None:
                 existing_admission = _admit_stored_row(
                     existing,
@@ -4659,6 +4718,7 @@ class PT1PersistentEquilibriumStore:
                 existing_fields = existing_admission.stored_columns
                 assert existing_fields is not None
                 stale_payload = existing_decoded is None
+                stale_payload_codec = existing_admission.stale_payload_codec
                 if not stale_payload and (
                     entry["payload_hash"] != payload_hash
                     or canonical_json_bytes(entry["payload"]) != payload_bytes
@@ -4677,6 +4737,7 @@ class PT1PersistentEquilibriumStore:
                         existing_fields.get("law_disclosures_json"),
                         incoming_law_disclosures_json,
                         purpose="recapture",
+                        payload_is_stale=stale_payload_codec,
                     )
                     final_row = dict(existing_fields)
                     if stale_payload:
@@ -4802,6 +4863,7 @@ class PT1PersistentEquilibriumStore:
                 existing_sidecar_raw,
                 incoming_law_disclosures_json,
                 purpose="recapture",
+                payload_is_stale=stale_payload_codec,
             )
             if source is not None:
                 candidate_row = _gate_row_for_write(candidate_row)
@@ -4829,10 +4891,11 @@ class PT1PersistentEquilibriumStore:
             conn, PT1_EQUILIBRIUM_TABLE, "law_disclosures_json"
         ):
             return
+        expression, value = _pt1_sql_value("law_disclosures_json", encoded)
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-            "SET law_disclosures_json = ? WHERE key_hash = ?",
-            (encoded, key_hash),
+            f"SET law_disclosures_json = {expression} WHERE key_hash = ?",
+            (value, key_hash),
         )
 
     def get(
@@ -5932,18 +5995,6 @@ def _copy_pt1_equilibrium_rows(
             quoted_columns = ", ".join(
                 f'"{column}"' for column in target_columns
             )
-            placeholders = ", ".join("?" for _ in target_columns)
-            insert_statement = (
-                f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} "
-                f"({quoted_columns}) VALUES ({placeholders})"
-            )
-            update_assignments = ", ".join(
-                f'"{column}" = ?' for column in target_columns
-            )
-            update_statement = (
-                f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET {update_assignments} "
-                'WHERE "key_hash" = ?'
-            )
             for key_hash, row in changed_rows.items():
                 try:
                     writable_row = _gate_row_for_write(row)
@@ -5952,11 +6003,34 @@ def _copy_pt1_equilibrium_rows(
                         "PT-1 stored source row is not copyable after migration: "
                         f"{key_hash}"
                     ) from exc
-                values = tuple(writable_row[column] for column in target_columns)
+                expressions: list[str] = []
+                values: list[Any] = []
+                for column in target_columns:
+                    expression, value = _pt1_sql_value(
+                        column,
+                        writable_row[column],
+                    )
+                    expressions.append(expression)
+                    values.append(value)
                 if key_hash in original_target_rows:
-                    target_conn.execute(update_statement, (*values, key_hash))
+                    assignments = ", ".join(
+                        f'"{column}" = {expression}'
+                        for column, expression in zip(
+                            target_columns,
+                            expressions,
+                        )
+                    )
+                    target_conn.execute(
+                        f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET {assignments} "
+                        'WHERE "key_hash" = ?',
+                        (*values, key_hash),
+                    )
                 else:
-                    target_conn.execute(insert_statement, values)
+                    target_conn.execute(
+                        f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} "
+                        f"({quoted_columns}) VALUES ({', '.join(expressions)})",
+                        tuple(values),
+                    )
 
     return {
         "sources": source_summaries,

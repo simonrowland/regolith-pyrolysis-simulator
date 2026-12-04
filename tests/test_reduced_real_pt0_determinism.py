@@ -1965,7 +1965,18 @@ def _c3a_ladder_key(
     return key
 
 
-def _put_c3a_payload(db_path: Path, key: dict, label: str) -> None:
+def _put_c3a_payload(
+    db_path: Path,
+    key: dict,
+    label: str,
+    *,
+    include_live_vapor_provenance: bool = False,
+) -> None:
+    vapor_sources = (
+        {"Na": "builtin_authoritative"}
+        if include_live_vapor_provenance
+        else {}
+    )
     payload = {
         "authority": _alphamelts_record_authority(),
         "equilibrium_result": {
@@ -1979,11 +1990,11 @@ def _put_c3a_payload(db_path: Path, key: dict, label: str) -> None:
             "liquid_composition_wt_pct": {},
             "liquidus_T_C": 1300.0,
             "vapor_pressures_Pa": {"Na": 1.0},
-            "vapor_pressures_source": {},
+            "vapor_pressures_source": vapor_sources,
             "activity_coefficients": {},
             "warnings": [],
         },
-        "last_vapor_pressures_source": {},
+        "last_vapor_pressures_source": vapor_sources,
         "last_vapor_pressure_diagnostic": {},
         "label": label,
     }
@@ -16481,6 +16492,17 @@ def test_pt1_copy_merge_keeps_malformed_disclosures_unknown(
         pytest.param("invalid-utf8", "rekey-preview", id="invalid-utf8-rekey-preview"),
         pytest.param("invalid-utf8", "rekey-update", id="invalid-utf8-rekey-update"),
         pytest.param("invalid-utf8", "copied-entry", id="invalid-utf8-copy"),
+        pytest.param("invalid-utf8-text", "exact-admission", id="invalid-utf8-text-exact"),
+        pytest.param("invalid-utf8-text", "compact-admission", id="invalid-utf8-text-compact"),
+        pytest.param("invalid-utf8-text", "merge-current-target", id="invalid-utf8-text-merge-current-target"),
+        pytest.param("invalid-utf8-text", "merge-current-source", id="invalid-utf8-text-merge-current-source"),
+        pytest.param("invalid-utf8-text", "merge-precodec-target", id="invalid-utf8-text-merge-precodec-target"),
+        pytest.param("invalid-utf8-text", "merge-precodec-source", id="invalid-utf8-text-merge-precodec-source"),
+        pytest.param("invalid-utf8-text", "populate", id="invalid-utf8-text-populate"),
+        pytest.param("invalid-utf8-text", "same-payload-recapture", id="invalid-utf8-text-recapture"),
+        pytest.param("invalid-utf8-text", "rekey-preview", id="invalid-utf8-text-rekey-preview"),
+        pytest.param("invalid-utf8-text", "rekey-update", id="invalid-utf8-text-rekey-update"),
+        pytest.param("invalid-utf8-text", "copied-entry", id="invalid-utf8-text-copy"),
         pytest.param("wrong-shape", "exact-admission", id="wrong-shape-exact"),
         pytest.param("wrong-shape", "compact-admission", id="wrong-shape-compact"),
         pytest.param("wrong-shape", "merge-current-target", id="wrong-shape-merge-current-target"),
@@ -16531,6 +16553,7 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
     malformed_raw = {
         "invalid-json": "[",
         "invalid-utf8": sqlite3.Binary(b"\xff"),
+        "invalid-utf8-text": sqlite3.Binary(b"\xff"),
         "wrong-shape": "[{}]",
         "numeric-overflow": json.dumps([overflow_disclosure]),
     }[malformed_kind]
@@ -16545,6 +16568,24 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
             return value.encode("utf-8")
         return bytes(value)
 
+    def write_sidecar(
+        conn: sqlite3.Connection,
+        key_hash: str,
+        value: Any,
+        *,
+        malformed: bool,
+    ) -> None:
+        expression = (
+            "CAST(? AS TEXT)"
+            if malformed and malformed_kind == "invalid-utf8-text"
+            else "?"
+        )
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            f"SET law_disclosures_json = {expression} WHERE key_hash = ?",
+            (value, key_hash),
+        )
+
     def assert_raw_sidecar(
         db_path: Path,
         key_hash: str,
@@ -16552,17 +16593,22 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
     ) -> None:
         with sqlite3.connect(db_path) as conn:
             row = conn.execute(
-                f"SELECT CAST(law_disclosures_json AS BLOB) "
+                f"SELECT typeof(law_disclosures_json), "
+                f"CAST(law_disclosures_json AS BLOB) "
                 f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
                 (key_hash,),
             ).fetchone()
         assert row is not None
-        assert row[0] == raw_bytes(expected)
+        expected_type = (
+            "blob" if malformed_kind == "invalid-utf8" else "text"
+        )
+        assert row == (expected_type, raw_bytes(expected))
 
     def assert_unknown_in_store(db_path: Path, key_hash: str) -> None:
         with sqlite3.connect(db_path) as conn:
             row = conn.execute(
-                f"SELECT law_disclosures_json FROM {PT1_EQUILIBRIUM_TABLE} "
+                f"SELECT CAST(law_disclosures_json AS BLOB) "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} "
                 "WHERE key_hash = ?",
                 (key_hash,),
             ).fetchone()
@@ -16597,11 +16643,7 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
             key_hash, key_bytes = conn.execute(
                 f"SELECT key_hash, key_bytes FROM {PT1_EQUILIBRIUM_TABLE}"
             ).fetchone()
-            conn.execute(
-                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-                "SET law_disclosures_json = ? WHERE key_hash = ?",
-                (malformed_raw, key_hash),
-            )
+            write_sidecar(conn, str(key_hash), malformed_raw, malformed=True)
 
         result = populate_reduced_real_cache._merge_cache_shard(source, target)
         assert result["merged"] is True
@@ -16630,10 +16672,11 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
         with sqlite3.connect(db_path) as conn:
             conn.execute(
                 f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-                "SET payload_codec_version = NULL, law_disclosures_json = ? "
+                "SET payload_codec_version = NULL "
                 "WHERE key_hash = ?",
-                (malformed_raw, key_hash),
+                (key_hash,),
             )
+            write_sidecar(conn, key_hash, malformed_raw, malformed=True)
         admitted_disclosures: list[Any] = []
         original_admit = rekey_cache_engine_identity._admit_stored_row
 
@@ -16704,10 +16747,11 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
                         "SET payload_codec_version = NULL WHERE key_hash = ?",
                         (key_hash,),
                     )
-                conn.execute(
-                    f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-                    "SET law_disclosures_json = ? WHERE key_hash = ?",
-                    (sidecar, key_hash),
+                write_sidecar(
+                    conn,
+                    key_hash,
+                    sidecar,
+                    malformed=(side == malformed_side),
                 )
 
         rrd._copy_pt1_equilibrium_rows(
@@ -16727,11 +16771,7 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
     db_path = tmp_path / f"{consumer}.sqlite"
     _put_c3a_payload(db_path, key, label)
     with sqlite3.connect(db_path) as conn:
-        conn.execute(
-            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-            "SET law_disclosures_json = ? WHERE key_hash = ?",
-            (malformed_raw, key_hash),
-        )
+        write_sidecar(conn, key_hash, malformed_raw, malformed=True)
 
     if consumer == "same-payload-recapture":
         with sqlite3.connect(db_path) as conn:
@@ -16779,7 +16819,8 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
                 PT1_EQUILIBRIUM_TABLE,
             )
             row = conn.execute(
-                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                f"SELECT {rrd._pt1_sql_projection(table_columns)} "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
                 (key_hash,),
             ).fetchone()
         assert row is not None
@@ -16814,23 +16855,30 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
     assert_raw_sidecar(db_path, key_hash, malformed_raw)
 
 
-def _r102_sidecar_write_cases() -> tuple[Any, ...]:
+def _r103_sidecar_write_cases() -> tuple[Any, ...]:
     states = (
         "absent",
         "measured-empty",
         "measured-nonempty",
         "malformed-text",
         "malformed-bytes",
+        "malformed-text-utf8",
     )
     merge_winners = (
-        ("none", "source", "source", "source", "source"),
-        ("target", "target", "target", "source", "source"),
-        ("target", "target", "target", "source", "source"),
-        ("target", "target", "target", "target", "target"),
-        ("target", "target", "target", "target", "target"),
+        ("none", "source", "source", "source", "source", "source"),
+        ("target", "target", "target", "source", "source", "source"),
+        ("target", "target", "target", "source", "source", "source"),
+        ("target", "target", "target", "target", "target", "target"),
+        ("target", "target", "target", "target", "target", "target"),
+        ("target", "target", "target", "target", "target", "target"),
     )
     cases: list[Any] = []
-    for codec in ("current", "pre-codec-source"):
+    for target_codec, source_codec in (
+        ("current", "current"),
+        ("current", "null"),
+        ("null", "current"),
+        ("null", "null"),
+    ):
         for target_index, target_state in enumerate(states):
             for source_index, source_state in enumerate(states):
                 cases.append(
@@ -16838,11 +16886,13 @@ def _r102_sidecar_write_cases() -> tuple[Any, ...]:
                         "merge",
                         target_state,
                         source_state,
-                        codec,
+                        target_codec,
+                        source_codec,
                         "merge",
                         merge_winners[target_index][source_index],
                         id=(
-                            f"merge-{codec}-{target_state}-{source_state}"
+                            f"merge-target-{target_codec}-source-{source_codec}-"
+                            f"{target_state}-{source_state}"
                         ),
                     )
                 )
@@ -16852,29 +16902,64 @@ def _r102_sidecar_write_cases() -> tuple[Any, ...]:
             "measured-empty",
             "malformed-text",
             "current",
+            "current",
             "populate",
             "source",
             id="populate-malformed-source",
         )
     )
-    recapture_winners = (
-        ("absent", "fresh"),
-        ("measured-nonempty", "target"),
-        ("malformed-bytes", "target"),
+    cases.append(
+        pytest.param(
+            "populate",
+            "measured-empty",
+            "malformed-text-utf8",
+            "current",
+            "current",
+            "populate",
+            "source",
+            id="populate-malformed-text-utf8-source",
+        )
     )
-    for codec in ("current", "stale", "null"):
+    recapture_winners = {
+        "current": (
+            ("absent", "fresh"),
+            ("measured-empty", "target"),
+            ("measured-nonempty", "target"),
+            ("malformed-text", "target"),
+            ("malformed-bytes", "target"),
+            ("malformed-text-utf8", "target"),
+        ),
+        "stale": (
+            ("absent", "fresh"),
+            ("measured-empty", "fresh"),
+            ("measured-nonempty", "fresh"),
+            ("malformed-text", "fresh"),
+            ("malformed-bytes", "fresh"),
+            ("malformed-text-utf8", "fresh"),
+        ),
+        "null": (
+            ("absent", "fresh"),
+            ("measured-empty", "fresh"),
+            ("measured-nonempty", "fresh"),
+            ("malformed-text", "fresh"),
+            ("malformed-bytes", "fresh"),
+            ("malformed-text-utf8", "fresh"),
+        ),
+    }
+    for target_codec, winners in recapture_winners.items():
         for path_kind in ("local", "attached"):
-            for stored_state, winner in recapture_winners:
+            for stored_state, winner in winners:
                 cases.append(
                     pytest.param(
                         "recapture",
                         stored_state,
-                        "measured-empty",
-                        codec,
+                        "measured-nonempty",
+                        target_codec,
+                        "unused",
                         path_kind,
                         winner,
                         id=(
-                            f"recapture-{path_kind}-{codec}-{stored_state}"
+                            f"recapture-{path_kind}-{target_codec}-{stored_state}"
                         ),
                     )
                 )
@@ -16886,22 +16971,25 @@ def _r102_sidecar_write_cases() -> tuple[Any, ...]:
         "operation",
         "target_state",
         "source_state",
-        "codec",
+        "target_codec",
+        "source_codec",
         "path_kind",
         "expected_winner",
     ),
-    _r102_sidecar_write_cases(),
+    _r103_sidecar_write_cases(),
 )
 def test_pt1_sidecar_write_decision_table(
     tmp_path: Path,
     operation: str,
     target_state: str,
     source_state: str,
-    codec: str,
+    target_codec: str,
+    source_codec: str,
     path_kind: str,
     expected_winner: str,
 ) -> None:
     from scripts import populate_reduced_real_cache
+    from simulator.vapour_rail.run_disclosure import disclosure_scope
 
     nonempty_disclosure = {
         "law_id": "FeO_association_gas:diagnostic",
@@ -16913,14 +17001,24 @@ def test_pt1_sidecar_write_decision_table(
         "certification_route": [],
         "evaluation_count": 1,
     }
-    nonempty_raw = rrd._law_disclosures_json((nonempty_disclosure,))
-    assert isinstance(nonempty_raw, str)
+    nonempty_raw = (
+        '[{"anchor_gaps_dex":{},"authority":"diagnostic/extrapolated",'
+        '"certification_route":[],"certified_band_K":null,'
+        '"closer":"fixture","evaluation_count":1,'
+        '"law_id":"FeO_association_gas:diagnostic",'
+        '"provenance":"fixture"}]'
+    )
     sidecar_specs: dict[str, tuple[Any, str, str]] = {
         "absent": (None, "null", "absent"),
         "measured-empty": ("[]", "text", "measured"),
         "measured-nonempty": (nonempty_raw, "text", "measured"),
         "malformed-text": ("[", "text", "malformed"),
         "malformed-bytes": (sqlite3.Binary(b"\xff"), "blob", "malformed"),
+        "malformed-text-utf8": (
+            sqlite3.Binary(b"\xff"),
+            "text",
+            "malformed",
+        ),
     }
 
     def bytes_value(value: Any) -> bytes | None:
@@ -16938,13 +17036,16 @@ def test_pt1_sidecar_write_decision_table(
         codec_value: str | None = None,
     ) -> None:
         raw, _sqlite_type, _classification = sidecar_specs[state]
+        expression = (
+            "CAST(? AS TEXT)" if state == "malformed-text-utf8" else "?"
+        )
         with sqlite3.connect(db_path) as conn:
             conn.execute(
                 f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-                "SET law_disclosures_json = ? WHERE key_hash = ?",
+                f"SET law_disclosures_json = {expression} WHERE key_hash = ?",
                 (raw, key_hash),
             )
-            if codec_value == "pre-codec-source" or codec_value == "null":
+            if codec_value == "null":
                 conn.execute(
                     f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
                     "SET payload_codec_version = NULL WHERE key_hash = ?",
@@ -16957,7 +17058,10 @@ def test_pt1_sidecar_write_decision_table(
                     (key_hash,),
                 )
 
-    label = f"r102-{operation}-{target_state}-{source_state}-{codec}-{path_kind}"
+    label = (
+        f"r103-{operation}-{target_state}-{source_state}-"
+        f"{target_codec}-{source_codec}-{path_kind}"
+    )
     key = _c3a_ladder_key(
         label,
         feo_fraction=0.20,
@@ -16968,15 +17072,15 @@ def test_pt1_sidecar_write_decision_table(
     if operation in {"merge", "populate"}:
         source = tmp_path / "r102-source.sqlite"
         target = tmp_path / "r102-target.sqlite"
-        _put_c3a_payload(source, key, label)
-        _put_c3a_payload(target, key, label)
-        set_sidecar(target, key_hash, target_state)
-        set_sidecar(
+        _put_c3a_payload(
             source,
-            key_hash,
-            source_state,
-            codec_value=("pre-codec-source" if codec == "pre-codec-source" else None),
+            key,
+            label,
+            include_live_vapor_provenance=(operation == "populate"),
         )
+        _put_c3a_payload(target, key, label)
+        set_sidecar(target, key_hash, target_state, codec_value=target_codec)
+        set_sidecar(source, key_hash, source_state, codec_value=source_codec)
         if operation == "populate":
             result = populate_reduced_real_cache._merge_cache_shard(
                 source,
@@ -17005,7 +17109,12 @@ def test_pt1_sidecar_write_decision_table(
         stored_db = tmp_path / "r102-recapture-stored.sqlite"
         output_db = stored_db
         _put_c3a_payload(stored_db, key, label)
-        set_sidecar(stored_db, key_hash, target_state, codec_value=codec)
+        set_sidecar(
+            stored_db,
+            key_hash,
+            target_state,
+            codec_value=target_codec,
+        )
         if path_kind == "attached":
             with sqlite3.connect(stored_db) as conn:
                 conn.execute(
@@ -17041,10 +17150,10 @@ def test_pt1_sidecar_write_decision_table(
             payload_bytes=payload_bytes,
             payload_hash=str(payload_hash),
             engine_version_provenance=engine_version,
-            law_disclosures=[],
+            law_disclosures=(nonempty_disclosure,),
         )
         expected_state = (
-            "measured-empty"
+            "measured-nonempty"
             if expected_winner == "fresh"
             else target_state
         )
@@ -17052,7 +17161,8 @@ def test_pt1_sidecar_write_decision_table(
     expected_raw, expected_type, expected_class = sidecar_specs[expected_state]
     with sqlite3.connect(output_db) as conn:
         row = conn.execute(
-            f"SELECT law_disclosures_json, typeof(law_disclosures_json) "
+            f"SELECT CAST(law_disclosures_json AS BLOB), "
+            f"typeof(law_disclosures_json) "
             f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
             (key_hash,),
         ).fetchone()
@@ -17065,8 +17175,15 @@ def test_pt1_sidecar_write_decision_table(
 
     replay = PT0DeterminismStore("replay", db_path=output_db)
     if expected_class == "measured":
-        assert replay._lookup("equilibrium_post_record", key) is not None
+        with disclosure_scope(inherit=False) as reported:
+            assert replay._lookup("equilibrium_post_record", key) is not None
         assert replay.hits == 1
+        expected_report = (
+            (nonempty_disclosure,)
+            if expected_state == "measured-nonempty"
+            else ()
+        )
+        assert reported.snapshot() == expected_report
     else:
         with pytest.raises(PT0CacheMiss):
             replay._lookup("equilibrium_post_record", key)
