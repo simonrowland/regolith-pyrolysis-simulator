@@ -1060,10 +1060,14 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # Same-tick SiO/CrO/AlO credits make A=9.988090703853792e-4 mol while
     # oxidative CrO2/CrO3 demand is 2.03932603714143e-5 mol, so f=1 and
     # neither lot is supply-limited. The new Cr vapor contributes
-    # 6.815429932998087e-6 + 1.437472845420589e-8 kg/hr; adding that to the
-    # prior 0.06423669542196676 kg/hr gives 0.06424352522662821 kg/hr.
-    # Units are kg/hr throughout. In the limiting no-O2 case, f=0 and these
-    # oxidative rates are absent, restoring the previous flux pin.
+    # 6.815429932998087e-6 + 1.437472845420589e-8 =
+    # 6.829804661448446e-6 kg/hr; adding that to the prior
+    # 0.06423669542196676 kg/hr gives 0.06424352522662821 kg/hr. At that
+    # committed flux, saturation moves by +0.0000739957542054 percentage
+    # points and melt mass by -0.0000061772611 kg from the old pins. Units
+    # are kg/hr for flux, percentage points for saturation, and kg for melt
+    # mass. In the limiting no-O2 case, f=0 and these oxidative rates are
+    # absent, restoring the prior flux pin.
     # The existing CrO/AlO proxy-alpha expectation remains: at 1400 C their
     # equilibrium pressures and pO2 are unchanged; the series-resistance law
     # J=dP/(r_interface+r_gas), r_interface=1/(alpha*k_HK), leaves the gas
@@ -1104,8 +1108,8 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
             1,
             1400.0,
             0.06424352522662821,
-            2.4701307118784706,
-            998.7072055627636,
+            2.470204707632676,
+            998.7071993855025,
         ),
         rel=1.0e-12,
         abs=1.0e-12,

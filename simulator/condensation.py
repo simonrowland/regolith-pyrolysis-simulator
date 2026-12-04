@@ -2740,30 +2740,36 @@ class CondensationRouteResult:
                 + float(row["demanded_mol"])
             )
 
-        # Evaporation coproduct credits are separate unscaled source lots;
-        # condensation O2 credits instead offset the same carrier's draw
-        # chain, unless that carrier has no O2 draw and the credit is free.
+        # Credits on an O2-drawing carrier belong to that scaled chain and
+        # offset its net draw. Credits on carriers with no O2 draw are
+        # unscaled sources that increase the batch's available balance.
         net_demanded_by_species = {
             species: max(
                 0.0,
                 gross_demand
-                - condensation_credits.get(species, 0.0),
+                - condensation_credits.get(species, 0.0)
+                - evaporation_credits.get(species, 0.0),
             )
             for species, gross_demand in gross_demanded_by_species.items()
+        }
+        unscaled_evaporation_credits = {
+            species: credit
+            for species, credit in evaporation_credits.items()
+            if gross_demanded_by_species.get(species, 0.0) == 0.0
         }
         unscaled_condensation_credits = {
             species: credit
             for species, credit in condensation_credits.items()
             if gross_demanded_by_species.get(species, 0.0) == 0.0
         }
-        unscaled_o2_credits = dict(evaporation_credits)
+        unscaled_o2_credits = dict(unscaled_evaporation_credits)
         for species, credit in unscaled_condensation_credits.items():
             unscaled_o2_credits[species] = (
                 unscaled_o2_credits.get(species, 0.0) + credit
             )
         available = math.fsum((
             available,
-            *evaporation_credits.values(),
+            *unscaled_evaporation_credits.values(),
             *unscaled_condensation_credits.values(),
         ))
         if not math.isfinite(available):

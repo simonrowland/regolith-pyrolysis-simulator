@@ -1,3 +1,4 @@
+import math
 from types import SimpleNamespace
 
 from engines.builtin.condensation_route import BuiltinCondensationRouteProvider
@@ -5,7 +6,7 @@ from simulator.accounting.formulas import resolve_species_formula
 from simulator.chemistry.kernel import ChemistryIntent, IntentRequest
 from simulator.chemistry.kernel.dto import ProviderAccountView
 from simulator.condensation import CondensationRouteResult
-from simulator.state import CampaignPhase
+from simulator.state import CampaignPhase, EvaporationFlux
 from tests.chemistry.conftest import _build_sim
 from tests.chemistry.test_wall_reaction_ledger import _book
 
@@ -169,6 +170,136 @@ def test_provider_refuses_reservation_larger_than_live_o2(
         "submitted_overhead_o2_exceeds_reservation"
     )
     assert result.transition is None
+
+
+def test_same_tick_credit_commits_before_reserved_oxidative_draw(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        setpoints_data,
+    )
+    assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) == 0.0
+
+    sio_data = (
+        sim.vapor_pressures.get("metals", {}).get("SiO")
+        or sim.vapor_pressures.get("oxide_vapors", {}).get("SiO")
+        or {}
+    )
+    cr3_data = (
+        sim.vapor_pressures.get("metals", {}).get("CrO3")
+        or sim.vapor_pressures.get("oxide_vapors", {}).get("CrO3")
+        or {}
+    )
+    sio_stoich = sim._evaporation_stoich("SiO", sio_data)
+    cr3_stoich = sim._evaporation_stoich("CrO3", cr3_data)
+    assert sio_stoich["O2_per_product_kg"] > 0.0
+    assert cr3_stoich["O2_per_product_kg"] < 0.0
+
+    cr3_rate_kg_hr = 1.0e-8
+    sio_rate_kg_hr = (
+        cr3_rate_kg_hr
+        * abs(cr3_stoich["O2_per_product_kg"])
+        / (2.0 * sio_stoich["O2_per_product_kg"])
+    )
+    route = CondensationRouteResult(
+        # C0 h12 tried this draw before the same-tick source credit.
+        wall_route_species_order=("CrO3", "SiO"),
+        remaining_by_species={
+            "CrO3": cr3_rate_kg_hr,
+            "SiO": sio_rate_kg_hr,
+        },
+    )
+    monkeypatch.setattr(
+        sim.condensation_model,
+        "route",
+        lambda _flux, _melt: route,
+    )
+    flux = EvaporationFlux(species_kg_hr={
+        "CrO3": cr3_rate_kg_hr,
+        "SiO": sio_rate_kg_hr,
+    })
+    flux.update_totals()
+
+    transition_start = len(sim.atom_ledger.transitions)
+    sim._route_to_condensation(flux)
+
+    reservation = route.overhead_o2_reservation
+    o2_molar_mass = resolve_species_formula(
+        "O2", sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
+    expected_draw_mol = (
+        cr3_rate_kg_hr
+        * abs(cr3_stoich["O2_per_product_kg"])
+        / o2_molar_mass
+    )
+    expected_credit_mol = expected_draw_mol * 0.5
+    assert reservation["pre_batch_available_mol"] == 0.0
+    assert math.isclose(
+        reservation["available_mol"], expected_credit_mol,
+        rel_tol=1e-12, abs_tol=1e-24,
+    )
+    assert math.isclose(
+        reservation["demanded_mol"], expected_draw_mol,
+        rel_tol=1e-12, abs_tol=1e-24,
+    )
+    assert math.isclose(reservation["f"], 0.5, rel_tol=1e-12)
+    unscaled_credits = reservation["unscaled_o2_credit_mol_by_species"]
+    assert set(unscaled_credits) == {"SiO"}
+    assert math.isclose(
+        unscaled_credits["SiO"], expected_credit_mol,
+        rel_tol=1e-12, abs_tol=1e-24,
+    )
+
+    transitions = sim.atom_ledger.transitions[transition_start:]
+    o2_transition_names = [
+        transition.name for transition in transitions
+        if transition.name in {"evaporate_SiO", "evaporate_CrO3"}
+    ]
+    assert o2_transition_names == ["evaporate_SiO", "evaporate_CrO3"]
+    si_o_credit = next(
+        transition for transition in transitions
+        if transition.name == "evaporate_SiO"
+    )
+    cr_o3_draw = next(
+        transition for transition in transitions
+        if transition.name == "evaporate_CrO3"
+    )
+    assert math.isclose(
+        sim._transition_species_mol(
+            si_o_credit, side="credits", account=OVERHEAD, species="O2",
+        ),
+        expected_credit_mol,
+        rel_tol=1e-12,
+        abs_tol=1e-24,
+    )
+    assert math.isclose(
+        sim._transition_species_mol(
+            cr_o3_draw, side="debits", account=OVERHEAD, species="O2",
+        ),
+        expected_draw_mol * reservation["f"],
+        rel_tol=1e-12,
+        abs_tol=1e-24,
+    )
+
+
+def test_scaled_chain_credit_offsets_draw_without_increasing_available_o2():
+    route = CondensationRouteResult()
+
+    reservation = route.reserve_overhead_oxygen(
+        0.0,
+        species_order=("CrO3",),
+        evaporation_o2_debit_mol_by_species={"CrO3": 3.0},
+        evaporation_o2_credit_mol_by_species={"CrO3": 1.0},
+    )
+
+    assert reservation["available_mol"] == 0.0
+    assert reservation["demanded_mol"] == 2.0
+    assert reservation["f"] == 0.0
+    assert reservation["unscaled_o2_credit_mol_by_species"] == {}
+    assert reservation["scaled_species"] == ("CrO3",)
 
 
 def test_later_o2_consumer_gets_its_own_reservation_after_refresh(

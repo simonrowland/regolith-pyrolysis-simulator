@@ -11377,26 +11377,38 @@ def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path(
     from simulator.condensation import CondensationModel
 
     batch_route_results = []
+    batch_flux_records = []
     batch_flux_by_species = {}
     in_batch_route = False
+    current_batch_simulator = None
+    current_batch_hour = None
     original_route = CondensationModel.route
     original_batch_route = PyrolysisSimulator._route_to_condensation
 
     def capture_route(self, *args, **kwargs):
         result = original_route(self, *args, **kwargs)
         if in_batch_route:
-            batch_route_results.append(result)
+            batch_route_results.append((
+                current_batch_simulator, current_batch_hour, result,
+            ))
         return result
 
     def capture_batch_route(self, evap_flux, *args, **kwargs):
-        nonlocal in_batch_route
+        nonlocal in_batch_route, current_batch_simulator, current_batch_hour
         if not batch_flux_by_species:
             batch_flux_by_species.update(evap_flux.species_kg_hr)
+        current_batch_hour = len(self.record.snapshots) + 1
+        batch_flux_records.append((
+            self, current_batch_hour, dict(evap_flux.species_kg_hr),
+        ))
         in_batch_route = True
+        current_batch_simulator = self
         try:
             return original_batch_route(self, evap_flux, *args, **kwargs)
         finally:
             in_batch_route = False
+            current_batch_simulator = None
+            current_batch_hour = None
 
     monkeypatch.setattr(CondensationModel, "route", capture_route)
     monkeypatch.setattr(
@@ -11450,7 +11462,8 @@ def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path(
     # tick reservation and retains its predict-and-flag alpha authority.
     reservations = [
         result.overhead_o2_reservation
-        for result in batch_route_results
+        for owner, _hour, result in batch_route_results
+        if owner is execution.simulator
         if isinstance(result.overhead_o2_reservation, dict)
     ]
     assert reservations
@@ -11504,11 +11517,44 @@ def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path(
     # Legacy opt-in controls cannot remove a flagged CrO2 prediction.
     default_sim, missing_by_hour = _sso2_sim_alpha_fallback_disabled(hours=3)
     assert all("CrO2" not in hourly for hourly in missing_by_hour)
-    assert not any(
+    default_results = [
+        (hour, result) for owner, hour, result in batch_route_results
+        if owner is default_sim
+    ]
+    default_hour, default_result = next(
+        (hour, result) for hour, result in default_results
+        if isinstance(result.overhead_o2_reservation, dict)
+        and any(
+            row.get("consumer") == "oxidative_evaporation"
+            and row.get("species") == "CrO2"
+            and float(row.get("demanded_mol") or 0.0) > 0.0
+            for row in result.overhead_o2_reservation.get("consumers", ())
+        )
+    )
+    default_reservation = default_result.overhead_o2_reservation
+    default_flux = next(
+        flux for owner, hour, flux in batch_flux_records
+        if owner is default_sim and hour == default_hour
+    )
+    default_factor = float(default_reservation["f"])
+    assert default_factor > 0.0
+    default_snapshot = next(
+        snapshot for snapshot in default_sim.record.snapshots
+        if snapshot.hour == default_hour
+    )
+    assert default_snapshot.evap_flux.species_kg_hr["CrO2"] == pytest.approx(
+        default_flux["CrO2"] * default_factor,
+        rel=1e-12,
+        abs=1e-18,
+    )
+    assert "CrO2" in default_snapshot.evap_flux.alpha_authority_status_by_species
+    assert default_sim._alpha_authority_status_by_species_engaged["CrO2"] == (
+        default_snapshot.evap_flux.alpha_authority_status_by_species["CrO2"]
+    )
+    assert any(
         transition.reason == "evaporate_CrO2"
         for transition in default_sim.atom_ledger.transitions
     )
-    assert "CrO2" not in default_sim._alpha_authority_status_by_species_engaged
 
 
 def test_sso2_owner_gate_timeout_uses_flagged_floor_and_completes(monkeypatch):

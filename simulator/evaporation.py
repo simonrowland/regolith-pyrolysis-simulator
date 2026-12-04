@@ -5984,6 +5984,24 @@ class EvaporationMixin:
             raise EvaporationFluxRefusal(
                 'missing_overhead_o2_supply_flag', reservation,
             )
+        unscaled_o2_credits = dict(
+            reservation.get('unscaled_o2_credit_mol_by_species') or {}
+        )
+        credit_species = {
+            species for species in species_order
+            if float(unscaled_o2_credits.get(species, 0.0) or 0.0) > 0.0
+        }
+        if credit_species:
+            # The reservation may count only unscaled credits from this batch.
+            # Commit those source lots before any reserved draw so the ledger
+            # balance matches A when the first draw transition is applied.
+            species_order = tuple(
+                species for species in species_order
+                if species in credit_species
+            ) + tuple(
+                species for species in species_order
+                if species not in credit_species
+            )
         scaled_evaporation_species = {
             species for species, demanded in (
                 evaporation_o2_debit_mol_hr_by_species.items()
