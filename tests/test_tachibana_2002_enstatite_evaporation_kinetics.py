@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
@@ -435,6 +436,23 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         assert conditions["hydrogen_partial_pressure_bar"].state.value == pressures[
             pressure_index
         ]
+        if is_mass_loss_fraction:
+            mass_g, area_cm2 = TACHIBANA_TABLE3_INITIAL_MASS_G_AND_AREA_CM2[
+                int(expected_row) - 1
+            ]
+            for key, value, printed_header in (
+                ("sample_mass_g", mass_g, "W0 (g)"),
+                ("exposed_area_cm2", area_cm2, "S (cm2)"),
+            ):
+                condition = conditions[key]
+                assert condition.state.value == Decimal(value)
+                assert condition.locator is not None
+                assert condition.locator.published_page == 721
+                assert condition.locator.pdf_page_index == 8
+                assert condition.locator.table == "3"
+                assert condition.locator.note == (
+                    f"row={expected_row}; {printed_header}"
+                )
     from simulator.battery.residue import (
         ResidueInventoryRefusal,
         _mass_loss_area_inputs,
@@ -482,6 +500,14 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             observation=tachibana_row,
         )
     assert row_refusal.value.reason == "residue_method_unsupported"
+    with pytest.raises(ResidueInventoryRefusal) as other_h2_refusal:
+        predict_mass_loss_fraction(
+            "internal-analytical",
+            result.experiments[tachibana_row.experiment_id],
+            temperature_K=float(tachibana_row.identity.temperature_K.value),
+            observation=replace(tachibana_row, source_id="other-h2-work"),
+        )
+    assert other_h2_refusal.value.reason == "residue_method_unsupported"
     assert row_refusal.value.provenance == {
         "duration_s": 28800.0,
         "duration_source": duration_source,
