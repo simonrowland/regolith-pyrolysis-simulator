@@ -12417,7 +12417,7 @@ def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
     def drop_table_column(path: Path, column: str) -> None:
         with sqlite3.connect(path) as conn:
             columns = tuple(
-                str(info["name"])
+                str(info[1])
                 for info in conn.execute(
                     f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
                 )
@@ -12432,6 +12432,24 @@ def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
             conn.execute(
                 f"ALTER TABLE pt1_structural_rebuilt "
                 f"RENAME TO {PT1_EQUILIBRIUM_TABLE}"
+            )
+
+    if defect == "malformed-law-disclosures-json" and reader == "populate":
+        with sqlite3.connect(db_path) as conn:
+            (stored_payload_bytes,) = conn.execute(
+                f"SELECT payload_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+            payload = json.loads(bytes(stored_payload_bytes).decode("utf-8"))
+            payload["last_vapor_pressures_source"] = {
+                "Na": "builtin_authoritative"
+            }
+            payload_bytes = canonical_json_bytes(payload)
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+                (sqlite3.Binary(payload_bytes), rrd._sha256(payload_bytes), key_hash),
             )
 
     with sqlite3.connect(db_path) as conn:
@@ -16347,7 +16365,7 @@ def test_pt1_bucket_reader_scans_attached_rows_without_optional_indexes(
     key = capture.capture_sequence[-1]["key"]
     with sqlite3.connect(attached_path) as conn:
         columns = tuple(
-            str(info["name"])
+            str(info[1])
             for info in conn.execute(
                 f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
             )

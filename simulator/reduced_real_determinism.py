@@ -1134,7 +1134,9 @@ def _decode_sidecar_json(
     try:
         return json.loads(raw)
     except (RecursionError, OverflowError, TypeError, ValueError) as exc:
-        if not invalid_json_is_corrupt:
+        if not invalid_json_is_corrupt and isinstance(
+            exc, (TypeError, ValueError)
+        ):
             return None
         raise PT1PersistentStoreCorrupt(
             f"PT-1 {field} is invalid JSON"
@@ -3524,7 +3526,7 @@ def _validate_pt1_structural_integrity(
         store_schema_version, str
     ):
         invalid_types.append("store_schema_version")
-    for field in ("key_sha256", "payload_sha256"):
+    for field in ("key_sha256",):
         if row.get(field) is not None and not isinstance(row[field], str):
             invalid_types.append(field)
     if row.get("repair_notices_json") is not None and not isinstance(
@@ -3552,9 +3554,7 @@ def _validate_pt1_structural_integrity(
     )
     opaque_payloads = scope == "key" and not payload_codec_is_current
     current_layout = schema_is_current
-    current_payload_layout = payload_codec_is_current or (
-        schema_is_current and not opaque_payloads
-    )
+    current_payload_layout = current_layout and not opaque_payloads
     if payload_codec_is_current and columns is not None:
         optional_columns = set(_pt1_physics_index_column_names())
         if store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION:
@@ -3576,7 +3576,7 @@ def _validate_pt1_structural_integrity(
     expected_text_fields = tuple(
         field
         for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS
-        if not (opaque_payloads and field == "payload_sha256")
+        if field != "payload_sha256"
     )
     for field in expected_text_fields:
         if current_payload_layout and not isinstance(row.get(field), str):
@@ -3906,6 +3906,7 @@ def _admit_stored_row(
         physical_row_columns = set(row)
         row_hash = structural.row_hash
         row_artifact = structural.artifact
+        expected_codec_version = _payload_codec_version(row_artifact)
         store_schema_version = structural.store_schema_version
         current_layout = structural.current_layout
         payload_codec_version = structural.payload_codec_version

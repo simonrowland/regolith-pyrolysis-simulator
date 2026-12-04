@@ -247,6 +247,7 @@ def test_rekey_chooses_projection_from_each_row_codec_stamp(
         {
             "backend": {"backend_name": "alphamelts"},
             "engine_version": "one",
+            "projection_case": "current-codec",
         },
         engine_version="one",
     )
@@ -255,6 +256,7 @@ def test_rekey_chooses_projection_from_each_row_codec_stamp(
         {
             "backend": {"backend_name": "alphamelts"},
             "engine_version": "two",
+            "projection_case": "pre-codec",
         },
         engine_version="two",
     )
