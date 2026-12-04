@@ -10767,7 +10767,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         *,
         run_post_equilibrium_sulfsat: bool = True,
         bypass_interpolation: bool = False,
-        flux_consumer: bool = False,
+        flux_consumer: bool = True,
     ):
         """
         Query backend with the mol inventory from the atom ledger.
@@ -17263,7 +17263,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         self._compute_capacity_coupling_shadow(equilibrium)
                     )
                     if isinstance(capacity_result, CapacityShadowRefusal):
-                        raise CapacityCouplingRefusalError(capacity_result)
+                        if (
+                            capacity_result.reason
+                            != 'vapour_batch_no_debiting_pressure_outcome'
+                        ):
+                            raise CapacityCouplingRefusalError(capacity_result)
+                        # Capacity needs a debiting pressure result, while
+                        # the live calculation has its own continuation rules.
+                        capacity_result = None
             if capacity_result is not None:
                 capacity_bound_notice = getattr(
                     self, '_last_capacity_solve_exclusion_notice', None

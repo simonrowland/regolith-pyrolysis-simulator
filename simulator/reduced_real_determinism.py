@@ -2343,11 +2343,10 @@ class PT0DeterminismStore:
             return None
         key_bytes = canonical_json_bytes(key)
         key_hash = _sha256(key_bytes)
-        candidates = self.persistent_store._list_interpolation_candidates(
+        candidates = self.persistent_store.list_interpolation_candidates(
             artifact=artifact,
             replay_scope_sha256=replay_scope_for_interpolation(key),
             exclude_key_hash=key_hash,
-            query_key=key,
         )
         for candidate in candidates:
             self._entries[str(candidate["key_hash"])] = copy.deepcopy(candidate)
