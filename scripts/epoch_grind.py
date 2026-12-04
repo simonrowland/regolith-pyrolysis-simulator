@@ -1078,7 +1078,7 @@ def _seed_cache_rows_from_base(
         )
         selected_columns = tuple(
             column
-            for column in _PT1_STORED_ROW_ADMISSION_COLUMNS
+            for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
             if column in source_columns
         )
         selection = ", ".join(f'"{column}"' for column in selected_columns)
@@ -1198,6 +1198,7 @@ def _seed_row_key_payload(row: sqlite3.Row) -> dict[str, Any]:
         store_kind="pt1",
         key_only=True,
         scope="full",
+        validate_store_schema_version=True,
     )
     assert admitted is not None
     return dict(admitted.entry["key"])

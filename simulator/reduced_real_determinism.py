@@ -2740,11 +2740,20 @@ def _pt1_row_payload_bytes(
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row is missing payload_sha256: {key_hash}"
         )
-    if "payload_sha256" in row and _sha256(payload_bytes) != row["payload_sha256"]:
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 row payload hash mismatch (payload_sha256, stored payload bytes): "
-            f"{row.get('artifact', 'unknown')}: {key_hash}"
-        )
+    if "payload_sha256" in row:
+        stored_checksum = row["payload_sha256"]
+        expected_checksum = _sha256(payload_bytes)
+        if isinstance(stored_checksum, (bytes, bytearray, memoryview)):
+            checksum_matches = bytes(stored_checksum) == expected_checksum.encode(
+                "ascii"
+            )
+        else:
+            checksum_matches = stored_checksum == expected_checksum
+        if not checksum_matches:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 row payload hash mismatch (payload_sha256, stored payload bytes): "
+                f"{row.get('artifact', 'unknown')}: {key_hash}"
+            )
     return payload_bytes
 
 
@@ -3330,18 +3339,89 @@ def _pt1_physics_index_column_names() -> tuple[str, ...]:
     )
 
 
-_PT1_STORED_ROW_ADMISSION_COLUMNS = (
-    *_PT1_SOURCE_REQUIRED_TEXT_FIELDS,
-    "key_bytes",
-    "payload_bytes",
-    "payload_codec_version",
-    "corpus_version",
-    "engine_version",
-    "git_dirty",
-    "repair_notices_json",
-    "law_disclosures_json",
-    *_pt1_physics_index_column_names(),
-)
+_PT1_STORED_ROW_ADMISSION_COLUMNS = {
+    "key": (
+        "key_hash",
+        "artifact",
+        "store_schema_version",
+        "key_sha256",
+        "key_bytes",
+        "payload_codec_version",
+        "engine_version",
+    ),
+    "full": (
+        *_PT1_SOURCE_REQUIRED_TEXT_FIELDS,
+        "key_bytes",
+        "payload_bytes",
+        "payload_codec_version",
+        "corpus_version",
+        "engine_version",
+        "git_dirty",
+        "repair_notices_json",
+        "law_disclosures_json",
+        *_pt1_physics_index_column_names(),
+    ),
+}
+
+
+def _validate_pt1_source_metadata(
+    row: Mapping[str, Any],
+    *,
+    current_layout: bool,
+    raw_key_bytes_are_bytes: bool,
+    raw_payload_bytes_are_bytes: bool,
+) -> None:
+    invalid_types = []
+    for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS:
+        if current_layout and not isinstance(row.get(field), str):
+            invalid_types.append(field)
+        elif (
+            not current_layout
+            and field in row
+            and row[field] is not None
+            and not isinstance(row[field], str)
+        ):
+            invalid_types.append(field)
+    for field in ("corpus_version", "engine_version"):
+        if row.get(field) is not None and not isinstance(row[field], str):
+            invalid_types.append(field)
+    if (current_layout and type(row.get("git_dirty")) is not int) or (
+        not current_layout
+        and row.get("git_dirty") is not None
+        and type(row.get("git_dirty")) is not int
+    ):
+        invalid_types.append("git_dirty")
+    if not raw_key_bytes_are_bytes:
+        invalid_types.append("key_bytes")
+    if not raw_payload_bytes_are_bytes:
+        invalid_types.append("payload_bytes")
+    if row.get("repair_notices_json") is not None and not isinstance(
+        row["repair_notices_json"], str
+    ):
+        invalid_types.append("repair_notices_json")
+    if invalid_types:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row invalid storage types: "
+            f"fields={','.join(invalid_types)}"
+        )
+
+    provenance_mismatches: list[str] = []
+    if row.get("created_at") is not None:
+        try:
+            datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
+        except (AttributeError, TypeError, ValueError, OverflowError):
+            provenance_mismatches.append("created_at")
+    elif current_layout and "created_at" in row:
+        provenance_mismatches.append("created_at")
+    if row.get("git_dirty") is not None and row["git_dirty"] not in (0, 1):
+        provenance_mismatches.append("git_dirty")
+    elif current_layout and "git_dirty" not in row:
+        provenance_mismatches.append("git_dirty")
+    if provenance_mismatches:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row canonical/provenance mismatch: "
+            f"fields={','.join(provenance_mismatches)}"
+        )
 
 
 def _admit_stored_row(
@@ -3608,16 +3688,19 @@ def _admit_stored_row(
                 "PT-1 row store schema version drift: "
                 f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
             )
-        if (
-            validate_source_metadata
-            and payload_codec_version is not None
-            and type(payload_codec_version) is not int
-        ):
+        if payload_codec_version is not None and type(payload_codec_version) is not int:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 cache source row invalid storage types: "
                 "fields=payload_codec_version"
             )
         if key_only or key_scope:
+            if key_only and scope == "full":
+                _validate_pt1_source_metadata(
+                    row,
+                    current_layout=current_layout,
+                    raw_key_bytes_are_bytes=raw_key_bytes_are_bytes,
+                    raw_payload_bytes_are_bytes=raw_payload_bytes_are_bytes,
+                )
             if validate_canonical_key_bytes:
                 _validate_pt1_row_key_canonical_bytes(
                     row_key,
@@ -3697,61 +3780,13 @@ def _admit_stored_row(
             nonfinite_requested_rung = not math.isfinite(
                 derived_selected_distance
             )
-        invalid_types = []
         if validate_source_metadata:
-            for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS:
-                if current_layout and not isinstance(row.get(field), str):
-                    invalid_types.append(field)
-                elif (
-                    not current_layout
-                    and field in row
-                    and row[field] is not None
-                    and not isinstance(row[field], str)
-                ):
-                    invalid_types.append(field)
-            for field in ("corpus_version", "engine_version"):
-                if row.get(field) is not None and not isinstance(row[field], str):
-                    invalid_types.append(field)
-            if (
-                current_layout and type(row.get("git_dirty")) is not int
-            ) or (
-                not current_layout
-                and row.get("git_dirty") is not None
-                and type(row.get("git_dirty")) is not int
-            ):
-                invalid_types.append("git_dirty")
-            if not raw_key_bytes_are_bytes:
-                invalid_types.append("key_bytes")
-            if not raw_payload_bytes_are_bytes:
-                invalid_types.append("payload_bytes")
-            if row.get("repair_notices_json") is not None and not isinstance(
-                row["repair_notices_json"], str
-            ):
-                invalid_types.append("repair_notices_json")
-        if invalid_types:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 cache source row invalid storage types: "
-                f"fields={','.join(invalid_types)}"
+            _validate_pt1_source_metadata(
+                row,
+                current_layout=current_layout,
+                raw_key_bytes_are_bytes=raw_key_bytes_are_bytes,
+                raw_payload_bytes_are_bytes=raw_payload_bytes_are_bytes,
             )
-
-        if validate_source_metadata:
-            provenance_mismatches: list[str] = []
-            if row.get("created_at") is not None:
-                try:
-                    datetime.fromisoformat(row["created_at"].replace("Z", "+00:00"))
-                except (AttributeError, TypeError, ValueError, OverflowError):
-                    provenance_mismatches.append("created_at")
-            elif current_layout and "created_at" in row:
-                provenance_mismatches.append("created_at")
-            if row.get("git_dirty") is not None and row["git_dirty"] not in (0, 1):
-                provenance_mismatches.append("git_dirty")
-            elif current_layout and "git_dirty" not in row:
-                provenance_mismatches.append("git_dirty")
-            if provenance_mismatches:
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 cache source row canonical/provenance mismatch: "
-                    f"fields={','.join(provenance_mismatches)}"
-                )
         # Copy paths consume normalized bytes and validated provenance values.
         row["key_bytes"] = row_key_bytes
         row["payload_bytes"] = row_payload_bytes

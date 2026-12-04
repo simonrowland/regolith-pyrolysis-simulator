@@ -52,6 +52,12 @@ class RekeyResult:
 
 
 _json_loads = json.loads
+_REKEY_PRESERVED_PAYLOAD_COLUMNS = (
+    "payload_bytes",
+    "payload_sha256",
+    "repair_notices_json",
+    "law_disclosures_json",
+)
 
 
 def _physics_columns(key: dict[str, Any]) -> dict[str, Any]:
@@ -86,8 +92,7 @@ def _key_from_stored_row(
         store_kind="pt1",
         scope="key",
         validate_store_schema_version=current_layout,
-        validate_interpolation_domain=current_layout,
-        key_only=not current_layout,
+        key_only=True,
         validate_canonical_key_bytes=not current_layout,
     )
     if admitted is None:
@@ -95,6 +100,40 @@ def _key_from_stored_row(
             f"PT-1 cache row was rejected during rekey: {key_hash}"
         )
     return dict(admitted.entry["key"])
+
+
+def _rekey_preserved_payload_columns(table_columns: set[str]) -> tuple[str, ...]:
+    return tuple(
+        column
+        for column in _REKEY_PRESERVED_PAYLOAD_COLUMNS
+        if column in table_columns
+    )
+
+
+def _rekey_column_selection(
+    columns: tuple[str, ...],
+    table_columns: set[str],
+) -> str:
+    selections = []
+    for column in columns:
+        if column not in table_columns:
+            continue
+        quoted = f'"{column}"'
+        if column in _REKEY_PRESERVED_PAYLOAD_COLUMNS:
+            selections.append(f"CAST({quoted} AS BLOB) AS {quoted}")
+        else:
+            selections.append(quoted)
+    return ", ".join(selections)
+
+
+def _rekey_row_projection(table_columns: set[str]) -> str:
+    return _rekey_column_selection(
+        (
+            *_PT1_STORED_ROW_ADMISSION_COLUMNS["key"],
+            *_rekey_preserved_payload_columns(table_columns),
+        ),
+        table_columns,
+    )
 
 
 def _ensure_corpus_column(conn: sqlite3.Connection) -> None:
@@ -128,11 +167,7 @@ def _count_rows_needing_rekey(
     count = 0
     table_columns = _table_columns(conn)
     current_layout = _has_current_layout(table_columns)
-    selection = ", ".join(
-        f'"{column}"'
-        for column in _PT1_STORED_ROW_ADMISSION_COLUMNS
-        if column in table_columns
-    )
+    selection = _rekey_row_projection(table_columns)
     for row in conn.execute(
         f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
     ):
@@ -228,20 +263,8 @@ def rekey_cache(
         current_layout = _has_current_layout(table_columns)
         physics_index_columns = set(_pt1_physics_index_column_names())
         physics_columns_present = physics_index_columns & table_columns
-        preserved_payload_columns = tuple(
-            column
-            for column in (
-                "payload_bytes",
-                "payload_sha256",
-                "repair_notices_json",
-            )
-            if column in table_columns
-        )
-        selection = ", ".join(
-            f'"{column}"'
-            for column in _PT1_STORED_ROW_ADMISSION_COLUMNS
-            if column in table_columns
-        )
+        preserved_payload_columns = _rekey_preserved_payload_columns(table_columns)
+        selection = _rekey_row_projection(table_columns)
         for row in conn.execute(
             f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
         ):
@@ -341,8 +364,9 @@ def rekey_cache(
                 tuple(values),
             )
             if preserved_payload_columns:
-                quoted_columns = ", ".join(
-                    f'"{column}"' for column in preserved_payload_columns
+                quoted_columns = _rekey_column_selection(
+                    preserved_payload_columns,
+                    table_columns,
                 )
                 persisted = conn.execute(
                     f"SELECT {quoted_columns} FROM {PT1_EQUILIBRIUM_TABLE} "
