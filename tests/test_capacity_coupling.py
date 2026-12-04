@@ -1494,15 +1494,23 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
     )
     monkeypatch.setattr(EvaporationMixin, "_route_to_condensation", capture_route)
 
-    scored = evaluate(
-        candidate.patch,
-        "lunar_mare_low_ti",
-        "high",
-        profile=profile,
-        candidate_id=candidate.id,
-    )
+    evaluation_error = None
+    try:
+        scored = evaluate(
+            candidate.patch,
+            "lunar_mare_low_ti",
+            "high",
+            profile=profile,
+            candidate_id=candidate.id,
+        )
+    except Exception as exc:  # noqa: BLE001 - retain the captured batch diagnosis
+        evaluation_error = exc
+        scored = None
     record = capture["h17"]
-    assert record is not None, f"optimizer did not reach C2A_STAGED h17: {scored}"
+    assert record is not None, (
+        "optimizer did not reach C2A_STAGED h17: "
+        f"scored={scored}; evaluation_error={evaluation_error!r}"
+    )
     assert record["reservations"], (
         "h17 batch bypassed the shared reservation; "
         f"error={record.get('error')!r}; "
@@ -1561,11 +1569,12 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
         "credit_commit_positions": credit_positions,
         "ordered_O2_transitions_mol": o2_sequence,
         "error": str(record.get("error") or ""),
+        "evaluation_error": str(evaluation_error or ""),
         "evaporate_CrO2_commit_stack": "\n".join(
             (record.get("stack") or "").splitlines()[-18:]
         ),
     }
-    assert record.get("error") is None, (
+    assert evaluation_error is None and record.get("error") is None, (
         "optimizer candidate random-0-000000 rejected the global h17 "
         "C2A_STAGED O2 draw; reservation/commit diagnostic: "
         + json.dumps(diagnostic, sort_keys=True, default=str)
