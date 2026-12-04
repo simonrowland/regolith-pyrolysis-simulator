@@ -1,12 +1,22 @@
 from __future__ import annotations
 
+from copy import deepcopy
+from decimal import Decimal
 from pathlib import Path
 
 import pytest
 import yaml
 
-from simulator.battery.enums import EvidenceClass, Quantity, ValueKind
+from simulator.battery.enums import (
+    AmountBasis,
+    Engine,
+    EvidenceClass,
+    ExecutionState,
+    Quantity,
+    ValueKind,
+)
 from simulator.battery.migrate import REPO_ROOT
+from simulator.battery.score import predict_with_engine
 from simulator.battery.validate import validate_corpus
 from tests.battery.factories import migrate_one_extract
 from tools.validate_literature_extracts import check_all_fidelity_samples_match
@@ -166,3 +176,68 @@ def test_kassis_frischat_source_facts_survive_migration() -> None:
     assert rubidium_thermochemistry["delta_S_J_per_K"] == 122
     assert sodium_thermochemistry["reference_pressure_footnote_as_printed"] == "p = 1.013×10^5 Pa."
     assert rubidium_thermochemistry["reference_pressure_footnote_as_printed"] == "p = 1.013×10^5 Pa."
+
+
+def test_printed_melt_composition_migrates_and_removing_it_restores_refusal(
+    tmp_path: Path,
+) -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    sodium = document["species"]["Na"]["observations"][0]
+    assert sodium["values"]["melt_composition_as_printed"] == "Na20.3Si02"
+    assert sodium["values"]["points"][0]["point_conditions"]["composition"][
+        "state"
+    ]["value"]["components"] == [["Na2O", "0.25"], ["SiO2", "0.75"]]
+    pin = next(
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("path", "").endswith("values.melt_composition_as_printed")
+        and sample.get("path", "").startswith("species.Na.")
+    )
+    assert pin["value"] == "Na20.3Si02"
+
+    migrator = migrate_one_extract(REPO_ROOT, EXTRACT, index={}, aliases={})
+    migrator.finalize()
+    migrated = next(
+        row
+        for row in migrator.result.observations.values()
+        if "kassis_1981_fig2_pna" in row.observation_id
+    )
+    composition = migrated.point_conditions["composition"].state.value
+    assert composition.amount_basis is AmountBasis.MOLE_FRACTION
+    assert dict(composition.components) == {
+        "Na2O": Decimal("0.25"),
+        "SiO2": Decimal("0.75"),
+    }
+    prediction = predict_with_engine(Engine.VAPOROCK, migrated)
+    assert prediction.execution.state is not ExecutionState.NOT_PROBED
+    assert prediction.refusal_detail.get("reason") != (
+        "composition_not_stated_pure_reservoir"
+    )
+
+    mutated = deepcopy(document)
+    sodium = mutated["species"]["Na"]["observations"][0]
+    sodium["values"].pop("melt_composition_as_printed")
+    for point in sodium["values"]["points"]:
+        point["point_conditions"].pop("composition")
+    mutated["experiments"][0]["sample"].pop("printed_composition")
+    mutated["fidelity_samples"] = [
+        sample
+        for sample in mutated["fidelity_samples"]
+        if not sample.get("path", "").startswith("species.Na.")
+        or not sample.get("path", "").endswith("values.melt_composition_as_printed")
+    ]
+    root = tmp_path / "mutated"
+    path = root / "data/literature/extracts" / EXTRACT.name
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(mutated, sort_keys=False), encoding="utf-8")
+    mutated_migrator = migrate_one_extract(root, path, index={}, aliases={})
+    mutated_migrator.finalize()
+    mutated_row = next(
+        row
+        for row in mutated_migrator.result.observations.values()
+        if "kassis_1981_fig2_pna" in row.observation_id
+    )
+    prediction = predict_with_engine(Engine.VAPOROCK, mutated_row)
+    assert prediction.refusal_detail["reason"] == (
+        "composition_not_stated_pure_reservoir"
+    )

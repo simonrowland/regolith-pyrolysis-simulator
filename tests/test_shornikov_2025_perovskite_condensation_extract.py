@@ -1,12 +1,15 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 
 import yaml
 
-from simulator.battery.enums import ValueKind
+from simulator.battery.enums import Engine, ValueKind
 from simulator.battery.migrate import Migrator
+from simulator.battery.score import predict_with_engine
+from tests.battery.factories import migrate_one_extract
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -342,3 +345,61 @@ def test_temperature_conditions_and_deferred_figure_records_are_preserved() -> N
     assert len(figure_records) == 2
     assert all(record['values']['digitisation'] == 'deferred to a figure pass' for record in figure_records)
     assert all(all(series['marker_count'] == 0 for series in record['values']['series']) for record in figure_records)
+
+
+def test_pure_perovskite_reservoir_migrates_and_removing_it_restores_refusal(
+    tmp_path: Path,
+) -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    observation_id = "shornikov_2025_perovskite_condensation_p003_t01_r03_c02"
+    source_row = next(
+        row
+        for row in document["species"]["O"]["observations"]
+        if row["observation_id"] == observation_id
+    )
+    assert source_row["values"]["reservoir_as_printed"] == "[CaTiO3]"
+    pin = next(
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("path", "").endswith("values.reservoir_as_printed")
+    )
+    assert pin["value"] == "[CaTiO3]"
+
+    migrator = migrate_one_extract(ROOT, EXTRACT, index={}, aliases={})
+    migrator.finalize()
+    migrated = migrator.result.observations[
+        f"{SOURCE_ID}::{observation_id}"
+    ]
+    assert migrated.identity.reservoir.is_value
+    assert migrated.identity.reservoir.value.formula == "CaTiO3"
+    prediction = predict_with_engine(Engine.VAPOROCK, migrated)
+    assert prediction.refusal_detail.get("reason") != (
+        "composition_not_stated_pure_reservoir"
+    )
+
+    mutated = deepcopy(document)
+    mutated_row = next(
+        row
+        for row in mutated["species"]["O"]["observations"]
+        if row["observation_id"] == observation_id
+    )
+    for field in ("reservoir_formula", "reservoir", "reservoir_as_printed"):
+        mutated_row["values"].pop(field)
+    mutated["fidelity_samples"] = [
+        sample
+        for sample in mutated["fidelity_samples"]
+        if not sample.get("path", "").endswith("values.reservoir_as_printed")
+    ]
+    root = tmp_path / "mutated"
+    path = root / "data/literature/extracts" / EXTRACT.name
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(mutated, sort_keys=False), encoding="utf-8")
+    mutated_migrator = migrate_one_extract(root, path, index={}, aliases={})
+    mutated_migrator.finalize()
+    mutated_row = mutated_migrator.result.observations[
+        f"{SOURCE_ID}::{observation_id}"
+    ]
+    prediction = predict_with_engine(Engine.VAPOROCK, mutated_row)
+    assert prediction.refusal_detail["reason"] == (
+        "composition_not_stated_pure_reservoir"
+    )
