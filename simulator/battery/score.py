@@ -634,6 +634,7 @@ FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED = (
 # the mis-pick has no size there. Distinct from the polymorph near-transition
 # refusal, which stays a refusal and does not include melting.
 FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING = "reference_phase_near_melting"
+FLAGGED_STRATUM_CEA_SPECIES_IDENTITY = "nasa-cea-species-identity-inferred"
 FLAGGED_STRATUM_FIGURE_ONLY = "figure_only"
 FLAGGED_STRATUM_APPROXIMATE_VALUE = "approximate-printed-value"
 FLAGGED_STRATUM_APPROXIMATE_PRESSURE = "approximate-pressure"
@@ -2660,6 +2661,15 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_BINARY_COMPLEMENT_COMPOSITION)
     if NoticeKind.COMPOSITION_OXIDE_FROM_ELEMENT_MASS_PERCENT.value in kinds:
         strata.append(FLAGGED_STRATUM_OXIDE_FROM_ELEMENT_MASS_PERCENT_COMPOSITION)
+    if kinds.intersection(
+        {
+            NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION.value,
+            NoticeKind.ISOMER_MISMATCH.value,
+            NoticeKind.ISOMER_SELECTED_BY_FORMULA_ORDER.value,
+            NoticeKind.ISOMER_DEFAULT_GROUND_STATE.value,
+        }
+    ):
+        strata.append(FLAGGED_STRATUM_CEA_SPECIES_IDENTITY)
     if any(
         _is_source_internally_inconsistent(kind, reason)
         for kind, reason, _band in notices

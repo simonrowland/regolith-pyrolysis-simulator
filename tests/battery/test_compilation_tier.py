@@ -1185,11 +1185,15 @@ def test_nasa9_composition_match_routes_and_survives_in_residual(
     )
     assert formula in composition_notice.reason
     assert f"CEA record='{cea_name}' ({cea_formula};" in composition_notice.reason
+    assert "candidates=[" in composition_notice.reason
+    assert "size=" in composition_notice.reason
 
     context = _context(
         observation,
         experiments={experiment.experiment_id: experiment},
     )
+    from simulator.battery.score import score_store
+
     residuals, _ = score_store(context, engines=(Engine.NASA_CEA_9,))
     residual = next(
         row for row in residuals if row.reference == observation.observation_id
@@ -1199,35 +1203,161 @@ def test_nasa9_composition_match_routes_and_survives_in_residual(
         notice.kind is NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
         for notice in residual.notices
     )
+    assert "nasa-cea-species-identity-inferred" in flagged_strata(
+        residual.notices
+    )
+    import simulator.battery.score as score_module
+
+    assert score_module._compilation_residuals(residuals, context) == []
 
 
 @pytest.mark.parametrize(
-    "formula",
-    ("AlOH", "FSSF", "FNNF", "cis-HONO", "trans-HONO"),
-    ids=("AlOH", "FSSF", "FNNF", "cis-HONO", "trans-HONO"),
+    ("formula", "table_id", "notice_kind", "record_id"),
+    (
+        ("AlOH", None, NoticeKind.ISOMER_SELECTED_BY_FORMULA_ORDER, "NG-0048"),
+        ("FSSF", None, NoticeKind.ISOMER_SELECTED_BY_FORMULA_ORDER, "NG-0570"),
+        ("FNNF", None, NoticeKind.ISOMER_DEFAULT_GROUND_STATE, "NG-0871"),
+        ("FNNF", "F-079", NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION, "NG-0871"),
+        ("FNNF", "F-080", NoticeKind.ISOMER_MISMATCH, "NG-0871"),
+        ("HONO", "H-028", NoticeKind.ISOMER_MISMATCH, "NG-0661"),
+        ("HONO", "H-029", NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION, "NG-0661"),
+    ),
+    ids=(
+        "AlOH-formula-order",
+        "FSSF-formula-order",
+        "FNNF-ground-state",
+        "FNNF-cis",
+        "FNNF-trans",
+        "cis-HONO",
+        "trans-HONO",
+    ),
 )
-def test_nasa9_composition_ambiguity_is_typed_and_lists_candidates(
+def test_nasa9_isomer_resolution_is_flagged_and_excluded_from_clean_compilation(
     formula: str,
+    table_id: str | None,
+    notice_kind: NoticeKind,
+    record_id: str | None,
 ) -> None:
     from simulator.battery.compilation_tier import _compilation_engines_for_pair
+    from simulator.battery.records import Locator
 
+    experiment = F.tabulation_experiment()
     identity = _gas_thermo(formula, Quantity.CP, Decimal("298.15"))
     observation = F.observation(
-        f"nasa9-ambiguous-composition-{formula}",
-        "exp-1",
+        f"nasa9-isomer-resolution-{formula}-{table_id or 'unlocated'}",
+        experiment.experiment_id,
         identity,
         Decimal("1"),
         evidence=EvidenceClass.COMPILATION_ASSESSED,
         source_id="nist-janaf-4th",
     )
+    if table_id is not None:
+        observation = replace(
+            observation,
+            locator=Locator(table=table_id, record=table_id),
+        )
     assert Engine.NASA_CEA_9 in _compilation_engines_for_pair(
         (Engine.NASA_CEA_9,), identity
     )
-    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
-    assert attempt.value is None
-    assert attempt.refusal_reason is RefusalReason.UNSUPPORTED
-    assert attempt.refusal_detail["reason"] == "nasa-cea-isomer-ambiguous"
-    assert attempt.refusal_detail["candidates"]
+    context = _context(
+        observation,
+        experiments={experiment.experiment_id: experiment},
+    )
+    from simulator.battery.score import score_store
+
+    residuals, _ = score_store(context, engines=(Engine.NASA_CEA_9,))
+    residual = next(
+        row for row in residuals if row.reference == observation.observation_id
+    )
+    assert residual.numeric is not None
+    notice = next(
+        notice for notice in residual.notices if notice.kind is notice_kind
+    )
+    assert "printed_string=" in notice.reason
+    assert "CEA record=" in notice.reason
+    assert "candidates=[" in notice.reason
+    assert "size=" in notice.reason
+    if record_id is not None:
+        assert record_id in notice.reason
+    if notice_kind is NoticeKind.ISOMER_MISMATCH:
+        assert "size=unsized" in notice.reason
+        assert "JANAF-printed ΔfH298 gap=" in notice.reason
+    assert "nasa-cea-species-identity-inferred" in flagged_strata(
+        residual.notices
+    )
+    import simulator.battery.score as score_module
+
+    assert score_module._compilation_residuals(residuals, context) == []
+
+
+@pytest.mark.parametrize(
+    ("formula", "charge_unknown", "record_id"),
+    (
+        ("HOOH", False, "NG-0679"),
+        ("ClSSCl", False, "NG-1078"),
+        ("HNNH", False, "NG-0873"),
+        ("C2H2", True, "NG-0347"),
+        ("C2H4O", True, "NG-0365"),
+        ("C2N", True, "NG-0376"),
+        ("FO2", True, "NG-0565"),
+    ),
+    ids=(
+        "HOOH",
+        "ClSSCl",
+        "HNNH",
+        "C2H2-Hill",
+        "C2H4O-Hill",
+        "C2N-Hill",
+        "FO2-Hill",
+    ),
+)
+def test_nasa9_ground_state_default_is_flagged(
+    formula: str,
+    charge_unknown: bool,
+    record_id: str,
+) -> None:
+    from simulator.battery.score import score_store
+
+    experiment = F.tabulation_experiment()
+    identity = _gas_thermo(formula, Quantity.CP, Decimal("298.15"))
+    if charge_unknown:
+        identity = replace(
+            identity,
+            species=Species(
+                formula,
+                Phase.G,
+                charge=State.unknown("source charge absent"),
+            ),
+        )
+    observation = F.observation(
+        f"nasa9-ground-state-default-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("1"),
+        evidence=EvidenceClass.COMPILATION_ASSESSED,
+        source_id="nist-janaf-4th",
+    )
+    context = _context(
+        observation,
+        experiments={experiment.experiment_id: experiment},
+    )
+    residuals, _ = score_store(context, engines=(Engine.NASA_CEA_9,))
+    residual = next(
+        row for row in residuals if row.reference == observation.observation_id
+    )
+    assert residual.numeric is not None
+    notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.ISOMER_DEFAULT_GROUND_STATE
+    )
+    assert "size=unsized" in notice.reason
+    assert "CEA record=" in notice.reason
+    assert "candidates=[" in notice.reason
+    assert record_id in notice.reason
+    import simulator.battery.score as score_module
+
+    assert score_module._compilation_residuals(residuals, context) == []
 
 
 def test_unrouted_summary_resolves_each_selected_cell_once(monkeypatch) -> None:

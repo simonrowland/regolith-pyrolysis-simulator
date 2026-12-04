@@ -47,10 +47,17 @@ stratum.
 
 The `species-identified-by-composition` notice records a NASA CEA gas
 prediction selected by element composition after its exact formula lookup
-misses. Its reason names the printed formula and selected CEA record.
-An `unsupported` refusal with detail reason `nasa-cea-isomer-ambiguous` means
-the printed label is structural or multiple gas records share its composition;
-the detail's `candidates` list names the CEA records considered.
+misses. Its reason carries the printed string, chosen CEA record, candidate
+records, and size (`unsized` when no isomer gap applies).
+
+NASA CEA gas identity notices predict with the selected record and remain in
+the `nasa-cea-species-identity-inferred` flagged stratum, outside the clean
+compilation aggregate. `isomer_mismatch` means the printed conformer differs
+from the CEA record's conformer; `isomer_selected_by_formula_order` records a
+choice from a non-Hill formula; and `isomer_default_ground_state` records the
+ground-state default for an unresolved isomer. Each notice names the printed
+string, selected record, candidates, and size. An unsized mismatch may include
+the JANAF-printed ΔfH298 gap as context.
 
 **Range-only NASA-9 fit points.** An accepted fit with no source-printed grid is
 evaluated at `Tmin`, `Tmax`, and every interior multiple of 100 K. If that gives
