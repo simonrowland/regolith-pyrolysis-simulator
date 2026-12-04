@@ -1478,18 +1478,16 @@ def _element_reference_state(
                 True,
             )
         # C-002 is the Chase 1998 graphite reference. The heading does not
-        # name a phase and the table prints no transition. Graphite is the
-        # crystal reference already recorded on _FIXED_REFERENCE_PHASES;
-        # there is no graphite polymorph token, so the polymorph axis says
-        # why this crystal is graphite. This is the source table, not the
-        # stated-default flag.
+        # name a phase and the table prints no transition. Graphite is that
+        # crystal, carried as the closed allotrope. This is the source
+        # table, not the stated-default flag.
         fixed = _FIXED_REFERENCE_PHASES.get(schedule.formula)
         if fixed is Phase.CR:
-            polymorph = State.unknown(
-                "Chase 1998 graphite reference; "
-                f"{table_prefix} prints no phase transition naming a polymorph"
+            species = make_species(
+                schedule.formula,
+                State.of(Phase.CR),
+                State.of(Polymorph.GRAPHITE),
             )
-            species = make_species(schedule.formula, State.of(Phase.CR), polymorph)
             composition = formula_composition(schedule.formula)
             assert composition is not None and len(composition) == 1
             return pack(

@@ -109,7 +109,9 @@ from simulator.battery.polymorph_dictionary import (
     POLYMORPH_ALIASES,
     is_generic_polymorph_name,
     polymorph_matches_formula,
+    quoted_unclosed_polymorph,
     resolve_formula_polymorph,
+    resolve_printed_label_polymorph,
 )
 from simulator.battery.input_provenance import (
     ANALYSED_MELT_MINUS_SCORED,
@@ -2904,14 +2906,36 @@ def _species_from_plain(payload: object) -> Species:
     return migrate_species_payload(payload)
 
 
+def _promote_closed_printed_polymorph(
+    formula: str, state: State[Polymorph] | None
+) -> State[Polymorph] | None:
+    """Close a stored unknown whose quoted printed name is now a token.
+
+    The observation id is left as stored. A label that still does not
+    resolve, including printed graphite, stays unknown.
+    """
+
+    if state is None or not state.is_unknown:
+        return state
+    spelling = quoted_unclosed_polymorph(state.reason)
+    if spelling is None:
+        return state
+    token = resolve_printed_label_polymorph(spelling)
+    if token is None or not polymorph_matches_formula(formula, token):
+        return state
+    return State.of(token)
+
+
 def migrate_species_payload(payload: Mapping[str, Any]) -> Species:
     """Lift a stored Species: closed polymorph token + charge axis.
 
     Legacy free-form polymorph strings are aliased to the closed enum when
     they match a known token or printed name. Unrecognised strings become
-    unknown, never a second free-form axis. Charge is read from the stored
-    axis, else from a trailing ``+/-`` on formula, else 0 (neutral as a
-    value). Two consecutive dumps of the result are byte-identical.
+    unknown, never a second free-form axis. A USGS unknown whose reason
+    quotes a printed name that now closes is promoted to that token. Charge
+    is read from the stored axis, else from a trailing ``+/-`` on formula,
+    else 0 (neutral as a value). Two consecutive dumps of the result are
+    byte-identical.
     """
 
     polymorph = payload.get("polymorph")
@@ -2934,10 +2958,11 @@ def migrate_species_payload(payload: Mapping[str, Any]) -> Species:
         charge_state = None
     else:
         charge_state = _state_from_plain(charge_payload, _charge_from_plain)
+    formula = str(payload.get("formula") or "unknown")
     return Species(
-        str(payload.get("formula") or "unknown"),
+        formula,
         _state_from_plain(payload.get("phase"), lambda v: Phase(str(v))),
-        polymorph=polymorph_state,
+        polymorph=_promote_closed_printed_polymorph(formula, polymorph_state),
         charge=charge_state,
     )
 
@@ -25471,10 +25496,7 @@ def _b677_element_reactant(
     polymorph = None
     if phase is Phase.CR:
         if "graphite" in schedule.name.lower():
-            polymorph = State.unknown(
-                f"B677 {schedule.table_id} {schedule.name} is the graphite "
-                "reference and prints no polymorph token"
-            )
+            polymorph = State.of(Polymorph.GRAPHITE)
         else:
             polymorph = State.unknown(
                 f"B677 {schedule.table_id} prints a crystal phase and does not "

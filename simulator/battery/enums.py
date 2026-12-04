@@ -542,6 +542,9 @@ class Polymorph(StrEnum):
     FORSTERITE = "forsterite"
     ARSENOLITE = "arsenolite"
     CRYSTALLINE = "crystalline"
+    # Chase 1998 C-002 is crystal graphite. Diamond is the other carbon allotrope.
+    GRAPHITE = "graphite"
+    DIAMOND = "diamond"
     REFERENCE = "reference"
 
 
