@@ -457,6 +457,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Pure loader or identity digest. It never evaluates a vapour law, so a cached value cannot carry a disclosure.',
     },
+    'lru:simulator/battery/migrate.py:_janaf_melting_point': {
+        "path": 'simulator/battery/migrate.py',
+        "line": 14924,
+        "kind": 'lru',
+        "name": '_janaf_melting_point',
+        "carries_disclosure": False,
+        "how": 'Caches a uniquely parsed JANAF solid-to-liquid transition and its table citation for stated-default phase selection; it returns source transition data, not a vapour-law output or disclosure.',
+    },
     'lru:simulator/battery/migrate.py:_is_as_printed_provenance_echo_text': {
         "path": 'simulator/battery/migrate.py',
         "line": 1006,
