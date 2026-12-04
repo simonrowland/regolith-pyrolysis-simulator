@@ -34,6 +34,10 @@ EXPOSURE_CLASS_ORDER = ("diagnosis-exposed", "independent")
 # Groups smaller than this can expose an individual independent-source result.
 MIN_INDEPENDENT_AGGREGATE_N = 3
 
+# The committed public JANAF pin entries retain this legacy namespace; do not
+# treat other unresolvable `::` segments as source evidence.
+_LEGACY_PUBLIC_PIN_PREFIXES = ("janaf::",)
+
 # A new supported row identity must be added to the invariant matrix in
 # tests/test_reality_panel_leaderboard.py.
 PANEL_IDENTITY_FORMS = (
@@ -442,6 +446,11 @@ class _RealityPanelIdentityResolver:
         self.exposures = {
             source.source_id: source.exposure_class for source in self.manifest
         }
+        # Resolve only prefixes owned by this manifest; arbitrary `::` segments
+        # are not source evidence.
+        self._qualified_source_prefixes = tuple(
+            (f"{source_id}::", source_id) for source_id in self.exposures
+        )
         self.observation_sources = _observation_source_index(observations)
         self.comparison_sources: dict[str, tuple[str, ...]] = {}
         from simulator.battery.pins import _pin_comparison_key
@@ -469,6 +478,9 @@ class _RealityPanelIdentityResolver:
         source_ids = list(self.observation_sources.get(value, ()))
         if value in self.exposures and value not in source_ids:
             source_ids.append(value)
+        for prefix, source_id in self._qualified_source_prefixes:
+            if value.startswith(prefix) and source_id not in source_ids:
+                source_ids.append(source_id)
         return tuple(
             source_id for source_id in source_ids if source_id in self.exposures
         )
@@ -517,6 +529,18 @@ class _RealityPanelIdentityResolver:
                 if self.exposures.get(source_id) == "independent"
             ),
             source_ids[0] if source_ids else "",
+        )
+
+    def has_known_public_source(self, row: Any) -> bool:
+        identifiers = _row_identifier_values(row)
+        return any(
+            source_id not in self.exposures
+            for _form, value in identifiers
+            for source_id in self.observation_sources.get(value, ())
+        ) or any(
+            value.startswith(prefix)
+            for _form, value in identifiers
+            for prefix in _LEGACY_PUBLIC_PIN_PREFIXES
         )
 
 
@@ -578,7 +602,10 @@ def partition_pin_failures(
             )
             continue
         reason = str(row.get("reason") or "unmatched")
-        if reason != "outside_pin_band" and not resolver.source_ids(row):
+        if (
+            not resolver.source_ids(row)
+            and not resolver.has_known_public_source(row)
+        ):
             counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
             continue
         detailed.append(row)

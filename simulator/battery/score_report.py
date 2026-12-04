@@ -43,11 +43,18 @@ def _pin_failure_report_lines(
         "| key | reason | live | centre | pin_band |",
         "|---|---|---:|---:|---:|",
     ]
-    for failure in pin_failures[:50]:
+    visible_failures = 0
+    omitted_count = 0
+    for failure in pin_failures:
+        failure_count = int(failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
+        if visible_failures >= 50:
+            omitted_count += failure_count
+            continue
+        visible_count = min(failure_count, 50 - visible_failures)
         unattributed_count = failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD)
         if unattributed_count is not None:
             lines.append(
-                f"| — | {failure.get('reason')}: {int(unattributed_count)} "
+                f"| — | {failure.get('reason')}: {visible_count} "
                 "unattributed | — | — | — |"
             )
         else:
@@ -56,10 +63,8 @@ def _pin_failure_report_lines(
                 f"{failure.get('live')} | {failure.get('centre')} | "
                 f"{failure.get('pin_band')} |"
             )
-    omitted_count = failure_count - sum(
-        int(failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
-        for failure in pin_failures[:50]
-    )
+        visible_failures += visible_count
+        omitted_count += failure_count - visible_count
     if omitted_count:
         lines.append(f"| … | {omitted_count} more | | | |")
     return lines

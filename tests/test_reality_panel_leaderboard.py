@@ -453,6 +453,18 @@ def _matrix_output(
 ) -> tuple[str, int]:
     battery = root / "data" / "battery"
     battery.mkdir(parents=True, exist_ok=True)
+    score_engines = (Engine.INTERNAL_ANALYTICAL,)
+    score_filters = scorer_cli._scoring_filter_record(
+        engines=score_engines,
+        rail=None,
+        work_id=None,
+        limit=None,
+        species_formulas=(),
+    )
+    score_directory = scorer_cli._scoring_output_directory(
+        root, score_filters, subset=scorer_cli._is_subset_run(score_filters)
+    )
+    score_directory.mkdir(parents=True, exist_ok=True)
     context = _matrix_observation_context(root, catalog)
     public_rows, _held_out_rows = partition_panel_rows((row,), resolver=resolver)
     stamp = {
@@ -481,12 +493,12 @@ def _matrix_output(
         scorer_cli, "nasa9_fit_comparison_report_data", lambda values: tuple(values)
     )
 
-    residuals = battery / "residuals.jsonl"
+    residuals = score_directory / "residuals.jsonl"
     residuals.write_text(
         json.dumps(stamp) + "\n" + json.dumps(row, sort_keys=True) + "\n",
         encoding="utf-8",
     )
-    comparison_path = battery / "compilation-comparisons.jsonl"
+    comparison_path = score_directory / "compilation-comparisons.jsonl"
     comparison_path.write_text(
         "".join(json.dumps(item, sort_keys=True) + "\n" for item in comparisons),
         encoding="utf-8",
@@ -508,7 +520,7 @@ def _matrix_output(
             json.dumps({"pin_band_records": [pin_to_plain(compilation_pin)]}),
             encoding="utf-8",
         )
-        stale_panel_path = battery / "reality-panels.json"
+        stale_panel_path = scorer_cli._reality_panel_sidecar_path(score_directory)
         stale_panel_path.write_text("previous sidecar", encoding="utf-8")
 
         def score_fixture(
@@ -524,6 +536,7 @@ def _matrix_output(
             score_public_rows, score_held_out_rows = partition_panel_rows(
                 (row,), resolver=score_resolver
             )
+            path.parent.mkdir(parents=True, exist_ok=True)
             partial = path.with_name(path.name + ".partial")
             partial.write_text(
                 json.dumps(stamp)
@@ -535,6 +548,9 @@ def _matrix_output(
                 encoding="utf-8",
             )
             return len(score_public_rows), SimpleNamespace(
+                family_band_values={},
+                headline_band_values={},
+                tier_band_values={},
                 aggregate=score_module._ScorePayloadAccumulator(
                     score_context, engines
                 ),
@@ -588,8 +604,8 @@ def _matrix_output(
         )[0]
         fresh_console = capsys.readouterr()
         return (
-            (battery / "score-report.md").read_text(encoding="utf-8"),
-            json.loads((battery / "score-summary.json").read_text(encoding="utf-8")),
+            (score_directory / "score-report.md").read_text(encoding="utf-8"),
+            json.loads((score_directory / "score-summary.json").read_text(encoding="utf-8")),
             fresh_console.out + fresh_console.err,
         )
 
@@ -599,11 +615,11 @@ def _matrix_output(
             engines=(Engine.INTERNAL_ANALYTICAL,),
             hostname="identity-matrix",
             observations=context.observations,
-            output_directory=battery,
+            output_directory=score_directory,
         )
         return output, _headline_numeric_event_count(output)
     if output_path == "score-summary.json":
-        path = battery / "score-summary.json"
+        path = score_directory / "score-summary.json"
         score_module.write_headline_summary_from_payloads_json(
             (row,),
             path,
@@ -684,8 +700,7 @@ def _matrix_output(
             encoding="utf-8",
         )
         fresh_console = ""
-        if form == "comparison_key":
-            _fresh_markdown, _fresh_summary, fresh_console = fresh_score_files()
+        _fresh_markdown, _fresh_summary, fresh_console = fresh_score_files()
         assert scorer_cli.main(
             [
                 "--root",
@@ -696,9 +711,9 @@ def _matrix_output(
             ]
         ) == 0
         report_only_console = capsys.readouterr()
-        markdown = (battery / "score-report.md").read_text(encoding="utf-8")
+        markdown = (score_directory / "score-report.md").read_text(encoding="utf-8")
         summary = json.loads(
-            (battery / "score-summary.json").read_text(encoding="utf-8")
+            (score_directory / "score-summary.json").read_text(encoding="utf-8")
         )
         return (
             (
@@ -778,7 +793,7 @@ def _matrix_output(
             engines=(Engine.INTERNAL_ANALYTICAL,),
             hostname="identity-matrix-payload",
             observations=context.observations,
-            output_directory=battery,
+            output_directory=score_directory,
         )
         return output, _headline_numeric_event_count(output)
     raise AssertionError(f"unregistered panel output path: {output_path}")
@@ -2611,7 +2626,21 @@ def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
         ],
     }
     (battery / "pins.yaml").write_text(json.dumps(pins), encoding="utf-8")
-    context = ScoreContext({}, {}, {}, root=root)
+    public_work = F.work("public-source")
+    public_experiment = F.tabulation_experiment(work_id=public_work.work_id)
+    public_observation = F.observation(
+        public_key,
+        public_experiment.experiment_id,
+        F.psat_identity("Na"),
+        Decimal("0.125"),
+        source_id="public-source",
+    )
+    context = ScoreContext(
+        {public_work.work_id: public_work},
+        {public_experiment.experiment_id: public_experiment},
+        {public_key: public_observation},
+        root=root,
+    )
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)

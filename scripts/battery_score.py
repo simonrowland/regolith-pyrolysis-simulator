@@ -751,6 +751,24 @@ def main(argv: list[str] | None = None) -> int:
         args.root / "data" / "battery" / "compilation-comparisons.jsonl"
     )
     if args.report_only:
+        filters = _scoring_filter_record(
+            engines=engines,
+            rail=rail,
+            work_id=args.work,
+            limit=args.limit,
+            species_formulas=(),
+        )
+        subset = _is_subset_run(filters)
+        output_directory = _scoring_output_directory(
+            args.root, filters, subset=subset
+        )
+        if subset and not (output_directory / "residuals.jsonl").is_file():
+            output_directory = args.root / "data" / "battery"
+        residuals_path = output_directory / "residuals.jsonl"
+        report_path = output_directory / "score-report.md"
+        compilation_comparisons_path = (
+            output_directory / "compilation-comparisons.jsonl"
+        )
         payloads = tuple(_ResidualJsonlRows(residuals_path))
         context = load_score_context(args.root)
         old_rows = tuple(load_legacy_score_rows(args.root))
@@ -776,7 +794,7 @@ def main(argv: list[str] | None = None) -> int:
             context.observations, resolver=resolver
         )
         panel_path = _reality_panel_sidecar_path(
-            args.root / "data" / "battery"
+            output_directory
         )
         reality_panel = decide_reality_panel(
             payloads,
@@ -826,7 +844,7 @@ def main(argv: list[str] | None = None) -> int:
                 public_comparison_rows
             ),
         )
-        summary_path = args.root / "data" / "battery" / "score-summary.json"
+        summary_path = output_directory / "score-summary.json"
         summary_partial_path = summary_path.with_name(summary_path.name + ".partial")
         report_partial_path = report_path.with_name(report_path.name + ".partial")
         report_partial_path.write_text(report, encoding="utf-8")
