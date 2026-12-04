@@ -61,9 +61,11 @@ Ambiguity resolutions:
   and 100000 Pa are equal *after* ``bar_to_pa``; they are not guessed
   from a bare ``1``. 1 atm (101325 Pa) stays distinct from 0.1 MPa.
   A crystal pure-standard H, Cp, or S row that leaves the axis unstated
-  compares as 1 bar (``assumed_crystal_standard_pressure_Pa``). Gas,
-  liquid, glass, and every quantity where pressure is an input still
-  treat that hole as unknown.
+  compares as 1 bar (``assumed_crystal_standard_pressure_Pa``). Gas entropy
+  likewise compares as 1 bar
+  (``assumed_gas_entropy_standard_pressure_Pa``); other gas, liquid, glass,
+  and every quantity where pressure is an input still treat that hole as
+  unknown.
 - Decimal comparison is numeric (``Decimal.__eq__``), so ``1e5`` equals
   ``100000``. 1643 K does not equal 1643.15 K; no rounding band.
   ``total_pressure_Pa`` is the exception: an ``ApproxPressure`` compares by
@@ -1571,6 +1573,25 @@ def assumed_crystal_standard_pressure_Pa(identity: Identity) -> Decimal | None:
     return None
 
 
+def assumed_gas_entropy_standard_pressure_Pa(identity: Identity) -> Decimal | None:
+    """1 bar when a gas entropy row leaves its standard pressure unstated.
+
+    NASA CEA 9 reports gas entropy at 1 bar. The scorer uses this value for
+    the callable gas-entropy path and flags the assumption on that attempt;
+    identity comparison uses the same value so the residual can be formed.
+    A stated pressure, or a different quantity or phase, passes through.
+    """
+
+    if quantity_token(identity) is not Quantity.S:
+        return None
+    if phase_token(identity.species) is not Phase.G:
+        return None
+    state = identity.standard_pressure_Pa
+    if state is None or (isinstance(state, State) and state.is_unknown):
+        return PA_PER_BAR_DEC
+    return None
+
+
 def _axis_state(identity: Identity, name: str) -> State[Any] | None:
     return getattr(identity, name)
 
@@ -2212,7 +2233,11 @@ def _identity_equal(
         right_axis = _axis_state(right, name)
         if name == "standard_pressure_Pa":
             left_assumed = assumed_crystal_standard_pressure_Pa(left)
+            if left_assumed is None:
+                left_assumed = assumed_gas_entropy_standard_pressure_Pa(left)
             right_assumed = assumed_crystal_standard_pressure_Pa(right)
+            if right_assumed is None:
+                right_assumed = assumed_gas_entropy_standard_pressure_Pa(right)
             if left_assumed is not None:
                 left_axis = State.of(left_assumed)
             if right_assumed is not None:

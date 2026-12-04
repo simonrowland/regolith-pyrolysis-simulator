@@ -24,6 +24,7 @@ from simulator.battery.records import State, Value
 from simulator.battery.score import (
     ScoreContext,
     compile_residual,
+    flagged_strata,
     headline_records,
     headline_summary_payload,
     predict_with_engine,
@@ -145,27 +146,70 @@ def test_nasa_cea_9_gas_entropy_uses_printed_pressure_shift() -> None:
     )
 
 
-def test_nasa_cea_9_gas_entropy_refuses_missing_or_nonpositive_pressure() -> None:
-    for pressure in (
-        State.unknown("source does not report pressure"),
-        State.of(Decimal("0")),
-    ):
-        context, observation = _o2_observation(
-            Quantity.S,
-            temperature_K=Decimal("298.15"),
-            standard_pressure_Pa=pressure,
-        )
-        prediction = predict_with_engine(
-            Engine.NASA_CEA_9,
-            observation,
-            experiment=context.experiments[observation.experiment_id],
-        )
+def test_nasa_cea_9_flags_assumed_gas_entropy_pressure_at_score_time() -> None:
+    context, observation = _o2_observation(
+        Quantity.S,
+        temperature_K=Decimal("298.15"),
+        standard_pressure_Pa=State.unknown("source does not report pressure"),
+    )
+    prediction = predict_with_engine(
+        Engine.NASA_CEA_9,
+        observation,
+        experiment=context.experiments[observation.experiment_id],
+    )
 
-        assert prediction.value is None
-        assert prediction.refusal_reason is RefusalReason.IDENTITY_UNKNOWN
-        assert prediction.refusal_detail["reason"].startswith(
-            "nasa-cea-gas-entropy-pressure-"
-        )
+    assert prediction.value is not None
+    assert prediction.refusal_reason is None
+    pressure_flag = next(
+        notice
+        for notice in prediction.notices
+        if notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+    )
+    assert "standard-pressure-assumed" in pressure_flag.reason
+    assert "0.1094" in pressure_flag.reason
+    assert flagged_strata(prediction.notices) == ("out_of_certified_band",)
+
+    bar_context, bar_observation = _o2_observation(
+        Quantity.S,
+        temperature_K=Decimal("298.15"),
+        standard_pressure_Pa=State.of(Decimal("100000")),
+    )
+    bar_prediction = predict_with_engine(
+        Engine.NASA_CEA_9,
+        bar_observation,
+        experiment=bar_context.experiments[bar_observation.experiment_id],
+    )
+    assert prediction.value == bar_prediction.value
+
+    residual, _candidate = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=context,
+        prediction=prediction,
+        comparison_ids=set(),
+    )
+    assert residual.numeric is not None, residual.refusal
+    assert residual.status is not ResidualStatus.REFUSED
+    assert flagged_strata(residual.notices) == ("out_of_certified_band",)
+
+
+def test_nasa_cea_9_gas_entropy_still_refuses_nonpositive_pressure() -> None:
+    context, observation = _o2_observation(
+        Quantity.S,
+        temperature_K=Decimal("298.15"),
+        standard_pressure_Pa=State.of(Decimal("0")),
+    )
+    prediction = predict_with_engine(
+        Engine.NASA_CEA_9,
+        observation,
+        experiment=context.experiments[observation.experiment_id],
+    )
+
+    assert prediction.value is None
+    assert prediction.refusal_reason is RefusalReason.IDENTITY_UNKNOWN
+    assert prediction.refusal_detail["reason"] == (
+        "nasa-cea-gas-entropy-pressure-not-positive"
+    )
 
 
 def test_nasa_cea_9_refuses_unsupported_quantity_with_typed_reason() -> None:

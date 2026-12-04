@@ -47,6 +47,7 @@ from simulator.battery.enums import (
     ValueKind,
 )
 from simulator.battery.identity import (
+    assumed_gas_entropy_standard_pressure_Pa,
     assumed_crystal_standard_pressure_Pa,
     bar_to_pa,
     identity_equal,
@@ -6402,6 +6403,26 @@ def test_unstated_crystal_pressure_scores_on_census_and_residual(monkeypatch) ->
     assert any(
         "standard-pressure-assumed" in notice.reason for notice in residual.notices
     )
+
+
+def test_unstated_gas_entropy_pressure_compares_as_one_bar() -> None:
+    unknown = replace(
+        F.o2_identity(T_K=Decimal("298.15")),
+        quantity=Quantity.S,
+        reaction=State.not_applicable("not a formation quantity"),
+        formation_elements=State.not_applicable("not a formation quantity"),
+        standard_pressure_Pa=State.unknown("source does not state pressure"),
+    )
+    one_bar = replace(unknown, standard_pressure_Pa=State.of(bar_to_pa("1")))
+    two_bar = replace(unknown, standard_pressure_Pa=State.of(bar_to_pa("2")))
+
+    assert assumed_gas_entropy_standard_pressure_Pa(unknown) == bar_to_pa("1")
+    assert assumed_gas_entropy_standard_pressure_Pa(one_bar) is None
+    assert identity_equal(unknown, unknown).kind is IdentityEqualKind.EQUAL
+    assert identity_equal(unknown, one_bar).kind is IdentityEqualKind.EQUAL
+    mismatch = identity_equal(unknown, two_bar)
+    assert mismatch.kind is IdentityEqualKind.IDENTITY_MISMATCH
+    assert mismatch.fields == ("standard_pressure_Pa",)
 
 
 def test_liquid_glass_and_formation_unknown_pressure_stay_unknown() -> None:

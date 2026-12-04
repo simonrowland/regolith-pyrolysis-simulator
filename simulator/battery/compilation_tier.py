@@ -61,6 +61,7 @@ from simulator.battery.identity import (
     Identity,
     PA_PER_BAR_DEC,
     _parse_enthalpy_increment_subtype,
+    assumed_gas_entropy_standard_pressure_Pa,
     assumed_crystal_standard_pressure_Pa,
     ideal_gas_entropy_pressure_shift_J_per_mol_K,
     identity_equal,
@@ -1456,19 +1457,33 @@ def _nasa_cea_9_attempt(
                 extra={"formula": identity.species.formula},
             )
         gas_entropy_pressure: Decimal | None = None
+        assumed_gas_entropy_pressure = False
         if quantity is Quantity.S and phase_token(identity.species) is Phase.G:
             pressure_state = identity.standard_pressure_Pa
-            if pressure_state is None or not pressure_state.is_value:
+            if pressure_state is None or pressure_state.is_unknown:
+                gas_entropy_pressure = (
+                    assumed_gas_entropy_standard_pressure_Pa(identity)
+                )
+                if gas_entropy_pressure is None:
+                    return _refuse(
+                        RefusalReason.IDENTITY_UNKNOWN,
+                        "nasa-cea-gas-entropy-pressure-missing",
+                        quantity=quantity,
+                        origin=origin,
+                    )
+                assumed_gas_entropy_pressure = True
+            elif not pressure_state.is_value:
                 return _refuse(
                     RefusalReason.IDENTITY_UNKNOWN,
                     "nasa-cea-gas-entropy-pressure-missing",
                     quantity=quantity,
                     origin=origin,
                 )
-            try:
-                gas_entropy_pressure = as_decimal(pressure_state.value)
-            except (TypeError, ValueError):
-                gas_entropy_pressure = Decimal("NaN")
+            else:
+                try:
+                    gas_entropy_pressure = as_decimal(pressure_state.value)
+                except (TypeError, ValueError):
+                    gas_entropy_pressure = Decimal("NaN")
             if not gas_entropy_pressure.is_finite() or gas_entropy_pressure <= 0:
                 return _refuse(
                     RefusalReason.IDENTITY_UNKNOWN,
@@ -1511,7 +1526,7 @@ def _nasa_cea_9_attempt(
         )
         if declared_anchor:
             evidence += f":anchor={declared_anchor}"
-        return _nasa_cea_9_attempt_success(
+        attempt = _nasa_cea_9_attempt_success(
             quantity,
             value,
             origin=origin,
@@ -1519,6 +1534,27 @@ def _nasa_cea_9_attempt(
             polynomials=(polynomial,),
             extrapolated=outside,
         )
+        if assumed_gas_entropy_pressure:
+            # Premise: the model uses 1 bar, while the older standard
+            # atmosphere is 1.01325 bar. For an ideal gas,
+            # S(1 bar)-S(1 atm) = R ln(1.01325) = 0.1094 J/(mol K).
+            # R contributes J/(mol K) and the logarithm is dimensionless;
+            # about 0.1 J/(mol K) is the expected small sanity-check shift.
+            pressure_notice = Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                affected_quantities=(quantity,),
+                reason=(
+                    "standard-pressure-assumed: declared=unknown; pressure_Pa=100000; "
+                    "basis=IUPAC_1982_1_bar; "
+                    "1_atm_vs_1_bar_entropy_difference_J_per_mol_K=0.1094"
+                ),
+                origin=origin,
+                band="1 bar assumed; 0.1094 J/(mol K) vs 1 atm",
+                authority=Authority.BRIDGE,
+                original=Decimal("0.1094"),
+            )
+            attempt = replace(attempt, notices=attempt.notices + (pressure_notice,))
+        return attempt
 
     if quantity in {Quantity.DELTA_FH, Quantity.DELTA_FG}:
         reaction = _explicit_reaction(identity)

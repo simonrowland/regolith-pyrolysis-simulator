@@ -103,6 +103,7 @@ from simulator.battery.migrate import (
     is_compilation_record_path,
     compilation_record_asset_id,
     compilation_column_series_from_record,
+    compilation_source_basis,
     _provenance_from_extract,
     _source_method_uncertainty_from_plain,
     _initial_charge_only_composition_proxy,
@@ -17190,6 +17191,114 @@ def test_h298_compilation_migration_emits_printed_anchor_and_basis(
         obs.identity.per.is_value
         and obs.identity.per.value is PerBasis.MOL_SPECIES
         for obs in h_rows
+    )
+
+
+def test_gas_entropy_migration_carries_the_published_standard_pressure() -> None:
+    from simulator.battery.migrate import _printed_gas_entropy_pressure
+
+    phase = State.of(Phase.G)
+    value = Value(
+        ValueKind.SERIES,
+        series=((Decimal("298.15"), Decimal("1")),),
+    )
+    pressure_by_source = {
+        "kelley-king-1961-usbm-b592": Decimal("101325"),
+        "pankratz-1984-usbm-b677": Decimal("101325"),
+        "pankratz-1987-usbm-b689": Decimal("101325"),
+        "pankratz-1994-usbm-b696": Decimal("101325"),
+        "robie-hemingway-1995-usgs-b2131": Decimal("100000"),
+    }
+    for source_id, expected_pressure in pressure_by_source.items():
+        basis = compilation_source_basis(
+            source_id=source_id,
+            formula="O2",
+            phase=phase,
+            quantity=Quantity.S,
+            value=value,
+            temperature_K=State.of(Decimal("298.15")),
+        )
+        pressure = basis["standard_pressure_Pa"]
+        assert pressure.is_value
+        assert pressure.value == expected_pressure
+
+    extract_pressure_by_source = {
+        "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry": Decimal(
+            "101325"
+        ),
+        "nbs-1981-tn270-8-alkali-thermochemistry": Decimal("101325"),
+    }
+    for source_id, expected_pressure in extract_pressure_by_source.items():
+        pressure = _printed_gas_entropy_pressure(
+            source_id, phase, Quantity.S
+        )
+        assert pressure is not None and pressure.is_value
+        assert pressure.value == expected_pressure
+
+
+def test_nbs_gas_entropy_extract_migration_carries_one_atmosphere(tmp_path: Path) -> None:
+    source_id = "nbs-1981-tn270-8-alkali-thermochemistry"
+    extract = deepcopy(FIXTURE_EXTRACT)
+    extract["source_id"] = source_id
+    extract["source"] = {
+        "citation": "NBS Technical Note 270-8, alkali thermochemistry"
+    }
+    extract["species"] = {
+        "Na2O": {
+            "observations": [
+                {
+                    "observation_id": "nbs81_table99_Na2O_g_S",
+                    "type": "heat_capacity_and_heat_content_series",
+                    "locator": {"page": 41, "table": "99", "row": "Na2O g"},
+                    "phase": "gas",
+                    "units": "cal/deg-mole",
+                    "values": {
+                        "quantity": "S",
+                        "method_class": "compilation_assessed",
+                        "admission_status": "admitted",
+                        "formula": "Na2O",
+                        "phase": "g",
+                        "T_K": 298.15,
+                        "value": "62.4",
+                    },
+                }
+            ]
+        }
+    }
+    root = _write_min_tree(tmp_path, extract)
+
+    migrated = migrate(root, write=False)
+    observation = migrated.observations[
+        f"{source_id}::nbs81_table99_Na2O_g_S"
+    ]
+
+    assert observation.identity.standard_pressure_Pa is not None
+    assert observation.identity.standard_pressure_Pa.is_value
+    assert observation.identity.standard_pressure_Pa.value == Decimal("101325")
+
+
+def test_b2131_gas_entropy_generator_migration_carries_one_bar(tmp_path: Path) -> None:
+    source_id = "robie-hemingway-1995-usgs-b2131"
+    root = _write_min_tree(tmp_path)
+    _copy_compilation_record(root, source_id, "high-temperature-p100.json")
+
+    migrated = migrate(root, write=False)
+    observations = [
+        observation
+        for observation in migrated.observations.values()
+        if observation.source_id == source_id
+        and quantity_token(observation.identity) is Quantity.S
+        and observation.identity.species.formula == "O2"
+        and observation.identity.species.phase.is_value
+        and observation.identity.species.phase.value is Phase.G
+    ]
+
+    assert observations
+    assert all(
+        observation.identity.standard_pressure_Pa is not None
+        and observation.identity.standard_pressure_Pa.is_value
+        and observation.identity.standard_pressure_Pa.value == Decimal("100000")
+        for observation in observations
     )
 
 
