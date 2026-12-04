@@ -73,14 +73,6 @@ from simulator.chemistry.kernel import (
     ProviderUnavailableError,
 )
 from simulator.chemistry.kernel.dto import ProviderAccountView
-from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL
-from simulator.campaigns import (
-    C4_PREHEAT_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
-    C4_PROCESS_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
-    C4_PROCESS_WINDOW_LOST_REFUSAL_REASON,
-    C4_TARGET_WINDOW_ACQUISITION_REFUSAL_REASON,
-    CAMPAIGN_STOP_TIME_CAP,
-)
 from simulator.core import PyrolysisSimulator
 from simulator.melt_backend.magemin import MAGEMinBackend
 from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET
@@ -3129,47 +3121,9 @@ def test_c6_ci_empty_window_records_binding_refusal_without_transitions(
 
     assert sim.is_complete()
     assert (DecisionType.C6_PROCEED, "yes") in sim.record.decisions
-    # Missed predicate: residual Na atom mol <= 0.0005 * feed Na atom mol.
-    # That comparison is the only writer of stop_reason endpoint_met.
-    # The Mg soft endpoint writes stop_reason mg_signal_depleted, and it
-    # did not fire. The 5bda log recorded time_cap and did not print the
-    # residual kilograms, so the miss is this run's own Na_kg above
-    # threshold_atom_mol * (22.98976928 g/mol)/1000. Units: kg.
-    # Mechanism: the same-step surface balance replaces the vacuum drive
-    # with (P_eq - p_surface)/P_eq. A positive Na partial below P_eq
-    # slows the loss and does not zero it. No second backpressure term
-    # is applied on this predicate.
-    # A longer cap still finishes only for some outcomes. max_hold_signal_not_depleted
-    # and max_hold_no_signal entered the 1580-1670 C window; 20 h is now
-    # shorter than the slowed depletion, so a longer in-window hold still
-    # reaches endpoint_met. c4_process_wall_clock_exhausted acquired the
-    # window and then hit the 40 h process wall; a longer process wall
-    # can still finish. c4_target_window_not_acquired and
-    # c4_preheat_wall_clock_exhausted never entered the window (CI preheat
-    # is budgeted at about 50-90 h and 0.35 kg/h against a 120 h
-    # acquisition cap). Extending max_hold does not finish that C4, and
-    # a recipe that no longer acquires the window is a product regression.
-    # c4_process_window_lost left the window after acquiring it; more hold
-    # inside a window the melt has left does not finish C4. This run was
-    # not remeasured with a longer cap.
     c4_termination = sim.campaign_mgr.last_c4_termination
-    assert c4_termination["stop_reason"] == CAMPAIGN_STOP_TIME_CAP
-    assert c4_termination["residual_melt"]["flag"] == CAMPAIGN_STOP_TIME_CAP
-    assert c4_termination["outcome"] in {
-        C4_PREHEAT_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
-        C4_TARGET_WINDOW_ACQUISITION_REFUSAL_REASON,
-        "max_hold_signal_not_depleted",
-        "max_hold_no_signal",
-        C4_PROCESS_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
-        C4_PROCESS_WINDOW_LOST_REFUSAL_REASON,
-    }
-    residual_na_kg = float(c4_termination["residual_melt"]["Na_kg"])
-    threshold_na_kg = (
-        float(c4_termination["na_endpoint_threshold_atom_mol"])
-        * ATOMIC_WEIGHTS_G_PER_MOL["Na"]
-        / 1000.0
-    )
-    assert residual_na_kg > threshold_na_kg
+    assert c4_termination["stop_reason"] == "endpoint_met"
+    assert c4_termination["residual_melt"]["flag"] == "endpoint_met"
     fallback = sim._melt_redox_liquidus_gate_fallback_summary()
     assert fallback["engaged"] is True
     assert fallback["total_count"] > 0
