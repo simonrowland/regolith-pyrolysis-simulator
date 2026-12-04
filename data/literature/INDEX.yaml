@@ -9,13 +9,13 @@ scan:
   - hunt_ids column empty; --hunt-json not provided
   corpus_root: /Users/simonrowland/Repos/regolith-corpus
 counts:
-  sources: 862
-  extracts: 855
+  sources: 865
+  extracts: 858
   pdfs_present_in_worktree: 0
   extracts_with_private_locators: 88
   pdfs_tracked_99_kems_langmuir: 0
   pdfs_without_extract: 0
-  extracts_without_pdf: 855
+  extracts_without_pdf: 858
   alias_groups_needing_resolution: 94
 gaps:
   pdfs_without_extract: []
@@ -109,6 +109,7 @@ gaps:
   - cardiff-2007-vacuum-pyrolysis-gsfc
   - carrillo-sanchez-2020-phosphorus-ablation
   - centolanzi-1966-tektite-vapour-pressure
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf
   - charles-1967-alkali-silicate-activities
   - charnoz-2023-hydrogen-magma-ocean
   - chatain-2021-nacro2-thermodynamics
@@ -272,6 +273,7 @@ gaps:
   - kassis-frischat-1981-mixed-alkali-vapor-pressures
   - kassis-frischat-1981-silicate-glass-vapour
   - kawashima-1984-soda-flux-chemical-sensors
+  - kay-1960-silica-slag-systems-thesis
   - kayahara-1981-liquid-cu-o
   - kelley-1953-alkali-aluminosilicate-thermodynamics
   - kemori-1980-oxygen-liquid-copper
@@ -605,6 +607,7 @@ gaps:
   - saridikmen-2009-phosphide-sulphide
   - sato-1976-lunar-fo2-apollo-17
   - sato-hickling-mclane-1973-lunar-fo2
+  - sawamura-1962-cao-activity-cao-sio2-mgo-mno
   - schaefer-and-fegley-2007-icarus-outgassing-of-oc
   - schaefer-fegley-2009-silicate-atmospheres
   - schaefer-fegley-2011-vaporization-earth
@@ -6962,6 +6965,64 @@ sources:
       last_stage: null
       date: null
     commit: 71d8051689dde81fe5f73d2b750994157a7186d7
+- source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  aliases: []
+  citation: Chang, Lo Ching & Derge, G. (1947). An electrochemical study of the properties of molten slags
+    of the systems CaO-SiO2 and CaO-Al2O3-SiO2. Transactions of the AIME 172, 90-120.
+  doi: null
+  report_number: null
+  identifier: null
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml
+    review_status: draft
+    rows: 20
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/chang-derge-1947-trans-aime-172-90-cao-sio2-emf/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.pdf
+      present: true
+      sha256: f3e3a22d51bebea0b28dbb601e532354e692b877cd93cd718b3473c983237196
+      matches_simulator: null
+    sidecar:
+      path: raw/chang-derge-1947-trans-aime-172-90-cao-sio2-emf/sidecar.yaml
+      present: true
+    text:
+      path: text/chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+      exists: true
+      file_count: 1414
+    tables:
+      path: tables/chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 59af9349a1da171d1dee222f54faec43ca457dab
 - source_id: charles-1967-alkali-silicate-activities
   aliases: []
   citation: Charles, R. J. (1967). Activities in Li2O-, Na2O-, and K2O-SiO2 Solutions. Journal of the
@@ -16599,6 +16660,64 @@ sources:
       last_stage: null
       date: null
     commit: 71d8051689dde81fe5f73d2b750994157a7186d7
+- source_id: kay-1960-silica-slag-systems-thesis
+  aliases: []
+  citation: Kay, D. A. R. (1960). The thermodynamic properties of silica in slag systems. PhD thesis,
+    University of Glasgow.
+  doi: null
+  report_number: null
+  identifier: null
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: unknown
+  extracts:
+  - path: data/literature/extracts/kay-1960-silica-slag-systems-thesis.yaml
+    review_status: draft
+    rows: 162
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/kay-1960-silica-slag-systems-thesis/kay-1960-silica-slag-systems-thesis.pdf
+      present: true
+      sha256: b875f3e44fd24e1133ba7a112865b14825c0f90bb03c222e9886fa38c9318ed9
+      matches_simulator: null
+    sidecar:
+      path: raw/kay-1960-silica-slag-systems-thesis/sidecar.yaml
+      present: true
+    text:
+      path: text/kay-1960-silica-slag-systems-thesis
+      exists: true
+      file_count: 153
+    tables:
+      path: tables/kay-1960-silica-slag-systems-thesis
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/kay-1960-silica-slag-systems-thesis.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/kay-1960-silica-slag-systems-thesis.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 59af9349a1da171d1dee222f54faec43ca457dab
 - source_id: kayahara-1981-liquid-cu-o
   aliases: []
   citation: Kayahara, Y., Ono, K., Oishi, T. & Moriyama, J. (1981), Thermodynamic Study of the Liquid
@@ -36128,6 +36247,64 @@ sources:
       last_stage: null
       date: null
     commit: 71d8051689dde81fe5f73d2b750994157a7186d7
+- source_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno
+  aliases: []
+  citation: Sawamura, Kiyoshi (1962). Activity of CaO in the Ternary System CaO-SiO2-Al2O3, CaO-SiO2-MgO
+    and CaO-SiO2-MnO (Activity of lime in blast-furnace type slags-II). Tetsu-to-Hagane 48(1), 8-12.
+  doi: 10.2355/tetsutohagane1955.48.1_8
+  report_number: null
+  identifier: 10.2355/tetsutohagane1955.48.1_8
+  pdf_status: ABSENT
+  pdf_path: null
+  pdf_last_seen: []
+  pdf_sha256: null
+  pdf_tracked: null
+  sidecar_path: null
+  sidecar_missing_fields:
+  - citation
+  - doi
+  - license_or_oa_basis
+  - sha256
+  - retrieved_date
+  - retrieval_url
+  access_status: OA
+  extracts:
+  - path: data/literature/extracts/sawamura-1962-cao-activity-cao-sio2-mgo-mno.yaml
+    review_status: draft
+    rows: 0
+  battery_datasets: []
+  hunt_ids: []
+  copies: []
+  measurement_sets: []
+  corpus_status: available
+  corpus:
+    raw:
+      path: raw/sawamura-1962-cao-activity-cao-sio2-mgo-mno/sawamura-1962-cao-activity-cao-sio2-mgo-mno.pdf
+      present: true
+      sha256: 5cef60f958a0580d0418af7512af055f133988232b4c145631fb21f32cbeefff
+      matches_simulator: null
+    sidecar:
+      path: raw/sawamura-1962-cao-activity-cao-sio2-mgo-mno/sidecar.yaml
+      present: true
+    text:
+      path: text/sawamura-1962-cao-activity-cao-sio2-mgo-mno
+      exists: true
+      file_count: 26
+    tables:
+      path: tables/sawamura-1962-cao-activity-cao-sio2-mgo-mno
+      exists: false
+      file_count: 0
+    extract:
+      path: extracts/sawamura-1962-cao-activity-cao-sio2-mgo-mno.yaml
+      present: false
+      matches_simulator: null
+    ledger:
+      path: ledger/sawamura-1962-cao-activity-cao-sio2-mgo-mno.yaml
+      present: false
+      error: null
+      last_stage: null
+      date: null
+    commit: 59af9349a1da171d1dee222f54faec43ca457dab
 - source_id: schaefer-and-fegley-2007-icarus-outgassing-of-oc
   aliases: []
   citation: Schaefer, L. & Fegley, B., Jr. (2007), "Outgassing of ordinary chondritic material and some
