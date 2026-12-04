@@ -531,14 +531,21 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
         assert transport["Si"]["evaporation"]["authority_level"] == "extrapolated"
     pareto = document["run_metadata"]["pressure_coating_pareto_diagnostic"]["by_species"]
     assert pareto["Mg"]["authority_level"] == "extrapolated"
-    # The cold wall flags Na. The coating pareto does not promote an
-    # unavailable flux (Na is absent from that series) into a status of
-    # extrapolated; the extrapolation record and its authority still travel.
+    # Na is in the latest series (P_eq 187.1518650743654 Pa, P_bulk 0)
+    # and in the wall-flux map, so the pareto promotes the Browning-Potter
+    # extrapolation instead of leaving the flux unavailable. d-460: that
+    # cold-wall band is a flagged prediction. Studio receipt at this tip:
+    # status extrapolated. Authority stays extrapolated. Band stays
+    # (864.0, 2499.0). The Al2 wall key is still absent on the hours=2
+    # receipt; the failing assert was this Na status.
     na_pareto = pareto["Na"]
-    assert na_pareto["status"] == "unavailable", na_pareto
+    assert na_pareto["status"] == "extrapolated", na_pareto
     assert na_pareto["authority_level"] == "extrapolated", na_pareto
     assert "wall_saturation_pressure_refusals" not in na_pareto
     assert na_pareto["wall_saturation_pressure_extrapolations"]
+    for record in na_pareto["wall_saturation_pressure_extrapolations"].values():
+        assert record["authority_level"] == "extrapolated"
+        assert tuple(record["valid_range_K"]) == (864.0, 2499.0)
     assert pareto["Al2"]["status"] == "unavailable"
     assert pareto["SiO"]["vapour_pressure_extrapolation_notice"]["authority_level"] == "extrapolated"
     if hours == 24:

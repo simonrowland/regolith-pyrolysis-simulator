@@ -661,24 +661,31 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
     # predict this residual (lunar 0.785 of the old pin, mars 3.95 times).
     # Atom-ledger mass balance stays within 5e-12 percent.
     expected_closure_error_pct = {
-        # b-1338 fold15. The chamber total, not the vapour-partial sum,
-        # is the condenser operating pressure, so committed SiO and this
-        # residual both move. Percent. Green 1.664998945735705e-6, 5bda
-        # 1.4449537492418734e-6, this tip 1.5431667157208458e-6.
-        # Tolerance stays rel 1e-9.
-        "lunar_mare_low_ti": 1.5431667157208458e-06,
+        # b-1338 fold12. Same residual as the fold11 studio obtain after
+        # the cover-oxygen duct law. The pipe-cap fold and the Na drain
+        # did not move it. Fold15 changed no executable line of the
+        # chamber total: overhead is still max(transport pressure, sum
+        # of surface partials). Carrier mol/s is
+        # n_vapour * (P - sum p) / sum p. When the transport pressure
+        # does not exceed the partial sum, that remainder is zero and
+        # the residual is this fold12 value. 90a557 obtained
+        # 1.5431667157208458e-06. This tip's receipt is the fold12 value.
+        "lunar_mare_low_ti": 1.4449537492418734e-06,
         # r3's melt-to-headspace clamp advances fO2 only for oxygen committed
         # from reservoir.fo2_buffer; the unbacked remainder is held and the
         # resulting subtraction residual is reported by the production resolver.
         # The piecewise segment solve changes the cancellation residual by
         # 1.134167275e-14 percentage points from the single-exponential pin;
         # canonical atom-ledger balance remains within 5e-12 percent.
-        # b-1338 fold12. Premise: closure_error_pct is the near-equal
-        # SiO2 inventory residual after the duct law evaluates P_eq at
-        # the cover oxygen plus the coproduct drop. Studio measurement
-        # at this tip is the fold11 obtained value; the pipe-cap fold
-        # and the Na drain did not move it. Units are percent.
-        "mars_basalt": 2.5027536628984083e-06,
+        # b-1338 fold16. The species inlet stays the surface partial.
+        # The chamber total is the Dalton pressure in
+        # _inlet_carrier_molar_flow_mol_s:
+        # n_carrier = n_vapour * (P - sum p) / sum p. A positive
+        # carrier remainder changes committed SiO and this residual.
+        # Fold12 value, still obtained at 90a557:
+        # 2.5027536628984083e-06. This tip: 2.512096512358265e-06.
+        # Tolerance stays rel 1e-9. Units are percent.
+        "mars_basalt": 2.512096512358265e-06,
     }
     assert diagnostics["closure_error_pct"] == pytest.approx(
         expected_closure_error_pct[feedstock], rel=1.0e-9, abs=1.0e-15
