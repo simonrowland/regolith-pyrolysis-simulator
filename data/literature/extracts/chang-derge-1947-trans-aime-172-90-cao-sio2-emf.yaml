@@ -31,7 +31,7 @@ fidelity_samples:
     column: 1600 C
 - species: SiO2
   observation_id: chang_derge_1947_t14_0045_1575
-  field: activity
+  field: activity_as_printed
   value: '0.518'
   locator: &id009
     page: 25
@@ -51,6 +51,1314 @@ fidelity_samples:
     table: '14'
     row: '0040'
     column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1500].values
+  value:
+    quantity: activity
+    activity: '0.8874643874643874643874643875'
+    activity_as_printed: '0.623'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '40.0'
+      SiO2: '60.0'
+    composition_locator_page: 10
+    T_C: '1500'
+    slag_designation_as_printed: '0040'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1500 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1500].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1500'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1500 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1500 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1500 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1500 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1525].values
+  value:
+    quantity: activity
+    activity: '0.8376623376623376623376623377'
+    activity_as_printed: '0.645'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '40.0'
+      SiO2: '60.0'
+    composition_locator_page: 10
+    T_C: '1525'
+    slag_designation_as_printed: '0040'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1525 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1525].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1525'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1525 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1525 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1525 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1525 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1550].values
+  value:
+    quantity: activity
+    activity: '0.7902843601895734597156398104'
+    activity_as_printed: '0.667'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '40.0'
+      SiO2: '60.0'
+    composition_locator_page: 10
+    T_C: '1550'
+    slag_designation_as_printed: '0040'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1550].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1550 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1550 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1550 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1575].values
+  value:
+    quantity: activity
+    activity: '0.7478260869565217391304347826'
+    activity_as_printed: '0.688'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '40.0'
+      SiO2: '60.0'
+    composition_locator_page: 10
+    T_C: '1575'
+    slag_designation_as_printed: '0040'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1575].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1575 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1575 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1575 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1600].values
+  value:
+    quantity: activity
+    activity: '0.710'
+    activity_as_printed: '0.710'
+    method_class: measured_direct
+    composition_wt_pct:
+      CaO: '40.0'
+      SiO2: '60.0'
+    composition_locator_page: 10
+    T_C: '1600'
+    slag_designation_as_printed: '0040'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0040_1600].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1600 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1600 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0040'
+        column: 1600 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0040'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1500].values
+  value:
+    quantity: activity
+    activity: '0.7763532763532763532763532764'
+    activity_as_printed: '0.545'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '42.5'
+      SiO2: '57.5'
+    composition_locator_page: 10
+    T_C: '1500'
+    slag_designation_as_printed: '00425'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1500 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1500].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1500'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1500 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1500 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1500 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1500 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1525].values
+  value:
+    quantity: activity
+    activity: '0.7285714285714285714285714286'
+    activity_as_printed: '0.561'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '42.5'
+      SiO2: '57.5'
+    composition_locator_page: 10
+    T_C: '1525'
+    slag_designation_as_printed: '00425'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1525 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1525].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1525'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1525 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1525 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1525 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1525 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1550].values
+  value:
+    quantity: activity
+    activity: '0.6848341232227488151658767773'
+    activity_as_printed: '0.578'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '42.5'
+      SiO2: '57.5'
+    composition_locator_page: 10
+    T_C: '1550'
+    slag_designation_as_printed: '00425'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1550].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1550 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1550 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1550 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1575].values
+  value:
+    quantity: activity
+    activity: '0.6413043478260869565217391304'
+    activity_as_printed: '0.590'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '42.5'
+      SiO2: '57.5'
+    composition_locator_page: 10
+    T_C: '1575'
+    slag_designation_as_printed: '00425'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1575].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1575 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1575 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1575 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1600].values
+  value:
+    quantity: activity
+    activity: '0.603'
+    activity_as_printed: '0.603'
+    method_class: measured_direct
+    composition_wt_pct:
+      CaO: '42.5'
+      SiO2: '57.5'
+    composition_locator_page: 10
+    T_C: '1600'
+    slag_designation_as_printed: '00425'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00425_1600].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1600 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1600 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00425'
+        column: 1600 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00425'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0045_1525].values
+  value:
+    quantity: activity
+    activity: '0.6571428571428571428571428571'
+    activity_as_printed: '0.506'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '45.0'
+      SiO2: '55.0'
+    composition_locator_page: 10
+    T_C: '1525'
+    slag_designation_as_printed: '0045'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0045'
+    column: 1525 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0045_1525].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1525'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1525 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1525 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1525 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0045'
+    column: 1525 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0045_1550].values
+  value:
+    quantity: activity
+    activity: '0.6078199052132701421800947867'
+    activity_as_printed: '0.513'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '45.0'
+      SiO2: '55.0'
+    composition_locator_page: 10
+    T_C: '1550'
+    slag_designation_as_printed: '0045'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0045'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0045_1550].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1550 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1550 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1550 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0045'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0045_1575].values
+  value:
+    quantity: activity
+    activity: '0.5630434782608695652173913043'
+    activity_as_printed: '0.518'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '45.0'
+      SiO2: '55.0'
+    composition_locator_page: 10
+    T_C: '1575'
+    slag_designation_as_printed: '0045'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0045'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0045_1575].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1575 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1575 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1575 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0045'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0045_1600].values
+  value:
+    quantity: activity
+    activity: '0.527'
+    activity_as_printed: '0.527'
+    method_class: measured_direct
+    composition_wt_pct:
+      CaO: '45.0'
+      SiO2: '55.0'
+    composition_locator_page: 10
+    T_C: '1600'
+    slag_designation_as_printed: '0045'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0045'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0045_1600].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1600 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1600 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0045'
+        column: 1600 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0045'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00475_1550].values
+  value:
+    quantity: activity
+    activity: '0.5959715639810426540284360190'
+    activity_as_printed: '0.503'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '47.5'
+      SiO2: '52.5'
+    composition_locator_page: 10
+    T_C: '1550'
+    slag_designation_as_printed: '00475'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00475'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00475_1550].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1550 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1550 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1550 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00475'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00475_1575].values
+  value:
+    quantity: activity
+    activity: '0.55'
+    activity_as_printed: '0.506'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '47.5'
+      SiO2: '52.5'
+    composition_locator_page: 10
+    T_C: '1575'
+    slag_designation_as_printed: '00475'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00475'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00475_1575].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1575 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1575 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1575 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00475'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00475_1600].values
+  value:
+    quantity: activity
+    activity: '0.509'
+    activity_as_printed: '0.509'
+    method_class: measured_direct
+    composition_wt_pct:
+      CaO: '47.5'
+      SiO2: '52.5'
+    composition_locator_page: 10
+    T_C: '1600'
+    slag_designation_as_printed: '00475'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00475'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_00475_1600].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1600 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1600 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '00475'
+        column: 1600 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '00475'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0050_1550].values
+  value:
+    quantity: activity
+    activity: '0.4028436018957345971563981043'
+    activity_as_printed: '0.340'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '50.0'
+      SiO2: '50.0'
+    composition_locator_page: 10
+    T_C: '1550'
+    slag_designation_as_printed: '0050'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0050'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0050_1550].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1550 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1550 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1550 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0050'
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0050_1575].values
+  value:
+    quantity: activity
+    activity: '0.3663043478260869565217391304'
+    activity_as_printed: '0.337'
+    method_class: measured_reduced
+    composition_wt_pct:
+      CaO: '50.0'
+      SiO2: '50.0'
+    composition_locator_page: 10
+    T_C: '1575'
+    slag_designation_as_printed: '0050'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0050'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0050_1575].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1575 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1575 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1575 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0050'
+    column: 1575 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0050_1600].values
+  value:
+    quantity: activity
+    activity: '0.334'
+    activity_as_printed: '0.334'
+    method_class: measured_direct
+    composition_wt_pct:
+      CaO: '50.0'
+      SiO2: '50.0'
+    composition_locator_page: 10
+    T_C: '1600'
+    slag_designation_as_printed: '0050'
+    admission_status: admitted
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0050'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_0050_1600].point_conditions
+  value:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1600 C
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: No explicit total pressure for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1600 C
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: '0050'
+        column: 1600 C
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: '0050'
+    column: 1600 C
+- path: species.SiO2.observations[chang_derge_1947_t14_pure_divisor_1500].values
+  value:
+    quantity: activity
+    activity: '0.702'
+    activity_as_printed: '0.702'
+    method_class: measured_direct
+    admission_status: typed_refusal
+    T_C: '1500'
+    reason: Printed pure beta-cristobalite Table 14 cell at this temperature, relative to pure beta-cristobalite
+      at 1600 C. Divisor for slag a(T), not a slag activity.
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1500 C
+- path: species.SiO2.observations[chang_derge_1947_t14_pure_divisor_1525].values
+  value:
+    quantity: activity
+    activity: '0.770'
+    activity_as_printed: '0.770'
+    method_class: measured_direct
+    admission_status: typed_refusal
+    T_C: '1525'
+    reason: Printed pure beta-cristobalite Table 14 cell at this temperature, relative to pure beta-cristobalite
+      at 1600 C. Divisor for slag a(T), not a slag activity.
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1525 C
+- path: species.SiO2.observations[chang_derge_1947_t14_pure_divisor_1550].values
+  value:
+    quantity: activity
+    activity: '0.844'
+    activity_as_printed: '0.844'
+    method_class: measured_direct
+    admission_status: typed_refusal
+    T_C: '1550'
+    reason: Printed pure beta-cristobalite Table 14 cell at this temperature, relative to pure beta-cristobalite
+      at 1600 C. Divisor for slag a(T), not a slag activity.
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1550 C
+- path: species.SiO2.observations[chang_derge_1947_t14_pure_divisor_1575].values
+  value:
+    quantity: activity
+    activity: '0.920'
+    activity_as_printed: '0.920'
+    method_class: measured_direct
+    admission_status: typed_refusal
+    T_C: '1575'
+    reason: Printed pure beta-cristobalite Table 14 cell at this temperature, relative to pure beta-cristobalite
+      at 1600 C. Divisor for slag a(T), not a slag activity.
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1575 C
 experiments:
 - experiment_id: chang_derge_1947_cao_sio2_cell
   method: emf_cell
@@ -166,9 +1474,9 @@ species:
           locator: *id003
       values:
         quantity: activity
-        activity: '0.337'
+        activity: '0.3663043478260869565217391304'
         activity_as_printed: '0.337'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '50.0'
           SiO2: '50.0'
@@ -176,6 +1484,20 @@ species:
         T_C: '1575'
         slag_designation_as_printed: '0050'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1575
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0050_1550
       type: activity_coefficient
@@ -223,9 +1545,9 @@ species:
           locator: *id004
       values:
         quantity: activity
-        activity: '0.340'
+        activity: '0.4028436018957345971563981043'
         activity_as_printed: '0.340'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '50.0'
           SiO2: '50.0'
@@ -233,6 +1555,20 @@ species:
         T_C: '1550'
         slag_designation_as_printed: '0050'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1550
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00475_1600
       type: activity_coefficient
@@ -337,9 +1673,9 @@ species:
           locator: *id006
       values:
         quantity: activity
-        activity: '0.506'
+        activity: '0.55'
         activity_as_printed: '0.506'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '47.5'
           SiO2: '52.5'
@@ -347,6 +1683,20 @@ species:
         T_C: '1575'
         slag_designation_as_printed: '00475'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1575
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00475_1550
       type: activity_coefficient
@@ -394,9 +1744,9 @@ species:
           locator: *id007
       values:
         quantity: activity
-        activity: '0.503'
+        activity: '0.5959715639810426540284360190'
         activity_as_printed: '0.503'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '47.5'
           SiO2: '52.5'
@@ -404,6 +1754,20 @@ species:
         T_C: '1550'
         slag_designation_as_printed: '00475'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1550
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0045_1600
       type: activity_coefficient
@@ -502,9 +1866,9 @@ species:
           locator: *id009
       values:
         quantity: activity
-        activity: '0.518'
+        activity: '0.5630434782608695652173913043'
         activity_as_printed: '0.518'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '45.0'
           SiO2: '55.0'
@@ -512,6 +1876,20 @@ species:
         T_C: '1575'
         slag_designation_as_printed: '0045'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1575
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0045_1550
       type: activity_coefficient
@@ -559,9 +1937,9 @@ species:
           locator: *id010
       values:
         quantity: activity
-        activity: '0.513'
+        activity: '0.6078199052132701421800947867'
         activity_as_printed: '0.513'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '45.0'
           SiO2: '55.0'
@@ -569,6 +1947,20 @@ species:
         T_C: '1550'
         slag_designation_as_printed: '0045'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1550
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0045_1525
       type: activity_coefficient
@@ -616,9 +2008,9 @@ species:
           locator: *id011
       values:
         quantity: activity
-        activity: '0.506'
+        activity: '0.6571428571428571428571428571'
         activity_as_printed: '0.506'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '45.0'
           SiO2: '55.0'
@@ -626,6 +2018,20 @@ species:
         T_C: '1525'
         slag_designation_as_printed: '0045'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1525
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1525
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1600
       type: activity_coefficient
@@ -730,9 +2136,9 @@ species:
           locator: *id013
       values:
         quantity: activity
-        activity: '0.590'
+        activity: '0.6413043478260869565217391304'
         activity_as_printed: '0.590'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '42.5'
           SiO2: '57.5'
@@ -740,6 +2146,20 @@ species:
         T_C: '1575'
         slag_designation_as_printed: '00425'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1575
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1550
       type: activity_coefficient
@@ -787,9 +2207,9 @@ species:
           locator: *id014
       values:
         quantity: activity
-        activity: '0.578'
+        activity: '0.6848341232227488151658767773'
         activity_as_printed: '0.578'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '42.5'
           SiO2: '57.5'
@@ -797,6 +2217,20 @@ species:
         T_C: '1550'
         slag_designation_as_printed: '00425'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1550
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1525
       type: activity_coefficient
@@ -844,9 +2278,9 @@ species:
           locator: *id015
       values:
         quantity: activity
-        activity: '0.561'
+        activity: '0.7285714285714285714285714286'
         activity_as_printed: '0.561'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '42.5'
           SiO2: '57.5'
@@ -854,6 +2288,20 @@ species:
         T_C: '1525'
         slag_designation_as_printed: '00425'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1525
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1525
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_00425_1500
       type: activity_coefficient
@@ -901,9 +2349,9 @@ species:
           locator: *id016
       values:
         quantity: activity
-        activity: '0.545'
+        activity: '0.7763532763532763532763532764'
         activity_as_printed: '0.545'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '42.5'
           SiO2: '57.5'
@@ -911,6 +2359,20 @@ species:
         T_C: '1500'
         slag_designation_as_printed: '00425'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1500
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1500
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1600
       type: activity_coefficient
@@ -1009,9 +2471,9 @@ species:
           locator: *id018
       values:
         quantity: activity
-        activity: '0.688'
+        activity: '0.7478260869565217391304347826'
         activity_as_printed: '0.688'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '40.0'
           SiO2: '60.0'
@@ -1019,6 +2481,20 @@ species:
         T_C: '1575'
         slag_designation_as_printed: '0040'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1575
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1575
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1550
       type: activity_coefficient
@@ -1066,9 +2542,9 @@ species:
           locator: *id019
       values:
         quantity: activity
-        activity: '0.667'
+        activity: '0.7902843601895734597156398104'
         activity_as_printed: '0.667'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '40.0'
           SiO2: '60.0'
@@ -1076,6 +2552,20 @@ species:
         T_C: '1550'
         slag_designation_as_printed: '0040'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1550
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1550
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1525
       type: activity_coefficient
@@ -1123,9 +2613,9 @@ species:
           locator: *id020
       values:
         quantity: activity
-        activity: '0.645'
+        activity: '0.8376623376623376623376623377'
         activity_as_printed: '0.645'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '40.0'
           SiO2: '60.0'
@@ -1133,6 +2623,20 @@ species:
         T_C: '1525'
         slag_designation_as_printed: '0040'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1525
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1525
       experiment: chang_derge_1947_cao_sio2_cell
     - observation_id: chang_derge_1947_t14_0040_1500
       type: activity_coefficient
@@ -1180,9 +2684,9 @@ species:
           locator: *id021
       values:
         quantity: activity
-        activity: '0.623'
+        activity: '0.8874643874643874643874643875'
         activity_as_printed: '0.623'
-        method_class: measured_direct
+        method_class: measured_reduced
         composition_wt_pct:
           CaO: '40.0'
           SiO2: '60.0'
@@ -1190,6 +2694,108 @@ species:
         T_C: '1500'
         slag_designation_as_printed: '0040'
         admission_status: admitted
+      derivation:
+        relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+        inputs:
+        - chang_derge_1947_t14_pure_divisor_1500
+        output_unit: dimensionless
+        note: 'Premise: every Table 14 cell, including the pure beta-cristobalite row, is relative
+          to pure beta-cristobalite at 1600 C. The pure row prints 1.000 at 1600 C, 0.920 at 1575
+          C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
+          using this page''s pure row at the same temperature. The 1600 C reference is the printed
+          standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          by 0.153 dex (-log10(0.702)).'
+      derived_from:
+      - chang_derge_1947_t14_pure_divisor_1500
+      experiment: chang_derge_1947_cao_sio2_cell
+    - observation_id: chang_derge_1947_t14_pure_divisor_1575
+      type: activity_coefficient
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: Pure beta-cristobalite
+        column: 1575 C
+      phase: cr
+      units: dimensionless
+      values:
+        quantity: activity
+        activity: '0.920'
+        activity_as_printed: '0.920'
+        method_class: measured_direct
+        admission_status: typed_refusal
+        T_C: '1575'
+        reason: Printed pure beta-cristobalite Table 14 cell at this temperature,
+          relative to pure beta-cristobalite at 1600 C. Divisor for slag a(T), not a
+          slag activity.
+      experiment: chang_derge_1947_cao_sio2_cell
+    - observation_id: chang_derge_1947_t14_pure_divisor_1550
+      type: activity_coefficient
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: Pure beta-cristobalite
+        column: 1550 C
+      phase: cr
+      units: dimensionless
+      values:
+        quantity: activity
+        activity: '0.844'
+        activity_as_printed: '0.844'
+        method_class: measured_direct
+        admission_status: typed_refusal
+        T_C: '1550'
+        reason: Printed pure beta-cristobalite Table 14 cell at this temperature,
+          relative to pure beta-cristobalite at 1600 C. Divisor for slag a(T), not a
+          slag activity.
+      experiment: chang_derge_1947_cao_sio2_cell
+    - observation_id: chang_derge_1947_t14_pure_divisor_1525
+      type: activity_coefficient
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: Pure beta-cristobalite
+        column: 1525 C
+      phase: cr
+      units: dimensionless
+      values:
+        quantity: activity
+        activity: '0.770'
+        activity_as_printed: '0.770'
+        method_class: measured_direct
+        admission_status: typed_refusal
+        T_C: '1525'
+        reason: Printed pure beta-cristobalite Table 14 cell at this temperature,
+          relative to pure beta-cristobalite at 1600 C. Divisor for slag a(T), not a
+          slag activity.
+      experiment: chang_derge_1947_cao_sio2_cell
+    - observation_id: chang_derge_1947_t14_pure_divisor_1500
+      type: activity_coefficient
+      locator:
+        page: 25
+        pdf_page_index: 24
+        published_page: 114
+        table: '14'
+        row: Pure beta-cristobalite
+        column: 1500 C
+      phase: cr
+      units: dimensionless
+      values:
+        quantity: activity
+        activity: '0.702'
+        activity_as_printed: '0.702'
+        method_class: measured_direct
+        admission_status: typed_refusal
+        T_C: '1500'
+        reason: Printed pure beta-cristobalite Table 14 cell at this temperature,
+          relative to pure beta-cristobalite at 1600 C. Divisor for slag a(T), not a
+          slag activity.
       experiment: chang_derge_1947_cao_sio2_cell
     context:
     - observation_id: chang_derge_1947_t14_beta_cristobalite_1600
