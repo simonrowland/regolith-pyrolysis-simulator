@@ -1415,10 +1415,17 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
         "dT_dt_C_per_hr"
     ] == pytest.approx(69.80171831324697)
 
-    # The optimizer drives campaign transitions through RunExecutor. An
-    # 18-hour budget executes the real C2A_STAGED h0 batch at global hour 17.
-    profile["run"]["hours"] = 18
-    profile["fidelities"]["high"]["hours"] = 18
+    # The C0 optimizer path normally ignores the run-hour budget and continues
+    # through campaign completion. Bound this regression to 32 ticks so it
+    # covers both the C2A_STAGED h0 batch at global hour 17 and condense_CrO2
+    # at hour 31 without running the remaining campaigns.
+    monkeypatch.setitem(
+        evaluate.__globals__,
+        "_c0_pyrolysis_continues_through_later_steps",
+        lambda *_args, **_kwargs: False,
+    )
+    profile["run"]["hours"] = 32
+    profile["fidelities"]["high"]["hours"] = 32
 
     capture: dict = {"h17": None}
     active_route: dict = {"record": None}
