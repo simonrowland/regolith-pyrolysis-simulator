@@ -10764,6 +10764,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         *,
         run_post_equilibrium_sulfsat: bool = True,
         bypass_interpolation: bool = False,
+        flux_consumer: bool = True,
     ):
         """
         Query backend with the mol inventory from the atom ledger.
@@ -10805,13 +10806,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if cache_write_through and not bypass_interpolation:
                 cached_result = store.cached_equilibrium(
                     self,
-                    flux_consumer=bool(
-                        getattr(
-                            self,
-                            '_equilibrium_flux_consumer_this_hour',
-                            True,
-                        )
-                    ),
+                    flux_consumer=flux_consumer,
                 )
                 if cached_result is not None:
                     from simulator.reduced_real_cache_interpolation import (
@@ -17094,25 +17089,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # --- 4. Thermodynamic equilibrium ---
         # Query the melt backend for phase assemblage, activities,
         # and vapor pressures at the post-source, post-native composition.
-        previous_flux_consumer = getattr(
-            self,
-            '_equilibrium_flux_consumer_this_hour',
-            None,
+        equilibrium = self._get_equilibrium(
+            flux_consumer=evaporation_campaign,
         )
-        had_previous_flux_consumer = hasattr(
-            self,
-            '_equilibrium_flux_consumer_this_hour',
-        )
-        self._equilibrium_flux_consumer_this_hour = evaporation_campaign
-        try:
-            equilibrium = self._get_equilibrium()
-        finally:
-            if had_previous_flux_consumer:
-                self._equilibrium_flux_consumer_this_hour = (
-                    previous_flux_consumer
-                )
-            else:
-                del self._equilibrium_flux_consumer_this_hour
         if evaporation_campaign:
             from simulator.evaporation import (
                 _solve_live_equilibrium_after_interpolated_hit,
