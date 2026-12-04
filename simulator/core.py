@@ -17301,6 +17301,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         capacity_result.partial_pressures_Pa
                     ),
                     capacity_bound_notice=capacity_bound_notice,
+                    include_cap_proven_zero_pressure_values=True,
                 )
                 live_effective_flux = (
                     self._apply_analytic_evaporation_depletion(live_raw_flux)
@@ -17346,7 +17347,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 evap_flux.update_totals()
             else:
-                evap_flux = self._calculate_evaporation(equilibrium)
+                evap_flux = self._calculate_evaporation(
+                    equilibrium,
+                    include_cap_proven_zero_pressure_values=True,
+                )
                 evap_flux = self._apply_analytic_evaporation_depletion(
                     evap_flux
                 )

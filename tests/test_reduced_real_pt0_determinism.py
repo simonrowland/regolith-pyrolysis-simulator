@@ -9847,7 +9847,7 @@ class _MemoryInterpolationCandidates:
     def _get_by_physics_ladder_bucket(self, **_kwargs: Any) -> None:
         return None
 
-    def list_interpolation_candidates(
+    def _list_interpolation_candidates(
         self,
         *,
         artifact: str,
@@ -9916,7 +9916,7 @@ def test_real_interpolated_payload_recursive_mutations_use_admission_and_replay(
     else:
         candidates = _MemoryInterpolationCandidates(
             capture
-        ).list_interpolation_candidates(
+        )._list_interpolation_candidates(
             artifact="equilibrium_post_record",
             replay_scope_sha256=interpolation.replay_scope_for_interpolation(
                 query_key

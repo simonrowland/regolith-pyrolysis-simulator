@@ -4377,6 +4377,7 @@ class EvaporationMixin:
         gate_authority: Any = _RESOLVE_EVAPORATION_GATE_AUTHORITY,
         overhead_partials_override_Pa: Mapping[str, float] | None = None,
         capacity_bound_notice: Mapping[str, Any] | None = None,
+        include_cap_proven_zero_pressure_values: bool = False,
     ) -> EvaporationFlux:
         """
         Calculate evaporation flux using a series-resistance source.
@@ -4617,11 +4618,12 @@ class EvaporationMixin:
             if isinstance(availability, Mapping)
             else None
         )
-        EvaporationMixin._include_cap_proven_zero_pressure_values(
-            vapor_pressures,
-            flux_overlay_report,
-            admitted_species=admitted_species,
-        )
+        if include_cap_proven_zero_pressure_values:
+            EvaporationMixin._include_cap_proven_zero_pressure_values(
+                vapor_pressures,
+                flux_overlay_report,
+                admitted_species=admitted_species,
+            )
         capacity_bound = None
         if (
             isinstance(capacity_bound_notice, Mapping)
@@ -7746,8 +7748,9 @@ class EvaporationMixin:
         ``vapor_pressures.yaml`` payload plus the simulator's stoichiometric
         validation.
 
-        Missing parent metadata and invalid stoichiometry make only that
-        species unavailable. Missing molar-mass metadata remains fail-loud.
+        Missing parent metadata, invalid molar mass, and invalid stoichiometry
+        make only that species unavailable. Missing molar-mass metadata
+        remains fail-loud.
         """
 
         molar_masses_kg_mol: dict[str, float] = {}
@@ -7780,6 +7783,11 @@ class EvaporationMixin:
                 and math.isfinite(float(M_g_mol))
                 and float(M_g_mol) > 0.0
             ):
+                if sp_data.get('molar_mass_g_mol') is not None:
+                    unavailable_by_species[str(species)] = (
+                        'invalid_molar_mass'
+                    )
+                    continue
                 raise AccountingError(
                     f"vapor species {species!r} requires "
                     "molar_mass_g_mol metadata before evaporation flux "
