@@ -6637,8 +6637,17 @@ class EvaporationMixin:
                 )
                 if pressure > 0.0
             }
+            # Same Dalton total as the hourly condenser setup: the
+            # transport pressure is the chamber total, and the surface
+            # partials are only the vapour part. Units mbar. A trace
+            # vapour under a 10 mbar command must not become the total.
+            vapour_partial_sum_mbar = sum(surface_partials_mbar.values())
+            chamber_total_mbar = max(
+                float(transport['pressure_mbar']),
+                vapour_partial_sum_mbar,
+            )
             self.condensation_model.configure_operating_conditions(
-                overhead_pressure_mbar=sum(surface_partials_mbar.values()),
+                overhead_pressure_mbar=chamber_total_mbar,
                 species_partial_pressures_mbar=surface_partials_mbar,
                 pipe_diameter_m=self.overhead_model.pipe_diameter_m,
                 # Chapman-Enskog diffusion uses bulk-gas temperature; the

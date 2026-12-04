@@ -826,7 +826,10 @@ def test_provider_matches_safarian_engh_pure_si_hkl_mass_flux():
 def test_provider_publishes_zero_net_flux_without_debiting_it(monkeypatch):
     """P_eq <= P_bulk is a computed 0. A missing molar mass stays omitted.
 
-    The debit map does not gain the zero. A positive sibling is unchanged.
+    The debit map does not gain the zero. The series map does not gain
+    it either: that map's keys are evaporating vapours, and the
+    zero-drive helper would publish Kn = inf. The zero lives on
+    zero_net_evaporation_flux. A positive sibling is unchanged.
     """
 
     from engines.builtin import evaporation_flux as flux_module
@@ -871,7 +874,7 @@ def test_provider_publishes_zero_net_flux_without_debiting_it(monkeypatch):
     assert zero_only.diagnostic['zero_net_evaporation_flux'] == {'Na': 0.0}
     assert 'Unobtainium' not in zero_only.diagnostic['zero_net_evaporation_flux']
     assert 'missing_molar_mass' not in zero_only.diagnostic
-    assert 'Na' in zero_only.diagnostic['evaporation_series_resistance']
+    assert 'Na' not in zero_only.diagnostic['evaporation_series_resistance']
     assert 'Na' not in alpha_resolutions
     assert 'unmeasured_alpha_fallback_species' not in zero_only.diagnostic
 

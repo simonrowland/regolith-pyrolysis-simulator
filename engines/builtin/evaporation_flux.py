@@ -1869,30 +1869,33 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 hkl_upper_bound=species in hkl_upper_bound_transport_species,
                 surface_oxygen_bound=surface_oxygen_bound,
             )
-            # No kinetic coefficient is needed when the resolved gas pressure
-            # already closes the drive at zero; do not request alpha authority
-            # for a species that cannot evaporate in this step.
-            decision = None
-            alpha_is_unmeasured = False
-            alpha = 0.0
-            alpha_evaluation: dict[str, Any] = {}
-            if P_eq_Pa > P_bulk_Pa:
-                decision = publisher_effective_alpha(
-                    species,
-                    T_K,
-                    alpha_by_species,
-                    allow_unmeasured_alpha_fallback=(
-                        allow_unmeasured_alpha_fallback
-                    ),
-                    unmeasured_alpha_fallback_species_allowlist=(
-                        unmeasured_alpha_fallback_species_allowlist
-                    ),
-                )
-                alpha_is_unmeasured = decision.unmeasured
-                alpha = decision.alpha
-                alpha_evaluation = dict(decision.evaluation)
-            if alpha_evaluation:
-                alpha_evaluations_by_species[species] = alpha_evaluation
+            # Premise: net flux is k * max(0, P_eq - P_bulk). A non-positive
+            # drive is a computed zero, including coproduct O2 held only as
+            # a balance species. Algebra: record 0 on the zero-net map and
+            # do not open a series row. Units: Pa in, kg/h = 0 out.
+            # Limit: P_eq <= P_bulk leaves the species out of the series
+            # map. That map's keys are evaporating vapours (alpha, Kn,
+            # R_gas). The zero-drive helper would publish Kn = inf before
+            # a Knudsen number exists, which is not a measured transport
+            # state (d-460).
+            if P_eq_Pa <= P_bulk_Pa:
+                zero_net_flux_kg_hr[str(species)] = 0.0
+                continue
+            decision = publisher_effective_alpha(
+                species,
+                T_K,
+                alpha_by_species,
+                allow_unmeasured_alpha_fallback=(
+                    allow_unmeasured_alpha_fallback
+                ),
+                unmeasured_alpha_fallback_species_allowlist=(
+                    unmeasured_alpha_fallback_species_allowlist
+                ),
+            )
+            alpha_is_unmeasured = decision.unmeasured
+            alpha = decision.alpha
+            alpha_evaluation = dict(decision.evaluation)
+            alpha_evaluations_by_species[species] = alpha_evaluation
             alpha_authority_status = alpha_evaluation.get(
                 ALPHA_AUTHORITY_STATUS_FIELD
             )
@@ -1940,8 +1943,15 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             J_kg_s_m2 = series_flux.flux_kg_s_m2
 
             series_diagnostic = series_flux.as_diagnostic()
-            if alpha_authority_status is not None:
-                series_diagnostic["authority_status"] = alpha_authority_status
+            # Policy authority, not the coefficient provenance tag.
+            # publisher_effective_alpha keeps proxy/bridge on
+            # alpha_authority_status and writes the policy result
+            # (analytical_upper_bound when the fallback is not a
+            # measurement) on authority_status. Stamping the provenance
+            # field here replaces that policy result.
+            series_diagnostic["authority_status"] = alpha_evaluation[
+                "authority_status"
+            ]
             if continuum_extrapolation is not None and uses_gas_resistance:
                 series_diagnostic["continuum_extrapolation_notice"] = dict(continuum_extrapolation)
             if alpha_authority_status is not None:
@@ -1970,10 +1980,10 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             )
             series_flux_diagnostics[species] = series_diagnostic
             if J_kg_s_m2 <= 0:
-                # Preserve the pressure and transport record for a computed
-                # zero. The series law floors J at max(0, P_eq - P_bulk), so
-                # bulk backpressure can suppress a species without making it
-                # absent from the latest evaporation series.
+                # Drive was positive, so Kn on this row was computed from
+                # the overhead pressure. The series law can still floor
+                # the rate at zero. A non-positive drive never reaches
+                # this row: that zero lives only on the zero-net map.
                 zero_net_flux_kg_hr[str(species)] = 0.0
                 continue
 
