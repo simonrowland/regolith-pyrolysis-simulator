@@ -9,7 +9,13 @@ from collections.abc import Iterator, Mapping
 
 from simulator.accounting.formulas import resolve_species_formula
 from simulator.battery.decimal_tokens import decimal_token
-from simulator.battery.enums import AmountBasis, MethodToken, Quantity, ValueKind
+from simulator.battery.enums import (
+    AmountBasis,
+    MethodToken,
+    NoticeKind,
+    Quantity,
+    ValueKind,
+)
 from simulator.battery.composition import (
     excluded_component_notice_reason,
     partition_engine_components,
@@ -1117,6 +1123,25 @@ def normalized_composition(
                     continue
         if field == "initial_composition" and isinstance(raw, Composition):
             refusal = _derived_mass_percent_refusal(located, point)
+            unclosed_derivation_flagged = (
+                located.inference is not None
+                and any(
+                    item.startswith("unclosed printed oxide total S=")
+                    and item.endswith("normalized listed oxides only")
+                    for item in located.inference.inputs
+                )
+            )
+            unclosed_notice_flagged = (
+                observation is not None
+                and any(
+                    notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+                    and "unclosed printed oxide mass-percent total="
+                    in notice.reason
+                    for notice in observation.notices
+                )
+            )
+            if unclosed_derivation_flagged and unclosed_notice_flagged:
+                refusal = None
             if (
                 refusal is None
                 and printed_mass_percent_refused
