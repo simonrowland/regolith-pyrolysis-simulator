@@ -24622,6 +24622,7 @@ class CompilationFormation:
     note: str
     pressure_Pa: Decimal
     pressure_basis: str
+    pressure_shift_refusals: tuple[str, ...] = ()
 
 
 @dataclass(frozen=True)
@@ -24929,6 +24930,80 @@ def _b677_element_reactant(
     )
 
 
+def formation_reaction_from_element_reactants(
+    product: Species,
+    reactants: Sequence[tuple[str, Species, Fraction, Fraction]],
+) -> tuple[Reaction, tuple[tuple[str, Species], ...]]:
+    """One coefficient owner for a from-the-elements reaction.
+
+    Each reactant is ``(element, reference species, atoms in the product,
+    atoms in one reference formula)``. The reference coefficient is
+    ``-(product atoms) / (reference atoms)``. Callers choose the reference
+    species. JANAF, Bulletin 1259, and the compilation formation rows all
+    use this function; none of them keeps its own copy of the division.
+    """
+
+    terms = [ReactionTerm(product, Fraction(1))]
+    elements: list[tuple[str, Species]] = []
+    for element, species, amount, atom_count in reactants:
+        elements.append((element, species))
+        terms.append(ReactionTerm(species, -amount / atom_count))
+    return Reaction(tuple(terms)), tuple(elements)
+
+
+# Pankratz 1984 USBM B677, source/mineru/pankratz-1984-usbm-b677-p001-p040.md:177-179:
+# "In contrast, for all the compounds containing S, Se, and Te, the standard
+# enthalpies and Gibbs energies of formation were calculated by using the
+# diatomic gaseous species in their standard states as one of the reactants,
+# whether these gaseous species are stable or not at unit fugacity. E.g.,
+# ΔHf°298 in the table for Cu2S(c) refers to
+# 0.5 S2(g) + 2 Cu(c) = Cu2S(c)".
+# The diatomic's own table (product formula S2, Se2, or Te2) is the opposite
+# reaction and keeps the stable condensed element from the printed element table.
+_B677_DIATOMIC_REFERENCE_GAS = {"S": "S2", "Se": "Se2", "Te": "Te2"}
+
+
+def _b677_product_is_diatomic_gas(formula: str, element: str) -> bool:
+    if element not in _B677_DIATOMIC_REFERENCE_GAS:
+        return False
+    from simulator.reference_data.janaf import formula_composition
+
+    composition = formula_composition(formula)
+    if composition is None or len(composition) != 1 or composition[0][0] != element:
+        return False
+    return Fraction(str(composition[0][1])) == 2
+
+
+def _b677_diatomic_gas_reactant(element: str) -> _SourceElementReactant:
+    """S2(g), Se2(g), or Te2(g) at every T. See the quote above this helper."""
+
+    formula = _B677_DIATOMIC_REFERENCE_GAS[element]
+    return _SourceElementReactant(
+        species=make_species(formula, State.of(Phase.G)),
+        atom_count=Fraction(2),
+        transitions_K=(),
+        note=(
+            "B677 p001-p040.md:177-179 "
+            f"{formula}(g) is the formation reference for compounds containing "
+            f"{element}, at every T, whether or not that gas is stable"
+        ),
+        unresolved=False,
+    )
+
+
+def _b677_formation_reactant(
+    element: str, product_formula: str, temperature: Decimal
+) -> _SourceElementReactant | None:
+    """B677 reference reactant. Diatomic gas for S, Se, and Te compounds."""
+
+    if (
+        element in _B677_DIATOMIC_REFERENCE_GAS
+        and not _b677_product_is_diatomic_gas(product_formula, element)
+    ):
+        return _b677_diatomic_gas_reactant(element)
+    return _b677_element_reactant(element, temperature)
+
+
 def compilation_formation_at_temperature(
     source_id: str,
     formula: str,
@@ -24937,7 +25012,8 @@ def compilation_formation_at_temperature(
 ) -> CompilationFormation | None:
     """From-the-elements reaction for one compilation formation row.
 
-    Bulletin 677 uses its own element tables. Every other source in
+    Bulletin 677 uses its own element tables. Compounds that contain S, Se,
+    or Te use the printed diatomic gas instead. Every other source in
     ``_COMPILATION_FORMATION_SOURCES`` uses the JANAF schedule at the
     source's cited pressure. None means this source is not in that set.
     """
@@ -24961,15 +25037,15 @@ def compilation_formation_at_temperature(
             pressure,
             pressure_basis,
         )
-    terms = [ReactionTerm(product, Fraction(1))]
-    formation_elements: list[tuple[str, Species]] = []
+    reactants: list[tuple[str, Species, Fraction, Fraction]] = []
     transitions: list[tuple[str, Decimal]] = []
     notes: list[str] = []
     unknown: list[str] = []
+    refusals: list[str] = []
     stated_default = False
     for element, amount in composition:
         reactant = (
-            _b677_element_reactant(element, temperature)
+            _b677_formation_reactant(element, formula, temperature)
             if source_id == B677_SOURCE_ID
             else None
         )
@@ -24994,16 +25070,15 @@ def compilation_formation_at_temperature(
                 for transition_K in reference.transition_temperatures_K
             )
             notes.append(reference.note)
+            refusals.extend(reference.pressure_shift_refusals)
             if not reference.species.is_value or reference.atom_count is None:
                 unknown.append(reference.species.reason or reference.note)
                 continue
             species = reference.species.value
             atom_count = reference.atom_count
-        formation_elements.append((element, species))
-        terms.append(
-            ReactionTerm(species, -Fraction(str(amount)) / atom_count)
-        )
+        reactants.append((element, species, Fraction(str(amount)), atom_count))
     note = "; ".join(notes)
+    shift_refusals = tuple(dict.fromkeys(refusals))
     if unknown:
         reason = "; ".join(unknown)
         return CompilationFormation(
@@ -25014,15 +25089,20 @@ def compilation_formation_at_temperature(
             reason,
             pressure,
             pressure_basis,
+            shift_refusals,
         )
+    reaction, formation_elements = formation_reaction_from_element_reactants(
+        product, reactants
+    )
     return CompilationFormation(
-        State.of(Reaction(tuple(terms))),
-        State.of(tuple(formation_elements)),
+        State.of(reaction),
+        State.of(formation_elements),
         stated_default,
         tuple(transitions),
         note,
         pressure,
         pressure_basis,
+        shift_refusals,
     )
 
 
@@ -25038,14 +25118,17 @@ def _formation_window_notices(
 
     notices: list[Notice] = []
     if formed.stated_default:
+        reason = (
+            "element_reference_schedule=stated_default_janaf; "
+            f"pressure_basis={formed.pressure_basis}"
+        )
+        if formed.pressure_shift_refusals:
+            reason += "; " + "; ".join(formed.pressure_shift_refusals)
         notices.append(
             Notice(
                 kind=NoticeKind.ENGINE_MODEL_CAVEAT,
                 affected_quantities=(quantity,),
-                reason=(
-                    "element_reference_schedule=stated_default_janaf; "
-                    f"pressure_basis={formed.pressure_basis}"
-                ),
+                reason=reason,
                 origin=origin,
             )
         )
@@ -25123,8 +25206,11 @@ def compilation_formation_windows(
         if formed.stated_default:
             relation = (
                 "element_reference_schedule=stated_default_janaf; "
-                f"pressure_basis={formed.pressure_basis}; {formed.note}"
+                f"pressure_basis={formed.pressure_basis}"
             )
+            if formed.pressure_shift_refusals:
+                relation += "; " + "; ".join(formed.pressure_shift_refusals)
+            relation += f"; {formed.note}"
         windows.append(
             CompilationFormationWindow(
                 value=window_value,

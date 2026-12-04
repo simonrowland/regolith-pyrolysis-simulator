@@ -289,7 +289,24 @@ def test_b677_mgo_formation_uses_the_printed_magnesium_table(tmp_path: Path) -> 
     )
     inside = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(liquid, "1200"))
     assert inside.refusal_reason is None
-    assert inside.value is not None
+    # Independent of the engine. The 1100–1300 K Ellingham segment is
+    # 2 Mg(l) + O2 -> 2 MgO(s), dH = -1216.985333 kJ/mol O2,
+    # dS = -0.231080 kJ/mol/K/mol O2. Per mole of MgO that is half.
+    # The reaction at 1200 K is Mg(l) + 1/2 O2(g) = MgO, so Δν_g = -1/2.
+    # The fit is at 1 bar. The cell is at 1 atm:
+    # ΔfG(1 atm) = ΔfG(1 bar) + Δν_g R T ln(101325/100000) / 1000.
+    # About -469.910 kJ/mol.
+    from simulator.physical_constants import GAS_CONSTANT_DECIMAL
+
+    temperature = Decimal(1200)
+    per_mole_oxide = (
+        Decimal("-1216.985333") - temperature * Decimal("-0.231080")
+    ) / 2
+    ln_ratio = Decimal(str(math.log(float(Decimal(101325) / Decimal(100000)))))
+    shift = (
+        Decimal("-0.5") * GAS_CONSTANT_DECIMAL * temperature * ln_ratio / Decimal(1000)
+    )
+    assert inside.value == per_mole_oxide + shift
     below = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(crystal, "298"))
     assert below.value is None
     assert below.refusal_detail["reason"] == "ellingham-formation-outside-segment"
@@ -593,6 +610,77 @@ def test_near_reference_transition_flag_within_25_K() -> None:
         notice.reason.startswith("element_reference_schedule=stated_default_janaf")
         for notice in far[0].notices
     )
+
+
+def test_b677_chalcogen_compounds_form_from_the_diatomic_gas() -> None:
+    """Cu2S, Cu2Se, and Cu2Te use S2/Se2/Te2 at every T, including 298.15 K.
+
+    The diatomic element's own table (S2) keeps the condensed element.
+    """
+
+    def coefficients(formula: str, phase: Phase) -> set[tuple[str, Phase, Fraction]]:
+        formed = compilation_formation_at_temperature(
+            B677,
+            formula,
+            make_species(formula, State.of(phase)),
+            Decimal("298.15"),
+        )
+        assert formed is not None
+        assert formed.stated_default is False
+        assert formed.reaction.is_value
+        return {
+            (term.species.formula, term.species.phase.value, term.coefficient)
+            for term in formed.reaction.value.terms
+        }
+
+    cu2s = coefficients("Cu2S", Phase.CR)
+    assert ("Cu2S", Phase.CR, Fraction(1)) in cu2s
+    assert ("Cu", Phase.CR, Fraction(-2)) in cu2s
+    assert ("S2", Phase.G, Fraction(-1, 2)) in cu2s
+    assert ("S", Phase.CR, Fraction(-1)) not in cu2s
+    cu2se = coefficients("Cu2Se", Phase.CR)
+    assert ("Se2", Phase.G, Fraction(-1, 2)) in cu2se
+    assert ("Cu", Phase.CR, Fraction(-2)) in cu2se
+    cu2te = coefficients("Cu2Te", Phase.CR)
+    assert ("Te2", Phase.G, Fraction(-1, 2)) in cu2te
+    assert ("Cu", Phase.CR, Fraction(-2)) in cu2te
+    sulfur_gas = coefficients("S2", Phase.G)
+    assert ("S2", Phase.G, Fraction(1)) in sulfur_gas
+    assert ("S", Phase.CR, Fraction(-2)) in sulfur_gas
+    assert ("S2", Phase.G, Fraction(-1)) not in sulfur_gas
+    # The same page: ΔHf of S(c) is S(c) = 0.5 S2(g), not S(c) = S(c).
+    sulfur = coefficients("S", Phase.CR)
+    assert ("S", Phase.CR, Fraction(1)) in sulfur
+    assert ("S2", Phase.G, Fraction(-1, 2)) in sulfur
+
+
+def test_stated_default_and_near_transition_are_flagged_strata() -> None:
+    """Either fact leaving the stratum set puts the row back in the clean tier."""
+
+    from simulator.battery.records import Notice
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION,
+        FLAGGED_STRATUM_STATED_DEFAULT_JANAF,
+        flagged_strata,
+    )
+
+    defaulted = _point_windows(B689, "AlS", Phase.G, "298.15")
+    assert defaulted is not None
+    default_strata = flagged_strata(defaulted[0].notices)
+    assert FLAGGED_STRATUM_STATED_DEFAULT_JANAF in default_strata
+    assert FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION not in default_strata
+    near = _point_windows(B2131, "Na2O", Phase.CR, "1160")
+    assert near is not None
+    near_strata = flagged_strata(near[0].notices)
+    assert FLAGGED_STRATUM_STATED_DEFAULT_JANAF in near_strata
+    assert FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION in near_strata
+    other = Notice(
+        kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+        affected_quantities=(Quantity.DELTA_FG,),
+        reason="engine applies a documented limit that is not an element-reference default",
+        origin="test",
+    )
+    assert flagged_strata((other,)) == ()
 
 
 def test_cited_value_reason_survives_plain_reload() -> None:
