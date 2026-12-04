@@ -778,7 +778,11 @@ class Identity:
             object.__setattr__(
                 self,
                 "standard_pressure_Pa",
-                State.of(as_decimal(self.standard_pressure_Pa.value)),
+                State(
+                    StateTag.VALUE,
+                    value=as_decimal(self.standard_pressure_Pa.value),
+                    reason=self.standard_pressure_Pa.reason,
+                ),
             )
         if self.fO2_Pa is not None and self.fO2_Pa.is_value:
             object.__setattr__(self, "fO2_Pa", State.of(as_decimal(self.fO2_Pa.value)))

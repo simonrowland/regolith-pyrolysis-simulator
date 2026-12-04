@@ -17271,14 +17271,16 @@ def test_gas_entropy_extract_migration_uses_cited_pressure_values(
             "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry",
             "hastie_bonnell_synthetic_Na2O_g_S",
             "Hastie and Bonnell, NBSIR 80-2169",
+            "pdftotext-layout.txt:10137-10139",
         ),
         (
             "nbs-1981-tn270-8-alkali-thermochemistry",
             "nbs81_table99_Na2O_g_S",
             "NBS Technical Note 270-8, alkali thermochemistry",
+            "pdftotext-layout.txt:335-336,387",
         ),
     )
-    for source_id, observation_id, citation in cases:
+    for source_id, observation_id, citation, expected_reason in cases:
         extract = deepcopy(FIXTURE_EXTRACT)
         extract["source_id"] = source_id
         extract["source"] = {"citation": citation}
@@ -17311,9 +17313,8 @@ def test_gas_entropy_extract_migration_uses_cited_pressure_values(
         pressure = observation.identity.standard_pressure_Pa
         assert pressure is not None and pressure.is_value
         assert pressure.value == Decimal("101325")
-        # Identity.__post_init__ normalizes numeric pressure States with
-        # State.of. The source citation remains on the owner tested above.
-        assert pressure.reason is None
+        assert pressure.reason is not None
+        assert expected_reason in pressure.reason
 
 
 def test_b2131_gas_entropy_generator_migration_carries_one_bar(tmp_path: Path) -> None:
@@ -17337,6 +17338,9 @@ def test_b2131_gas_entropy_generator_migration_carries_one_bar(tmp_path: Path) -
         observation.identity.standard_pressure_Pa is not None
         and observation.identity.standard_pressure_Pa.is_value
         and observation.identity.standard_pressure_Pa.value == Decimal("100000")
+        and observation.identity.standard_pressure_Pa.reason is not None
+        and "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:340-341"
+        in observation.identity.standard_pressure_Pa.reason
         for observation in observations
     )
 

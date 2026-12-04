@@ -27,7 +27,12 @@ from simulator.battery.enums import (
     RefusalReason,
     ValueKind,
 )
-from simulator.battery.identity import atm_to_pa, bar_to_pa, quantity_token
+from simulator.battery.identity import (
+    atm_to_pa,
+    bar_to_pa,
+    ideal_gas_entropy_pressure_shift_J_per_mol_K,
+    quantity_token,
+)
 from simulator.physical_constants import GAS_CONSTANT
 from simulator.battery.migrate import (
     REPO_ROOT,
@@ -160,12 +165,16 @@ def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None
     assert heat_capacity.identity.per.value is PerBasis.MOL_SPECIES
     assert "pankratz-1984-usbm-b677-p001-p040.md:677" in heat_capacity.identity.per.reason
     assert "101325" in heat_capacity.identity.per.reason
-    assert heat_capacity.identity.standard_pressure_Pa.value == atm_to_pa(1)
-    # Identity.__post_init__ rewrites decimal axes with State.of, which drops a reason.
-    assert heat_capacity.identity.standard_pressure_Pa.reason is None
     assert heat_capacity.identity.subtype.is_not_applicable
     assert entropy.identity.per.value is PerBasis.MOL_SPECIES
     assert entropy.identity.subtype.is_not_applicable
+    assert entropy.identity.standard_pressure_Pa is not None
+    assert entropy.identity.standard_pressure_Pa.is_value
+    assert entropy.identity.standard_pressure_Pa.value == atm_to_pa(1)
+    assert entropy.identity.standard_pressure_Pa.reason is not None
+    assert "pankratz-1984-usbm-b677-p001-p040.md:677" in (
+        entropy.identity.standard_pressure_Pa.reason
+    )
     assert enthalpy.identity.subtype.value == "H(T)-H(298.15 K)"
     assert ":149" in enthalpy.identity.subtype.reason
     assert gibbs.identity.per is not None
@@ -431,11 +440,16 @@ def test_b592_aluminum_gas_outside_interval_uses_converter_basis(tmp_path: Path)
     assert entropy.identity.standard_pressure_Pa.is_value
     assert entropy.identity.standard_pressure_Pa.value == Decimal("101325")
     attempt = _attempt(Engine.VAPOROCK, _cell_at(entropy, "298.15"))
-    assert attempt.value is None
-    assert (
-        attempt.refusal_detail is None
-        or attempt.refusal_detail.get("reason") != "standard-pressure-unknown"
+    expected = Decimal("164.553") + ideal_gas_entropy_pressure_shift_J_per_mol_K(
+        Decimal("100000"), Decimal("101325")
     )
+    assert expected == Decimal("164.4435568405839830022768960")
+    assert attempt.value == expected
+    assert attempt.refusal_reason is None
+    assert attempt.call_evidence is not None
+    assert "branch=table" in attempt.call_evidence
+    assert "coefficient_interval=outside" in attempt.call_evidence
+    assert "janaf_table_id=Al-005" in attempt.call_evidence
 
 
 def test_b2131_silver_stays_unmapped(tmp_path: Path) -> None:
