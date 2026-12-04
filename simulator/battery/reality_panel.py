@@ -455,6 +455,9 @@ class _RealityPanelIdentityResolver:
             source_ids.append(value)
         if "::" in value:
             prefix = value.split("::", 1)[0]
+            for source_id in self.observation_sources.get(prefix, ()):
+                if source_id not in source_ids:
+                    source_ids.append(source_id)
             if prefix in self.exposures and prefix not in source_ids:
                 source_ids.append(prefix)
         return tuple(
