@@ -478,18 +478,21 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             ))
             baffle_condensed_kg -= unreacted_reactive_kg
 
-        has_booked_o2 = bool(
-            booking is not None
-            and any(
-                isinstance(leg, Mapping)
-                and float(leg.get("oxygen_debit_mol") or 0.0) > 0.0
-                for leg in booking.get("reaction_legs") or ()
-            )
+        scaled_evaporation_species = set(
+            reservation.get("scaled_evaporation_species") or ()
         )
-        if species_factor < 1.0 and has_booked_o2:
+        source_vapor_already_scaled = species in scaled_evaporation_species
+        has_booked_reaction_legs = bool(
+            booking is not None and booking.get("reaction_legs")
+        )
+        if species_factor < 1.0 and has_booked_reaction_legs:
+            # Evaporation has already scaled this source vapor lot when it is
+            # listed in scaled_evaporation_species. The wall booking still
+            # carries the unscaled reaction extent, so scale its stoichiometric
+            # legs here without subtracting the unreacted vapor a second time.
             try:
                 booking, unreacted_booking_vapor = (
-                    self._scale_o2_consuming_wall_booking(
+                    self._scale_wall_booking_for_o2_limited_chain(
                         booking, species_factor,
                     )
                 )
@@ -499,42 +502,52 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     control_audit,
                     detail=str(exc),
                 )
-            unreacted_baffle_mol = float(
-                unreacted_booking_vapor["baffle_mol"]
-            )
-            unreacted_wall_by_account = dict(
-                unreacted_booking_vapor["wall_mol_by_account"]
-            )
-            unreacted_baffle_kg = unreacted_baffle_mol * vapor_molar_mass
-            unreacted_wall_mol = math.fsum(
-                float(mol) for mol in unreacted_wall_by_account.values()
-            )
-            unreacted_wall_kg = unreacted_wall_mol * vapor_molar_mass
-            baffle_condensed_kg -= unreacted_baffle_kg
-            wall_deposit_kg -= unreacted_wall_kg
-            source_vapor_mol_adjustments.extend((
-                -float(unreacted_booking_vapor["baffle_original_mol"]),
-                float(unreacted_booking_vapor["baffle_scaled_mol"]),
-            ))
-            for account in set(
-                unreacted_booking_vapor["wall_original_mol_by_account"]
-            ) | set(unreacted_booking_vapor["wall_scaled_mol_by_account"]):
+            if not source_vapor_already_scaled:
+                unreacted_baffle_mol = float(
+                    unreacted_booking_vapor["baffle_mol"]
+                )
+                unreacted_wall_by_account = dict(
+                    unreacted_booking_vapor["wall_mol_by_account"]
+                )
+                unreacted_baffle_kg = (
+                    unreacted_baffle_mol * vapor_molar_mass
+                )
+                unreacted_wall_mol = math.fsum(
+                    float(mol)
+                    for mol in unreacted_wall_by_account.values()
+                )
+                unreacted_wall_kg = unreacted_wall_mol * vapor_molar_mass
+                baffle_condensed_kg -= unreacted_baffle_kg
+                wall_deposit_kg -= unreacted_wall_kg
                 source_vapor_mol_adjustments.extend((
-                    -float(unreacted_booking_vapor[
-                        "wall_original_mol_by_account"
-                    ].get(account, 0.0)),
-                    float(unreacted_booking_vapor[
-                        "wall_scaled_mol_by_account"
-                    ].get(account, 0.0)),
+                    -float(unreacted_booking_vapor["baffle_original_mol"]),
+                    float(unreacted_booking_vapor["baffle_scaled_mol"]),
                 ))
-            wall_deposit_mol_by_account = {
-                account: float(mol)
-                - float(unreacted_wall_by_account.get(account, 0.0))
-                for account, mol in wall_deposit_mol_by_account.items()
-            }
-            wall_deposit_mol = math.fsum(
-                wall_deposit_mol_by_account.values()
-            )
+                for account in set(
+                    unreacted_booking_vapor[
+                        "wall_original_mol_by_account"
+                    ]
+                ) | set(
+                    unreacted_booking_vapor[
+                        "wall_scaled_mol_by_account"
+                    ]
+                ):
+                    source_vapor_mol_adjustments.extend((
+                        -float(unreacted_booking_vapor[
+                            "wall_original_mol_by_account"
+                        ].get(account, 0.0)),
+                        float(unreacted_booking_vapor[
+                            "wall_scaled_mol_by_account"
+                        ].get(account, 0.0)),
+                    ))
+                wall_deposit_mol_by_account = {
+                    account: float(mol)
+                    - float(unreacted_wall_by_account.get(account, 0.0))
+                    for account, mol in wall_deposit_mol_by_account.items()
+                }
+                wall_deposit_mol = math.fsum(
+                    wall_deposit_mol_by_account.values()
+                )
             wall_plan = self._booked_wall_plan(booking)
             (
                 wall_plan,
@@ -1265,11 +1278,17 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         }
 
     @staticmethod
-    def _scale_o2_consuming_wall_booking(
+    def _scale_wall_booking_for_o2_limited_chain(
         booking: Mapping[str, Any],
         factor: float,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
-        """Scale every O2-consuming leg and rebuild totals through its owner."""
+        """Scale every booked leg in the O2-limited vapor chain.
+
+        A linked wall leg may return oxygen without drawing it itself. It
+        still belongs to the vapor lot constrained by an upstream oxidative
+        evaporation draw, so scaling only legs with an oxygen debit leaves
+        product credits at the unscaled extent.
+        """
 
         raw_legs = booking.get("reaction_legs") or ()
         if not raw_legs:
@@ -1294,37 +1313,36 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             oxygen_debit = float(leg.get("oxygen_debit_mol") or 0.0)
             oxygen_credit = float(leg.get("oxygen_credit_mol") or 0.0)
             products = dict(leg.get("products_mol") or {})
-            if oxygen_debit > 0.0:
-                vapor_mol = float(leg.get("vapour_mol") or 0.0)
-                scaled_vapor_mol = vapor_mol * factor
-                if surface == "baffle":
-                    baffle_original_mol += vapor_mol
-                    baffle_scaled_mol += scaled_vapor_mol
-                    unreacted_baffle_mol += vapor_mol - scaled_vapor_mol
-                else:
-                    account = str(leg.get("account") or "")
-                    wall_original_mol_by_account[account] = (
-                        wall_original_mol_by_account.get(account, 0.0)
-                        + vapor_mol
-                    )
-                    wall_scaled_mol_by_account[account] = (
-                        wall_scaled_mol_by_account.get(account, 0.0)
-                        + scaled_vapor_mol
-                    )
-                    unreacted_wall_mol_by_account[account] = (
-                        unreacted_wall_mol_by_account.get(account, 0.0)
-                        + vapor_mol - scaled_vapor_mol
-                    )
-                leg["vapour_mol"] = scaled_vapor_mol
-                products = {
-                    str(product): float(mol) * factor
-                    for product, mol in products.items()
-                }
-                oxygen_debit *= factor
-                oxygen_credit *= factor
-                leg["products_mol"] = products
-                leg["oxygen_debit_mol"] = oxygen_debit
-                leg["oxygen_credit_mol"] = oxygen_credit
+            vapor_mol = float(leg.get("vapour_mol") or 0.0)
+            scaled_vapor_mol = vapor_mol * factor
+            if surface == "baffle":
+                baffle_original_mol += vapor_mol
+                baffle_scaled_mol += scaled_vapor_mol
+                unreacted_baffle_mol += vapor_mol - scaled_vapor_mol
+            else:
+                account = str(leg.get("account") or "")
+                wall_original_mol_by_account[account] = (
+                    wall_original_mol_by_account.get(account, 0.0)
+                    + vapor_mol
+                )
+                wall_scaled_mol_by_account[account] = (
+                    wall_scaled_mol_by_account.get(account, 0.0)
+                    + scaled_vapor_mol
+                )
+                unreacted_wall_mol_by_account[account] = (
+                    unreacted_wall_mol_by_account.get(account, 0.0)
+                    + vapor_mol - scaled_vapor_mol
+                )
+            leg["vapour_mol"] = scaled_vapor_mol
+            products = {
+                str(product): float(mol) * factor
+                for product, mol in products.items()
+            }
+            oxygen_debit *= factor
+            oxygen_credit *= factor
+            leg["products_mol"] = products
+            leg["oxygen_debit_mol"] = oxygen_debit
+            leg["oxygen_credit_mol"] = oxygen_credit
             scaled_legs.append(leg)
 
         scaled_booking.update(_wall_reaction_booking_aggregates(scaled_legs))

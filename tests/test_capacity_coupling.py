@@ -1423,7 +1423,11 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
     capture: dict = {"h17": None}
     active_route: dict = {"record": None}
     original_route = EvaporationMixin._route_to_condensation
+    original_condensation_dispatch = (
+        EvaporationMixin._dispatch_condensation_route
+    )
     original_reserve = CondensationRouteResult.reserve_overhead_oxygen
+    h31_condense_cr_o2: list[dict] = []
 
     def capture_reservation(route_result, *args, **kwargs):
         reservation = original_reserve(route_result, *args, **kwargs)
@@ -1492,12 +1496,59 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
             if record is not None:
                 active_route["record"] = None
 
+    def capture_h31_condensation(sim, species, condensed_kg, sp_data, route):
+        record = None
+        if species == "CrO2" and sim.melt.hour == 31:
+            record = {
+                "sim": sim,
+                "condensed_kg": float(condensed_kg),
+                "reservation": copy.deepcopy(
+                    route.overhead_o2_reservation or {}
+                ),
+                "booking_before": copy.deepcopy(
+                    route.wall_reaction_booking_by_species.get("CrO2")
+                ),
+                "transition_start": len(sim.atom_ledger.transitions),
+            }
+            h31_condense_cr_o2.append(record)
+        try:
+            result = original_condensation_dispatch(
+                sim, species, condensed_kg, sp_data, route,
+            )
+        except Exception as exc:
+            if record is not None:
+                record["error"] = str(exc)
+                record["booking_after"] = copy.deepcopy(
+                    route.wall_reaction_booking_by_species.get("CrO2")
+                )
+            raise
+        if record is not None:
+            record["booking_after"] = copy.deepcopy(
+                route.wall_reaction_booking_by_species.get("CrO2")
+            )
+            record["transition"] = next(
+                (
+                    transition
+                    for transition in sim.atom_ledger.transitions[
+                        record["transition_start"]:
+                    ]
+                    if transition.name == "condense_CrO2"
+                ),
+                None,
+            )
+        return result
+
     monkeypatch.setattr(
         CondensationRouteResult,
         "reserve_overhead_oxygen",
         capture_reservation,
     )
     monkeypatch.setattr(EvaporationMixin, "_route_to_condensation", capture_route)
+    monkeypatch.setattr(
+        EvaporationMixin,
+        "_dispatch_condensation_route",
+        capture_h31_condensation,
+    )
 
     evaluation_error = None
     try:
@@ -1605,11 +1656,84 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
         "evaporate_CrO2_commit_stack": "\n".join(
             (record.get("stack") or "").splitlines()[-18:]
         ),
+        "h31_condense_CrO2": [
+            {
+                "condensed_kg": item["condensed_kg"],
+                "reservation_f": item["reservation"].get("f"),
+                "reservation_scaled_species": item["reservation"].get(
+                    "scaled_species"
+                ),
+                "error": item.get("error"),
+                "booking_before": item.get("booking_before"),
+                "booking_after": item.get("booking_after"),
+            }
+            for item in h31_condense_cr_o2
+        ],
     }
     assert evaluation_error is None and record.get("error") is None, (
         "optimizer candidate random-0-000000 rejected the global h17 "
         "C2A_STAGED O2 draw; reservation/commit diagnostic: "
         + json.dumps(diagnostic, sort_keys=True, default=str)
+    )
+    assert len(h31_condense_cr_o2) == 1, diagnostic
+    h31 = h31_condense_cr_o2[0]
+    h31_reservation = h31["reservation"]
+    h31_factor = float(h31_reservation["f"])
+    assert h31_factor < 1.0
+    assert "CrO2" in h31_reservation["scaled_evaporation_species"]
+    original_legs = h31["booking_before"]["reaction_legs"]
+    scaled_legs = h31["booking_after"]["reaction_legs"]
+    assert original_legs
+    assert len(scaled_legs) == len(original_legs)
+    for original_leg, scaled_leg in zip(original_legs, scaled_legs):
+        assert scaled_leg["vapour_mol"] == pytest.approx(
+            original_leg["vapour_mol"] * h31_factor,
+            rel=1e-12,
+            abs=1e-24,
+        )
+        assert scaled_leg["oxygen_credit_mol"] == pytest.approx(
+            original_leg["oxygen_credit_mol"] * h31_factor,
+            rel=1e-12,
+            abs=1e-24,
+        )
+        assert scaled_leg["oxygen_debit_mol"] == pytest.approx(
+            original_leg["oxygen_debit_mol"] * h31_factor,
+            rel=1e-12,
+            abs=1e-24,
+        )
+        assert scaled_leg["products_mol"].keys() == original_leg[
+            "products_mol"
+        ].keys()
+        for product, mol in original_leg["products_mol"].items():
+            assert scaled_leg["products_mol"][product] == pytest.approx(
+                mol * h31_factor,
+                rel=1e-12,
+                abs=1e-24,
+            )
+    transition = h31["transition"]
+    assert transition is not None
+    committed_products: dict[str, float] = {}
+    for leg in scaled_legs:
+        for product, mol in leg["products_mol"].items():
+            committed_products[product] = (
+                committed_products.get(product, 0.0) + mol
+            )
+    for product, mol in committed_products.items():
+        assert h31["sim"]._transition_species_mol(
+            transition,
+            side="credits",
+            account=None,
+            species=product,
+        ) == pytest.approx(mol, rel=1e-12, abs=1e-24)
+    assert h31["sim"]._transition_species_mol(
+        transition,
+        side="credits",
+        account="process.overhead_gas",
+        species="O2",
+    ) == pytest.approx(
+        math.fsum(leg["oxygen_credit_mol"] for leg in scaled_legs),
+        rel=1e-12,
+        abs=1e-24,
     )
     assert reservation["status"] == "ok"
     assert "reservation_refreshed_unlisted_consumer" not in reservation
