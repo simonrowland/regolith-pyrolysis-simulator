@@ -735,6 +735,44 @@ def test_unknown_mass_loss_method_default_is_flagged_before_preheat_refusal(
     )
 
 
+@pytest.mark.usefixtures("without_sourced_alpha_context")
+def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
+    mass_loss_rows, unity_alpha_records,
+) -> None:
+    richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
+        mass_loss_rows
+    )
+
+    prediction = predict_with_engine(
+        Engine.OPENIMCC,
+        richter,
+        experiment=_richter_rep5_run(experiment),
+    )
+
+    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
+    assert prediction.notices == ()
+    context = load_score_context(sources=("kems-010-richter-2007",))
+    context = replace(
+        context,
+        experiments={
+            **context.experiments,
+            experiment.experiment_id: _richter_rep5_run(experiment),
+        },
+    )
+    scored, _candidate = compile_residual(
+        richter,
+        Engine.OPENIMCC,
+        context=context,
+        prediction=prediction,
+        comparison_ids={richter.observation_id},
+    )
+    assert scored.status is ResidualStatus.REFUSED
+    assert scored.numeric is None
+    assert scored.refusal is not None
+    assert scored.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    assert scored.refusal.detail["reason"] == "preheat_bound_not_negligible"
+
+
 def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:
     # These R-11 values are copied from rep5 commit f6960521a, Table 1's
     # sample_surface_area rows; they are the same source inputs as the score fixture.
@@ -947,42 +985,6 @@ def test_printed_mass_loss_range_refuses_point_residual() -> None:
     assert scored.refusal.detail["reason"] == "observed_mass_loss_interval_not_point"
 
 
-@pytest.mark.usefixtures("without_sourced_alpha_context")
-def test_richter_rep5_row_refuses_unsourced_evaporation_coefficients(
-    mass_loss_rows, unity_alpha_records,
-) -> None:
-    richter, experiment, _markova, _markova_experiment, _r14, _r14_experiment = (
-        mass_loss_rows
-    )
-
-    prediction = predict_with_engine(
-        Engine.OPENIMCC,
-        richter,
-        experiment=_richter_rep5_run(experiment),
-    )
-
-    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
-    assert prediction.notices == ()
-    context = load_score_context(sources=("kems-010-richter-2007",))
-    context = replace(
-        context,
-        experiments={
-            **context.experiments,
-            experiment.experiment_id: _richter_rep5_run(experiment),
-        },
-    )
-    scored, _candidate = compile_residual(
-        richter,
-        Engine.OPENIMCC,
-        context=context,
-        prediction=prediction,
-        comparison_ids={richter.observation_id},
-    )
-    assert scored.status is ResidualStatus.REFUSED
-    assert scored.numeric is None
-    assert scored.refusal is not None
-    assert scored.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
-    assert scored.refusal.detail["reason"] == "preheat_bound_not_negligible"
 
 
 def test_pyrolysis_yield_mass_loss_uses_bulk_dispatch(

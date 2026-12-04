@@ -2404,11 +2404,10 @@ def predict_knudsen_residue_composition(
 
 def _mass_loss_method_for_prediction(
     experiment: object,
-    observation: object | None = None,
     *,
     capability_gate_only: bool = False,
 ) -> tuple[str | None, str | None]:
-    """Resolve method defaults and keep the early hydrogen capability gate."""
+    """Resolve method defaults and reject an unsupported hydrogen capability."""
     from simulator.battery.enums import MethodToken
 
     method_state = getattr(experiment, "method", None)
@@ -2434,11 +2433,7 @@ def _mass_loss_method_for_prediction(
             getattr(component, "species", None) == "H2"
             for component in (getattr(sweep_gas, "components", None) or ())
         )
-        if (
-            hydrogen_ambient
-            and getattr(observation, "source_id", None)
-            == "tachibana-2002-enstatite-evaporation-kinetics"
-        ):
+        if hydrogen_ambient:
             raise ResidueInventoryRefusal(
                 "residue_method_unsupported",
                 "capability=free_evaporation_residue_integrator; "
@@ -2545,10 +2540,10 @@ def predict_mass_loss_fraction(
             f"engine={engine}; capability=free_evaporation_residue_integrator",
         )
 
-    # Tachibana's H2 path has no engine capability, regardless of row inputs.
+    # A no-method H2 sweep has no engine capability, regardless of row inputs.
     try:
         _mass_loss_method_for_prediction(
-            experiment, observation, capability_gate_only=True
+            experiment, capability_gate_only=True
         )
     except ResidueInventoryRefusal as exc:
         _duration_s, _duration_source, duration_provenance = (
@@ -2591,7 +2586,7 @@ def predict_mass_loss_fraction(
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
         try:
             _method, method_assumption = _mass_loss_method_for_prediction(
-                experiment, observation
+                experiment
             )
         except ResidueInventoryRefusal:
             method_assumption = None
@@ -2647,7 +2642,7 @@ def _predict_mass_loss_fraction_after_duration(
             "apparatus.geometry.exposed_area_m2 point",
         )
     _method, method_assumption = _mass_loss_method_for_prediction(
-        experiment, observation
+        experiment
     )
 
     pressure_environment = getattr(experiment, "pressure_environment", None)
