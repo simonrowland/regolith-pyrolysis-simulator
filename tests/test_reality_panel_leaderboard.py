@@ -380,16 +380,23 @@ def _matrix_pin_record(reference: str, *, compilation: bool, legacy_key: str):
     )
 
 
-def _headline_table_row_count(markdown: str) -> int:
-    start = markdown.find("| rail | engine |")
+def _headline_numeric_event_count(markdown: str) -> int:
+    start = markdown.find("| rail | engine | numeric events |")
     if start < 0:
         return 0
     end = markdown.find("\n## ", start)
     table = markdown[start:] if end < 0 else markdown[start:end]
-    return sum(
-        line.startswith("| ") and not line.startswith("|---")
-        for line in table.splitlines()[2:]
-    )
+    total = 0
+    for line in table.splitlines()[2:]:
+        if not line.startswith("| ") or line.startswith("|---"):
+            continue
+        cells = [cell.strip() for cell in line.split("|")[1:-1]]
+        if len(cells) >= 3:
+            try:
+                total += int(cells[2])
+            except ValueError:
+                continue
+    return total
 
 
 def _matrix_observation_context(root: Path) -> ScoreContext:
@@ -487,7 +494,7 @@ def _matrix_output(
             observations=context.observations,
             output_directory=battery,
         )
-        return output, _headline_table_row_count(output)
+        return output, _headline_numeric_event_count(output)
     if output_path == "score-summary.json":
         path = battery / "score-summary.json"
         score_module.write_headline_summary_from_payloads_json(
@@ -565,7 +572,12 @@ def _matrix_output(
             (battery / "score-summary.json").read_text(encoding="utf-8")
         )
         return markdown + json.dumps(summary), max(
-            _headline_table_row_count(markdown), len(summary.get("records", ()))
+            _headline_numeric_event_count(markdown),
+            sum(
+                int(record.get("n_scored") or record.get("n") or 0)
+                for record in summary.get("records", ())
+                if isinstance(record, dict)
+            ),
         )
     if output_path in {"pin_failures", "check_compilation_pin_sidecar"}:
         if output_path == "pin_failures":
@@ -623,7 +635,7 @@ def _matrix_output(
             observations=context.observations,
             output_directory=battery,
         )
-        return output, _headline_table_row_count(output)
+        return output, _headline_numeric_event_count(output)
     raise AssertionError(f"unregistered panel output path: {output_path}")
 
 

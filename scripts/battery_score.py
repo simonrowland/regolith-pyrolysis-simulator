@@ -799,6 +799,9 @@ def main(argv: list[str] | None = None) -> int:
                 compilation_comparisons=comparison_rows,
                 resolver=resolver,
             )
+            failures, _held_out_failures = partition_panel_rows(
+                failures, resolver=resolver
+            )
         diffs, unmapped = status_diff_rows(
             old_rows=public_old_rows,
             new_rows=public_payloads,
@@ -1005,7 +1008,7 @@ def main(argv: list[str] | None = None) -> int:
             )
             full_residual_rows = (
                 *tuple(payloads),
-                *metadata.held_out_panel_rows,
+                *getattr(metadata, "held_out_panel_rows", ()),
             )
             if pins_file.is_file():
                 loaded = load_pins(pins_file)
