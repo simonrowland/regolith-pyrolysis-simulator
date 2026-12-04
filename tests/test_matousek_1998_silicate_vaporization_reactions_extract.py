@@ -5,7 +5,7 @@ from pathlib import Path
 
 import yaml
 
-from simulator.battery.enums import Engine, Quantity
+from simulator.battery.enums import Engine, NoticeKind, Quantity
 from simulator.battery.migrate import REPO_ROOT
 from simulator.battery.score import predict_with_engine
 from simulator.battery.validate import validate_corpus
@@ -73,13 +73,18 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
         1327,
         1378,
     ]
-    assert [sample["value"] for sample in document["fidelity_samples"]] == [
+    pressure_pins = [
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("path", "").endswith("values.points[0].P")
+    ]
+    assert [sample["value"] for sample in pressure_pins] == [
         101.325,
         101.325,
     ]
     assert [
         sample["locator"]["pdf_page_index"]
-        for sample in document["fidelity_samples"]
+        for sample in pressure_pins
     ] == [2, 2]
 
     other_constants = by_id["matousek_1998_other_equilibrium_constants"]
@@ -176,6 +181,15 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
         assert temperature.locator.page == 3
         assert temperature.locator.published_page == 76
         assert temperature.locator.pdf_page_index == 2
+        phase = observation.identity.reservoir.value.phase
+        assert phase.value.value == "l"
+        assert phase.reason.startswith(
+            "d-460 stated default: phase not printed; stable condensed phase at T"
+        )
+        assert any(
+            notice.kind is NoticeKind.INPUT_OMITTED
+            for notice in observation.notices
+        )
     validation = validate_corpus(
         result.works,
         result.experiments,
@@ -210,6 +224,16 @@ def test_pure_hydroxide_reservoir_migrates_and_removing_it_restores_refusal(
     )
     assert migrated.identity.reservoir.is_value
     assert migrated.identity.reservoir.value.formula == "KOH"
+    phase = migrated.identity.reservoir.value.phase
+    assert phase.value.value == "l"
+    assert phase.reason.startswith(
+        "d-460 stated default: phase not printed; stable condensed phase at T"
+    )
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and "melting_point_K=679.000 K" in notice.reason
+        for notice in migrated.notices
+    )
     prediction = predict_with_engine(Engine.VAPOROCK, migrated)
     assert prediction.refusal_detail.get("reason") != (
         "composition_not_stated_pure_reservoir"

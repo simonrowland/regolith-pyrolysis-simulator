@@ -71,6 +71,9 @@ def test_pure_p4o10_reservoir_migrates_and_removing_it_restores_refusal(
         if sample.get("path", "").endswith("values.reservoir_as_printed")
     )
     assert pin["value"] == "P4O10(s)"
+    assert pin["locator"]["published_page"] == 1338
+    assert pin["locator"]["pdf_page_index"] == 1
+    assert pin["locator"]["section"] == "2.2"
 
     migrator = migrate_one_extract(ROOT, EXTRACT, index={}, aliases={})
     migrator.finalize()
