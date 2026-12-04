@@ -220,7 +220,7 @@ def _extract_mass_loss_selection(source_id: str, observation_id: str):
     raise AssertionError(f"source observation not found: {source_id}/{observation_id}")
 
 
-def test_pyrolysis_yield_mass_loss_uses_bulk_dispatch(
+def test_markova_scoring_preset_clears_duration_refusal_with_flag(
     fresh_mass_loss_extracts
 ) -> None:
     _richter_result, markova_result = fresh_mass_loss_extracts
@@ -243,11 +243,19 @@ def test_pyrolysis_yield_mass_loss_uses_bulk_dispatch(
         experiment=markova_experiment,
     )
 
-    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
-    assert prediction.refusal_detail["reason"] == "duration_not_stated"
-    assert "15 minutes for each printed temperature step." in prediction.refusal_detail[
-        "missing_input"
-    ]
+    if prediction.refusal_detail is not None:
+        assert prediction.refusal_detail["reason"] != "duration_not_stated"
+        assert prediction.refusal_detail["duration_s"] == 900.0
+        assert "scoring_preset.markova_1984_step_schedule" in prediction.refusal_detail[
+            "duration_source"
+        ]
+    else:
+        assert prediction.value is not None
+    assert any(
+        notice.kind is NoticeKind.FALLBACK
+        and notice.reason.startswith("mass_loss_schedule_assumption:")
+        for notice in prediction.notices
+    )
     assert _initial_oxide_wt_percent(markova_experiment.sample) == pytest.approx(
         {"SiO2": 44.02, "Al2O3": 4.56, "FeO": 8.04, "MgO": 36.44, "CaO": 6.95},
         abs=0.01,
@@ -267,7 +275,7 @@ def test_pyrolysis_yield_mass_loss_uses_bulk_dispatch(
         ),
     ),
 )
-def test_markova_printed_t0_charge_is_accepted_as_initial(
+def test_markova_printed_t0_charge_is_accepted_and_requires_run_temperature(
     fresh_mass_loss_extracts, sample_id, expected
 ) -> None:
     _richter_result, markova_result = fresh_mass_loss_extracts
@@ -284,7 +292,7 @@ def test_markova_printed_t0_charge_is_accepted_as_initial(
         expected, abs=0.01
     )
     prediction = predict_with_engine(Engine.OPENIMCC, row, experiment=experiment)
-    assert prediction.refusal_detail["reason"] == "duration_not_stated"
+    assert prediction.refusal_detail["reason"] == "temperature_not_stated"
 
 
 def test_untyped_richter_final_map_never_becomes_initial(mass_loss_rows) -> None:

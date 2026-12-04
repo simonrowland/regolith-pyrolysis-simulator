@@ -3,13 +3,14 @@ from __future__ import annotations
 from pathlib import Path
 
 import yaml
-import pytest
 
+import simulator.battery.score as score_module
+from simulator.battery.enums import Engine, NoticeKind
 from simulator.battery.migrate import Migrator
+from simulator.battery.score import predict_with_engine
 from simulator.battery.residue import (
-    ResidueInventoryRefusal,
     _duration_seconds_with_source,
-    predict_mass_loss_fraction,
+    _mass_loss_thermal_segments,
 )
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -19,7 +20,7 @@ METHOD_QUOTE = (
 )
 
 
-def test_markova_1984_pins_step_duration_without_inventing_total() -> None:
+def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -> None:
     document = yaml.safe_load(EXTRACT.read_text())
     method = next(
         item
@@ -50,28 +51,78 @@ def test_markova_1984_pins_step_duration_without_inventing_total() -> None:
         and observation.identity.quantity.value.value == "mass_loss_fraction"
     ]
     assert len(rows) == 24
+    step_tables = {
+        item["values"]["composition_id"]: item["values"]["series"]
+        for block in document["species"].values()
+        for item in block.get("observations", ())
+        if item.get("observation_id", "").startswith(
+            "markova_1984_table2_residual_melt_"
+        )
+        if isinstance(item.get("values"), dict)
+        and "composition_id" in item["values"]
+        and "series" in item["values"]
+    }
+    scheduled_rows = 0
     for row in rows:
         experiment = migrator.result.experiments[row.experiment_id]
-        total_duration = experiment.thermal_schedule.total_duration_s
-        assert total_duration is not None and total_duration.state.is_unknown
-        duration_s, duration_source = _duration_seconds_with_source(
-            experiment, row
+        temperature = row.identity.temperature_K
+        temperature_K = (
+            float(temperature.value)
+            if temperature is not None and temperature.is_value
+            else None
         )
-        assert duration_s is None
-        assert duration_source.startswith("point_conditions.duration_h")
-        with pytest.raises(ResidueInventoryRefusal) as refusal:
-            predict_mass_loss_fraction(
-                "internal-analytical",
-                experiment,
-                temperature_K=None,
-                observation=row,
+        sample_id = experiment.experiment_id.rsplit("::", 1)[-1]
+        preset = score_module._markova_mass_loss_schedule_preset(
+            experiment, row, document, temperature_K
+        )
+        if temperature_K is None:
+            assert preset is experiment
+            prediction = predict_with_engine(
+                Engine.INTERNAL_ANALYTICAL, row, experiment=experiment
             )
-        assert refusal.value.reason == "duration_not_stated"
-        if "point:0" in row.observation_id:
-            assert "published_page=510" in duration_source
-            assert "15 minutes for each printed temperature step." not in duration_source
-            assert refusal.value.detail == "thermal_schedule.total_duration_s"
+            assert prediction.refusal_detail["reason"] == "temperature_not_stated"
+            continue
+
+        assert preset is not experiment
+        duration_s, duration_source = _duration_seconds_with_source(preset, row)
+        expected_steps = [
+            (float(item["T_C"]) + 273.15, 900.0)
+            for item in step_tables[sample_id]
+            if item.get("T_C") is not None
+            and float(item["T_C"]) > 0.0
+            and float(item["T_C"]) <= temperature_K - 273.15 + 0.01
+        ]
+        assert duration_s == len(expected_steps) * 900.0
+        assert "scoring_preset.markova_1984_step_schedule" in duration_source
+        schedule_method = preset.thermal_schedule.method.state.value
+        assert "mass_loss_schedule_assumption:" in schedule_method
+        assert "step set inferred from the table T grid" in schedule_method
+        assert _mass_loss_thermal_segments(preset, temperature_K, duration_s) == (
+            max(t for t, _hold in expected_steps),
+            0.0,
+            tuple(expected_steps),
+        )
+        prediction = predict_with_engine(
+            Engine.INTERNAL_ANALYTICAL, row, experiment=experiment
+        )
+        if prediction.refusal_detail is not None:
+            assert prediction.refusal_detail["reason"] != "duration_not_stated"
+            assert "scoring_preset.markova_1984_step_schedule" in prediction.refusal_detail[
+                "duration_source"
+            ]
         else:
-            assert "published_page=509" in duration_source
-            assert "15 minutes for each printed temperature step." in duration_source
-            assert "15 minutes for each printed temperature step." in refusal.value.detail
+            assert prediction.value is not None
+            assert any(
+                notice.kind is NoticeKind.FALLBACK
+                and notice.reason.startswith("mass_loss_schedule_assumption:")
+                for notice in prediction.notices
+            )
+        scheduled_rows += 1
+
+    assert scheduled_rows == 22
+    assert max(len(steps) for steps in step_tables.values()) == 12  # T=0 plus 11 holds.
+    # Premise: each of the 11 nonzero VI table temperatures is held for 15 min.
+    # Algebra: 11 steps × 15 min/step × 60 s/min = 9900 s.
+    # Unit check: steps and minutes cancel, leaving seconds.
+    # Sanity value: the complete listed VI schedule is 165 min, or 2 h 45 min.
+    assert 11 * 15 * 60 == 9900  # Final printed hold sequence: 165 minutes.

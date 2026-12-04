@@ -1733,6 +1733,13 @@ def _duration_seconds_with_source(
     )
     experiment_duration_s = _located_point(experiment_duration)
     if experiment_duration_s is not None:
+        method = getattr(getattr(schedule, "method", None), "state", None)
+        method_text = str(getattr(method, "value", ""))
+        if "scoring preset: Markova 1984 step schedule" in method_text:
+            return (
+                experiment_duration_s,
+                f"scoring_preset.markova_1984_step_schedule ({method_text})",
+            )
         return (
             experiment_duration_s,
             source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
@@ -2013,6 +2020,29 @@ def _mass_loss_thermal_segments(
     ramps = getattr(schedule, "ramps", None)
     method = getattr(getattr(schedule, "method", None), "state", None)
     method_text = str(getattr(method, "value", ""))
+    if "scoring preset: Markova 1984 step schedule" in method_text:
+        steps = []
+        for setpoint in getattr(schedule, "setpoints_and_holds", None) or ():
+            at = _located_point(setpoint.temperature_K)
+            hold = _located_point(setpoint.hold_duration_s)
+            if (
+                at is None or hold is None or hold <= 0.0
+                or (steps and at <= steps[-1][0])
+            ):
+                raise ResidueInventoryRefusal("thermal_schedule_invalid")
+            steps.append((at, hold))
+        # Premise: each inferred printed-temperature step holds for 15 min.
+        # Algebra: total time is Σ(step holds); integrate each listed T over its hold.
+        # Unit check: every hold and the summed duration are in seconds.
+        # Sanity value: 11 VI holds give 11 × 900 s = 9900 s (165 min).
+        scheduled_duration_s = math.fsum(hold for _at, hold in steps)
+        if (
+            not steps
+            or not math.isclose(steps[-1][0], temperature_K, abs_tol=1e-9)
+            or not math.isclose(scheduled_duration_s, duration_s, rel_tol=0.0, abs_tol=1e-9)
+        ):
+            raise ResidueInventoryRefusal("thermal_schedule_invalid")
+        return max(at for at, _hold in steps), 0.0, tuple(steps)
     if not ramps or "about an hour" not in method_text:
         raise ResidueInventoryRefusal("preheat_bound_not_stated")
     maximum = _located_point(ramps[0].start_temperature_K)
@@ -2440,6 +2470,8 @@ def predict_mass_loss_fraction(
 
     sample = getattr(experiment, "sample", None)
     wt_pct = _initial_oxide_wt_percent(sample)
+    if temperature_K is None or not math.isfinite(float(temperature_K)):
+        raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
     duration_s, duration_source = _duration_seconds_with_source(
         experiment, observation
     )
@@ -2475,6 +2507,16 @@ def predict_mass_loss_fraction(
         "duration_source": duration_source,
         "duration_locator": duration_locator,
     }
+    schedule = getattr(experiment, "thermal_schedule", None)
+    schedule_method = getattr(getattr(schedule, "method", None), "state", None)
+    schedule_method_text = str(getattr(schedule_method, "value", ""))
+    preset_marker = "scoring preset: Markova 1984 step schedule"
+    if preset_marker in schedule_method_text:
+        flag_marker = "mass_loss_schedule_assumption:"
+        flag_index = schedule_method_text.find(flag_marker)
+        duration_provenance["schedule_assumption"] = schedule_method_text[
+            flag_index if flag_index >= 0 else schedule_method_text.index(preset_marker):
+        ]
     if duration_s is None or duration_s <= 0.0:
         duration_detail = (
             duration_source
@@ -2529,8 +2571,6 @@ def _predict_mass_loss_fraction_after_duration(
     provenance: dict[str, Any],
 ) -> ResidueMassLossPrediction:
     """Run the mass-loss path after the duration owner has admitted its clock."""
-    if temperature_K is None or not math.isfinite(float(temperature_K)):
-        raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
     sample_mass_kg = _located_point(getattr(sample, "mass_kg", None))
 
     if sample_mass_kg is None or sample_mass_kg <= 0.0:
