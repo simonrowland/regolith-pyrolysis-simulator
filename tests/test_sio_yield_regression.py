@@ -720,12 +720,14 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
 
 def test_c2a_wall_saturation_prediction_flags_are_deterministic():
     events_by_run = []
+    simulators = []
     for _ in range(2):
         report, _ = build_sio_yield_report(
             feedstock_id="lunar_mare_low_ti",
             hours=24,
             include_diagnostics=True,
             allow_unmeasured_alpha_fallback=True,
+            simulator_out=simulators,
         )
         wall_authority = report["fouling_rate"]["sticking_alpha_authority"]
         # d-402 routes the pO2-free wall bound as a flagged prediction; d-019
@@ -745,6 +747,8 @@ def test_c2a_wall_saturation_prediction_flags_are_deterministic():
             )
         )
 
+    deterministic_gate_payload(simulators[0])
+    deterministic_gate_payload(simulators[1])
     assert events_by_run[0]
     assert events_by_run[1] == events_by_run[0]
 

@@ -200,18 +200,28 @@ def test_cold_wall_segment_attribution_matches_configured_geometry_values(
             segment.wall_deposit_account: segment.surface_area_m2
             for segment in session.simulator.condensation_model.pipe_segments
         }
-        area_ratio = (
-            segment_area_by_account[
-                "process.wall_deposit_segment_stage_1_to_stage_2"
-            ]
-            / segment_area_by_account[
-                "process.wall_deposit_segment_stage_0_to_stage_1"
-            ]
-        )
-        # Zero cover still has source pressure from this SiO step. Since the
-        # first cold segment deposits before the second, the downstream share
-        # is below the full-feed area ratio rather than equal to it.
-        assert downstream / upstream < area_ratio
+        # Premise: this fixture omits condenser_geometry, so the plates stay
+        # the code defaults fe_stage1 = 4.0 and cr_stage2 = 4.5 on the
+        # model's throat (unscaled, pi*(0.06 m)^2). Zero commanded cover
+        # makes the chamber total the SiO partial, max(transport pressure,
+        # partial sum). The carrier remainder is 0, so Dalton y_SiO stays 1
+        # after the upstream wall removes mass. Both cold walls see the same
+        # P_local, T_wall, and Kn, and the same J, while each budget stays
+        # below the arriving supply.
+        # Algebra: m_i = J*A_i*M*3600, so m_down/m_up = A_down/A_up = 4.5/4.0.
+        # Units: kg/kg. Limit: as the surface-balance backpressure -> 0, J
+        # on both walls falls together and the ratio remains 4.5/4.0. A
+        # carrier remainder would be required before upstream capture could
+        # lower the downstream partial. A supply cap would miss this
+        # equality instead of hiding under an inequality.
+        throat_m2 = session.simulator.overhead_model.initial_throat_area_m2
+        assert segment_area_by_account[
+            "process.wall_deposit_segment_stage_0_to_stage_1"
+        ] == pytest.approx(throat_m2 * 4.0)
+        assert segment_area_by_account[
+            "process.wall_deposit_segment_stage_1_to_stage_2"
+        ] == pytest.approx(throat_m2 * 4.5)
+        assert downstream / upstream == pytest.approx(4.5 / 4.0)
 
     stage_capture_kg = sum(session.simulator.atom_ledger.kg_by_account(
         "process.condensation_train"

@@ -57,6 +57,9 @@ from simulator.reduced_real_determinism import (
 from simulator.runner import _attach_composition_projected_liquidus_notice
 from simulator.state import CampaignPhase, EvaporationFlux
 from tests.chemistry.conftest import _build_sim
+from tests.chemistry.test_condensation_green_pins import (
+    deterministic_gate_payload,
+)
 
 _CLEANED_MELT_ACCOUNT = 'process.cleaned_melt'
 
@@ -861,6 +864,7 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
             # The detached forecast is real, but it is not runner output;
             # including it made a second C0 tuple look like a live curve.
             return record
+        deterministic_gate_payload(sim)
         curve = record['curve']
         if current_scenario[0] == 'ci_carbonaceous_chondrite_C2B_12h':
             notice = curve['composition_projected_notice']
@@ -1018,6 +1022,7 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
         for curves in logical_gate_reads.values()
         for curve in curves
     )
+    deterministic_gate_payload(observed)
     assert observed == expected
 
 

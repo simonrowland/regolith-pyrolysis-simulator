@@ -214,7 +214,10 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
     # 5.947238190313529e-6, 2.551144900336568e-8,
     # 1.9714697147385858e-6. Stage 1 is identical. Stages 2 and 4
     # differ by 1 ulp, inside the existing rel 1e-9. The chamber-total
-    # split is not what moved them off the green pin.
+    # split is not a replacement of the species partial. Stage-Cr masses
+    # fell because the same-step surface balance publishes a Cr partial,
+    # and the series drive (P_eq - p_surface)/P_eq replaces the old
+    # vacuum factor p_surface = 0.
     captured_cr_by_stage = {
         stage.stage_number: stage.collected_kg["Cr"]
         for stage in sim.train.stages

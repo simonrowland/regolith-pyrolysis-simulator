@@ -2341,7 +2341,7 @@ def test_lookup_fetch_and_selectors_miss_stale_corpus_rows(tmp_path) -> None:
 
 def test_pre_c2a_pressure_optimizer_rows_miss_after_corpus_bump(tmp_path) -> None:
     previous_corpus = "analytical-corpus-2026-07-31-vapour-rail-key-v2"
-    assert previous_corpus in interoperable_corpus_versions()
+    assert previous_corpus not in interoperable_corpus_versions()
     spec = _base_spec()
     store = ResultStore(
         tmp_path / "pre-c2a-pressure.sqlite",

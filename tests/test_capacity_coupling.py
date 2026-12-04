@@ -1109,6 +1109,12 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # oxygen factor: fold6 was not this closed form. Units are kg/h;
     # the oxygen ratio is dimensionless. Limit: saturation stays near
     # 1%, so the pipe cap does not bind. Remeasured on this tip.
+    # Na + K = 0.03308001207048671 kg/h. The 0.00084818547812052 kg/h
+    # gap to the asserted total is Fe at 0.000791693118746472 kg/h on
+    # that same fold12 snapshot, plus 5.6492359374048e-5 kg/h of the
+    # other committed non-phosphorus species (total minus Na, K, and Fe).
+    # C0 omits PO/PO2/P2, so the pin is the full hour total. AlO on that
+    # step is 5.7332281572087045e-12 kg/h and is not this gap.
     assert pins["non_phosphorus_kg_hr"] == pytest.approx(
         0.03392819754860723, rel=1e-12, abs=1e-12
     )
