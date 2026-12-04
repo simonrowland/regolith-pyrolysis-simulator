@@ -151,10 +151,13 @@ def test_report_sso2_owner_first_tick_cr_oxide_oxygen_effect(monkeypatch):
     )
 
     route_results = []
+    batch_route_results = []
     first_tick = {}
     raw_flux_rates = {}
+    in_batch_route = False
     original_route = CondensationModel.route
     original_step = PyrolysisSimulator._step_one_hour
+    original_batch_route = PyrolysisSimulator._route_to_condensation
     original_depletion = (
         PyrolysisSimulator._apply_analytic_evaporation_depletion
     )
@@ -162,15 +165,29 @@ def test_report_sso2_owner_first_tick_cr_oxide_oxygen_effect(monkeypatch):
     def capture_route(self, *args, **kwargs):
         result = original_route(self, *args, **kwargs)
         route_results.append(result)
+        if in_batch_route:
+            batch_route_results.append(result)
         return result
+
+    def capture_batch_route(self, *args, **kwargs):
+        nonlocal in_batch_route
+        in_batch_route = True
+        try:
+            return original_batch_route(self, *args, **kwargs)
+        finally:
+            in_batch_route = False
 
     def capture_depletion(self, flux, *args, **kwargs):
         if not raw_flux_rates:
             raw_flux_rates.update(flux.species_kg_hr)
+            first_tick["vapor_pressure_diagnostic"] = dict(
+                getattr(self, "_last_vapor_pressure_diagnostic", {}) or {}
+            )
         return original_depletion(self, flux, *args, **kwargs)
 
     def capture_first_tick(self, *args, **kwargs):
         transition_start = len(self.atom_ledger.transitions)
+        batch_route_start = len(batch_route_results)
         first_tick["opening_o2_mol"] = self.atom_ledger.mol_by_account(
             "process.overhead_gas"
         ).get("O2", 0.0)
@@ -183,9 +200,17 @@ def test_report_sso2_owner_first_tick_cr_oxide_oxygen_effect(monkeypatch):
             first_tick["transitions"] = tuple(
                 self.atom_ledger.transitions[transition_start:]
             )
+            first_tick["batch_route_results"] = tuple(
+                batch_route_results[batch_route_start:]
+            )
         return snapshot
 
     monkeypatch.setattr(CondensationModel, "route", capture_route)
+    monkeypatch.setattr(
+        PyrolysisSimulator,
+        "_route_to_condensation",
+        capture_batch_route,
+    )
     monkeypatch.setattr(
         PyrolysisSimulator,
         "_apply_analytic_evaporation_depletion",
@@ -199,11 +224,16 @@ def test_report_sso2_owner_first_tick_cr_oxide_oxygen_effect(monkeypatch):
     execution = build_sso2_owner_recipe_execution(hours=1)
     sim = execution.simulator
     snapshot = first_tick["snapshot"]
-    reservation = next(
-        result.overhead_o2_reservation
-        for result in route_results
-        if isinstance(result.overhead_o2_reservation, dict)
+    # Native Fe vapor is condensed before the hour's evaporation batch and
+    # has its own empty reservation. Inspect only the route result owned by
+    # _route_to_condensation, the batch that commits the O2 draws below.
+    batch_results = first_tick["batch_route_results"]
+    reservation = (
+        batch_results[-1].overhead_o2_reservation
+        if batch_results
+        else None
     )
+    reservation = reservation if isinstance(reservation, dict) else {}
     transitions = first_tick["transitions"]
     consumers = [
         f"{row['consumer']}/{row['species']}={float(row['demanded_mol']):.17g}"
@@ -244,14 +274,22 @@ def test_report_sso2_owner_first_tick_cr_oxide_oxygen_effect(monkeypatch):
     closing_cr2o3 = sim.atom_ledger.kg_by_account(
         "process.cleaned_melt"
     ).get("Cr2O3", 0.0)
+    vapor_diagnostic = first_tick["vapor_pressure_diagnostic"]
+    pO2_diagnostic = {
+        key: vapor_diagnostic.get(key)
+        for key in ("pO2_bar", "source_reaction_fO2_bar")
+    }
     message = "\n".join((
         f"hours=1; status={execution.status}; snapshot_hour={snapshot.hour}",
-        f"A={float(reservation['available_mol']):.17g}; "
-        f"pre_batch={float(reservation['pre_batch_available_mol']):.17g}; "
-        f"credits={reservation['unscaled_o2_credit_mol_by_species']}; "
+        f"main_batch_route_count={len(batch_results)}; "
+        f"all_condensation_route_count={len(route_results)}; "
+        f"pO2_diagnostic={pO2_diagnostic!r}",
+        f"A={reservation.get('available_mol')!r}; "
+        f"pre_batch={reservation.get('pre_batch_available_mol')!r}; "
+        f"credits={reservation.get('unscaled_o2_credit_mol_by_species')}; "
         f"consumers=[{','.join(consumers)}]; "
-        f"SigmaD={float(reservation['demanded_mol']):.17g}; "
-        f"f={float(reservation['f']):.17g}; scaled={reservation['scaled_species']}",
+        f"SigmaD={reservation.get('demanded_mol')!r}; "
+        f"f={reservation.get('f')!r}; scaled={reservation.get('scaled_species')}",
         f"O2_open={float(first_tick['opening_o2_mol']):.17g}; "
         f"O2_close={closing_o2:.17g}; "
         f"Cr2O3_open={float(first_tick['opening_cr2o3_kg']):.17g} kg; "

@@ -244,13 +244,14 @@ def test_organic_tar_wall_caller_routes_through_shared_dispatch(
     sim.start_campaign(CampaignPhase.C0)
     sim.melt.temperature_C = 800.0
     sim.condensation_model.wall_temperature_C = 300.0
-    # Organic tar shares carbon with other gas origins in this headspace. The
-    # fixture declares that physical pool well-mixed before the wall caller
-    # makes a partial carbon withdrawal; the kernel still validates the
-    # resulting proposal and transition.
-    sim.atom_ledger.mark_amalgamated_pool(OVERHEAD, ("C",))
-    # Stage 0 derives tar and its formula from the feedstock. Let one real
-    # campaign step reach the production wall caller with that live ledger.
+    # Organic tar shares atom pools with other gas origins. The fixture
+    # declares every atom in the production tar formula well-mixed before the
+    # real wall caller makes a partial withdrawal; kernel proposal validation
+    # remains active.
+    tar_formula = sim.species_formula_registry["organic_tar"]
+    sim.atom_ledger.mark_amalgamated_pool(
+        OVERHEAD, tuple(tar_formula.elements),
+    )
     initial_tar_mol = sim.atom_ledger.mol_by_account(OVERHEAD).get(
         "organic_tar", 0.0,
     )
@@ -269,7 +270,10 @@ def test_organic_tar_wall_caller_routes_through_shared_dispatch(
         sim, "_apply_organic_tar_wall_deposit", capture_production_call,
     )
     transition_start = len(sim.atom_ledger.transitions)
-    sim.step()
+    # Drive the production wall caller directly with the live Stage-0 tar
+    # product. A full hour can heat the configured wall back above the tar
+    # dew point before this caller is reached.
+    sim._apply_organic_tar_wall_deposit()
 
     assert len(tar_at_production_call) == 1
 
