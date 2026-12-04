@@ -7,12 +7,12 @@ import hashlib
 import re
 import time
 from collections import Counter, defaultdict
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from decimal import Decimal, InvalidOperation
 from functools import lru_cache
 from fractions import Fraction
 from pathlib import Path
-from typing import Any, Callable, Iterable, Mapping, Sequence
+from typing import Any, Callable, Iterable, Mapping, NamedTuple, Sequence
 
 from simulator.battery.enums import (
     QUANTITY_UNITS,
@@ -97,7 +97,7 @@ from simulator.reference_data.janaf import (
     _fusion_table_points,
     janaf_fusion_energy,
 )
-from simulator.physical_constants import BAR_PA_DECIMAL
+from simulator.physical_constants import BAR_PA_DECIMAL, GAS_CONSTANT_DECIMAL
 from tools.harvest_janaf_compilation import parse_table
 
 SOURCE_ID = "nist-janaf-4th"
@@ -303,6 +303,32 @@ class _Boundary:
     left: str
     right: str
     row_order: int
+    # Gas-reference (boiling, sublimation) boundaries carry the printed
+    # enthalpy jump so a cited pressure other than 1 bar can move T.
+    # Condensed-to-condensed boundaries leave both fields unused.
+    gas_reference: bool = False
+    enthalpy_J_per_mol: Decimal | None = None
+
+
+class ElementReferenceState(NamedTuple):
+    """One element reference phase from the Chase 1998 schedule.
+
+    The first five fields are the historical return of
+    ``_element_reference_state``. ``transition_temperatures_K`` is every
+    printed boundary of that element's (ref) table at the requested
+    pressure, so a caller can flag a point within 25 K of one.
+    """
+
+    species: State[Species]
+    atom_count: Fraction | None
+    locator: tuple[str, str, int | None, int | None]
+    note: str
+    convention: bool
+    transition_temperatures_K: tuple[Decimal, ...]
+
+
+# d-492: flag a formation row when T is this close to any element transition.
+_NEAR_REFERENCE_TRANSITION_K = Decimal(25)
 
 
 @dataclass(frozen=True)
@@ -334,6 +360,9 @@ class _FormationBasis:
     reference_locator_key: tuple[tuple[str, str, int | None, int | None], ...]
     locator_note: str
     convention_tables: tuple[tuple[str, str], ...] = ()
+    # (element, transition temperature at the schedule pressure). Empty when
+    # the (ref) table prints no boundary.
+    reference_transitions_K: tuple[tuple[str, Decimal], ...] = ()
 
     @property
     def identity_suffix(self) -> str:
@@ -1133,6 +1162,132 @@ def _segments(
     return tuple(result)
 
 
+def _gas_reference_temperature_K(
+    printed_K: Decimal,
+    enthalpy_J_per_mol: Decimal | None,
+    pressure_Pa: Decimal,
+) -> Decimal:
+    """Recompute a JANAF gas-reference transition at another pressure.
+
+    Premise: the printed temperature T_b is the condensed/gas equilibrium at
+    JANAF's standard pressure P0 = 1 bar = 1e5 Pa. The gas row on the same
+    (ref) table is labelled FUGACITY = 1 bar. One mole of that table's
+    formula sits on each side, so the gas stoichiometry is 1. With ΔH taken
+    from the printed enthalpy jump and held constant (the ΔCp term is not
+    in the table as a separate boiling correction):
+
+        ΔG(T, P) = ΔH - T ΔS + R T ln(P/P0)
+
+    ΔG(T_b, P0) = 0, so ΔS = ΔH/T_b. Setting ΔG(T, P) = 0 gives
+
+        T = ΔH / (ΔH/T_b - R ln(P/P0))
+
+    Units: ΔH in J/mol, R in J mol^-1 K^-1, T in K, P and P0 in Pa.
+    R is GAS_CONSTANT (CODATA), the physical constant, not JANAF's fitted
+    8.31441 used inside the log Kf column.
+
+    Sanity, from the printed Na-001 rows at 1170.525 K: liquid H−H298 =
+    28.411 kJ/mol, fugacity-1-bar gas H−H298 = 125.433 kJ/mol, so
+    ΔH = 97.022 kJ/mol. At 101325 Pa the root is about 1172.07 K, a shift
+    of about +1.55 K. K-001 at 1039.540 K has ΔH = 79.556 kJ/mol and shifts
+    about +1.49 K. A 0.1–0.3 K band is the shift of a much larger ΔH (water
+    is about 0.37 K); Na and K move farther because ΔH/RT is smaller. The
+    neglected ΔCp over that 1.5 K moves the root by about 0.01 K.
+
+    A missing or non-positive ΔH keeps the printed temperature. Condensed
+    transitions are not passed here.
+    """
+
+    if (
+        enthalpy_J_per_mol is None
+        or enthalpy_J_per_mol <= 0
+        or pressure_Pa == STANDARD_PRESSURE_PA
+        or printed_K <= 0
+    ):
+        return printed_K
+    log_ratio = (pressure_Pa / STANDARD_PRESSURE_PA).ln()
+    denominator = enthalpy_J_per_mol / printed_K - GAS_CONSTANT_DECIMAL * log_ratio
+    if denominator <= 0:
+        return printed_K
+    return enthalpy_J_per_mol / denominator
+
+
+def _vaporization_enthalpy_J_per_mol(
+    boundary_row: _Row, short_rows: Sequence[_Row]
+) -> Decimal | None:
+    """Printed H(gas) − H(condensed) at one transition temperature, in J/mol.
+
+    Both rows are H−H298 on the same (ref) table, so their difference is the
+    enthalpy of the phase change. The gas row is the FUGACITY = 1 bar
+    companion. Enthalpy cells are kJ/mol.
+    """
+
+    companions = [
+        row
+        for row in short_rows
+        if row.temperature == boundary_row.temperature and row.order != boundary_row.order
+    ]
+    fugacity = [
+        row
+        for row in companions
+        if row.label is not None and _canonical_side(row.label) == "FUGACITY = 1 BAR"
+    ]
+    gas_row = fugacity[0] if len(fugacity) == 1 else None
+    condensed = boundary_row.cells.get("enthalpy_increment")
+    gas = None if gas_row is None else gas_row.cells.get("enthalpy_increment")
+    if (
+        condensed is None
+        or gas is None
+        or condensed.value is None
+        or gas.value is None
+    ):
+        return None
+    return (gas.value - condensed.value) * Decimal(1000)
+
+
+def _reference_boundary(
+    row: _Row, left: str, right: str, short_rows: Sequence[_Row]
+) -> _Boundary:
+    gas_reference = _side_phase(left) is Phase.G or _side_phase(right) is Phase.G
+    enthalpy = (
+        _vaporization_enthalpy_J_per_mol(row, short_rows) if gas_reference else None
+    )
+    return _Boundary(
+        row.temperature,
+        row.label or "",
+        left,
+        right,
+        row.order,
+        gas_reference,
+        enthalpy,
+    )
+
+
+def _boundaries_at_pressure(
+    schedule: _ElementReferenceSchedule, pressure_Pa: Decimal
+) -> tuple[_Boundary, ...]:
+    """Printed boundaries, with gas-reference temperatures moved to pressure_Pa.
+
+    Condensed-to-condensed temperatures stay as printed. A shift that would
+    reorder two boundaries is rejected and the printed temperatures are kept.
+    """
+
+    if pressure_Pa == STANDARD_PRESSURE_PA or not schedule.boundaries:
+        return schedule.boundaries
+    shifted: list[_Boundary] = []
+    for boundary in schedule.boundaries:
+        temperature = boundary.temperature
+        if boundary.gas_reference:
+            temperature = _gas_reference_temperature_K(
+                boundary.temperature, boundary.enthalpy_J_per_mol, pressure_Pa
+            )
+        shifted.append(replace(boundary, temperature=temperature))
+    temperatures = [boundary.temperature for boundary in shifted]
+    if temperatures != sorted(temperatures) or len(set(temperatures)) != len(temperatures):
+        return schedule.boundaries
+    return tuple(shifted)
+
+
 @lru_cache(maxsize=None)
 def _element_reference_schedule(element: str) -> _ElementReferenceSchedule | None:
     """Load this element's printed (ref) table, if the corpus has one."""
@@ -1169,7 +1324,7 @@ def _element_reference_schedule(element: str) -> _ElementReferenceSchedule | Non
         return None
     short, _refused = _short_rows(table, table_id)
     boundaries = tuple(
-        _Boundary(row.temperature, row.label or "", *parts, row.order)
+        _reference_boundary(row, parts[0], parts[1], short)
         for row in short
         if (parts := _phase_change(row.label)) is not None
     )
@@ -1198,28 +1353,49 @@ def _element_reference_schedule(element: str) -> _ElementReferenceSchedule | Non
 
 @lru_cache(maxsize=None)
 def _element_reference_state(
-    element: str, temperature: Decimal
-) -> tuple[
-    State[Species],
-    Fraction | None,
-    tuple[str, str, int | None, int | None],
-    str,
-    bool,
-]:
+    element: str,
+    temperature: Decimal,
+    pressure_Pa: Decimal | None = None,
+) -> ElementReferenceState:
+    """Stable element reference phase at T and P from the Chase 1998 (ref) tables.
+
+    ``pressure_Pa`` defaults to JANAF's printed 1 bar. Condensed transitions
+    stay at the printed temperature. Gas-reference transitions (boiling,
+    sublimation) are recomputed at ``pressure_Pa`` when that pressure is not
+    1 bar. This is the only element-reference schedule; source tables that
+    print their own phases are consulted by the caller before this function.
+    """
+
     schedule = _element_reference_schedule(element)
+    pressure = STANDARD_PRESSURE_PA if pressure_Pa is None else pressure_Pa
     if schedule is None:
         reason = (
             f"JANAF printed corpus has no unique (ref) table for element {element}"
         )
-        return (
+        return ElementReferenceState(
             State.unknown(reason),
             None,
             (element, "missing", None, None),
             reason,
             False,
+            (),
         )
 
+    boundaries = _boundaries_at_pressure(schedule, pressure)
+    transitions = tuple(boundary.temperature for boundary in boundaries)
     table_prefix = f"{schedule.table_id} (ref)"
+
+    def pack(
+        species: State[Species],
+        atom_count: Fraction | None,
+        locator: tuple[str, str, int | None, int | None],
+        note: str,
+        convention: bool,
+    ) -> ElementReferenceState:
+        return ElementReferenceState(
+            species, atom_count, locator, note, convention, transitions
+        )
+
     if not schedule.lower_K <= temperature <= schedule.upper_K:
         below = temperature < schedule.lower_K
         direction = "below" if below else "above"
@@ -1227,7 +1403,7 @@ def _element_reference_state(
             f"printed series temperature is {direction} the {table_prefix} range "
             f"{schedule.lower_K}–{schedule.upper_K} K"
         )
-        return (
+        return pack(
             State.unknown(reason),
             None,
             (element, schedule.table_id, -1 if below else -2, None),
@@ -1241,7 +1417,7 @@ def _element_reference_state(
             )
             composition = formula_composition(schedule.formula)
             assert composition is not None and len(composition) == 1
-            return (
+            return pack(
                 State.of(species),
                 Fraction(str(composition[0][1])),
                 (element, schedule.table_id, None, None),
@@ -1254,15 +1430,40 @@ def _element_reference_state(
             composition = formula_composition(schedule.formula)
             assert composition is not None and len(composition) == 1
             species = make_species(schedule.formula, State.of(Phase.G), None)
-            return (
+            return pack(
                 State.of(species),
                 Fraction(str(composition[0][1])),
                 (element, schedule.table_id, None, None),
                 f"{table_prefix}, ideal gas by monograph convention over printed T range",
                 True,
             )
+        # C-002 is the Chase 1998 graphite reference. The heading does not
+        # name a phase and the table prints no transition. Graphite is the
+        # crystal reference already recorded on _FIXED_REFERENCE_PHASES;
+        # there is no graphite polymorph token, so the polymorph axis says
+        # why this crystal is graphite. This is the source table, not the
+        # stated-default flag.
+        fixed = _FIXED_REFERENCE_PHASES.get(schedule.formula)
+        if fixed is Phase.CR:
+            polymorph = State.unknown(
+                "Chase 1998 graphite reference; "
+                f"{table_prefix} prints no phase transition naming a polymorph"
+            )
+            species = make_species(schedule.formula, State.of(Phase.CR), polymorph)
+            composition = formula_composition(schedule.formula)
+            assert composition is not None and len(composition) == 1
+            return pack(
+                State.of(species),
+                Fraction(str(composition[0][1])),
+                (element, schedule.table_id, None, None),
+                (
+                    f"{table_prefix}, crystal graphite reference "
+                    "(Chase 1998 element reference state); table prints no transition"
+                ),
+                False,
+            )
         reason = f"{table_prefix} prints no phase transition naming a phase"
-        return (
+        return pack(
             State.unknown(reason),
             None,
             (element, schedule.table_id, None, None),
@@ -1271,9 +1472,7 @@ def _element_reference_state(
         )
 
     exact = tuple(
-        boundary
-        for boundary in schedule.boundaries
-        if boundary.temperature == temperature
+        boundary for boundary in boundaries if boundary.temperature == temperature
     )
     if exact:
         lines = tuple(boundary.row_order for boundary in exact)
@@ -1282,7 +1481,7 @@ def _element_reference_state(
             f"printed {table_prefix} transition row {line_note} is exact; "
             "both phases apply"
         )
-        return (
+        return pack(
             State.unknown(reason),
             None,
             (element, schedule.table_id, lines[0], lines[0]),
@@ -1291,12 +1490,12 @@ def _element_reference_state(
         )
 
     lower = max(
-        (boundary for boundary in schedule.boundaries if boundary.temperature < temperature),
+        (boundary for boundary in boundaries if boundary.temperature < temperature),
         key=lambda boundary: boundary.temperature,
         default=None,
     )
     upper = min(
-        (boundary for boundary in schedule.boundaries if boundary.temperature > temperature),
+        (boundary for boundary in boundaries if boundary.temperature > temperature),
         key=lambda boundary: boundary.temperature,
         default=None,
     )
@@ -1309,14 +1508,14 @@ def _element_reference_state(
     else:
         bracket = f"transition row {upper_line} brackets upper series T"
     locator_note = f"{table_prefix}, {bracket}"
+    if pressure != STANDARD_PRESSURE_PA:
+        locator_note += f"; gas-reference transitions recomputed at {pressure} Pa"
 
-    segment_index = sum(
-        boundary.temperature < temperature for boundary in schedule.boundaries
-    )
+    segment_index = sum(boundary.temperature < temperature for boundary in boundaries)
     segment = schedule.segments[segment_index]
     if segment.phase.is_unknown:
         reason = segment.phase.reason or f"{table_prefix} does not name a phase"
-        return (
+        return pack(
             State.unknown(reason),
             None,
             (element, schedule.table_id, lower_line, upper_line),
@@ -1326,7 +1525,7 @@ def _element_reference_state(
     composition = formula_composition(schedule.formula)
     if composition is None or len(composition) != 1 or composition[0][0] != element:
         reason = f"{table_prefix} does not give a single-element reference formula"
-        return (
+        return pack(
             State.unknown(reason),
             None,
             (element, schedule.table_id, lower_line, upper_line),
@@ -1335,7 +1534,7 @@ def _element_reference_state(
         )
     reference_atom_count = Fraction(str(composition[0][1]))
     species = make_species(schedule.formula, segment.phase, segment.polymorph)
-    return (
+    return pack(
         State.of(species),
         reference_atom_count,
         (element, schedule.table_id, lower_line, upper_line),
@@ -1362,14 +1561,21 @@ def _formation_basis_at_temperature(
     reference_locator_key = []
     locator_notes = []
     convention_tables: list[tuple[str, str]] = []
+    reference_transitions: list[tuple[str, Decimal]] = []
     unknown_reasons = []
     for element, amount in composition:
-        species_state, reference_atom_count, locator_key, locator_note, convention = (
-            _element_reference_state(element, temperature)
-        )
+        reference = _element_reference_state(element, temperature)
+        species_state = reference.species
+        reference_atom_count = reference.atom_count
+        locator_key = reference.locator
+        locator_note = reference.note
         reference_locator_key.append(locator_key)
         locator_notes.append(locator_note)
-        if convention:
+        reference_transitions.extend(
+            (element, transition_K)
+            for transition_K in reference.transition_temperatures_K
+        )
+        if reference.convention:
             convention_tables.append((element, locator_key[1]))
         if not species_state.is_value or reference_atom_count is None:
             unknown_reasons.append(species_state.reason or locator_note)
@@ -1385,6 +1591,7 @@ def _formation_basis_at_temperature(
 
     locator_note = "printed JANAF (ref) schedules: " + "; ".join(locator_notes)
     key = tuple(reference_locator_key)
+    transitions = tuple(reference_transitions)
     if unknown_reasons:
         reason = "; ".join(unknown_reasons)
         return _FormationBasis(
@@ -1393,6 +1600,7 @@ def _formation_basis_at_temperature(
             key,
             locator_note,
             tuple(convention_tables),
+            transitions,
         )
     return _FormationBasis(
         State.of(Reaction(tuple(terms))),
@@ -1400,6 +1608,7 @@ def _formation_basis_at_temperature(
         key,
         locator_note,
         tuple(convention_tables),
+        transitions,
     )
 
 
@@ -1819,6 +2028,31 @@ def _leftover_ambiguity_rows(
     return markers, refused_layout
 
 
+def _near_reference_transition_reason(
+    temperatures: Sequence[Decimal],
+    transitions: Sequence[tuple[str, Decimal]],
+) -> str | None:
+    """d-492 notice text when any series T is within 25 K of an element transition."""
+
+    hits: list[str] = []
+    for element, transition_K in transitions:
+        closest: Decimal | None = None
+        for temperature in temperatures:
+            delta = abs(temperature - transition_K)
+            if delta <= _NEAR_REFERENCE_TRANSITION_K and (
+                closest is None or delta < closest
+            ):
+                closest = delta
+        if closest is not None:
+            hits.append(
+                f"element={element}; transition_K={transition_K}; "
+                f"|T-Ttrans|={closest} K; within 25 K"
+            )
+    if not hits:
+        return None
+    return "near_reference_transition; " + "; ".join(hits)
+
+
 def _subtype(left: str, right: str) -> str:
     def token(side: str) -> str:
         canonical = "LIQUID" if side.strip().upper() == "LIQ" else side.strip().upper()
@@ -1877,7 +2111,12 @@ def _observation(
                 known["reaction"] = formation_basis.reaction
                 known["formation_elements"] = formation_basis.formation_elements
     identity = fill_identity(quantity, species, **known)
-    notices = tuple(
+    formation_quantity = quantity in {
+        Quantity.DELTA_FH,
+        Quantity.DELTA_FG,
+        Quantity.LOG10_KF,
+    }
+    notices_list = [
         Notice(
             kind=NoticeKind.REFERENCE_PHASE_BY_CONVENTION,
             affected_quantities=(quantity,),
@@ -1892,8 +2131,28 @@ def _observation(
         for reference_element, reference_table in (
             () if formation_basis is None else formation_basis.convention_tables
         )
-        if quantity in {Quantity.DELTA_FH, Quantity.DELTA_FG, Quantity.LOG10_KF}
-    )
+        if formation_quantity
+    ]
+    if (
+        formation_quantity
+        and formation_basis is not None
+        and formation_basis.reaction.is_value
+        and value.series
+    ):
+        near_reason = _near_reference_transition_reason(
+            [point[0] for point in value.series],
+            formation_basis.reference_transitions_K,
+        )
+        if near_reason is not None:
+            notices_list.append(
+                Notice(
+                    kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                    affected_quantities=(quantity,),
+                    reason=near_reason,
+                    origin=f"{table_id} formation reference schedule",
+                )
+            )
+    notices = tuple(notices_list)
     role_note = (
         "compilation_role engine_reference_input=true, scoring_eligible=false; "
         f"circularity_warning={CIRCULARITY_WARNING}"
@@ -3273,9 +3532,11 @@ def _formation_basis_with_condensed_elements(
     extrapolated: list[tuple[str, str, Decimal, Decimal]] = []
     for element, amount in composition:
         if element == "O":
-            state, atom_count, locator_key, locator_note, _convention = (
-                _element_reference_state(element, temperature_K)
-            )
+            reference = _element_reference_state(element, temperature_K)
+            state = reference.species
+            atom_count = reference.atom_count
+            locator_key = reference.locator
+            locator_note = reference.note
             if not state.is_value or atom_count is None:
                 raise ValueError(state.reason or locator_note)
             reference_species = state.value

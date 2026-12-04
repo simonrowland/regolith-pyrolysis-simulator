@@ -293,28 +293,32 @@ def test_reference_state_second_line_is_the_printed_uncertainty() -> None:
 
 def test_lime_formation_basis_is_not_copied_onto_heat_capacity() -> None:
     generated = generate_record(_load("records/high-temperature-p182.json"))
-    by_quantity = {quantity_token(obs.identity): obs for obs in generated.observations}
-    assert set(by_quantity) == {
+    grouped: dict[Quantity, list] = {}
+    for observation in generated.observations:
+        grouped.setdefault(quantity_token(observation.identity), []).append(observation)
+    assert set(grouped) == {
         Quantity.CP,
         Quantity.S,
         Quantity.DELTA_FH,
         Quantity.DELTA_FG,
         Quantity.LOG10_KF,
     }
-    for quantity in (Quantity.DELTA_FG, Quantity.LOG10_KF):
-        identity = by_quantity[quantity].identity
-        assert identity.per.value is PerBasis.MOL_SPECIES
-        assert ":313-315" in identity.per.reason
-        assert identity.standard_pressure_Pa.value == bar_to_pa(1)
-        assert identity.reaction.is_unknown
-        assert identity.species.phase.value is Phase.CR
-    heat = by_quantity[Quantity.CP].identity
-    assert heat.per.value is PerBasis.MOL_SPECIES
-    assert heat.per.reason is None
-    assert heat.standard_pressure_Pa.is_unknown
-    enthalpy = by_quantity[Quantity.DELTA_FH].identity
-    assert enthalpy.per.reason is None
-    assert enthalpy.standard_pressure_Pa.is_unknown
+    # Ca(cr) -> Ca(cr) across 716 K, then liquid, then gas. Four windows.
+    for quantity in (Quantity.DELTA_FH, Quantity.DELTA_FG, Quantity.LOG10_KF):
+        assert len(grouped[quantity]) == 4
+        for observation in grouped[quantity]:
+            identity = observation.identity
+            assert identity.per.value is PerBasis.MOL_SPECIES
+            assert ":313-315" in identity.per.reason
+            assert identity.standard_pressure_Pa.value == bar_to_pa(1)
+            assert identity.reaction.is_value
+            assert identity.species.phase.value is Phase.CR
+    for quantity in (Quantity.CP, Quantity.S):
+        assert len(grouped[quantity]) == 1
+        heat = grouped[quantity][0].identity
+        assert heat.per.value is PerBasis.MOL_SPECIES
+        assert heat.per.reason is None
+        assert heat.standard_pressure_Pa.is_unknown
 
 
 def test_records_without_a_parsed_thermochemical_cell_stay_generic() -> None:
