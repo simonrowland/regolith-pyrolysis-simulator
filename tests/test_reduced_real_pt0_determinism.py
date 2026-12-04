@@ -16715,25 +16715,13 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
             target,
             require_capture_epoch_match=False,
         )
-        target_sidecar = malformed_raw if malformed_side == "target" else "[]"
-        assert_raw_sidecar(target, key_hash, target_sidecar)
-        if malformed_side == "target":
-            assert_unknown_in_store(target, key_hash)
-            assert_cache_miss(
-                PT0DeterminismStore("replay", db_path=target),
-                "equilibrium_post_record",
-                key,
-            )
-        else:
-            with sqlite3.connect(target) as conn:
-                (stored_raw,) = conn.execute(
-                    f"SELECT law_disclosures_json FROM "
-                    f"{PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
-                    (key_hash,),
-                ).fetchone()
-            assert rrd._disclosures_known(
-                {"law_disclosures": rrd._law_disclosures_from_json(stored_raw)}
-            )
+        assert_raw_sidecar(target, key_hash, malformed_raw)
+        assert_unknown_in_store(target, key_hash)
+        assert_cache_miss(
+            PT0DeterminismStore("replay", db_path=target),
+            "equilibrium_post_record",
+            key,
+        )
         return
 
     db_path = tmp_path / f"{consumer}.sqlite"
@@ -16824,6 +16812,273 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
         assert_unknown(replay._entries[key_hash]["law_disclosures"])
         assert not rrd._disclosures_known(replay._entries[key_hash])
     assert_raw_sidecar(db_path, key_hash, malformed_raw)
+
+
+def _r102_sidecar_write_cases() -> tuple[Any, ...]:
+    states = (
+        "absent",
+        "measured-empty",
+        "measured-nonempty",
+        "malformed-text",
+        "malformed-bytes",
+    )
+    merge_winners = (
+        ("none", "source", "source", "source", "source"),
+        ("target", "target", "target", "source", "source"),
+        ("target", "target", "target", "source", "source"),
+        ("target", "target", "target", "target", "target"),
+        ("target", "target", "target", "target", "target"),
+    )
+    cases: list[Any] = []
+    for codec in ("current", "pre-codec-source"):
+        for target_index, target_state in enumerate(states):
+            for source_index, source_state in enumerate(states):
+                cases.append(
+                    pytest.param(
+                        "merge",
+                        target_state,
+                        source_state,
+                        codec,
+                        "merge",
+                        merge_winners[target_index][source_index],
+                        id=(
+                            f"merge-{codec}-{target_state}-{source_state}"
+                        ),
+                    )
+                )
+    cases.append(
+        pytest.param(
+            "populate",
+            "measured-empty",
+            "malformed-text",
+            "current",
+            "populate",
+            "source",
+            id="populate-malformed-source",
+        )
+    )
+    recapture_winners = (
+        ("absent", "fresh"),
+        ("measured-nonempty", "target"),
+        ("malformed-bytes", "target"),
+    )
+    for codec in ("current", "stale", "null"):
+        for path_kind in ("local", "attached"):
+            for stored_state, winner in recapture_winners:
+                cases.append(
+                    pytest.param(
+                        "recapture",
+                        stored_state,
+                        "measured-empty",
+                        codec,
+                        path_kind,
+                        winner,
+                        id=(
+                            f"recapture-{path_kind}-{codec}-{stored_state}"
+                        ),
+                    )
+                )
+    return tuple(cases)
+
+
+@pytest.mark.parametrize(
+    (
+        "operation",
+        "target_state",
+        "source_state",
+        "codec",
+        "path_kind",
+        "expected_winner",
+    ),
+    _r102_sidecar_write_cases(),
+)
+def test_pt1_sidecar_write_decision_table(
+    tmp_path: Path,
+    operation: str,
+    target_state: str,
+    source_state: str,
+    codec: str,
+    path_kind: str,
+    expected_winner: str,
+) -> None:
+    from scripts import populate_reduced_real_cache
+
+    nonempty_disclosure = {
+        "law_id": "FeO_association_gas:diagnostic",
+        "provenance": "fixture",
+        "authority": "diagnostic/extrapolated",
+        "certified_band_K": None,
+        "anchor_gaps_dex": {},
+        "closer": "fixture",
+        "certification_route": [],
+        "evaluation_count": 1,
+    }
+    nonempty_raw = rrd._law_disclosures_json((nonempty_disclosure,))
+    assert isinstance(nonempty_raw, str)
+    sidecar_specs: dict[str, tuple[Any, str, str]] = {
+        "absent": (None, "null", "absent"),
+        "measured-empty": ("[]", "text", "measured"),
+        "measured-nonempty": (nonempty_raw, "text", "measured"),
+        "malformed-text": ("[", "text", "malformed"),
+        "malformed-bytes": (sqlite3.Binary(b"\xff"), "blob", "malformed"),
+    }
+
+    def bytes_value(value: Any) -> bytes | None:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            return value.encode("utf-8")
+        return bytes(value)
+
+    def set_sidecar(
+        db_path: Path,
+        key_hash: str,
+        state: str,
+        *,
+        codec_value: str | None = None,
+    ) -> None:
+        raw, _sqlite_type, _classification = sidecar_specs[state]
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET law_disclosures_json = ? WHERE key_hash = ?",
+                (raw, key_hash),
+            )
+            if codec_value == "pre-codec-source" or codec_value == "null":
+                conn.execute(
+                    f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                    "SET payload_codec_version = NULL WHERE key_hash = ?",
+                    (key_hash,),
+                )
+            elif codec_value == "stale":
+                conn.execute(
+                    f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                    "SET payload_codec_version = 1 WHERE key_hash = ?",
+                    (key_hash,),
+                )
+
+    label = f"r102-{operation}-{target_state}-{source_state}-{codec}-{path_kind}"
+    key = _c3a_ladder_key(
+        label,
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key_hash = _key_hash(key)
+
+    if operation in {"merge", "populate"}:
+        source = tmp_path / "r102-source.sqlite"
+        target = tmp_path / "r102-target.sqlite"
+        _put_c3a_payload(source, key, label)
+        _put_c3a_payload(target, key, label)
+        set_sidecar(target, key_hash, target_state)
+        set_sidecar(
+            source,
+            key_hash,
+            source_state,
+            codec_value=("pre-codec-source" if codec == "pre-codec-source" else None),
+        )
+        if operation == "populate":
+            result = populate_reduced_real_cache._merge_cache_shard(
+                source,
+                target,
+            )
+            assert result["merged"] is True
+            assert result["rows"] == 1
+            assert result["inserted_rows"] == 0
+        else:
+            result = rrd._copy_pt1_equilibrium_rows(
+                (source,),
+                target,
+                require_capture_epoch_match=False,
+            )
+            assert result["sources"][0]["inserted_rows"] == 0
+        output_db = target
+        if operation == "populate":
+            expected_state = source_state
+        elif expected_winner == "none":
+            expected_state = "absent"
+        else:
+            expected_state = (
+                target_state if expected_winner == "target" else source_state
+            )
+    else:
+        stored_db = tmp_path / "r102-recapture-stored.sqlite"
+        output_db = stored_db
+        _put_c3a_payload(stored_db, key, label)
+        set_sidecar(stored_db, key_hash, target_state, codec_value=codec)
+        if path_kind == "attached":
+            with sqlite3.connect(stored_db) as conn:
+                conn.execute(
+                    f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                    "SET repair_notices_json = NULL WHERE key_hash = ?",
+                    (key_hash,),
+                )
+            output_db = tmp_path / "r102-recapture-local.sqlite"
+            store = PT1PersistentEquilibriumStore(
+                output_db,
+                read_only_base_db_path=stored_db,
+            )
+        else:
+            store = PT1PersistentEquilibriumStore(stored_db)
+
+        with sqlite3.connect(stored_db) as conn:
+            row = conn.execute(
+                f"SELECT artifact, key_bytes, payload_bytes, payload_sha256, "
+                f"engine_version FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert row is not None
+        artifact, key_bytes, payload_bytes, payload_hash, engine_version = row
+        key_bytes = bytes(key_bytes)
+        payload_bytes = bytes(payload_bytes)
+        store.put(
+            artifact=str(artifact),
+            key=json.loads(key_bytes),
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+            payload=json.loads(payload_bytes),
+            payload_bytes=payload_bytes,
+            payload_hash=str(payload_hash),
+            engine_version_provenance=engine_version,
+            law_disclosures=[],
+        )
+        expected_state = (
+            "measured-empty"
+            if expected_winner == "fresh"
+            else target_state
+        )
+
+    expected_raw, expected_type, expected_class = sidecar_specs[expected_state]
+    with sqlite3.connect(output_db) as conn:
+        row = conn.execute(
+            f"SELECT law_disclosures_json, typeof(law_disclosures_json) "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert row is not None
+    assert row[1] == expected_type
+    if expected_type == "null":
+        assert row[0] is None
+    else:
+        assert bytes_value(row[0]) == bytes_value(expected_raw)
+
+    replay = PT0DeterminismStore("replay", db_path=output_db)
+    if expected_class == "measured":
+        assert replay._lookup("equilibrium_post_record", key) is not None
+        assert replay.hits == 1
+    else:
+        with pytest.raises(PT0CacheMiss):
+            replay._lookup("equilibrium_post_record", key)
+        assert replay.hits == 0
+        cached = replay._entries[key_hash]
+        if expected_class == "malformed":
+            assert isinstance(
+                cached["law_disclosures"],
+                type(rrd._UNKNOWN_LAW_DISCLOSURES),
+            )
+        else:
+            assert cached["law_disclosures"] is None
 
 
 def test_pt1_interpolation_admits_duplicate_attached_rows_before_deduplication(

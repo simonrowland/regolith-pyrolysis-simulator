@@ -1201,6 +1201,42 @@ def _law_disclosures_from_json(
     )
 
 
+def _law_disclosures_for_write(
+    existing_raw: Any,
+    incoming_raw: Any,
+    *,
+    purpose: Literal["merge", "recapture"],
+) -> Any:
+    """Choose one PT1 disclosure value to persist without losing raw unknowns."""
+
+    existing = _law_disclosures_from_json(existing_raw)
+    incoming = _law_disclosures_from_json(incoming_raw)
+    existing_malformed = isinstance(existing, _UnknownLawDisclosures)
+    incoming_malformed = isinstance(incoming, _UnknownLawDisclosures)
+
+    if existing_malformed:
+        return existing_raw
+    if purpose == "merge" and incoming_malformed:
+        return incoming_raw
+    if purpose == "recapture" and incoming_malformed and existing is None:
+        return incoming_raw
+
+    if purpose == "recapture":
+        selected = incoming if existing is None else existing
+    elif existing is None:
+        selected = incoming
+    elif incoming is None:
+        selected = existing
+    else:
+        selected = _prefer_law_disclosures(existing, incoming)
+
+    if selected is None:
+        return None
+    if isinstance(selected, _UnknownLawDisclosures):
+        raise AssertionError("malformed disclosures must keep their raw value")
+    return _law_disclosures_json(selected)
+
+
 def _disclosures_known(entry: Mapping[str, Any]) -> bool:
     """False when the row's disclosure is unknown. Empty is known.
 
@@ -3486,11 +3522,7 @@ def _pt1_sql_projection(
         (
             f'NULL AS "{column}"'
             if available is not None and column not in available
-            else (
-                f'CAST("{column}" AS BLOB) AS "{column}"'
-                if column == "law_disclosures_json"
-                else f'"{column}"'
-            )
+            else f'"{column}"'
         )
         for column in columns
     )
@@ -4487,6 +4519,9 @@ class PT1PersistentEquilibriumStore:
             raise UncacheablePayload(artifact, key_hash) from exc
         payload_codec_version = _payload_codec_version(artifact)
         incoming_disclosures = _resolve_law_disclosures(law_disclosures)
+        incoming_law_disclosures_json = _law_disclosures_json(
+            incoming_disclosures
+        )
 
         insert_columns = (
             "key_hash",
@@ -4555,8 +4590,10 @@ class PT1PersistentEquilibriumStore:
                 ),
             )
         )
-        candidate_row["law_disclosures_json"] = _law_disclosures_json(
-            incoming_disclosures
+        candidate_row["law_disclosures_json"] = _law_disclosures_for_write(
+            None,
+            incoming_law_disclosures_json,
+            purpose="recapture",
         )
         candidate_row.update(
             {
@@ -4603,6 +4640,7 @@ class PT1PersistentEquilibriumStore:
             insert_source = None
             effective_notices_json = repair_notices_json
             existing_admission = None
+            existing_fields = None
             if existing is not None:
                 existing_admission = _admit_stored_row(
                     existing,
@@ -4635,10 +4673,10 @@ class PT1PersistentEquilibriumStore:
                     repair_notices_json,
                 )
                 if local_row_exists:
-                    disclosure_json = (
-                        _law_disclosures_json(incoming_disclosures)
-                        if stale_payload
-                        else existing_fields.get("law_disclosures_json")
+                    disclosure_json = _law_disclosures_for_write(
+                        existing_fields.get("law_disclosures_json"),
+                        incoming_law_disclosures_json,
+                        purpose="recapture",
                     )
                     final_row = dict(existing_fields)
                     if stale_payload:
@@ -4719,25 +4757,15 @@ class PT1PersistentEquilibriumStore:
                     # A read-only row with no disclosure field is not a usable
                     # hit. Copy it locally once this computation measured one.
                     base_disclosures = entry["law_disclosures"]
-                    preferred = _prefer_law_disclosures(
-                        base_disclosures,
-                        incoming_disclosures,
-                    )
-                    if base_disclosures is not None or preferred is None:
+                    if (
+                        base_disclosures is not None
+                        or incoming_disclosures is None
+                    ):
                         return
                     insert_source = existing_fields
                 else:
                     insert_source = existing_fields
             source = insert_source
-            stored = (
-                entry["law_disclosures"]
-                if existing is not None and not stale_payload
-                else None
-            )
-            write_disclosures = _prefer_law_disclosures(
-                stored,
-                incoming_disclosures,
-            )
             if source is not None:
                 _admit_stored_row(
                     existing,
@@ -4765,10 +4793,15 @@ class PT1PersistentEquilibriumStore:
                 candidate_row["payload_bytes"] = source["payload_bytes"]
                 candidate_row["payload_sha256"] = source["payload_sha256"]
             candidate_row["repair_notices_json"] = effective_notices_json
-            candidate_row["law_disclosures_json"] = (
-                source.get("law_disclosures_json")
-                if source is not None
-                else _law_disclosures_json(write_disclosures)
+            existing_sidecar_raw = (
+                existing_fields.get("law_disclosures_json")
+                if existing_fields is not None
+                else None
+            )
+            candidate_row["law_disclosures_json"] = _law_disclosures_for_write(
+                existing_sidecar_raw,
+                incoming_law_disclosures_json,
+                purpose="recapture",
             )
             if source is not None:
                 candidate_row = _gate_row_for_write(candidate_row)
@@ -5799,13 +5832,31 @@ def _copy_pt1_equilibrium_rows(
                 incoming_admitted = incoming_admission.decoded_payload is not None
                 existing_row = planned_rows.get(key_hash)
                 if existing_row is None:
-                    planned_rows[key_hash] = incoming_row
+                    inserted_row = dict(incoming_row)
+                    if "law_disclosures_json" in incoming_row:
+                        inserted_row["law_disclosures_json"] = (
+                            _law_disclosures_for_write(
+                                None,
+                                incoming_row.get("law_disclosures_json"),
+                                purpose="merge",
+                            )
+                        )
+                    planned_rows[key_hash] = inserted_row
                     planned_admission[key_hash] = incoming_admitted
-                    changed_rows[key_hash] = incoming_row
+                    changed_rows[key_hash] = inserted_row
                     inserted += 1
                     continue
 
                 existing_admitted = planned_admission[key_hash]
+                merged_law_disclosures = _law_disclosures_for_write(
+                    existing_row.get("law_disclosures_json"),
+                    incoming_row.get("law_disclosures_json"),
+                    purpose="merge",
+                )
+                has_law_disclosures = (
+                    "law_disclosures_json" in existing_row
+                    or "law_disclosures_json" in incoming_row
+                )
 
                 if existing_admitted and incoming_admitted:
                     existing_identity = _pt1_cache_merge_identity(
@@ -5822,9 +5873,9 @@ def _copy_pt1_equilibrium_rows(
                         )
 
                     merged_sidecars = dict(incoming_row)
-                    if "law_disclosures_json" in existing_row:
+                    if has_law_disclosures:
                         merged_sidecars["law_disclosures_json"] = (
-                            existing_row["law_disclosures_json"]
+                            merged_law_disclosures
                         )
                     merged_sidecars["repair_notices_json"] = (
                         monotonic_repair_notices_json(
@@ -5848,12 +5899,19 @@ def _copy_pt1_equilibrium_rows(
                     if merged_row != existing_row:
                         changed_rows[key_hash] = merged_row
                 elif existing_admitted:
-                    continue
+                    merged_row = dict(existing_row)
+                    if has_law_disclosures:
+                        merged_row["law_disclosures_json"] = (
+                            merged_law_disclosures
+                        )
+                    planned_rows[key_hash] = merged_row
+                    if merged_row != existing_row:
+                        changed_rows[key_hash] = merged_row
                 else:
                     merged_row = dict(incoming_row)
-                    if "law_disclosures_json" in existing_row:
+                    if has_law_disclosures:
                         merged_row["law_disclosures_json"] = (
-                            existing_row["law_disclosures_json"]
+                            merged_law_disclosures
                         )
                     planned_rows[key_hash] = merged_row
                     planned_admission[key_hash] = incoming_admitted
