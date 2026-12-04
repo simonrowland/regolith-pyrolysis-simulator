@@ -239,7 +239,11 @@ def _compilation_engines_for_pair(
                 routed.append(engine)
             continue
         if engine is Engine.NASA_CEA_9:
-            resolution = _nasa_cea_9_record_for_species(species)
+            temperature = _state_value(identity.temperature_K)
+            resolution = _nasa_cea_9_record_for_species(
+                species,
+                None if temperature is None else as_decimal(temperature),
+            )
             if resolution.record is not None or resolution.reason not in {
                 "nasa-cea-formula-not-covered",
                 "nasa-cea-phase-not-covered",
@@ -1229,7 +1233,9 @@ def _nasa_cea_9_record_index():
     )
 
 
-def _nasa_cea_9_record_for_species(species) -> _NasaCeaRecordResolution:
+def _nasa_cea_9_record_for_species(
+    species, temperature_K: Decimal | None = None
+) -> _NasaCeaRecordResolution:
     from simulator.battery.composition import parse_species_formula
     from simulator.battery.records import charge_value
     from simulator.reference_data.janaf import FORMULA_TOKEN_RE, flatten_subscripts
@@ -1238,17 +1244,26 @@ def _nasa_cea_9_record_for_species(species) -> _NasaCeaRecordResolution:
     formula = species.formula
     phase = phase_token(species)
     polymorph = polymorph_token(species)
+    printed_crystal_label = None
     if phase is Phase.G:
         phase_labels = {"g", "gas"}
     elif phase is Phase.L:
         phase_labels = {"l", "liquid"}
     elif phase is Phase.CR:
-        phase_label = (
-            polymorph.value.casefold()
-            if polymorph is not None and polymorph is not Polymorph.REFERENCE
-            else "cr"
-        )
-        phase_labels = {phase_label}
+        allotropes = {
+            "alpha": "a",
+            "beta": "b",
+            "gamma": "c",
+            "delta": "d",
+            "graphite": "gr",
+        }
+        if polymorph is not None and polymorph is not Polymorph.REFERENCE:
+            printed_crystal_label = allotropes.get(
+                polymorph.value.casefold(), polymorph.value.casefold()
+            )
+            phase_labels = {printed_crystal_label}
+        else:
+            phase_labels = {"cr"}
     else:
         phase_labels = set()
     if not phase_labels:
@@ -1271,6 +1286,98 @@ def _nasa_cea_9_record_for_species(species) -> _NasaCeaRecordResolution:
             f"({record.get('formula')}; {record.get('record_id')})"
             for record in records
         )
+
+    if phase is Phase.CR and temperature_K is not None:
+        temperature = float(temperature_K)
+        if math.isfinite(temperature) and temperature > 0:
+            crystal_records = tuple(
+                record
+                for record in exact_records
+                if str(record.get("phase", "")).strip().casefold()
+                in {"cr", "a", "b", "c", "d", "gr", "graphite"}
+            )
+
+            def usable_ranges(record: Mapping[str, object]):
+                return tuple(
+                    (low, high)
+                    for interval in record.get("intervals", ())
+                    if (low := float(interval["T_min_K"]["value"]))
+                    < (high := float(interval["T_max_K"]["value"]))
+                )
+
+            covering = tuple(
+                record
+                for record in crystal_records
+                if any(
+                    low <= temperature <= high
+                    for low, high in usable_ranges(record)
+                )
+            )
+            if covering:
+                choices = covering
+                is_boundary = any(
+                    temperature in {low, high}
+                    for record in covering
+                    for low, high in usable_ranges(record)
+                )
+                if is_boundary and printed_crystal_label is not None:
+                    printed = tuple(
+                        record
+                        for record in choices
+                        if str(record.get("phase", "")).strip().casefold()
+                        == printed_crystal_label
+                    )
+                    if printed:
+                        choices = printed
+                starts_here = tuple(
+                    record
+                    for record in choices
+                    if any(
+                        temperature == low
+                        for low, _high in usable_ranges(record)
+                    )
+                )
+                if len(starts_here) == 1:
+                    choices = starts_here
+                if len(choices) == 1:
+                    return _NasaCeaRecordResolution(choices[0], "", "exact")
+                return _NasaCeaRecordResolution(
+                    None,
+                    "nasa-cea-phase-ambiguous",
+                    "ambiguous",
+                    candidate_names(choices),
+                )
+
+            def distance(record: Mapping[str, object]) -> float:
+                ranges = usable_ranges(record)
+                if not ranges:
+                    return math.inf
+                return min(
+                    0.0
+                    if low <= temperature <= high
+                    else min(abs(temperature - low), abs(temperature - high))
+                    for low, high in ranges
+                )
+
+            if crystal_records:
+                nearest_distance = min(distance(record) for record in crystal_records)
+                nearest = tuple(
+                    record
+                    for record in crystal_records
+                    if distance(record) == nearest_distance
+                )
+                if len(nearest) > 1 and printed_crystal_label is not None:
+                    printed = tuple(
+                        record
+                        for record in nearest
+                        if str(record.get("phase", "")).strip().casefold()
+                        == printed_crystal_label
+                    )
+                    if printed:
+                        nearest = printed
+                if len(nearest) > 1:
+                    nearest = (min(nearest, key=lambda row: str(row.get("record_id", ""))),)
+                return _NasaCeaRecordResolution(nearest[0], "", "exact")
 
     label = flatten_subscripts(formula).strip()
     structural_prefix = re.match(r"(?i)^(?:cis|trans)[-\s]+(.+)$", label)
@@ -1383,6 +1490,10 @@ def _nasa_cea_9_polynomial(record_id: str):
     }.get(phase, "condensed_solid")
     segments: list[dict[str, object]] = []
     for interval in record["intervals"]:
+        lower = float(interval["T_min_K"]["value"])
+        upper = float(interval["T_max_K"]["value"])
+        if lower >= upper:
+            continue
         exponents = tuple(
             float(item["value"]) for item in interval["exponents"][:7]
         )
@@ -1392,8 +1503,8 @@ def _nasa_cea_9_polynomial(record_id: str):
             )
         segments.append(
             {
-                "T_min_K": interval["T_min_K"]["value"],
-                "T_max_K": interval["T_max_K"]["value"],
+                "T_min_K": lower,
+                "T_max_K": upper,
                 "a_coefficients": [
                     item["value"] for item in interval["a_coefficients"]
                 ],
@@ -1459,6 +1570,31 @@ def _nasa_cea_9_attempt_success(
         )
         for printed_formula, record in composition_matches
     )
+    _by_formula, records_by_id, _by_composition = _nasa_cea_9_record_index()
+    skipped_intervals = []
+    for polynomial in polynomials:
+        record = records_by_id.get(polynomial.name)
+        if record is None:
+            continue
+        for interval in record["intervals"]:
+            lower = float(interval["T_min_K"]["value"])
+            upper = float(interval["T_max_K"]["value"])
+            if lower >= upper:
+                skipped_intervals.append(
+                    (polynomial.name, record.get("name_as_published"), lower, upper)
+                )
+    notices += tuple(
+        Notice(
+            kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+            affected_quantities=(quantity,),
+            reason=(
+                f"NASA CEA record {record_id} ({name}) skipped unusable interval "
+                f"[{lower}, {upper}] K"
+            ),
+            origin=origin,
+        )
+        for record_id, name, lower, upper in dict.fromkeys(skipped_intervals)
+    )
     if extrapolated:
         band = "; ".join(
             f"{polynomial.name} [{polynomial.T_min_K}, "
@@ -1495,7 +1631,6 @@ def _nasa_cea_9_attempt(
     origin: str,
 ) -> ThermoAttempt:
     from simulator.vapour_rail.nasa_cea import (
-        R_J_PER_MOL_K,
         reaction_equilibrium_constant,
     )
 
@@ -1523,8 +1658,12 @@ def _nasa_cea_9_attempt(
                 quantity=quantity,
                 origin=origin,
             )
-        gas_resolution = _nasa_cea_9_record_for_species(identity.species)
-        condensed_resolution = _nasa_cea_9_record_for_species(reservoir.value)
+        gas_resolution = _nasa_cea_9_record_for_species(
+            identity.species, temperature_K
+        )
+        condensed_resolution = _nasa_cea_9_record_for_species(
+            reservoir.value, temperature_K
+        )
         gas_record = gas_resolution.record
         condensed_record = condensed_resolution.record
         if gas_record is None or condensed_record is None:
@@ -1615,7 +1754,9 @@ def _nasa_cea_9_attempt(
             if isinstance(accepted, ThermoAttempt):
                 return accepted
             reference_temperature, declared_anchor = accepted
-        resolution = _nasa_cea_9_record_for_species(identity.species)
+        resolution = _nasa_cea_9_record_for_species(
+            identity.species, temperature_K
+        )
         record = resolution.record
         if record is None:
             extra: dict[str, object] = {"formula": identity.species.formula}
@@ -1716,14 +1857,21 @@ def _nasa_cea_9_attempt(
                 origin=origin,
                 extra={"per": None if per is None else per.value},
             )
+        target_phase = phase_token(identity.species)
+
+        def is_target_term(term) -> bool:
+            return (
+                term.species.formula == identity.species.formula
+                and phase_token(term.species) is target_phase
+            )
+
         target_coefficient = sum(
-            (term.coefficient for term in reaction.terms
-             if term.species.formula == identity.species.formula),
+            (term.coefficient for term in reaction.terms if is_target_term(term)),
             Fraction(0),
         )
         if target_coefficient <= 0 or any(
             term.coefficient > 0
-            and term.species.formula != identity.species.formula
+            and not is_target_term(term)
             for term in reaction.terms
         ):
             return _refuse(
@@ -1742,7 +1890,9 @@ def _nasa_cea_9_attempt(
             composition_matches: list[tuple[str, Mapping[str, object]]] = []
             extrapolated = False
             for term in reaction.terms:
-                resolution = _nasa_cea_9_record_for_species(term.species)
+                resolution = _nasa_cea_9_record_for_species(
+                    term.species, temperature_K
+                )
                 record = resolution.record
                 if record is None:
                     extra: dict[str, object] = {"formula": term.species.formula}
@@ -1770,15 +1920,13 @@ def _nasa_cea_9_attempt(
                     for (coefficient, state) in term_states
                 )
             else:
-                equilibrium_constant = reaction_equilibrium_constant(
-                    term_states, T_K=float(temperature_K)
-                )
-                if not math.isfinite(equilibrium_constant) or equilibrium_constant <= 0:
-                    raise ValueError("NASA-9 reaction K is outside float range")
-                energy_J_per_reaction = (
-                    -R_J_PER_MOL_K
-                    * float(temperature_K)
-                    * math.log(equilibrium_constant)
+                # NASA state G values are J/mol species. The reaction Gibbs
+                # energy is ΔG°rxn(T) = ΣνᵢGᵢ°(T), in J/mol reaction, so it
+                # avoids exponentiating ΔG/RT. Dividing by the target coefficient
+                # below gives kJ/mol target; positive ΔG would imply K < 1.
+                energy_J_per_reaction = sum(
+                    coefficient * state.g_J_per_mol
+                    for (coefficient, state) in term_states
                 )
             per_species = as_decimal(str(energy_J_per_reaction / 1000.0)) / as_decimal(
                 target_coefficient

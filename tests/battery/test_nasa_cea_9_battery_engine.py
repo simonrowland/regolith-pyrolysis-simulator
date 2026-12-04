@@ -199,3 +199,170 @@ def test_nasa_cea_9_predicts_and_flags_out_of_domain_temperature() -> None:
     )
     assert flag.band is not None
     assert "20000" in flag.band
+
+
+def test_nasa_cea_9_crystal_resolution_uses_temperature_and_boundary_label() -> None:
+    from simulator.battery.compilation_tier import (
+        _compilation_engines_for_pair,
+        _nasa_cea_9_attempt,
+        _nasa_cea_9_record_for_species,
+    )
+    from simulator.battery.enums import Phase, Polymorph
+    from simulator.battery.records import Species
+
+    alpha_ca = Species("Ca", Phase.CR, State.of(Polymorph.ALPHA))
+    generic_ca = Species("Ca", Phase.CR)
+    assert _nasa_cea_9_record_for_species(
+        alpha_ca, Decimal("716")
+    ).record["record_id"] == "NG-1366"
+    assert _nasa_cea_9_record_for_species(
+        generic_ca, Decimal("716")
+    ).record["record_id"] == "NG-1367"
+    assert _nasa_cea_9_record_for_species(
+        Species("C", Phase.CR), Decimal("1000")
+    ).record["record_id"] == "NG-2030"
+
+    identity = replace(
+        F.o2_identity(Decimal("2500")),
+        quantity=Quantity.CP,
+        species=generic_ca,
+        per=State.of(PerBasis.MOL_SPECIES),
+    )
+    assert _compilation_engines_for_pair(
+        (Engine.NASA_CEA_9,), identity
+    ) == (Engine.NASA_CEA_9,)
+
+    attempt = _nasa_cea_9_attempt(
+        identity, Quantity.CP, Decimal("2500"), origin="test:Ca(cr)"
+    )
+    assert attempt.value is not None
+    assert attempt.authority is Authority.EXTRAPOLATED
+    assert any(
+        notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        for notice in attempt.notices
+    )
+
+
+def test_nasa_cea_9_skips_inverted_interval_with_record_notice() -> None:
+    from simulator.battery.compilation_tier import _nasa_cea_9_attempt
+    from simulator.battery.enums import Phase
+    from simulator.battery.records import Species
+
+    temperature = Decimal("300")
+    identity = replace(
+        F.o2_identity(temperature),
+        quantity=Quantity.CP,
+        species=Species("Si", Phase.CR),
+        per=State.of(PerBasis.MOL_SPECIES),
+    )
+    attempt = _nasa_cea_9_attempt(
+        identity, Quantity.CP, temperature, origin="test:Si(cr)"
+    )
+    assert attempt.value is not None
+    notice = next(
+        notice
+        for notice in attempt.notices
+        if notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+    )
+    assert "NG-1858" in notice.reason
+    assert "[300.0, 298.15] K" in notice.reason
+
+
+def test_nasa_cea_9_keeps_records_without_usable_intervals_typed() -> None:
+    from simulator.battery.compilation_tier import _nasa_cea_9_attempt
+    from simulator.battery.enums import Phase
+    from simulator.battery.records import Species
+
+    temperature = Decimal("298.15")
+    identity = replace(
+        F.o2_identity(temperature),
+        quantity=Quantity.CP,
+        species=Species("LiClO4", Phase.CR),
+        per=State.of(PerBasis.MOL_SPECIES),
+    )
+    attempt = _nasa_cea_9_attempt(
+        identity, Quantity.CP, temperature, origin="test:LiClO4(cr)"
+    )
+    assert attempt.value is None
+    assert attempt.refusal_reason is RefusalReason.ATTEMPTED_UNAVAILABLE
+    assert (
+        attempt.refusal_detail["reason"]
+        == "nasa-cea-thermo-evaluation-unavailable"
+    )
+
+
+def test_nasa_cea_9_formation_matches_target_phase_and_keeps_identity_refused() -> None:
+    from fractions import Fraction
+
+    from simulator.battery.compilation_tier import (
+        _nasa_cea_9_attempt,
+        _nasa_cea_9_polynomial,
+        _nasa_cea_9_record_for_species,
+        _nasa_cea_9_state,
+    )
+    from simulator.battery.enums import Phase
+    from simulator.battery.records import Reaction, ReactionTerm, Species
+
+    temperature = Decimal("1000")
+    gas_carbon = Species("C", Phase.G)
+    solid_carbon = Species("C", Phase.CR)
+    sublimation_identity = replace(
+        F.o2_identity(temperature),
+        quantity=Quantity.DELTA_FG,
+        species=gas_carbon,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(gas_carbon, Fraction(1)),
+                    ReactionTerm(solid_carbon, Fraction(-1)),
+                )
+            )
+        ),
+    )
+    sublimation = _nasa_cea_9_attempt(
+        sublimation_identity,
+        Quantity.DELTA_FG,
+        temperature,
+        origin="test:C(g)-C(cr)",
+    )
+    assert sublimation.value is not None
+    gas_record = _nasa_cea_9_record_for_species(gas_carbon, temperature).record
+    solid_record = _nasa_cea_9_record_for_species(solid_carbon, temperature).record
+    assert gas_record is not None and solid_record is not None
+    gas_state, _ = _nasa_cea_9_state(
+        _nasa_cea_9_polynomial(gas_record["record_id"]), temperature
+    )
+    solid_state, _ = _nasa_cea_9_state(
+        _nasa_cea_9_polynomial(solid_record["record_id"]), temperature
+    )
+    expected = Decimal(
+        str((gas_state.g_J_per_mol - solid_state.g_J_per_mol) / 1000)
+    )
+    assert abs(sublimation.value - expected) < Decimal("1e-12")
+
+    for species, origin in (
+        (gas_carbon, "test:C(g)-C(g)"),
+        (Species("W", Phase.CR), "test:W(cr)-W(cr)"),
+    ):
+        identity = replace(
+            F.o2_identity(temperature),
+            quantity=Quantity.DELTA_FG,
+            species=species,
+            reaction=State.of(
+                Reaction(
+                    (
+                        ReactionTerm(species, Fraction(1)),
+                        ReactionTerm(species, Fraction(-1)),
+                    )
+                )
+            ),
+        )
+        attempt = _nasa_cea_9_attempt(
+            identity, Quantity.DELTA_FG, temperature, origin=origin
+        )
+        assert attempt.value is None
+        assert attempt.refusal_reason is RefusalReason.IDENTITY_MISMATCH
+        assert (
+            attempt.refusal_detail["reason"]
+            == "nasa-cea-formation-reaction-target-not-single-product"
+        )
