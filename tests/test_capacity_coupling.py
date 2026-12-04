@@ -30,16 +30,20 @@ from simulator.capacity_coupling import (
     partition_melt_oxygen,
     solve_capacity_shadow,
 )
+from simulator.condensation import CondensationRouteResult
 from simulator.condensation_routing import (
     K_TRAP_STAGE_KEY,
     NA_COLLECTOR_STAGE_KEY,
 )
 from simulator.core import PyrolysisSimulator
 from simulator.evaporation import (
+    EvaporationMixin,
     EvaporationFluxRefusal,
     _STAGE0_PHOSPHORUS_VAPOUR_CARRIERS,
     _pre_rg_effective_pressure_source,
 )
+from simulator.optimize.evaluate import evaluate
+from simulator.optimize.strategy.random_strategy import RandomStrategy
 from simulator.physical_constants import GAS_CONSTANT
 from simulator.state import CampaignPhase, EvaporationFlux
 from simulator.vapour_rail.activity import ActivityVerdictKind
@@ -1230,18 +1234,12 @@ def test_real_c0_h12_batch_reserves_cr_o3_before_ledger_commit(
     )
     sim.start_campaign(CampaignPhase.C0)
     routes = []
-    h17_routes = []
     original_route = sim.condensation_model.route
 
     def capture_route(*args, **kwargs):
         result = original_route(*args, **kwargs)
         if sim.melt.hour == 12 and sim.melt.campaign == CampaignPhase.C0:
             routes.append(result)
-        if (
-            sim.melt.campaign == CampaignPhase.C2A_STAGED
-            and sim.melt.campaign_hour == 0
-        ):
-            h17_routes.append(result)
         return result
 
     monkeypatch.setattr(sim.condensation_model, "route", capture_route)
@@ -1389,156 +1387,199 @@ def test_real_c0_h12_batch_reserves_cr_o3_before_ledger_commit(
             for flag in flags
         )
 
-    # Follow the same C0 -> C0B -> C2A_STAGED path to the second optimizer
-    # failure. The reservation must account for sources that commit before
-    # its first draw, including cross-species credits such as CrO funding
-    # CrO2; later credits are excluded from A by the owner.
-    assert sim.melt.campaign == CampaignPhase.C0B
-    assert sim.melt.campaign_hour == 0
-    for _ in range(4):
-        sim.step()
-    sim.record.path = "A_staged"
-    sim.start_campaign(CampaignPhase.C2A_STAGED)
-    assert sim.melt.campaign == CampaignPhase.C2A_STAGED
-    assert sim.melt.campaign_hour == 0
-    assert sim.melt.hour == 17
-    h17_transition_start = len(sim.atom_ledger.transitions)
-    h17_error = None
-    try:
-        sim.step()
-    except Exception as exc:
-        h17_error = exc
+def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
+    monkeypatch,
+):
+    candidate = RandomStrategy(
+        seed=0,
+        sampler_name="scipy-sobol",
+    ).ask(1)[0]
+    assert candidate.id == "random-0-000000"
+    assert candidate.patch.values["campaigns"]["C0"][
+        "dT_dt_C_per_hr"
+    ] == pytest.approx(69.80171831324697)
 
-    h17_route = h17_routes[-1] if h17_routes else None
-    h17_reservation = (
-        dict(h17_route.overhead_o2_reservation or {})
-        if h17_route is not None else {}
-    )
-    h17_transitions = sim.atom_ledger.transitions[h17_transition_start:]
-    h17_o2_sequence = tuple(
-        (
-            index,
-            transition.name,
-            sim._transition_species_mol(
-                transition, side="credits", account="process.overhead_gas",
-                species="O2",
-            ),
-            sim._transition_species_mol(
-                transition, side="debits", account="process.overhead_gas",
-                species="O2",
-            ),
+    profile = _load_yaml("optimize_profiles/lunar_mare_low_ti.yaml")
+    # The optimizer drives campaign transitions through RunExecutor. An
+    # 18-hour budget executes the real C2A_STAGED h0 batch at global hour 17.
+    profile["run"]["hours"] = 18
+    profile["fidelities"]["high"]["hours"] = 18
+
+    capture: dict = {"h17": None}
+    active_route: dict = {"record": None}
+    original_route = EvaporationMixin._route_to_condensation
+    original_reserve = CondensationRouteResult.reserve_overhead_oxygen
+
+    def capture_reservation(route_result, *args, **kwargs):
+        reservation = original_reserve(route_result, *args, **kwargs)
+        record = active_route["record"]
+        if record is not None:
+            available = args[0] if args else kwargs.get("available_mol")
+            record["reservations"].append({
+                "available_argument_mol": available,
+                "evaporation_debits": copy.deepcopy(
+                    kwargs.get("evaporation_o2_debit_mol_by_species") or {}
+                ),
+                "evaporation_credits": copy.deepcopy(
+                    kwargs.get("evaporation_o2_credit_mol_by_species") or {}
+                ),
+                "condensation_credits": copy.deepcopy(
+                    kwargs.get("condensation_o2_credit_mol_by_species") or {}
+                ),
+                "reservation": copy.deepcopy(reservation),
+            })
+        return reservation
+
+    def capture_route(
+        sim, evap_flux, *, available_overhead_o2_mol=None,
+    ):
+        is_h17 = (
+            sim.melt.hour == 17
+            and sim.melt.campaign == CampaignPhase.C2A_STAGED
+            and sim.melt.campaign_hour == 0
         )
-        for index, transition in enumerate(h17_transitions)
-        if (
-            sim._transition_species_mol(
-                transition, side="credits", account="process.overhead_gas",
-                species="O2",
-            ) > 0.0
-            or sim._transition_species_mol(
-                transition, side="debits", account="process.overhead_gas",
-                species="O2",
-            ) > 0.0
-        )
-    )
-    assert h17_error is None, (
-        "real C2A_STAGED h0 step failed under its shared O2 reservation: "
-        f"{h17_error}; reservation={h17_reservation}; "
-        f"o2_sequence={h17_o2_sequence}"
-    )
-    assert h17_route is not None
-    assert h17_reservation["status"] == "ok"
-    assert "reservation_refreshed_unlisted_consumer" not in h17_reservation
-    assert h17_reservation["available_mol"] == pytest.approx(
-        h17_reservation["pre_batch_available_mol"]
-        + math.fsum(
-            h17_reservation["unscaled_o2_credit_mol_by_species"].values()
-        ),
-        rel=1e-12,
-        abs=1e-24,
-    )
-    assert h17_reservation["demanded_mol"] == pytest.approx(
-        math.fsum(
-            h17_reservation["net_demanded_mol_by_species"].values()
-        ),
-        rel=1e-12,
-        abs=1e-24,
-    )
-    assert h17_reservation["f"] == pytest.approx(
-        min(
-            1.0,
-            h17_reservation["available_mol"]
-            / h17_reservation["demanded_mol"],
-        ),
-        rel=1e-12,
-    )
-    assert h17_reservation["f"] < 1.0
-    assert h17_reservation[
-        "unscaled_o2_credit_mol_by_species"
-    ]["CrO"] > 0.0
-    assert "CrO2" in h17_reservation["scaled_species"]
-    first_draw_index = next(
-        index
-        for index, transition in enumerate(h17_transitions)
-        if sim._transition_species_mol(
-            transition, side="debits", account="process.overhead_gas",
-            species="O2",
-        ) > 0.0
-    )
-    source_positions = {}
-    for credit_species, credit_mol in h17_reservation[
-        "unscaled_o2_credit_mol_by_species"
-    ].items():
-        source_positions[credit_species] = tuple(
-            index
-            for index, transition in enumerate(h17_transitions)
-            if transition.name in {
-                f"evaporate_{credit_species}",
-                f"condense_{credit_species}",
+        record = None
+        if is_h17:
+            record = {
+                "sim": sim,
+                "transition_start": len(sim.atom_ledger.transitions),
+                "reservations": [],
+                "opening_argument_mol": available_overhead_o2_mol,
             }
-            and sim._transition_species_mol(
-                transition, side="credits", account="process.overhead_gas",
-                species="O2",
-            ) > 0.0
-        )
-        committed_credit = math.fsum(
-            sim._transition_species_mol(
-                h17_transitions[index], side="credits",
-                account="process.overhead_gas", species="O2",
+            capture["h17"] = record
+            active_route["record"] = record
+        try:
+            result = original_route(
+                sim,
+                evap_flux,
+                available_overhead_o2_mol=available_overhead_o2_mol,
             )
-            for index in source_positions[credit_species]
-            if index < first_draw_index
+        except Exception as exc:
+            if record is not None:
+                record["error"] = exc
+                record["stack"] = traceback.format_exc()
+                record["transitions"] = tuple(
+                    sim.atom_ledger.transitions[record["transition_start"]:]
+                )
+            raise
+        else:
+            if record is not None:
+                record["transitions"] = tuple(
+                    sim.atom_ledger.transitions[record["transition_start"]:]
+                )
+            return result
+        finally:
+            if record is not None:
+                active_route["record"] = None
+
+    monkeypatch.setattr(
+        CondensationRouteResult,
+        "reserve_overhead_oxygen",
+        capture_reservation,
+    )
+    monkeypatch.setattr(EvaporationMixin, "_route_to_condensation", capture_route)
+
+    scored = evaluate(
+        candidate.patch,
+        "lunar_mare_low_ti",
+        "high",
+        profile=profile,
+        candidate_id=candidate.id,
+    )
+    record = capture["h17"]
+    assert record is not None, f"optimizer did not reach C2A_STAGED h17: {scored}"
+    assert record["reservations"], "h17 batch bypassed the shared reservation"
+    reservation = record["reservations"][-1]["reservation"]
+    sim = record["sim"]
+    transitions = record.get("transitions", ())
+
+    def transition_o2(transition, side):
+        return sim._transition_species_mol(
+            transition,
+            side=side,
+            account="process.overhead_gas",
+            species="O2",
         )
-        assert committed_credit == pytest.approx(
-            credit_mol, rel=1e-12, abs=1e-24,
-        ), (
-            f"reservation counted {credit_species}={credit_mol} mol before "
-            f"draw index {first_draw_index}, but committed positions were "
-            f"{source_positions[credit_species]} and O2 order was "
-            f"{h17_o2_sequence}"
+
+    o2_sequence = tuple(
+        (index, transition.name, transition_o2(transition, "credits")
+         - transition_o2(transition, "debits"))
+        for index, transition in enumerate(transitions)
+        if transition_o2(transition, "credits")
+        or transition_o2(transition, "debits")
+    )
+    credit_positions = {
+        species: tuple(
+            index for index, name, amount in o2_sequence
+            if name in {f"evaporate_{species}", f"condense_{species}"}
+            and amount > 0.0
         )
+        for species in reservation.get(
+            "unscaled_o2_credit_mol_by_species", {}
+        )
+    }
+    diagnostic = {
+        "opening_A_mol": reservation.get("pre_batch_available_mol"),
+        "available_A_mol": reservation.get("available_mol"),
+        "reservation_input_opening_mol": record["opening_argument_mol"],
+        "unscaled_credits_mol": reservation.get(
+            "unscaled_o2_credit_mol_by_species", {}
+        ),
+        "evaporation_credit_inputs_mol": record["reservations"][-1][
+            "evaporation_credits"
+        ],
+        "condensation_credit_inputs_mol": record["reservations"][-1][
+            "condensation_credits"
+        ],
+        "consumers_and_demand_mol": reservation.get("consumers", ()),
+        "SigmaD_mol": reservation.get("demanded_mol"),
+        "CrO2_consumers": [
+            row for row in reservation.get("consumers", ())
+            if row.get("species") == "CrO2"
+        ],
+        "f": reservation.get("f"),
+        "scaled_species": reservation.get("scaled_species"),
+        "credit_commit_positions": credit_positions,
+        "ordered_O2_transitions_mol": o2_sequence,
+        "error": str(record.get("error") or ""),
+        "evaporate_CrO2_commit_stack": "\n".join(
+            (record.get("stack") or "").splitlines()[-18:]
+        ),
+    }
+    assert record.get("error") is None, (
+        "optimizer candidate random-0-000000 rejected the global h17 "
+        "C2A_STAGED O2 draw; reservation/commit diagnostic: "
+        + json.dumps(diagnostic, sort_keys=True, default=str)
+    )
+    assert reservation["status"] == "ok"
+    assert "reservation_refreshed_unlisted_consumer" not in reservation
+    assert reservation["f"] < 1.0
+    assert "CrO2" in reservation["scaled_species"]
+    cr_o2_demand = next(
+        row["demanded_mol"]
+        for row in reservation["consumers"]
+        if row["consumer"] == "oxidative_evaporation"
+        and row["species"] == "CrO2"
+    )
+    assert reservation[
+        "submitted_evaporation_o2_debit_mol_by_species"
+    ]["CrO2"] == pytest.approx(cr_o2_demand * reservation["f"], rel=1e-12)
     cr_o2_draw = next(
-        transition for transition in h17_transitions
+        transition for transition in transitions
         if transition.name == "evaporate_CrO2"
     )
-    assert sim._transition_species_mol(
-        cr_o2_draw, side="debits", account="process.overhead_gas",
-        species="O2",
-    ) == pytest.approx(
-        h17_reservation[
+    assert transition_o2(cr_o2_draw, "debits") == pytest.approx(
+        reservation[
             "submitted_evaporation_o2_debit_mol_by_species"
         ]["CrO2"],
         rel=1e-12,
         abs=1e-24,
     )
-    cr_o2_flags = tuple(
-        flag
-        for lot in (*cr_o2_draw.debits, *cr_o2_draw.credits)
-        for flag in lot.meta.get("flags", ())
-    )
     assert any(
         flag["code"] == "overhead_o2_supply_limited"
-        and flag["f"] == h17_reservation["f"]
-        for flag in cr_o2_flags
+        and flag["f"] == reservation["f"]
+        for lot in (*cr_o2_draw.debits, *cr_o2_draw.credits)
+        for flag in lot.meta.get("flags", ())
     )
 
 

@@ -5974,9 +5974,17 @@ class EvaporationMixin:
             species for species in species_order
             if float(unscaled_o2_credits.get(species, 0.0) or 0.0) > 0.0
         }
-        if credit_species:
+        pre_batch_available = float(
+            reservation.get('pre_batch_available_mol', overhead_o2_mol)
+        )
+        reserved_draw = (
+            float(reservation.get('demanded_mol', 0.0) or 0.0) * factor
+        )
+        if credit_species and reserved_draw > pre_batch_available:
             # The reservation includes these unscaled credits in A, so
-            # commit their source transitions before any O2 draw can use A.
+            # commit their source transitions before a draw that exceeds the
+            # already-committed opening balance. Otherwise retain carrier
+            # commit order, which leaves the physical redox sequence intact.
             species_order = tuple(
                 species for species in species_order
                 if species in credit_species
