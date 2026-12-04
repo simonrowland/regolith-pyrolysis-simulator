@@ -141,6 +141,9 @@ def test_nasa_cea_9_gas_entropy_uses_printed_pressure_shift() -> None:
     expected_shift = ideal_gas_entropy_pressure_shift_J_per_mol_K(
         Decimal("100000"), Decimal("101325")
     )
+    # Independent ideal-gas sign pin: with R = 8.31446 J/(mol K),
+    # S(1 atm) - S(1 bar) = -R ln(1.01325) = -0.10944 J/(mol K).
+    assert abs(expected_shift - Decimal("-0.10944")) < Decimal("0.00005")
     assert abs(at_printed.value - at_reference.value - expected_shift) < Decimal(
         "1e-24"
     )

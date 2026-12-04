@@ -17205,8 +17205,6 @@ def test_gas_entropy_migration_carries_the_published_standard_pressure() -> None
     pressure_by_source = {
         "kelley-king-1961-usbm-b592": Decimal("101325"),
         "pankratz-1984-usbm-b677": Decimal("101325"),
-        "pankratz-1987-usbm-b689": Decimal("101325"),
-        "pankratz-1994-usbm-b696": Decimal("101325"),
         "robie-hemingway-1995-usgs-b2131": Decimal("100000"),
     }
     for source_id, expected_pressure in pressure_by_source.items():
@@ -17222,6 +17220,25 @@ def test_gas_entropy_migration_carries_the_published_standard_pressure() -> None
         assert pressure.is_value
         assert pressure.value == expected_pressure
 
+    # Mutation pin: reintroducing 101325 Pa for these "unit fugacity" gas
+    # standards changes the absent-pressure outcome and fails both assertions.
+    for source_id in (
+        "pankratz-1987-usbm-b689",
+        "pankratz-1994-usbm-b696",
+    ):
+        assert _printed_gas_entropy_pressure(
+            source_id, phase, Quantity.S
+        ) is None
+        basis = compilation_source_basis(
+            source_id=source_id,
+            formula="O2",
+            phase=phase,
+            quantity=Quantity.S,
+            value=value,
+            temperature_K=State.of(Decimal("298.15")),
+        )
+        assert basis.get("standard_pressure_Pa") is None
+
     extract_pressure_by_source = {
         "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry": Decimal(
             "101325"
@@ -17236,45 +17253,58 @@ def test_gas_entropy_migration_carries_the_published_standard_pressure() -> None
         assert pressure.value == expected_pressure
 
 
-def test_nbs_gas_entropy_extract_migration_carries_one_atmosphere(tmp_path: Path) -> None:
-    source_id = "nbs-1981-tn270-8-alkali-thermochemistry"
-    extract = deepcopy(FIXTURE_EXTRACT)
-    extract["source_id"] = source_id
-    extract["source"] = {
-        "citation": "NBS Technical Note 270-8, alkali thermochemistry"
-    }
-    extract["species"] = {
-        "Na2O": {
-            "observations": [
-                {
-                    "observation_id": "nbs81_table99_Na2O_g_S",
-                    "type": "heat_capacity_and_heat_content_series",
-                    "locator": {"page": 41, "table": "99", "row": "Na2O g"},
-                    "phase": "gas",
-                    "units": "cal/deg-mole",
-                    "values": {
-                        "quantity": "S",
-                        "method_class": "compilation_assessed",
-                        "admission_status": "admitted",
-                        "formula": "Na2O",
-                        "phase": "g",
-                        "T_K": 298.15,
-                        "value": "62.4",
-                    },
-                }
-            ]
+def test_gas_entropy_extract_migration_preserves_cited_pressure_reasons(
+    tmp_path: Path,
+) -> None:
+    cases = (
+        (
+            "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry",
+            "hastie_bonnell_synthetic_Na2O_g_S",
+            "Hastie and Bonnell, NBSIR 80-2169",
+            "pdftotext-layout.txt:10137-10139",
+        ),
+        (
+            "nbs-1981-tn270-8-alkali-thermochemistry",
+            "nbs81_table99_Na2O_g_S",
+            "NBS Technical Note 270-8, alkali thermochemistry",
+            "pdftotext-layout.txt:335-336,387",
+        ),
+    )
+    for source_id, observation_id, citation, expected_reason in cases:
+        extract = deepcopy(FIXTURE_EXTRACT)
+        extract["source_id"] = source_id
+        extract["source"] = {"citation": citation}
+        extract["species"] = {
+            "Na2O": {
+                "observations": [
+                    {
+                        "observation_id": observation_id,
+                        "type": "heat_capacity_and_heat_content_series",
+                        "locator": {"page": 41, "table": "99", "row": "Na2O g"},
+                        "phase": "gas",
+                        "units": "cal/deg-mole",
+                        "values": {
+                            "quantity": "S",
+                            "method_class": "compilation_assessed",
+                            "admission_status": "admitted",
+                            "formula": "Na2O",
+                            "phase": "g",
+                            "T_K": 298.15,
+                            "value": "62.4",
+                        },
+                    }
+                ]
+            }
         }
-    }
-    root = _write_min_tree(tmp_path, extract)
+        root = _write_min_tree(tmp_path / source_id, extract)
+        migrated = migrate(root, write=False)
+        observation = migrated.observations[f"{source_id}::{observation_id}"]
 
-    migrated = migrate(root, write=False)
-    observation = migrated.observations[
-        f"{source_id}::nbs81_table99_Na2O_g_S"
-    ]
-
-    assert observation.identity.standard_pressure_Pa is not None
-    assert observation.identity.standard_pressure_Pa.is_value
-    assert observation.identity.standard_pressure_Pa.value == Decimal("101325")
+        pressure = observation.identity.standard_pressure_Pa
+        assert pressure is not None and pressure.is_value
+        assert pressure.value == Decimal("101325")
+        assert pressure.reason is not None
+        assert expected_reason in pressure.reason
 
 
 def test_b2131_gas_entropy_generator_migration_carries_one_bar(tmp_path: Path) -> None:

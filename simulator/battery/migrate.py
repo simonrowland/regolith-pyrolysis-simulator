@@ -24542,32 +24542,32 @@ _B592_ENTROPY_BASIS_REASON = (
     "kelley-king-1961-usbm-b592-p101-p120.md:263 heads table 6 "
     "\"Entropies at 298.15° K., cal./deg.-mole\"."
 )
-# Pankratz, L. B., 1987, Thermodynamic properties of elements and oxides,
-# USBM Bulletin 689; and Pankratz, L. B., 1994, Thermodynamic properties of
-# halides, nitrides, and other selected compounds, USBM Bulletin 696. Their
-# front matter defines gas standard states at unit fugacity under the older
-# NBS 1 atm convention.
-_B689_B696_GAS_ENTROPY_PRESSURE_REASON = (
-    "Pankratz USBM Bulletins 689 and 696, front matter p. 6: gases use the "
-    "unit-fugacity standard state under the older NBS 1 atm convention."
-)
+# Pankratz, L. B., 1987, Thermodynamic Properties of Sulfides, USBM Bulletin
+# 689, p001-p040 line 81; and Pankratz, L. B., 1994, Thermodynamic Properties
+# of Carbides, Nitrides, and Other Selected Substances, USBM Bulletin 696,
+# p001-p040 line 97. Both say gas standard state is at unit fugacity, but
+# neither prints its pressure. Their atmosphere definitions (B689 line 47,
+# B696 line 57) do not assign that pressure to the gas state.
 # Hastie and Bonnell, NBSIR 80-2169, Appendix E. The source says all
 # thermodynamic functions are referenced to JANAF (1971) standard-state
 # conditions; the second-edition JANAF standard pressure was 1 atm.
 _HASTIE_JANAF_1971_GAS_ENTROPY_PRESSURE_REASON = (
     "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry "
-    "pdftotext-layout.txt:9944 cites JANAF (1971) standard-state conditions; "
+    "pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state "
+    "conditions; "
     "JANAF (1971) uses the older 1 atm standard pressure."
 )
-# NBS Technical Note 270-8, front matter pp. 8-9: gases are ideal at unit
-# fugacity and the footnote defines one standard atmosphere as 101325 Pa.
+# NBS Technical Note 270-8: pp. 8-9, pdftotext-layout.txt lines 335-336,
+# defines the gas standard state at unit fugacity; line 387 prints one standard
+# atmosphere as 101325 Pa.
 _NBS_1981_GAS_ENTROPY_PRESSURE_REASON = (
-    "nbs-1981-tn270-8-alkali-thermochemistry pdftotext-layout.txt:326,378 "
+    "nbs-1981-tn270-8-alkali-thermochemistry "
+    "pdftotext-layout.txt:335-336,387 "
     "defines gas standard states at unit fugacity and one atmosphere as "
     "101325 pascals."
 )
 _B2131_GAS_ENTROPY_PRESSURE_REASON = (
-    "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:332-333 prints "
+    "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:340-341 prints "
     "the reference pressure adopted for these tables as 1 bar (100000 Pa)."
 )
 # Robie, R. A., and Hemingway, B. S., 1995, Thermodynamic properties of
@@ -24579,8 +24579,9 @@ _B2131_FORMATION_BASIS_REASON = (
     "101325 Pascals. :187-188 the Gibbs energy of formation from the elements "
     "in their reference states is in J per mol, and Kr is the equilibrium "
     "constant of formation. :313-315 the reference states for ΔfG and log Kr "
-    "are the elements in their standard states at 1 bar. :332-333 the "
-    "reference pressure adopted for these tables is 1 bar, that is 1OS Pascals. "
+    "are the elements in their standard states at 1 bar. "
+    "pdftotext-layout.txt:340-341 prints the reference pressure adopted for "
+    "these tables as 1 bar, that is 1OS Pascals. "
     "The extracted phase is prose and the table prints no element reaction, "
     "so reaction stays unmapped."
 )
@@ -24619,14 +24620,6 @@ def _printed_gas_entropy_pressure(
         "pankratz-1984-usbm-b677": (
             atm_to_pa(1),
             _B677_GAS_BASIS_REASON,
-        ),
-        "pankratz-1987-usbm-b689": (
-            atm_to_pa(1),
-            _B689_B696_GAS_ENTROPY_PRESSURE_REASON,
-        ),
-        "pankratz-1994-usbm-b696": (
-            atm_to_pa(1),
-            _B689_B696_GAS_ENTROPY_PRESSURE_REASON,
         ),
         "robie-hemingway-1995-usgs-b2131": (
             bar_to_pa(1),
@@ -24722,11 +24715,6 @@ def _b592_gas_basis(
 
     if not vaporock_gas_has_one_coefficient_row(species_name, temperatures_K):
         return {}
-    if quantity is Quantity.S:
-        return {
-            "per": _cited_state(PerBasis.MOL_SPECIES, _B592_ENTROPY_BASIS_REASON),
-            "standard_pressure_Pa": _cited_state(atm_to_pa(1), _B592_ENTROPY_BASIS_REASON),
-        }
     return {"per": _cited_state(PerBasis.MOL_SPECIES, _B592_CP_BASIS_REASON)}
 
 
@@ -24772,13 +24760,6 @@ def compilation_source_basis(
         "printed_basis_protocol"
     )
     protocol = None if basis_protocol is None else basis_protocol.value
-    if source_id in {
-        "pankratz-1987-usbm-b689",
-        "pankratz-1994-usbm-b696",
-    }:
-        pressure = _printed_gas_entropy_pressure(source_id, phase, quantity)
-        if pressure is not None:
-            return {"standard_pressure_Pa": pressure}
     if protocol == "b677" and quantity in _B677_GAS_QUANTITIES:
         return _b677_gas_basis(formula, phase, quantity, temperatures)
     if protocol == "b677" and quantity is Quantity.DELTA_FG:
@@ -27592,6 +27573,7 @@ class Migrator:
             AXIS_STANDARD_PRESSURE_PA, None, standard_pressure_values
         )
         p_std = p_sel.amount if p_sel.available else None
+        printed_entropy_pressure: State | None = None
         if p_std is None:
             printed_entropy_pressure = _printed_gas_entropy_pressure(
                 source_id, phase, q_token
@@ -28099,7 +28081,11 @@ class Migrator:
         ):
             ident_kwargs["temperature_K"] = State.unknown(t_sel.reason)
         if p_std is not None:
-            ident_kwargs["standard_pressure_Pa"] = State.of(p_std)
+            ident_kwargs["standard_pressure_Pa"] = (
+                printed_entropy_pressure
+                if printed_entropy_pressure is not None
+                else State.of(p_std)
+            )
         if (
             q_token is Quantity.DELTA_FG
             and t_known is None
@@ -33696,7 +33682,7 @@ class Migrator:
                 self._lift_janaf_from_generator(work, source_id, rel, count, doc)
                 return
         if _is_usgs_b1544_record(path, doc):
-            self._lift_b1544_from_generator(work, source_id, rel, count, doc)
+            self._lift_b1544_from_generator(work, rel, count, doc)
             return
         if _is_usgs_b1452_record(path, doc):
             self._lift_b1452_from_generator(work, source_id, rel, count, doc)
@@ -34119,7 +34105,6 @@ class Migrator:
     def _lift_b1544_from_generator(
         self,
         work: Work,
-        source_id: str,
         rel: str,
         count: SourceCount,
         doc: Mapping[str, Any],
@@ -34129,25 +34114,6 @@ class Migrator:
         generated = generate_record(doc)
         count.rows_in += 1
         for observation in generated.observations:
-            identity = observation.identity
-            if (
-                isinstance(identity, Identity)
-                and identity.quantity.is_value
-                and identity.species is not None
-            ):
-                pressure = _printed_gas_entropy_pressure(
-                    source_id, identity.species.phase, identity.quantity.value
-                )
-                if pressure is not None and (
-                    identity.standard_pressure_Pa is None
-                    or identity.standard_pressure_Pa.is_unknown
-                ):
-                    observation = replace(
-                        observation,
-                        identity=replace(
-                            identity, standard_pressure_Pa=pressure
-                        ),
-                    )
             work = self._register_compilation_record_asset(
                 self.result.works.get(work.work_id, work),
                 observation.locator.source_path
