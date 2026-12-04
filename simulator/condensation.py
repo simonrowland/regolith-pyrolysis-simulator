@@ -4521,9 +4521,11 @@ class CondensationModel:
                     for record in alpha_records
                 )
                 wall_sticking_alpha_provenance_by_species[species] = {
-                    str(record.get('segment', '')): dict(record)
-                    for record in alpha_records
-                    if record.get('segment')
+                    str(segment.name): dict(record)
+                    for segment, record in zip(
+                        candidate_segments,
+                        alpha_records,
+                    )
                 }
                 transport_notice = _transport_parameter_notice(
                     species,
@@ -4609,18 +4611,66 @@ class CondensationModel:
             capture_notice = {}
             geometry_notice = {}
         else:
+            # A positive wall-supply rate at or below the debit floor is
+            # not in species_kg_hr, so the mass loop never wrote its
+            # sticking record. The notice still names that material alpha.
+            published_supply = getattr(
+                evap_flux, 'published_species_kg_hr', None
+            )
+            if isinstance(published_supply, Mapping):
+                for supply_species, supply_rate in published_supply.items():
+                    if supply_species in evap_flux.species_kg_hr:
+                        continue
+                    if supply_species in wall_sticking_alpha_by_species:
+                        continue
+                    try:
+                        supply_rate_kg_hr = float(supply_rate)
+                    except (TypeError, ValueError):
+                        continue
+                    if (
+                        not math.isfinite(supply_rate_kg_hr)
+                        or supply_rate_kg_hr <= 0.0
+                    ):
+                        continue
+                    supply_segments = [
+                        segment
+                        for segment in self._mixed_temperature_wall_candidate_segments(
+                            supply_species
+                        )
+                        if segment.name not in self.wall_temperature_input_refusals
+                    ]
+                    if not supply_segments:
+                        continue
+                    supply_records = [
+                        _wall_alpha_record(
+                            supply_species,
+                            self.materials,
+                            segment=segment,
+                        )
+                        for segment in supply_segments
+                    ]
+                    wall_sticking_alpha_by_species[supply_species] = max(
+                        _required_record_alpha_s(
+                            record,
+                            species=supply_species,
+                            site='wall_segment_alpha',
+                        )
+                        for record in supply_records
+                    )
+                    wall_sticking_alpha_provenance_by_species[supply_species] = {
+                        str(segment.name): dict(record)
+                        for segment, record in zip(
+                            supply_segments,
+                            supply_records,
+                        )
+                    }
             from simulator.diagnostics import (
                 _status_bearing_alpha_record,
                 wall_sticking_alpha_provenance_notice,
             )
 
-            sticking_notice = wall_sticking_alpha_provenance_notice(
-                wall_sticking_alpha_by_species,
-                wall_sticking_alpha_provenance_by_species,
-            )
-            current_alpha_provenance = sticking_notice.get(
-                'alpha_s_provenance_by_species',
-                {},
+            current_alpha_provenance = (
+                wall_sticking_alpha_provenance_by_species or {}
             )
             accumulated_alpha_provenance = copy.deepcopy(
                 current_alpha_provenance
@@ -4630,6 +4680,15 @@ class CondensationModel:
             prior_alpha_provenance = self.last_sticking_alpha_provenance_notice.get(
                 'alpha_s_provenance_by_species',
                 {},
+            )
+            accumulated_alpha_by_species = dict(
+                self.last_sticking_alpha_provenance_notice.get(
+                    'alpha_s_by_species',
+                    {},
+                ) or {}
+            )
+            accumulated_alpha_by_species.update(
+                wall_sticking_alpha_by_species
             )
             if isinstance(prior_alpha_provenance, Mapping):
                 for species, prior_by_surface in prior_alpha_provenance.items():
@@ -4652,10 +4711,24 @@ class CondensationModel:
                             accumulated_by_surface[str(surface)] = copy.deepcopy(
                                 dict(prior_record)
                             )
-            sticking_notice = dict(sticking_notice)
-            sticking_notice['alpha_s_provenance_by_species'] = (
-                accumulated_alpha_provenance
+            # Rebuild the summary from the accumulated records so derived
+            # fields such as source_classes describe the same provenance that
+            # the notice publishes.
+            sticking_notice = wall_sticking_alpha_provenance_notice(
+                accumulated_alpha_by_species,
+                accumulated_alpha_provenance,
             )
+            # Provenance is run-cumulative even when a later route updates
+            # the record for a surface with a different alpha source.
+            prior_source_classes = self.last_sticking_alpha_provenance_notice.get(
+                'source_classes',
+                (),
+            )
+            if prior_source_classes:
+                sticking_notice['source_classes'] = sorted(
+                    set(sticking_notice.get('source_classes', ()))
+                    | {str(source_class) for source_class in prior_source_classes}
+                )
             wall_carrier_authority_by_species: dict[str, dict[str, Any]] = {}
             wall_carrier_lineage_by_deposited_species: dict[str, Any] = {}
             for species, deposited_kg in wall_deposit_by_species.items():
@@ -4767,11 +4840,21 @@ class CondensationModel:
                         extrapolations[str(species)] = by_surface
             if extrapolations:
                 sticking_notice['wall_saturation_pressure_extrapolations_by_species'] = copy.deepcopy(extrapolations)
-            transport_notices = self.last_sticking_alpha_provenance_notice.get(
-                'evaporation_transport_notices_by_species', {}
-            )
-            if transport_notices:
-                sticking_notice['evaporation_transport_notices_by_species'] = copy.deepcopy(transport_notices)
+            # An explicit empty map is a completed transport hour where no
+            # species needed a notice (b-1338 fold18). Dropping it here was
+            # the silent absence. A missing key is still omitted.
+            if (
+                'evaporation_transport_notices_by_species'
+                in self.last_sticking_alpha_provenance_notice
+            ):
+                transport_notices = self.last_sticking_alpha_provenance_notice.get(
+                    'evaporation_transport_notices_by_species', {}
+                )
+                sticking_notice['evaporation_transport_notices_by_species'] = (
+                    copy.deepcopy(transport_notices)
+                    if isinstance(transport_notices, Mapping)
+                    else {}
+                )
             prior_refusals = self.last_sticking_alpha_provenance_notice.get(
                 'wall_saturation_pressure_refusals_by_species',
                 {},
@@ -4822,7 +4905,16 @@ class CondensationModel:
                 )
             if reactive_alkali:
                 sticking_notice['reactive_alkali_silica_by_species'] = copy.deepcopy(reactive_alkali)
-            self.last_sticking_alpha_provenance_notice = copy.deepcopy(sticking_notice)
+            # This notice accumulates route provenance until the run-boundary
+            # reset. An empty route has no newer alpha records and must not
+            # erase records already observed in this run.
+            if (
+                sticking_notice.get('alpha_s_by_species')
+                or sticking_notice.get('vapour_carrier_authority_by_species')
+            ):
+                self.last_sticking_alpha_provenance_notice = copy.deepcopy(
+                    sticking_notice
+                )
             if sticking_notice and self.operating_history:
                 self.operating_history[-1][
                     'wall_sticking_alpha_provenance_notice'
@@ -8490,6 +8582,15 @@ def _pure_sodium_saturation_pa(
         _store_saturation_extrapolation(
             species,
             {
+                "flag": "sink_pressure_extrapolation",
+                "species": species,
+                "vapour_pressure_source": str(
+                    block.get("source") or "unspecified"
+                ),
+                "certified_temperature_band_K": tuple(
+                    saturation.certified_range_K
+                ),
+                "temperature_evaluated_K": temperature,
                 "temperature_K": temperature,
                 "valid_range_K": saturation.certified_range_K,
                 "authority_level": "extrapolated",

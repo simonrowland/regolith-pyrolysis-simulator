@@ -823,15 +823,33 @@ def test_provider_matches_safarian_engh_pure_si_hkl_mass_flux():
 
 
 @pytest.mark.xdist_group("serial")
-def test_provider_publishes_zero_net_flux_without_debiting_it():
+def test_provider_publishes_zero_net_flux_without_debiting_it(monkeypatch):
     """P_eq <= P_bulk is a computed 0. A missing molar mass stays omitted.
 
-    The debit map does not gain the zero. A positive sibling is unchanged.
+    The debit map does not gain the zero. The series map does not gain
+    it either: that map's keys are evaporating vapours, and the
+    zero-drive helper would publish Kn = inf. The zero lives on
+    zero_net_evaporation_flux. A positive sibling is unchanged.
     """
 
+    from engines.builtin import evaporation_flux as flux_module
+
+    alpha_resolutions = []
+    resolve_alpha = flux_module.publisher_effective_alpha
+
+    def _count_alpha_resolution(species, *args, **kwargs):
+        alpha_resolutions.append(str(species))
+        return resolve_alpha(species, *args, **kwargs)
+
+    monkeypatch.setattr(
+        flux_module,
+        "publisher_effective_alpha",
+        _count_alpha_resolution,
+    )
     zero_only = _w3_result_with_controls(
         1.0,
-        vapour_batch_flux_pressures_Pa={'Na': 0.0, 'Unobtainium': 0.0},
+        vapour_batch_flux_pressures_Pa={'Na': 100.0, 'Unobtainium': 0.0},
+        overhead_partials_Pa={'Na': 100.0},
         molar_mass_kg_mol={'Na': 0.023},
         stoich_by_species={
             'Na': {
@@ -846,12 +864,19 @@ def test_provider_publishes_zero_net_flux_without_debiting_it():
             },
         },
         available_oxide_kg={'Na': 10.0, 'Unobtainium': 10.0},
+        evaporation_series_resistance={
+            'gas_resistance_enabled': True,
+            'melt_resistance_enabled': False,
+        },
     )
     assert zero_only.status == 'ok'
     assert zero_only.diagnostic['evaporation_flux_kg_hr'] == {}
     assert zero_only.diagnostic['zero_net_evaporation_flux'] == {'Na': 0.0}
     assert 'Unobtainium' not in zero_only.diagnostic['zero_net_evaporation_flux']
     assert 'missing_molar_mass' not in zero_only.diagnostic
+    assert 'Na' not in zero_only.diagnostic['evaporation_series_resistance']
+    assert 'Na' not in alpha_resolutions
+    assert 'unmeasured_alpha_fallback_species' not in zero_only.diagnostic
 
     baseline = _w3_result_with_controls(1.0)
     mixed = _w3_result_with_controls(

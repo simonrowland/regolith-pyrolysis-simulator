@@ -4757,6 +4757,7 @@ def build_sio_yield_report(
     liner_temperature_c: float | None = None,
     pO2_mbar: float | None = None,
     allow_unmeasured_alpha_fallback: bool = False,
+    simulator_out: list | None = None,
 ) -> dict[str, Any] | tuple[dict[str, Any], dict[str, Any]]:
     """Run the C2A SiO yield slice and return the golden-file report."""
 
@@ -4854,6 +4855,10 @@ def build_sio_yield_report(
     )
 
     result = base_run._run_session(session)
+    # The report dict has no liquid_fraction_gate. A caller that must
+    # refuse an environment hold passes a list and receives this simulator.
+    if simulator_out is not None:
+        simulator_out.append(sim)
     if result.get("status") in {"failed", "refused"}:
         raise RunnerError(str(result.get("error_message", "SiO run failed")))
 

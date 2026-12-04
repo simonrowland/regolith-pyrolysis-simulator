@@ -1869,10 +1869,16 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 hkl_upper_bound=species in hkl_upper_bound_transport_species,
                 surface_oxygen_bound=surface_oxygen_bound,
             )
-            delta_p_Pa = max(0.0, P_eq_Pa - P_bulk_Pa)
-            if delta_p_Pa <= 0:
-                # P_eq <= P_bulk. Net flux is the computed zero of
-                # J = k * max(0, P_eq - P_bulk), not an absent rate.
+            # Premise: net flux is k * max(0, P_eq - P_bulk). A non-positive
+            # drive is a computed zero, including coproduct O2 held only as
+            # a balance species. Algebra: record 0 on the zero-net map and
+            # do not open a series row. Units: Pa in, kg/h = 0 out.
+            # Limit: P_eq <= P_bulk leaves the species out of the series
+            # map. That map's keys are evaporating vapours (alpha, Kn,
+            # R_gas). The zero-drive helper would publish Kn = inf before
+            # a Knudsen number exists, which is not a measured transport
+            # state (d-460).
+            if P_eq_Pa <= P_bulk_Pa:
                 zero_net_flux_kg_hr[str(species)] = 0.0
                 continue
             decision = publisher_effective_alpha(
@@ -1889,8 +1895,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             alpha_is_unmeasured = decision.unmeasured
             alpha = decision.alpha
             alpha_evaluation = dict(decision.evaluation)
-            if alpha_evaluation:
-                alpha_evaluations_by_species[species] = alpha_evaluation
+            alpha_evaluations_by_species[species] = alpha_evaluation
             alpha_authority_status = alpha_evaluation.get(
                 ALPHA_AUTHORITY_STATUS_FIELD
             )
@@ -1902,17 +1907,6 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                 and available_parent_kg <= 1.0e-12
             ):
                 continue
-            if alpha_is_unmeasured or alpha_authority_status == PROXY_BRIDGE_ALPHA_STATUS:
-                unmeasured_alpha_fallback_species.append(species)
-
-            alpha_used_by_species[species] = alpha
-            uncertainty_pct = _flux_uncertainty_pct(
-                alpha,
-                alpha_envelope_by_species.get(species),
-            )
-            if uncertainty_pct is not None:
-                flux_uncertainty_pct[species] = uncertainty_pct
-
             try:
                 series_flux = _series_resistance_evaporation_flux_kg_m2_s(
                     species=species,
@@ -1949,7 +1943,15 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             J_kg_s_m2 = series_flux.flux_kg_s_m2
 
             series_diagnostic = series_flux.as_diagnostic()
-            series_diagnostic["authority_status"] = alpha_evaluation["authority_status"]
+            # Policy authority, not the coefficient provenance tag.
+            # publisher_effective_alpha keeps proxy/bridge on
+            # alpha_authority_status and writes the policy result
+            # (analytical_upper_bound when the fallback is not a
+            # measurement) on authority_status. Stamping the provenance
+            # field here replaces that policy result.
+            series_diagnostic["authority_status"] = alpha_evaluation[
+                "authority_status"
+            ]
             if continuum_extrapolation is not None and uses_gas_resistance:
                 series_diagnostic["continuum_extrapolation_notice"] = dict(continuum_extrapolation)
             if alpha_authority_status is not None:
@@ -1978,8 +1980,26 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
             )
             series_flux_diagnostics[species] = series_diagnostic
             if J_kg_s_m2 <= 0:
+                # Drive was positive, so Kn on this row was computed from
+                # the overhead pressure. The series law can still floor
+                # the rate at zero. A non-positive drive never reaches
+                # this row: that zero lives only on the zero-net map.
                 zero_net_flux_kg_hr[str(species)] = 0.0
                 continue
+
+            if decision is not None:
+                alpha_used_by_species[species] = alpha
+                uncertainty_pct = _flux_uncertainty_pct(
+                    alpha,
+                    alpha_envelope_by_species.get(species),
+                )
+                if uncertainty_pct is not None:
+                    flux_uncertainty_pct[species] = uncertainty_pct
+                if (
+                    alpha_is_unmeasured
+                    or alpha_authority_status == PROXY_BRIDGE_ALPHA_STATUS
+                ):
+                    unmeasured_alpha_fallback_species.append(species)
 
             rate_kg_hr = J_kg_s_m2 * melt_surface_area_m2 * 3600.0
 

@@ -13,6 +13,7 @@ from simulator.condensation import (
     KnudsenRegimeRefusal,
 )
 from simulator.core import PyrolysisSimulator
+from simulator.physical_constants import PA_PER_MBAR
 from simulator.state import CondensationTrain, EvaporationFlux, MeltState
 from simulator.state import Atmosphere, CampaignPhase
 from simulator.runner import PyrolysisRun
@@ -651,28 +652,53 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     sim = session.simulator
     sim.melt.temperature_C = 1700.0
     original_estimate = sim.overhead_model.estimate_transport_state
+    transport_reader_pressures = []
 
     def low_pressure_transport(evap_flux, melt, **kwargs):
         state = dict(original_estimate(evap_flux, melt, **kwargs))
-        state["pressure_mbar"] = 1.0e-6
+        # Chamber total for Kn. Distinct from the surface partial below.
+        state["pressure_mbar"] = 1.0
         state["vapor_pressure_mbar"] = min(
             float(state["vapor_pressure_mbar"]),
             state["pressure_mbar"],
         )
+        transport_reader_pressures.append(state["pressure_mbar"])
         return state
 
     monkeypatch.setattr(
         sim.overhead_model, "estimate_transport_state", low_pressure_transport
     )
+    # Species inlet only. Kn and the condenser operating pressure read
+    # the chamber total (the transport pressure above), not this vector.
+    monkeypatch.setattr(
+        sim,
+        "_surface_backpressure_vector_for_committed_flux",
+        lambda _flux: {"SiO": 1.0e-6 * PA_PER_MBAR},
+    )
 
     document = run._run_session(session)
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
     diagnostic = document["run_metadata"]["knudsen_regime_diagnostic"]
 
     assert document["status"] in {"ok", "partial"}
-    assert diagnostic["status"] == "warning"
-    assert diagnostic["reason"] == "knudsen_outside_viscous_flow"
-    assert any(
-        segment["regime"] == KnudsenRegime.FREE_MOLECULAR.value
+    # Green and 5bda published the 1e-6 mbar surface partial as the
+    # operating pressure, so this diagnostic was a free-molecular
+    # warning. The chamber total is the transport pressure, 1.0 mbar,
+    # which is inside the viscous gate. The species inlet stays 1e-6 mbar.
+    assert diagnostic["status"] == "ok"
+    assert transport_reader_pressures
+    assert transport_reader_pressures[-1] == pytest.approx(1.0)
+    assert diagnostic["overhead_pressure_mbar"] == pytest.approx(1.0)
+    assert sim.condensation_model.species_partial_pressures_mbar["SiO"] == (
+        pytest.approx(1.0e-6)
+    )
+    assert diagnostic["segments"]
+    assert all(
+        segment["regime"] == KnudsenRegime.VISCOUS.value
         for segment in diagnostic["segments"]
     )
 
