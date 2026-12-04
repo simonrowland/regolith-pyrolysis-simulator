@@ -18,6 +18,30 @@ extraction:
 review_status: draft
 corrections: []
 fidelity_samples:
+  - path: species.KOH.observations[matousek_1998_koh_quoted_vapor_pressure].values.reservoir_as_printed
+    value: pure hydroxides
+    reviewed_by: w1204pureres
+    reviewed_on: '2026-12-04'
+    locator:
+      page: 3
+      published_page: 76
+      pdf_page_index: 2
+      section: Vaporization in an atmosphere containing water vapour
+      note: Text states that the steady-state vapour pressure is above pure hydroxides.
+      source_path: text/matousek-1998-silicate-vaporization-reactions/pdftotext-layout.txt
+      source_sha256: 1f7659e16d85ffdcbfd46d7228ec16f3018c08fdf627e37f663ec87c8127e1f0
+  - path: species.NaOH.observations[matousek_1998_naoh_quoted_vapor_pressure].values.reservoir_as_printed
+    value: pure hydroxides
+    reviewed_by: w1204pureres
+    reviewed_on: '2026-12-04'
+    locator:
+      page: 3
+      published_page: 76
+      pdf_page_index: 2
+      section: Vaporization in an atmosphere containing water vapour
+      note: Text states that the steady-state vapour pressure is above pure hydroxides.
+      source_path: text/matousek-1998-silicate-vaporization-reactions/pdftotext-layout.txt
+      source_sha256: 1f7659e16d85ffdcbfd46d7228ec16f3018c08fdf627e37f663ec87c8127e1f0
   - path: species.KOH.observations[matousek_1998_koh_quoted_vapor_pressure].values.points[0].P
     value: 101.325
     locator: {page: 3, published_page: 76, pdf_page_index: 2}
@@ -523,6 +547,11 @@ species:
         units: kPa
         values:
           quantity: p_sat
+          reservoir_formula: KOH
+          reservoir:
+            formula: KOH
+            phase: {tag: value, value: l}
+          reservoir_as_printed: "pure hydroxides"
           method_class: quoted_attributed
           evidence_class: quoted_attributed
           attribution: Ohe [13], Computer Aided Data Book of Vapor Pressure (1976)
@@ -553,6 +582,11 @@ species:
         units: kPa
         values:
           quantity: p_sat
+          reservoir_formula: NaOH
+          reservoir:
+            formula: NaOH
+            phase: {tag: value, value: l}
+          reservoir_as_printed: "pure hydroxides"
           method_class: quoted_attributed
           evidence_class: quoted_attributed
           attribution: Ohe [13], Computer Aided Data Book of Vapor Pressure (1976)
