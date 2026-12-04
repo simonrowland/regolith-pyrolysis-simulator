@@ -158,12 +158,7 @@ class GateMargin:
     status_payload: Mapping[str, Any] = field(default_factory=dict)
 
     def __post_init__(self) -> None:
-        payload = (
-            _compact_coating_status_payload(self.status_payload)
-            if self.gate == "coating"
-            else self.status_payload
-        )
-        status_payload = _plain_payload(payload)
+        status_payload = _plain_payload(self.status_payload)
         object.__setattr__(
             self,
             "status_payload",
@@ -4369,11 +4364,10 @@ def _coating_authority_flags(authority: Mapping[str, Any]) -> dict[str, Any]:
 
 _COATING_AUTHORITY_REFERENCE_KEY = "sticking_alpha_authority"
 _COATING_FLAGS_REFERENCE_KEY = "coating_authority_flags"
+_COATING_STORAGE_ADDED_KEYS_KEY = "_coating_storage_added_keys"
 _COATING_RECORD_POSITION_KEY = "_coating_position"
 _COATING_RECORD_OCCURRENCES_KEY = "_coating_occurrences"
 _COATING_RECORD_GROUP_SPECIES_KEY = "_coating_group_species"
-_COATING_RECORD_AUTHORITY_KEY = "_coating_authority"
-_COATING_RECORD_FLAGS_AUTHORITY_KEY = "_coating_flags_authority"
 
 
 def _compact_coating_status_payload(
@@ -4402,32 +4396,31 @@ def _compact_coating_status_payload(
     if not isinstance(shared_authority, Mapping):
         shared_authority = next(
             (
-                record[key]
+                record["authority"]
                 for record in records
-                for key in (
-                    _COATING_RECORD_AUTHORITY_KEY,
-                    _COATING_RECORD_FLAGS_AUTHORITY_KEY,
-                    "authority",
-                )
-                if isinstance(record.get(key), Mapping)
+                if isinstance(record.get("authority"), Mapping)
             ),
             None,
         )
     authority_ref: str | None = None
     flags_ref: str | None = None
     shared_flags: Mapping[str, Any] | None = None
+    added_reference_keys: list[str] = []
     if isinstance(shared_authority, Mapping):
-        authority_ref = _COATING_AUTHORITY_REFERENCE_KEY
+        if _COATING_AUTHORITY_REFERENCE_KEY not in payload:
+            authority_ref = _COATING_AUTHORITY_REFERENCE_KEY
+            payload[authority_ref] = _plain_value(shared_authority)
+            added_reference_keys.append(authority_ref)
+        elif isinstance(payload[_COATING_AUTHORITY_REFERENCE_KEY], Mapping):
+            authority_ref = _COATING_AUTHORITY_REFERENCE_KEY
         flags_ref = _COATING_FLAGS_REFERENCE_KEY
-        payload[authority_ref] = _plain_value(shared_authority)
         shared_flags = _coating_authority_flags(shared_authority)
-        if any(
-            record.get("flags") == shared_flags
-            or record.get(_COATING_RECORD_AUTHORITY_KEY) is shared_authority
-            or record.get(_COATING_RECORD_FLAGS_AUTHORITY_KEY) is shared_authority
-            for record in records
-        ):
-            payload[flags_ref] = shared_flags
+        if any(record.get("flags") == shared_flags for record in records):
+            if flags_ref not in payload:
+                payload[flags_ref] = shared_flags
+                added_reference_keys.append(flags_ref)
+            elif payload[flags_ref] != shared_flags:
+                flags_ref = None
 
     for field_name in record_fields:
         raw_records = payload.get(field_name)
@@ -4437,6 +4430,8 @@ def _compact_coating_status_payload(
                 and (
                     _COATING_RECORD_POSITION_KEY in record
                     or _COATING_RECORD_OCCURRENCES_KEY in record
+                    or "authority_ref" in record
+                    or "flags_ref" in record
                 )
                 for record in raw_records
             ):
@@ -4448,6 +4443,8 @@ def _compact_coating_status_payload(
                 flags=shared_flags,
                 flags_ref=flags_ref,
             )
+    if added_reference_keys:
+        payload[_COATING_STORAGE_ADDED_KEYS_KEY] = added_reference_keys
     return payload
 
 
@@ -4465,19 +4462,7 @@ def _compact_coating_record_list(
     for position, raw_record in enumerate(records):
         record: dict[str, Any] = {}
         for key, value in raw_record.items():
-            if key == _COATING_RECORD_AUTHORITY_KEY and isinstance(authority, Mapping):
-                if (value is authority or value == authority) and authority_ref is not None:
-                    record["authority_ref"] = authority_ref
-                else:
-                    record["authority"] = _plain_value(value)
-            elif key == _COATING_RECORD_FLAGS_AUTHORITY_KEY and isinstance(
-                authority, Mapping
-            ):
-                if value is authority and flags_ref is not None:
-                    record["flags_ref"] = flags_ref
-                else:
-                    record["flags"] = _coating_authority_flags(value)
-            elif key == "authority":
+            if key == "authority":
                 if (
                     isinstance(authority, Mapping)
                     and (value is authority or value == authority)
@@ -4637,16 +4622,61 @@ def _expand_coating_records(
                     raise ValueError(
                         f"coating record has unknown authority reference {authority_ref!r}"
                     )
-                record["authority"] = _plain_value(status_payload[authority_ref])
+                record["authority"] = status_payload[authority_ref]
             flags_ref = record.pop("flags_ref", None)
             if flags_ref is not None:
                 if flags_ref not in status_payload:
                     raise ValueError(
                         f"coating record has unknown flags reference {flags_ref!r}"
                     )
-                record["flags"] = _plain_value(status_payload[flags_ref])
+                record["flags"] = status_payload[flags_ref]
             expanded.append((position, record))
     return [record for _position, record in sorted(expanded, key=lambda item: item[0])]
+
+
+def _expand_coating_status_payload(
+    status_payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Expand the coating storage projection back to its in-memory shape."""
+
+    payload = dict(status_payload)
+    compacted = False
+    for field_name in ("coating_warning_flags", "coating_violation_reasons"):
+        records = payload.get(field_name)
+        if isinstance(records, (tuple, list)):
+            if any(
+                isinstance(record, Mapping)
+                and (
+                    _COATING_RECORD_POSITION_KEY in record
+                    or _COATING_RECORD_OCCURRENCES_KEY in record
+                    or "authority_ref" in record
+                    or "flags_ref" in record
+                )
+                for record in records
+            ):
+                compacted = True
+                payload[field_name] = _expand_coating_records(payload, field_name)
+
+    added_keys = payload.pop(_COATING_STORAGE_ADDED_KEYS_KEY, ())
+    if isinstance(added_keys, (tuple, list)):
+        for key in added_keys:
+            if isinstance(key, str):
+                payload.pop(key, None)
+    elif compacted and any(
+        isinstance(records, (tuple, list))
+        and any(
+            isinstance(record, Mapping) and "flags_ref" in record
+            for record in records
+        )
+        for records in (
+            status_payload.get("coating_warning_flags", ()),
+            status_payload.get("coating_violation_reasons", ()),
+        )
+    ):
+        # Rows written before the storage projection tracked added reference
+        # keys are still readable; coating_authority_flags was projection-only.
+        payload.pop(_COATING_FLAGS_REFERENCE_KEY, None)
+    return payload
 
 
 def _coating_record_reference_payload(
@@ -4671,8 +4701,8 @@ def _coating_reason_record(
     return {
         "reason": reason,
         **payload,
-        _COATING_RECORD_AUTHORITY_KEY: authority,
-        _COATING_RECORD_FLAGS_AUTHORITY_KEY: authority,
+        "authority": authority,
+        "flags": _coating_authority_flags(authority),
     }
 
 
@@ -4683,17 +4713,15 @@ def _coating_explicit_reason_record(
     """Add missing run-level maps without copying them into each record."""
 
     result = dict(record)
-    if "authority" not in result and _COATING_RECORD_AUTHORITY_KEY not in result:
-        result[_COATING_RECORD_AUTHORITY_KEY] = authority
-    if "flags" not in result and _COATING_RECORD_FLAGS_AUTHORITY_KEY not in result:
-        result[_COATING_RECORD_FLAGS_AUTHORITY_KEY] = authority
+    if "authority" not in result:
+        result["authority"] = authority
+    if "flags" not in result:
+        result["flags"] = _coating_authority_flags(authority)
     return result
 
 
 def _coating_record_identity(record: Mapping[str, Any]) -> str:
     internal_keys = {
-        _COATING_RECORD_AUTHORITY_KEY,
-        _COATING_RECORD_FLAGS_AUTHORITY_KEY,
         "authority",
         "flags",
     }
@@ -4707,34 +4735,13 @@ def _coating_record_maps_equal(
     left: Mapping[str, Any],
     right: Mapping[str, Any],
 ) -> bool:
-    left_authority = left.get(
-        _COATING_RECORD_AUTHORITY_KEY,
-        left.get("authority"),
-    )
-    right_authority = right.get(
-        _COATING_RECORD_AUTHORITY_KEY,
-        right.get("authority"),
-    )
+    left_authority = left.get("authority")
+    right_authority = right.get("authority")
     if left_authority is not right_authority and left_authority != right_authority:
         return False
 
-    left_flags_authority = left.get(_COATING_RECORD_FLAGS_AUTHORITY_KEY)
-    right_flags_authority = right.get(_COATING_RECORD_FLAGS_AUTHORITY_KEY)
-    if left_flags_authority is not None and right_flags_authority is not None:
-        return (
-            left_flags_authority is right_flags_authority
-            or left_flags_authority == right_flags_authority
-        )
-    left_flags = (
-        _coating_authority_flags(left_flags_authority)
-        if left_flags_authority is not None
-        else left.get("flags")
-    )
-    right_flags = (
-        _coating_authority_flags(right_flags_authority)
-        if right_flags_authority is not None
-        else right.get("flags")
-    )
+    left_flags = left.get("flags")
+    right_flags = right.get("flags")
     return left_flags is right_flags or left_flags == right_flags
 
 
@@ -5760,22 +5767,31 @@ def _payload_has_deposited_species(payload: Mapping[str, Any]) -> bool:
 
 
 def _plain_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    memo: dict[int, Any] = {}
     return {
-        key: _plain_value(value)
+        key: _plain_value(value, memo)
         for key, value in payload.items()
     }
 
 
-def _plain_value(value: Any) -> Any:
+def _plain_value(value: Any, memo: dict[int, Any] | None = None) -> Any:
+    if memo is None:
+        memo = {}
     if isinstance(value, Mapping):
-        return {
-            key: _plain_value(item)
+        identity = id(value)
+        if identity in memo:
+            return memo[identity]
+        result: dict[Any, Any] = {}
+        memo[identity] = result
+        result.update(
+            (key, _plain_value(item, memo))
             for key, item in value.items()
-        }
+        )
+        return result
     if isinstance(value, tuple):
-        return tuple(_plain_value(item) for item in value)
+        return tuple(_plain_value(item, memo) for item in value)
     if isinstance(value, list):
-        return [_plain_value(item) for item in value]
+        return [_plain_value(item, memo) for item in value]
     return value
 
 

@@ -50,7 +50,12 @@ from simulator.optimize.objective import (
     normalize_objective_sense,
     objective_metric_aliases,
 )
-from simulator.optimize.physics import GateMargin, ThresholdSpec
+from simulator.optimize.physics import (
+    GateMargin,
+    ThresholdSpec,
+    _compact_coating_status_payload,
+    _expand_coating_status_payload,
+)
 from simulator.backend_names import (
     ANALYTICAL_BACKEND_SERIALIZATION_TOKEN,
     LEGACY_ANALYTICAL_BACKEND_DIAGNOSTIC_TOKEN,
@@ -1382,7 +1387,13 @@ def _serialize_objectives(objectives: ObjectiveVector | None) -> list[dict[str, 
         }
         if value.metric in evidence_by_metric:
             payload["evidence_schema_version"] = OBJECTIVE_EVIDENCE_SCHEMA_VERSION
-            payload["evidence"] = _jsonable(evidence_by_metric[value.metric])
+            evidence_item = evidence_by_metric[value.metric]
+            if (
+                isinstance(evidence_item, Mapping)
+                and evidence_item.get("gate") == "coating"
+            ):
+                evidence_item = _compact_coating_status_payload(evidence_item)
+            payload["evidence"] = _jsonable(evidence_item)
         rows.append(payload)
     return rows
 
@@ -1418,7 +1429,10 @@ def _objective_evidence_payload(metric: str, item: Mapping[str, Any]) -> Any | N
         return None
     version = item.get("evidence_schema_version")
     if version == OBJECTIVE_EVIDENCE_SCHEMA_VERSION and not isinstance(version, bool):
-        return _jsonable(item["evidence"])
+        evidence = _jsonable(item["evidence"])
+        if isinstance(evidence, Mapping) and evidence.get("gate") == "coating":
+            return _expand_coating_status_payload(evidence)
+        return evidence
     warnings.warn(
         (
             f"objective evidence for {metric!r} has unsupported "
@@ -1593,7 +1607,10 @@ def _add_margin_status_fields(payload: dict[str, Any], margin: GateMargin) -> No
     if margin.status_reason:
         payload["status_reason"] = margin.status_reason
     if margin.status_payload:
-        payload["status_payload"] = _jsonable(margin.status_payload)
+        status_payload = margin.status_payload
+        if margin.gate == "coating":
+            status_payload = _compact_coating_status_payload(status_payload)
+        payload["status_payload"] = _jsonable(status_payload)
 
 
 def _deserialize_margins(payload: Mapping[str, Mapping[str, Any]]) -> dict[str, GateMargin]:
@@ -1611,6 +1628,8 @@ def _deserialize_margins(payload: Mapping[str, Mapping[str, Any]]) -> dict[str, 
             if isinstance(item.get("status_payload", {}), Mapping)
             else {}
         )
+        if gate_name == "coating":
+            status_payload = _expand_coating_status_payload(status_payload)
         observed_raw = item.get("observed")
         observed_value = (
             None

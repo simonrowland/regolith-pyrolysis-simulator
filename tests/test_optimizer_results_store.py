@@ -699,6 +699,129 @@ def test_store_rejects_json_column_over_limit_before_sqlite_insert(
     assert store.lookup(spec) is None
 
 
+def test_coating_margin_with_shared_authority_round_trips_full_status_payload(
+    tmp_path,
+) -> None:
+    from simulator.optimize.sso2_evidence import _gate_margin_payload
+
+    authority = {
+        "code": "wall_saturation_pressure_refused",
+        "authoritative_for_coating": False,
+        "authoritative_for_deposit_mass": False,
+        "wall_saturation_pressure_refused_species": ["Fe"],
+        "wall_saturation_pressure_refusals_by_species": {
+            "Fe": {"reason": "above_source_certified_range"},
+        },
+    }
+    flags = {
+        "code": authority["code"],
+        "authoritative_for_coating": False,
+        "authoritative_for_deposit_mass": False,
+        "wall_saturation_pressure_refused_species": ["Fe"],
+        "wall_saturation_pressure_refusals_by_species": {
+            "Fe": {"reason": "above_source_certified_range"},
+        },
+    }
+    warning_records = [
+        {
+            "reason": "upstream_hot_wall_refused",
+            "species": "Fe",
+            "segment": "stage_0_to_stage_1",
+            "hour": hour,
+            "authority": authority,
+            "flags": flags,
+        }
+        for hour in range(211)
+    ]
+    violation_records = [
+        {
+            "reason": "positive_upstream_wall_deposit",
+            "species": "Fe",
+            "hour": hour,
+            "deposit_kg_per_campaign": hour + 1,
+            "authority": authority,
+            "flags": flags,
+        }
+        for hour in range(211)
+    ]
+    status_payload = {
+        "sticking_alpha_authority": authority,
+        "coating_verdict": "violated",
+        "coating_warning_flags": warning_records,
+        "coating_violation_reasons": violation_records,
+        "coating_positive_deposit_tolerance_kg_per_campaign": 1e-12,
+    }
+    margin = GateMargin(
+        gate="coating",
+        feasible=False,
+        margin=-0.25,
+        threshold=ThresholdSpec(
+            id="coating-test",
+            value=0.05,
+            units="fraction",
+            source="engineering_envelope",
+            source_ref="synthetic 211-hour payload",
+        ),
+        observed=0.30,
+        detail="synthetic coating violation",
+        status="warning",
+        authoritative=False,
+        output_status="status_bearing",
+        status_reason="wall authority is non-authoritative",
+        status_payload=status_payload,
+    )
+    assert margin.status_payload == status_payload
+    assert margin.status_payload["coating_warning_flags"][0]["authority"] is (
+        margin.status_payload["sticking_alpha_authority"]
+    )
+
+    metric = "sso2_pn2_fe_drain_silica"
+    evidence = _gate_margin_payload(margin)
+    objectives = ObjectiveVector(
+        (ObjectiveValue(metric, "maximize", 0.5, "score_0_1"),),
+        evidence={metric: evidence},
+    )
+    spec = _base_spec(recipe_id="coating-shared-authority-round-trip")
+    scored = replace(
+        _scored(spec, objectives=objectives, margins={"coating": margin}),
+        feasible=False,
+        failure_category=FailureCategory.INFEASIBLE_RECIPE,
+        failing_gates=("coating",),
+    )
+    store = ResultStore(
+        tmp_path / "results.sqlite",
+        current_code_version=spec.code_version,
+        current_data_digests=spec.data_digests,
+    )
+
+    store.store(spec, scored, created_at="2026-12-04T00:00:00Z")
+    loaded = store.lookup(spec)
+
+    assert loaded is not None
+    restored_margin = loaded.feasibility_margins["coating"]
+    assert restored_margin.status_payload == status_payload
+    assert [
+        record["hour"] for record in restored_margin.status_payload["coating_warning_flags"]
+    ] == list(range(211))
+    assert [
+        record["hour"] for record in restored_margin.status_payload["coating_violation_reasons"]
+    ] == list(range(211))
+    assert (
+        restored_margin.status_payload["coating_warning_flags"][0]["authority"]
+        is restored_margin.status_payload["coating_warning_flags"][1]["authority"]
+    )
+    assert (
+        restored_margin.status_payload["coating_warning_flags"][0]["flags"]
+        is restored_margin.status_payload["coating_warning_flags"][1]["flags"]
+    )
+    assert loaded.objectives is not None
+    assert loaded.objectives.evidence[metric] == evidence
+    assert (
+        loaded.objectives.evidence[metric]["coating_violation_reasons"][0]["authority"]
+        is loaded.objectives.evidence[metric]["coating_violation_reasons"][1]["authority"]
+    )
+
+
 def test_nullable_objective_value_round_trips_with_status_and_does_not_win_ranking(
     tmp_path,
 ) -> None:

@@ -1008,6 +1008,7 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         _coating_authority_flags,
         _compact_coating_status_payload,
         _expand_coating_records,
+        _expand_coating_status_payload,
         _unique_coating_records,
     )
     from simulator.optimize.results_store import (
@@ -1087,6 +1088,7 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         compact_payload,
         "coating_violation_reasons",
     ) == violation_records
+    assert _expand_coating_status_payload(compact_payload) == original_payload
     duplicate_reason = {
         "reason": "positive_upstream_wall_deposit",
         "species": "Fe",
@@ -1121,39 +1123,49 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         "output_status": "authoritative",
         "status_reason": "",
     }
-    original_margin = SimpleNamespace(
+    margin = GateMargin(
         **margin_fields,
         status_payload=original_payload,
     )
-    compact_margin = GateMargin(
-        **margin_fields,
-        status_payload=original_payload,
-    )
-    assert compact_margin.status_payload == compact_payload
-    original_margins = _serialize_margins({"coating": original_margin})
-    compact_margins = _serialize_margins({"coating": compact_margin})
+    assert margin.status_payload == original_payload
     assert (
-        original_margins["coating"]["feasible"],
-        original_margins["coating"]["margin"],
-        original_margins["coating"]["observed"],
+        margin.status_payload["coating_warning_flags"][0]["authority"]
+        is margin.status_payload["sticking_alpha_authority"]
+    )
+    assert (
+        margin.status_payload["coating_warning_flags"][0]["flags"]
+        is margin.status_payload["coating_warning_flags"][1]["flags"]
+    )
+    stored_margins = _serialize_margins({"coating": margin})
+    unprojected_margins = {"coating": dict(stored_margins["coating"])}
+    unprojected_margins["coating"]["status_payload"] = original_payload
+    projected_status_payload = stored_margins["coating"]["status_payload"]
+    assert len(projected_status_payload["coating_warning_flags"]) == 1
+    assert len(projected_status_payload["coating_violation_reasons"]) == 1
+    assert _expand_coating_status_payload(projected_status_payload) == margin.status_payload
+    assert (
+        unprojected_margins["coating"]["feasible"],
+        unprojected_margins["coating"]["margin"],
+        unprojected_margins["coating"]["observed"],
     ) == (
-        compact_margins["coating"]["feasible"],
-        compact_margins["coating"]["margin"],
-        compact_margins["coating"]["observed"],
+        stored_margins["coating"]["feasible"],
+        stored_margins["coating"]["margin"],
+        stored_margins["coating"]["observed"],
     )
 
     metric = "sso2_pn2_fe_drain_silica"
-    original_objective = ObjectiveVector(
+    objective = ObjectiveVector(
         (ObjectiveValue(metric, "maximize", 0.5, "score_0_1"),),
-        evidence={metric: _gate_margin_payload(original_margin)},
+        evidence={metric: _gate_margin_payload(margin)},
     )
-    compact_objective = ObjectiveVector(
-        (ObjectiveValue(metric, "maximize", 0.5, "score_0_1"),),
-        evidence={metric: _gate_margin_payload(compact_margin)},
+    stored_objective = _serialize_objectives(objective)
+    compact_objective_payload = stored_objective[0]["evidence"]
+    unprojected_objective = [dict(stored_objective[0])]
+    unprojected_objective[0]["evidence"] = _gate_margin_payload(margin)
+    assert len(compact_objective_payload["coating_violation_reasons"]) == 1
+    assert _expand_coating_status_payload(compact_objective_payload) == (
+        _gate_margin_payload(margin)
     )
-    compact_objective_payload = _serialize_objectives(compact_objective)[0][
-        "evidence"
-    ]
     assert compact_objective_payload["sticking_alpha_authority"] == authority
     assert compact_objective_payload["coating_authority_flags"] == flags
     assert all(
@@ -1161,22 +1173,22 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         for row in compact_objective_payload["coating_violation_reasons"]
     )
     original_feasibility_bytes = len(json.dumps(
-        original_margins,
+        unprojected_margins,
         sort_keys=True,
         separators=(",", ":"),
     ).encode("utf-8"))
     compact_feasibility_bytes = len(json.dumps(
-        compact_margins,
+        stored_margins,
         sort_keys=True,
         separators=(",", ":"),
     ).encode("utf-8"))
     original_objective_bytes = len(json.dumps(
-        _serialize_objectives(original_objective),
+        unprojected_objective,
         sort_keys=True,
         separators=(",", ":"),
     ).encode("utf-8"))
     compact_objective_bytes = len(json.dumps(
-        _serialize_objectives(compact_objective),
+        stored_objective,
         sort_keys=True,
         separators=(",", ":"),
     ).encode("utf-8"))
@@ -1185,7 +1197,7 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         compact_feasibility_bytes,
         original_objective_bytes,
         compact_objective_bytes,
-    ) == (236_688, 26_140, 117_983, 15_555)
+    ) == (236_688, 26_198, 117_983, 15_613)
     assert compact_feasibility_bytes < original_feasibility_bytes
     assert compact_objective_bytes < original_objective_bytes
 
@@ -1944,12 +1956,7 @@ def test_review_table_flagged_upstream_deposits_fail_no_coating_gate(
     assert not coating.feasible
     assert coating.status == "warning"
     assert coating.authoritative is False
-    from simulator.optimize.physics import _expand_coating_records
-
-    reason = _expand_coating_records(
-        coating.status_payload,
-        "coating_violation_reasons",
-    )[0]
+    reason = coating.status_payload["coating_violation_reasons"][0]
     assert reason["reason"] == "positive_upstream_wall_deposit"
     assert reason["species"] == species
     assert reason["deposit_kg_per_campaign"] == pytest.approx(deposit_kg)
