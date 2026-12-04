@@ -1009,8 +1009,9 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     sim.melt.campaign_hour = 3
     sim.melt.hour = 124
     # Reproduce the measured h124 order: exchange credits 4.863e-9 mol O2,
-    # AlO evaporation supplies 3.43e-10 mol, then CrO2/CrO3 evaporation and
-    # the AlO/Na2 wall bookings consume from that same overhead account.
+    # then AlO evaporation supplies 3.43e-10 mol. AlO also has a wall O2
+    # draw, so that evaporation credit belongs to its scaled chain and is not
+    # counted in A; CrO2/CrO3 and the AlO/Na2 bookings share the reservation.
     exchange_mol = 4.863e-9
     sim.atom_ledger.load_external_mol(
         "reservoir.fo2_buffer",
@@ -1143,16 +1144,15 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     )
     assert actual_order == expected_order
     assert routed_species == ["AlO", "CrO2", "CrO3", "Na2", "Fe"]
-    assert _transition_o2_mol(
-        by_name["evaporate_AlO"], "credits",
-    ) == pytest.approx(0.343e-9, rel=1e-12)
-
     reservation = route.overhead_o2_reservation
     assert reservation["status"] == "ok"
     assert reservation["available_mol"] == pytest.approx(
-        available_o2_mol + 0.343e-9,
+        available_o2_mol,
         rel=1e-12,
     )
+    assert "AlO" not in reservation[
+        "unscaled_o2_credit_mol_by_species"
+    ]
     assert reservation["demanded_mol"] > reservation["available_mol"]
     assert reservation["gross_demanded_mol"] == pytest.approx(
         math.fsum(row["demanded_mol"] for row in reservation["consumers"]),
@@ -1180,6 +1180,9 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     assert reservation[
         "evaporation_o2_credit_mol_by_species"
     ] == pytest.approx({"AlO": 0.343e-9}, rel=1e-12)
+    assert _transition_o2_mol(
+        by_name["evaporate_AlO"], "credits",
+    ) == pytest.approx(0.343e-9 * factor, rel=1e-12)
     assert reservation[
         "condensation_o2_credit_mol_by_species"
     ]["CrO2"] == pytest.approx(3.333e-9, rel=1e-12)
@@ -1233,8 +1236,10 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
         )
 
     scaled_transitions = (
+        by_name["evaporate_AlO"],
         by_name["evaporate_CrO2"],
         by_name["evaporate_CrO3"],
+        by_name["evaporate_Na2"],
         by_name["condense_AlO"],
         by_name["condense_CrO2"],
         by_name["condense_Na2"],

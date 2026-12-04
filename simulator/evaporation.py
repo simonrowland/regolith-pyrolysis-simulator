@@ -5828,23 +5828,6 @@ class EvaporationMixin:
             for sp in species_order
             if sp in evap_flux.species_kg_hr
         }
-        if any(reaction.get('uptake_mol', 0.0) > 0.0 for reaction in
-               route_result.stage3_reactive_alkali_by_species.values()):
-            # Commit actual gas-side oxygen sources before reactions debit
-            # them. Allocation was computed from the complete parcel above;
-            # this only satisfies the ledger's per-transition no-overdraft
-            # invariant, including sources outside the default SiO-first order.
-            source_species = {
-                sp for sp in species_order
-                if sp in evap_flux.species_kg_hr
-                and self._project_evaporation_overhead_source_mol_hr(
-                    {sp: evap_flux.species_kg_hr[sp]}, stoich_by_species,
-                ).get('O2', 0.0) > 0.0
-            }
-            species_order = tuple(sorted(
-                species_order,
-                key=lambda sp: sp not in source_species,
-            ))
 
         # The reservation owns the shared extent for every evaporation and
         # condensation O2 consumer. Premise: a negative O2 coproduct is a
@@ -5991,10 +5974,18 @@ class EvaporationMixin:
             species for species in species_order
             if float(unscaled_o2_credits.get(species, 0.0) or 0.0) > 0.0
         }
-        if credit_species:
-            # The reservation may count only unscaled credits from this batch.
-            # Commit those source lots before any reserved draw so the ledger
-            # balance matches A when the first draw transition is applied.
+        pre_batch_available = float(
+            reservation.get('pre_batch_available_mol', overhead_o2_mol)
+        )
+        reserved_draw = (
+            float(reservation.get('demanded_mol', 0.0) or 0.0) * factor
+        )
+        if credit_species and reserved_draw > pre_batch_available:
+            # Premise: A is the opening balance plus these independent sources.
+            # Algebra: the reserved extent needs D*f mol; move counted credits
+            # first only when D*f exceeds the already-committed opening amount.
+            # Unit check: both terms are mol O2; equality needs no reordering.
+            # This keeps ordinary carrier order when opening O2 funds the draw.
             species_order = tuple(
                 species for species in species_order
                 if species in credit_species
@@ -6002,13 +5993,14 @@ class EvaporationMixin:
                 species for species in species_order
                 if species not in credit_species
             )
-        scaled_evaporation_species = {
-            species for species, demanded in (
-                evaporation_o2_debit_mol_hr_by_species.items()
-            )
-            if demanded > 0.0 and factor < 1.0
-        }
-        for species in scaled_evaporation_species:
+        # The reservation's scaled set is the whole O2-drawing chain: it can
+        # include an evaporation coproduct linked to a condensation draw, as
+        # well as an oxidative-evaporation draw and its condensation return.
+        scaled_chain_species = (
+            set(reservation.get('scaled_species') or ())
+            if factor < 1.0 else set()
+        )
+        for species in scaled_chain_species:
             if species in route_result.remaining_by_species:
                 route_result.remaining_by_species[species] *= factor
             for stage_species in (
@@ -6023,20 +6015,20 @@ class EvaporationMixin:
                     identity_species[species] *= factor
         computed_supply = getattr(self, '_wall_supply_computed_kg_hr', None)
         if isinstance(computed_supply, dict):
-            for species in scaled_evaporation_species:
+            for species in scaled_chain_species:
                 if species in computed_supply:
                     computed_supply[species] = (
                         float(computed_supply[species]) * factor
                     )
         debit_species_kg_hr = {
             species: max(0.0, float(rate_kg_hr)) * (
-                factor if species in scaled_evaporation_species else 1.0
+                factor if species in scaled_chain_species else 1.0
             )
             for species, rate_kg_hr in evap_flux.species_kg_hr.items()
         }
         residual_species_kg_hr = {
             species: max(0.0, float(rate_kg_hr) * phase_scalar * (
-                factor if species in scaled_evaporation_species else 1.0
+                factor if species in scaled_chain_species else 1.0
             ))
             for species, rate_kg_hr in evap_flux.species_kg_hr.items()
         }
@@ -6059,7 +6051,7 @@ class EvaporationMixin:
                 apply_evaporative_redox_source_terms=False,
                 transition_flags=(
                     (dict(o2_supply_flag),)
-                    if species in scaled_evaporation_species
+                    if species in scaled_chain_species
                     else ()
                 ),
             )

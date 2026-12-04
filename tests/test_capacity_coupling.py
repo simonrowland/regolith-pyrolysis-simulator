@@ -1114,7 +1114,9 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         rel=1.0e-12,
         abs=1.0e-12,
     )
-    # The split adds collector and trap captures after their evaporations.
+    # Independent SiO/AlO/CrO oxygen-source lots commit before the Cr-oxide
+    # O2 draws; the remaining carrier order stays canonical. The split adds
+    # collector and trap captures after their evaporations.
     # b1113 also condenses Ca, Cr, and Mn on cold stages. The freeze-out
     # cartridge then swings each trap deposit: solids leave the alkali
     # product, and liquid Na and K return to the train. A Ca residual
@@ -1129,6 +1131,8 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "melt-out leaves this solid off the alkali product",
         "alkali cartridge accumulates this hour of condensate",
         "melt-out leaves this solid off the alkali product",
+        "evaporate_AlO",
+        "evaporate_CrO",
         "evaporate_Mg",
         "condense_Mg",
         "alkali cartridge accumulates this hour of condensate",
@@ -1145,7 +1149,6 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "condense_K",
         "alkali cartridge accumulates this hour of condensate",
         "melt-out returns liquid alkali to the train",
-        "evaporate_AlO",
         "evaporate_Ca",
         "condense_Ca",
         "evaporate_CaO_gas",
@@ -1153,7 +1156,6 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "condense_Cr",
         "alkali cartridge accumulates this hour of condensate",
         "melt-out leaves this solid off the alkali product",
-        "evaporate_CrO",
         "evaporate_K2",
         "evaporate_K2O_gas",
         "evaporate_MgO_gas",
@@ -1170,7 +1172,8 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "overhead_bleed",
     )
     # d-402 adds accounted wall holdup for reactive vapours. The established
-    # evaporation/condensation order remains intact around those transitions.
+    # order remains intact after the independent oxygen sources move ahead of
+    # the draws they fund.
     actual_order = iter(transition_reasons)
     assert all(
         any(actual == expected for actual in actual_order)
@@ -1187,6 +1190,170 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     assert "Ti" not in snapshot.evap_flux.species_kg_hr
     assert "Ti" not in snapshot.evap_flux.alpha_authority_status_by_species
     assert snapshot.mass_balance_error_pct <= 5.0e-12
+
+
+def test_real_c0_h12_batch_reserves_cr_o3_before_ledger_commit(
+    vapor_pressure_data, feedstocks_data, setpoints_data, monkeypatch,
+):
+    # This is random-0-000000's C0 patch through global h12. Keep the test on
+    # the real step, vapor-pressure, condensation, and ledger callers.
+    patched_setpoints = copy.deepcopy(setpoints_data)
+    patched_setpoints["campaigns"]["C0"]["dT_dt_C_per_hr"] = (
+        69.80171831324697
+    )
+    patched_setpoints["furnace_max_T_C"] = 1717.4367260187864
+    headspace = patched_setpoints["overhead_headspace"]
+    headspace["temperature_offset_K"] = -512.6167350634933
+    headspace["liner_temperature_C"]["default_C"] = 1501.828884743154
+    pipes = headspace["pipe_segment_temperatures_C"]
+    pipes["default_C"] = 1202.68330167979
+    for segment, temperature_C in {
+        "stage_0_to_stage_1": 2102.7697978541255,
+        "stage_1_to_stage_2": 1541.3177551701665,
+        "stage_2_to_stage_3": 816.8535302579403,
+        "stage_3_to_stage_4": 641.9661281257868,
+        "stage_4_to_stage_5": 237.61951699852943,
+        "stage_5_to_stage_6": 211.7342528887093,
+        "stage_6_to_stage_7": 180.22032588720322,
+    }.items():
+        pipes["segments"][segment]["default_C"] = temperature_C
+
+    sim = _build_sim(
+        "lunar_mare_low_ti",
+        vapor_pressure_data,
+        feedstocks_data,
+        patched_setpoints,
+    )
+    sim.start_campaign(CampaignPhase.C0)
+    routes = []
+    original_route = sim.condensation_model.route
+
+    def capture_route(*args, **kwargs):
+        result = original_route(*args, **kwargs)
+        if sim.melt.hour == 12 and sim.melt.campaign == CampaignPhase.C0:
+            routes.append(result)
+        return result
+
+    monkeypatch.setattr(sim.condensation_model, "route", capture_route)
+    h12_transition_start = None
+    h12_error = None
+    for step_index in range(13):
+        if step_index == 12:
+            h12_transition_start = len(sim.atom_ledger.transitions)
+        try:
+            sim.step()
+        except Exception as exc:
+            h12_error = exc
+            break
+
+    route = routes[-1] if routes else None
+    reservation = (
+        dict(route.overhead_o2_reservation or {}) if route is not None else {}
+    )
+    pO2_diagnostic = dict(
+        getattr(sim, "_last_vapor_pressure_diagnostic", {}) or {}
+    )
+    tick_transitions = (
+        sim.atom_ledger.transitions[h12_transition_start:]
+        if h12_transition_start is not None
+        else ()
+    )
+    o2_sequence = tuple(
+        (
+            transition.name,
+            sim._transition_species_mol(
+                transition,
+                side="credits",
+                account="process.overhead_gas",
+                species="O2",
+            ),
+            sim._transition_species_mol(
+                transition,
+                side="debits",
+                account="process.overhead_gas",
+                species="O2",
+            ),
+        )
+        for transition in tick_transitions
+    )
+    assert h12_error is None, (
+        "real C0 h12 step failed before its shared reservation could protect "
+        f"the ledger: {h12_error}; reservation={reservation}; "
+        f"o2_sequence={o2_sequence}; vapor_pressure={pO2_diagnostic}"
+    )
+    assert len(routes) == 1
+    assert h12_transition_start is not None
+    assert reservation["status"] == "ok"
+    assert "reservation_refreshed_unlisted_consumer" not in reservation
+    assert reservation["available_mol"] > reservation[
+        "pre_batch_available_mol"
+    ]
+    assert reservation["unscaled_o2_credit_mol_by_species"]
+    cr3_demand = next(
+        row["demanded_mol"]
+        for row in reservation["consumers"]
+        if row["consumer"] == "oxidative_evaporation"
+        and row["species"] == "CrO3"
+    )
+    cr3_reserved = reservation[
+        "submitted_evaporation_o2_debit_mol_by_species"
+    ]["CrO3"]
+    assert cr3_reserved == pytest.approx(
+        cr3_demand * reservation["f"], rel=1e-12, abs=1e-24,
+    )
+    cr3_transition = next(
+        (
+            transition
+            for transition in sim.atom_ledger.transitions[
+                h12_transition_start:
+            ]
+            if transition.name == "evaporate_CrO3"
+        ),
+        None,
+    )
+    if cr3_reserved > 0.0:
+        assert cr3_transition is not None
+        cr3_transition_index = tick_transitions.index(cr3_transition)
+        assert sim._transition_species_mol(
+            cr3_transition,
+            side="debits",
+            account="process.overhead_gas",
+            species="O2",
+        ) == pytest.approx(cr3_reserved, rel=1e-12, abs=1e-24)
+        for species in reservation[
+            "unscaled_o2_credit_mol_by_species"
+        ]:
+            credit_transition = next(
+                (
+                    transition
+                    for transition in tick_transitions[:cr3_transition_index]
+                    if transition.name in {
+                        f"evaporate_{species}",
+                        f"condense_{species}",
+                    }
+                    if sim._transition_species_mol(
+                        transition,
+                        side="credits",
+                        account="process.overhead_gas",
+                        species="O2",
+                    ) > 0.0
+                ),
+                None,
+            )
+            assert credit_transition is not None, species
+    else:
+        assert cr3_transition is None
+    if reservation["f"] < 1.0 and cr3_transition is not None:
+        flags = tuple(
+            flag
+            for lot in (*cr3_transition.debits, *cr3_transition.credits)
+            for flag in lot.meta.get("flags", ())
+        )
+        assert any(
+            flag["code"] == "overhead_o2_supply_limited"
+            and flag["f"] == reservation["f"]
+            for flag in flags
+        )
 
 
 def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkeypatch):
