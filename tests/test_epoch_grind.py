@@ -1785,6 +1785,52 @@ def test_epoch_seed_checks_source_integrity_before_stale_classification(
         )
 
 
+@pytest.mark.parametrize("strict_source_validation", (False, True))
+@pytest.mark.parametrize(
+    ("corrupt_field", "corrupt_value", "expected_error"),
+    (
+        ("store_schema_version", "pt1-unknown", "store schema version drift"),
+        (
+            "payload_codec_version",
+            "not-an-integer",
+            "fields=payload_codec_version",
+        ),
+        ("created_at", "not-a-timestamp", "fields=created_at"),
+    ),
+)
+def test_epoch_seed_rejects_corrupt_metadata_before_stale_classification(
+    tmp_path: Path,
+    strict_source_validation: bool,
+    corrupt_field: str,
+    corrupt_value: str,
+    expected_error: str,
+) -> None:
+    base = tmp_path / f"corrupt-{corrupt_field}-{strict_source_validation}.sqlite"
+    stale_id = _put_pt1_cache_row(
+        base,
+        f"stale-{corrupt_field}",
+        allowlist_version="allowlist-old",
+    )
+    with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            f"SET {corrupt_field} = ? WHERE key_hash = ?",
+            (corrupt_value, stale_id),
+        )
+
+    with pytest.raises(PT1PersistentStoreCorrupt, match=expected_error):
+        epoch_grind.seed_job_cache(
+            tmp_path / f"corrupt-{corrupt_field}-shard.sqlite",
+            base,
+            point_sources=[
+                {"point_id": stale_id, "source": "calibration_uniform"}
+            ],
+            job_id=f"job-{corrupt_field}",
+            expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+            strict_vapor_gate=strict_source_validation,
+        )
+
+
 def test_schema_gate_passthrough_from_merge(tmp_path: Path) -> None:
     base = tmp_path / "base.sqlite"
     source = tmp_path / "source.sqlite"

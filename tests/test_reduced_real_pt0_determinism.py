@@ -12233,7 +12233,50 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
 ) -> None:
     from scripts import epoch_grind, rekey_cache_engine_identity
 
-    required_columns = set(rrd._PT1_STORED_ROW_ADMISSION_COLUMNS)
+    required_rekey_columns = {
+        "key_hash",
+        "artifact",
+        "store_schema_version",
+        "key_sha256",
+        "key_bytes",
+        "payload_codec_version",
+        "engine_version",
+        "payload_bytes",
+        "payload_sha256",
+        "repair_notices_json",
+        "law_disclosures_json",
+    }
+    required_full_columns = {
+        "key_hash",
+        "artifact",
+        "store_schema_version",
+        "request_schema_version",
+        "key_sha256",
+        "payload_sha256",
+        "code_version",
+        "data_digests_json",
+        "created_at",
+        "key_bytes",
+        "payload_bytes",
+        "payload_codec_version",
+        "corpus_version",
+        "engine_version",
+        "git_dirty",
+        "repair_notices_json",
+        "law_disclosures_json",
+        "physics_bucket_schema_version",
+        "physics_bucket_sha256",
+        "replay_scope_sha256",
+        "physics_key_bytes",
+        "physics_bucket_h40_sha256",
+        "physics_bucket_h40_distance",
+        "physics_bucket_h30_sha256",
+        "physics_bucket_h30_distance",
+        "physics_bucket_h40c_sha256",
+        "physics_bucket_h40c_distance",
+        "physics_bucket_h30c_sha256",
+        "physics_bucket_h30c_distance",
+    }
     schema = epoch_grind.RecipeSchema()
 
     rekey_key = _c3a_ladder_key(
@@ -12248,13 +12291,6 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
         conn.execute(
             f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
         )
-        rekey_columns = {
-            str(row[1])
-            for row in conn.execute(
-                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-            )
-        }
-    expected_rekey_columns = required_columns & rekey_columns
     rekey_rows: list[set[str]] = []
     original_key_from_stored_row = (
         rekey_cache_engine_identity._key_from_stored_row
@@ -12282,8 +12318,7 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
     )
     assert rekey_result.rows_updated == 1
     assert rekey_rows
-    assert all(expected_rekey_columns <= columns for columns in rekey_rows)
-    assert all("payload_codec_version" in columns for columns in rekey_rows)
+    assert all(columns == required_rekey_columns for columns in rekey_rows)
 
     epoch_key = _c3a_ladder_key(
         "admission-projection-epoch",
@@ -12306,7 +12341,7 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
                 f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
             )
         }
-    assert required_columns <= epoch_columns
+    assert required_full_columns <= epoch_columns
 
     epoch_rows: list[set[str]] = []
     original_admission = epoch_grind._admit_stored_row
@@ -12333,7 +12368,7 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
         expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
     )
     assert epoch_rows
-    assert all(required_columns <= columns for columns in epoch_rows)
+    assert all(columns == required_full_columns for columns in epoch_rows)
 
 
 _PT1_LADDER_ORDER_TEST_RUNG = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]

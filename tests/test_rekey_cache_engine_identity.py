@@ -555,6 +555,67 @@ def test_rekey_compact_table_overlapping_preflight_signature(
     assert stored_notices == '[{"kind":"legacy"}]'
 
 
+def test_rekey_compact_invalid_utf8_disclosures_survive_preview_and_update(
+    tmp_path: Path,
+    target_corpus_version: str,
+) -> None:
+    db_path = tmp_path / "compact-invalid-utf8-disclosures.db"
+    _write_rekeyable_rows(db_path, ("one",))
+    opaque_payload = b"opaque compact rekey payload"
+    invalid_disclosures = b"\x80\xff"
+    with sqlite3.connect(db_path) as conn:
+        for column, declaration in (
+            ("artifact", "TEXT"),
+            ("payload_bytes", "BLOB"),
+            ("payload_sha256", "TEXT"),
+            ("repair_notices_json", "TEXT"),
+            ("law_disclosures_json", "TEXT"),
+        ):
+            conn.execute(
+                f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+                f"ADD COLUMN {column} {declaration}"
+            )
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET artifact = ?, payload_bytes = ?, payload_sha256 = ?, "
+            "repair_notices_json = ?, law_disclosures_json = CAST(? AS TEXT)",
+            (
+                "equilibrium_post_record",
+                sqlite3.Binary(opaque_payload),
+                hashlib.sha256(opaque_payload).hexdigest(),
+                '[{"kind":"legacy"}]',
+                sqlite3.Binary(invalid_disclosures),
+            ),
+        )
+        raw_disclosures = conn.execute(
+            f"SELECT typeof(law_disclosures_json), "
+            f"CAST(law_disclosures_json AS BLOB) "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert raw_disclosures == ("text", invalid_disclosures)
+
+    preview = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+        dry_run=True,
+    )
+    assert preview.rows_before == 1
+    assert preview.rows_updated == 0
+
+    updated = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
+
+    with sqlite3.connect(db_path) as conn:
+        stored_disclosures = conn.execute(
+            f"SELECT CAST(law_disclosures_json AS BLOB) "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()[0]
+    assert updated.rows_updated == 1
+    assert stored_disclosures == invalid_disclosures
+
+
 @pytest.mark.parametrize(
     "corruption",
     ("payload-checksum", "repair-notices"),
