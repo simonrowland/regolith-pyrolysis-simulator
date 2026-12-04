@@ -1485,18 +1485,28 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
                     control_audit=control_audit,
                     diagnostic={"reason": f"invalid_{mapping_name}"},
                 )
-        invalid_stoich_species = []
-        for species, stoich in stoich_by_species.items():
+        invalid_stoich_species = set()
+        # The provider request defines membership. A missing debit operand for
+        # any requested carrier is a typed local failure, never a silent drop.
+        for species in vapor_pressures:
+            stoich = stoich_by_species.get(species)
             oxide_per_product_kg = (
                 stoich.get("oxide_per_product_kg")
                 if isinstance(stoich, Mapping)
                 else None
             )
-            if oxide_per_product_kg is not None and not is_declared_real_scalar(
-                oxide_per_product_kg,
-                allow_numeric_str=True,
-            ):
-                invalid_stoich_species.append(str(species))
+            try:
+                valid_stoich = (
+                    is_declared_real_scalar(
+                        oxide_per_product_kg,
+                        allow_numeric_str=True,
+                    )
+                    and float(oxide_per_product_kg) > 0.0
+                )
+            except (TypeError, ValueError, OverflowError):
+                valid_stoich = False
+            if not valid_stoich:
+                invalid_stoich_species.add(str(species))
 
         try:
             raw_melt_surface_area_m2 = controls.get("melt_surface_area_m2", 0.0)
@@ -1621,7 +1631,7 @@ class BuiltinEvaporationFluxProvider(ChemistryProvider):
         ):
             for species, pressure in vapor_pressures.items():
                 species = str(species)
-                if species in invalid_stoich_species:
+                if str(species) in invalid_stoich_species:
                     continue
                 P_eq_Pa = float(pressure)
                 if P_eq_Pa <= 0.0:

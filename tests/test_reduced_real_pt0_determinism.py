@@ -8308,6 +8308,50 @@ def test_interpolated_flux_replay_mutation_runs_live_equilibrium_before_flux(
     assert interpolated_builder_inputs == []
 
 
+def test_get_equilibrium_returns_evidence_only_interpolation_without_live_backend(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    _install_interpolation_test_binding_receipt(tmp_path, monkeypatch)
+    cold_store = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / "evidence-only-interpolation-cold.sqlite",
+    )
+    _capture_interpolation_class_guard_neighbors(
+        cold_store,
+        query_temperature_C=1250.0,
+    )
+    warm_store = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / "evidence-only-interpolation-warm.sqlite",
+        read_only_base_db_path=cold_store.persistent_path,
+    )
+    from simulator.reduced_real_cache_interpolation import (
+        is_interpolated_equilibrium,
+    )
+
+    sim, _, _ = _run_interpolation_class_guard_hour(
+        warm_store,
+        run_step=False,
+        temperature_C=1250.0,
+    )
+    backend_calls_before = sim.backend.calls
+
+    result = sim._get_equilibrium(flux_consumer=False)
+
+    assert result is not None
+    assert is_interpolated_equilibrium(
+        result,
+        vapor_pressure_diagnostic=sim._last_vapor_pressure_diagnostic,
+    )
+    assert sim.backend.calls == backend_calls_before
+    assert any(
+        event.get("artifact") == "equilibrium_post_record"
+        and event.get("cache_state") == "cached_interpolated"
+        for event in warm_store.replay_sequence
+    )
+
+
 @pytest.mark.parametrize("consumer", ("live", "capacity"))
 def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
     tmp_path: Path,

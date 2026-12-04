@@ -730,6 +730,7 @@ from simulator.evaporation import (
     EvaporationFluxRefusal,
     EvaporationMixin,
     _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+    _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME,
     attach_evaluated_transport_pO2,
     attach_pre_evaporation_melt_oxide_kg,
     attach_wall_supply_interval_physical_zero,
@@ -7942,7 +7943,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             except EvaporationFluxRefusal as exc:
                 if (
                     exc.reason
-                    != 'vapour_batch_no_debiting_pressure_outcome'
+                    != _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME
                 ):
                     raise
                 return CapacityShadowRefusal(exc.reason, 0)
@@ -10837,14 +10838,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     vapor_pressure_diagnostic = getattr(
                         self, '_last_vapor_pressure_diagnostic', {}
                     )
-                    if not is_interpolated_equilibrium(
+                    is_interpolated = is_interpolated_equilibrium(
                         cached_result,
                         vapor_pressure_diagnostic=(
                             vapor_pressure_diagnostic
                             if isinstance(vapor_pressure_diagnostic, Mapping)
                             else {}
                         ),
-                    ):
+                    )
+                    if not is_interpolated or not flux_consumer:
                         return cached_result
             # The live solve is one computation. Its cache row stores only the
             # laws this solve executes. A bound session receives those counts.
@@ -17283,7 +17285,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     if isinstance(capacity_result, CapacityShadowRefusal):
                         if (
                             capacity_result.reason
-                            != 'vapour_batch_no_debiting_pressure_outcome'
+                            != _VAPOUR_BATCH_NO_DEBITING_PRESSURE_OUTCOME
                         ):
                             raise CapacityCouplingRefusalError(capacity_result)
                         # Capacity needs a debiting pressure result, while

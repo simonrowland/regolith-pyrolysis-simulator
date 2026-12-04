@@ -191,6 +191,34 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
 
     from simulator.vapour_rail.catalog import VapourRailCatalog
     from simulator.vapour_rail.instrumentation import flux_pressures_from_batch
+
+    def _capacity_step_requestable_species(state_by_species):
+        # Round 22 ruling 2: capacity and step request resolved, proven-zero,
+        # and provider-refusal carriers at path entry; see the consolidated
+        # spec's “A zero is a VALUE, not an exclusion” ruling.
+        requestable_states = {
+            "resolved",
+            "closure_proven_zero",
+            "provider_refusal",
+            "provider_named_refusal",
+        }
+        return frozenset(
+            species
+            for species, state in state_by_species.items()
+            if state in requestable_states
+        )
+
+    def _live_requestable_species(state_by_species):
+        # Round 22 ruling 2: live consumes published cap evidence, so its
+        # entry request is the capacity/step set minus cap-proven zeros.
+        return frozenset(
+            species
+            for species in _capacity_step_requestable_species(
+                state_by_species
+            )
+            if state_by_species[species] != "closure_proven_zero"
+        )
+
     species_ids = ("Fe", "Si")
     states = (
         "resolved",
@@ -224,7 +252,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         }),
         ("selected_peer_omitted", {
             "Fe": "provider_refusal",
-            "Na": "selected_omitted",
+            # Na is requestable at entry; the provider omits its output below.
+            "Na": "resolved",
         }),
         ("named_provider_refusal+resolved", {
             "Fe": "provider_named_refusal",
@@ -312,6 +341,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             for species, state in state_by_species.items()
             if state == "closure_proven_zero"
         )
+        requestable_by_path = {
+            "capacity": _capacity_step_requestable_species(state_by_species),
+            "live": _live_requestable_species(state_by_species),
+            "step": _capacity_step_requestable_species(state_by_species),
+        }
         sim = _real_capacity_sim()
         sim._liquid_fraction_provider = "analytical"
         sim._predict_c0_exit = lambda **_kwargs: copy.deepcopy(
@@ -383,15 +417,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         evaporated_amounts_by_species = {}
         case_capacity_should_refuse = not any(
             state in {"resolved", "closure_proven_zero"}
-            for state in state_by_species.values()
-        )
-        step_dispatch_expected = any(
-            state in {
-                "resolved",
-                "closure_proven_zero",
-                "provider_refusal",
-                "provider_named_refusal",
-            }
             for state in state_by_species.values()
         )
         active_states = tuple(
@@ -555,11 +580,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     for species, state in state_by_species.items()
                     if state == "provider_named_refusal"
                 }
-                omitted_species_ids = {
-                    species
-                    for species, state in state_by_species.items()
-                    if state == "selected_omitted"
-                }
+                omitted_species_ids = (
+                    {"Na"}
+                    if case_name == "selected_peer_omitted"
+                    else set()
+                )
 
                 def capture_and_refuse_provider_channel(provider, request):
                     controls = dict(request.control_inputs)
@@ -815,19 +840,28 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             for request_species in request_maps
         ), (case_name, provider_request_maps_by_path)
         for provider_path, request_maps in provider_request_maps_by_path.items():
-            dispatch_expected = (
-                not case_capacity_should_refuse
-                if provider_path == "capacity"
-                else step_dispatch_expected
-            )
-            assert bool(request_maps) is dispatch_expected, (
+            requestable_species = requestable_by_path[provider_path]
+            assert bool(request_maps) is bool(requestable_species), (
                 case_name,
                 provider_path,
                 provider_request_maps_by_path,
             )
+            if requestable_species:
+                assert request_maps[0] == set(requestable_species), (
+                    case_name,
+                    provider_path,
+                    request_maps,
+                    requestable_species,
+                )
         if case_capacity_should_refuse:
             assert capacity_refusal.reason == expected_refusal_reason, case_name
         if case_name == "provider_refusal_sole_carrier":
+            assert provider_request_maps_by_path["capacity"][0] == {"Fe"}
+            assert capacity_refusal is not None
+            assert (
+                capacity_refusal.reason
+                == "vapour_batch_no_debiting_pressure_outcome"
+            )
             assert live_flux is not None, case_name
             assert provider_statuses and provider_statuses[0]["status"] == "ok"
         if case_name == "selected_peer_omitted":
@@ -1066,13 +1100,13 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     )
             if len(parent_species) < len(state_by_species):
                 assert len(provider_request_maps_by_path["live"]) == (
-                    1 if step_dispatch_expected else 0
+                    1 if requestable_by_path["live"] else 0
                 ), (
                     case_name,
                     provider_request_maps_by_path,
                 )
                 assert bool(provider_request_maps_by_path["step"]) is (
-                    step_dispatch_expected
+                    bool(requestable_by_path["step"])
                 ), (
                     case_name,
                     provider_request_maps_by_path,
@@ -1747,7 +1781,10 @@ def test_invalid_stoich_is_frozen_before_first_capacity_or_live_dispatch(
 def test_langmuir_probe_uses_hkl_without_lj_at_free_molecular_pressure(
     monkeypatch,
 ):
-    from simulator.condensation import _LENNARD_JONES_PARAMS
+    from simulator.condensation import (
+        GAS_CONSTANT_J_MOL_K,
+        _LENNARD_JONES_PARAMS,
+    )
     from simulator.langmuir_surface_oxygen import (
         LangmuirTransport,
         _publisher_net_law_with_transport,
@@ -1777,7 +1814,11 @@ def test_langmuir_probe_uses_hkl_without_lj_at_free_molecular_pressure(
         transport=transport,
     )
 
-    assert conductance > 0.0
+    # Free-molecular molar conductance is alpha/sqrt(2*pi*M*R*T).
+    expected_conductance = 0.5 / math.sqrt(
+        2.0 * math.pi * 0.028085 * GAS_CONSTANT_J_MOL_K * 1500.0
+    )
+    assert conductance == pytest.approx(expected_conductance, rel=1.0e-12)
     assert bulk == 0.0
 
 

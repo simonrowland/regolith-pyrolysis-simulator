@@ -2089,7 +2089,7 @@ def test_missing_transport_channel_is_unavailable_downstream(
         (
             "missing_stoichiometry",
             "Si",
-            None,
+            "invalid_evaporation_stoichiometry",
         ),
     ),
 )
