@@ -467,6 +467,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -490,6 +491,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -513,6 +515,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -536,6 +539,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -559,6 +563,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -582,6 +587,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -605,6 +611,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -628,6 +635,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": "0.5",
       "n": 1,
       "n_candidates": 2,
+      "n_definitional": 0,
       "n_eligible_references": 2,
       "n_inside_band": 1,
       "n_match": 1,
@@ -651,6 +659,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -674,6 +683,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -697,6 +707,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -720,6 +731,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -743,6 +755,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -766,6 +779,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -789,6 +803,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -812,6 +827,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -835,6 +851,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -858,6 +875,7 @@ PIN_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_eligible_references": 0,
       "n_inside_band": 0,
       "n_match": 0,
@@ -1001,13 +1019,13 @@ zero: |residual| ≤ ticket line.
 |---|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|
 | (none) | (none) | (none) | (none) | (none) | (none) | 0 | — | — | — | — | — | — | — | — | — | — | — | 0 | 0 | 0 | 0 |
 
-| engine | comparisons | refused | numeric | same-source | independent | match same-source | match independent |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| engine | comparisons | definitional | refused | numeric | same-source | independent | match same-source | match independent |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-| compilation | quantity | reachable | predicted | refused | median abs residual | uncertainty |
-|---|---|---:|---:|---:|---:|---|
-| (none) |  | 0 | 0 | 0 | — |  |
+| compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |
+|---|---|---:|---:|---:|---:|---:|---|
+| (none) |  | 0 | 0 | 0 | 0 | — |  |
 
 
 ### Unrouted compilation engine pairs
@@ -1272,6 +1290,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1294,6 +1313,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1316,6 +1336,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1338,6 +1359,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1360,6 +1382,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1382,6 +1405,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1404,6 +1428,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1426,6 +1451,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": "0.5",
       "n": 1,
       "n_candidates": 2,
+      "n_definitional": 0,
       "n_inside_band": 1,
       "n_match": 1,
       "n_no_band": 0,
@@ -1448,6 +1474,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1470,6 +1497,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1492,6 +1520,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1514,6 +1543,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1536,6 +1566,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1558,6 +1589,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1580,6 +1612,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1602,6 +1635,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1624,6 +1658,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1646,6 +1681,7 @@ PIN_PAYLOAD_SUMMARY_JSON = """\
       "median_dex": null,
       "n": 0,
       "n_candidates": 0,
+      "n_definitional": 0,
       "n_inside_band": 0,
       "n_match": 0,
       "n_no_band": 0,
@@ -1759,13 +1795,13 @@ zero: |residual| ≤ ticket line.
 |---|---|---|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---|---:|---:|---:|---:|---:|
 | (none) | (none) | (none) | (none) | (none) | (none) | 0 | — | — | — | — | — | — | — | — | — | — | — | 0 | 0 | 0 | 0 |
 
-| engine | comparisons | refused | numeric | same-source | independent | match same-source | match independent |
-|---|---:|---:|---:|---:|---:|---:|---:|
-| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
+| engine | comparisons | definitional | refused | numeric | same-source | independent | match same-source | match independent |
+|---|---:|---:|---:|---:|---:|---:|---:|---:|
+| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |
 
-| compilation | quantity | reachable | predicted | refused | median abs residual | uncertainty |
-|---|---|---:|---:|---:|---:|---|
-| (none) |  | 0 | 0 | 0 | — |  |
+| compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |
+|---|---|---:|---:|---:|---:|---:|---|
+| (none) |  | 0 | 0 | 0 | 0 | — |  |
 
 
 ## Refusal census

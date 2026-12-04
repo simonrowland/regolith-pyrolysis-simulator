@@ -15232,7 +15232,7 @@ def test_pin_and_legacy_bucket_share_residual_status_tokens() -> None:
     assert residual_status_token("unknown") is None
     assert _legacy_bucket({"status": "typed-refusal"}) == "refused"
     assert _legacy_bucket({"status": "failed-to-run"}) == "refused"
-    assert _legacy_bucket({"status": "unknown"}) == "excluded"
+    assert _legacy_bucket({"status": "unknown"}) == "no_band"
     live = _pin_live_comparison(
         {
             "reference_id": "reference",
@@ -16521,7 +16521,7 @@ def test_battery_report_only_streams_residual_jsonl(
     assert (battery / "score-summary.json").is_file()
     report = (battery / "score-report.md").read_text(encoding="utf-8")
     assert "## NASA-9 fit comparison stratum" in report
-    assert "| internal-analytical | cp | 2 | 1 | 1 |" in report
+    assert "| internal-analytical | cp | 2 | 1 | 0 | 1 |" in report
     assert "`unsupported`" in report and '"reason":"fit-unavailable"' in report
     summary = json.loads((battery / "score-summary.json").read_text(encoding="utf-8"))
     assert all("n_eligible_references" not in row for row in summary["records"])
@@ -16628,7 +16628,7 @@ def test_battery_normal_report_includes_fit_comparison_stratum(
         encoding="utf-8"
     )
     assert "## NASA-9 fit comparison stratum" in report
-    assert "| internal-analytical | cp | 1 | 1 | 0 |" in report
+    assert "| internal-analytical | cp | 1 | 1 | 0 | 0 |" in report
     residual_rows = score_mod.load_residuals_jsonl(
         output_directory / "residuals.jsonl"
     )
