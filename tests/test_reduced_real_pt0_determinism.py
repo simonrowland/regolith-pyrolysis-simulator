@@ -16456,6 +16456,280 @@ def test_pt1_copy_merge_keeps_malformed_disclosures_unknown(
     assert compact.entry["law_disclosures"] is rrd._UNKNOWN_LAW_DISCLOSURES
 
 
+@pytest.mark.parametrize(
+    ("malformed_kind", "consumer"),
+    (
+        pytest.param("invalid-json", "exact-admission", id="invalid-json-exact"),
+        pytest.param("invalid-json", "compact-admission", id="invalid-json-compact"),
+        pytest.param("invalid-json", "merge-current-target", id="invalid-json-merge-current-target"),
+        pytest.param("invalid-json", "merge-current-source", id="invalid-json-merge-current-source"),
+        pytest.param("invalid-json", "merge-precodec-target", id="invalid-json-merge-precodec-target"),
+        pytest.param("invalid-json", "merge-precodec-source", id="invalid-json-merge-precodec-source"),
+        pytest.param("invalid-json", "populate", id="invalid-json-populate"),
+        pytest.param("invalid-json", "rekey-preview", id="invalid-json-rekey-preview"),
+        pytest.param("invalid-json", "rekey-update", id="invalid-json-rekey-update"),
+        pytest.param("invalid-json", "copied-entry", id="invalid-json-copy"),
+        pytest.param("invalid-utf8", "exact-admission", id="invalid-utf8-exact"),
+        pytest.param("invalid-utf8", "compact-admission", id="invalid-utf8-compact"),
+        pytest.param("invalid-utf8", "merge-current-target", id="invalid-utf8-merge-current-target"),
+        pytest.param("invalid-utf8", "merge-current-source", id="invalid-utf8-merge-current-source"),
+        pytest.param("invalid-utf8", "merge-precodec-target", id="invalid-utf8-merge-precodec-target"),
+        pytest.param("invalid-utf8", "merge-precodec-source", id="invalid-utf8-merge-precodec-source"),
+        pytest.param("invalid-utf8", "populate", id="invalid-utf8-populate"),
+        pytest.param("invalid-utf8", "rekey-preview", id="invalid-utf8-rekey-preview"),
+        pytest.param("invalid-utf8", "rekey-update", id="invalid-utf8-rekey-update"),
+        pytest.param("invalid-utf8", "copied-entry", id="invalid-utf8-copy"),
+        pytest.param("wrong-shape", "exact-admission", id="wrong-shape-exact"),
+        pytest.param("wrong-shape", "compact-admission", id="wrong-shape-compact"),
+        pytest.param("wrong-shape", "merge-current-target", id="wrong-shape-merge-current-target"),
+        pytest.param("wrong-shape", "merge-current-source", id="wrong-shape-merge-current-source"),
+        pytest.param("wrong-shape", "merge-precodec-target", id="wrong-shape-merge-precodec-target"),
+        pytest.param("wrong-shape", "merge-precodec-source", id="wrong-shape-merge-precodec-source"),
+        pytest.param("wrong-shape", "populate", id="wrong-shape-populate"),
+        pytest.param("wrong-shape", "rekey-preview", id="wrong-shape-rekey-preview"),
+        pytest.param("wrong-shape", "rekey-update", id="wrong-shape-rekey-update"),
+        pytest.param("wrong-shape", "copied-entry", id="wrong-shape-copy"),
+        pytest.param("numeric-overflow", "exact-admission", id="numeric-overflow-exact"),
+        pytest.param("numeric-overflow", "compact-admission", id="numeric-overflow-compact"),
+        pytest.param("numeric-overflow", "merge-current-target", id="numeric-overflow-merge-current-target"),
+        pytest.param("numeric-overflow", "merge-current-source", id="numeric-overflow-merge-current-source"),
+        pytest.param("numeric-overflow", "merge-precodec-target", id="numeric-overflow-merge-precodec-target"),
+        pytest.param("numeric-overflow", "merge-precodec-source", id="numeric-overflow-merge-precodec-source"),
+        pytest.param("numeric-overflow", "populate", id="numeric-overflow-populate"),
+        pytest.param("numeric-overflow", "rekey-preview", id="numeric-overflow-rekey-preview"),
+        pytest.param("numeric-overflow", "rekey-update", id="numeric-overflow-rekey-update"),
+        pytest.param("numeric-overflow", "copied-entry", id="numeric-overflow-copy"),
+    ),
+)
+def test_malformed_disclosures_remain_unknown_across_every_consumer(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    malformed_kind: str,
+    consumer: str,
+) -> None:
+    from simulator import corpus_version
+    from scripts import (
+        populate_reduced_real_cache,
+        rekey_cache_engine_identity,
+    )
+    from tests.cache_rekey_fixtures import put_rekey_gate_row
+
+    overflow_disclosure = {
+        "law_id": "overflow:fixture",
+        "provenance": "fixture",
+        "authority": "fixture",
+        "certified_band_K": [int("9" * 400), 1],
+        "anchor_gaps_dex": {},
+        "closer": "",
+        "certification_route": [],
+        "evaluation_count": 1,
+    }
+    malformed_raw = {
+        "invalid-json": "[",
+        "invalid-utf8": sqlite3.Binary(b"\xff"),
+        "wrong-shape": "[{}]",
+        "numeric-overflow": json.dumps([overflow_disclosure]),
+    }[malformed_kind]
+
+    def assert_unknown_in_store(db_path: Path, key_hash: str) -> None:
+        with sqlite3.connect(db_path) as conn:
+            row = conn.execute(
+                f"SELECT law_disclosures_json FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert row is not None
+        value = rrd._law_disclosures_from_json(row[0])
+        assert not rrd._disclosures_known({"law_disclosures": value})
+
+    def assert_cache_miss(
+        replay: PT0DeterminismStore,
+        artifact: str,
+        key: Mapping[str, Any],
+    ) -> None:
+        with pytest.raises(PT0CacheMiss):
+            replay._lookup(artifact, key)
+        assert replay.hits == 0
+
+    if consumer == "populate":
+        source = tmp_path / "populate-source.sqlite"
+        target = tmp_path / "populate-target.sqlite"
+        _capture_pt0_gate_curve(
+            source,
+            solidus_T_C=1100.0,
+            law_disclosures=[],
+        )
+        with (
+            sqlite3.connect(source) as source_conn,
+            sqlite3.connect(target) as target_conn,
+        ):
+            source_conn.backup(target_conn)
+        with sqlite3.connect(source) as conn:
+            key_hash, key_bytes = conn.execute(
+                f"SELECT key_hash, key_bytes FROM {PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET law_disclosures_json = ? WHERE key_hash = ?",
+                (malformed_raw, key_hash),
+            )
+        with sqlite3.connect(target) as conn:
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET law_disclosures_json = '[]' WHERE key_hash = ?",
+                (key_hash,),
+            )
+
+        populate_reduced_real_cache._merge_cache_shard(source, target)
+        assert_unknown_in_store(target, key_hash)
+        assert_cache_miss(
+            PT0DeterminismStore("replay", db_path=target),
+            "freeze_gate_curve",
+            json.loads(bytes(key_bytes)),
+        )
+        return
+
+    if consumer.startswith("rekey-"):
+        db_path = tmp_path / f"{consumer}.sqlite"
+        key = {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        }
+        key_hash, _payload_bytes = put_rekey_gate_row(
+            db_path,
+            key,
+            engine_version="one",
+        )
+        with sqlite3.connect(db_path) as conn:
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_codec_version = NULL, law_disclosures_json = ? "
+                "WHERE key_hash = ?",
+                (malformed_raw, key_hash),
+            )
+        monkeypatch.setattr(
+            corpus_version,
+            "interoperable_corpus_versions",
+            lambda: ("target",),
+        )
+        preview = consumer == "rekey-preview"
+        result = rekey_cache_engine_identity.rekey_cache(
+            db_path,
+            target_corpus_version="target",
+            dry_run=preview,
+        )
+        assert result.rows_before == 1
+        assert result.rows_updated == (0 if preview else 1)
+        with sqlite3.connect(db_path) as conn:
+            (new_key_hash,) = conn.execute(
+                f"SELECT key_hash FROM {PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+        assert_unknown_in_store(db_path, str(new_key_hash))
+        return
+
+    label = f"{malformed_kind}-{consumer}"
+    key = _c3a_ladder_key(
+        label,
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key_bytes = canonical_json_bytes(key)
+    key_hash = rrd._sha256(key_bytes)
+
+    if consumer in {
+        "merge-current-target",
+        "merge-current-source",
+        "merge-precodec-target",
+        "merge-precodec-source",
+    }:
+        source = tmp_path / "merge-source.sqlite"
+        target = tmp_path / "merge-target.sqlite"
+        _put_c3a_payload(source, key, label)
+        _put_c3a_payload(target, key, label)
+        malformed_side = "source" if consumer.endswith("source") else "target"
+        precodec = consumer.startswith("merge-precodec")
+        for path, side in ((source, "source"), (target, "target")):
+            sidecar = malformed_raw if side == malformed_side else "[]"
+            with sqlite3.connect(path) as conn:
+                if precodec:
+                    conn.execute(
+                        f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                        "SET payload_codec_version = NULL WHERE key_hash = ?",
+                        (key_hash,),
+                    )
+                conn.execute(
+                    f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                    "SET law_disclosures_json = ? WHERE key_hash = ?",
+                    (sidecar, key_hash),
+                )
+
+        rrd._copy_pt1_equilibrium_rows(
+            (source,),
+            target,
+            require_capture_epoch_match=False,
+        )
+        assert_unknown_in_store(target, key_hash)
+        assert_cache_miss(
+            PT0DeterminismStore("replay", db_path=target),
+            "equilibrium_post_record",
+            key,
+        )
+        return
+
+    db_path = tmp_path / f"{consumer}.sqlite"
+    _put_c3a_payload(db_path, key, label)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET law_disclosures_json = ? WHERE key_hash = ?",
+            (malformed_raw, key_hash),
+        )
+
+    replay = PT0DeterminismStore("replay", db_path=db_path)
+    if consumer == "compact-admission":
+        with sqlite3.connect(db_path) as conn:
+            conn.row_factory = sqlite3.Row
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_codec_version = NULL WHERE key_hash = ?",
+                (key_hash,),
+            )
+            table_columns = rrd._pt1_table_columns(
+                conn,
+                PT1_EQUILIBRIUM_TABLE,
+            )
+            row = conn.execute(
+                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert row is not None
+        compact = rrd._admit_stored_row(
+            row,
+            store_kind="pt1",
+            scope="key",
+            key_only=True,
+            table_columns=table_columns,
+        )
+        assert compact is not None
+        assert compact.decoded_payload is None
+        assert not rrd._disclosures_known(compact.entry)
+    elif consumer == "copied-entry":
+        entry, decoded = replay._entry_for_key(
+            "equilibrium_post_record",
+            key,
+            key_bytes,
+            key_hash,
+            return_decoded=True,
+        )
+        assert entry is not None and decoded is not None
+        assert not rrd._disclosures_known(replay._entries[key_hash])
+        assert_cache_miss(replay, "equilibrium_post_record", key)
+    else:
+        assert consumer == "exact-admission"
+        assert_cache_miss(replay, "equilibrium_post_record", key)
+        assert not rrd._disclosures_known(replay._entries[key_hash])
+
+
 def test_pt1_interpolation_admits_duplicate_attached_rows_before_deduplication(
     tmp_path: Path,
 ) -> None:

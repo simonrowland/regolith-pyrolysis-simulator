@@ -608,7 +608,7 @@ def parse_stored_disclosure_field(
             return None
         try:
             raw = json.loads(raw)
-        except (TypeError, ValueError):
+        except (OverflowError, RecursionError, TypeError, ValueError):
             return None
         if raw is None:
             return None
@@ -618,7 +618,10 @@ def parse_stored_disclosure_field(
         return None
     measured: list[dict[str, Any]] = []
     for item in raw:
-        parsed = _well_formed_disclosure(item)
+        try:
+            parsed = _well_formed_disclosure(item)
+        except (OverflowError, RecursionError, TypeError, ValueError):
+            return None
         if parsed is None:
             return None
         measured.append(parsed)

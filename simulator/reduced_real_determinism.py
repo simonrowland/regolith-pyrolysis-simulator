@@ -1075,7 +1075,14 @@ def _melt_fO2_log_at_gate_key_reference_T(sim: Any, fO2_log: float) -> float:
 
 # Sentinel for "read the active computation, not an explicit payload".
 _FROM_COMPUTATION = object()
-_UNKNOWN_LAW_DISCLOSURES = object()
+
+
+@dataclasses.dataclass(frozen=True)
+class _UnknownLawDisclosures:
+    """Typed unknown that remains unknown when cache entries are copied."""
+
+
+_UNKNOWN_LAW_DISCLOSURES = _UnknownLawDisclosures()
 
 
 def _resolve_law_disclosures(
@@ -1112,8 +1119,11 @@ def _prefer_law_disclosures(
     existing_value = _law_disclosures_from_json(existing)
     incoming_value = _law_disclosures_from_json(incoming)
     if (
-        existing_value is _UNKNOWN_LAW_DISCLOSURES
-        or incoming_value is _UNKNOWN_LAW_DISCLOSURES
+        existing_value is not None
+        and not _disclosures_known({"law_disclosures": existing_value})
+    ) or (
+        incoming_value is not None
+        and not _disclosures_known({"law_disclosures": incoming_value})
     ):
         return _UNKNOWN_LAW_DISCLOSURES
     if existing_value is not None:
@@ -1122,13 +1132,13 @@ def _prefer_law_disclosures(
 
 
 def _law_disclosures_json(items: Any) -> str | None:
-    if items is _UNKNOWN_LAW_DISCLOSURES:
+    if items is not None and not _disclosures_known(
+        {"law_disclosures": items}
+    ):
         # Keep unknown distinct from SQL NULL; the decoder maps JSON null back
         # to this same typed unknown value.
         return "null"
     measured = _prefer_law_disclosures(None, items)
-    if measured is _UNKNOWN_LAW_DISCLOSURES:
-        return "null"
     if measured is None:
         return None
     return json.dumps(
@@ -1161,7 +1171,7 @@ def _law_disclosures_from_json(
 ) -> Any:
     from simulator.vapour_rail.run_disclosure import parse_stored_disclosure_field
 
-    if raw is _UNKNOWN_LAW_DISCLOSURES:
+    if isinstance(raw, _UnknownLawDisclosures):
         return _UNKNOWN_LAW_DISCLOSURES
     if raw is None:
         return None
@@ -1176,7 +1186,7 @@ def _law_disclosures_from_json(
             field="law_disclosures_json",
             invalid_json_is_corrupt=invalid_json_is_corrupt,
         )
-        if raw is _UNKNOWN_LAW_DISCLOSURES:
+        if isinstance(raw, _UnknownLawDisclosures):
             return _UNKNOWN_LAW_DISCLOSURES
         if raw is None or isinstance(raw, str):
             return _UNKNOWN_LAW_DISCLOSURES
@@ -1197,7 +1207,7 @@ def _disclosures_known(entry: Mapping[str, Any]) -> bool:
 
     from simulator.vapour_rail.run_disclosure import stored_disclosures_known
 
-    if entry.get("law_disclosures") is _UNKNOWN_LAW_DISCLOSURES:
+    if isinstance(entry.get("law_disclosures"), _UnknownLawDisclosures):
         return False
     return stored_disclosures_known(entry)
 
@@ -5789,6 +5799,20 @@ def _copy_pt1_equilibrium_rows(
                     continue
 
                 existing_admitted = planned_admission[key_hash]
+
+                def merge_disclosure_sidecar(
+                    base_row: Mapping[str, Any],
+                ) -> dict[str, Any]:
+                    merged = dict(base_row)
+                    merged_disclosures = _prefer_law_disclosures(
+                        existing_row.get("law_disclosures_json"),
+                        incoming_row.get("law_disclosures_json"),
+                    )
+                    merged["law_disclosures_json"] = _law_disclosures_json(
+                        merged_disclosures
+                    )
+                    return merged
+
                 if existing_admitted and incoming_admitted:
                     existing_identity = _pt1_cache_merge_identity(
                         existing_row,
@@ -5803,23 +5827,15 @@ def _copy_pt1_equilibrium_rows(
                             f"PT-1 cache collision while merging {key_hash}"
                         )
 
-                    def merge_stored_sidecars() -> dict[str, Any]:
-                        merged = dict(incoming_row)
-                        merged["repair_notices_json"] = monotonic_repair_notices_json(
+                    merged_sidecars = merge_disclosure_sidecar(incoming_row)
+                    merged_sidecars["repair_notices_json"] = (
+                        monotonic_repair_notices_json(
                             existing_row.get("repair_notices_json"),
                             incoming_row.get("repair_notices_json"),
                         )
-                        merged_disclosures = _prefer_law_disclosures(
-                            existing_row.get("law_disclosures_json"),
-                            incoming_row.get("law_disclosures_json"),
-                        )
-                        merged["law_disclosures_json"] = _law_disclosures_json(
-                            merged_disclosures
-                        )
-                        return merged
-
+                    )
                     merged_admission = _admit_stored_row(
-                        merge_stored_sidecars(),
+                        merged_sidecars,
                         store_kind="pt1",
                         validate_interpolation_domain=True,
                         scope="full",
@@ -5834,11 +5850,15 @@ def _copy_pt1_equilibrium_rows(
                     if merged_row != existing_row:
                         changed_rows[key_hash] = merged_row
                 elif existing_admitted:
-                    continue
+                    merged_row = merge_disclosure_sidecar(existing_row)
+                    planned_rows[key_hash] = merged_row
+                    if merged_row != existing_row:
+                        changed_rows[key_hash] = merged_row
                 else:
-                    planned_rows[key_hash] = incoming_row
+                    merged_row = merge_disclosure_sidecar(incoming_row)
+                    planned_rows[key_hash] = merged_row
                     planned_admission[key_hash] = incoming_admitted
-                    changed_rows[key_hash] = incoming_row
+                    changed_rows[key_hash] = merged_row
                     if key_hash in original_target_rows:
                         replaced += 1
 
