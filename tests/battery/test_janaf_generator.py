@@ -436,16 +436,27 @@ def test_janaf_gas_reference_boiling_point_shifts_from_1_bar_to_1_atm() -> None:
     assert bar.transition_temperatures_K[0] == atm.transition_temperatures_K[0]
     assert bar.transition_temperatures_K[0] == Decimal("370.980")
     sodium_shift = atm.transition_temperatures_K[1] - bar.transition_temperatures_K[1]
-    assert Decimal("1") < sodium_shift < Decimal("2")
+    # Clausius-Clapeyron shift δT ≈ R T_b² ln(P/P0) / ΔH, independent of
+    # _gas_reference_temperature_K. Printed Na ΔH is 97.022 kJ/mol.
+    from simulator.physical_constants import GAS_CONSTANT_DECIMAL
+
+    delta_h = Decimal("97022")
+    approx = (
+        GAS_CONSTANT_DECIMAL
+        * printed ** 2
+        * (one_atm / Decimal(100000)).ln()
+        / delta_h
+    )
+    assert Decimal("1.54") < approx < Decimal("1.56")
+    assert abs(sodium_shift - approx) < Decimal("0.01")
     schedule = generator._element_reference_schedule("Na")
     boiling = next(
         boundary
         for boundary in schedule.boundaries
         if boundary.gas_reference and boundary.temperature == printed
     )
-    assert atm.transition_temperatures_K[1] == generator._gas_reference_temperature_K(
-        boiling.temperature, boiling.enthalpy_J_per_mol, one_atm
-    )
+    assert boiling.enthalpy_J_per_mol == delta_h
+    assert atm.pressure_shift_refusals == ()
 
     potassium_bar = generator._element_reference_state("K", Decimal("298.15"))
     potassium_atm = generator._element_reference_state("K", Decimal("298.15"), one_atm)
@@ -455,6 +466,31 @@ def test_janaf_gas_reference_boiling_point_shifts_from_1_bar_to_1_atm() -> None:
     )
     assert potassium_bar.transition_temperatures_K[0] == potassium_atm.transition_temperatures_K[0]
     assert Decimal("1") < potassium_shift < Decimal("2")
+
+
+def test_gas_reference_shift_refusal_keeps_the_printed_temperature() -> None:
+    """A missing ΔH does not silently look like a successful 1 atm root."""
+
+    from simulator.battery.identity import atm_to_pa
+
+    printed = Decimal("1170.525")
+    temperature, reason = generator._gas_reference_temperature_K(
+        printed, None, atm_to_pa(1)
+    )
+    assert temperature == printed
+    assert reason is not None
+    assert reason.startswith("gas_reference_pressure_shift_refused")
+    assert "enthalpy missing or non-positive" in reason
+    moved, clean = generator._gas_reference_temperature_K(
+        printed, Decimal("97022"), atm_to_pa(1)
+    )
+    assert clean is None
+    assert moved > printed
+    unchanged, at_bar = generator._gas_reference_temperature_K(
+        printed, None, Decimal(100000)
+    )
+    assert unchanged == printed
+    assert at_bar is None
 
 
 def test_reference_phase_convention_is_flagged_and_element_rows_are_zero() -> None:

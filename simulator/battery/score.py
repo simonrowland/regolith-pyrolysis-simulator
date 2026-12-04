@@ -643,6 +643,11 @@ FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
 FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
 FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION = "mass_loss_assumption"
+# d-492. The notice kind stays ENGINE_MODEL_CAVEAT; these reason tokens are
+# the strata, so a stated JANAF element reference or a point within 25 K of
+# a reference transition leaves the compilation clean tier.
+FLAGGED_STRATUM_STATED_DEFAULT_JANAF = "stated_default_janaf"
+FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION = "near_reference_transition"
 
 
 @dataclass(frozen=True)
@@ -2710,6 +2715,17 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN)
     if NoticeKind.QUENCH_ALTERED.value in kinds:
         strata.append(FLAGGED_STRATUM_QUENCH_ALTERED)
+    if any(
+        isinstance(reason, str)
+        and "element_reference_schedule=stated_default_janaf" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT_JANAF)
+    if any(
+        isinstance(reason, str) and "near_reference_transition" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION)
     return tuple(strata)
 
 

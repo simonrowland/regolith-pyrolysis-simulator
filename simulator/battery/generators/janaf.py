@@ -32,7 +32,13 @@ from simulator.battery.identity import (
     _format_enthalpy_increment_subtype,
     log10K_from_delta_fG_kJ_mol,
 )
-from simulator.battery.migrate import dump_yaml, fill_identity, make_species, to_plain
+from simulator.battery.migrate import (
+    dump_yaml,
+    fill_identity,
+    formation_reaction_from_element_reactants,
+    make_species,
+    to_plain,
+)
 from simulator.battery.polymorph_dictionary import (
     JANAF_CRYSTAL_DICTIONARY,
     JANAF_CRYSTAL_TABLE_IDS,
@@ -308,6 +314,8 @@ class _Boundary:
     # Condensed-to-condensed boundaries leave both fields unused.
     gas_reference: bool = False
     enthalpy_J_per_mol: Decimal | None = None
+    # Set when a cited pressure could not move this gas-reference boundary.
+    pressure_shift_refused: str | None = None
 
 
 class ElementReferenceState(NamedTuple):
@@ -325,6 +333,9 @@ class ElementReferenceState(NamedTuple):
     note: str
     convention: bool
     transition_temperatures_K: tuple[Decimal, ...]
+    # Empty when every gas-reference boundary moved, or the pressure is 1 bar.
+    # Each string is why a cited pressure kept the printed 1 bar temperature.
+    pressure_shift_refusals: tuple[str, ...] = ()
 
 
 # d-492: flag a formation row when T is this close to any element transition.
@@ -1194,22 +1205,26 @@ def _gas_reference_temperature_K(
     is about 0.37 K); Na and K move farther because ΔH/RT is smaller. The
     neglected ΔCp over that 1.5 K moves the root by about 0.01 K.
 
-    A missing or non-positive ΔH keeps the printed temperature. Condensed
-    transitions are not passed here.
+    A missing or non-positive ΔH, or a non-positive denominator, keeps the
+    printed temperature and returns a refusal reason. Condensed transitions
+    are not passed here. The 1 bar pressure is not a refusal.
     """
 
-    if (
-        enthalpy_J_per_mol is None
-        or enthalpy_J_per_mol <= 0
-        or pressure_Pa == STANDARD_PRESSURE_PA
-        or printed_K <= 0
-    ):
-        return printed_K
+    if pressure_Pa == STANDARD_PRESSURE_PA or printed_K <= 0:
+        return printed_K, None
+    if enthalpy_J_per_mol is None or enthalpy_J_per_mol <= 0:
+        return printed_K, (
+            "gas_reference_pressure_shift_refused; "
+            "enthalpy missing or non-positive; kept printed 1 bar temperature"
+        )
     log_ratio = (pressure_Pa / STANDARD_PRESSURE_PA).ln()
     denominator = enthalpy_J_per_mol / printed_K - GAS_CONSTANT_DECIMAL * log_ratio
     if denominator <= 0:
-        return printed_K
-    return enthalpy_J_per_mol / denominator
+        return printed_K, (
+            "gas_reference_pressure_shift_refused; "
+            "denominator non-positive; kept printed 1 bar temperature"
+        )
+    return enthalpy_J_per_mol / denominator, None
 
 
 def _vaporization_enthalpy_J_per_mol(
@@ -1277,14 +1292,26 @@ def _boundaries_at_pressure(
     shifted: list[_Boundary] = []
     for boundary in schedule.boundaries:
         temperature = boundary.temperature
+        refused = None
         if boundary.gas_reference:
-            temperature = _gas_reference_temperature_K(
+            temperature, refused = _gas_reference_temperature_K(
                 boundary.temperature, boundary.enthalpy_J_per_mol, pressure_Pa
             )
-        shifted.append(replace(boundary, temperature=temperature))
+        shifted.append(
+            replace(boundary, temperature=temperature, pressure_shift_refused=refused)
+        )
     temperatures = [boundary.temperature for boundary in shifted]
     if temperatures != sorted(temperatures) or len(set(temperatures)) != len(temperatures):
-        return schedule.boundaries
+        reason = (
+            "gas_reference_pressure_shift_refused; "
+            "shifted boundaries would reorder; kept printed 1 bar temperatures"
+        )
+        return tuple(
+            replace(boundary, pressure_shift_refused=reason)
+            if boundary.gas_reference
+            else boundary
+            for boundary in schedule.boundaries
+        )
     return tuple(shifted)
 
 
@@ -1383,6 +1410,13 @@ def _element_reference_state(
 
     boundaries = _boundaries_at_pressure(schedule, pressure)
     transitions = tuple(boundary.temperature for boundary in boundaries)
+    pressure_shift_refusals = tuple(
+        dict.fromkeys(
+            boundary.pressure_shift_refused
+            for boundary in boundaries
+            if boundary.pressure_shift_refused
+        )
+    )
     table_prefix = f"{schedule.table_id} (ref)"
 
     def pack(
@@ -1393,7 +1427,13 @@ def _element_reference_state(
         convention: bool,
     ) -> ElementReferenceState:
         return ElementReferenceState(
-            species, atom_count, locator, note, convention, transitions
+            species,
+            atom_count,
+            locator,
+            note,
+            convention,
+            transitions,
+            pressure_shift_refusals,
         )
 
     if not schedule.lower_K <= temperature <= schedule.upper_K:
@@ -1556,8 +1596,7 @@ def _formation_basis_at_temperature(
             reason,
         )
 
-    terms = [ReactionTerm(product, Fraction(1))]
-    formation_elements: list[tuple[str, Species]] = []
+    reactants: list[tuple[str, Species, Fraction, Fraction]] = []
     reference_locator_key = []
     locator_notes = []
     convention_tables: list[tuple[str, str]] = []
@@ -1580,13 +1619,8 @@ def _formation_basis_at_temperature(
         if not species_state.is_value or reference_atom_count is None:
             unknown_reasons.append(species_state.reason or locator_note)
             continue
-        reference_species = species_state.value
-        formation_elements.append((element, reference_species))
-        terms.append(
-            ReactionTerm(
-                reference_species,
-                -Fraction(str(amount)) / reference_atom_count,
-            )
+        reactants.append(
+            (element, species_state.value, Fraction(str(amount)), reference_atom_count)
         )
 
     locator_note = "printed JANAF (ref) schedules: " + "; ".join(locator_notes)
@@ -1602,9 +1636,12 @@ def _formation_basis_at_temperature(
             tuple(convention_tables),
             transitions,
         )
+    reaction, formation_elements = formation_reaction_from_element_reactants(
+        product, reactants
+    )
     return _FormationBasis(
-        State.of(Reaction(tuple(terms))),
-        State.of(tuple(formation_elements)),
+        State.of(reaction),
+        State.of(formation_elements),
         key,
         locator_note,
         tuple(convention_tables),
@@ -3526,8 +3563,7 @@ def _formation_basis_with_condensed_elements(
     composition = formula_composition(formula)
     if composition is None:
         raise ValueError(f"JANAF formula {formula!r} has no parsed composition")
-    terms = [ReactionTerm(product, Fraction(1))]
-    formation_elements: list[tuple[str, Species]] = []
+    reactants: list[tuple[str, Species, Fraction, Fraction]] = []
     notes: list[str] = []
     extrapolated: list[tuple[str, str, Decimal, Decimal]] = []
     for element, amount in composition:
@@ -3540,7 +3576,6 @@ def _formation_basis_with_condensed_elements(
             if not state.is_value or atom_count is None:
                 raise ValueError(state.reason or locator_note)
             reference_species = state.value
-            table_id = locator_key[1]
             notes.append(f"{element}: {locator_note}")
         else:
             reference = janaf_liquid_element_reference_at_temperature(
@@ -3558,16 +3593,15 @@ def _formation_basis_with_condensed_elements(
                 notes[-1] += (
                     f"; Cp(l)-Cp(g) extrapolated from {low_K}–{high_K} K"
                 )
-        formation_elements.append((element, reference_species))
-        terms.append(
-            ReactionTerm(
-                reference_species,
-                -Fraction(str(amount)) / atom_count,
-            )
+        reactants.append(
+            (element, reference_species, Fraction(str(amount)), atom_count)
         )
+    reaction, formation_elements = formation_reaction_from_element_reactants(
+        product, reactants
+    )
     return _CondensedElementFormationBasis(
-        reaction=State.of(Reaction(tuple(terms))),
-        formation_elements=State.of(tuple(formation_elements)),
+        reaction=State.of(reaction),
+        formation_elements=State.of(formation_elements),
         locator_note="JANAF condensed-element references: " + "; ".join(notes),
         extrapolated_elements=tuple(extrapolated),
     )
