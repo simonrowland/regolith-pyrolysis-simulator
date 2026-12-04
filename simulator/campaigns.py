@@ -68,6 +68,18 @@ from simulator.state import (
     partial_pressure_exceeds_total,
 )
 
+CAMPAIGN_STOP_ENDPOINT_MET = "endpoint_met"
+CAMPAIGN_STOP_TIME_CAP = "time_cap"
+CAMPAIGN_STOP_REFUSED = "refused"
+CAMPAIGN_STOP_UNRECORDED = "stop_reason_unrecorded"
+CAMPAIGN_STOP_REASONS = frozenset({
+    CAMPAIGN_STOP_ENDPOINT_MET,
+    CAMPAIGN_STOP_TIME_CAP,
+    CAMPAIGN_STOP_REFUSED,
+    CAMPAIGN_STOP_UNRECORDED,
+})
+
+
 def campaign_evolves_terminal_oxygen(campaign_id: str) -> bool:
     """True when this campaign's hour-step routes credit O2 to a terminal account.
 
@@ -2883,7 +2895,10 @@ class CampaignManager:
         before that criterion. Refusals are not recorded here; they raise.
         """
 
-        if stop_reason not in ("endpoint_met", "time_cap"):
+        if stop_reason not in (
+            CAMPAIGN_STOP_ENDPOINT_MET,
+            CAMPAIGN_STOP_TIME_CAP,
+        ):
             raise ValueError(
                 "campaign stop_reason must be endpoint_met or time_cap, "
                 f"not {stop_reason!r}"
@@ -2960,7 +2975,9 @@ class CampaignManager:
                 raise ValueError("max_hours override must be numeric")
             max_h = float(raw_max_hours)
             if max_h > 0 and completed_campaign_hour >= max_h:
-                return self._end_at("time_cap", detail="max_hours")
+                return self._end_at(
+                    CAMPAIGN_STOP_TIME_CAP, detail="max_hours"
+                )
 
         if campaign == CampaignPhase.C0:
             from simulator.accounting.stage0_inventory import (
@@ -2994,7 +3011,9 @@ class CampaignManager:
                         self.c0_forecast_adjustment_notices
                     ),
                 )
-                return self._end_at("endpoint_met", detail="first_melt")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="first_melt"
+                )
 
             if self.c0_remaining_budget_exit is not None:
                 _target_T, ramp_C_per_hr = self.get_temp_target(
@@ -3010,7 +3029,9 @@ class CampaignManager:
                     ),
                     remaining_budget_exit=self.c0_remaining_budget_exit,
                 )
-                return self._end_at("endpoint_met", detail="remaining_budget")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="remaining_budget"
+                )
 
             if isinstance(prediction, Mapping):
                 exit_temperature_C = prediction.get('T_exit_C')
@@ -3037,7 +3058,9 @@ class CampaignManager:
                             self.c0_forecast_adjustment_notices
                         ),
                     )
-                    return self._end_at("endpoint_met", detail="computed_exit")
+                    return self._end_at(
+                        CAMPAIGN_STOP_ENDPOINT_MET, detail="computed_exit"
+                    )
 
             max_hold_hr = self._max_hold_hr(campaign)
             if completed_campaign_hour >= max_hold_hr:
@@ -3053,13 +3076,17 @@ class CampaignManager:
                         self.c0_forecast_adjustment_notices
                     ),
                 )
-                return self._end_at("time_cap", detail="maximum_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_TIME_CAP, detail="maximum_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.C0B:
             max_hold_hr = self._max_hold_hr(campaign)
             if completed_campaign_hour >= max_hold_hr:
-                return self._end_at("endpoint_met", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="max_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.C2A:
@@ -3093,9 +3120,13 @@ class CampaignManager:
                     unit='kg/hr',
                 )
                 if total_rate < threshold_kg_hr:
-                    return self._end_at("endpoint_met", detail="signal_depleted")
+                    return self._end_at(
+                        CAMPAIGN_STOP_ENDPOINT_MET, detail="signal_depleted"
+                    )
             if completed_campaign_hour >= max_hold_hr:
-                return self._end_at("time_cap", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_TIME_CAP, detail="max_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.C2A_STAGED:
@@ -3114,7 +3145,9 @@ class CampaignManager:
                         'reason': 'fixed_duration',
                         'campaign_hour': int(melt.campaign_hour),
                     }
-                    return self._end_at("endpoint_met", detail="fixed_duration")
+                    return self._end_at(
+                        CAMPAIGN_STOP_ENDPOINT_MET, detail="fixed_duration"
+                    )
                 return False
 
             if not stages:
@@ -3123,7 +3156,9 @@ class CampaignManager:
                         'reason': 'fixed_duration',
                         'campaign_hour': int(melt.campaign_hour),
                     }
-                    return self._end_at("endpoint_met", detail="fixed_duration")
+                    return self._end_at(
+                        CAMPAIGN_STOP_ENDPOINT_MET, detail="fixed_duration"
+                    )
                 return False
             stage_idx = min(
                 max(0, int(self._c2a_staged_stage_idx)),
@@ -3219,7 +3254,11 @@ class CampaignManager:
                 }
                 if final_stage:
                     return self._end_at(
-                        "endpoint_met" if depletion_complete else "time_cap",
+                        (
+                            CAMPAIGN_STOP_ENDPOINT_MET
+                            if depletion_complete
+                            else CAMPAIGN_STOP_TIME_CAP
+                        ),
                         detail=reason,
                     )
                 self._c2a_staged_stage_idx = stage_idx + 1
@@ -3235,7 +3274,9 @@ class CampaignManager:
                     'stage_idx': stage_idx,
                     'campaign_hour': int(melt.campaign_hour),
                 }
-                return self._end_at("time_cap", detail="max_hold_ceiling")
+                return self._end_at(
+                    CAMPAIGN_STOP_TIME_CAP, detail="max_hold_ceiling"
+                )
             return False
 
         elif campaign == CampaignPhase.C2B:
@@ -3282,9 +3323,13 @@ class CampaignManager:
                     unit='kg/hr',
                 )
                 if rate < threshold_kg_hr:
-                    return self._end_at("endpoint_met", detail="signal_depleted")
+                    return self._end_at(
+                        CAMPAIGN_STOP_ENDPOINT_MET, detail="signal_depleted"
+                    )
             if completed_campaign_hour >= max_hold_hr:
-                return self._end_at("time_cap", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_TIME_CAP, detail="max_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.C3_K:
@@ -3294,12 +3339,16 @@ class CampaignManager:
                     self._configured_max_hold_hr(campaign, 'C3_K', 'A_staged'),
                 ))
                 if completed_campaign_hour >= max(1, staged_hours):
-                    return self._end_at("endpoint_met", detail="staged_duration")
+                    return self._end_at(
+                        CAMPAIGN_STOP_ENDPOINT_MET, detail="staged_duration"
+                    )
             path_key = 'A' if record.path == 'A' else 'default'
             max_hold_hr = self._configured_max_hold_hr(
                 campaign, 'C3_K', path_key)
             if completed_campaign_hour >= max_hold_hr:
-                return self._end_at("endpoint_met", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="max_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.C3_NA:
@@ -3321,12 +3370,16 @@ class CampaignManager:
                     self._configured_max_hold_hr(campaign, 'C3_NA', 'A_staged'),
                 ))
                 if completed_campaign_hour >= max(1, staged_hours):
-                    return self._end_at("endpoint_met", detail="staged_duration")
+                    return self._end_at(
+                        CAMPAIGN_STOP_ENDPOINT_MET, detail="staged_duration"
+                    )
             path_key = 'A' if record.path == 'A' else 'default'
             max_hold_hr = self._configured_max_hold_hr(
                 campaign, 'C3_NA', path_key)
             if completed_campaign_hour >= max_hold_hr:
-                return self._end_at("endpoint_met", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="max_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.C4:
@@ -3462,14 +3515,16 @@ class CampaignManager:
                     window_low_C <= float(melt.temperature_C) <= window_high_C
                 ))
                 self.last_c4_termination = {
-                    'outcome': 'endpoint_met',
-                    'stop_reason': 'endpoint_met',
+                    'outcome': CAMPAIGN_STOP_ENDPOINT_MET,
+                    'stop_reason': CAMPAIGN_STOP_ENDPOINT_MET,
                     'species': 'Na',
                     'threshold_fraction_of_feed': na_limit_fraction,
                     'completed_window_hr': completed_window_hr,
-                    **residual_fields('endpoint_met'),
+                    **residual_fields(CAMPAIGN_STOP_ENDPOINT_MET),
                 }
-                return self._end_at("endpoint_met", detail="na_residual")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="na_residual"
+                )
             window_low_C, window_high_C = self._c4_temperature_window()
             requested_window_C = [window_low_C, window_high_C]
             acquisition_limit_hr, acquisition_limit_source = (
@@ -3521,7 +3576,7 @@ class CampaignManager:
                 ):
                     diagnostic = {
                         'outcome': C4_PREHEAT_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
-                        'stop_reason': 'time_cap',
+                        'stop_reason': CAMPAIGN_STOP_TIME_CAP,
                         'requested_window_C': requested_window_C,
                         'temperature_C': float(melt.temperature_C),
                         'elapsed_hours': completed_campaign_hour,
@@ -3539,15 +3594,16 @@ class CampaignManager:
                         diagnostic['binding_transport_state'] = dict(
                             transport_state
                         )
-                    diagnostic.update(residual_fields('time_cap'))
+                    diagnostic.update(residual_fields(CAMPAIGN_STOP_TIME_CAP))
                     self.last_c4_termination = diagnostic
                     return self._end_at(
-                        "time_cap", detail=C4_PREHEAT_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
+                        CAMPAIGN_STOP_TIME_CAP,
+                        detail=C4_PREHEAT_WALL_CLOCK_EXHAUSTED_REFUSAL_REASON,
                     )
                 if acquisition_elapsed_hr >= acquisition_limit_hr:
                     diagnostic = {
                         'outcome': C4_TARGET_WINDOW_ACQUISITION_REFUSAL_REASON,
-                        'stop_reason': 'time_cap',
+                        'stop_reason': CAMPAIGN_STOP_TIME_CAP,
                         'requested_window_C': requested_window_C,
                         'temperature_C': float(melt.temperature_C),
                         'elapsed_hours': acquisition_elapsed_hr,
@@ -3561,10 +3617,11 @@ class CampaignManager:
                         diagnostic['binding_transport_state'] = dict(
                             transport_state
                         )
-                    diagnostic.update(residual_fields('time_cap'))
+                    diagnostic.update(residual_fields(CAMPAIGN_STOP_TIME_CAP))
                     self.last_c4_termination = diagnostic
                     return self._end_at(
-                        "time_cap", detail=C4_TARGET_WINDOW_ACQUISITION_REFUSAL_REASON,
+                        CAMPAIGN_STOP_TIME_CAP,
+                        detail=C4_TARGET_WINDOW_ACQUISITION_REFUSAL_REASON,
                     )
                 return False
 
@@ -3631,7 +3688,9 @@ class CampaignManager:
                         'process_elapsed_hr': process_elapsed_hr,
                         **residual_fields('mg_signal_depleted'),
                     }
-                    return self._end_at("endpoint_met", detail="mg_signal_depleted")
+                    return self._end_at(
+                        CAMPAIGN_STOP_ENDPOINT_MET, detail="mg_signal_depleted"
+                    )
             if current_in_window and completed_window_hr >= max_hold_hr:
                 outcome = (
                     'max_hold_signal_not_depleted'
@@ -3640,15 +3699,15 @@ class CampaignManager:
                 )
                 self.last_c4_termination = {
                     'outcome': outcome,
-                    'stop_reason': 'time_cap',
+                    'stop_reason': CAMPAIGN_STOP_TIME_CAP,
                     'species': species,
                     'rate_kg_hr': float(rate) if rate is not None else None,
                     'threshold_kg_hr': threshold_kg_hr,
                     'completed_window_hr': completed_window_hr,
                     'process_elapsed_hr': process_elapsed_hr,
-                    **residual_fields('time_cap'),
+                    **residual_fields(CAMPAIGN_STOP_TIME_CAP),
                 }
-                return self._end_at("time_cap", detail=outcome)
+                return self._end_at(CAMPAIGN_STOP_TIME_CAP, detail=outcome)
 
             if process_elapsed_hr >= process_limit_hr:
                 # Preserve the specific wall-clock outcome:
@@ -3663,7 +3722,7 @@ class CampaignManager:
                 )
                 self.last_c4_termination = {
                     'outcome': cap_outcome,
-                    'stop_reason': 'time_cap',
+                    'stop_reason': CAMPAIGN_STOP_TIME_CAP,
                     'requested_window_C': requested_window_C,
                     'temperature_C': float(melt.temperature_C),
                     'elapsed_hours': process_elapsed_hr,
@@ -3672,13 +3731,13 @@ class CampaignManager:
                     'process_wall_clock_limit_source': process_limit_source,
                     'operator_max_hold_hr': float(max_hold_hr),
                     'current_in_window': bool(current_in_window),
-                    **residual_fields('time_cap'),
+                    **residual_fields(CAMPAIGN_STOP_TIME_CAP),
                 }
                 if transport_state is not None:
                     self.last_c4_termination['binding_transport_state'] = dict(
                         transport_state
                     )
-                return self._end_at("time_cap", detail=cap_outcome)
+                return self._end_at(CAMPAIGN_STOP_TIME_CAP, detail=cap_outcome)
             return False
 
         elif campaign == CampaignPhase.C5:
@@ -3717,7 +3776,9 @@ class CampaignManager:
                 )
             )
             if getattr(melt, 'mre_c5_ladder_complete', False):
-                return self._end_at("endpoint_met", detail="ladder_complete")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="ladder_complete"
+                )
             # The cell dispatches at the stage cap for every ladder hold, so
             # at-cap alone no longer discriminates; low-current only counts
             # as an endpoint signal on the FINAL declared rung (earlier
@@ -3749,9 +3810,13 @@ class CampaignManager:
             else:
                 melt.mre_low_current_hours = 0
             if melt.mre_low_current_hours >= consecutive_hours:
-                return self._end_at("endpoint_met", detail="low_current")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="low_current"
+                )
             if completed_campaign_hour >= max_hold_hr:
-                return self._end_at("time_cap", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_TIME_CAP, detail="max_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.C6:
@@ -3783,7 +3848,9 @@ class CampaignManager:
                     # The current at-target tick dispatched the provider before
                     # endpoint evaluation, so the operator wall clock can end
                     # C6 without misclassifying preheat as reaction hold.
-                    return self._end_at("time_cap", detail="operator_wall")
+                    return self._end_at(
+                        CAMPAIGN_STOP_TIME_CAP, detail="operator_wall"
+                    )
             if not at_hold_target:
                 return False
             completed_hold_hr = 1 + sum(
@@ -3805,15 +3872,21 @@ class CampaignManager:
             comp = melt.composition_wt_pct()
             refractory_pct = sum(comp.get(str(name), 0.0) for name in species)
             if completed_hold_hr >= min_hold_hr and refractory_pct < threshold_wt_pct:
-                return self._end_at("endpoint_met", detail="composition_endpoint")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="composition_endpoint"
+                )
             if completed_hold_hr >= max_hold_hr:
-                return self._end_at("time_cap", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_TIME_CAP, detail="max_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.C7_CA_ALUMINOTHERMIC:
             max_hold_hr = self._max_hold_hr(campaign)
             if completed_campaign_hour >= max_hold_hr:
-                return self._end_at("endpoint_met", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="max_hold"
+                )
             return False
 
         elif campaign == CampaignPhase.MRE_BASELINE:
@@ -3840,9 +3913,13 @@ class CampaignManager:
             else:
                 melt.mre_low_current_hours = 0
             if melt.mre_low_current_hours >= consecutive_hours:
-                return self._end_at("endpoint_met", detail="low_current")
+                return self._end_at(
+                    CAMPAIGN_STOP_ENDPOINT_MET, detail="low_current"
+                )
             if completed_campaign_hour >= max_hold_hr:
-                return self._end_at("time_cap", detail="max_hold")
+                return self._end_at(
+                    CAMPAIGN_STOP_TIME_CAP, detail="max_hold"
+                )
             return False
 
         if campaign in (CampaignPhase.IDLE, CampaignPhase.COMPLETE):

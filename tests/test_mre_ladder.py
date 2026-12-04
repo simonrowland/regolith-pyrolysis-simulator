@@ -25,13 +25,18 @@ def test_default_reference_metadata_refactor_pin():
     import json
     from engines.builtin.electrolysis_step import MRE_DECOMP_VOLTAGE_PROVENANCE
 
-    for value, digest in (
-        (MRE_DECOMP_VOLTAGE_PROVENANCE,
-         "2b404a0dba77b9106986c6f777204b65a048a76e3823f326a6dff76ec135692b"),
-        (mre_ladder.MRE_VOLTAGE_LADDER_FALLBACK,
-         "c819e9613adc6c0081d24c4a5d51faad6892da99497c74354ff75e73afb4864b"),
-    ):
-        assert hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest() == digest
+    actual = tuple(
+        hashlib.sha256(json.dumps(value, sort_keys=True).encode()).hexdigest()
+        for value in (
+            MRE_DECOMP_VOLTAGE_PROVENANCE,
+            mre_ladder.MRE_VOLTAGE_LADDER_FALLBACK,
+        )
+    )
+    expected = (
+        "79e80af50793ede3eadf38c35a88bd4f82b1dfc21e1643fbc4d74e1815015d97",
+        "3a0908cd6adaacbeedd0cd2e25158c876405ffd2c4a6f33062cc62da717b3f72",
+    )
+    assert actual == expected, actual
 
 
 def _repo_setpoints() -> dict:
@@ -274,6 +279,19 @@ def test_mre_liquid_standard_correction_and_metastable_notice(oxide, drop_V):
     assert "metastable_liquid_standard" in ref.status
     assert "authority_level=extrapolated" in ref.status
     assert "certified_band_K=[" in ref.status
+    if oxide == "SiO2":
+        # MRE remaps SiO2 to the quartz-II O-037/O-038 pair; JANAF O-038's
+        # 1696.000 K "II <--> LIQUID" marker is its accepted lower boundary.
+        assert "certified_band_K=[1696," in ref.status
+        # O-037 p. 37 / folio 1753 prints Δ_fus H°=7.699 +/- 0.8 kJ/mol.
+        # Its propagated dS sigma is 0.8*1000/1696; at 1473.15 K,
+        # dG sigma is 0.8*abs(1-1473.15/1696)=0.1051179245... kJ/mol.
+        assert "dS_fus_sigma=0.4716981132075471698113207547 J/(mol K)" in (
+            ref.status
+        )
+        assert "dG_fus_sigma=0.1051179245283018867924528302 kJ/mol" in (
+            ref.status
+        )
     # The source-frame voltage is provenance; the gate shares liquid E0.
     assert mre_ladder._mre_raw_graph_requirement(ref, ref.voltage) == ref.voltage
 
@@ -283,6 +301,31 @@ def test_already_liquid_mre_segments_need_no_fusion_correction(oxide):
     ref = mre_ladder.mre_decomposition_voltage_reference(oxide, temperature_K=1873.15)
     assert ref.voltage == ref.raw_graph_voltage_V
     assert ref.status == "ok"
+
+
+def test_mre_keeps_natural_liquid_status_separate_from_certification_at_1695_9_K():
+    from decimal import Decimal
+    from simulator.reference_data.janaf import janaf_fusion_energy
+
+    temperature = Decimal("1695.9")
+    fusion = janaf_fusion_energy("SiO2(II)", temperature)
+    assert fusion.liquid_status == "natural"
+    assert fusion.liquid_standard_certification == "outside"
+    assert fusion.liquid_standard_certified_band_K is not None
+    assert fusion.liquid_standard_certified_band_K[0] == Decimal("1696")
+
+    reference = mre_ladder.mre_decomposition_voltage_reference(
+        "SiO2", temperature_K=float(temperature)
+    )
+    assert reference is not None
+    assert reference.authoritative is False
+    assert reference.status.startswith("out_of_domain:natural_liquid_standard;")
+    assert "liquid_status=natural" in reference.status
+    assert "liquid_standard_certification=outside" in reference.status
+    assert "certified_band_K=[1696," in reference.status
+    assert f"mismatch_interpretation={fusion.mismatch_interpretation}" in (
+        reference.status
+    )
 
 
 def test_missing_fusion_input_refuses_without_static_fallback(monkeypatch):

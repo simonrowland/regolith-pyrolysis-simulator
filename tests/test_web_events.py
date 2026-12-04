@@ -27,7 +27,7 @@ from simulator.config import load_config_bundle
 from simulator.melt_backend.base import InternalAnalyticalBackend
 from simulator.recipe_io import load_recipe_patch, read_recipe_metadata, write_recipe_patch
 from simulator.runner import PyrolysisRun, build_per_hour_summary
-from simulator.session import drive_auto_apply
+from simulator.session import SimSession, drive_auto_apply
 from simulator.state import CampaignPhase, DecisionPoint, DecisionType, EvaporationFlux
 from web.events import (
     BackendUnavailableError,
@@ -3852,6 +3852,52 @@ def _terminal_runner_document(status: str) -> dict[str, object]:
             "authoritative_for_requested_vapor_pressure": False,
         },
     }
+
+
+@pytest.mark.parametrize(
+    ("status", "reason", "refusal_diagnostic"),
+    [
+        pytest.param("partial", "cancelled", None, id="cancelled"),
+        pytest.param(
+            "refused",
+            "typed_refusal",
+            {"status": "refused", "reason": "test refusal"},
+            id="refused",
+        ),
+        pytest.param(
+            "partial",
+            "campaign_did_not_end:C0",
+            None,
+            id="incomplete",
+        ),
+    ],
+)
+def test_zero_step_web_projection_omits_hour_budget_flag(
+    status,
+    reason,
+    refusal_diagnostic,
+):
+    projector = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    session = SimSession()
+    session.start(projector._session_config(), backend=backend)
+
+    payload = web_events._full_runner_payload(
+        session,
+        projector=projector,
+        status=status,
+        reason=reason,
+        error_message="",
+        refusal_diagnostic=refusal_diagnostic,
+    )
+
+    assert payload["status"] == status
+    assert "run_flags" not in payload["run_metadata"]
 
 
 def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):

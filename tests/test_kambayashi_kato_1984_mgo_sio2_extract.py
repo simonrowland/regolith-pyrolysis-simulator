@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import json
 from collections import Counter
 from decimal import Decimal
 
@@ -367,9 +368,9 @@ def test_legacy_ratio_only_method_mutation_breaks_the_migration_contract(monkeyp
     ),
 )
 def test_unnamed_silica_reference_uses_janaf_owner_after_migration(source_name: str) -> None:
-    from simulator.battery.enums import Polymorph
+    from simulator.battery.enums import Engine, Phase, Polymorph
     from simulator.battery.score import (
-        _inferred_reference_polymorph,
+        REFERENCE_POLYMORPH_INFERRED_REASON,
         fusion_comparison_reference,
     )
 
@@ -387,11 +388,15 @@ def test_unnamed_silica_reference_uses_janaf_owner_after_migration(source_name: 
     assert rows
     for row in rows:
         assert row.identity.reference_state.value.endmember.polymorph.is_unknown
-        scored = fusion_comparison_reference(row)
-        assert _inferred_reference_polymorph(scored.notices) is Polymorph.CRISTOBALITE_HIGH
-        assert any(
-            notice.reason.startswith(
-                "reference_polymorph_inferred_stable_phase:"
-            )
+        scored = fusion_comparison_reference(row, engine=Engine.OPENIMCC)
+        notice = next(
+            notice
             for notice in scored.notices
+            if notice.reason.startswith(
+                f"{REFERENCE_POLYMORPH_INFERRED_REASON}:"
+            )
         )
+        inference = json.loads(notice.reason.split(":", 1)[1])
+        assert inference["phase"] == Polymorph.CRISTOBALITE_HIGH.value
+        assert scored.identity.reference_state.value.endmember.phase.value is Phase.L
+        assert scored.value.point != row.value.point

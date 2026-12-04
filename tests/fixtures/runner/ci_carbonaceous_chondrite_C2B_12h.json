@@ -1000,7 +1000,42 @@
         "S": 0.0
       },
       "closed": true
-    }
+    },
+    "run_flags": [
+      {
+        "kind": "run_diagnostic",
+        "code": "run_hour_budget_exhausted_mid_campaign",
+        "detail": {
+          "campaign": "C2B",
+          "steps": 12,
+          "limit": 12,
+          "simulated_hours": 12,
+          "hours_run_in_campaign": 12,
+          "at_campaign_boundary": false,
+          "just_completed_campaign": null,
+          "successors_not_reached": [
+            "C3_K",
+            "C3_NA"
+          ],
+          "upcoming_decision": {
+            "decision_type": "BRANCH_ONE_TWO",
+            "options": [
+              "two",
+              "one"
+            ],
+            "context": "Branch Two (preferred): C4 Mg pyrolysis + final C2A boiloff. Branch One (fallback): skip C4 and complete pyrolysis-only when optional C5/MRE is disabled."
+          },
+          "decision_dependent": {
+            "decision_id": "BRANCH_ONE_TWO"
+          },
+          "configured_limits": {
+            "max_hold_hr": 20,
+            "max_target_acquisition_hr": null,
+            "max_hours_override": null
+          }
+        }
+      }
+    ]
   },
   "final_state": {
     "process.cleaned_melt": {

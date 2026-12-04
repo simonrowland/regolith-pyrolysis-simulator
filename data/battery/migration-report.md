@@ -1,15 +1,15 @@
 # Battery v2.1 migration report
 
-rows in: 94841
-records out (observations): 194210
-works: 862
-experiments: 8146
-queue size: 124883
-queue backlog: 100477
+rows in: 94899
+records out (observations): 194268
+works: 863
+experiments: 8148
+queue size: 124941
+queue backlog: 100535
 reference inputs: 24406
 identical-payload dedupe aliases: 342
 metadata files: 50
-index sources: 861
+index sources: 862
 hard issues: 542
 
 ## Unavailable input work census
@@ -204,10 +204,10 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 
 | count | spec | measured |
 |---|---:|---:|
-| citations | 147 | 855 (mismatch) |
+| citations | 147 | 856 (mismatch) |
 | doi_works | 56 | 460 (mismatch) |
-| no_doi_works | 91 | 402 (mismatch) |
-| admission_statuses | 374 | 32628 (mismatch) |
+| no_doi_works | 91 | 403 (mismatch) |
+| admission_statuses | 374 | 32686 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
 | series | 60 | 2410 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1921 (mismatch) |
@@ -19603,6 +19603,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/ref-052-na-o-gas.yaml` | 1 | 1 | 5 | 0 |
 | `data/literature/extracts/rego-1985-na2o-sio2-transpiration.yaml` | 93 | 93 | 93 | 0 |
 | `data/literature/extracts/rego-1988-silicate-na2o-activities.yaml` | 85 | 85 | 0 | 0 |
+| `data/literature/extracts/rein-chipman-1965-sio2-cao-mgo-al2o3.yaml` | 58 | 58 | 58 | 0 |
 | `data/literature/extracts/reiss-2019-thermal-extraction-nulht2m.yaml` | 10 | 10 | 51 | 0 |
 | `data/literature/extracts/related-beerkens-1986-deposits-condensation-thesis.yaml` | 17 | 66 | 59 | 0 |
 | `data/literature/extracts/renggli-2022-te-evaporation.yaml` | 1 | 36 | 1 | 0 |
@@ -19993,11 +19994,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 324456
+advisory issues: 324458
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 324456 |
+| `identity_incomplete` | 324458 |
 
 ## Notices
 

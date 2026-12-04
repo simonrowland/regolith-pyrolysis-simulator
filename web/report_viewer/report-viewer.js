@@ -737,6 +737,51 @@ function panelRegistry() {
   return Array.isArray(globalThis.ReportPanels) ? globalThis.ReportPanels : [];
 }
 
+function appendRunDiagnostics(container, artifact) {
+  const knownFlagCodes = new Set([
+    "run_hour_budget_exhausted_mid_campaign",
+    "campaign_time_cap_unconverged",
+    "c4_time_capped_without_na_endpoint",
+  ]);
+  const metadata = artifact?.terminal?.run_metadata || {};
+  const runFlags = Array.isArray(metadata.run_flags)
+    ? metadata.run_flags
+    : metadata.run_flags == null ? [] : [metadata.run_flags];
+  const campaignStops = Array.isArray(metadata.campaign_stops)
+    ? metadata.campaign_stops
+    : [];
+  const entries = runFlags.map((flag) => ({ campaign: null, flag }));
+  for (const stop of campaignStops) {
+    for (const flag of Array.isArray(stop?.flags) ? stop.flags : []) {
+      entries.push({ campaign: stop.campaign, flag });
+    }
+  }
+  if (!entries.length) return;
+
+  const sectionElement = document.createElement("section");
+  sectionElement.className = "card";
+  const title = document.createElement("h2");
+  title.textContent = "Run diagnostics";
+  sectionElement.appendChild(title);
+  const list = document.createElement("ul");
+  for (const { campaign, flag } of entries) {
+    const item = document.createElement("li");
+    const code = flag && typeof flag === "object" && !Array.isArray(flag)
+      ? flag.code
+      : null;
+    const detail = flag && typeof flag === "object" && !Array.isArray(flag)
+      ? flag.detail
+      : null;
+    const text = knownFlagCodes.has(code)
+      ? `${code}${detail === undefined ? "" : `: ${JSON.stringify(detail)}`}`
+      : typeof flag === "string" ? flag : JSON.stringify(flag);
+    item.textContent = campaign ? `${campaign} · ${text}` : text;
+    list.appendChild(item);
+  }
+  sectionElement.appendChild(list);
+  container.appendChild(sectionElement);
+}
+
 function panelSectionsHtml(artifact, rows, spans, energy) {
   return panelRegistry().map((panel, index) => {
     // Read the id BEFORE the try: a null entry made the catch block itself
@@ -847,6 +892,7 @@ function render(artifact) {
     panelSectionsHtml(artifact, rows, spans, energy) +
     costSection(artifact, energy) + provenanceSection(artifact) +
     `<footer class="footer"><span>Frozen flatfile report · engine-free · artifact-only rendering</span><a href="./settings.html${RUN_QUERY}">Captured settings</a><span class="mono">${esc(artifact.header.run_id)}</span></footer>`;
+  appendRunDiagnostics($("#report"), artifact);
   if (rows.length) {
     const stepper = $("#stepper");
     stepper.addEventListener("input", () => renderCurrent(artifact, Number(stepper.value)));

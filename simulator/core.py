@@ -76,6 +76,9 @@ from simulator.backend_names import (
     C0_FORECAST_ENGINE_NAMES,
     canonical_backend_name,
 )
+from simulator.run_diagnostics import (
+    guard_run_diagnostic,
+)
 
 class RefusalStateSnapshotError(TypeError):
     """Typed refusal when rollback state contains an unsupported proxy graph."""
@@ -16510,6 +16513,13 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
     def _capture_campaign_summary(self, campaign_name: str) -> dict:
         """Capture a summary of what happened during the just-completed campaign."""
+        from simulator.campaigns import (
+            CAMPAIGN_STOP_ENDPOINT_MET,
+            CAMPAIGN_STOP_REFUSED,
+            CAMPAIGN_STOP_TIME_CAP,
+            CAMPAIGN_STOP_UNRECORDED,
+        )
+
         duration_h = self.melt.hour - self._campaign_start_hour + 1
         end_mass = self.melt.total_mass_kg
         mass_lost = self._campaign_start_mass - end_mass
@@ -16550,8 +16560,6 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             summary['c7_product_report'] = dict(
                 getattr(self, '_c7_product_report', {}) or {})
         elif campaign_name == 'C4':
-            summary['c4_termination'] = dict(
-                getattr(self.campaign_mgr, 'last_c4_termination', {}) or {})
             c4_refusal = dict(
                 getattr(self, '_last_c4_refusal_diagnostic', {}) or {})
             if c4_refusal:
@@ -16572,15 +16580,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 summary['c2a_staged_termination'] = dict(staged)
         # Every completed step names endpoint_met, time_cap, or refused.
         # A missing token stays stop_reason_unrecorded. It is not endpoint_met.
-        stop_reason = 'stop_reason_unrecorded'
+        stop_reason = CAMPAIGN_STOP_UNRECORDED
         stop_detail = None
         refusal = None
         if campaign_name == 'C4':
             refusal = getattr(self, '_last_c4_refusal_diagnostic', None)
         elif campaign_name == 'C6':
             refusal = getattr(self, '_last_c6_refusal_diagnostic', None)
-        if isinstance(refusal, Mapping) and refusal.get('status') == 'refused':
-            stop_reason = 'refused'
+        if (
+            isinstance(refusal, Mapping)
+            and refusal.get('status') == CAMPAIGN_STOP_REFUSED
+        ):
+            stop_reason = CAMPAIGN_STOP_REFUSED
             diagnostic = refusal.get('diagnostic')
             if isinstance(diagnostic, Mapping):
                 stop_detail = (
@@ -16594,13 +16605,124 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             recorded = getattr(self.campaign_mgr, 'last_campaign_stop', None)
             if isinstance(recorded, Mapping):
                 token = str(recorded.get('stop_reason') or '')
-                if token in ('endpoint_met', 'time_cap', 'refused'):
+                if token in (
+                    CAMPAIGN_STOP_ENDPOINT_MET,
+                    CAMPAIGN_STOP_TIME_CAP,
+                    CAMPAIGN_STOP_REFUSED,
+                ):
                     stop_reason = token
                     stop_detail = recorded.get('detail')
         summary['stop_reason'] = stop_reason
         if stop_detail:
             summary['stop_detail'] = str(stop_detail)
         return summary
+
+    def _attach_campaign_stop_flags(
+        self,
+        summary: dict[str, Any],
+        campaign_name: str,
+        *,
+        successor: CampaignPhase | None,
+        pending_decision: Any | None,
+    ) -> None:
+        from simulator.campaigns import CAMPAIGN_STOP_TIME_CAP
+
+        c4_termination_unresolved = None
+        if campaign_name == 'C4':
+            c4_refusal = summary.get('c4_refusal_diagnostic', {})
+
+            def _capture_c4_termination() -> dict[str, Any]:
+                termination = getattr(
+                    self.campaign_mgr,
+                    'last_c4_termination',
+                    None,
+                )
+                if termination is None and c4_refusal:
+                    return {'termination': {}}
+                if not isinstance(termination, Mapping) or not termination:
+                    raise TypeError('invalid C4 termination metadata')
+                return {'termination': copy.deepcopy(termination)}
+
+            captured_termination = guard_run_diagnostic(
+                _capture_c4_termination
+            )
+            if (
+                isinstance(captured_termination, Mapping)
+                and 'termination' in captured_termination
+            ):
+                summary['c4_termination'] = captured_termination[
+                    'termination'
+                ]
+            else:
+                summary['c4_termination'] = {}
+                c4_termination_unresolved = captured_termination
+
+        stop_reason = summary.get('stop_reason')
+        flags: list[dict[str, Any]] = []
+        if stop_reason == CAMPAIGN_STOP_TIME_CAP:
+            def _campaign_time_cap_flag() -> dict[str, Any]:
+                successor_name = (
+                    successor.name
+                    if successor is not None
+                    and successor is not CampaignPhase.COMPLETE
+                    else None
+                )
+                detail: dict[str, Any] = {
+                    'campaign': campaign_name,
+                    'stop_detail': summary.get('stop_detail'),
+                    'successor': successor_name,
+                }
+                if pending_decision is not None:
+                    detail['pending_decision'] = (
+                        pending_decision.decision_type.name
+                    )
+                return {
+                    'kind': 'campaign_stop',
+                    'code': 'campaign_time_cap_unconverged',
+                    'detail': detail,
+                }
+
+            flags.append(guard_run_diagnostic(_campaign_time_cap_flag))
+        if c4_termination_unresolved is not None:
+            flags.append(c4_termination_unresolved)
+        if (
+            stop_reason == CAMPAIGN_STOP_TIME_CAP
+            and campaign_name == 'C4'
+        ):
+            def _c4_time_cap_flag() -> dict[str, Any]:
+                termination = getattr(
+                    self.campaign_mgr,
+                    'last_c4_termination',
+                    None,
+                )
+                if not isinstance(termination, Mapping):
+                    raise TypeError('invalid C4 termination metadata')
+                residual = termination['residual_melt']
+                if not isinstance(residual, Mapping):
+                    raise TypeError('invalid C4 residual metadata')
+                residual_na_kg = residual['Na_kg']
+                threshold = termination['na_endpoint_threshold_atom_mol']
+                for value in (residual_na_kg, threshold):
+                    if (
+                        isinstance(value, bool)
+                        or not isinstance(value, (int, float))
+                        or not math.isfinite(value)
+                    ):
+                        raise TypeError(
+                            'C4 endpoint diagnostics must be finite numbers'
+                        )
+                return {
+                    'kind': 'campaign_stop',
+                    'code': 'c4_time_capped_without_na_endpoint',
+                    'detail': {
+                        'residual_Na_kg': residual_na_kg,
+                        'na_endpoint_threshold_atom_mol': threshold,
+                    },
+                }
+
+            flags.append(guard_run_diagnostic(_c4_time_cap_flag))
+        if flags:
+            summary['flags'] = flags
 
     def campaign_endpoint_refused(self) -> bool:
         """True when a typed C4 endpoint refusal latched this batch non-resumably.
@@ -17422,31 +17544,42 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             or self._check_campaign_endpoint(evap_flux)
         )
         if campaign_done:
-            # Capture campaign summary before transitioning
             finishing_campaign = self.melt.campaign.name
+
+            # Preserve the green ordering: the established summary capture
+            # runs before routing mutates the batch path or scoped overrides.
             self._last_campaign_summary = self._capture_campaign_summary(
-                finishing_campaign)
+                finishing_campaign,
+            )
 
             # C4 typed endpoint refusal is non-resumable: capture the
             # summary, never open a pending decision, and never start a
             # later campaign (C4 refusal must not AUTO_APPLY into C6).
             # C6 thermite/window refusal is campaign-scoped (boilrump):
             # advance to the configured next campaign in the batch.
-            if self._c4_campaign_refused:
-                next_campaign = None
-                pending_decision = None
-                self.pending_decision = None
-                self.paused_for_decision = False
-            else:
-                next_campaign = self.campaign_mgr.get_next_campaign(
-                    self.melt.campaign, self.record)
-                if next_campaign == CampaignPhase.COMPLETE:
-                    complete_after_snapshot = True
+            try:
+                if self._c4_campaign_refused:
                     next_campaign = None
-                elif next_campaign is None:
-                    # Decision needed before proceeding
-                    pending_decision = self.campaign_mgr.get_decision(
+                    pending_decision = None
+                    self.pending_decision = None
+                    self.paused_for_decision = False
+                else:
+                    next_campaign = self.campaign_mgr.get_next_campaign(
                         self.melt.campaign, self.record)
+                    if next_campaign == CampaignPhase.COMPLETE:
+                        complete_after_snapshot = True
+                        next_campaign = None
+                    elif next_campaign is None:
+                        # Decision needed before proceeding
+                        pending_decision = self.campaign_mgr.get_decision(
+                            self.melt.campaign, self.record)
+            finally:
+                self._attach_campaign_stop_flags(
+                    self._last_campaign_summary,
+                    finishing_campaign,
+                    successor=next_campaign,
+                    pending_decision=pending_decision,
+                )
 
         backend_transition = getattr(equilibrium, 'ledger_transition', None)
         backend_controls_metal_phase = (

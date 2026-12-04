@@ -60,9 +60,11 @@ from simulator.battery.records import (
     Value,
     phase_token,
 )
+import simulator.reference_data.janaf as janaf_owner
 from simulator.reference_data.janaf import (
     COMPILATION_ROLE,
     ELEMENT_SYMBOLS,
+    JANAF_R_J_MOL_K,
     GRID_ORDER_REASON,
     GRID_RANGE_REASON,
     NIST_TAIL_DFH_ABSENCE_REPAIR,
@@ -88,13 +90,11 @@ from simulator.reference_data.janaf import (
 from simulator.reference_data.janaf import (
     JANAFFusionEnergy,
     _bracketed_signed_roots,
-    _ACCEPTED_MELTING_K,
     _FUSION_NODE_SET_SHA256,
     _FUSION_TABLES,
     _checked_fusion_table_rows,
     _fusion_missing_gibbs_temperatures,
     _fusion_table_points,
-    _janaf_fusion_energy_for_pair,
     janaf_fusion_energy,
 )
 from simulator.physical_constants import BAR_PA_DECIMAL
@@ -109,8 +109,10 @@ STANDARD_PRESSURE_PA = BAR_PA_DECIMAL
 # J mol^-1 K^-1 (Cohen & Taylor 1973 / CODATA 1973). The same page's
 # right-hand column notes that tables issued since the Third Edition
 # use 1986 CODATA; the printed constants table, and the log Kf column
-# identity against it, keep 8.31441. Do not substitute CODATA 2018.
-JANAF_R_J_PER_MOL_K = Decimal("8.31441")
+# identity against it, keep 8.31441. Do not substitute CODATA 2018. The
+# literal is owned by reference_data.janaf; this module preserves its public
+# generator constant name as an alias.
+JANAF_R_J_PER_MOL_K = JANAF_R_J_MOL_K
 MERGED_FORMATION_REFUSAL_REASON = (
     "NIST's rendering drops minus signs in space-joined formation fields; "
     "a nonzero printed token is sign-ambiguous"
@@ -3011,16 +3013,16 @@ def janaf_fusion_entropy(
 ) -> tuple[Decimal, Decimal | None]:
     """Return ΔS_fus(T) and its Gibbs crossing when it can be determined."""
 
-    delta_s, crossing, _crossing_error = _janaf_fusion_entropy_with_crossing_reason(
+    delta_s, verdict, _crossing_error = _janaf_fusion_entropy_with_crossing_reason(
         oxide, temperature_K, polymorph
     )
-    return delta_s, crossing
+    return delta_s, None if verdict is None else verdict.crossing_K
 
 
 def _janaf_fusion_entropy_with_crossing_reason(
     oxide: str, temperature_K: Decimal, polymorph: Polymorph | None = None
-) -> tuple[Decimal, Decimal | None, str | None]:
-    """Return ΔS_fus(T), its crossing when available, and any failure reason."""
+) -> tuple[Decimal, JANAFFusionEnergy | None, str | None]:
+    """Return ΔS_fus(T), its fusion verdict when available, and any failure."""
 
     solid_id, liquid_id = _fusion_table_pair(oxide, polymorph)
     solid, _solid_sha, solid_missing = _fusion_entropy_points(solid_id)
@@ -3042,12 +3044,12 @@ def _janaf_fusion_entropy_with_crossing_reason(
         - _interpolate_table_points(solid, temperature_K, extrapolate=True)
     )
     try:
-        crossing = _janaf_fusion_energy_for_pair(
+        verdict = janaf_owner._janaf_fusion_energy_for_pair(
             oxide, solid_id, liquid_id, temperature_K
-        ).melting_temperature_K
+        )
     except (KeyError, ValueError) as exc:
         return delta_s, None, str(exc)
-    return delta_s, crossing, None
+    return delta_s, verdict, None
 
 
 @dataclass(frozen=True)
