@@ -362,7 +362,7 @@ def test_payload_markdown_and_summary_use_the_verified_panel_sidecar(
         hostname="payload-writer-test",
     )
     summary_path = battery / "score-summary.json"
-    score_module._write_headline_summary_from_payloads_json(
+    score_module.write_headline_summary_from_payloads_json(
         rows,
         summary_path,
         engines=(Engine.INTERNAL_ANALYTICAL,),
