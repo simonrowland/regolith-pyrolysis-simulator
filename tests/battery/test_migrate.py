@@ -16553,6 +16553,9 @@ def test_calorie_conventions_remain_distinct_and_unknown_variants_refuse() -> No
         Decimal("1"), Quantity.CP, "cal/mol/K"
     ) == (Decimal("4.184"), "thermochemical_calorie_to_J_exact")
     assert _convert_compilation_amount(
+        Decimal("1"), Quantity.ENTROPY_OF_FUSION, "J/(mol K)"
+    ) == (Decimal("1"), "identity:J_per_mol_K")
+    assert _convert_compilation_amount(
         Decimal("1"), Quantity.H_MINUS_H298, "cal_IT/mol"
     ) == (Decimal("0.0041868"), "international_table_calorie_to_kJ_exact")
     assert _convert_compilation_amount(
