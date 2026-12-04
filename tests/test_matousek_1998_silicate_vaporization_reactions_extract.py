@@ -1,14 +1,17 @@
 from __future__ import annotations
 
+from copy import deepcopy
 from pathlib import Path
 
 import yaml
 
-from simulator.battery.enums import Quantity
+from simulator.battery.enums import Engine, Quantity
 from simulator.battery.migrate import REPO_ROOT
+from simulator.battery.score import predict_with_engine
 from simulator.battery.validate import validate_corpus
 from simulator.yaml_cache import YAML12SafeLoader, yaml_mapping_source_issues
 from tests.battery.test_migrate import _migrate_real_extract
+from tests.battery.factories import migrate_one_extract
 
 
 EXTRACT_NAME = "matousek-1998-silicate-vaporization-reactions.yaml"
@@ -180,3 +183,66 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
         residuals=None,
     )
     assert validation.hard_issues == ()
+
+
+def test_pure_hydroxide_reservoir_migrates_and_removing_it_restores_refusal(
+    tmp_path: Path,
+) -> None:
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    source_row = document["species"]["KOH"]["observations"][0]
+    assert source_row["values"]["reservoir_as_printed"] == "pure hydroxides"
+    pin = next(
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("path", "").startswith("species.KOH.")
+        and sample.get("path", "").endswith("values.reservoir_as_printed")
+    )
+    assert pin["value"] == "pure hydroxides"
+
+    migrator = migrate_one_extract(REPO_ROOT, EXTRACT, index={}, aliases={})
+    migrator.finalize()
+    migrated = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.observation_id.startswith(
+            f"{document['source_id']}::{source_row['observation_id']}"
+        )
+    )
+    assert migrated.identity.reservoir.is_value
+    assert migrated.identity.reservoir.value.formula == "KOH"
+    prediction = predict_with_engine(Engine.VAPOROCK, migrated)
+    assert prediction.refusal_detail.get("reason") != (
+        "composition_not_stated_pure_reservoir"
+    )
+
+    mutated = deepcopy(document)
+    mutated_row = mutated["species"]["KOH"]["observations"][0]
+    for field in ("reservoir_formula", "reservoir", "reservoir_as_printed"):
+        mutated_row["values"].pop(field)
+    mutated_row["values"].pop("pressure_label_as_printed")
+    mutated_row["values"].pop("gas_basis")
+    mutated["fidelity_samples"] = [
+        sample
+        for sample in mutated["fidelity_samples"]
+        if not sample.get("path", "").startswith("species.KOH.")
+        or not sample.get("path", "").endswith("values.reservoir_as_printed")
+    ]
+    root = tmp_path / "mutated"
+    path = root / "data/literature/extracts" / EXTRACT.name
+    path.parent.mkdir(parents=True)
+    path.write_text(yaml.safe_dump(mutated, sort_keys=False), encoding="utf-8")
+    mutated_migrator = migrate_one_extract(
+        root, path, index={document["source_id"]: dict(document["source"])}, aliases={}
+    )
+    mutated_migrator.finalize()
+    mutated_row = next(
+        row
+        for row in mutated_migrator.result.observations.values()
+        if row.observation_id.startswith(
+            f"{document['source_id']}::{source_row['observation_id']}"
+        )
+    )
+    prediction = predict_with_engine(Engine.VAPOROCK, mutated_row)
+    assert prediction.refusal_detail["reason"] == (
+        "composition_not_stated_pure_reservoir"
+    )
