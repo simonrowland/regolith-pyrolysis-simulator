@@ -238,6 +238,50 @@ def test_rekey_current_layout_admits_full_row_for_count_and_write(
         assert kwargs["validate_interpolation_domain"] is True
 
 
+@pytest.mark.parametrize("dry_run", (True, False), ids=("preview", "update"))
+def test_rekey_current_codec_row_refuses_incomplete_full_projection(
+    tmp_path: Path,
+    target_corpus_version: str,
+    dry_run: bool,
+) -> None:
+    db_path = tmp_path / f"current-codec-missing-full-column-{dry_run}.db"
+    key_hash, _payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
+        )
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET physics_bucket_sha256 = ? WHERE key_hash = ?",
+            ("0" * 64, key_hash),
+        )
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="missing full admission columns: fields=.*git_dirty",
+    ):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=target_corpus_version,
+            dry_run=dry_run,
+        )
+
+    with sqlite3.connect(db_path) as conn:
+        (stored_bucket_hash,) = conn.execute(
+            f"SELECT physics_bucket_sha256 FROM {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert stored_bucket_hash == "0" * 64
+
+
 def test_rekey_current_layout_ignores_unused_invalid_utf8_text(
     tmp_path: Path,
     target_corpus_version: str,

@@ -2804,7 +2804,7 @@ def _pt1_row_byte_integrity(
     raw_row: Mapping[str, Any],
     *,
     require_checksums: bool | None = None,
-    opaque_legacy_payloads: bool,
+    opaque_payloads: bool,
 ) -> _PT1RowByteIntegrity:
     """Validate key bytes and payload bytes unless the owner marks them opaque."""
 
@@ -2839,23 +2839,23 @@ def _pt1_row_byte_integrity(
     current_layout = (
         row.get("store_schema_version") in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
     )
-    if current_layout:
+    if opaque_payloads:
+        # Rekey does not consume payloads for rows without the current codec
+        # stamp, even when their physical table has the current schema.
+        payload = None
+        payload_bytes = None
+    elif current_layout:
         payload_bytes, payload = _pt1_row_payload_integrity(
             row,
             key_hash=row_hash,
             require_checksums=require_checksums,
         )
-    elif not opaque_legacy_payloads:
+    else:
         payload_bytes, payload = _pt1_row_payload_integrity(
             row,
             key_hash=row_hash,
             validate_canonical_json=False,
         )
-    else:
-        # Legacy payload bytes belong to their row codec; they are not current
-        # canonical JSON columns for this shared check.
-        payload = None
-        payload_bytes = None
     return _PT1RowByteIntegrity(
         key_bytes=key_bytes,
         payload=payload,
@@ -2863,14 +2863,18 @@ def _pt1_row_byte_integrity(
     )
 
 
-def _pt1_precodec_payload_is_opaque(
-    store_schema_version: Any,
+def _pt1_payload_codec_stamp_is_current(
+    artifact: Any,
     payload_codec_version: Any,
 ) -> bool:
-    """KEY admission may leave only unstamped, pre-codec payloads opaque."""
-    return (
-        store_schema_version not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
-        and payload_codec_version is None
+    """Return whether a PT-1 row carries its artifact's current codec stamp."""
+
+    if not isinstance(artifact, str):
+        return False
+    expected_version = _payload_codec_version(artifact)
+    return expected_version is not None and _payload_codec_stamp_matches(
+        expected_version,
+        payload_codec_version,
     )
 
 
@@ -3468,12 +3472,12 @@ def _admit_stored_row(
 ) -> _AdmittedStoredRow | None:
     """Admit one row using source-import or ordinary-reader check order.
 
-    Key scope leaves only unstamped pre-codec payloads opaque; rows with any
-    codec stamp and current-layout rows retain their stored-byte checks. Full
-    scope verifies carried payload bytes for every layout. Source imports then
-    enforce policy/provenance before codec admission and preserve stale rows
-    opaquely. Epoch seed migration may explicitly accept the legacy ``pt1``
-    schema stamp while still rejecting unknown stamps.
+    Key scope leaves payloads opaque unless the row carries its artifact's
+    exact current codec stamp. Full scope verifies carried payload bytes for
+    every layout. Source imports then enforce policy/provenance before codec
+    admission and preserve stale rows opaquely. Epoch seed migration may
+    explicitly accept the legacy ``pt1`` schema stamp while still rejecting
+    unknown stamps.
     Ordinary readers check the codec, decode payload shape, and only then
     evaluate strict-vapor policy on a replayable current-codec row.
     Attached recapture may validate source provenance independently of the
@@ -3669,21 +3673,15 @@ def _admit_stored_row(
             store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
         )
         payload_codec_version = row.get("payload_codec_version")
-        payload_codec_is_current = (
-            expected_codec_version is not None
-            and _payload_codec_stamp_matches(
-                expected_codec_version,
-                payload_codec_version,
-            )
-        )
-        key_scope = scope == "key" and _pt1_precodec_payload_is_opaque(
-            store_schema_version,
+        payload_codec_is_current = _pt1_payload_codec_stamp_is_current(
+            row_artifact,
             payload_codec_version,
         )
+        key_scope = scope == "key" and not payload_codec_is_current
         byte_integrity = _pt1_row_byte_integrity(
             row,
             require_checksums=current_layout,
-            opaque_legacy_payloads=key_scope,
+            opaque_payloads=key_scope,
         )
         row_key = _pt1_row_key(byte_integrity.key_bytes, key_hash=row_hash)
         if (
@@ -3713,14 +3711,18 @@ def _admit_stored_row(
                 "PT-1 cache source row invalid storage types: "
                 "fields=payload_codec_version"
             )
-        if key_only or key_scope:
-            if key_only and scope == "full":
-                _validate_pt1_source_metadata(
-                    row,
-                    current_layout=current_layout,
-                    raw_key_bytes_are_bytes=raw_key_bytes_are_bytes,
-                    raw_payload_bytes_are_bytes=raw_payload_bytes_are_bytes,
+        if payload_codec_is_current and (scope == "key" or key_only):
+            missing_full_columns = tuple(
+                column
+                for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+                if column not in physical_row_columns
+            )
+            if missing_full_columns:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 current-codec row is missing full admission columns: "
+                    f"fields={','.join(missing_full_columns)}: {row_hash}"
                 )
+        if key_scope or (key_only and scope == "key"):
             if validate_canonical_key_bytes:
                 _validate_pt1_row_key_canonical_bytes(
                     row_key,
@@ -3810,6 +3812,15 @@ def _admit_stored_row(
         # Copy paths consume normalized bytes and validated provenance values.
         row["key_bytes"] = row_key_bytes
         row["payload_bytes"] = row_payload_bytes
+        if key_only:
+            return _AdmittedStoredRow(
+                {
+                    "artifact": row_artifact,
+                    "key": copy.deepcopy(dict(row_key)),
+                    "key_hash": row_hash,
+                },
+                None,
+            )
 
         stored_columns = row
         if output_columns is not None:

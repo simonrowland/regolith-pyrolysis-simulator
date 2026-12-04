@@ -12164,11 +12164,14 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
     artifact = "equilibrium_post_record"
     _put_c3a_payload(db_path, key, reader)
     key_hash = _key_hash(key)
+    schema_stamp = (
+        "pt1" if corruption == "payload-only" else rrd.PT1_STORE_SCHEMA_VERSION
+    )
     with sqlite3.connect(db_path) as conn:
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
             "SET store_schema_version = ? WHERE key_hash = ?",
-            ("pt1", key_hash),
+            (schema_stamp, key_hash),
         )
         if corruption == "payload-and-key":
             conn.execute(
@@ -12197,7 +12200,7 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
                 "SET payload_sha256 = ? WHERE key_hash = ?",
                 ("0" * 64, key_hash),
             )
-        if reader.startswith("rekey-"):
+        if reader.startswith("rekey-") and corruption == "payload-only":
             conn.execute(
                 f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
             )
