@@ -43,6 +43,8 @@ from simulator.evaporation import (
     _pre_rg_effective_pressure_source,
 )
 from simulator.optimize.evaluate import evaluate
+from simulator.optimize.recipe import RecipeSchema
+from simulator.optimize.study import resolve_profile
 from simulator.optimize.strategy.random_strategy import RandomStrategy
 from simulator.physical_constants import GAS_CONSTANT
 from simulator.state import CampaignPhase, EvaporationFlux
@@ -1138,6 +1140,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "melt-out leaves this solid off the alkali product",
         "evaporate_AlO",
         "evaporate_CrO",
+        "evaporate_TiO",
         "evaporate_Mg",
         "condense_Mg",
         "alkali cartridge accumulates this hour of condensate",
@@ -1161,6 +1164,8 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "condense_Cr",
         "alkali cartridge accumulates this hour of condensate",
         "melt-out leaves this solid off the alkali product",
+        "evaporate_CrO2",
+        "evaporate_CrO3",
         "evaporate_K2",
         "evaporate_K2O_gas",
         "evaporate_MgO_gas",
@@ -1171,7 +1176,6 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
         "evaporate_Na2",
         "evaporate_Na2O_gas",
         "evaporate_SiO2_gas",
-        "evaporate_TiO",
         "evaporate_TiO2_gas",
         "fe_redox_respeciation",
         "overhead_bleed",
@@ -1390,16 +1394,27 @@ def test_real_c0_h12_batch_reserves_cr_o3_before_ledger_commit(
 def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
     monkeypatch,
 ):
+    profile = _load_yaml("optimize_profiles/lunar_mare_low_ti.yaml")
+    schema = RecipeSchema()
+    resolved_profile = resolve_profile(
+        profile,
+        expected_feedstock="lunar_mare_low_ti",
+        schema=schema,
+        scoring_fidelity="high",
+    )
+    schema = schema.with_pinned_paths(
+        resolved_profile.get("pinned_paths", ())
+    )
     candidate = RandomStrategy(
+        schema,
         seed=0,
         sampler_name="scipy-sobol",
     ).ask(1)[0]
     assert candidate.id == "random-0-000000"
-    assert candidate.patch.values["campaigns"]["C0"][
+    assert candidate.patch.to_nested()["campaigns"]["C0"][
         "dT_dt_C_per_hr"
     ] == pytest.approx(69.80171831324697)
 
-    profile = _load_yaml("optimize_profiles/lunar_mare_low_ti.yaml")
     # The optimizer drives campaign transitions through RunExecutor. An
     # 18-hour budget executes the real C2A_STAGED h0 batch at global hour 17.
     profile["run"]["hours"] = 18
