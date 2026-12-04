@@ -11,6 +11,7 @@ import json
 import math
 from dataclasses import replace
 from decimal import Decimal
+from fractions import Fraction
 from pathlib import Path
 
 from simulator.battery.compilation_tier import (
@@ -34,10 +35,13 @@ from simulator.battery.migrate import (
     _identity_from_plain,
     _state_from_plain,
     compilation_column_series_from_record,
+    compilation_formation_at_temperature,
+    compilation_formation_windows,
+    make_species,
     migrate,
     to_plain,
 )
-from simulator.battery.records import State
+from simulator.battery.records import State, Value
 from simulator.state_types import StateTag
 
 from tests.battery.test_migrate import (
@@ -62,14 +66,30 @@ def _migrate_record(tmp_path: Path, source_id: str, filename: str):
     return migrate(root, write=False)
 
 
-def _observation(result, source_id: str, record_id: str, quantity: Quantity, *, contains: str | None = None):
+def _observations(result, source_id: str, record_id: str, quantity: Quantity, *, contains: str | None = None):
     prefix = f"{source_id}:{record_id}"
-    found = [
+    return [
         obs
         for obs in result.observations.values()
         if obs.observation_id.startswith(prefix)
         and quantity_token(obs.identity) is quantity
         and (contains is None or contains in obs.observation_id)
+    ]
+
+
+def _observation(result, source_id: str, record_id: str, quantity: Quantity, *, contains: str | None = None):
+    found = _observations(result, source_id, record_id, quantity, contains=contains)
+    assert len(found) == 1, [obs.observation_id for obs in found]
+    return found[0]
+
+
+def _observation_covering(result, source_id: str, record_id: str, quantity: Quantity, temperature: str):
+    target = Decimal(temperature)
+    found = [
+        obs
+        for obs in _observations(result, source_id, record_id, quantity)
+        if obs.value.series is not None
+        and any(point_temperature == target for point_temperature, _amount in obs.value.series)
     ]
     assert len(found) == 1, [obs.observation_id for obs in found]
     return found[0]
@@ -156,7 +176,7 @@ def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None
     heat_capacity = _observation(result, B677, "table-0096", Quantity.CP)
     entropy = _observation(result, B677, "table-0096", Quantity.S)
     enthalpy = _observation(result, B677, "table-0096", Quantity.H_MINUS_H298)
-    gibbs = _observation(result, B677, "table-0096", Quantity.DELTA_FG)
+    gibbs_rows = _observations(result, B677, "table-0096", Quantity.DELTA_FG)
     assert heat_capacity.identity.per.value is PerBasis.MOL_SPECIES
     assert "pankratz-1984-usbm-b677-p001-p040.md:677" in heat_capacity.identity.per.reason
     assert "101325" in heat_capacity.identity.per.reason
@@ -168,10 +188,14 @@ def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None
     assert entropy.identity.subtype.is_not_applicable
     assert enthalpy.identity.subtype.value == "H(T)-H(298.15 K)"
     assert ":149" in enthalpy.identity.subtype.reason
-    assert gibbs.identity.per is not None
-    assert gibbs.identity.per.is_value
-    assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
-    assert gibbs.identity.per.reason is None
+    # K(g) formation follows the printed K table: crystal, liquid, then gas.
+    assert len(gibbs_rows) == 3
+    for gibbs in gibbs_rows:
+        assert gibbs.identity.per is not None
+        assert gibbs.identity.per.is_value
+        assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
+        assert ":175-179" in gibbs.identity.per.reason
+        assert gibbs.identity.reaction.is_value
     document = _record_doc(B677, "table-0096.json")
     _assert_cell_matches_reader(
         heat_capacity, document, Quantity.CP, "1600", printed_token="4.975", column=1
@@ -226,32 +250,47 @@ def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None
     assert _cell_at(heat_capacity, "298").identity.per.value is PerBasis.MOL_SPECIES
 
 
-def test_b677_mgo_formation_maps_mol_species_without_a_reaction(tmp_path: Path) -> None:
+def test_b677_mgo_formation_uses_the_printed_magnesium_table(tmp_path: Path) -> None:
     result = _migrate_record(tmp_path, B677, "table-1203.json")
-    gibbs = _observation(result, B677, "table-1203", Quantity.DELTA_FG)
+    gibbs_rows = _observations(result, B677, "table-1203", Quantity.DELTA_FG)
+    liquid = _observation_covering(result, B677, "table-1203", Quantity.DELTA_FG, "1200")
+    crystal = _observation_covering(result, B677, "table-1203", Quantity.DELTA_FG, "298")
     heat_capacity = _observation(result, B677, "table-1203", Quantity.CP)
-    assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
-    assert "pankratz-1984-usbm-b677-p001-p040.md:175" in gibbs.identity.per.reason
-    assert "0.5" in gibbs.identity.per.reason
-    assert gibbs.identity.standard_pressure_Pa.value == atm_to_pa(1)
-    assert gibbs.identity.reaction.is_unknown
+    assert len(gibbs_rows) == 3
+    assert liquid.identity.per.value is PerBasis.MOL_SPECIES
+    assert "pankratz-1984-usbm-b677-p001-p040.md:175" in liquid.identity.per.reason
+    assert "0.5" in liquid.identity.per.reason
+    assert liquid.identity.standard_pressure_Pa.value == atm_to_pa(1)
+    assert liquid.identity.reaction.is_value
+    magnesium = {
+        term.species.phase.value: term
+        for term in liquid.identity.reaction.value.terms
+        if term.species.formula == "Mg"
+    }
+    assert set(magnesium) == {Phase.L}
+    crystal_magnesium = next(
+        term.species.phase.value
+        for term in crystal.identity.reaction.value.terms
+        if term.species.formula == "Mg"
+    )
+    assert crystal_magnesium is Phase.CR
     assert heat_capacity.identity.per is not None
     assert heat_capacity.identity.per.is_value
     assert heat_capacity.identity.per.value is PerBasis.MOL_SPECIES
     assert heat_capacity.identity.per.reason is None
     document = _record_doc(B677, "table-1203.json")
     _assert_cell_matches_reader(
-        gibbs,
+        liquid,
         document,
         Quantity.DELTA_FG,
         "1200",
         printed_token="-112.322",
         column=5,
     )
-    inside = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(gibbs, "1200"))
-    assert inside.value is None
-    assert inside.refusal_detail["reason"] == "standard-pressure-transform-reaction-unknown"
-    below = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(gibbs, "298"))
+    inside = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(liquid, "1200"))
+    assert inside.refusal_reason is None
+    assert inside.value is not None
+    below = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(crystal, "298"))
     assert below.value is None
     assert below.refusal_detail["reason"] == "ellingham-formation-outside-segment"
 
@@ -318,7 +357,11 @@ def _b2131_printed_raw(document: dict, temperature: str, column: str) -> str:
 
 def test_b2131_cao_logkf_maps_mol_species_at_one_bar(tmp_path: Path) -> None:
     result = _migrate_record(tmp_path, B2131, "high-temperature-p182.json")
-    log_kf = _observation(result, B2131, "high-temperature-p182", Quantity.LOG10_KF)
+    log_kf_rows = _observations(result, B2131, "high-temperature-p182", Quantity.LOG10_KF)
+    assert len(log_kf_rows) == 4
+    log_kf = _observation_covering(
+        result, B2131, "high-temperature-p182", Quantity.LOG10_KF, "298.15"
+    )
     assert log_kf.identity.per.value is PerBasis.MOL_SPECIES
     assert "pdftotext-layout.txt:167-169" in log_kf.identity.per.reason
     assert ":170-171" in log_kf.identity.per.reason
@@ -328,13 +371,15 @@ def test_b2131_cao_logkf_maps_mol_species_at_one_bar(tmp_path: Path) -> None:
     assert "101325" in log_kf.identity.per.reason
     assert "1 bar" in log_kf.identity.per.reason
     assert log_kf.identity.standard_pressure_Pa.value == bar_to_pa(1)
-    assert log_kf.identity.reaction.is_unknown
+    assert log_kf.identity.reaction.is_value
     document = _record_doc(B2131, "high-temperature-p182.json")
     assert _b2131_printed_raw(document, "298.15", "log_kf") == "105.66"
     assert _cell_at(log_kf, "298.15").value.point == _reader_magnitude(
         document, Quantity.LOG10_KF, "298.15"
     )
-    gibbs = _observation(result, B2131, "high-temperature-p182", Quantity.DELTA_FG)
+    gibbs = _observation_covering(
+        result, B2131, "high-temperature-p182", Quantity.DELTA_FG, "298.15"
+    )
     assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
     assert ":313-315" in gibbs.identity.per.reason
     assert gibbs.identity.standard_pressure_Pa.value == bar_to_pa(1)
@@ -396,12 +441,14 @@ def test_b696_ago_gas_converter_basis_reaches_unsupported_species(tmp_path: Path
 def test_b677_silver_converter_basis_reaches_model_refusals(tmp_path: Path) -> None:
     result = _migrate_record(tmp_path, B677, "table-0008.json")
     heat_capacity = _observation(result, B677, "table-0008", Quantity.CP)
-    gibbs = _observation(result, B677, "table-0008", Quantity.DELTA_FG)
-    for observation in (heat_capacity, gibbs):
-        assert observation.identity.per is not None
-        assert observation.identity.per.is_value
-        assert observation.identity.per.value is PerBasis.MOL_SPECIES
-        assert observation.identity.per.reason is None
+    gibbs = _observation_covering(result, B677, "table-0008", Quantity.DELTA_FG, "1000")
+    assert heat_capacity.identity.per is not None
+    assert heat_capacity.identity.per.is_value
+    assert heat_capacity.identity.per.value is PerBasis.MOL_SPECIES
+    assert heat_capacity.identity.per.reason is None
+    assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
+    assert ":175-179" in gibbs.identity.per.reason
+    assert gibbs.identity.reaction.is_value
     gas = _attempt(Engine.VAPOROCK, _cell_at(heat_capacity, "1000"))
     formation = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(gibbs, "1000"))
     assert gas.refusal_reason is RefusalReason.OUTSIDE_SUPPORTED_SPECIES
@@ -429,7 +476,9 @@ def test_b592_aluminum_gas_outside_interval_uses_converter_basis(tmp_path: Path)
     assert attempt.refusal_detail["reason"] == "standard-pressure-unknown"
 
 
-def test_b2131_silver_stays_unmapped(tmp_path: Path) -> None:
+def test_b2131_silver_formation_cites_one_bar_and_the_reaction_stays_unknown(
+    tmp_path: Path,
+) -> None:
     result = _migrate_record(tmp_path, B2131, "high-temperature-p067.json")
     liquid = _observation(
         result,
@@ -445,13 +494,105 @@ def test_b2131_silver_stays_unmapped(tmp_path: Path) -> None:
         Quantity.LOG10_KF,
         contains="log10_Kf:w0",
     )
-    assert _per_is_unknown(liquid)
-    assert _per_is_unknown(crystal)
+    for observation in (liquid, crystal):
+        assert observation.identity.per.value is PerBasis.MOL_SPECIES
+        assert ":313-315" in observation.identity.per.reason
+        assert observation.identity.standard_pressure_Pa.value == bar_to_pa(1)
+        # Ag has no unique JANAF (ref) table, so the stated default names no phase.
+        assert observation.identity.reaction.is_unknown
     assert liquid.identity.species.phase.value is Phase.L
     assert Decimal("1600") in {point[0] for point in liquid.value.series}
     assert Decimal("1600") not in {point[0] for point in crystal.value.series}
     attempt = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(liquid, "1600"))
-    assert attempt.refusal_detail["reason"] == _MISSING_PER
+    assert attempt.refusal_detail["reason"] == "engine-thermo-does-not-emit"
+
+
+def _point_windows(source_id: str, formula: str, phase: Phase, temperature: str):
+    product = make_species(formula, State.of(phase))
+    return compilation_formation_windows(
+        source_id=source_id,
+        formula=formula,
+        product=product,
+        quantity=Quantity.DELTA_FG,
+        value=Value(kind=ValueKind.POINT, point=Decimal("1")),
+        temperature_K=Decimal(temperature),
+        origin=f"{source_id}:{formula}",
+    )
+
+
+def test_b677_sodium_formation_uses_the_printed_element_table() -> None:
+    """Na2O at 1173 K is liquid sodium on the B677 table, not the shifted JANAF gas."""
+
+    from simulator.battery.generators.janaf import _element_reference_state
+
+    formed = compilation_formation_at_temperature(
+        B677,
+        "Na2O",
+        make_species("Na2O", State.of(Phase.CR)),
+        Decimal("1173"),
+    )
+    assert formed is not None
+    assert formed.stated_default is False
+    assert "table-0115" in formed.note
+    assert "table-0127" in formed.note
+    assert formed.reaction.is_value
+    terms = {
+        (term.species.formula, term.species.phase.value, term.coefficient)
+        for term in formed.reaction.value.terms
+    }
+    assert ("Na2O", Phase.CR, Fraction(1)) in terms
+    assert ("Na", Phase.L, Fraction(-2)) in terms
+    assert ("O2", Phase.G, Fraction(-1, 2)) in terms
+    # JANAF at this bulletin's 1 atm has already boiled sodium (about 1172.07 K).
+    janaf = _element_reference_state("Na", Decimal("1173"), atm_to_pa(1))
+    assert janaf.species.value.phase.value is Phase.G
+
+
+def test_defaulted_b689_row_flags_the_stated_janaf_schedule() -> None:
+    """AlS(g) has no B689 element table. The row uses JANAF at 1 atm and says so."""
+
+    windows = _point_windows(B689, "AlS", Phase.G, "298.15")
+    assert windows is not None and len(windows) == 1
+    window = windows[0]
+    assert window.reaction.is_value
+    flags = [
+        notice.reason
+        for notice in window.notices
+        if notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+    ]
+    assert flags == [
+        "element_reference_schedule=stated_default_janaf; pressure_basis=1 atm = 101325 Pa"
+    ]
+    assert "stated_default_janaf" in window.relation_note
+
+
+def test_near_reference_transition_flag_within_25_K() -> None:
+    """1160 K is 10.525 K under the 1 bar sodium boil. 1000 K is not."""
+
+    near = _point_windows(B2131, "Na2O", Phase.CR, "1160")
+    assert near is not None and len(near) == 1
+    reasons = [notice.reason for notice in near[0].notices]
+    assert any(
+        reason.startswith("element_reference_schedule=stated_default_janaf")
+        and "pressure_basis=1 bar = 100000 Pa" in reason
+        for reason in reasons
+    )
+    assert any(
+        reason.startswith("near_reference_transition")
+        and "element=Na" in reason
+        and "transition_K=1170.525" in reason
+        and "|T-Ttrans|=10.525 K" in reason
+        for reason in reasons
+    )
+    far = _point_windows(B2131, "Na2O", Phase.CR, "1000")
+    assert far is not None and len(far) == 1
+    assert not any(
+        notice.reason.startswith("near_reference_transition") for notice in far[0].notices
+    )
+    assert any(
+        notice.reason.startswith("element_reference_schedule=stated_default_janaf")
+        for notice in far[0].notices
+    )
 
 
 def test_cited_value_reason_survives_plain_reload() -> None:
