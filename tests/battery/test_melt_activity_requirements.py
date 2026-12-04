@@ -25,6 +25,7 @@ from simulator.battery.enums import (
     ValueKind,
 )
 from simulator.battery.generators import melt_activity_requests
+from simulator.battery.generators.bench import _engine_reports_formula
 from simulator.battery.identity import Identity, profile_for
 from simulator.battery.migrate import fill_identity
 from simulator.battery.records import (
@@ -501,9 +502,15 @@ def test_zero_iron_does_not_demand_oxygen():
     assert "fO2_log" not in results[0].payload
 
 
-def test_missing_composition_is_refused_and_not_defaulted():
+@pytest.mark.parametrize(
+    "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
+)
+def test_missing_composition_is_refused_and_not_defaulted(quantity):
     experiment, bench, observation = _case(
-        composition=None, identity_composition=None, formula="SiO2",
+        composition=None,
+        identity_composition=None,
+        formula="SiO2",
+        quantity=quantity,
     )
     # _case copies composition into the identity. Pass unknown on both sides.
     observation = replace(
@@ -515,9 +522,22 @@ def test_missing_composition_is_refused_and_not_defaulted():
     )
     results = _melt(experiment, bench, observation)
     assert all(item.payload is None for item in results)
-    assert all(
-        item.readiness.status is ReadinessStatus.GAP
-        for item in results if item.readiness.engine != "magemin"
+    status_by_engine = {
+        item.readiness.engine: item.readiness.status for item in results
+    }
+    assert status_by_engine["alphamelts"] is ReadinessStatus.GAP
+    assert status_by_engine["thermoengine"] is ReadinessStatus.GAP
+    assert status_by_engine["internal-analytical"] is (
+        ReadinessStatus.GAP
+        if quantity is Quantity.ACTIVITY
+        else ReadinessStatus.NOT_APPLICABLE
+    )
+    assert status_by_engine["magemin"] is ReadinessStatus.NOT_APPLICABLE
+    openimcc_matches, _reason = _engine_reports_formula("openimcc", "SiO2")
+    assert status_by_engine["openimcc"] is (
+        ReadinessStatus.GAP
+        if openimcc_matches
+        else ReadinessStatus.NOT_APPLICABLE
     )
     assert results[0].readiness.gaps[0].waypoint == "normalized_composition"
     assert results[0].readiness.gaps[0].reason is GapReason.MISSING_EVIDENCE
@@ -1246,10 +1266,14 @@ def test_coefficient_without_a_gamma_map_is_refused(monkeypatch):
     assert prediction.refusal_detail["reason"] == "engine_reported_activity_not_coefficient"
 
 
-def test_temperature_interval_is_refused():
+@pytest.mark.parametrize(
+    "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
+)
+def test_temperature_interval_is_refused(quantity):
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
         temperature=Value(ValueKind.INTERVAL, interval_low=Decimal("1400"), interval_high=Decimal("1500")),
+        quantity=quantity,
         formula="SiO2",
     )
     results = _melt(experiment, bench, observation)
