@@ -23,6 +23,7 @@ def test_report_hot_fe_split_cr_oxide_oxygen_effect(monkeypatch):
     )
     route_results = []
     raw_flux_rates = {}
+    vapor_pressure_diagnostic = {}
     original_route = sim.condensation_model.route
     original_depletion = sim._apply_analytic_evaporation_depletion
 
@@ -33,6 +34,9 @@ def test_report_hot_fe_split_cr_oxide_oxygen_effect(monkeypatch):
 
     def capture_depletion(flux, *args, **kwargs):
         raw_flux_rates.update(flux.species_kg_hr)
+        vapor_pressure_diagnostic.update(
+            dict(getattr(sim, "_last_vapor_pressure_diagnostic", {}) or {})
+        )
         return original_depletion(flux, *args, **kwargs)
 
     monkeypatch.setattr(sim.condensation_model, "route", capture_route)
@@ -109,6 +113,10 @@ def test_report_hot_fe_split_cr_oxide_oxygen_effect(monkeypatch):
         f"{row['consumer']}/{row['species']}={float(row['demanded_mol']):.17g}"
         for row in reservation.get("consumers", ())
     ]
+    pO2_diagnostic = {
+        key: vapor_pressure_diagnostic.get(key)
+        for key in ("pO2_bar", "source_reaction_fO2_bar")
+    }
     pinned_flux_kg_hr = 0.06423669542196676
     closing_o2_mol = sim.atom_ledger.mol_by_account(
         "process.overhead_gas"
@@ -126,7 +134,9 @@ def test_report_hot_fe_split_cr_oxide_oxygen_effect(monkeypatch):
         f"consumers=[{','.join(consumers)}]; "
         f"gross_D={float(reservation['gross_demanded_mol']):.17g}; "
         f"net_D={float(reservation['demanded_mol']):.17g}; "
-        f"f={float(reservation['f']):.17g}; scaled={reservation['scaled_species']}",
+        f"f={float(reservation['f']):.17g}; "
+        f"scaled={reservation['scaled_species']}; "
+        f"pO2_diagnostic={pO2_diagnostic!r}",
         f"O2_open={opening_o2_mol:.17g}; O2_close={closing_o2_mol:.17g}; "
         f"Cr2O3_open={opening_cr2o3_kg:.17g} kg; "
         f"Cr2O3_close={closing_cr2o3_kg:.17g} kg",
