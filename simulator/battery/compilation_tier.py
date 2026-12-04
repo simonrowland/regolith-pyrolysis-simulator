@@ -32,7 +32,12 @@ from pathlib import Path
 from typing import Callable, Iterable, Literal, Mapping, NamedTuple, Sequence
 
 from simulator.battery.decimal_tokens import decimal_token
-from simulator.battery.source_declarations import B677_SOURCE_ID, SOURCE_DECLARATIONS
+from simulator.battery.source_declarations import (
+    B1259_SOURCE_ID,
+    B1452_SOURCE_ID,
+    B677_SOURCE_ID,
+    SOURCE_DECLARATIONS,
+)
 from simulator.battery.enums import (
     EQUILIBRIUM_FIT_QUANTITIES,
     FORMATION_QUANTITIES,
@@ -47,6 +52,7 @@ from simulator.battery.enums import (
     PerBasis,
     Phase,
     Polymorph,
+    PolymorphRejectionKind,
     Quantity,
     Rail,
     ResidualExclusionKind,
@@ -1268,17 +1274,55 @@ def _reaction_label(reaction) -> str:
     return f"{side(False)} -> {side(True)}"
 
 
+def _definitional_reference_species(
+    element: str, temperature_K: Decimal, source_id: str | None
+) -> Species | None:
+    """The source's elemental reference species at this temperature.
+
+    B1259 names its own species per temperature. B1452 stamps ``reference``
+    on the crystal (or returns the diatomic gas); the caller resolves that
+    stamp. Every other source uses the JANAF (ref) table. ``None`` means
+    that owner does not name one species.
+    """
+
+    if source_id == B1259_SOURCE_ID:
+        from simulator.battery.generators.usgs_b1259 import (
+            _element_reference_species as b1259_reference_species,
+        )
+
+        found = b1259_reference_species(element, temperature_K)
+        return None if found is None else found[0]
+    if source_id == B1452_SOURCE_ID:
+        from simulator.battery.generators.usgs_b1452 import (
+            _element_reference_species as b1452_reference_species,
+        )
+
+        return b1452_reference_species(element)
+    from simulator.battery.generators.janaf import _element_reference_state
+
+    reference_state, _count, _locator, _note, _convention = _element_reference_state(
+        element, temperature_K
+    )
+    if not reference_state.is_value:
+        return None
+    return reference_state.value
+
+
 def _definitional_identity_exclusion(
     identity: Identity,
     reaction,
     temperature_K: Decimal,
+    *,
+    source_id: str | None = None,
 ) -> ResidualExclusion | None:
-    """Identify a net-zero elemental formation reaction in its JANAF species.
+    """Identify a net-zero elemental formation reaction in its reference species.
 
-    The reference species is the one ``_element_reference_state`` returns,
-    allotrope included. A crystal form that is not that species stays scored.
-    An unknown reference, including an exact transition where both phases
-    apply, returns None.
+    The species comes from that source's element table. Comparison is formula,
+    phase, canonical allotrope, and charge. ``Polymorph.REFERENCE`` is replaced
+    by ``_janaf_element_reference`` before the compare. An omitted polymorph
+    matches the resolved species when formula and phase match. An unresolved
+    lookup, including an exact transition where both phases apply, returns
+    None. The printed magnitude is not an input.
     """
 
     target = identity.species
@@ -1299,35 +1343,74 @@ def _definitional_identity_exclusion(
     ):
         return None
 
-    from simulator.battery.generators.janaf import _element_reference_state
-
     element = composition[0][0]
-    reference_state, _count, _locator, _note, _convention = (
-        _element_reference_state(element, temperature_K)
+    reference_species = _definitional_reference_species(
+        element, temperature_K, source_id
     )
-    if not reference_state.is_value:
+    if reference_species is None:
         return None
-    reference_species = reference_state.value
+    unresolved = object()
 
-    def matches(species: Species) -> bool:
+    def identity_key(species: Species):
+        phase = phase_token(species)
+        token = polymorph_token(species)
+        poly_state = species.polymorph
+        omitted = poly_state is None or (
+            isinstance(poly_state, State)
+            and poly_state.is_unknown
+            and poly_state.rejection_kind
+            in {None, PolymorphRejectionKind.OMITTED}
+        )
+        if token is Polymorph.REFERENCE:
+            resolved, _detail = _janaf_element_reference(
+                species.formula, temperature_K
+            )
+            if resolved is None:
+                return unresolved
+            phase, allotrope = resolved
+            return (
+                species.formula,
+                phase,
+                canonical_element_allotrope(species.formula, allotrope),
+                charge_value(species),
+                False,
+            )
+        if omitted:
+            return (species.formula, phase, None, charge_value(species), True)
+        name = None if token is None else token.value
         return (
-            species.formula == reference_species.formula
-            and phase_token(species) is phase_token(reference_species)
-            and polymorph_token(species) is polymorph_token(reference_species)
-            and charge_value(species) == charge_value(reference_species)
+            species.formula,
+            phase,
+            canonical_element_allotrope(species.formula, name),
+            charge_value(species),
+            False,
         )
 
-    if not matches(target) or any(
-        not matches(term.species) for term in reaction.terms
-    ):
+    reference_key = identity_key(reference_species)
+    if reference_key is unresolved or reference_key[1] is None:
         return None
-    phase = phase_token(reference_species)
-    poly = polymorph_token(reference_species)
-    label = _element_basis_label(
-        reference_species.formula,
-        phase,
-        None if poly is None else poly.value,
-    )
+    ref_formula, ref_phase, ref_allotrope, ref_charge, _ref_omitted = reference_key
+
+    def matches(species: Species) -> bool | object:
+        key = identity_key(species)
+        if key is unresolved:
+            return unresolved
+        formula, phase, allotrope, charge, omitted = key
+        if (
+            formula != ref_formula
+            or phase is not ref_phase
+            or charge != ref_charge
+        ):
+            return False
+        if omitted:
+            return True
+        return allotrope == ref_allotrope
+
+    compared = [matches(target)]
+    compared.extend(matches(term.species) for term in reaction.terms)
+    if any(item is unresolved for item in compared) or not all(compared):
+        return None
+    label = _element_basis_label(ref_formula, ref_phase, ref_allotrope)
     return ResidualExclusion(
         kind=ResidualExclusionKind.DEFINITIONAL_IDENTITY,
         reason=(
@@ -1338,11 +1421,14 @@ def _definitional_identity_exclusion(
     )
 
 
-def _point_is_definitional(identity: Identity) -> bool:
+def _point_is_definitional(
+    identity: Identity, *, source_id: str | None = None
+) -> bool:
     """Whether this point's own formation reaction is a definitional identity.
 
     Counted once per point, on the same grain as reachable. Engines are not
     asked: a predict= census fans one point out over the whole engine set.
+    ``source_id`` selects that source's element schedule inside the predicate.
     """
 
     quantity = quantity_token(identity)
@@ -1362,7 +1448,9 @@ def _point_is_definitional(identity: Identity) -> bool:
     if reaction is None:
         return False
     return (
-        _definitional_identity_exclusion(identity, reaction, temperature_K)
+        _definitional_identity_exclusion(
+            identity, reaction, temperature_K, source_id=source_id
+        )
         is not None
     )
 
@@ -4644,7 +4732,10 @@ def predict_thermo_attempt(
         reaction = _explicit_reaction(identity)
         if reaction is not None:
             exclusion = _definitional_identity_exclusion(
-                identity, reaction, temperature_K
+                identity,
+                reaction,
+                temperature_K,
+                source_id=observation.source_id,
             )
             if exclusion is not None:
                 return _exclude(exclusion, quantity=quantity, origin=origin)
@@ -6469,7 +6560,7 @@ def compilation_tier_census(
             row["reachable"] += 1
             reachable += 1
             if isinstance(point.identity, Identity) and _point_is_definitional(
-                point.identity
+                point.identity, source_id=point.source_id
             ):
                 row["definitional"] += 1
 

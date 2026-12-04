@@ -624,6 +624,286 @@ def test_nonreference_crystal_allotrope_is_not_definitional():
     assert "beta" not in control_attempt.exclusion.reaction
 
 
+_OBS_V2 = (
+    Path(__file__).resolve().parents[2] / "data" / "literature" / "observations-v2"
+)
+
+
+def _stored_point(relative, *, quantity, temperature, formula, point=None):
+    """One stored observation. The predicate then sees that identity unchanged."""
+
+    from simulator.battery.migrate import load_yaml, observation_from_plain
+
+    payload = load_yaml(_OBS_V2 / relative)
+    temperature_text = format(temperature, "f") if isinstance(temperature, Decimal) else str(temperature)
+    for item in payload["observations"]:
+        identity = item["identity"]
+        if identity["quantity"]["value"] != quantity:
+            continue
+        if identity["species"]["formula"] != formula:
+            continue
+        if str(identity["temperature_K"].get("value")) != temperature_text:
+            continue
+        if point is not None and str(item["value"].get("point")) != str(point):
+            continue
+        return observation_from_plain(item)
+    raise AssertionError(f"no stored point in {relative}")
+
+
+def _exclusion(observation):
+    from simulator.battery.compilation_tier import (
+        _definitional_identity_exclusion,
+        _explicit_reaction,
+    )
+
+    identity = observation.identity
+    return _definitional_identity_exclusion(
+        identity,
+        _explicit_reaction(identity),
+        identity.temperature_K.value,
+        source_id=observation.source_id,
+    )
+
+
+def test_canonical_allotrope_and_source_schedule_are_definitional():
+    """Reference-species identity, including a printed nonzero that resolves."""
+
+    from simulator.battery.compilation_tier import _point_is_definitional
+    from simulator.battery.enums import ResidualExclusionKind
+    from simulator.battery.generators.janaf import _element_reference_state
+    from simulator.battery.migrate import make_species
+    from simulator.battery.polymorph_dictionary import canonical_element_allotrope
+    from simulator.battery.records import polymorph_token
+
+    assert canonical_element_allotrope("B", "beta") == "beta_rhombohedral"
+    assert (
+        canonical_element_allotrope("B", "beta_rhombohedral") == "beta_rhombohedral"
+    )
+    assert canonical_element_allotrope("Ca", "beta") == "beta"
+    assert canonical_element_allotrope("P", "red_iv") == "red_iv"
+    assert canonical_element_allotrope("P", "red_v") == "red_v"
+    assert canonical_element_allotrope("P", "black") == "black"
+
+    def assert_definitional(observation, fragment):
+        exclusion = _exclusion(observation)
+        assert exclusion is not None
+        assert exclusion.kind is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+        assert fragment in exclusion.reason
+        assert _point_is_definitional(
+            observation.identity, source_id=observation.source_id
+        )
+        attempt = predict_thermo_attempt(Engine.INTERNAL_ANALYTICAL, observation)
+        assert attempt.exclusion == exclusion
+        assert attempt.value is None
+        assert attempt.refusal_reason is None
+
+    sodium = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-ht-0031-sodium-reference-state.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="Na",
+        point="0",
+    )
+    assert polymorph_token(sodium.identity.species) is Polymorph.BCC
+    assert sodium.value.point == Decimal("0")
+    assert_definitional(sodium, "Na(cr,bcc)")
+
+    aluminum = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0003-aluminum.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="Al",
+        point="0",
+    )
+    assert polymorph_token(aluminum.identity.species) is None
+    assert_definitional(aluminum, "Al(cr)")
+
+    calcium = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0018-calcium.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="Ca",
+        point="0",
+    )
+    assert polymorph_token(calcium.identity.species) is None
+    assert_definitional(calcium, "Ca(cr,alpha)")
+
+    phosphorus = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0061-phosphorus.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="P",
+    )
+    assert polymorph_token(phosphorus.identity.species) is Polymorph.RED
+    assert phosphorus.value.point == Decimal("0")
+    assert_definitional(phosphorus, "P(cr,red)")
+    janaf_phosphorus = replace(phosphorus, source_id="nist-janaf-4th")
+    assert _exclusion(janaf_phosphorus) is None
+
+    reference_state, _count, _locator, _note, _convention = _element_reference_state(
+        "B", Decimal("298.15")
+    )
+    assert reference_state.is_value
+    beta = reference_state.value
+    assert polymorph_token(beta) is Polymorph.BETA
+    beta_rhombohedral = make_species(
+        "B", State.of(Phase.CR), State.of(Polymorph.BETA_RHOMBOHEDRAL)
+    )
+    boron = replace(
+        F.o2_identity(Decimal("298.15")),
+        quantity=Quantity.DELTA_FH,
+        species=beta_rhombohedral,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(beta_rhombohedral, Fraction(1)),
+                    ReactionTerm(beta, Fraction(-1)),
+                )
+            )
+        ),
+        formation_elements=State.of((("B", beta),)),
+    )
+    for temperature in (
+        Decimal("100"),
+        Decimal("200"),
+        Decimal("250"),
+        Decimal("298.15"),
+        Decimal("300"),
+        Decimal("350"),
+        Decimal("400"),
+        Decimal("450"),
+        Decimal("500"),
+    ):
+        boron_at = replace(boron, temperature_K=State.of(temperature))
+        observation = F.observation(
+            "nist-janaf-4th:B-002:delta_fH",
+            "exp-1",
+            boron_at,
+            Decimal("0"),
+            source_id="nist-janaf-4th",
+        )
+        exclusion = _exclusion(observation)
+        assert exclusion is not None
+        assert exclusion.kind is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+        assert "B(cr,beta_rhombohedral)" in exclusion.reason
+        assert "B(cr,beta)" in exclusion.reaction
+        assert "B(cr,beta_rhombohedral)" in exclusion.reaction
+    liquid_range = replace(boron, temperature_K=State.of(Decimal("2400")))
+    assert _exclusion(
+        F.observation(
+            "nist-janaf-4th:B-002:delta_fH:liquid-range",
+            "exp-1",
+            liquid_range,
+            Decimal("0"),
+            source_id="nist-janaf-4th",
+        )
+    ) is None
+
+    cobalt = _stored_point(
+        "compilations-robie-hemingway-fisher-1978-usgs-b1452/robie-hemingway-fisher-1978-usgs-b1452-0020.yaml",
+        quantity="log10_Kf",
+        temperature="700",
+        formula="Co",
+        point="0.0011",
+    )
+    assert cobalt.value.point == Decimal("0.0011")
+    assert polymorph_token(cobalt.identity.species) is Polymorph.REFERENCE
+    # JANAF Co-001 at 700 K is crystal alpha, below the transition row that
+    # brackets the upper series. The printed 0.0011 is not the input.
+    assert_definitional(cobalt, "Co(cr,alpha)")
+
+
+def test_unresolved_or_other_allotrope_stays_scored():
+    """A different allotrope, or an unknown reference, is not definitional."""
+
+    from simulator.battery.compilation_tier import _point_is_definitional
+    from simulator.battery.generators.janaf import (
+        _element_reference_state,
+        _formation_basis_at_temperature,
+    )
+    from simulator.battery.migrate import make_species
+    from simulator.battery.records import phase_token, polymorph_token
+
+    def assert_scored(observation):
+        assert _exclusion(observation) is None
+        assert not _point_is_definitional(
+            observation.identity, source_id=observation.source_id
+        )
+
+    diamond = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0017-diamond.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="C",
+        point="2.899512",
+    )
+    assert diamond.value.point == Decimal("2.899512")
+    assert "as_published='693'" in diamond.locator.note
+    assert polymorph_token(diamond.identity.species) is None
+    carbon, _count, _locator, _note, _convention = _element_reference_state(
+        "C", Decimal("298.15")
+    )
+    assert not carbon.is_value
+    assert_scored(diamond)
+
+    monoclinic = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0067-monoclinic-sulfur.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="S",
+        point="0.108784",
+    )
+    assert monoclinic.value.point == Decimal("0.108784")
+    assert polymorph_token(monoclinic.identity.species) is Polymorph.MONOCLINIC
+    assert_scored(monoclinic)
+
+    red_iv = make_species("P", State.of(Phase.CR), State.of(Polymorph.RED_IV))
+    basis = _formation_basis_at_temperature("P", red_iv, Decimal("298.15"))
+    assert basis.reaction.is_value
+    reactant = next(
+        term.species
+        for term in basis.reaction.value.terms
+        if term.coefficient < 0
+    )
+    assert polymorph_token(reactant) is Polymorph.BETA
+    p005 = F.observation(
+        "nist-janaf-4th:P-005",
+        "exp-1",
+        replace(
+            F.o2_identity(Decimal("298.15")),
+            quantity=Quantity.DELTA_FH,
+            species=red_iv,
+            reaction=basis.reaction,
+            formation_elements=basis.formation_elements,
+        ),
+        Decimal("-10.714"),
+        source_id="nist-janaf-4th",
+    )
+    assert p005.value.point == Decimal("-10.714")
+    assert_scored(p005)
+
+    disulfur = _stored_point(
+        "compilations-robie-hemingway-fisher-1978-usgs-b1452/robie-hemingway-fisher-1978-usgs-b1452-0068.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="S2",
+        point="79.453",
+    )
+    octa = _stored_point(
+        "compilations-robie-hemingway-fisher-1978-usgs-b1452/robie-hemingway-fisher-1978-usgs-b1452-0069.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="S8",
+        point="48.836",
+    )
+    assert disulfur.value.point == Decimal("79.453")
+    assert octa.value.point == Decimal("48.836")
+    assert phase_token(disulfur.identity.species) is Phase.G
+    assert phase_token(octa.identity.species) is Phase.G
+    assert_scored(disulfur)
+    assert_scored(octa)
+
+
 @pytest.mark.parametrize("quantity", (Quantity.CP, Quantity.S))
 def test_definitional_species_nonformation_thermo_remains_scored(quantity):
     species = Species("O2", Phase.G)

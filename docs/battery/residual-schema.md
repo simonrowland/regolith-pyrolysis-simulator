@@ -25,8 +25,16 @@ silicate anions. For pure FeO both fractions are one, so `a_FeO = 1`.
 `exclusion` object with `kind = "definitional-identity"`, a human-readable
 `reason`, and the resolved `reaction`. It has no numeric or refusal payload
 and is never score eligible. This exclusion is used for elemental formation
-identities whose formula, phase, polymorph, and charge match the JANAF
-reference species at the observation temperature. It applies to ΔfH, ΔfG, and
+identities whose formula, phase, canonical allotrope, and charge match that
+source's reference species at the observation temperature. The canonical
+allotrope is `canonical_element_allotrope`: boron `beta` and
+`beta_rhombohedral` are one allotrope, and a `reference` polymorph is the
+JANAF element state at that temperature. A USGS B1259 row uses that source's
+element schedule at the same temperature. A USGS B1452 row resolves its
+generator `reference` stamp through that JANAF lookup. An omitted polymorph
+matches the resolved species when the formula and phase match and the lookup
+names a species. An unresolved lookup is not an exclusion, and the printed
+magnitude is not an input. It applies to ΔfH, ΔfG, and
 log Kf only; other properties for that species remain ordinary comparisons. Older residuals omit
 the optional `exclusion` field and retain their existing status tokens.
 
