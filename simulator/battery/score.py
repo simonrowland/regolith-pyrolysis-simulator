@@ -2535,19 +2535,47 @@ def _cell_apparatus_inference_notices(
 
 
 def flagged_strata(notices: Sequence[Notice]) -> tuple[str, ...]:
+    return _classify_flagged_notice_facts(_flagged_notice_facts(notices))
+
+
+def _uses_defaulted_janaf_conversion_sigma(marker: object) -> bool:
+    """Use the typed residual marker to identify the JANAF 1sigma default."""
+
+    return marker is True
+
+
+def _flagged_notice_facts(
+    notices: Sequence[Notice],
+) -> tuple[tuple[str, object, object], ...]:
+    return tuple(
+        (notice.kind.value, notice.reason, notice.band)
+        for notice in notices
+    )
+
+
+def _residual_flagged_strata(
+    residual: Residual,
+    *,
+    notices: Sequence[Notice] | None = None,
+) -> tuple[str, ...]:
     return _classify_flagged_notice_facts(
-        tuple((notice.kind.value, notice.reason) for notice in notices)
+        _flagged_notice_facts(residual.notices if notices is None else notices),
+        conversion_sigma_confidence_unstated=(
+            residual.conversion_sigma_confidence_unstated
+        ),
     )
 
 
 def _classify_flagged_notice_facts(
-    notices: Sequence[tuple[str, object]],
+    notices: Sequence[tuple[str, object, object]],
+    *,
+    conversion_sigma_confidence_unstated: bool | None = None,
 ) -> tuple[str, ...]:
     strata: list[str] = []
-    kinds = {kind for kind, _reason in notices}
+    kinds = {kind for kind, _reason, _band in notices}
     unverified_apparatus = tuple(
         reason
-        for kind, reason in notices
+        for kind, reason, _band in notices
         if kind == NoticeKind.UNVERIFIED_APPARATUS.value
     )
     if any(_is_calibration_not_grounded_reason(reason) for reason in unverified_apparatus):
@@ -2567,17 +2595,22 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_OXIDE_FROM_ELEMENT_MASS_PERCENT_COMPOSITION)
     if any(
         _is_source_internally_inconsistent(kind, reason)
-        for kind, reason in notices
+        for kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_SOURCE_INTERNALLY_INCONSISTENT)
     if NoticeKind.IMCC_COMPLEX_SATURATION.value in kinds:
         strata.append(FLAGGED_STRATUM_IMCC_COMPLEX_SATURATION)
-    if any(_is_fusion_conversion_reason(reason) for _kind, reason in notices):
+    if _uses_defaulted_janaf_conversion_sigma(
+        conversion_sigma_confidence_unstated
+    ) or any(
+        _is_fusion_conversion_reason(reason)
+        for _kind, reason, _band in notices
+    ):
         strata.append(FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION)
     if any(
         isinstance(reason, str)
         and reason.startswith(f"{FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED}:")
-        for _kind, reason in notices
+        for _kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED)
     if any(
@@ -2585,13 +2618,13 @@ def _classify_flagged_notice_facts(
         and reason.startswith(
             f"{FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE}:"
         )
-        for _kind, reason in notices
+        for _kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE)
     if any(
         kind == NoticeKind.FIGURE_ONLY.value
         and (reason == "figure_only" or reason.startswith("figure_only:"))
-        for kind, reason in notices
+        for kind, reason, _band in notices
     ):
         strata.append(FLAGGED_STRATUM_FIGURE_ONLY)
     if NoticeKind.APPROXIMATE_VALUE.value in kinds:
@@ -2646,6 +2679,28 @@ def _is_fusion_conversion_notice(notice: Notice) -> bool:
 def _is_fusion_conversion_reason(reason: object) -> bool:
     return isinstance(reason, str) and reason.startswith(
         f"{FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION};"
+    )
+
+
+def _is_magemin_native_solid_reference_conversion(
+    kind: object, reason: object
+) -> bool:
+    return (
+        kind == NoticeKind.DERIVATION_USES_COMPILATION.value
+        and isinstance(reason, str)
+        and reason.startswith("MAGEMin native solid-reference conversion;")
+    )
+
+
+def _is_janaf_confidence_conversion_notice(
+    kind: object, reason: object, band: object
+) -> bool:
+    return band is not None and (
+        (
+            kind == NoticeKind.DERIVATION_USES_COMPILATION.value
+            and _is_fusion_conversion_reason(reason)
+        )
+        or _is_magemin_native_solid_reference_conversion(kind, reason)
     )
 
 
@@ -4951,8 +5006,9 @@ def _fusion_comparison_reference_with_verdict(
     formula = standard_state.endmember.formula
     observed_reference_phase = phase_token(standard_state.endmember)
     magemin_native_reference = any(
-        notice.kind is NoticeKind.DERIVATION_USES_COMPILATION
-        and notice.reason.startswith("MAGEMin native solid-reference conversion;")
+        _is_magemin_native_solid_reference_conversion(
+            notice.kind.value, notice.reason
+        )
         for notice in reference.notices
     )
     magemin_native_formula = False
@@ -6985,6 +7041,27 @@ def _total_iron_basis_band(
         authority=Authority.DERIVED,
     )
     return _PrintedBandResolution(band=band, notice=notice)
+
+
+def _fusion_combined_activity_band(
+    measurement_sigma_dex: Decimal,
+    conversion_sigma_dex: Decimal,
+    *,
+    band_basis: str,
+    rule: str,
+) -> tuple[Decimal, DecisionBand]:
+    combined_sigma_dex = _combine_independent_standard_uncertainties(
+        measurement_sigma_dex, conversion_sigma_dex
+    )
+    return (
+        combined_sigma_dex,
+        DecisionBand(
+            NORMAL_95_TICKET_MULTIPLIER * combined_sigma_dex,
+            "dimensionless",
+            rule,
+            band_basis=band_basis,
+        ),
+    )
 
 
 def _printed_uncertainty_band(
@@ -18833,6 +18910,11 @@ def _compile_residual_with_lineage(
         ref_point = _phase_component_reference_wt_percent(identity, ref_point)
     printed = _PrintedBandResolution()
     fusion_band_refusal: Mapping[str, object] | None = None
+    fusion_uncertainty = None
+    fusion_measurement_sigma_dex: Decimal | None = None
+    fusion_conversion_sigma_dex: Decimal | None = None
+    fusion_combined_band_basis: str | None = None
+    conversion_sigma_confidence_unstated: bool | None = None
     # The measurement's own refusal, captured before a fusion conversion
     # replaces ``printed.refusal``. ``conversion_uncertainty_unprinted`` is a
     # missing JANAF sigma, not a printed uncertainty. d-443 still reads the row.
@@ -18981,46 +19063,40 @@ def _compile_residual_with_lineage(
                     fusion_uncertainty.standard_uncertainty_dex
                 )
                 assert sigma_conversion_dex is not None
-                sigma_total_dex = _combine_independent_standard_uncertainties(
-                    printed.standard_uncertainty_dex,
-                    sigma_conversion_dex,
-                )
+                fusion_measurement_sigma_dex = printed.standard_uncertainty_dex
+                fusion_conversion_sigma_dex = sigma_conversion_dex
                 combined_basis = (
                     "fusion_combined_source_method"
                     if band_basis == "source_method"
                     else "fusion_combined_row_printed"
+                )
+                fusion_combined_band_basis = combined_basis
+                sigma_total_dex, fusion_band = _fusion_combined_activity_band(
+                    printed.standard_uncertainty_dex,
+                    sigma_conversion_dex,
+                    band_basis=combined_basis,
+                    rule=(
+                        "fusion_combined_1sigma: independent printed reading "
+                        "and JANAF conversion uncertainties; GUM quadrature"
+                    ),
                 )
                 two_sigma_band = printed.two_sigma_band
                 if two_sigma_band is not None:
                     two_sigma_measurement_dex = (
                         printed.standard_uncertainty_dex / Decimal(2)
                     )
-                    two_sigma_total_dex = (
-                        _combine_independent_standard_uncertainties(
-                            two_sigma_measurement_dex,
-                            sigma_conversion_dex,
-                        )
-                    )
-                    two_sigma_band = DecisionBand(
-                        NORMAL_95_TICKET_MULTIPLIER * two_sigma_total_dex,
-                        "dimensionless",
-                        (
+                    _, two_sigma_band = _fusion_combined_activity_band(
+                        two_sigma_measurement_dex,
+                        sigma_conversion_dex,
+                        band_basis=combined_basis,
+                        rule=(
                             "printed_2sigma_reading: independent printed reading "
                             "and JANAF conversion uncertainties; GUM quadrature"
                         ),
-                        band_basis=combined_basis,
                     )
                 printed = replace(
                     printed,
-                    band=DecisionBand(
-                        NORMAL_95_TICKET_MULTIPLIER * sigma_total_dex,
-                        "dimensionless",
-                        (
-                            "fusion_combined_1sigma: independent printed reading "
-                            "and JANAF conversion uncertainties; GUM quadrature"
-                        ),
-                        band_basis=combined_basis,
-                    ),
+                    band=fusion_band,
                     standard_uncertainty_dex=sigma_total_dex,
                     two_sigma_band=two_sigma_band,
                 )
@@ -19238,6 +19314,52 @@ def _compile_residual_with_lineage(
         status = match_status(numeric)
     if has_no_band_flag:
         status = ResidualStatus.NO_BAND
+    if (
+        fusion_uncertainty is not None
+        and fusion_uncertainty.confidence_flags
+        and numeric.decision_band is not None
+        and fusion_measurement_sigma_dex is not None
+        and fusion_conversion_sigma_dex is not None
+        and fusion_combined_band_basis is not None
+        and status in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}
+    ):
+        conversion_sigma_confidence_unstated = True
+        _, half_sigma_band = _fusion_combined_activity_band(
+            fusion_measurement_sigma_dex,
+            fusion_conversion_sigma_dex / Decimal(2),
+            band_basis=fusion_combined_band_basis,
+            rule=(
+                "fusion_combined_1sigma_half_conversion_sigma_sensitivity: "
+                "same printed reading and JANAF conversion uncertainty/2; "
+                "GUM quadrature"
+            ),
+        )
+        verdict_stable = (
+            match_status(replace(numeric, decision_band=half_sigma_band))
+            is status
+        )
+        confidence_flags = tuple(
+            replace(flag, verdict_stable_if_half_sigma=verdict_stable)
+            for flag in fusion_uncertainty.confidence_flags
+        )
+        flag_detail = "; ".join(flag.diagnostic for flag in confidence_flags)
+        conversion_notice_found = False
+        updated_notices = []
+        for notice in notices:
+            if _is_janaf_confidence_conversion_notice(
+                notice.kind.value, notice.reason, notice.band
+            ):
+                conversion_notice_found = True
+                updated_notices.append(
+                    replace(notice, band=f"{notice.band}; {flag_detail}")
+                )
+            else:
+                updated_notices.append(notice)
+        if not conversion_notice_found:
+            raise AssertionError(
+                "JANAF conversion confidence flag has no rendered conversion notice"
+            )
+        notices = tuple(updated_notices)
     eligibility_reference = reference
     eligibility_candidate = candidate
     if isinstance(compared_reference, Identity) and isinstance(compared_candidate, Identity):
@@ -19258,6 +19380,14 @@ def _compile_residual_with_lineage(
             prediction.engine, prediction.notices
         ),
     )
+    if _uses_defaulted_janaf_conversion_sigma(
+        conversion_sigma_confidence_unstated
+    ):
+        conjuncts = replace(
+            conjuncts,
+            no_blocking_qualification=False,
+            not_flagged_stratum=False,
+        )
     if is_internal_consistency(origin) or compilation:
         conjuncts = replace(conjuncts, reference_measured_evidence=False)
     if knudsen_extent:
@@ -19323,6 +19453,9 @@ def _compile_residual_with_lineage(
             ),
             quench_state=_residual_quench_state(reference),
             fo2_mode=result_mode,
+            conversion_sigma_confidence_unstated=(
+                conversion_sigma_confidence_unstated
+            ),
         ),
         candidate,
     )
@@ -20256,7 +20389,7 @@ def _measured_residuals(
             if include_engine_out_of_band
             else residual.notices
         )
-        return not flagged_strata(notices)
+        return not _residual_flagged_strata(residual, notices=notices)
 
     if context is None:
         return [
@@ -20295,7 +20428,7 @@ def _compilation_residuals(
     return [
         residual
         for residual in residuals
-        if not flagged_strata(residual.notices)
+        if not _residual_flagged_strata(residual)
         if compilation_row_observation(
             residual.reference, context.observations, context.origins
         )
@@ -20316,10 +20449,10 @@ def _compilation_decision_strata(
 
     strata: dict[tuple[str, str, str, str], list[Residual]] = defaultdict(list)
     for residual in residuals:
-        if residual.numeric is None or residual.status is ResidualStatus.REFUSED or any(
-            _is_flagged_stratum_notice(notice)
-            or _is_fusion_conversion_notice(notice)
-            for notice in residual.notices
+        if (
+            residual.numeric is None
+            or residual.status is ResidualStatus.REFUSED
+            or _has_flagged_decision_notice(residual)
         ):
             continue
         observation = compilation_row_observation(
@@ -20499,7 +20632,7 @@ def _e15_residual_point(
             return None
         if numeric.operation is not MetricOperation.DEX:
             return None
-        flags = flagged_strata(row.notices)
+        flags = _residual_flagged_strata(row)
         engine = _engine_of(row)
         residual_dex = numeric.value
     else:
@@ -23092,7 +23225,7 @@ def flagged_stratum_rows(
         if residual.rail is None or residual.numeric is None:
             continue
         engine = _engine_of(residual)
-        for stratum in flagged_strata(residual.notices):
+        for stratum in _residual_flagged_strata(residual):
             groups.setdefault((stratum, residual.rail.value, engine), []).append(residual)
     rows: list[dict[str, object]] = []
     for (stratum, rail, engine), bucket in sorted(groups.items()):
@@ -24613,21 +24746,35 @@ def _headline_payload_admits(row: Mapping[str, object], *, tier: str) -> bool:
     return bool(row.get("rail"))
 
 
-def _flagged_payload_strata(row: Mapping[str, object]) -> tuple[str, ...]:
+def _flagged_payload_strata(
+    row: Mapping[str, object],
+    *,
+    notice_subset: Sequence[Mapping[str, object]] | None = None,
+) -> tuple[str, ...]:
+    raw_notices = row.get("notices") if notice_subset is None else notice_subset
     notices = tuple(
-        (str(notice.get("kind") or ""), notice.get("reason"))
-        for notice in (row.get("notices") or ())
+        (
+            str(notice.get("kind") or ""),
+            notice.get("reason"),
+            notice.get("band"),
+        )
+        for notice in (raw_notices or ())
         if isinstance(notice, Mapping)
     )
-    return _classify_flagged_notice_facts(notices)
+    marker = row.get("conversion_sigma_confidence_unstated")
+    if notice_subset is not None and not any(
+        _is_janaf_confidence_conversion_notice(kind, reason, band)
+        for kind, reason, band in notices
+    ):
+        marker = None
+    return _classify_flagged_notice_facts(
+        notices,
+        conversion_sigma_confidence_unstated=marker,
+    )
 
 
 def _has_flagged_decision_notice(residual: Residual) -> bool:
-    return any(
-        _is_flagged_stratum_notice(notice)
-        or _is_fusion_conversion_notice(notice)
-        for notice in residual.notices
-    )
+    return bool(_residual_flagged_strata(residual))
 
 
 class _ResidualJsonlStream:

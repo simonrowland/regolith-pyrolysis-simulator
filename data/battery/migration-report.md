@@ -8,7 +8,7 @@ queue size: 124941
 queue backlog: 100535
 reference inputs: 24406
 identical-payload dedupe aliases: 342
-metadata files: 50
+metadata files: 51
 index sources: 862
 hard issues: 542
 
@@ -15738,6 +15738,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/compilations/pankratz-1984-usbm-b677/records/table-1569.json` | 1 | 5 | 0 | 0 |
 | `data/literature/compilations/pankratz-1984-usbm-b677/records/table-1570.json` | 1 | 5 | 0 | 5 |
 | `data/literature/compilations/pankratz-1984-usbm-b677/records/table-1571.json` | 1 | 5 | 0 | 0 |
+| `data/literature/compilations/pankratz-1984-usbm-b677/source/image-verified-fixture.json` | 0 | 0 | 0 | 0 |
 | `data/literature/compilations/pankratz-1984-usbm-b677/source/published-curves.json` | 0 | 0 | 0 | 0 |
 | `data/literature/compilations/pankratz-1984-usbm-b677/source/sidecar.yaml` | 0 | 0 | 0 | 0 |
 | `data/literature/compilations/pankratz-1987-usbm-b689/census.json` | 0 | 0 | 0 | 0 |

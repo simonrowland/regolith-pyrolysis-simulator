@@ -226,6 +226,25 @@ def test_engine_payload_source_precedence_and_residual_key_tokens_are_pinned() -
     assert _engine_from_payload({}) == "unknown"
 
 
+def _rename_janaf_confidence_diagnostic(
+    monkeypatch: pytest.MonkeyPatch, flag: object
+) -> None:
+    flag_type = type(flag)
+    diagnostic_property = flag_type.diagnostic
+    assert isinstance(diagnostic_property, property)
+    render_diagnostic = diagnostic_property.fget
+    assert render_diagnostic is not None
+    monkeypatch.setattr(
+        flag_type,
+        "diagnostic",
+        property(
+            lambda value: render_diagnostic(value).replace(
+                "reading=1sigma_default", "interpretation=1sigma_default"
+            )
+        ),
+    )
+
+
 @pytest.mark.parametrize(
     "cache_name, owner_cache",
     (
@@ -6536,7 +6555,11 @@ def test_ruled_unverified_apparatus_band_is_flagged_and_out_of_all_headlines(
         mutation.setattr(
             score_module,
             "_classify_flagged_notice_facts",
-            lambda _notices: (),
+            # Mirror the real keyword-only signature exactly (no **kwargs), so a
+            # future classifier input fails this probe loudly instead of being
+            # swallowed. The flag's own effect on the strata is pinned by
+            # test_janaf_conversion_sigma_confidence_flag_reaches_scored_rows.
+            lambda _notices, *, conversion_sigma_confidence_unstated=None: (),
         )
         with pytest.raises(AssertionError):
             assert headline_n("measured", context) == 0
@@ -16604,6 +16627,591 @@ def test_fusion_conversion_combines_printed_uncertainty_and_keeps_flag(
     )
 
 
+@pytest.mark.parametrize(
+    (
+        "formula",
+        "temperature",
+        "phase",
+        "polymorph",
+        "engine",
+        "notice_prefix",
+        "source_table",
+        "printed",
+        "expected_half_band",
+        "offset_kind",
+        "stable",
+    ),
+    (
+        (
+            "SiO2", "1500", Phase.CR, "quartz", Engine.INTERNAL_ANALYTICAL,
+            "reference_converted_via_fusion;", "O-037", "0.8",
+            "0.1960217902619813957286634318", "inside", True,
+        ),
+        (
+            "MgO", "1873", Phase.CR, "periclase", Engine.INTERNAL_ANALYTICAL,
+            "reference_converted_via_fusion;", "Mg-009", "16.7",
+            "0.2668498181700078277814565555", "between", False,
+        ),
+        (
+            "MgO", "1873", Phase.L, None, Engine.MAGEMIN,
+            "MAGEMin native solid-reference conversion;", "Mg-009", "16.7",
+            "0.2668498181700078277814565555", "inside", True,
+        ),
+    ),
+)
+def test_janaf_conversion_sigma_confidence_flag_reaches_scored_rows(
+    formula: str,
+    temperature: str,
+    phase: Phase,
+    polymorph: str | None,
+    engine: Engine,
+    notice_prefix: str,
+    source_table: str,
+    printed: str,
+    expected_half_band: str,
+    offset_kind: str,
+    stable: bool,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import score as score_module
+
+    temperature_K = Decimal(temperature)
+    experiment = F.kems_experiment()
+    identity = F.activity_identity(
+        formula=formula,
+        T_K=temperature_K,
+        endmember_phase=phase,
+        component_basis=formula,
+    )
+    if phase is Phase.CR:
+        assert polymorph is not None
+        identity = _with_activity_reference_polymorph(identity, polymorph)
+    reference = replace(
+        F.observation(
+            f"{formula}-conversion-sigma-confidence-{temperature}-K",
+            experiment.experiment_id,
+            identity,
+            Decimal("0.3"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="synthetic-conversion-sigma-confidence",
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim={
+                "value": "0.10",
+                "unit": "dex",
+                "confidence_level": "one_sigma",
+            },
+            locator=F.loc(page=4, table="2"),
+            value=Decimal("0.10"),
+            basis="dex",
+        ),
+    )
+    converted, conversion_uncertainty = (
+        score_module._fusion_comparison_reference_with_verdict(
+            reference, engine=engine
+        )
+    )
+    assert conversion_uncertainty is not None
+    assert len(conversion_uncertainty.confidence_flags) == 1
+    owner_flag = conversion_uncertainty.confidence_flags[0]
+    assert owner_flag.reason == "conversion_sigma_confidence_unstated"
+    assert owner_flag.janaf_table_id == source_table
+    assert owner_flag.printed_uncertainty_kJ_per_mol == Decimal(printed)
+    assert owner_flag.reading == "1sigma_default"
+    _rename_janaf_confidence_diagnostic(monkeypatch, owner_flag)
+
+    measurement_sigma = Decimal("0.10")
+    conversion_sigma = conversion_uncertainty.standard_uncertainty_dex
+    assert conversion_sigma is not None
+    combined_band_basis = "fusion_combined_row_printed"
+    _, nominal_band = score_module._fusion_combined_activity_band(
+        measurement_sigma,
+        conversion_sigma,
+        band_basis=combined_band_basis,
+        rule="test nominal fusion band",
+    )
+    full_band = nominal_band.value
+    half_band = Decimal(expected_half_band)
+    # Captured from the pre-refactor owner output; this pin must survive the
+    # shared nominal-band builder, and the scorer's sensitivity branch must
+    # produce this same width.
+    sensitivity_bands = []
+    build_fusion_band = score_module._fusion_combined_activity_band
+
+    def capture_sensitivity_band(
+        measurement_sigma_dex: Decimal,
+        conversion_sigma_dex: Decimal,
+        *,
+        band_basis: str,
+        rule: str,
+    ):
+        result = build_fusion_band(
+            measurement_sigma_dex,
+            conversion_sigma_dex,
+            band_basis=band_basis,
+            rule=rule,
+        )
+        if "half_conversion_sigma_sensitivity" in rule:
+            sensitivity_bands.append(result[1])
+        return result
+
+    monkeypatch.setattr(
+        score_module, "_fusion_combined_activity_band", capture_sensitivity_band
+    )
+    if offset_kind == "between":
+        assert half_band < full_band
+        offset_dex = (full_band + half_band) / Decimal(2)
+    else:
+        offset_dex = Decimal(0)
+    candidate_activity = converted.value.point * (Decimal(10) ** offset_dex)
+    prediction = _predict(candidate_activity, converted.identity)
+    if engine is Engine.MAGEMIN:
+        prediction = replace(prediction, engine=engine, channel=engine.value)
+    context = _context(F.work(), experiment, reference, review="reviewed")
+    residual, _candidate = compile_residual(
+        reference,
+        engine,
+        context=context,
+        prediction=prediction,
+    )
+    assert len(sensitivity_bands) == 1
+    half_sigma_band = sensitivity_bands[0]
+    assert half_sigma_band.value == half_band
+
+    assert residual.numeric is not None
+    assert residual.numeric.decision_band is not None
+    assert residual.status is ResidualStatus.MATCH
+    assert residual.conversion_sigma_confidence_unstated is True
+    assert residual.numeric.decision_band.value == full_band
+    assert residual.numeric.decision_band.band_basis == combined_band_basis
+    assert score_module.FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION in (
+        score_module._residual_flagged_strata(residual)
+    )
+    assert score_module._measured_residuals([residual], context) == []
+    payload = score_module.residual_to_plain(residual)
+    assert score_module.FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION in (
+        score_module._flagged_payload_strata(payload)
+    )
+    assert payload["conversion_sigma_confidence_unstated"] is True
+    assert score_module._headline_payload_admits(payload, tier="measured") is False
+    half_sigma_verdict = score_module.match_status(
+        replace(residual.numeric, decision_band=half_sigma_band)
+    )
+    assert (half_sigma_verdict is residual.status) is stable
+    conversion_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.reason.startswith(notice_prefix)
+    )
+    assert "interpretation=1sigma_default" in (conversion_notice.band or "")
+    assert "reading=1sigma_default" not in (conversion_notice.band or "")
+    expected_stability = str(stable)
+    assert (
+        f"conversion_sigma_confidence_unstated(table={source_table}; "
+        f"printed=±{printed} kJ/mol; interpretation=1sigma_default; "
+        f"verdict_stable_if_half_sigma={expected_stability})"
+    ) in conversion_notice.band
+
+    if engine is Engine.MAGEMIN:
+        legacy_payload = dict(payload)
+        legacy_payload.pop("conversion_sigma_confidence_unstated")
+        assert (
+            score_module.FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION
+            not in score_module._flagged_payload_strata(legacy_payload)
+        )
+
+
+@pytest.mark.parametrize(
+    ("formula", "temperature", "source_table"),
+    (("MgO", "1873", "Mg-009"), ("SiO2", "1700", "O-037")),
+)
+def test_magemin_liquid_reference_conversion_sigma_stays_out_of_measured_tier(
+    formula: str,
+    temperature: str,
+    source_table: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import score as score_module
+
+    temperature_K = Decimal(temperature)
+    experiment = F.kems_experiment()
+    identity = F.activity_identity(
+        formula=formula,
+        T_K=temperature_K,
+        endmember_phase=Phase.L,
+        component_basis=formula,
+    )
+    reference = replace(
+        F.observation(
+            f"{formula}-magemin-liquid-reference-sigma-{temperature}-K",
+            experiment.experiment_id,
+            identity,
+            Decimal("0.3"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="synthetic-magemin-liquid-reference-sigma",
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim={
+                "value": "0.10",
+                "unit": "dex",
+                "confidence_level": "one_sigma",
+            },
+            locator=F.loc(page=4, table="2"),
+            value=Decimal("0.10"),
+            basis="dex",
+        ),
+    )
+    converted, conversion_uncertainty = (
+        score_module._fusion_comparison_reference_with_verdict(
+            reference, engine=Engine.MAGEMIN
+        )
+    )
+    assert conversion_uncertainty is not None
+    assert len(conversion_uncertainty.confidence_flags) == 1
+    assert conversion_uncertainty.confidence_flags[0].janaf_table_id == source_table
+    _rename_janaf_confidence_diagnostic(
+        monkeypatch, conversion_uncertainty.confidence_flags[0]
+    )
+
+    prediction = replace(
+        _predict(converted.value.point, converted.identity),
+        engine=Engine.MAGEMIN,
+        channel=Engine.MAGEMIN.value,
+    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.MAGEMIN,
+        context=context,
+        prediction=prediction,
+    )
+
+    assert residual.numeric is not None
+    assert residual.numeric.decision_band is not None
+    assert residual.conversion_sigma_confidence_unstated is True
+    assert score_module.FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION in (
+        score_module._residual_flagged_strata(residual)
+    )
+    assert score_module._measured_residuals([residual], context) == []
+    payload = score_module.residual_to_plain(residual)
+    assert score_module.FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION in (
+        score_module._flagged_payload_strata(payload)
+    )
+    assert payload["conversion_sigma_confidence_unstated"] is True
+    assert score_module._headline_payload_admits(payload, tier="measured") is False
+    assert any(
+        "interpretation=1sigma_default" in (notice.band or "")
+        for notice in residual.notices
+    )
+
+
+def test_defaulted_janaf_marker_is_shared_by_every_row_consumer(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery import compilation_tier as compilation_tier_module
+    from simulator.battery import score as score_module
+    from simulator.battery.validity import GateOutcome
+    import scripts.battery_hero_plot as hero_plot
+
+    experiment = F.kems_experiment()
+    identity = F.activity_identity(
+        formula="MgO",
+        T_K=Decimal("1873"),
+        endmember_phase=Phase.L,
+        component_basis="MgO",
+    )
+    reference = replace(
+        F.observation(
+            "magemin-liquid-reference-defaulted-janaf-row",
+            experiment.experiment_id,
+            identity,
+            Decimal("0.3"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="synthetic-defaulted-janaf-row",
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim={
+                "value": "0.10",
+                "unit": "dex",
+                "confidence_level": "one_sigma",
+            },
+            locator=F.loc(page=4, table="2"),
+            value=Decimal("0.10"),
+            basis="dex",
+        ),
+    )
+    converted, conversion_uncertainty = (
+        score_module._fusion_comparison_reference_with_verdict(
+            reference, engine=Engine.MAGEMIN
+        )
+    )
+    assert conversion_uncertainty is not None
+    assert len(conversion_uncertainty.confidence_flags) == 1
+    _rename_janaf_confidence_diagnostic(
+        monkeypatch, conversion_uncertainty.confidence_flags[0]
+    )
+    prediction = replace(
+        _predict(converted.value.point, converted.identity),
+        engine=Engine.MAGEMIN,
+        channel=Engine.MAGEMIN.value,
+    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
+    compilation_context = replace(
+        context,
+        origins={
+            reference.observation_id: "compilations-janaf/synthetic-row.yaml"
+        },
+    )
+    monkeypatch.setattr(
+        score_module,
+        "run_validity_gates",
+        lambda *args, **kwargs: GateOutcome(True),
+    )
+    monkeypatch.setattr(
+        score_module,
+        "resolve_source_relation",
+        lambda *args, **kwargs: SourceRelation.INDEPENDENT,
+    )
+
+    def compile_row():
+        return compile_residual(
+            reference,
+            Engine.MAGEMIN,
+            context=context,
+            comparison_ids={reference.observation_id},
+            prediction=prediction,
+        )[0]
+
+    residual = compile_row()
+    assert residual.conversion_sigma_confidence_unstated is True
+    assert not any(
+        score_module._is_flagged_stratum_notice(notice)
+        or score_module._is_fusion_conversion_notice(notice)
+        for notice in residual.notices
+    )
+    assert residual.numeric is not None
+    assert residual.status is ResidualStatus.MATCH
+
+    sibling_compilation_notice = Notice(
+        kind=NoticeKind.DERIVATION_USES_COMPILATION,
+        affected_quantities=(Quantity.ACTIVITY,),
+        reason="sibling_compilation_derivation: unrelated source lineage",
+        origin="synthetic-sibling-compilation-notice",
+        band="sibling compilation derivation",
+    )
+    residual = replace(
+        residual, notices=(*residual.notices, sibling_compilation_notice)
+    )
+    current = {"residual": residual}
+
+    def score_with_compiled_row(score_context, **kwargs):
+        del kwargs
+        row = current["residual"]
+        return (
+            [row],
+            {},
+            score_module._compilation_decision_strata([row], score_context),
+        )
+
+    monkeypatch.setattr(
+        score_module, "_score_store_with_decisions", score_with_compiled_row
+    )
+    monkeypatch.setattr(
+        compilation_tier_module, "_nasa9_fit_comparisons", lambda *args, **kwargs: ()
+    )
+
+    def assert_every_consumer_agrees(row: Residual) -> None:
+        payload = score_module.residual_to_plain(row)
+        payload_notices = payload["notices"]
+        assert isinstance(payload_notices, list)
+        conversion_notice = next(
+            notice
+            for notice in payload_notices
+            if notice["reason"].startswith(
+                "MAGEMin native solid-reference conversion;"
+            )
+        )
+        sibling_notice = next(
+            notice
+            for notice in payload_notices
+            if notice["reason"]
+            == "sibling_compilation_derivation: unrelated source lineage"
+        )
+        assert score_module._flagged_payload_strata(
+            payload, notice_subset=(conversion_notice,)
+        ) == (score_module.FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION,)
+        assert score_module._flagged_payload_strata(
+            payload, notice_subset=(sibling_notice,)
+        ) == ()
+        assert score_module._compilation_residuals([row], compilation_context) == []
+        live_compilation_headline = next(
+            record
+            for record in score_module.headline_rows(
+                [row],
+                context=compilation_context,
+                tier="compilation",
+                engines=(Engine.MAGEMIN,),
+            )
+            if record["rail"] == "melt_activity"
+            and record["engine"] == Engine.MAGEMIN.value
+        )
+        assert live_compilation_headline["n"] == 0
+        live_measured_headline = next(
+            record
+            for record in score_module.headline_rows(
+                [row],
+                context=context,
+                tier="measured",
+                engines=(Engine.MAGEMIN,),
+            )
+            if record["rail"] == "melt_activity"
+            and record["engine"] == Engine.MAGEMIN.value
+        )
+        assert live_measured_headline["n"] == 0
+        serialized_headlines = score_module.headline_payload_records(
+            [payload],
+            engines=(Engine.MAGEMIN,),
+            observations=compilation_context.observations,
+            origins=compilation_context.origins,
+        )
+        serialized_measured_headline = next(
+            record
+            for record in serialized_headlines
+            if record["tier"] == "measured"
+            and record["rail"] == "melt_activity"
+            and record["engine"] == Engine.MAGEMIN.value
+        )
+        serialized_compilation_headline = next(
+            record
+            for record in serialized_headlines
+            if record["tier"] == "compilation"
+            and record["rail"] == "melt_activity"
+            and record["engine"] == Engine.MAGEMIN.value
+        )
+        assert serialized_measured_headline["n"] == 0
+        assert serialized_compilation_headline["n"] == 0
+        assert serialized_compilation_headline["decision_strata"] == []
+
+        live_table = compilation_tier_module.compilation_tier_lines(
+            [row], compilation_context.observations, compilation_context.origins
+        )
+        payload_table = compilation_tier_module.compilation_tier_lines_from_payloads(
+            [payload],
+            compilation_context.observations,
+            compilation_context.origins,
+        )
+        census = compilation_tier_module.compilation_tier_census(
+            compilation_context,
+            engines=(Engine.MAGEMIN,),
+            audit_compile_residual=False,
+        )
+        census_row = next(
+            item
+            for item in census["rows"]
+            if item["family"] == "compilations-janaf"
+        )
+        hero_diagnostics: dict[tuple[str, str], dict[str, object]] = {}
+        hero_plot._record_hero_diagnostic(
+            hero_diagnostics,
+            payload,
+            rail="melt_activity",
+            engine=Engine.MAGEMIN.value,
+            status=row.status,
+            engine_observable=True,
+        )
+        hero_counts = hero_diagnostics[("melt_activity", Engine.MAGEMIN.value)][
+            "open_predict_and_flag_notice_counts_by_kind"
+        ]
+        assert isinstance(hero_counts, Mapping)
+        assert not row.score_eligible
+        assert {
+            "no_blocking_qualification",
+            "not_flagged_stratum",
+        } <= set(row.exclusions)
+        assert not any(
+            line.startswith("| compilations-janaf |") for line in live_table
+        )
+        assert not any(
+            line.startswith("| compilations-janaf |") for line in payload_table
+        )
+        assert score_module._compilation_decision_strata(
+            [row], compilation_context
+        ) == []
+        assert census_row["median_abs_residual"] is None
+        assert census_row["decision_strata"] == []
+        has_residual_flagged_stratum = bool(
+            score_module._residual_flagged_strata(row)
+        )
+        assert has_residual_flagged_stratum is True
+        assert (
+            score_module._has_flagged_decision_notice(row)
+            is has_residual_flagged_stratum
+        )
+        assert (
+            hero_counts.get(NoticeKind.DERIVATION_USES_COMPILATION.value) == 1
+        )
+
+    assert_every_consumer_agrees(residual)
+
+    def assert_serialized_measured_headline_excludes_marker(row: Residual) -> None:
+        payload = score_module.residual_to_plain(row)
+        measured_headline = next(
+            record
+            for record in score_module.headline_payload_records(
+                [payload], engines=(Engine.MAGEMIN,)
+            )
+            if record["tier"] == "measured"
+            and record["rail"] == "melt_activity"
+            and record["engine"] == Engine.MAGEMIN.value
+        )
+        assert measured_headline["n"] == 0
+
+    # No observations or origins are supplied: measured admission must reject
+    # this otherwise eligible payload because of its typed confidence marker.
+    assert_serialized_measured_headline_excludes_marker(residual)
+    with monkeypatch.context() as mutation:
+        headline_payload_admits = score_module._headline_payload_admits
+
+        def measured_headline_ignoring_marker(row, *, tier):
+            if tier == "measured":
+                row = dict(row)
+                row.pop("conversion_sigma_confidence_unstated", None)
+            return headline_payload_admits(row, tier=tier)
+
+        mutation.setattr(
+            score_module,
+            "_headline_payload_admits",
+            measured_headline_ignoring_marker,
+        )
+        with pytest.raises(AssertionError):
+            assert_serialized_measured_headline_excludes_marker(residual)
+
+    # Mutation probe: reverting the live compilation filter to notice-only
+    # classification admits this marked row and breaks the production headline.
+    with monkeypatch.context() as mutation:
+        compile_residuals = score_module._compilation_residuals
+
+        def notice_only_compilation_residuals(residuals, score_context):
+            with monkeypatch.context() as notice_only:
+                notice_only.setattr(
+                    score_module,
+                    "_residual_flagged_strata",
+                    lambda current: score_module.flagged_strata(current.notices),
+                )
+                return compile_residuals(residuals, score_context)
+
+        mutation.setattr(
+            score_module,
+            "_compilation_residuals",
+            notice_only_compilation_residuals,
+        )
+        with pytest.raises(AssertionError):
+            assert_every_consumer_agrees(residual)
+
+
 def test_fusion_conversion_without_printed_janaf_sigma_has_typed_no_band() -> None:
     from simulator.battery.score import fusion_comparison_reference
 
@@ -16959,6 +17567,434 @@ def test_periclase_solid_activity_fusion_conversion_uses_janaf_nodes() -> None:
         notice.reason.startswith("reference_converted_via_fusion;")
         for notice in refused.notices
     )
+
+
+@pytest.mark.parametrize(
+    ("source_phase", "engine", "notice_prefix", "converted_phase"),
+    (
+        (
+            Phase.L,
+            Engine.MAGEMIN,
+            "MAGEMin native solid-reference conversion;",
+            Phase.CR,
+        ),
+        (
+            Phase.CR,
+            Engine.OPENIMCC,
+            "reference_converted_via_fusion;",
+            Phase.L,
+        ),
+    ),
+)
+def test_cao_mgo_printed_fusion_uncertainty_reaches_conversion_scores(
+    source_phase: Phase,
+    engine: Engine,
+    notice_prefix: str,
+    converted_phase: Phase,
+) -> None:
+    from simulator.battery import score as score_module
+
+    temperature = Decimal("1873")
+    experiment = F.kems_experiment()
+    identity = F.activity_identity(
+        formula="MgO",
+        T_K=temperature,
+        endmember_phase=source_phase,
+        component_basis="MgO",
+    )
+    if source_phase is Phase.CR:
+        identity = _with_activity_reference_polymorph(identity, "periclase")
+    reference = replace(
+        F.observation(
+            f"mgo-{engine.value}-fusion-conversion-with-printed-band",
+            experiment.experiment_id,
+            identity,
+            Decimal("0.3"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="synthetic-mgo-liquid-reference",
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="±0.10 dex",
+            locator=F.loc(page=4, table="2"),
+            value=Decimal("0.10"),
+            basis="dex",
+        ),
+    )
+
+    converted, conversion_uncertainty = (
+        score_module._fusion_comparison_reference_with_verdict(
+            reference, engine=engine
+        )
+    )
+    conversion_notice = next(
+        notice
+        for notice in converted.notices
+        if notice.reason.startswith(notice_prefix)
+    )
+    assert conversion_notice.band is not None
+    assert "accepted_Tm_band=[3075,3135] K" in conversion_notice.band
+    assert "dH_fus_sigma=16.7 kJ/mol" in conversion_notice.band
+    assert "dS_fus_sigma=5.378421900161030595813204509 J/(mol K)" in (
+        conversion_notice.band
+    )
+    assert "tables=Mg-008/Mg-009" in conversion_notice.band
+    assert conversion_uncertainty is not None
+    assert conversion_uncertainty.standard_uncertainty_dex == Decimal(
+        "0.1847909387739342243336083175"
+    )
+    assert conversion_uncertainty.components[0].table_pair == (
+        "Mg-008",
+        "Mg-009",
+    )
+    assert (
+        converted.identity.reference_state.value.endmember.phase.value
+        is converted_phase
+    )
+
+    prediction = replace(
+        _predict(
+            converted.value.point * Decimal("1.4125375446227544"),
+            converted.identity,
+        ),
+        engine=engine,
+        channel=engine.value,
+    )
+    residual, _candidate = score_module.compile_residual(
+        reference,
+        engine,
+        context=_context(F.work(), experiment, reference, review="reviewed"),
+        prediction=prediction,
+    )
+    assert residual.numeric is not None
+    assert residual.numeric.decision_band is not None
+    assert residual.numeric.decision_band.band_basis == "fusion_combined_row_printed"
+    assert residual.numeric.decision_band.value == Decimal(
+        "0.4118149307742996443558627197"
+    )
+
+
+@pytest.mark.parametrize(
+    (
+        "formula",
+        "phase",
+        "polymorph",
+        "engine",
+        "expected_pair",
+        "expected_band",
+        "expected_relation",
+        "notice_prefix",
+        "temperature",
+        "unset_polymorph",
+    ),
+    (
+        pytest.param(
+            "CaO",
+            Phase.CR,
+            "lime",
+            Engine.OPENIMCC,
+            ("Ca-027", "Ca-028"),
+            "accepted_Tm_band=[3199.99,3200.01] K",
+            "inside",
+            "reference_converted_via_fusion;",
+            Decimal("2000"),
+            False,
+            id="cao-shared-conversion",
+        ),
+        pytest.param(
+            "MgO",
+            Phase.CR,
+            "periclase",
+            Engine.OPENIMCC,
+            ("Mg-008", "Mg-009"),
+            "accepted_Tm_band=[3104.99,3105.01] K",
+            "below",
+            "reference_converted_via_fusion;",
+            Decimal("2000"),
+            False,
+            id="mgo-shared-conversion",
+        ),
+        pytest.param(
+            "CaO",
+            Phase.CR,
+            None,
+            Engine.OPENIMCC,
+            ("Ca-027", "Ca-028"),
+            "accepted_Tm_band=[3199.99,3200.01] K",
+            "inside",
+            "reference_converted_via_fusion;",
+            Decimal("2000"),
+            False,
+            id="cao-inferred-solid-conversion",
+        ),
+        pytest.param(
+            "MgO",
+            Phase.CR,
+            None,
+            Engine.OPENIMCC,
+            ("Mg-008", "Mg-009"),
+            "accepted_Tm_band=[3104.99,3105.01] K",
+            "below",
+            "reference_converted_via_fusion;",
+            Decimal("2000"),
+            False,
+            id="mgo-inferred-solid-conversion",
+        ),
+        pytest.param(
+            "MgO",
+            Phase.L,
+            None,
+            Engine.MAGEMIN,
+            ("Mg-008", "Mg-009"),
+            "accepted_Tm_band=[3104.99,3105.01] K",
+            "below",
+            "MAGEMin native solid-reference conversion;",
+            Decimal("2000"),
+            False,
+            id="mgo-magemin-early-return",
+        ),
+        pytest.param(
+            "CaO",
+            Phase.CR,
+            None,
+            Engine.OPENIMCC,
+            ("Ca-027", "Ca-028"),
+            "accepted_Tm_band=[3199.99,3200.01] K",
+            "inside",
+            "reference_converted_via_fusion;",
+            Decimal("2000"),
+            True,
+            id="cao-unset-polymorph",
+        ),
+        pytest.param(
+            "MgO",
+            Phase.CR,
+            None,
+            Engine.OPENIMCC,
+            ("Mg-008", "Mg-009"),
+            "accepted_Tm_band=[3104.99,3105.01] K",
+            "below",
+            "reference_converted_via_fusion;",
+            Decimal("2000"),
+            True,
+            id="mgo-unset-polymorph",
+        ),
+        pytest.param(
+            "CaO",
+            Phase.CR,
+            "lime",
+            Engine.OPENIMCC,
+            ("Ca-027", "Ca-028"),
+            "accepted_Tm_band=[3199.99,3200.01] K",
+            "inside",
+            "solid reference recorded at T=",
+            Decimal("3300"),
+            False,
+            id="cao-above-crossing-return",
+        ),
+        pytest.param(
+            "MgO",
+            Phase.CR,
+            "periclase",
+            Engine.OPENIMCC,
+            ("Mg-008", "Mg-009"),
+            "accepted_Tm_band=[3104.99,3105.01] K",
+            "below",
+            "solid reference recorded at T=",
+            Decimal("3300"),
+            False,
+            id="mgo-above-crossing-return",
+        ),
+        pytest.param(
+            "CaO",
+            Phase.CR,
+            None,
+            Engine.OPENIMCC,
+            ("Ca-027", "Ca-028"),
+            "accepted_Tm_band=[3199.99,3200.01] K",
+            "inside",
+            "printed_solid_reference_above_melting",
+            Decimal("3300"),
+            False,
+            id="cao-omitted-polymorph-above-crossing",
+        ),
+        pytest.param(
+            "MgO",
+            Phase.CR,
+            None,
+            Engine.OPENIMCC,
+            ("Mg-008", "Mg-009"),
+            "accepted_Tm_band=[3104.99,3105.01] K",
+            "below",
+            "printed_solid_reference_above_melting",
+            Decimal("3300"),
+            False,
+            id="mgo-omitted-polymorph-above-crossing",
+        ),
+    ),
+)
+def test_cao_mgo_band_mutation_reaches_conversion_consumers(
+    monkeypatch: pytest.MonkeyPatch,
+    formula: str,
+    phase: Phase,
+    polymorph: str | None,
+    engine: Engine,
+    expected_pair: tuple[str, str],
+    expected_band: str,
+    expected_relation: str,
+    notice_prefix: str,
+    temperature: Decimal,
+    unset_polymorph: bool,
+    owner_half_width: Decimal | None = Decimal("0.01"),
+    assertion_target: str = "all",
+    delivered_verdicts: list[object] | None = None,
+) -> None:
+    """Each CaO/MgO route renders a band mutated on its selected owner verdict.
+
+    The in-process mutation narrows the selected pair's accepted-T half-width
+    to 0.01 K. A consumer using a stale/unbanded verdict fails the literal
+    notice assertions below.
+    """
+
+    from simulator.battery import score as score_module
+    from simulator.battery.compilation_tier import predict_thermo_attempt
+    import simulator.reference_data.janaf as janaf_owner
+
+    above_crossing_notice = notice_prefix in (
+        "solid reference recorded at T=",
+        score_module.REFERENCE_POLYMORPH_ABOVE_MELTING_REASON,
+    )
+
+    experiment = F.kems_experiment()
+    identity = F.activity_identity(
+        formula=formula,
+        T_K=temperature,
+        endmember_phase=phase,
+        component_basis=formula,
+    )
+    if phase is Phase.CR:
+        identity = (
+            _without_activity_reference_polymorph(identity)
+            if unset_polymorph
+            else _with_activity_reference_polymorph(identity, polymorph)
+        )
+    reference = F.observation(
+        f"{formula}-owner-band-mutation-{engine.value}",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="synthetic-cao-mgo-owner-band-mutation",
+    )
+
+    original_resolver = janaf_owner._janaf_fusion_energy_for_pair
+    resolved_pairs: list[tuple[str, str]] = []
+
+    def narrow_selected_band(oxide, solid_table, liquid_table, at_K):
+        fusion = original_resolver(oxide, solid_table, liquid_table, at_K)
+        pair = (solid_table, liquid_table)
+        if pair == expected_pair:
+            resolved_pairs.append(pair)
+            verdict = replace(
+                fusion,
+                accepted_melting_temperature_uncertainty_K=owner_half_width,
+            )
+            if delivered_verdicts is not None:
+                delivered_verdicts.append(verdict)
+            return verdict
+        return fusion
+
+    monkeypatch.setattr(
+        janaf_owner, "_janaf_fusion_energy_for_pair", narrow_selected_band
+    )
+    converted = score_module.fusion_comparison_reference(reference, engine=engine)
+    notice = next(
+        item for item in converted.notices if item.reason.startswith(notice_prefix)
+    )
+
+    assert expected_pair in resolved_pairs
+    if delivered_verdicts is not None:
+        assert delivered_verdicts, "mutation did not deliver an owner verdict"
+        assert all(
+            getattr(verdict, "accepted_band_K", object()) is None
+            for verdict in delivered_verdicts
+        ), "delivered owner verdict retained the original accepted band"
+    if assertion_target in ("all", "score"):
+        assert notice.band is not None
+        assert expected_band in notice.band, "score notice missed selected fusion band"
+        assert f"band_relation={expected_relation};" in notice.band
+        assert "mismatch_interpretation=" in notice.band
+        if above_crossing_notice:
+            assert "liquid_status=natural" in notice.band
+    if (
+        assertion_target in ("all", "inference")
+        and phase is Phase.CR
+        and polymorph is None
+        and not unset_polymorph
+        and not above_crossing_notice
+    ):
+        inference_notice = next(
+            item
+            for item in converted.notices
+            if item.reason.startswith(
+                f"{score_module.REFERENCE_POLYMORPH_INFERRED_REASON}:"
+            )
+        )
+        assert inference_notice.band is not None
+        assert expected_band in inference_notice.band, (
+            "inference notice missed selected fusion band"
+        )
+        assert f"band_relation={expected_relation};" in inference_notice.band
+
+    if assertion_target in ("all", "compiler") and not above_crossing_notice:
+        entropy_identity = F.oxide_identity(
+            formula,
+            Phase.CR,
+            T_K=temperature,
+            per=PerBasis.MOL_SPECIES,
+            polymorph=("lime" if formula == "CaO" else "periclase"),
+        )
+        entropy_identity = replace(
+            entropy_identity,
+            quantity=Quantity.ENTROPY_OF_FUSION,
+            per=State.not_applicable("not a fusion basis"),
+            standard_pressure_Pa=State.not_applicable(
+                "not a pressure-dependent property"
+            ),
+            reaction=State.not_applicable("not a formation quantity"),
+            formation_elements=State.not_applicable("not a formation quantity"),
+            subtype=State.of("solid_to_liquid"),
+        )
+        entropy_observation = F.observation(
+            f"{formula}-owner-band-mutation-entropy",
+            F.tabulation_experiment().experiment_id,
+            entropy_identity,
+            Decimal("24"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+        )
+        if delivered_verdicts is not None:
+            delivered_verdicts.clear()
+        tier_attempt = predict_thermo_attempt(
+            Engine.INTERNAL_ANALYTICAL, entropy_observation
+        )
+        if assertion_target == "compiler" and delivered_verdicts is not None:
+            assert delivered_verdicts, (
+                "compiler invocation did not deliver an owner verdict"
+            )
+            assert all(
+                getattr(verdict, "accepted_band_K", object()) is None
+                for verdict in delivered_verdicts
+            ), "compiler received an owner verdict with its original accepted band"
+        tier_notice = next(
+            item
+            for item in tier_attempt.notices
+            if item.reason == "janaf_fusion_transition_off_equilibrium"
+        )
+        assert expected_band in tier_notice.band, (
+            "compiler tier missed selected fusion band"
+        )
+        assert f"band_relation={expected_relation};" in tier_notice.band
+
 
 @pytest.mark.parametrize(
     "temperature", (Decimal("1823"), Decimal("1873"))
@@ -18527,7 +19563,7 @@ def test_stability_bound_is_reported_against_the_row_band_without_refusing() -> 
     assert comparison.value.point != reference.value.point
 
 
-def test_single_table_cao_conversion_keeps_value_and_reports_unbanded_tables() -> None:
+def test_single_table_cao_conversion_keeps_value_and_reports_printed_band() -> None:
     from simulator.reference_data.janaf import janaf_fusion_energy
     from simulator.battery.score import fusion_comparison_reference
 
@@ -18558,8 +19594,8 @@ def test_single_table_cao_conversion_keeps_value_and_reports_unbanded_tables() -
     # pre-refactor numeric golden from this same Ca-027/Ca-028 conversion.
 
     assert fusion.table_pair == ("Ca-027", "Ca-028")
-    assert fusion.accepted_band_K is None
-    assert fusion.band_relation == "unbanded"
+    assert fusion.accepted_band_K == (Decimal("3150"), Decimal("3250"))
+    assert fusion.band_relation == "inside"
     # Numeric golden carried forward from the pre-refactor exact CaO pin.
     assert comparison.value.point == Decimal("0.03698396471321415622463886555")
     assert len(comparison.notices) == 1
@@ -18575,12 +19611,18 @@ def test_single_table_cao_conversion_keeps_value_and_reports_unbanded_tables() -
         "44546e962fd516f7e9cf035429593916440008b7f81c06b5915da86b1203d072"
     )
     assert conversion_notice.band == (
-        "JANAF fusion crossing 3200.0 K; JANAF_minus_accepted_Tm=314.0 K; "
-        "accepted_Tm_band=unbanded; band_relation=unbanded; "
+        "JANAF fusion crossing 3200.0 K; JANAF_minus_accepted_Tm=0.0 K; "
+        "accepted_Tm_band=[3150,3250] K; band_relation=inside; "
         "liquid_status=metastable; liquid_standard_certification=outside; "
         "certified_band_K=[3200.0,4500.0]; "
-        "mismatch_interpretation=table/accepted melting-point mismatch adds "
-        "uncertainty to the metastable-liquid reference; tables=Ca-027/Ca-028"
+        "mismatch_interpretation=JANAF table crossing is within the printed "
+        "accepted melting-point band; tables=Ca-027/Ca-028; "
+        "dfusH=79.5 kJ/mol; dfusH_band=unbanded; "
+        "dS_fus=dfusH/T_fus=24.84375 J/(mol K); "
+        "dS_fus_band=[24.46153846153846153846153846,25.23809523809523809523809524] "
+        "J/(mol K); complete=False; dG_fus(T=1873)=32.96765625 kJ/mol; "
+        "dG_fus_band(T=1873)=[32.22904761904761904761904762,33.68353846153846153846153846] "
+        "kJ/mol; complete=False"
     )
 
 
@@ -20875,14 +21917,13 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
     # The owner selects JANAF Ca-027/Ca-028: their 2000 K delta-f G values
     # (-401.713 and -372.176 kJ/mol) differ by 29.537 kJ/mol; their equal
     # 3200 K values (-176.673) make the owner crossing exactly 3200.0 K and
-    # delta-G zero there. The owner also returns its existing accepted CaO
-    # anchor (2886 K); Ca-028 itself prints 3200 +/- 50 K. This separate car
-    # preserves that owner pin, so its 2000 K notices derive distance=
-    # 3200-2000=1200 K and report the anchor returned by the owner.
+    # delta-G zero there. The owner returns the page-read accepted CaO anchor,
+    # 3200 +/- 50 K; the table crossing is also 3200 K. Its 2000 K conversion
+    # derives distance=3200-2000=1200 K from the JANAF crossing.
     fusion = janaf_fusion_energy("CaO", temperature)
     assert fusion.delta_g_fus_kJ_per_mol == Decimal("29.537")
     assert fusion.melting_temperature_K == Decimal("3200.0")
-    assert fusion.accepted_melting_temperature_K == Decimal("2886")
+    assert fusion.accepted_melting_temperature_K == Decimal("3200")
     at_melting = janaf_fusion_energy("CaO", fusion.melting_temperature_K)
     assert at_melting.delta_g_fus_kJ_per_mol == 0
     at_melting_reference = replace(
