@@ -21,6 +21,15 @@ solution interpretation of FeO activity: the Fe²⁺ fraction on the cation
 sublattice multiplied by the O²⁻ fraction on the anion sublattice, including
 silicate anions. For pure FeO both fractions are one, so `a_FeO = 1`.
 
+**Definitional exclusions.** A residual with `status = "excluded"` carries an
+`exclusion` object with `kind = "definitional-identity"`, a human-readable
+`reason`, and the resolved `reaction`. It has no numeric or refusal payload
+and is never score eligible. This exclusion is used for elemental formation
+identities whose formula and phase match the JANAF reference state at the
+observation temperature. It applies to ΔfH, ΔfG, and log Kf only; other
+properties for that species remain ordinary comparisons. Older residuals omit
+the optional `exclusion` field and retain their existing status tokens.
+
 For Distin, keep the measured reference distinct from that model
 interpretation. The measured activity is the oxygen ratio against the
 nonstoichiometric oxide saturated with liquid iron; the source then converts
@@ -67,7 +76,8 @@ Each comparison carries the `evaluated_from_fit_on_declared_grid` notice; its
 reason names the fit record, validity range, and grid rule. Points from one
 fit quantity share a series id, so the grid is one flagged series rather than
 independent measurements. NASA-9 comparison JSONL rows serialize these notices
-in `notices`.
+in `notices`; excluded formation comparisons serialize their typed `exclusion`
+and are counted as definitional rather than refused.
 
 ## Composition and liquidus storage rules
 

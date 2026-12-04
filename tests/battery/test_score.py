@@ -48,6 +48,7 @@ from simulator.battery.enums import (
     QUANTITY_UNITS,
     Rail,
     RefusalReason,
+    ResidualExclusionKind,
     ResidualStatus,
     SourceRelation,
     UncertaintyKind,
@@ -82,6 +83,7 @@ from simulator.battery.records import (
     Notice,
     Observation,
     Residual,
+    ResidualExclusion,
     ResidualNumeric,
     DecisionBand,
     Species,
@@ -15198,6 +15200,26 @@ def test_pin_failures_matches_legacy_channel_by_identity() -> None:
     )
 
     assert failures == []
+
+
+def test_pin_failures_report_definitional_exclusion_explicitly() -> None:
+    residual = replace(
+        _pin_test_residual(Decimal("1")),
+        status=ResidualStatus.EXCLUDED,
+        numeric=None,
+        refusal=None,
+        exclusion=ResidualExclusion(
+            ResidualExclusionKind.DEFINITIONAL_IDENTITY,
+            "element formation is a net-zero identity",
+            "O2(g) -> O2(g)",
+        ),
+    )
+
+    failures = pin_failures([residual], [_pin_test_record("internal-analytical")])
+
+    assert len(failures) == 1
+    assert failures[0]["reason"] == "unexpected_definitional_exclusion"
+    assert failures[0]["live"] == ResidualStatus.EXCLUDED.value
 
 
 def test_pin_and_legacy_bucket_share_residual_status_tokens() -> None:
