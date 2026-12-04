@@ -8,7 +8,11 @@ import yaml
 
 from simulator.battery.enums import Engine, NoticeKind, ValueKind
 from simulator.battery.migrate import Migrator
-from simulator.battery.score import predict_with_engine
+from simulator.battery.score import (
+    FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE,
+    _classify_flagged_notice_facts,
+    predict_with_engine,
+)
 from tests.battery.factories import migrate_one_extract
 
 
@@ -369,9 +373,41 @@ def test_pure_perovskite_reservoir_migrates_and_removing_it_restores_refusal(
     assert pin["locator"]["pdf_page_index"] == 2
     assert pin["locator"]["equation"] == "1"
     assert source_row["values"]["reservoir"] == {"formula": "CaTiO3"}
+    source_reservoir_rows = [
+        row
+        for block in document["species"].values()
+        for row in block.get("observations", ())
+        if row.get("values", {}).get("reservoir", {}).get("formula") == "CaTiO3"
+    ]
+    assert source_reservoir_rows
+    assert all(
+        "phase" not in row["values"]["reservoir"]
+        for row in source_reservoir_rows
+    )
 
     migrator = migrate_one_extract(ROOT, EXTRACT, index={}, aliases={})
     migrator.finalize()
+    defaulted_rows = []
+    for row in migrator.result.observations.values():
+        reservoir = row.identity.reservoir
+        if (
+            reservoir.is_value
+            and reservoir.value is not None
+            and (reservoir.value.phase.reason or "").startswith(
+                "d-460 stated default:"
+            )
+        ):
+            defaulted_rows.append(row)
+    assert len(defaulted_rows) == 29
+    for row in defaulted_rows:
+        facts = tuple(
+            (notice.kind.value, notice.reason, notice.band)
+            for notice in row.notices
+        )
+        assert (
+            FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE
+            in _classify_flagged_notice_facts(facts)
+        )
     migrated = migrator.result.observations[
         f"{SOURCE_ID}::{observation_id}"
     ]
@@ -380,17 +416,24 @@ def test_pure_perovskite_reservoir_migrates_and_removing_it_restores_refusal(
     phase = migrated.identity.reservoir.value.phase
     assert phase.value.value == "cr"
     assert phase.reason.startswith(
-        "d-460 stated default: phase not printed; stable condensed phase at T"
+        "d-460 stated default: phase not printed; chose cr as stable condensed phase at T"
     )
     assert "melting_point_K=2241 K" in phase.reason
+    assert migrated.derivation is not None
+    assert "source-stated parent formula CaTiO3; phase=cr defaulted under d-460" in (
+        migrated.derivation.relation
+    )
+    assert "source condensed parent CaTiO3(cr)" not in migrated.derivation.relation
     near_melting = migrator.result.observations[
         f"{SOURCE_ID}::shornikov_2025_perovskite_condensation_p003_t01_r03_c03"
     ]
     near_phase = near_melting.identity.reservoir.value.phase
+    assert near_phase.value.value == "l"
+    assert "chose l as stable condensed phase at T" in near_phase.reason
     assert "reference_phase_near_melting" in near_phase.reason
 
     assert any(
-        notice.kind is NoticeKind.INPUT_OMITTED
+        notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
         and "reference_phase_near_melting" in notice.reason
         for notice in near_melting.notices
     )

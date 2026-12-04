@@ -7,7 +7,11 @@ import yaml
 
 from simulator.battery.enums import Engine, NoticeKind, Quantity
 from simulator.battery.migrate import REPO_ROOT
-from simulator.battery.score import predict_with_engine
+from simulator.battery.score import (
+    FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE,
+    _classify_flagged_notice_facts,
+    predict_with_engine,
+)
 from simulator.battery.validate import validate_corpus
 from simulator.yaml_cache import YAML12SafeLoader, yaml_mapping_source_issues
 from tests.battery.test_migrate import _migrate_real_extract
@@ -73,6 +77,10 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
         1327,
         1378,
     ]
+    assert all(
+        "phase" not in item["values"].get("reservoir", {})
+        for item in quoted_pressures
+    )
     pressure_pins = [
         sample
         for sample in document["fidelity_samples"]
@@ -175,6 +183,14 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
     ]
     assert [float(item.value.point) for item in migrated] == [101325.0, 101325.0]
     for observation in migrated:
+        facts = tuple(
+            (notice.kind.value, notice.reason, notice.band)
+            for notice in observation.notices
+        )
+        assert (
+            FLAGGED_STRATUM_STATED_DEFAULT_CONDENSED_PHASE
+            in _classify_flagged_notice_facts(facts)
+        )
         temperature = observation.point_conditions["temperature_K"]
         assert temperature.state.is_value
         assert temperature.locator is not None
@@ -184,10 +200,10 @@ def test_tables_quotes_and_deferred_figures_migrate_cleanly(
         phase = observation.identity.reservoir.value.phase
         assert phase.value.value == "l"
         assert phase.reason.startswith(
-            "d-460 stated default: phase not printed; stable condensed phase at T"
+            "d-460 stated default: phase not printed; chose l as stable condensed phase at T"
         )
         assert any(
-            notice.kind is NoticeKind.INPUT_OMITTED
+            notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
             for notice in observation.notices
         )
     validation = validate_corpus(
@@ -227,10 +243,10 @@ def test_pure_hydroxide_reservoir_migrates_and_removing_it_restores_refusal(
     phase = migrated.identity.reservoir.value.phase
     assert phase.value.value == "l"
     assert phase.reason.startswith(
-        "d-460 stated default: phase not printed; stable condensed phase at T"
+        "d-460 stated default: phase not printed; chose l as stable condensed phase at T"
     )
     assert any(
-        notice.kind is NoticeKind.INPUT_OMITTED
+        notice.kind is NoticeKind.STATED_DEFAULT_CONDENSED_PHASE
         and "melting_point_K=679.000 K" in notice.reason
         for notice in migrated.notices
     )
