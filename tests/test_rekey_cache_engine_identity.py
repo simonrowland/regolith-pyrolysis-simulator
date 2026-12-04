@@ -379,9 +379,14 @@ def test_rekey_current_layout_rejects_null_controls_with_carried_indexes(
         )
 
 
+@pytest.mark.parametrize(
+    "codec_stamp",
+    ("current", "null", "stale"),
+)
 def test_rekey_current_layout_rejects_legacy_stamp(
     tmp_path: Path,
     target_corpus_version: str,
+    codec_stamp: str,
 ) -> None:
     db_path = tmp_path / "current-layout-legacy-stamp.db"
     key_hash, _payload_bytes = put_rekey_gate_row(
@@ -393,10 +398,22 @@ def test_rekey_current_layout_rejects_legacy_stamp(
         engine_version="one",
     )
     with sqlite3.connect(db_path) as conn:
+        (current_codec_version,) = conn.execute(
+            f"SELECT payload_codec_version "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+        if codec_stamp == "null":
+            stored_codec_version = None
+        elif codec_stamp == "stale":
+            stored_codec_version = current_codec_version + 1
+        else:
+            stored_codec_version = current_codec_version
         conn.execute(
             f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
-            "SET store_schema_version = 'pt1' WHERE key_hash = ?",
-            (key_hash,),
+            "SET store_schema_version = 'pt1', payload_codec_version = ? "
+            "WHERE key_hash = ?",
+            (stored_codec_version, key_hash),
         )
 
     with pytest.raises(

@@ -1703,7 +1703,7 @@ def test_seed_job_cache_rejects_stale_epoch_seed_without_counting_coverage(
 
 @pytest.mark.parametrize(
     "corruption",
-    ("payload_checksum", "embedded_artifact"),
+    ("payload_checksum", "embedded_artifact", "missing_payload"),
 )
 def test_epoch_seed_checks_source_integrity_before_stale_classification(
     tmp_path: Path,
@@ -1722,6 +1722,30 @@ def test_epoch_seed_checks_source_integrity_before_stale_classification(
                 f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
                 "SET payload_sha256 = ? WHERE key_hash = ?",
                 ("0" * 64, stale_id),
+            )
+    elif corruption == "missing_payload":
+        with sqlite3.connect(base) as conn:
+            columns = tuple(
+                str(row[1])
+                for row in conn.execute(
+                    f"PRAGMA table_info({epoch_grind.PT1_EQUILIBRIUM_TABLE})"
+                )
+            )
+            projection = ", ".join(f'"{column}"' for column in columns)
+            conn.execute(
+                f"CREATE TABLE legacy_payloads AS SELECT {projection} "
+                f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE}"
+            )
+            conn.execute(f"DROP TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE}")
+            conn.execute(
+                f"ALTER TABLE legacy_payloads "
+                f"RENAME TO {epoch_grind.PT1_EQUILIBRIUM_TABLE}"
+            )
+            conn.execute(
+                f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = NULL, payload_sha256 = NULL, "
+                "store_schema_version = 'pt1' WHERE key_hash = ?",
+                (stale_id,),
             )
     else:
         with sqlite3.connect(base) as conn:
@@ -1746,7 +1770,10 @@ def test_epoch_seed_checks_source_integrity_before_stale_classification(
                 ),
             )
 
-    with pytest.raises(PT1PersistentStoreCorrupt):
+    corruption_match = (
+        "invalid payload bytes" if corruption == "missing_payload" else None
+    )
+    with pytest.raises(PT1PersistentStoreCorrupt, match=corruption_match):
         epoch_grind.seed_job_cache(
             tmp_path / f"{corruption}-shard.sqlite",
             base,

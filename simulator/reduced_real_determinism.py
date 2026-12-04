@@ -2836,10 +2836,7 @@ def _pt1_row_byte_integrity(
             key_hash=row_hash,
             require_checksums=require_checksums,
         )
-    elif not opaque_legacy_payloads and (
-        row.get("payload_bytes") is not None
-        or row.get("payload_sha256") is not None
-    ):
+    elif not opaque_legacy_payloads:
         payload_bytes, payload = _pt1_row_payload_integrity(
             row,
             key_hash=row_hash,
@@ -3290,6 +3287,63 @@ def _pt0_stored_row_mapping(raw_row: Any) -> Mapping[str, Any]:
     return raw_row
 
 
+_PT1_PHYSICS_BUCKET_INDEX_COLUMNS = (
+    "physics_bucket_schema_version",
+    "physics_bucket_sha256",
+    "replay_scope_sha256",
+    "physics_key_bytes",
+)
+
+
+def _physics_ladder_sig_figs(rung_tag: str) -> float:
+    for candidate_tag, sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
+        if rung_tag == candidate_tag:
+            return float(sig_figs)
+    raise ValueError(f"unknown physics bucket precision rung: {rung_tag!r}")
+
+
+def _physics_ladder_coarsens_controls(rung_tag: str) -> bool:
+    return any(
+        rung_tag == candidate_tag
+        for candidate_tag, _sig_figs in PHYSICS_BUCKET_CONTROL_LADDER_RUNGS
+    )
+
+
+def _physics_ladder_hash_column(rung_tag: str) -> str:
+    _physics_ladder_sig_figs(rung_tag)
+    return f"physics_bucket_{rung_tag}_sha256"
+
+
+def _physics_ladder_distance_column(rung_tag: str) -> str:
+    _physics_ladder_sig_figs(rung_tag)
+    return f"physics_bucket_{rung_tag}_distance"
+
+
+def _pt1_physics_index_column_names() -> tuple[str, ...]:
+    return _PT1_PHYSICS_BUCKET_INDEX_COLUMNS + tuple(
+        column
+        for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS
+        for column in (
+            _physics_ladder_hash_column(rung_tag),
+            _physics_ladder_distance_column(rung_tag),
+        )
+    )
+
+
+_PT1_STORED_ROW_ADMISSION_COLUMNS = (
+    *_PT1_SOURCE_REQUIRED_TEXT_FIELDS,
+    "key_bytes",
+    "payload_bytes",
+    "payload_codec_version",
+    "corpus_version",
+    "engine_version",
+    "git_dirty",
+    "repair_notices_json",
+    "law_disclosures_json",
+    *_pt1_physics_index_column_names(),
+)
+
+
 def _admit_stored_row(
     raw_row: Mapping[str, Any],
     *,
@@ -3322,9 +3376,9 @@ def _admit_stored_row(
 ) -> _AdmittedStoredRow | None:
     """Admit one row using source-import or ordinary-reader check order.
 
-    Key scope leaves legacy payloads without a current codec opaque; current
-    codec and current-layout rows retain their stored-byte checks. Full scope
-    verifies carried payload bytes for every layout. Source imports then
+    Key scope leaves only unstamped pre-codec payloads opaque; rows with any
+    codec stamp and current-layout rows retain their stored-byte checks. Full
+    scope verifies carried payload bytes for every layout. Source imports then
     enforce policy/provenance before codec admission and preserve stale rows
     opaquely.
     Ordinary readers check the codec, decode payload shape, and only then
@@ -3521,17 +3575,18 @@ def _admit_stored_row(
         current_layout = (
             store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
         )
-        current_payload_codec = (
+        payload_codec_version = row.get("payload_codec_version")
+        payload_codec_is_current = (
             expected_codec_version is not None
             and _payload_codec_stamp_matches(
                 expected_codec_version,
-                row.get("payload_codec_version"),
+                payload_codec_version,
             )
         )
         key_scope = (
             scope == "key"
             and not current_layout
-            and not current_payload_codec
+            and payload_codec_version is None
         )
         byte_integrity = _pt1_row_byte_integrity(
             row,
@@ -3547,6 +3602,20 @@ def _admit_stored_row(
             raise PT1PersistentStoreCorrupt(
                 "PT-1 cache source row canonical/provenance mismatch: "
                 "fields=artifact"
+            )
+        if validate_store_schema_version and not current_layout:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 row store schema version drift: "
+                f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
+            )
+        if (
+            validate_source_metadata
+            and payload_codec_version is not None
+            and type(payload_codec_version) is not int
+        ):
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 cache source row invalid storage types: "
+                "fields=payload_codec_version"
             )
         if key_only or key_scope:
             if validate_canonical_key_bytes:
@@ -3570,13 +3639,6 @@ def _admit_stored_row(
                 row,
                 key_hash=row_hash,
                 require_checksums=current_layout,
-            )
-        if validate_store_schema_version and (
-            store_schema_version not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 row store schema version drift: "
-                f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
             )
         repair_notices_json = _row_repair_notices(row)
         validate_repair_notices_json(repair_notices_json)
@@ -3735,20 +3797,7 @@ def _admit_stored_row(
                 approved_sources=approved_sources,
             )
 
-        payload_codec_version = row.get("payload_codec_version")
-        if (
-            validate_source_metadata
-            and payload_codec_version is not None
-            and type(payload_codec_version) is not int
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 cache source row invalid storage types: "
-                "fields=payload_codec_version"
-            )
-        if not _payload_codec_stamp_matches(
-            expected_codec_version,
-            payload_codec_version,
-        ):
+        if not payload_codec_is_current and expected_codec_version is not None:
             return _AdmittedStoredRow(
                 {
                     "artifact": row_artifact,
@@ -8231,25 +8280,6 @@ def _derive_pt1_key_indexes(
     )
 
 
-_PT1_PHYSICS_BUCKET_INDEX_COLUMNS = (
-    "physics_bucket_schema_version",
-    "physics_bucket_sha256",
-    "replay_scope_sha256",
-    "physics_key_bytes",
-)
-
-
-def _pt1_physics_index_column_names() -> tuple[str, ...]:
-    return _PT1_PHYSICS_BUCKET_INDEX_COLUMNS + tuple(
-        column
-        for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS
-        for column in (
-            _physics_ladder_hash_column(rung_tag),
-            _physics_ladder_distance_column(rung_tag),
-        )
-    )
-
-
 def _pt1_physics_index_columns(
     indexes: _PT1DerivedKeyIndexes,
 ) -> dict[str, Any]:
@@ -8409,30 +8439,6 @@ def _ladder_indexability(
             ):
                 return UncacheableKey(current_rung, f"controls.{name}")
     return None
-
-
-def _physics_ladder_sig_figs(rung_tag: str) -> float:
-    for candidate_tag, sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
-        if rung_tag == candidate_tag:
-            return float(sig_figs)
-    raise ValueError(f"unknown physics bucket precision rung: {rung_tag!r}")
-
-
-def _physics_ladder_coarsens_controls(rung_tag: str) -> bool:
-    return any(
-        rung_tag == candidate_tag
-        for candidate_tag, _sig_figs in PHYSICS_BUCKET_CONTROL_LADDER_RUNGS
-    )
-
-
-def _physics_ladder_hash_column(rung_tag: str) -> str:
-    _physics_ladder_sig_figs(rung_tag)
-    return f"physics_bucket_{rung_tag}_sha256"
-
-
-def _physics_ladder_distance_column(rung_tag: str) -> str:
-    _physics_ladder_sig_figs(rung_tag)
-    return f"physics_bucket_{rung_tag}_distance"
 
 
 def _composition_items(value: Any) -> list[tuple[str, float]]:

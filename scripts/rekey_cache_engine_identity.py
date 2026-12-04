@@ -19,6 +19,7 @@ if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from simulator.reduced_real_determinism import (  # noqa: E402
+    _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _PT1_SOURCE_REQUIRED_TEXT_FIELDS,
     PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
     PT1_EQUILIBRIUM_TABLE,
@@ -118,35 +119,6 @@ def _has_current_layout(columns: set[str]) -> bool:
     ) <= columns
 
 
-def _current_layout_rekey_columns(table_columns: set[str]) -> tuple[str, ...]:
-    known_columns = (
-        *_PT1_SOURCE_REQUIRED_TEXT_FIELDS,
-        "key_bytes",
-        "payload_bytes",
-        "payload_codec_version",
-        "corpus_version",
-        "engine_version",
-        "git_dirty",
-        "repair_notices_json",
-        "law_disclosures_json",
-        *_pt1_physics_index_column_names(),
-    )
-    return tuple(column for column in known_columns if column in table_columns)
-
-
-def _compact_rekey_columns(table_columns: set[str]) -> tuple[str, ...]:
-    known_columns = (
-        "key_hash",
-        "artifact",
-        "store_schema_version",
-        "key_bytes",
-        "key_sha256",
-        "payload_bytes",
-        "payload_sha256",
-    )
-    return tuple(column for column in known_columns if column in table_columns)
-
-
 def _count_rows_needing_rekey(
     conn: sqlite3.Connection,
     *,
@@ -156,15 +128,11 @@ def _count_rows_needing_rekey(
     count = 0
     table_columns = _table_columns(conn)
     current_layout = _has_current_layout(table_columns)
-    if current_layout:
-        selection = ", ".join(
-            f'"{column}"'
-            for column in _current_layout_rekey_columns(table_columns)
-        )
-    else:
-        selection = ", ".join(
-            f'"{column}"' for column in _compact_rekey_columns(table_columns)
-        )
+    selection = ", ".join(
+        f'"{column}"'
+        for column in _PT1_STORED_ROW_ADMISSION_COLUMNS
+        if column in table_columns
+    )
     for row in conn.execute(
         f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
     ):
@@ -269,25 +237,11 @@ def rekey_cache(
             )
             if column in table_columns
         )
-        if current_layout:
-            selection = ", ".join(
-                f'"{column}"'
-                for column in _current_layout_rekey_columns(table_columns)
-            )
-        else:
-            selected_columns = tuple(
-                dict.fromkeys(
-                    (
-                        *_compact_rekey_columns(table_columns),
-                        "engine_version",
-                        *preserved_payload_columns,
-                        *sorted(physics_columns_present),
-                    )
-                )
-            )
-            selection = ", ".join(
-                f'"{column}"' for column in selected_columns
-            )
+        selection = ", ".join(
+            f'"{column}"'
+            for column in _PT1_STORED_ROW_ADMISSION_COLUMNS
+            if column in table_columns
+        )
         for row in conn.execute(
             f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
         ):

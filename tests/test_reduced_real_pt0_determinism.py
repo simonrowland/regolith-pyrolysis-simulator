@@ -12048,6 +12048,8 @@ def test_stale_codec_integrity_checks_precede_admission_for_every_reader(
         ("rekey-update", "key-only"),
         ("rekey-preview", "payload-only"),
         ("rekey-update", "payload-only"),
+        ("rekey-preview", "payload-only-current-codec"),
+        ("rekey-update", "payload-only-current-codec"),
     ),
 )
 def test_pt1_every_reader_uses_shared_admission_before_indexes(
@@ -12094,6 +12096,14 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
                 (sqlite3.Binary(b"{}"), key_hash),
             )
         elif corruption == "payload-only":
+            # Only an unstamped pre-codec row may carry opaque payload bytes.
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_sha256 = ?, payload_codec_version = NULL "
+                "WHERE key_hash = ?",
+                ("0" * 64, key_hash),
+            )
+        elif corruption == "payload-only-current-codec":
             conn.execute(
                 f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
                 "SET payload_sha256 = ? WHERE key_hash = ?",
@@ -12215,6 +12225,115 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
             assert expected_error in str(raised.value)
         else:
             assert str(raised.value) == expected_error
+
+
+def test_rekey_and_epoch_seed_select_shared_admission_columns(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from scripts import epoch_grind, rekey_cache_engine_identity
+
+    required_columns = set(rrd._PT1_STORED_ROW_ADMISSION_COLUMNS)
+    schema = epoch_grind.RecipeSchema()
+
+    rekey_key = _c3a_ladder_key(
+        "admission-projection-rekey",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    rekey_key["allowlist_version"] = "allowlist-old"
+    rekey_db = tmp_path / "admission-projection-rekey.sqlite"
+    _put_c3a_payload(rekey_db, rekey_key, "admission-projection-rekey")
+    with sqlite3.connect(rekey_db) as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
+        )
+        rekey_columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    expected_rekey_columns = required_columns & rekey_columns
+    rekey_rows: list[set[str]] = []
+    original_key_from_stored_row = (
+        rekey_cache_engine_identity._key_from_stored_row
+    )
+
+    def record_rekey_projection(
+        row: sqlite3.Row,
+        *,
+        current_layout: bool = False,
+    ) -> dict[str, Any]:
+        rekey_rows.append(set(row.keys()))
+        return original_key_from_stored_row(
+            row,
+            current_layout=current_layout,
+        )
+
+    monkeypatch.setattr(
+        rekey_cache_engine_identity,
+        "_key_from_stored_row",
+        record_rekey_projection,
+    )
+    rekey_result = rekey_cache_engine_identity.rekey_cache(
+        rekey_db,
+        target_corpus_version=current_corpus_version(),
+    )
+    assert rekey_result.rows_updated == 1
+    assert rekey_rows
+    assert all(expected_rekey_columns <= columns for columns in rekey_rows)
+    assert all("payload_codec_version" in columns for columns in rekey_rows)
+
+    epoch_key = _c3a_ladder_key(
+        "admission-projection-epoch",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    epoch_key.update(
+        {
+            "allowlist_version": schema.allowlist_version,
+            "recipe_schema_version": schema.recipe_schema_version,
+            "recipe_id": "admission-projection-epoch",
+        }
+    )
+    epoch_db = tmp_path / "admission-projection-epoch.sqlite"
+    _put_c3a_payload(epoch_db, epoch_key, "admission-projection-epoch")
+    with sqlite3.connect(epoch_db) as conn:
+        epoch_columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    assert required_columns <= epoch_columns
+
+    epoch_rows: list[set[str]] = []
+    original_admission = epoch_grind._admit_stored_row
+
+    def record_epoch_projection(
+        row: Mapping[str, Any],
+        **kwargs: Any,
+    ) -> Any:
+        epoch_rows.append(set(row.keys()))
+        return original_admission(row, **kwargs)
+
+    monkeypatch.setattr(
+        epoch_grind,
+        "_admit_stored_row",
+        record_epoch_projection,
+    )
+    epoch_grind.seed_job_cache(
+        tmp_path / "admission-projection-shard.sqlite",
+        epoch_db,
+        point_sources=[
+            {"point_id": _key_hash(epoch_key), "source": "ladder_polish"}
+        ],
+        job_id="admission-projection-epoch",
+        expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+    )
+    assert epoch_rows
+    assert all(required_columns <= columns for columns in epoch_rows)
 
 
 _PT1_LADDER_ORDER_TEST_RUNG = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]

@@ -76,10 +76,9 @@ from simulator.reduced_real_determinism import (
     PT1_EQUILIBRIUM_TABLE,
     PT1PersistentEquilibriumStore,
     PT1PersistentStoreCorrupt,
+    _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
-    _PT1_SOURCE_REQUIRED_TEXT_FIELDS,
-    _pt1_physics_index_column_names,
 )
 from simulator.interpolation_uncertainty import (
     DEFAULT_RANK_LIMIT as DEFAULT_INTERPOLATION_RANK_LIMIT,
@@ -1077,20 +1076,10 @@ def _seed_cache_rows_from_base(
             conn,
             f"{_SEED_BASE_ALIAS}.{PT1_EQUILIBRIUM_TABLE}",
         )
-        admission_columns = (
-            *_PT1_SOURCE_REQUIRED_TEXT_FIELDS,
-            "key_bytes",
-            "payload_bytes",
-            "payload_codec_version",
-            "corpus_version",
-            "engine_version",
-            "git_dirty",
-            "repair_notices_json",
-            "law_disclosures_json",
-            *_pt1_physics_index_column_names(),
-        )
         selected_columns = tuple(
-            column for column in admission_columns if column in source_columns
+            column
+            for column in _PT1_STORED_ROW_ADMISSION_COLUMNS
+            if column in source_columns
         )
         selection = ", ".join(f'"{column}"' for column in selected_columns)
         required_columns = {
