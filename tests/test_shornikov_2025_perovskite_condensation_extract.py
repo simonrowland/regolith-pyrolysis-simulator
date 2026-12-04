@@ -6,7 +6,7 @@ from pathlib import Path
 
 import yaml
 
-from simulator.battery.enums import Engine, ValueKind
+from simulator.battery.enums import Engine, NoticeKind, ValueKind
 from simulator.battery.migrate import Migrator
 from simulator.battery.score import predict_with_engine
 from tests.battery.factories import migrate_one_extract
@@ -361,9 +361,14 @@ def test_pure_perovskite_reservoir_migrates_and_removing_it_restores_refusal(
     pin = next(
         sample
         for sample in document["fidelity_samples"]
-        if sample.get("path", "").endswith("values.reservoir_as_printed")
+        if sample.get("observation_id") == observation_id
+        and sample.get("field") == "reservoir_as_printed"
     )
     assert pin["value"] == "[CaTiO3]"
+    assert pin["locator"]["published_page"] == 33
+    assert pin["locator"]["pdf_page_index"] == 2
+    assert pin["locator"]["equation"] == "1"
+    assert source_row["values"]["reservoir"] == {"formula": "CaTiO3"}
 
     migrator = migrate_one_extract(ROOT, EXTRACT, index={}, aliases={})
     migrator.finalize()
@@ -372,6 +377,23 @@ def test_pure_perovskite_reservoir_migrates_and_removing_it_restores_refusal(
     ]
     assert migrated.identity.reservoir.is_value
     assert migrated.identity.reservoir.value.formula == "CaTiO3"
+    phase = migrated.identity.reservoir.value.phase
+    assert phase.value.value == "cr"
+    assert phase.reason.startswith(
+        "d-460 stated default: phase not printed; stable condensed phase at T"
+    )
+    assert "melting_point_K=2241 K" in phase.reason
+    near_melting = migrator.result.observations[
+        f"{SOURCE_ID}::shornikov_2025_perovskite_condensation_p003_t01_r03_c03"
+    ]
+    near_phase = near_melting.identity.reservoir.value.phase
+    assert "reference_phase_near_melting" in near_phase.reason
+
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and "reference_phase_near_melting" in notice.reason
+        for notice in near_melting.notices
+    )
     prediction = predict_with_engine(Engine.VAPOROCK, migrated)
     assert prediction.refusal_detail.get("reason") != (
         "composition_not_stated_pure_reservoir"
@@ -388,7 +410,8 @@ def test_pure_perovskite_reservoir_migrates_and_removing_it_restores_refusal(
     mutated["fidelity_samples"] = [
         sample
         for sample in mutated["fidelity_samples"]
-        if not sample.get("path", "").endswith("values.reservoir_as_printed")
+        if sample.get("observation_id") != observation_id
+        or sample.get("field") != "reservoir_as_printed"
     ]
     root = tmp_path / "mutated"
     path = root / "data/literature/extracts" / EXTRACT.name
