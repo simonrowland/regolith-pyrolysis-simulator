@@ -1009,9 +1009,9 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     sim.melt.campaign_hour = 3
     sim.melt.hour = 124
     # Reproduce the measured h124 order: exchange credits 4.863e-9 mol O2,
-    # then independent AlO evaporation supplies 3.43e-10 mol before the
-    # condensation booking draws. CrO2's condensation return nets against its
-    # linked oxidative-evaporation draw; AlO/CrO3/Na2 draws share one extent.
+    # then AlO evaporation supplies 3.43e-10 mol. AlO also has a wall O2
+    # draw, so that evaporation credit belongs to its scaled chain and is not
+    # counted in A; CrO2/CrO3 and the AlO/Na2 bookings share the reservation.
     exchange_mol = 4.863e-9
     sim.atom_ledger.load_external_mol(
         "reservoir.fo2_buffer",
@@ -1110,11 +1110,7 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
             assert reservation is not None
             assert reservation["status"] == "ok"
             routed_species.append(control_inputs["species"])
-        return original_dispatch(
-            intent,
-            control_inputs=control_inputs,
-            **_dispatch_context,
-        )
+        return original_dispatch(intent, control_inputs=control_inputs)
 
     monkeypatch.setattr(sim, "_dispatch_only", require_route_reservation)
 
@@ -1151,9 +1147,12 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     reservation = route.overhead_o2_reservation
     assert reservation["status"] == "ok"
     assert reservation["available_mol"] == pytest.approx(
-        available_o2_mol + 0.343e-9,
+        available_o2_mol,
         rel=1e-12,
     )
+    assert "AlO" not in reservation[
+        "unscaled_o2_credit_mol_by_species"
+    ]
     assert reservation["demanded_mol"] > reservation["available_mol"]
     assert reservation["gross_demanded_mol"] == pytest.approx(
         math.fsum(row["demanded_mol"] for row in reservation["consumers"]),
@@ -1180,10 +1179,10 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     )
     assert reservation[
         "evaporation_o2_credit_mol_by_species"
-    ] == {}
+    ] == pytest.approx({"AlO": 0.343e-9}, rel=1e-12)
     assert _transition_o2_mol(
         by_name["evaporate_AlO"], "credits",
-    ) == pytest.approx(0.343e-9, rel=1e-12)
+    ) == pytest.approx(0.343e-9 * factor, rel=1e-12)
     assert reservation[
         "condensation_o2_credit_mol_by_species"
     ]["CrO2"] == pytest.approx(3.333e-9, rel=1e-12)
@@ -1193,19 +1192,7 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
         if row["species"] == "CrO2"
     )
     assert reservation["net_demanded_mol_by_species"]["CrO2"] == pytest.approx(
-        0.0,
-        rel=1e-12,
-    )
-    # The h124 net demand is 0.262e-9 (AlO) + 0 (CrO2 chain) +
-    # 1.530e-9 (CrO3) + 4.447503e-9 (Na2). A is opening O2 plus the
-    # unscaled AlO coproduct, both in mol, so f=A/ΣD is dimensionless.
-    expected_demand = math.fsum((
-        al_booking["baffle_oxygen_debit_mol"],
-        1.530e-9,
-        na2_demand_mol,
-    ))
-    assert reservation["demanded_mol"] == pytest.approx(
-        expected_demand,
+        cr2_gross_demand,
         rel=1e-12,
     )
     assert reservation["demanded_mol"] == pytest.approx(
@@ -1219,10 +1206,7 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     assert reservation[
         "submitted_evaporation_o2_debit_mol_by_species"
     ] == pytest.approx(
-        {
-            species: demand * factor
-            for species, demand in evap_demands.items()
-        },
+        {species: demand * factor for species, demand in evap_demands.items()},
         rel=1e-12,
     )
     assert _transition_o2_mol(
@@ -1257,8 +1241,10 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
         )
 
     scaled_transitions = (
+        by_name["evaporate_AlO"],
         by_name["evaporate_CrO2"],
         by_name["evaporate_CrO3"],
+        by_name["evaporate_Na2"],
         by_name["condense_AlO"],
         by_name["condense_CrO2"],
         by_name["condense_Na2"],
@@ -1280,15 +1266,6 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     assert flagged_transition_names == {
         transition.name for transition in scaled_transitions
     }
-    assert not any(
-        flag.get("code") == "overhead_o2_supply_limited"
-        for transition in (
-            by_name["evaporate_AlO"],
-            by_name["evaporate_Na2"],
-            by_name["condense_Fe"],
-        )
-        for flag in _transition_flags(transition)
-    )
     assert "reservation_refreshed_unlisted_consumer" not in reservation
     assert not any(
         flag.get("code") == "reservation_refreshed_unlisted_consumer"
@@ -1312,10 +1289,9 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
     sim.melt.campaign_hour = 3
     sim.melt.hour = 124
 
-    # These mol-O2 demands and A make the two separately rounded raw*f draws
-    # exceed A by one ULP. Rates below are derived from production stoich;
-    # assigning the final consumer the remaining ledger balance must remove
-    # that excess without clamping or changing the common f.
+    # These O2 demands and A make separately rounded raw*f draws exceed A by
+    # one ULP. Rates come from production stoichiometry; reserving the final
+    # consumer's remaining balance must eliminate that excess.
     target_available_mol = 7.1064211392e-7
     opening_o2_mol = float(
         sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0) or 0.0
@@ -1332,6 +1308,9 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
         control_inputs={"dn_to_headspace_mol": exchange_mol},
     )
     assert exchange.transition is not None
+    # The oxygen headspace is one physically mixed pool across the batch;
+    # retain the ledger's mixed-origin partial-withdrawal guard elsewhere.
+    sim.atom_ledger.mark_amalgamated_pool(_OVERHEAD, ("O2",))
     available_o2_mol = float(
         sim.atom_ledger.mol_by_account(_OVERHEAD)["O2"]
     )

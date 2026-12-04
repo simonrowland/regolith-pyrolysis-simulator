@@ -449,10 +449,10 @@ def test_organic_tar_wall_caller_routes_through_shared_dispatch(
     )
     overhead_debit = next(
         lot for lot in transition.debits if lot.account == OVERHEAD
-    ).species_moles_for(sim.species_formula_registry)
+    ).species_moles_for(sim.atom_ledger.registry)
     assert 0.0 < overhead_debit["organic_tar"] <= tar_at_production_call[0]
     assert not any(
         lot.account == OVERHEAD
-        and "O2" in lot.species_moles_for(sim.species_formula_registry)
+        and "O2" in lot.species_moles_for(sim.atom_ledger.registry)
         for lot in transition.debits
     )

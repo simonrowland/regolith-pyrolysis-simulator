@@ -2740,22 +2740,23 @@ class CondensationRouteResult:
                 + float(row["demanded_mol"])
             )
 
-        # Evaporative O2 coproducts are independent source lots: they are
-        # included in A and never net against a condensation draw on the same
-        # carrier. A condensation O2 return is part of its scaled carrier
-        # chain, so it reduces that chain's net draw and is credited only
-        # after the carrier's route commit.
+        # Credits on carriers with no O2 draw are unscaled sources that
+        # increase the batch's available balance. An evaporation coproduct is
+        # committed with its evaporation transition and can net within that
+        # chain. A same-carrier condensation credit commits after its O2 debit,
+        # so it cannot fund that debit without an atomic, per-leg commit.
         net_demanded_by_species = {
             species: max(
                 0.0,
                 gross_demand
-                - condensation_credits.get(species, 0.0),
+                - evaporation_credits.get(species, 0.0),
             )
             for species, gross_demand in gross_demanded_by_species.items()
         }
         unscaled_evaporation_credits = {
             species: credit
             for species, credit in evaporation_credits.items()
+            if gross_demanded_by_species.get(species, 0.0) == 0.0
         }
         unscaled_condensation_credits = {
             species: credit
@@ -2801,86 +2802,105 @@ class CondensationRouteResult:
             scaled_evaporation_species | scaled_condensation_species
         )
 
+        def submitted_by_species(extent: float) -> dict[str, float]:
+            submitted_by_carrier: dict[str, float] = {}
+            for carrier in carriers:
+                carrier_extent = (
+                    extent if carrier in scaled_species else 1.0
+                )
+                reaction = self.stage3_reactive_alkali_by_species.get(carrier, {})
+                reactive_debit = float(
+                    reaction.get("oxygen_debit_mol") or 0.0
+                ) * carrier_extent
+                booking = self.wall_reaction_booking_by_species.get(carrier)
+                booking_debit = 0.0
+                if isinstance(booking, Mapping):
+                    scaled_legs = []
+                    for leg in booking.get("reaction_legs") or ():
+                        if not isinstance(leg, Mapping):
+                            raise ValueError(
+                                "wall-reaction booking leg is not a mapping"
+                            )
+                        scaled_legs.append({
+                            "surface": leg.get("surface"),
+                            "products_mol": {},
+                            "oxygen_debit_mol": float(
+                                leg.get("oxygen_debit_mol") or 0.0
+                            ) * carrier_extent,
+                            "oxygen_credit_mol": float(
+                                leg.get("oxygen_credit_mol") or 0.0
+                            ) * carrier_extent,
+                        })
+                    aggregate = _wall_reaction_booking_aggregates(
+                        scaled_legs
+                    )
+                    booking_debit = float(
+                        aggregate["baffle_oxygen_debit_mol"]
+                    )
+                    if aggregate["wall_oxygen_debit_mol"] > 0.0:
+                        booking_debit += float(
+                            aggregate["wall_oxygen_debit_mol"]
+                        )
+                submitted = reactive_debit
+                if booking_debit > 0.0:
+                    submitted += booking_debit
+                submitted_by_carrier[carrier] = submitted
+            return submitted_by_carrier
+
+        def submitted_evaporation_by_species(extent: float) -> dict[str, float]:
+            return {
+                carrier: evaporation_demands.get(carrier, 0.0) * extent
+                for carrier in carriers
+                if evaporation_demands.get(carrier, 0.0) > 0.0
+            }
+
         # Premise: overhead O2 is one shared limiting reagent for this batch.
         # Algebra: each draw contributes its debit minus only an O2 credit
-        # returned by its scaled condensation chain; independent evaporation
-        # sources are added to A. With batch demand D and available A, the
-        # common extent is f=min(1,A/D). A and D are mol O2, so f is
-        # dimensionless. Only draw chains are scaled; no route is clamped.
+        # committed with that draw; independent source lots are added to A.
+        # With batch demand D and available A, the common extent is
+        # f=min(1,A/D). A and D are mol O2, so f is dimensionless. Only draw
+        # chains are scaled; no route is clamped on its own.
+        planned = submitted_by_species(factor)
+        planned_evaporation = submitted_evaporation_by_species(factor)
         while math.fsum(
             net_demanded_by_species.values()
         ) * factor > available and factor > 0.0:
             factor = math.nextafter(factor, 0.0)
+            planned = submitted_by_species(factor)
+            planned_evaporation = submitted_evaporation_by_species(factor)
 
-        # Reserve each O2 draw in commit order. The last consumer gets the
-        # exact balance remaining after earlier draws and any linked
-        # condensation returns. Algebra: balance_after = A - Σ(net draws);
-        # assigning the final draw as the current balance prevents separately
-        # rounded raw*f products from exceeding A by one ULP. The returned
-        # O2 scales with its chain and is applied between carrier commits.
-        last_consumer_index = next(
-            (
-                index for index in range(len(consumers) - 1, -1, -1)
-                if float(consumers[index]["demanded_mol"]) > 0.0
-                and net_demanded_by_species.get(
-                    str(consumers[index]["species"]), 0.0,
-                ) > 0.0
-            ),
-            None,
-        )
-        running_available = available
-        consumers_by_species: dict[str, list[dict[str, Any]]] = {}
-        consumer_index_by_identity = {
-            id(row): index for index, row in enumerate(consumers)
-        }
         for row in consumers:
-            consumers_by_species.setdefault(
-                str(row["species"]), [],
-            ).append(row)
-        for carrier in carriers:
-            carrier_rows = consumers_by_species.get(carrier, ())
-            evaporation_rows = [
-                row for row in carrier_rows
-                if row["consumer"] == "oxidative_evaporation"
-            ]
-            route_rows = [
-                row for row in carrier_rows
-                if row["consumer"] != "oxidative_evaporation"
-            ]
-            for row in (*evaporation_rows, *route_rows):
-                index = consumer_index_by_identity[id(row)]
-                demanded_mol = float(row["demanded_mol"])
-                reserved_mol = demanded_mol * factor
-                if factor < 1.0 and index == last_consumer_index:
-                    reserved_mol = max(0.0, running_available)
-                row["reserved_mol"] = reserved_mol
-                running_available = math.fsum((
-                    running_available,
-                    -reserved_mol,
-                ))
-            if gross_demanded_by_species.get(carrier, 0.0) > 0.0:
-                running_available = math.fsum((
-                    running_available,
-                    condensation_credits.get(carrier, 0.0) * factor,
-                ))
-
-        planned = {
-            carrier: math.fsum(
-                float(row["reserved_mol"])
-                for row in consumers_by_species.get(carrier, ())
-                if row["consumer"] != "oxidative_evaporation"
+            row["reserved_mol"] = float(row["demanded_mol"]) * factor
+        if (
+            factor < 1.0
+            and consumers
+            and consumers[-1]["consumer"] == "oxidative_evaporation"
+            and all(
+                gross_demanded_by_species[species]
+                == net_demanded_by_species[species]
+                for species in gross_demanded_by_species
             )
-            for carrier in carriers
-        }
-        planned_evaporation = {
-            carrier: math.fsum(
-                float(row["reserved_mol"])
-                for row in consumers_by_species.get(carrier, ())
-                if row["consumer"] == "oxidative_evaporation"
+        ):
+            # With no same-chain credit, the final oxidative lot receives
+            # A minus the earlier committed draws. Both terms are mol O2;
+            # assigning the remainder avoids raw*f roundoff above A. At f=1
+            # this branch is bypassed and the original projection is kept.
+            previous_draws = math.fsum(
+                float(row["reserved_mol"]) for row in consumers[:-1]
             )
-            for carrier in carriers
-            if evaporation_demands.get(carrier, 0.0) > 0.0
-        }
+            consumers[-1]["reserved_mol"] = max(
+                0.0, available - previous_draws,
+            )
+            planned_evaporation = {
+                carrier: math.fsum(
+                    float(row["reserved_mol"])
+                    for row in consumers
+                    if row["species"] == carrier
+                    and row["consumer"] == "oxidative_evaporation"
+                )
+                for carrier in carriers
+                if evaporation_demands.get(carrier, 0.0) > 0.0
+            }
         supply_flag = None
         if demanded > 0.0 and factor < 1.0:
             supply_flag = {
