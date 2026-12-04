@@ -2027,6 +2027,12 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
     legacy_failure = pin_failures(
         [], (target_pin,), observations=context.observations
     )
+    assert legacy_failure == [
+        {
+            "reason": "no_live_residual_for_reference",
+            "unattributed_unmatched_count": 1,
+        }
+    ]
     legacy_report = render_score_report(
         [],
         context=context,
@@ -2034,12 +2040,11 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         pin_failures=legacy_failure,
         root=root,
     )
-    legacy_row = next(
-        line
-        for line in legacy_report.splitlines()
-        if line.startswith(f"| `{target_pin.key}` |")
+    assert (
+        "| — | no_live_residual_for_reference: 1 unattributed | — | — | — |"
+        in legacy_report
     )
-    assert legacy_row.split("|")[2].strip() == "no_live_residual_for_reference"
+    assert f"| `{target_pin.key}` |" not in legacy_report
     comparison_report = render_score_report(
         [],
         context=context,
@@ -2068,6 +2073,12 @@ def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
         if target_alias in record.aliases
     )
     failures = pin_failures([], (pin,), observations={})
+    assert failures == [
+        {
+            "reason": "no_live_residual_for_reference",
+            "unattributed_unmatched_count": 1,
+        }
+    ]
     report = render_score_report(
         [],
         context=_context(),
@@ -2076,8 +2087,11 @@ def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
         root=root,
     )
 
-    row = next(line for line in report.splitlines() if line.startswith(f"| `{pin.key}` |"))
-    assert row.split("|")[2].strip() == "no_live_residual_for_reference"
+    assert (
+        "| — | no_live_residual_for_reference: 1 unattributed | — | — | — |"
+        in report
+    )
+    assert f"| `{pin.key}` |" not in report
 
 
 def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) -> None:
@@ -2103,7 +2117,7 @@ def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) 
     monkeypatch.setattr(
         checker,
         "_load_reality_panel_observation_catalog",
-        lambda _root: {
+        lambda _root, **_kwargs: {
             key: {"observation_id": key, "source_id": "janaf"},
         },
     )

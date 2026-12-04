@@ -104,59 +104,28 @@ def load_reality_panel() -> tuple[RealityPanelSource, ...]:
 
 def _load_reality_panel_observation_catalog(
     root: Path,
-) -> dict[str, dict[str, object]]:
-    """Load only source observations needed to resolve panel identities."""
+    *,
+    additional_sources: Iterable[str] | None = (),
+) -> dict[str, Any]:
+    """Load concrete panel records through the repository observation loader.
 
-    from simulator.battery.migrate import (
-        iter_observation_store_paths,
-        load_yaml,
-        path_matches_source_tokens,
-        source_filter_tokens,
-    )
+    ``additional_sources`` narrows the existing loader to files likely to
+    contain callers' records. ``None`` loads the complete catalog for callers
+    that must preserve identity for every committed pin.
+    """
+
+    from simulator.battery.migrate import load_migrated_store
 
     panel_sources = tuple(source.source_id for source in load_reality_panel())
-    panel_source_set = frozenset(panel_sources)
-    tokens = source_filter_tokens(panel_sources)
-    assert tokens is not None
-    catalog: dict[str, dict[str, object]] = {}
-    found_sources: set[str] = set()
-    for directory in (
-        root / "data" / "literature" / "extracts-v2",
-        root / "data" / "literature" / "observations-v2",
-    ):
-        for path in iter_observation_store_paths(directory):
-            if not path_matches_source_tokens(path, directory, tokens):
-                continue
-            document = load_yaml(path)
-            if not isinstance(document, Mapping):
-                continue
-            observations = document.get("observations")
-            if not isinstance(observations, list):
-                continue
-            for observation in observations:
-                if not isinstance(observation, Mapping):
-                    continue
-                source_id = observation.get("source_id")
-                observation_id = observation.get("observation_id")
-                if (
-                    not isinstance(source_id, str)
-                    or source_id not in panel_source_set
-                    or not isinstance(observation_id, str)
-                    or not observation_id
-                ):
-                    continue
-                identity = {
-                    "source_id": source_id,
-                    "observation_id": observation_id,
-                    "experiment_id": observation.get("experiment_id"),
-                }
-                if isinstance(observation.get("id"), str):
-                    identity["id"] = observation["id"]
-                if isinstance(observation.get("provenance"), Mapping):
-                    identity["provenance"] = observation["provenance"]
-                catalog[observation_id] = identity
-                found_sources.add(source_id)
-    missing_sources = panel_source_set - found_sources
+    if additional_sources is None:
+        _, _, catalog = load_migrated_store(root)
+    else:
+        source_tokens = tuple(dict.fromkeys((*panel_sources, *additional_sources)))
+        _, _, catalog = load_migrated_store(root, sources=source_tokens)
+    found_sources = {
+        getattr(observation, "source_id", None) for observation in catalog.values()
+    }
+    missing_sources = set(panel_sources) - found_sources
     if missing_sources:
         raise ValueError(
             "reality-panel observation catalog is missing sources: "
@@ -397,30 +366,10 @@ def _observation_source_index(
         experiment_id = field("experiment_id")
         identities: list[object] = [
             key,
-            source_id,
             observation_id,
             experiment_id,
             field("id"),
         ]
-        # Migrations preserve the original ids inside these catalog fields;
-        # index the exact originals here instead of parsing output identifiers.
-        if isinstance(observation_id, str):
-            source_token, separator, legacy_observation_id = observation_id.partition(
-                "::"
-            )
-        else:
-            separator = ""
-            legacy_observation_id = ""
-            source_token = ""
-        if separator and source_token == str(source_id):
-            for generated_suffix in ("::T=", "::field:", "::row=", "::h="):
-                legacy_observation_id = legacy_observation_id.split(
-                    generated_suffix, 1
-                )[0]
-            if legacy_observation_id:
-                identities.append(legacy_observation_id)
-        if isinstance(experiment_id, str) and "::experiment::" in experiment_id:
-            identities.append(experiment_id.rsplit("::experiment::", 1)[1])
         provenance = field("provenance")
         if isinstance(provenance, Mapping):
             identities.append(provenance.get("duplicate_of_observation_id"))
@@ -451,91 +400,86 @@ class _RealityPanelIdentityResolver:
         }
         self.observation_sources = _observation_source_index(observations)
         self.comparison_sources: dict[str, tuple[str, ...]] = {}
-        from simulator.battery.pins import _pin_comparison_key
+        from simulator.battery.compilation_tier import reference_observation
+        from simulator.battery.score import _residual_key_parts, _temperature_token
 
-        self._pin_comparison_key = _pin_comparison_key
+        self._reference_observation = reference_observation
+        self._residual_key_parts = _residual_key_parts
+        self._temperature_token = _temperature_token
         for comparison in comparison_rows or ():
-            source_ids = self.source_ids(comparison, resolve_comparison_keys=False)
+            source_ids = self.source_ids(comparison)
             for form, key in _row_identifier_values(comparison):
                 if form == "comparison_key":
-                    keys = (key, self._pin_comparison_key(key))
-                    for comparison_key in keys:
-                        if comparison_key:
-                            self.comparison_sources[comparison_key] = tuple(
-                                dict.fromkeys(
-                                    (
-                                        *self.comparison_sources.get(
-                                            comparison_key, ()
-                                        ),
-                                        *source_ids,
-                                    )
-                                )
-                            )
+                    # This is an exact join to a concrete comparison row. Its
+                    # source still comes from that row's catalog-backed ref.
+                    self.comparison_sources[key] = tuple(
+                        dict.fromkeys(
+                            (*self.comparison_sources.get(key, ()), *source_ids)
+                        )
+                    )
 
     def _sources_for_identifier(self, value: str) -> tuple[str, ...]:
         source_ids = list(self.observation_sources.get(value, ()))
-        if value in self.exposures and value not in source_ids:
-            source_ids.append(value)
+        observation = self._reference_observation(self.observations, value)
+        source_id = (
+            observation.get("source_id")
+            if isinstance(observation, Mapping)
+            else getattr(observation, "source_id", None)
+        )
+        if isinstance(source_id, str) and source_id and source_id not in source_ids:
+            source_ids.append(source_id)
         return tuple(source_ids)
 
-    def register_source_identity(self, identity: str, source_id: str) -> None:
-        sources = self.observation_sources.setdefault(identity, ())
-        if source_id not in sources:
-            self.observation_sources[identity] = (*sources, source_id)
-
-    def _comparison_key_identifiers(self, value: str) -> tuple[str, ...]:
-        """Return catalog identities embedded in a supported comparison key."""
-
-        if self._pin_comparison_key(value) is None:
-            return ()
-        parts = value.split("::")
-        if len(parts) != 4:
-            return ()
-        compilation_id, point, _channel, _quantity = parts
-        record_id, marker, _temperature = point.rpartition(":T=")
-        if not marker or not record_id:
-            return ()
-        return tuple(dict.fromkeys((compilation_id, record_id)))
-
     def source_ids(
-        self, row: Any, *, resolve_comparison_keys: bool = True
+        self,
+        row: Any,
+        *,
+        matched_row: Any | None = None,
     ) -> tuple[str, ...]:
         sources: list[str] = []
-        for form, value in _row_identifier_values(row):
-            identifiers = (value, *self._comparison_key_identifiers(value))
-            for identifier in identifiers:
-                for source_id in self._sources_for_identifier(identifier):
-                    if source_id not in sources:
-                        sources.append(source_id)
-            if (
-                resolve_comparison_keys
-                and form
-                in {
-                    "key",
-                    "old_key",
-                    "new_key",
-                    "alias",
-                    "comparison_key",
-                }
-            ):
-                comparison_keys = (value, self._pin_comparison_key(value))
-                for comparison_key in comparison_keys:
-                    if comparison_key:
-                        for related_source in self.comparison_sources.get(
-                            comparison_key, ()
+        rows = (row,) if matched_row is None else (row, matched_row)
+        for candidate in rows:
+            for form, value in _row_identifier_values(candidate):
+                identifiers = [value]
+                if form in {"key", "old_key", "new_key", "alias"}:
+                    parsed = self._residual_key_parts(value)
+                    if parsed is not None:
+                        reference = parsed[0]
+                        head, marker, _temperature = reference.rpartition(":T=")
+                        if marker and self._temperature_token(reference) is not None:
+                            reference = head
+                        if (
+                            reference != value
+                            and self._reference_observation(
+                                self.observations, reference
+                            )
+                            is not None
                         ):
-                            if related_source not in sources:
-                                sources.append(related_source)
+                            identifiers.append(reference)
+                for identifier in identifiers:
+                    if (
+                        form in {"source_id", "candidate_observation.source_id"}
+                        and identifier in self.exposures
+                        and identifier not in sources
+                    ):
+                        sources.append(identifier)
+                    for source_id in self._sources_for_identifier(identifier):
+                        if source_id not in sources:
+                            sources.append(source_id)
+                if form == "comparison_key":
+                    for source_id in self.comparison_sources.get(value, ()):
+                        if source_id not in sources:
+                            sources.append(source_id)
         return tuple(sources)
 
-    def is_held_out(self, row: Any) -> bool:
+    def is_held_out(self, row: Any, *, matched_row: Any | None = None) -> bool:
         return any(
             self.exposures.get(source_id) == "independent"
-            for source_id in self.source_ids(row)
+            for source_id in self.source_ids(row, matched_row=matched_row)
         )
 
-    def source_class(self, row: Any) -> str:
-        source_ids = self.source_ids(row)
+    def source_class(self, row: Any, *, matched_row: Any | None = None) -> str:
+        source_ids = self.source_ids(row, matched_row=matched_row)
         if not source_ids:
             return "unresolvable"
         if any(
@@ -545,8 +489,8 @@ class _RealityPanelIdentityResolver:
             return "held-out"
         return "public"
 
-    def source_id(self, row: Any) -> str:
-        source_ids = self.source_ids(row)
+    def source_id(self, row: Any, *, matched_row: Any | None = None) -> str:
+        source_ids = self.source_ids(row, matched_row=matched_row)
         return next(
             (
                 source_id

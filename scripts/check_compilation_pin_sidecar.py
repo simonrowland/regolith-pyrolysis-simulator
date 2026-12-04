@@ -72,7 +72,9 @@ def main(argv: list[str] | None = None) -> int:
     )
     comparisons: list[dict[str, str]] = []
     comparison_rows = tuple(iter_compilation_comparisons_jsonl(sidecar))
-    observations = _load_reality_panel_observation_catalog(ROOT)
+    observations = _load_reality_panel_observation_catalog(
+        ROOT, additional_sources=None
+    )
     resolver = _build_identity_resolver(
         observations, comparison_rows=comparison_rows
     )

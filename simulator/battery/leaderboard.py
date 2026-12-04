@@ -47,8 +47,18 @@ from simulator.battery.reality_panel import (
 TEMPERATURE_MARGIN_K = 100.0
 
 
-def _default_panel_identity_resolver() -> _RealityPanelIdentityResolver:
-    observations = _load_reality_panel_observation_catalog(ROOT)
+def _default_panel_identity_resolver(
+    rows: Iterable[Mapping[str, Any]] = (),
+) -> _RealityPanelIdentityResolver:
+    source_tokens: list[str] = []
+    for row in rows:
+        candidate = _mapping(row.get("candidate_observation"))
+        source_id = candidate.get("source_id") or row.get("source_id")
+        if isinstance(source_id, str) and source_id:
+            source_tokens.append(source_id)
+    observations = _load_reality_panel_observation_catalog(
+        ROOT, additional_sources=source_tokens
+    )
     return _build_identity_resolver(observations)
 
 
@@ -973,9 +983,9 @@ def _leaderboard_with_panel_report(
         public_rows = tuple(rows)
         reality_panel = _reality_panel
     else:
-        if resolver is None:
-            resolver = _default_panel_identity_resolver()
         source_rows = tuple(rows)
+        if resolver is None:
+            resolver = _default_panel_identity_resolver(source_rows)
         public_rows, _held_out_rows = partition_panel_rows(
             source_rows, resolver=resolver
         )
@@ -1031,13 +1041,11 @@ def _leaderboard_with_panel_report(
         if not isinstance(payload, Mapping) or is_store_stamp_payload(payload):
             continue
         row = payload
-        candidate = _mapping(row.get("candidate_observation"))
-        source = candidate.get("source_id") or row.get("source_id")
+        source = resolver.source_id(row)
         if not source:
-            observation_id = _observation_id(row)
-            if "::" in observation_id:
-                source = observation_id.split("::", 1)[0]
-        source = "unknown" if not source else str(source)
+            candidate = _mapping(row.get("candidate_observation"))
+            source = candidate.get("source_id") or row.get("source_id") or "unknown"
+        source = str(source)
         if _is_refused_row(row):
             refused_count += 1
             continue
@@ -1186,7 +1194,7 @@ def leaderboard(
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
     ranked_input_rows = tuple(rows)
-    resolver = _default_panel_identity_resolver()
+    resolver = _default_panel_identity_resolver(ranked_input_rows)
     reality_panel = (
         load_reality_panel_report_for_rows(
             reality_panel_path, ranked_input_rows, resolver=resolver
@@ -1563,10 +1571,10 @@ def main(argv: Sequence[str] | None = None) -> int:
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
         with _open_residual_jsonl(args.archive) as ledger:
             ledger_bytes = ledger.read()
-        resolver = _default_panel_identity_resolver()
         source_rows = tuple(
             _iter_residual_jsonl_rows(io.BytesIO(ledger_bytes), args.archive)
         )
+        resolver = _default_panel_identity_resolver(source_rows)
         public_rows, _held_out_rows = partition_panel_rows(
             source_rows, resolver=resolver
         )

@@ -252,6 +252,7 @@ class _PinLiveResidual:
     value: Decimal | None
     source_relation: str | None
     call_evidence: str | None
+    identity_row: Any
 
 
 @dataclass(frozen=True)
@@ -265,6 +266,7 @@ class _PinLiveComparison:
     band: Decimal | None
     source_relation: str = "compilation_comparison"
     call_evidence: str | None = None
+    identity_row: Any = None
 
 
 def _pin_live_residual(row: Residual | Mapping[str, object]) -> _PinLiveResidual | None:
@@ -341,6 +343,7 @@ def _pin_live_residual(row: Residual | Mapping[str, object]) -> _PinLiveResidual
         value=value,
         source_relation=source_relation,
         call_evidence=call_evidence,
+        identity_row=row,
     )
 
 
@@ -367,12 +370,15 @@ def _pin_live_comparison(row: Mapping[str, object]) -> _PinLiveComparison | None
         status=status,
         value=value,
         band=_dec(row.get("band")),
+        identity_row=row,
     )
 
 
 def _pin_comparison_key(key: str) -> str | None:
-    parts = key.split("::")
-    if len(parts) != 4:
+    from simulator.battery.score import _residual_key_parts
+
+    parts = _residual_key_parts(key)
+    if parts is None:
         return None
     compilation_id, point, channel, quantity = parts
     record_id, separator, temperature = point.rpartition(":T=")
@@ -436,46 +442,6 @@ def _pin_failures_from_payloads(
     )
 
 
-def _register_pin_evidence_identities(
-    records: Sequence[PinBandRecord], resolver
-) -> None:
-    """Resolve committed non-observation pins from their declared evidence."""
-
-    from simulator.battery.score import _residual_key_parts
-
-    evidence_sources: dict[Path, frozenset[str]] = {}
-    for record in records:
-        evidence_path = Path(record.evidence)
-        if not evidence_path.is_absolute():
-            evidence_path = REPO_ROOT / evidence_path
-        if evidence_path not in evidence_sources:
-            source_ids: set[str] = set()
-            if evidence_path.is_file():
-                with evidence_path.open(encoding="utf-8") as source_file:
-                    for line in source_file:
-                        indentation = len(line) - len(line.lstrip())
-                        field, separator, value = line.lstrip().partition(":")
-                        if not separator:
-                            continue
-                        if field == "source_id" or (
-                            indentation == 0 and field == "kind"
-                        ):
-                            identity = value.split("#", 1)[0].strip().strip("'\"")
-                            if identity:
-                                source_ids.add(identity)
-            evidence_sources[evidence_path] = frozenset(source_ids)
-        parsed = _residual_key_parts(record.key)
-        if parsed is None:
-            continue
-        # Source ownership comes from the structured key's source field and
-        # must match an identity explicitly declared by its evidence document.
-        source_id = parsed[0].split("::", 1)[0]
-        if source_id not in evidence_sources[evidence_path]:
-            continue
-        for identity in _pin_reference_identities(record):
-            resolver.register_source_identity(identity, source_id)
-
-
 def _pin_failures_from_live(
     records: Sequence[PinBandRecord],
     rows: Iterable[Residual | Mapping[str, object]],
@@ -502,7 +468,6 @@ def _pin_failures_from_live(
         observations, comparison_rows=comparison_rows
     )
     residual_rows = tuple(rows)
-    _register_pin_evidence_identities(records, identity_resolver)
     if comparison_rows is None:
         public_comparisons = ()
         held_out_comparisons = ()
@@ -656,8 +621,15 @@ def _pin_failures_from_live(
             if live.key in wanted_keys:
                 by_comparison_key.setdefault(live.key, []).append(live)
 
-    failures: list[dict[str, Any]] = []
-    matched_comparisons: list[tuple[dict[str, str], PinBandRecord, str]] = []
+    failures: list[tuple[dict[str, Any], Any | None]] = []
+    matched_comparisons: list[
+        tuple[dict[str, str], PinBandRecord, str, Any]
+    ] = []
+
+    def add_failure(
+        failure: dict[str, Any], *, matched_row: Any | None = None
+    ) -> None:
+        failures.append((failure, matched_row))
     for record, references, quantity, channel, engine, reference in pins:
         base = {
             "key": record.key,
@@ -672,7 +644,7 @@ def _pin_failures_from_live(
             "quantity": None if quantity is None else quantity.value,
         }
         if channel is not None and engine is None:
-            failures.append(
+            add_failure(
                 {
                     **base,
                     "reason": "unmapped_pin_channel",
@@ -710,7 +682,7 @@ def _pin_failures_from_live(
                         )
                     )
             if not comparison_matches:
-                failures.append(
+                add_failure(
                     {
                         **base,
                         "reason": "no_compilation_comparison_for_reference",
@@ -724,7 +696,7 @@ def _pin_failures_from_live(
                 )
                 continue
             if len(comparison_matches) != 1:
-                failures.append(
+                add_failure(
                     {
                         **base,
                         "reason": "ambiguous_compilation_comparison",
@@ -744,7 +716,7 @@ def _pin_failures_from_live(
                 by_reference.get(item, 0) for item in references
             )
             if not reference_present:
-                failures.append(
+                add_failure(
                     {
                         **base,
                         "reason": "no_live_residual_for_reference",
@@ -757,7 +729,7 @@ def _pin_failures_from_live(
                 )
                 continue
             if engine is None:
-                failures.append(
+                add_failure(
                     {
                         **base,
                         "reason": "unmapped_pin_channel",
@@ -767,7 +739,7 @@ def _pin_failures_from_live(
                 )
                 continue
             if not matches and quantity is None:
-                failures.append(
+                add_failure(
                     {
                         **base,
                         "reason": "no_live_residual_for_reference",
@@ -781,7 +753,7 @@ def _pin_failures_from_live(
                 for item in sorted(references, key=str):
                     matches.extend(by_identity.get((item, quantity, engine), ()))
             if not matches:
-                failures.append(
+                add_failure(
                     {
                         **base,
                         "reason": "no_live_residual_for_reference",
@@ -792,7 +764,7 @@ def _pin_failures_from_live(
                 )
                 continue
             if len(matches) != 1:
-                failures.append(
+                add_failure(
                     {
                         **base,
                         "reason": "ambiguous_live_residual",
@@ -809,26 +781,28 @@ def _pin_failures_from_live(
             if record.expected_outcome == ResidualStatus.REFUSED.value:
                 if live.status is ResidualStatus.REFUSED:
                     continue
-                failures.append(
+                add_failure(
                     {
                         **base,
                         "reason": "expected_refusal_resurrected",
                         "live": live.status.value,
                         "source": source,
-                    }
+                    },
+                    matched_row=live.identity_row,
                 )
                 continue
         if record.centre is None or record.pin_band_value is None:
             continue
         if live.value is None:
-            failures.append(
+            add_failure(
                 {
                     **base,
                     "reason": "coverage_failure",
                     "coverage_reason": "live_numeric_missing",
                     "live": live.status.value,
                     "source": source,
-                }
+                },
+                matched_row=live.identity_row,
             )
             continue
         comparison = {
@@ -859,19 +833,24 @@ def _pin_failures_from_live(
                     ),
                 }
             )
-        matched_comparisons.append((comparison, record, reference))
+        matched_comparisons.append(
+            (comparison, record, reference, live.identity_row)
+        )
         if delta > record.pin_band_value:
-            failures.append(
+            add_failure(
                 {
                     **base,
                     "reason": "outside_pin_band",
                     **{key: value for key, value in comparison.items() if key != "key"},
-                }
+                },
+                matched_row=live.identity_row,
             )
     visible_failures: list[dict[str, Any]] = []
     counts_by_reason: dict[str, int] = {}
-    for failure in failures:
-        source_class = identity_resolver.source_class(failure)
+    for failure, matched_row in failures:
+        source_class = identity_resolver.source_class(
+            failure, matched_row=matched_row
+        )
         if source_class == "held-out":
             continue
         if source_class == "unresolvable":
@@ -883,14 +862,15 @@ def _pin_failures_from_live(
     if comparisons is not None:
         comparisons.extend(
             comparison
-            for comparison, record, reference in matched_comparisons
+            for comparison, record, reference, matched_row in matched_comparisons
             if identity_resolver.source_class(
                 {
                     "key": record.key,
                     "aliases": record.aliases,
                     "old_key": record.old_key,
                     "reference": reference,
-                }
+                },
+                matched_row=matched_row,
             )
             == "public"
         )
