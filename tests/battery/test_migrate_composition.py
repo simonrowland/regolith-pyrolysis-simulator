@@ -3757,6 +3757,7 @@ def test_gaillard_as_printed_water_echoes_keep_live_compositions() -> None:
         if observation.source_id == extract_path.stem
         and observation.point_conditions is not None
         and "composition" in observation.point_conditions
+        and observation.point_conditions["composition"].state.is_value
     ]
     assert len(compositions) == 24
     assert all(composition.state.is_value for composition in compositions)

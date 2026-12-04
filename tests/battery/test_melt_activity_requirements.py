@@ -73,6 +73,78 @@ def test_fill_identity_retains_known_uncompared_activity_axes() -> None:
     assert identity.total_pressure_Pa == pressure
 
 
+@pytest.mark.parametrize(
+    ("extract_name", "quantity", "observation_id_part"),
+    (
+        (
+            "basu-2008-feo-steelmaking.yaml",
+            Quantity.ACTIVITY,
+            "basu_2008_tii_s01_a_feo_1873k",
+        ),
+        (
+            "li-2005-na-al-phosphate-fe-activities.yaml",
+            Quantity.ACTIVITY_COEFFICIENT,
+            "li_2005_table_1_feo_activity_coefficient",
+        ),
+        (
+            "gaillard-2003-hydrous-silicic-melt-activity.yaml",
+            Quantity.ACTIVITY,
+            "gaillard_2003_table4_run2_a_feo",
+        ),
+        (
+            "oneill-2002-feo-activity-coefficients-cmas.yaml",
+            Quantity.ACTIVITY_COEFFICIENT,
+            "oneill_2002_table7_feo",
+        ),
+    ),
+    ids=("basu", "li", "gaillard", "oneill"),
+)
+def test_real_feo_activity_compositions_reach_openimcc(
+    extract_name: str, quantity: Quantity, observation_id_part: str
+) -> None:
+    """Kill mutation: remove the FeO activity wt%-to-mole conversion."""
+
+    from pathlib import Path
+
+    from simulator.battery.enums import Engine, NoticeKind
+    from simulator.battery.generators.bench import activity_request_for_engine
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = root / "data" / "literature" / "extracts" / extract_name
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    candidates = [
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is quantity
+        and row.identity.species.formula == "FeO"
+        and observation_id_part in row.observation_id
+    ]
+    assert candidates, extract_name
+    observation = candidates[0]
+    experiment = migrator.result.experiments[observation.experiment_id]
+    request = activity_request_for_engine(
+        experiment, observation, Engine.OPENIMCC.value
+    )
+
+    assert request is not None, extract_name
+    assert request.readiness.status is ReadinessStatus.READY, extract_name
+    assert request.payload is not None, extract_name
+    composition_mol = request.payload["composition_mol"]
+    assert len(composition_mol) > 1, extract_name
+    assert sum(composition_mol.values()) == pytest.approx(1.0), extract_name
+
+    if extract.stem == "basu-2008-feo-steelmaking":
+        assert any(
+            notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+            and "unclosed printed oxide mass-percent total" in notice.reason
+            for notice in observation.notices
+        )
+
+
 def test_nonfinite_activity_pressure_stays_required() -> None:
     identity = fill_identity(
         Quantity.ACTIVITY,
