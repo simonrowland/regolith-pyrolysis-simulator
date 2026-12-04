@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 from collections import Counter
+from copy import deepcopy
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
@@ -9,6 +10,7 @@ import yaml
 
 import simulator.battery.migrate as migrate_module
 from simulator.battery.enums import EvidenceClass, Phase, ValueKind
+from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
 
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -49,6 +51,40 @@ def _raw_row(extract, species, observation_id):
     ]
     assert len(matches) == 1
     return matches[0]
+
+
+def test_dai_1984_table_ii_inconsistency_flags_are_pinned_and_mutations_fail():
+    extract = yaml.safe_load(_EXTRACT.read_text(encoding="utf-8"))
+    assert check_all_fidelity_samples_match(extract, label=_SOURCE_ID) == []
+
+    flagged_values = (
+        (
+            "Na2FeO2",
+            "dai_1984_table2_na2feo2_heat_evolution_2",
+            "345600",
+            "305600",
+            "printed_value_inconsistent_with_printed_average",
+        ),
+        (
+            "Na4FeO3",
+            "dai_1984_table2_na4feo3_heat_evolution_average",
+            "625968",
+            "626037",
+            "printed_average_inconsistent_with_printed_observations",
+        ),
+    )
+    for species, observation_id, printed, mutation, flag in flagged_values:
+        row = _raw_row(extract, species, observation_id)
+        assert row["values"]["value"] == printed
+        assert row["values"]["value_as_printed"] == printed
+        assert row["values"]["flag"] == flag
+
+        mutated = deepcopy(extract)
+        _raw_row(mutated, species, observation_id)["values"]["value"] = mutation
+        errors = check_all_fidelity_samples_match(
+            mutated, label=f"{_SOURCE_ID}-mutated"
+        )
+        assert errors, f"{observation_id} mutation escaped its source pin"
 
 
 def test_dai_1984_printed_tables_survive_the_real_migrator_and_render_pins():
