@@ -12,7 +12,7 @@ import sys
 import tempfile
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Any
+from typing import Any, Mapping
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
 if str(REPO_ROOT) not in sys.path:
@@ -21,6 +21,7 @@ if str(REPO_ROOT) not in sys.path:
 from simulator.reduced_real_determinism import (  # noqa: E402
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _PT1_SOURCE_REQUIRED_TEXT_FIELDS,
+    _PT1StoredRow,
     PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
     PT1_EQUILIBRIUM_TABLE,
     PT1PersistentStoreCorrupt,
@@ -76,13 +77,15 @@ class _PhysicsIndexColumns(dict[str, Any]):
 
 
 def _key_from_stored_row(
-    row: sqlite3.Row,
+    row: Mapping[str, Any],
     *,
     current_layout: bool = False,
 ) -> dict[str, Any]:
     values = dict(row)
     key_hash = str(values.get("key_hash", ""))
-    table_columns = set(row.keys())
+    table_columns = getattr(row, "table_columns", None)
+    if table_columns is None:
+        table_columns = row.keys()
     admitted = _admit_stored_row(
         values,
         store_kind="pt1",
@@ -185,7 +188,13 @@ def _iter_rekey_rows(
                 f"WHERE key_hash IN ({placeholders})",
                 tuple(key_hashes),
             )
-            yield from ((row, current_codec) for row in rows)
+            yield from (
+                (
+                    _PT1StoredRow(row, table_columns=table_columns),
+                    current_codec,
+                )
+                for row in rows
+            )
 
 
 def _count_rows_needing_rekey(

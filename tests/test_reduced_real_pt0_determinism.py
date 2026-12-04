@@ -4776,8 +4776,12 @@ def test_stored_row_json_decode_errors_miss_or_raise_typed(
         reader._entries[key_hash] = entry
         expected_error = PT1PersistentStoreCorrupt
 
-    with pytest.raises(expected_error):
-        _replay_repair_notice_test_record(reader)
+    if stored_field == "law_disclosures_json":
+        with pytest.raises(rrd.PT0CacheMiss):
+            _replay_repair_notice_test_record(reader)
+    else:
+        with pytest.raises(expected_error):
+            _replay_repair_notice_test_record(reader)
     assert reader.hits == 0
 
 
@@ -12329,6 +12333,8 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
             "malformed-law-disclosures-json",
             "noncanonical-key",
             "wrong-key-bytes-storage-type",
+            "wrong-key-checksum-storage-type",
+            "wrong-payload-checksum-storage-type",
             "missing-current-full-column",
         )
         for reader in (
@@ -12341,6 +12347,14 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
             "epoch-seed",
             "populate",
         )
+    ]
+    + [
+        pytest.param(
+            "missing-precodec-engine-version",
+            reader,
+            id=f"{reader}-missing-precodec-engine-version",
+        )
+        for reader in ("rekey-preview", "rekey-update")
     ]
     + [
         pytest.param(
@@ -12386,10 +12400,18 @@ def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
         "malformed-repair-notices-json": "repair_notices_json is invalid JSON",
         "noncanonical-key": "non-canonical request bytes",
         "wrong-key-bytes-storage-type": "invalid key bytes",
+        "wrong-key-checksum-storage-type": (
+            "invalid storage types: fields=key_sha256"
+        ),
+        "wrong-payload-checksum-storage-type": (
+            "invalid storage types: fields=payload_sha256"
+        ),
         "missing-current-full-column": "missing full admission columns: fields=.*git_dirty",
     }.get(defect)
     if defect == "missing-engine-version":
         error_pattern = "missing full admission columns: fields=.*engine_version"
+    elif defect == "missing-precodec-engine-version":
+        error_pattern = "compact rekey row is missing engine_version"
     elif defect == "missing-interpolation-replay-scope":
         error_pattern = "missing query columns: fields=replay_scope_sha256"
     elif defect == "missing-epoch-seed-key-hash":
@@ -12502,16 +12524,38 @@ def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
                 "SET key_bytes = CAST(key_bytes AS TEXT) WHERE key_hash = ?",
                 (key_hash,),
             )
+        elif defect == "wrong-key-checksum-storage-type":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET key_sha256 = CAST(key_sha256 AS BLOB) WHERE key_hash = ?",
+                (key_hash,),
+            )
+        elif defect == "wrong-payload-checksum-storage-type":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_sha256 = CAST(payload_sha256 AS BLOB) "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            )
         elif defect == "missing-current-full-column":
             conn.execute(
                 f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
             )
-        elif defect == "missing-engine-version":
+        elif defect in {
+            "missing-engine-version",
+            "missing-precodec-engine-version",
+        }:
             conn.execute(
                 f"DROP INDEX IF EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_engine_version"
             )
+            if defect == "missing-precodec-engine-version":
+                conn.execute(
+                    f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                    "SET payload_codec_version = NULL WHERE key_hash = ?",
+                    (key_hash,),
+                )
 
-    if defect == "missing-engine-version":
+    if defect in {"missing-engine-version", "missing-precodec-engine-version"}:
         drop_table_column(db_path, "engine_version")
     elif defect == "missing-interpolation-replay-scope":
         _put_c3a_payload(attached_path, key, reader)
@@ -16317,6 +16361,101 @@ def test_pt1_copy_merge_preserves_measured_empty_disclosures(
     assert stored_disclosures == "[]"
 
 
+@pytest.mark.parametrize(
+    ("malformed_side", "malformed_raw"),
+    (
+        pytest.param("source", "[", id="source-invalid-json"),
+        pytest.param("target", "[", id="target-invalid-json"),
+        pytest.param(
+            "source",
+            sqlite3.Binary(b"\xff"),
+            id="source-invalid-utf8",
+        ),
+        pytest.param(
+            "target",
+            sqlite3.Binary(b"\xff"),
+            id="target-invalid-utf8",
+        ),
+        pytest.param("source", "[{}]", id="source-wrong-shape"),
+        pytest.param("target", "[{}]", id="target-wrong-shape"),
+    ),
+)
+def test_pt1_copy_merge_keeps_malformed_disclosures_unknown(
+    tmp_path: Path,
+    malformed_side: str,
+    malformed_raw: Any,
+) -> None:
+    source_path = tmp_path / "malformed-disclosure-merge-source.sqlite"
+    target_path = tmp_path / "malformed-disclosure-merge-target.sqlite"
+    key = _c3a_ladder_key(
+        "malformed-disclosure-merge",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_c3a_payload(source_path, key, "malformed-disclosure-merge")
+    _put_c3a_payload(target_path, key, "malformed-disclosure-merge")
+    key_hash = _key_hash(key)
+    for path in (source_path, target_path):
+        with sqlite3.connect(path) as conn:
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET law_disclosures_json = '[]' WHERE key_hash = ?",
+                (key_hash,),
+            )
+    malformed_path = source_path if malformed_side == "source" else target_path
+    with sqlite3.connect(malformed_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET law_disclosures_json = ? WHERE key_hash = ?",
+            (malformed_raw, key_hash),
+        )
+
+    result = rrd._copy_pt1_equilibrium_rows(
+        (source_path,),
+        target_path,
+        require_capture_epoch_match=False,
+    )
+
+    assert result["sources"][0]["inserted_rows"] == 0
+    with sqlite3.connect(target_path) as conn:
+        (stored_disclosures,) = conn.execute(
+            f"SELECT CAST(law_disclosures_json AS BLOB) "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert stored_disclosures is not None
+    assert (
+        rrd._law_disclosures_from_json(stored_disclosures)
+        is rrd._UNKNOWN_LAW_DISCLOSURES
+    )
+
+    with sqlite3.connect(target_path) as conn:
+        conn.row_factory = sqlite3.Row
+        table_columns = rrd._pt1_table_columns(
+            conn,
+            PT1_EQUILIBRIUM_TABLE,
+        )
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = NULL WHERE key_hash = ?",
+            (key_hash,),
+        )
+        row = conn.execute(
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert row is not None
+    compact = rrd._admit_stored_row(
+        row,
+        store_kind="pt1",
+        scope="key",
+        key_only=True,
+        table_columns=table_columns,
+    )
+    assert compact is not None
+    assert compact.entry["law_disclosures"] is rrd._UNKNOWN_LAW_DISCLOSURES
+
+
 def test_pt1_interpolation_admits_duplicate_attached_rows_before_deduplication(
     tmp_path: Path,
 ) -> None:
@@ -16353,6 +16492,31 @@ def test_pt1_interpolation_admits_duplicate_attached_rows_before_deduplication(
         )
 
 
+def _drop_pt1_table_columns(db_path: Path, columns_to_drop: set[str]) -> None:
+    with sqlite3.connect(db_path) as conn:
+        columns = tuple(
+            str(info[1])
+            for info in conn.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+        )
+        assert columns_to_drop <= set(columns)
+        projection = ", ".join(
+            f'"{column}"'
+            for column in columns
+            if column not in columns_to_drop
+        )
+        conn.execute(
+            f"CREATE TABLE pt1_partial_rebuilt AS "
+            f"SELECT {projection} FROM {PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(f"DROP TABLE {PT1_EQUILIBRIUM_TABLE}")
+        conn.execute(
+            f"ALTER TABLE pt1_partial_rebuilt "
+            f"RENAME TO {PT1_EQUILIBRIUM_TABLE}"
+        )
+
+
 def test_pt1_bucket_reader_scans_attached_rows_without_optional_indexes(
     tmp_path: Path,
 ) -> None:
@@ -16363,32 +16527,15 @@ def test_pt1_bucket_reader_scans_attached_rows_without_optional_indexes(
         solidus_T_C=1100.0,
     )
     key = capture.capture_sequence[-1]["key"]
-    with sqlite3.connect(attached_path) as conn:
-        columns = tuple(
-            str(info[1])
-            for info in conn.execute(
-                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-            )
-        )
-        optional_bucket_columns = {
+    _drop_pt1_table_columns(
+        attached_path,
+        {
             "physics_bucket_schema_version",
             "physics_bucket_sha256",
             "replay_scope_sha256",
             "physics_key_bytes",
-        }
-        projection = ", ".join(
-            f'"{column}"'
-            for column in columns
-            if column not in optional_bucket_columns
-        )
-        conn.execute(
-            f"CREATE TABLE pt1_bucket_partial AS SELECT {projection} "
-            f"FROM {PT1_EQUILIBRIUM_TABLE}"
-        )
-        conn.execute(f"DROP TABLE {PT1_EQUILIBRIUM_TABLE}")
-        conn.execute(
-            f"ALTER TABLE pt1_bucket_partial RENAME TO {PT1_EQUILIBRIUM_TABLE}"
-        )
+        },
+    )
 
     bucket_key = canonical_physics_bucket_key_from_replay_key(key)
     bucket_bytes = canonical_json_bytes(bucket_key)
@@ -16405,6 +16552,59 @@ def test_pt1_bucket_reader_scans_attached_rows_without_optional_indexes(
 
     assert entry is not None
     assert canonical_json_bytes(entry["key"]) == canonical_json_bytes(key)
+
+
+def test_pt1_bucket_fallback_keeps_available_bucket_predicates(
+    tmp_path: Path,
+) -> None:
+    attached_path = tmp_path / "bucket-predicate-attached.sqlite"
+    local_path = tmp_path / "bucket-predicate-local.sqlite"
+    key_a = _c3a_ladder_key(
+        "bucket-predicate-a",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key_b = _c3a_ladder_key(
+        "bucket-predicate-b",
+        feo_fraction=0.30,
+        temperature_K=1700.0,
+    )
+    _put_c3a_payload(attached_path, key_a, "bucket-predicate-a")
+    _put_c3a_payload(attached_path, key_b, "bucket-predicate-b")
+    bucket_a = canonical_physics_bucket_key_from_replay_key(key_a)
+    bucket_b = canonical_physics_bucket_key_from_replay_key(key_b)
+    bucket_hash_a = rrd._sha256(canonical_json_bytes(bucket_a))
+    bucket_hash_b = rrd._sha256(canonical_json_bytes(bucket_b))
+    assert bucket_hash_a != bucket_hash_b
+
+    rows_by_hash = {
+        _key_hash(key_a): (key_a, bucket_a),
+        _key_hash(key_b): (key_b, bucket_b),
+    }
+    corrupt_hash, healthy_hash = sorted(rows_by_hash)
+    healthy_key, healthy_bucket = rows_by_hash[healthy_hash]
+    with sqlite3.connect(attached_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET repair_notices_json = '[' WHERE key_hash = ?",
+            (corrupt_hash,),
+        )
+    _drop_pt1_table_columns(attached_path, {"physics_key_bytes"})
+
+    healthy_bucket_bytes = canonical_json_bytes(healthy_bucket)
+    entry = PT1PersistentEquilibriumStore(
+        local_path,
+        read_only_base_db_path=attached_path,
+    )._get_by_physics_bucket(
+        artifact="equilibrium_post_record",
+        physics_bucket_key=healthy_bucket,
+        physics_bucket_bytes=healthy_bucket_bytes,
+        physics_bucket_hash=rrd._sha256(healthy_bucket_bytes),
+        query_key=healthy_key,
+    )
+
+    assert entry is not None
+    assert entry["key_hash"] == healthy_hash
 
 
 def test_pt1_attached_partial_layout_rejects_legacy_stamp_as_corrupt(

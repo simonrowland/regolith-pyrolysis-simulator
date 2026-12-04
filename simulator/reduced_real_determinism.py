@@ -249,7 +249,7 @@ class _PT1StructuralIntegrity:
     byte_integrity: _PT1RowByteIntegrity
     key: Mapping[str, Any]
     repair_notices_json: str | None
-    law_disclosures: tuple[dict[str, Any], ...] | None
+    law_disclosures: Any
 
 
 class _PT1StoredRow(dict[str, Any]):
@@ -1075,6 +1075,7 @@ def _melt_fO2_log_at_gate_key_reference_T(sim: Any, fO2_log: float) -> float:
 
 # Sentinel for "read the active computation, not an explicit payload".
 _FROM_COMPUTATION = object()
+_UNKNOWN_LAW_DISCLOSURES = object()
 
 
 def _resolve_law_disclosures(
@@ -1101,21 +1102,33 @@ def _resolve_law_disclosures(
 def _prefer_law_disclosures(
     existing: Any,
     incoming: Any,
-) -> tuple[dict[str, Any], ...] | None:
+) -> Any:
     """Keep a measured disclosure, including a measured empty tuple.
 
-    Unknown (None) yields to a measured incoming value. It never becomes [].
+    Absent (None) yields to a measured incoming value. A malformed sidecar on
+    either side keeps the merged result unknown; it never becomes measured [].
     """
 
-    if existing is not None:
-        measured = _law_disclosures_from_json(existing)
-        if measured is not None:
-            return measured
-    return _law_disclosures_from_json(incoming)
+    existing_value = _law_disclosures_from_json(existing)
+    incoming_value = _law_disclosures_from_json(incoming)
+    if (
+        existing_value is _UNKNOWN_LAW_DISCLOSURES
+        or incoming_value is _UNKNOWN_LAW_DISCLOSURES
+    ):
+        return _UNKNOWN_LAW_DISCLOSURES
+    if existing_value is not None:
+        return existing_value
+    return incoming_value
 
 
 def _law_disclosures_json(items: Any) -> str | None:
+    if items is _UNKNOWN_LAW_DISCLOSURES:
+        # Keep unknown distinct from SQL NULL; the decoder maps JSON null back
+        # to this same typed unknown value.
+        return "null"
     measured = _prefer_law_disclosures(None, items)
+    if measured is _UNKNOWN_LAW_DISCLOSURES:
+        return "null"
     if measured is None:
         return None
     return json.dumps(
@@ -1134,10 +1147,8 @@ def _decode_sidecar_json(
     try:
         return json.loads(raw)
     except (RecursionError, OverflowError, TypeError, ValueError) as exc:
-        if not invalid_json_is_corrupt and isinstance(
-            exc, (TypeError, ValueError)
-        ):
-            return None
+        if not invalid_json_is_corrupt:
+            return _UNKNOWN_LAW_DISCLOSURES
         raise PT1PersistentStoreCorrupt(
             f"PT-1 {field} is invalid JSON"
         ) from exc
@@ -1147,25 +1158,34 @@ def _law_disclosures_from_json(
     raw: Any,
     *,
     invalid_json_is_corrupt: bool = False,
-) -> tuple[dict[str, Any], ...] | None:
+) -> Any:
     from simulator.vapour_rail.run_disclosure import parse_stored_disclosure_field
 
+    if raw is _UNKNOWN_LAW_DISCLOSURES:
+        return _UNKNOWN_LAW_DISCLOSURES
     if raw is None:
         return None
     if isinstance(raw, (bytes, bytearray, memoryview)):
         try:
             raw = bytes(raw).decode("utf-8")
         except UnicodeDecodeError:
-            return None
+            return _UNKNOWN_LAW_DISCLOSURES
     if isinstance(raw, str):
         raw = _decode_sidecar_json(
             raw,
             field="law_disclosures_json",
             invalid_json_is_corrupt=invalid_json_is_corrupt,
         )
+        if raw is _UNKNOWN_LAW_DISCLOSURES:
+            return _UNKNOWN_LAW_DISCLOSURES
         if raw is None or isinstance(raw, str):
-            return None
-    return parse_stored_disclosure_field(raw, present=True)
+            return _UNKNOWN_LAW_DISCLOSURES
+    parsed = parse_stored_disclosure_field(raw, present=True)
+    return (
+        _UNKNOWN_LAW_DISCLOSURES
+        if parsed is None
+        else parsed
+    )
 
 
 def _disclosures_known(entry: Mapping[str, Any]) -> bool:
@@ -1177,6 +1197,8 @@ def _disclosures_known(entry: Mapping[str, Any]) -> bool:
 
     from simulator.vapour_rail.run_disclosure import stored_disclosures_known
 
+    if entry.get("law_disclosures") is _UNKNOWN_LAW_DISCLOSURES:
+        return False
     return stored_disclosures_known(entry)
 
 
@@ -3526,7 +3548,7 @@ def _validate_pt1_structural_integrity(
         store_schema_version, str
     ):
         invalid_types.append("store_schema_version")
-    for field in ("key_sha256",):
+    for field in ("key_sha256", "payload_sha256"):
         if row.get(field) is not None and not isinstance(row[field], str):
             invalid_types.append(field)
     if row.get("repair_notices_json") is not None and not isinstance(
@@ -3615,6 +3637,14 @@ def _validate_pt1_structural_integrity(
         raise PT1PersistentStoreCorrupt(
             "PT-1 cache source row canonical/provenance mismatch: "
             "fields=artifact"
+        )
+    if (
+        opaque_payloads
+        and columns is not None
+        and "engine_version" not in columns
+    ):
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 compact rekey row is missing engine_version: {row_hash}"
         )
 
     if store_schema_version is not None and store_schema_version not in (
@@ -3914,12 +3944,15 @@ def _admit_stored_row(
         key_scope = scope == "key" and not payload_codec_is_current
         byte_integrity = structural.byte_integrity
         row_key = structural.key
+        repair_notices_json = structural.repair_notices_json
+        law_disclosures = structural.law_disclosures
         if key_scope:
             return _AdmittedStoredRow(
                 {
                     "artifact": row_artifact,
                     "key": copy.deepcopy(dict(row_key)),
                     "key_hash": row_hash,
+                    "law_disclosures": law_disclosures,
                 },
                 None,
             )
@@ -3931,8 +3964,6 @@ def _admit_stored_row(
                 key_hash=row_hash,
                 require_checksums=current_layout,
             )
-        repair_notices_json = structural.repair_notices_json
-        law_disclosures = structural.law_disclosures
         try:
             index_validation = _validate_pt1_key_indexes(
                 row,
@@ -3999,6 +4030,7 @@ def _admit_stored_row(
                     "artifact": row_artifact,
                     "key": copy.deepcopy(dict(row_key)),
                     "key_hash": row_hash,
+                    "law_disclosures": law_disclosures,
                 },
                 None,
             )
@@ -4831,20 +4863,22 @@ class PT1PersistentEquilibriumStore:
         bucket_fields = physics_bucket_key.get("physics_bucket")
         if not isinstance(bucket_fields, Mapping):
             return None
-        query = f"""
-            SELECT {{columns}}
-            FROM {{table}}
-            WHERE artifact = ?
-              AND physics_bucket_schema_version = ?
-              AND physics_bucket_sha256 = ?
-              AND replay_scope_sha256 = ?
-            ORDER BY key_hash
-            """
-        params = (
-            artifact,
-            PHYSICS_BUCKET_SCHEMA_VERSION,
-            physics_bucket_hash,
-            _replay_scope_hash(physics_bucket_key),
+        bucket_predicates = (
+            (
+                "physics_bucket_schema_version",
+                "physics_bucket_schema_version = ?",
+                PHYSICS_BUCKET_SCHEMA_VERSION,
+            ),
+            (
+                "physics_bucket_sha256",
+                "physics_bucket_sha256 = ?",
+                physics_bucket_hash,
+            ),
+            (
+                "replay_scope_sha256",
+                "replay_scope_sha256 = ?",
+                _replay_scope_hash(physics_bucket_key),
+            ),
         )
         with self._connect() as conn:
             self._initialize(conn)
@@ -4872,12 +4906,19 @@ class PT1PersistentEquilibriumStore:
                         "physics_key_bytes",
                     ),
                 )
+                where = ["artifact = ?"]
+                params: list[Any] = [artifact]
+                for column, predicate, value in bucket_predicates:
+                    if column in table_columns:
+                        where.append(predicate)
+                        params.append(value)
+                rows = conn.execute(
+                    f"SELECT {_pt1_reader_projection(conn, table)} "
+                    f"FROM {table} WHERE {' AND '.join(where)} "
+                    "ORDER BY key_hash",
+                    tuple(params),
+                )
                 if missing_indexes:
-                    rows = conn.execute(
-                        f"SELECT {_pt1_reader_projection(conn, table)} "
-                        f"FROM {table} WHERE artifact = ? ORDER BY key_hash",
-                        (artifact,),
-                    )
                     for row in rows:
                         admitted = _admit_stored_row(
                             row,
@@ -4909,13 +4950,6 @@ class PT1PersistentEquilibriumStore:
                             (entry, decoded) if return_decoded else entry
                         )
                     continue
-                rows = conn.execute(
-                    query.format(
-                        table=table,
-                        columns=_pt1_reader_projection(conn, table),
-                    ),
-                    params,
-                )
                 for row in rows:
                     entry, decoded = self._entry_from_physics_bucket_row(
                         row,
