@@ -1290,8 +1290,8 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
     sim.melt.hour = 124
 
     # These O2 demands and A make separately rounded raw*f draws exceed A by
-    # one ULP. Rates come from production stoichiometry; reserving the final
-    # consumer's remaining balance must eliminate that excess.
+    # one ULP. Rates come from production stoichiometry; the final consumer
+    # must use the live ledger balance immediately before its draw.
     target_available_mol = 7.1064211392e-7
     opening_o2_mol = float(
         sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0) or 0.0
@@ -1310,7 +1310,7 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
     assert exchange.transition is not None
     # The oxygen headspace is one physically mixed pool across the batch;
     # retain the ledger's mixed-origin partial-withdrawal guard elsewhere.
-    sim.atom_ledger.mark_amalgamated_pool(_OVERHEAD, ("O2",))
+    sim.atom_ledger.mark_amalgamated_pool(_OVERHEAD, ("O",))
     available_o2_mol = float(
         sim.atom_ledger.mol_by_account(_OVERHEAD)["O2"]
     )
@@ -1341,6 +1341,20 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
         "route",
         lambda _flux, _melt: route,
     )
+    live_balance_before_final_draw = {}
+    original_credit = sim._credit_evaporation_transition
+
+    def record_live_balance(species, *args, **kwargs):
+        if species == "CrO3":
+            live_balance_before_final_draw[species] = float(
+                sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0)
+                or 0.0
+            )
+        return original_credit(species, *args, **kwargs)
+
+    monkeypatch.setattr(
+        sim, "_credit_evaporation_transition", record_live_balance,
+    )
 
     demand_mol = math.fsum(raw_draws_mol.values())
     factor = available_o2_mol / demand_mol
@@ -1363,16 +1377,20 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
         sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0) or 0.0
     )
     reserved_consumers = route.overhead_o2_reservation["consumers"]
-    expected_final_draw = (
-        available_o2_mol - reserved_consumers[0]["reserved_mol"]
+    expected_final_draw = min(
+        reserved_consumers[-1]["demanded_mol"] * factor,
+        live_balance_before_final_draw["CrO3"],
     )
 
     assert route.overhead_o2_reservation["f"] == pytest.approx(
         factor, rel=1e-15,
     )
     assert reserved_consumers[-1]["reserved_mol"] == expected_final_draw
-    assert final_available_mol >= 0.0
+    assert route.overhead_o2_reservation[
+        "submitted_evaporation_o2_debit_mol_by_species"
+    ]["CrO3"] == expected_final_draw
+    assert actual_draws[-1] == expected_final_draw
+    assert final_available_mol == 0.0
     assert abs(math.fsum(actual_draws) - available_o2_mol) <= math.ulp(
         available_o2_mol
     )
-    assert final_available_mol <= math.ulp(available_o2_mol)

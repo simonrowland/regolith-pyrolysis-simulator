@@ -2871,36 +2871,6 @@ class CondensationRouteResult:
 
         for row in consumers:
             row["reserved_mol"] = float(row["demanded_mol"]) * factor
-        if (
-            factor < 1.0
-            and consumers
-            and consumers[-1]["consumer"] == "oxidative_evaporation"
-            and all(
-                gross_demanded_by_species[species]
-                == net_demanded_by_species[species]
-                for species in gross_demanded_by_species
-            )
-        ):
-            # With no same-chain credit, the final oxidative lot receives
-            # A minus the earlier committed draws. Both terms are mol O2;
-            # assigning the remainder avoids raw*f roundoff above A. At f=1
-            # this branch is bypassed and the original projection is kept.
-            previous_draws = math.fsum(
-                float(row["reserved_mol"]) for row in consumers[:-1]
-            )
-            consumers[-1]["reserved_mol"] = max(
-                0.0, available - previous_draws,
-            )
-            planned_evaporation = {
-                carrier: math.fsum(
-                    float(row["reserved_mol"])
-                    for row in consumers
-                    if row["species"] == carrier
-                    and row["consumer"] == "oxidative_evaporation"
-                )
-                for carrier in carriers
-                if evaporation_demands.get(carrier, 0.0) > 0.0
-            }
         supply_flag = None
         if demanded > 0.0 and factor < 1.0:
             supply_flag = {

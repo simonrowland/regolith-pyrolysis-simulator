@@ -5927,6 +5927,29 @@ class EvaporationMixin:
         committed_species_kg_hr: dict[str, float] = {}
         evaporation_transitions = {}
         residual_species_kg_hr: dict[str, float] = {}
+        final_scaled_evaporation_draw: dict[str, Any] = {}
+
+        def scale_routed_species(species: str, extent: float) -> None:
+            if species in route_result.remaining_by_species:
+                route_result.remaining_by_species[species] *= extent
+            for stage_species in (
+                route_result.condensed_by_stage_species.values()
+            ):
+                if species in stage_species:
+                    stage_species[species] *= extent
+            for identity_species in (
+                route_result.capture_kg_by_stage_identity.values()
+            ):
+                if species in identity_species:
+                    identity_species[species] *= extent
+            computed_supply = getattr(
+                self, "_wall_supply_computed_kg_hr", None,
+            )
+            if (
+                isinstance(computed_supply, dict)
+                and species in computed_supply
+            ):
+                computed_supply[species] *= extent
 
         def commit_species(
             species: str,
@@ -5936,6 +5959,101 @@ class EvaporationMixin:
         ) -> None:
             if species not in evap_flux.species_kg_hr:
                 return
+            if (
+                final_scaled_evaporation_draw.get("species") == species
+                and not final_scaled_evaporation_draw.get("applied")
+            ):
+                consumer = final_scaled_evaporation_draw["consumer"]
+                raw_debit = float(consumer["demanded_mol"])
+                raw_rate = float(
+                    evaporation_rates_for_reservation.get(species, 0.0)
+                    or 0.0
+                )
+                live_balance = float(
+                    self.atom_ledger.mol_by_account(
+                        "process.overhead_gas"
+                    ).get("O2", 0.0)
+                    or 0.0
+                )
+                if not math.isfinite(live_balance) or live_balance < 0.0:
+                    raise EvaporationFluxRefusal(
+                        "invalid_overhead_o2_balance",
+                        {
+                            **reservation,
+                            "available_mol": live_balance,
+                        },
+                    )
+                requested_debit = raw_debit * factor
+                planned_rate = raw_rate * factor
+
+                def projected_debit(rate: float) -> float:
+                    projected: dict[str, float] = {}
+                    self._project_evaporation_overhead_source_mol_hr(
+                        {species: rate},
+                        {species: stoich_by_species[species]},
+                        o2_debit_mol_hr_by_species=projected,
+                    )
+                    return float(projected.get(species, 0.0) or 0.0)
+
+                if (
+                    raw_debit > 0.0
+                    and raw_rate > 0.0
+                    and (
+                        requested_debit >= live_balance
+                        or projected_debit(planned_rate) > live_balance
+                    )
+                ):
+                    # Premise: earlier committed transitions can leave a
+                    # running balance that differs by an ULP from A minus
+                    # separately rounded reservations. Algebra: mol O2 ×
+                    # kg O2/mol O2 ÷ (kg O2/kg vapor) gives kg vapor; the
+                    # production projection maps that rate back to mol O2.
+                    # Use the live balance as the final draw and step down
+                    # only if that same projection rounds above it.
+                    exact_rate = min(
+                        planned_rate,
+                        raw_rate * (live_balance / raw_debit),
+                    )
+
+                    actual_debit = projected_debit(exact_rate)
+                    while actual_debit > live_balance and exact_rate > 0.0:
+                        exact_rate = math.nextafter(exact_rate, 0.0)
+                        actual_debit = projected_debit(exact_rate)
+                    if actual_debit < live_balance:
+                        next_rate = math.nextafter(exact_rate, math.inf)
+                        next_debit = projected_debit(next_rate)
+                        if next_debit <= live_balance:
+                            exact_rate = next_rate
+                            actual_debit = next_debit
+
+                    relative_extent = (
+                        exact_rate / planned_rate
+                        if planned_rate > 0.0 else 0.0
+                    )
+                    scale_routed_species(species, relative_extent)
+                    debit_species_kg_hr[species] *= relative_extent
+                    planned_residual_species_kg_hr[species] = exact_rate
+                    residual_species_kg_hr[species] = exact_rate
+                    rate_kg_hr = exact_rate
+
+                    consumer["reserved_mol"] = actual_debit
+                    submitted_evaporation = reservation.get(
+                        "submitted_evaporation_o2_debit_mol_by_species",
+                    )
+                    if isinstance(submitted_evaporation, dict):
+                        submitted_evaporation[species] = actual_debit
+                    supply_flag = reservation.get("o2_supply_flag")
+                    if isinstance(supply_flag, dict):
+                        for flagged_consumer in supply_flag.get(
+                            "consumers", (),
+                        ):
+                            if (
+                                flagged_consumer.get("consumer")
+                                == "oxidative_evaporation"
+                                and flagged_consumer.get("species") == species
+                            ):
+                                flagged_consumer["reserved_mol"] = actual_debit
+                final_scaled_evaporation_draw["applied"] = True
             overhead_before_kg = float(
                 self.atom_ledger.kg_by_account('process.overhead_gas').get(
                     species, 0.0,
@@ -6131,62 +6249,17 @@ class EvaporationMixin:
             and reservation_consumers[-1].get('consumer')
             == 'oxidative_evaporation'
         ):
-            final_consumer = reservation_consumers[-1]
-            species = str(final_consumer.get('species') or '')
-            raw_debit = float(final_consumer.get('demanded_mol') or 0.0)
-            reserved_debit = float(final_consumer.get('reserved_mol') or 0.0)
-            raw_rate = float(
-                evaporation_rates_for_reservation.get(species, 0.0) or 0.0
-            )
-            if (
-                species in scaled_chain_species
-                and raw_debit > 0.0
-                and raw_rate > 0.0
-                and reserved_debit != raw_debit * factor
-            ):
-                # Premise: projected O2 debit is linear in vapor rate.
-                # Algebra: rate = raw_rate * (reserved_mol / raw_debit); the
-                # ratio is dimensionless, so kg vapor/hr remains kg vapor/hr.
-                # The one-hour tick makes the projected draw mol O2. At f=1
-                # this branch is bypassed; step down one rate ULP only if the
-                # production projection rounds above the reserved draw.
-                exact_rate = raw_rate * (reserved_debit / raw_debit)
-                while exact_rate > 0.0:
-                    projected_debit: dict[str, float] = {}
-                    self._project_evaporation_overhead_source_mol_hr(
-                        {species: exact_rate},
-                        {species: stoich_by_species[species]},
-                        o2_debit_mol_hr_by_species=projected_debit,
-                    )
-                    if (
-                        float(projected_debit.get(species, 0.0) or 0.0)
-                        <= reserved_debit
-                    ):
-                        break
-                    exact_rate = math.nextafter(exact_rate, 0.0)
-                scale_by_species[species] = exact_rate / raw_rate
+            final_consumer = dict(reservation_consumers[-1])
+            final_species = str(final_consumer.get('species') or '')
+            if final_species in scaled_chain_species:
+                final_scaled_evaporation_draw.update({
+                    "consumer": reservation_consumers[-1],
+                    "species": final_species,
+                    "applied": False,
+                })
         for species in scaled_chain_species:
             species_factor = scale_by_species[species]
-            if species in route_result.remaining_by_species:
-                route_result.remaining_by_species[species] *= species_factor
-            for stage_species in (
-                route_result.condensed_by_stage_species.values()
-            ):
-                if species in stage_species:
-                    stage_species[species] *= species_factor
-            for identity_species in (
-                route_result.capture_kg_by_stage_identity.values()
-            ):
-                if species in identity_species:
-                    identity_species[species] *= species_factor
-        computed_supply = getattr(self, '_wall_supply_computed_kg_hr', None)
-        if isinstance(computed_supply, dict):
-            for species in scaled_chain_species:
-                if species in computed_supply:
-                    computed_supply[species] = (
-                        float(computed_supply[species])
-                        * scale_by_species[species]
-                    )
+            scale_routed_species(species, species_factor)
         debit_species_kg_hr = {
             species: max(0.0, float(rate_kg_hr)) * (
                 scale_by_species.get(species, 1.0)
