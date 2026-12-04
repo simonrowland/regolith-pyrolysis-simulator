@@ -2405,8 +2405,10 @@ def predict_knudsen_residue_composition(
 def _mass_loss_method_for_prediction(
     experiment: object,
     observation: object | None = None,
-) -> tuple[str, str | None]:
-    """Resolve only an absent method; keep the hydrogen capability refusal."""
+    *,
+    capability_gate_only: bool = False,
+) -> tuple[str | None, str | None]:
+    """Resolve method defaults and keep the early hydrogen capability gate."""
     from simulator.battery.enums import MethodToken
 
     method_state = getattr(experiment, "method", None)
@@ -2416,9 +2418,13 @@ def _mass_loss_method_for_prediction(
         if state_like and getattr(method_state, "is_value", False)
         else None if state_like else method_state
     )
+    # This early call checks only the no-method H2 capability refusal.
+    if capability_gate_only and method is not None:
+        return str(getattr(method, "value", method)), None
     if method is None:
         pressure_environment = getattr(experiment, "pressure_environment", None)
-        sweep_state = getattr(pressure_environment, "sweep_gas", None)
+        sweep_located = getattr(pressure_environment, "sweep_gas", None)
+        sweep_state = getattr(sweep_located, "state", sweep_located)
         sweep_gas = (
             getattr(sweep_state, "value", None)
             if getattr(sweep_state, "is_value", False)
@@ -2438,6 +2444,8 @@ def _mass_loss_method_for_prediction(
                 "capability=free_evaporation_residue_integrator; "
                 "experiment.method=unknown; ambient=H2",
             )
+        if capability_gate_only:
+            return None, None
         return (
             MethodToken.LANGMUIR_FREE_EVAPORATION.value,
             "mass_loss_method_assumption: experiment.method is absent; "
@@ -2478,29 +2486,12 @@ def _mass_loss_total_pressure_from_score(observation: object | None):
     return pressure_bar * PA_PER_BAR, notice, flag
 
 
-def predict_mass_loss_fraction(
-    engine: str,
-    experiment: object,
-    *,
-    temperature_K: float | None,
-    source_document: Mapping[str, Any] | None = None,
-    observation: object | None = None,
-) -> ResidueMassLossPrediction:
-    """Predict one bulk mass-loss point through the existing residue integrator."""
-    if engine not in {"openimcc", "internal-analytical"}:
-        raise ResidueInventoryRefusal(
-            "engine_capability_unsupported",
-            f"engine={engine}; capability=free_evaporation_residue_integrator",
-        )
-
-    sample = getattr(experiment, "sample", None)
-    wt_pct = _initial_oxide_wt_percent(sample)
-    if temperature_K is None or not math.isfinite(float(temperature_K)):
-        raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
+def _mass_loss_duration_provenance(
+    experiment: object, observation: object | None,
+) -> tuple[float | None, str, dict[str, Any]]:
     duration_s, duration_source = _duration_seconds_with_source(
         experiment, observation
     )
-    duration_locator = None
     if duration_source.startswith("experiment."):
         schedule = getattr(experiment, "thermal_schedule", None)
         located_duration = (
@@ -2521,20 +2512,58 @@ def predict_mass_loss_fraction(
             else None
         )
     locator = getattr(located_duration, "locator", None)
+    duration_locator = None
     if locator is not None:
         duration_locator = {
             name: value
             for name in ("page", "published_page", "pdf_page_index", "table", "note")
             if (value := getattr(locator, name, None)) is not None
         }
-    duration_provenance = {
+    provenance = {
         "duration_s": duration_s,
         "duration_source": duration_source,
         "duration_locator": duration_locator,
     }
     markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
     if markova_schedule is not None:
-        duration_provenance["schedule_assumption"] = markova_schedule[1]
+        provenance["schedule_assumption"] = markova_schedule[1]
+    return duration_s, duration_source, provenance
+
+
+def predict_mass_loss_fraction(
+    engine: str,
+    experiment: object,
+    *,
+    temperature_K: float | None,
+    source_document: Mapping[str, Any] | None = None,
+    observation: object | None = None,
+) -> ResidueMassLossPrediction:
+    """Predict one bulk mass-loss point through the existing residue integrator."""
+    if engine not in {"openimcc", "internal-analytical"}:
+        raise ResidueInventoryRefusal(
+            "engine_capability_unsupported",
+            f"engine={engine}; capability=free_evaporation_residue_integrator",
+        )
+
+    # Tachibana's H2 path has no engine capability, regardless of row inputs.
+    try:
+        _mass_loss_method_for_prediction(
+            experiment, observation, capability_gate_only=True
+        )
+    except ResidueInventoryRefusal as exc:
+        _duration_s, _duration_source, duration_provenance = (
+            _mass_loss_duration_provenance(experiment, observation)
+        )
+        exc.provenance = duration_provenance
+        raise
+
+    sample = getattr(experiment, "sample", None)
+    wt_pct = _initial_oxide_wt_percent(sample)
+    if temperature_K is None or not math.isfinite(float(temperature_K)):
+        raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
+    duration_s, duration_source, duration_provenance = (
+        _mass_loss_duration_provenance(experiment, observation)
+    )
     if duration_s is None or duration_s <= 0.0:
         duration_detail = (
             duration_source
@@ -2617,7 +2646,6 @@ def _predict_mass_loss_fraction_after_duration(
             "sample_geometry_not_stated",
             "apparatus.geometry.exposed_area_m2 point",
         )
-
     _method, method_assumption = _mass_loss_method_for_prediction(
         experiment, observation
     )

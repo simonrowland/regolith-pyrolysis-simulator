@@ -132,16 +132,21 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
     assert initial_rows == 2
     assert scheduled_rows == 22
     assert max(len(steps) for steps in step_tables.values()) == 12  # T=0 plus 11 holds.
+    vi_final_id = (
+        "kems-026-markova-1984::markova_1984_table2_residual_melt_"
+        "VI_lherzolite::mass_loss_fraction::T=2564.15:h=c7b563f6bfa5"
+    )
     vi_final_rows = [
         row
         for row in rows
-        if row.experiment_id.endswith("::VI")
-        and row.identity.temperature_K is not None
-        and row.identity.temperature_K.is_value
-        and row.identity.temperature_K.value == 2564.15
+        if row.observation_id == vi_final_id
     ]
     assert len(vi_final_rows) == 1
     vi_final = vi_final_rows[0]
+    assert vi_final.experiment_id.endswith("::VI")
+    assert vi_final.identity.temperature_K is not None
+    assert vi_final.identity.temperature_K.is_value
+    assert str(vi_final.identity.temperature_K.value) == "2564.15"
     vi_final_experiment = migrator.result.experiments[vi_final.experiment_id]
     vi_final_preset = score_module._markova_mass_loss_schedule_preset(
         vi_final_experiment,

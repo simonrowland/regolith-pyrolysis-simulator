@@ -455,6 +455,7 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
 
     from simulator.battery.residue import (
         ResidueInventoryRefusal,
+        _mass_loss_area_inputs,
         _duration_seconds_with_source,
         predict_mass_loss_fraction,
     )
@@ -484,6 +485,13 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         "point_conditions.duration_h (published_page=721, "
         "pdf_page_index=8, table=3)"
     )
+    with pytest.raises(ResidueInventoryRefusal) as area_refusal:
+        _mass_loss_area_inputs(
+            result.experiments[tachibana_row.experiment_id],
+            tachibana_row,
+            {},
+        )
+    assert area_refusal.value.reason == "sample_area_endpoints_not_stated"
     with pytest.raises(ResidueInventoryRefusal) as row_refusal:
         predict_mass_loss_fraction(
             "internal-analytical",

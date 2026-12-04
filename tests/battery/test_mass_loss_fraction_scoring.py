@@ -313,12 +313,12 @@ def test_markova_scoring_preset_clears_duration_refusal_with_flag(
     _richter_result, markova_result = fresh_mass_loss_extracts
     point_id = (
         "kems-026-markova-1984::markova_1984_table2_residual_melt_"
-        "VI_lherzolite::T=1748.15"
+        "VI_lherzolite::mass_loss_fraction::T=2564.15:h=c7b563f6bfa5"
     )
     selected_rows = [
         row
         for row in markova_result.observations.values()
-        if row.observation_id.startswith(point_id)
+        if row.observation_id == point_id
         and row.experiment_id.endswith("::VI")
         and quantity_token(row.identity) is Quantity.MASS_LOSS_FRACTION
         and row.point_conditions.get("duration_h") is not None
@@ -326,7 +326,7 @@ def test_markova_scoring_preset_clears_duration_refusal_with_flag(
     ]
     assert len(selected_rows) == 1
     markova = selected_rows[0]
-    assert markova.observation_id.startswith(point_id)
+    assert markova.observation_id == point_id
     markova_experiment = markova_result.experiments[markova.experiment_id]
     step_duration = markova.point_conditions["duration_h"]
     assert step_duration.state.value == Decimal("0.25")
@@ -340,7 +340,7 @@ def test_markova_scoring_preset_clears_duration_refusal_with_flag(
 
     assert prediction.refusal_detail is not None
     assert prediction.refusal_detail["reason"] == "sample_mass_not_stated"
-    assert prediction.refusal_detail["duration_s"] == 900.0
+    assert prediction.refusal_detail["duration_s"] == 9900.0
     assert "scoring_preset.markova_1984_step_schedule" in prediction.refusal_detail[
         "duration_source"
     ]
