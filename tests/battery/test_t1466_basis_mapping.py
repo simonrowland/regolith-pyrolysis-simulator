@@ -176,7 +176,7 @@ def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None
     heat_capacity = _observation(result, B677, "table-0096", Quantity.CP)
     entropy = _observation(result, B677, "table-0096", Quantity.S)
     enthalpy = _observation(result, B677, "table-0096", Quantity.H_MINUS_H298)
-    gibbs_rows = _observations(result, B677, "table-0096", Quantity.DELTA_FG)
+    gibbs = _observation(result, B677, "table-0096", Quantity.DELTA_FG)
     assert heat_capacity.identity.per.value is PerBasis.MOL_SPECIES
     assert "pankratz-1984-usbm-b677-p001-p040.md:677" in heat_capacity.identity.per.reason
     assert "101325" in heat_capacity.identity.per.reason
@@ -188,14 +188,22 @@ def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None
     assert entropy.identity.subtype.is_not_applicable
     assert enthalpy.identity.subtype.value == "H(T)-H(298.15 K)"
     assert ":149" in enthalpy.identity.subtype.reason
-    # K(g) formation follows the printed K table: crystal, liquid, then gas.
-    assert len(gibbs_rows) == 3
-    for gibbs in gibbs_rows:
-        assert gibbs.identity.per is not None
-        assert gibbs.identity.per.is_value
-        assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
-        assert ":175-179" in gibbs.identity.per.reason
-        assert gibbs.identity.reaction.is_value
+    assert gibbs.identity.per is not None
+    assert gibbs.identity.per.is_value
+    assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
+    assert ":175-179" in gibbs.identity.per.reason
+    # One series id. Crystal, liquid, and gas references are on the cells.
+    assert gibbs.identity.reaction.is_unknown
+    reactant_phases = set()
+    for cell in _iter_compilation_series_cells(gibbs):
+        reaction = cell.identity.reaction
+        if reaction is None or not reaction.is_value or reaction.value is None:
+            continue
+        for term in reaction.value.terms:
+            if term.species.formula == "K" and term.coefficient < 0:
+                assert term.species.phase.is_value
+                reactant_phases.add(term.species.phase.value)
+    assert reactant_phases == {Phase.CR, Phase.L, Phase.G}
     document = _record_doc(B677, "table-0096.json")
     _assert_cell_matches_reader(
         heat_capacity, document, Quantity.CP, "1600", printed_token="4.975", column=1
@@ -252,15 +260,19 @@ def test_b677_potassium_gas_uses_printed_ideal_gas_basis(tmp_path: Path) -> None
 
 def test_b677_mgo_formation_uses_the_printed_magnesium_table(tmp_path: Path) -> None:
     result = _migrate_record(tmp_path, B677, "table-1203.json")
-    gibbs_rows = _observations(result, B677, "table-1203", Quantity.DELTA_FG)
-    liquid = _observation_covering(result, B677, "table-1203", Quantity.DELTA_FG, "1200")
-    crystal = _observation_covering(result, B677, "table-1203", Quantity.DELTA_FG, "298")
+    gibbs = _observation(result, B677, "table-1203", Quantity.DELTA_FG)
     heat_capacity = _observation(result, B677, "table-1203", Quantity.CP)
-    assert len(gibbs_rows) == 3
-    assert liquid.identity.per.value is PerBasis.MOL_SPECIES
-    assert "pankratz-1984-usbm-b677-p001-p040.md:175" in liquid.identity.per.reason
-    assert "0.5" in liquid.identity.per.reason
-    assert liquid.identity.standard_pressure_Pa.value == atm_to_pa(1)
+    assert gibbs.observation_id == f"{B677}:table-1203:delta_fG"
+    assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
+    assert "pankratz-1984-usbm-b677-p001-p040.md:175" in gibbs.identity.per.reason
+    assert "0.5" in gibbs.identity.per.reason
+    assert gibbs.identity.standard_pressure_Pa.value == atm_to_pa(1)
+    # The printed series crosses Mg(cr), Mg(l), and Mg(g). The id stays one
+    # series; each cell carries the reference at its temperature.
+    assert gibbs.identity.reaction.is_unknown
+    liquid = _cell_at(gibbs, "1200")
+    crystal = _cell_at(gibbs, "298")
+    gas = _cell_at(gibbs, "1400")
     assert liquid.identity.reaction.is_value
     magnesium = {
         term.species.phase.value: term
@@ -274,20 +286,26 @@ def test_b677_mgo_formation_uses_the_printed_magnesium_table(tmp_path: Path) -> 
         if term.species.formula == "Mg"
     )
     assert crystal_magnesium is Phase.CR
+    gas_magnesium = next(
+        term.species.phase.value
+        for term in gas.identity.reaction.value.terms
+        if term.species.formula == "Mg"
+    )
+    assert gas_magnesium is Phase.G
     assert heat_capacity.identity.per is not None
     assert heat_capacity.identity.per.is_value
     assert heat_capacity.identity.per.value is PerBasis.MOL_SPECIES
     assert heat_capacity.identity.per.reason is None
     document = _record_doc(B677, "table-1203.json")
     _assert_cell_matches_reader(
-        liquid,
+        gibbs,
         document,
         Quantity.DELTA_FG,
         "1200",
         printed_token="-112.322",
         column=5,
     )
-    inside = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(liquid, "1200"))
+    inside = _attempt(Engine.INTERNAL_ANALYTICAL, liquid)
     assert inside.refusal_reason is None
     # Independent of the engine. The 1100–1300 K Ellingham segment is
     # 2 Mg(l) + O2 -> 2 MgO(s), dH = -1216.985333 kJ/mol O2,
@@ -307,7 +325,7 @@ def test_b677_mgo_formation_uses_the_printed_magnesium_table(tmp_path: Path) -> 
         Decimal("-0.5") * GAS_CONSTANT_DECIMAL * temperature * ln_ratio / Decimal(1000)
     )
     assert inside.value == per_mole_oxide + shift
-    below = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(crystal, "298"))
+    below = _attempt(Engine.INTERNAL_ANALYTICAL, crystal)
     assert below.value is None
     assert below.refusal_detail["reason"] == "ellingham-formation-outside-segment"
 
@@ -374,11 +392,8 @@ def _b2131_printed_raw(document: dict, temperature: str, column: str) -> str:
 
 def test_b2131_cao_logkf_maps_mol_species_at_one_bar(tmp_path: Path) -> None:
     result = _migrate_record(tmp_path, B2131, "high-temperature-p182.json")
-    log_kf_rows = _observations(result, B2131, "high-temperature-p182", Quantity.LOG10_KF)
-    assert len(log_kf_rows) == 4
-    log_kf = _observation_covering(
-        result, B2131, "high-temperature-p182", Quantity.LOG10_KF, "298.15"
-    )
+    log_kf = _observation(result, B2131, "high-temperature-p182", Quantity.LOG10_KF)
+    assert log_kf.observation_id == f"{B2131}:high-temperature-p182:log10_Kf"
     assert log_kf.identity.per.value is PerBasis.MOL_SPECIES
     assert "pdftotext-layout.txt:167-169" in log_kf.identity.per.reason
     assert ":170-171" in log_kf.identity.per.reason
@@ -388,7 +403,12 @@ def test_b2131_cao_logkf_maps_mol_species_at_one_bar(tmp_path: Path) -> None:
     assert "101325" in log_kf.identity.per.reason
     assert "1 bar" in log_kf.identity.per.reason
     assert log_kf.identity.standard_pressure_Pa.value == bar_to_pa(1)
-    assert log_kf.identity.reaction.is_value
+    # Ca(alpha), Ca(beta), Ca(l), and Ca(g) share this printed series.
+    assert log_kf.identity.reaction.is_unknown
+    assert "element reference reaction changes inside this series" in (
+        log_kf.identity.reaction.reason or ""
+    )
+    assert _cell_at(log_kf, "298.15").identity.reaction.is_value
     document = _record_doc(B2131, "high-temperature-p182.json")
     assert _b2131_printed_raw(document, "298.15", "log_kf") == "105.66"
     assert _cell_at(log_kf, "298.15").value.point == _reader_magnitude(
@@ -458,16 +478,19 @@ def test_b696_ago_gas_converter_basis_reaches_unsupported_species(tmp_path: Path
 def test_b677_silver_converter_basis_reaches_model_refusals(tmp_path: Path) -> None:
     result = _migrate_record(tmp_path, B677, "table-0008.json")
     heat_capacity = _observation(result, B677, "table-0008", Quantity.CP)
-    gibbs = _observation_covering(result, B677, "table-0008", Quantity.DELTA_FG, "1000")
+    gibbs = _observation(result, B677, "table-0008", Quantity.DELTA_FG)
     assert heat_capacity.identity.per is not None
     assert heat_capacity.identity.per.is_value
     assert heat_capacity.identity.per.value is PerBasis.MOL_SPECIES
     assert heat_capacity.identity.per.reason is None
+    assert gibbs.observation_id == f"{B677}:table-0008:delta_fG"
     assert gibbs.identity.per.value is PerBasis.MOL_SPECIES
     assert ":175-179" in gibbs.identity.per.reason
-    assert gibbs.identity.reaction.is_value
+    # Ag(cr) and Ag(l) are different references. The 1000 K cell is liquid.
+    formation_cell = _cell_at(gibbs, "1000")
+    assert formation_cell.identity.reaction.is_value
     gas = _attempt(Engine.VAPOROCK, _cell_at(heat_capacity, "1000"))
-    formation = _attempt(Engine.INTERNAL_ANALYTICAL, _cell_at(gibbs, "1000"))
+    formation = _attempt(Engine.INTERNAL_ANALYTICAL, formation_cell)
     assert gas.refusal_reason is RefusalReason.OUTSIDE_SUPPORTED_SPECIES
     assert gas.refusal_detail["reason"] == "vaporock-species-not-in-janaf-table"
     assert formation.refusal_reason is RefusalReason.UNSUPPORTED

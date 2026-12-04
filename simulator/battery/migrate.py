@@ -25145,6 +25145,14 @@ def _formation_window_notices(
     return tuple(notices)
 
 
+# A printed series keeps the observation id it had before a reference
+# schedule was attached. The series cell resolves a reference that changes
+# with temperature; a new formation-ref id would break store joins.
+_REFERENCE_CHANGES_INSIDE_SERIES = (
+    "element reference reaction changes inside this series"
+)
+
+
 def compilation_formation_windows(
     *,
     source_id: str,
@@ -25155,7 +25163,14 @@ def compilation_formation_windows(
     temperature_K: Decimal | None,
     origin: str,
 ) -> tuple[CompilationFormationWindow, ...] | None:
-    """Split a formation series where the element reference reaction changes."""
+    """One window for a printed formation series, reusing its Value.
+
+    Unknown reactions share one key, so a reason that names an exact
+    transition does not split the series. When the reaction itself changes
+    with temperature, the window reaction is unknown and names
+    ``_REFERENCE_CHANGES_INSIDE_SERIES``. The series cell resolves that
+    temperature. The returned value is the caller's Value, not a new one.
+    """
 
     if (
         source_id not in _COMPILATION_FORMATION_SOURCES
@@ -25172,8 +25187,8 @@ def compilation_formation_windows(
         points = [(temperature_K, value.point)]
     else:
         return None
-    groups: list[tuple[object, list[tuple[Decimal, Decimal]], CompilationFormation]] = []
-    for temperature, amount in points:
+    groups: list[tuple[object, CompilationFormation]] = []
+    for temperature, _amount in points:
         formed = compilation_formation_at_temperature(
             source_id, formula, product, temperature
         )
@@ -25184,24 +25199,18 @@ def compilation_formation_windows(
                 (term.species, term.coefficient) for term in formed.reaction.value.terms
             )
         else:
-            key = ("unknown", formed.reaction.reason)
-        if groups and groups[-1][0] == key:
-            groups[-1][1].append((temperature, amount))
-        else:
-            groups.append((key, [(temperature, amount)], formed))
+            key = ("unknown",)
+        if not groups or groups[-1][0] != key:
+            groups.append((key, formed))
     reason = _formation_basis_reason(source_id)
     per = _cited_state(PerBasis.MOL_SPECIES, reason)
     pressure_state = _cited_state(_compilation_cited_pressure_Pa(source_id), reason)
-    sole = len(groups) == 1
-    windows: list[CompilationFormationWindow] = []
-    for index, (_key, group_points, formed) in enumerate(groups, start=1):
-        if value.kind is ValueKind.POINT and sole:
-            window_value = value
-        else:
-            window_value = Value(
-                kind=ValueKind.SERIES,
-                series=tuple(group_points),
-            )
+    temperatures = tuple(point[0] for point in points)
+    if len(groups) == 1:
+        formed = groups[0][1]
+        reaction = formed.reaction
+        elements = formed.formation_elements
+        notices = _formation_window_notices(formed, temperatures, quantity, origin)
         relation = formed.note
         if formed.stated_default:
             relation = (
@@ -25211,24 +25220,23 @@ def compilation_formation_windows(
             if formed.pressure_shift_refusals:
                 relation += "; " + "; ".join(formed.pressure_shift_refusals)
             relation += f"; {formed.note}"
-        windows.append(
-            CompilationFormationWindow(
-                value=window_value,
-                reaction=formed.reaction,
-                formation_elements=formed.formation_elements,
-                notices=_formation_window_notices(
-                    formed,
-                    tuple(point[0] for point in group_points),
-                    quantity,
-                    origin,
-                ),
-                id_suffix="" if sole else f"formation-ref-{index}",
-                per=per,
-                standard_pressure_Pa=pressure_state,
-                relation_note=relation,
-            )
-        )
-    return tuple(windows)
+    else:
+        reaction = State.unknown(_REFERENCE_CHANGES_INSIDE_SERIES)
+        elements = State.unknown(_REFERENCE_CHANGES_INSIDE_SERIES)
+        notices = ()
+        relation = _REFERENCE_CHANGES_INSIDE_SERIES
+    return (
+        CompilationFormationWindow(
+            value=value,
+            reaction=reaction,
+            formation_elements=elements,
+            notices=notices,
+            id_suffix="",
+            per=per,
+            standard_pressure_Pa=pressure_state,
+            relation_note=relation,
+        ),
+    )
 
 
 def _basis_temperatures(

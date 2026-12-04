@@ -41,24 +41,12 @@ def _assert_molar_gas_observation(observations, source_id, observation_id, formu
 
 
 def test_pankratz_1984_gas_row_uses_mol_species(migrated_compilations):
-    observations = migrated_compilations["pankratz-1984-usbm-b677"]
-    matched = [
-        observation_id
-        for observation_id in observations
-        if observation_id.startswith("pankratz-1984-usbm-b677:table-0008:delta_fG")
-    ]
-    # Ag(cr) below the printed melt and Ag(l) above it.
-    assert sorted(matched) == [
-        "pankratz-1984-usbm-b677:table-0008:delta_fG:formation-ref-1",
-        "pankratz-1984-usbm-b677:table-0008:delta_fG:formation-ref-2",
-    ]
-    for observation_id in matched:
-        _assert_molar_gas_observation(
-            migrated_compilations,
-            "pankratz-1984-usbm-b677",
-            observation_id,
-            "Ag",
-        )
+    _assert_molar_gas_observation(
+        migrated_compilations,
+        "pankratz-1984-usbm-b677",
+        "pankratz-1984-usbm-b677:table-0008:delta_fG",
+        "Ag",
+    )
 
 
 def test_pankratz_vaporock_quantities_use_mol_species(migrated_compilations):
