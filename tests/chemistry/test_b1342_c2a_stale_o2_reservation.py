@@ -248,7 +248,9 @@ def test_organic_tar_wall_caller_routes_through_shared_dispatch(
     # declares every atom in the production tar formula well-mixed before the
     # real wall caller makes a partial withdrawal; kernel proposal validation
     # remains active.
-    tar_formula = sim.species_formula_registry["organic_tar"]
+    tar_formula = resolve_species_formula(
+        "organic_tar", sim.species_formula_registry,
+    )
     sim.atom_ledger.mark_amalgamated_pool(
         OVERHEAD, tuple(tar_formula.elements),
     )
@@ -288,6 +290,7 @@ def test_organic_tar_wall_caller_routes_through_shared_dispatch(
     ).species_moles_for(sim.atom_ledger.registry)
     assert 0.0 < overhead_debit["organic_tar"] <= tar_at_production_call[0]
     assert not any(
-        lot.account == OVERHEAD and "O2" in lot.species_moles_for()
+        lot.account == OVERHEAD
+        and "O2" in lot.species_moles_for(sim.atom_ledger.registry)
         for lot in transition.debits
     )

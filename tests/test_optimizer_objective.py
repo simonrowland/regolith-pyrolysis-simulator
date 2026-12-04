@@ -11371,7 +11371,37 @@ def _sso2_sim_alpha_fallback_disabled(*, hours: int = 3):
     return sim, missing_alpha_by_hour
 
 
-def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path() -> None:
+def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path(
+    monkeypatch,
+) -> None:
+    from simulator.condensation import CondensationModel
+
+    batch_route_results = []
+    batch_flux_by_species = {}
+    in_batch_route = False
+    original_route = CondensationModel.route
+    original_batch_route = PyrolysisSimulator._route_to_condensation
+
+    def capture_route(self, *args, **kwargs):
+        result = original_route(self, *args, **kwargs)
+        if in_batch_route:
+            batch_route_results.append(result)
+        return result
+
+    def capture_batch_route(self, evap_flux, *args, **kwargs):
+        nonlocal in_batch_route
+        if not batch_flux_by_species:
+            batch_flux_by_species.update(evap_flux.species_kg_hr)
+        in_batch_route = True
+        try:
+            return original_batch_route(self, evap_flux, *args, **kwargs)
+        finally:
+            in_batch_route = False
+
+    monkeypatch.setattr(CondensationModel, "route", capture_route)
+    monkeypatch.setattr(
+        PyrolysisSimulator, "_route_to_condensation", capture_batch_route,
+    )
     execution = build_sso2_owner_recipe_execution(hours=9)
     evidence = sso2_owner_recipe_evidence(execution)
     calibration = validation_map.calibrate_dose()
@@ -11415,14 +11445,42 @@ def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path() -> Non
     assert evidence["metal_product_path"]["Fe_kg"] == pytest.approx(0.0)
     assert evidence["metal_product_path"]["product_ledger_Fe_kg"] > 0.0
     fallback = evidence["prototype_alpha_fallback_provenance"]
-    # CrO2 is predicted using the Cr proxy, but 0.5 Cr2O3 + 0.25 O2 -> CrO2
-    # consumes overhead O2. With no O2 inventory, depletion commits no CrO2;
-    # provider fallback warnings and committed-run authority have distinct scopes.
-    assert "CrO2" not in execution.simulator._alpha_authority_status_by_species_engaged
-    assert not any(
-        transition.reason == "evaporate_CrO2"
-        for transition in execution.simulator.atom_ledger.transitions
+    # The 2026-12-04 Cr-oxide ruling treats same-tick SiO/CrO oxygen credits
+    # as available to CrO2 evaporation; the committed rate follows the shared
+    # tick reservation and retains its predict-and-flag alpha authority.
+    reservations = [
+        result.overhead_o2_reservation
+        for result in batch_route_results
+        if isinstance(result.overhead_o2_reservation, dict)
+    ]
+    assert reservations
+    reservation = reservations[0]
+    cr_o2_draws = [
+        row for row in reservation["consumers"]
+        if row.get("consumer") == "oxidative_evaporation"
+        and row.get("species") == "CrO2"
+        and float(row.get("demanded_mol") or 0.0) > 0.0
+    ]
+    assert len(cr_o2_draws) == 1
+    factor = float(reservation["f"])
+    assert factor > 0.0
+    snapshots = tuple(getattr(execution.trace, "snapshots", ()) or ())
+    assert snapshots
+    first_snapshot = snapshots[0]
+    assert first_snapshot.hour == 1
+    assert float(first_snapshot.evap_flux.species_kg_hr["CrO2"]) == pytest.approx(
+        float(batch_flux_by_species["CrO2"]) * factor,
+        rel=1e-12,
+        abs=1e-18,
     )
+    alpha_status = first_snapshot.evap_flux.alpha_authority_status_by_species
+    assert "CrO2" in alpha_status
+    assert execution.simulator._alpha_authority_status_by_species_engaged[
+        "CrO2"
+    ] == alpha_status["CrO2"]
+    assert (
+        "CrO2" in execution.simulator._alpha_authority_status_by_species_engaged
+    ) is bool(cr_o2_draws and factor > 0.0)
     assert fallback["total_engagement_count"] > 0
     assert fallback == {
         "severity": "warning",

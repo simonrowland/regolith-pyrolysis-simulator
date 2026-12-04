@@ -1057,16 +1057,20 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     from tests.studio_pin_support import capacity_pin_values
 
     pins = capacity_pin_values(snapshot)
-    # 5a7121241, brought in by bef9af1e7 (last old first-parent: 4b6555249),
-    # executes flagged broad-proxy alphas instead of the unmeasured fallback
-    # of 1. At this 1400 C step CrO and AlO equilibrium pressure, activity,
-    # and pO2 are unchanged. The executed alphas are the declared proxies:
-    # CrO 0.9 and AlO 0.3. Series flux is J = dP / (r_interface + r_gas),
-    # with r_interface = 1/(alpha * k_HK) and r_gas independent of alpha
-    # (engines/builtin/evaporation_flux.py), so the rates do not scale by
-    # those alpha ratios. Saturation and melt mass move with the two rates.
+    # Same-tick SiO/CrO/AlO credits make A=9.988090703853792e-4 mol while
+    # oxidative CrO2/CrO3 demand is 2.03932603714143e-5 mol, so f=1 and
+    # neither lot is supply-limited. The new Cr vapor contributes
+    # 6.815429932998087e-6 + 1.437472845420589e-8 kg/hr; adding that to the
+    # prior 0.06423669542196676 kg/hr gives 0.06424352522662821 kg/hr.
+    # Units are kg/hr throughout. In the limiting no-O2 case, f=0 and these
+    # oxidative rates are absent, restoring the previous flux pin.
+    # The existing CrO/AlO proxy-alpha expectation remains: at 1400 C their
+    # equilibrium pressures and pO2 are unchanged; the series-resistance law
+    # J=dP/(r_interface+r_gas), r_interface=1/(alpha*k_HK), leaves the gas
+    # resistance independent of alpha, so their rates do not scale by their
+    # proxy-alpha ratios.
     assert pins["non_phosphorus_kg_hr"] == pytest.approx(
-        0.06423669542196676, rel=1e-12, abs=1e-12
+        0.06424352522662821, rel=1e-12, abs=1e-12
     )
     assert ceiling_flux_species <= set(
         snapshot.evap_flux.alpha_authority_status_by_species
@@ -1094,12 +1098,12 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
             "melt_mass_kg",
         )
     ) == pytest.approx(
-        # Same proxy-alpha step as the non-phosphorus pin above. Hour and
-        # temperature stay on the d-252 1 mbar Ar, 200 C/h ramp.
+        # Same first-hour step as the flux pin above. Hour and temperature
+        # stay on the d-252 1 mbar Ar, 200 C/h ramp.
         (
             1,
             1400.0,
-            0.06423669542196676,
+            0.06424352522662821,
             2.4701307118784706,
             998.7072055627636,
         ),
