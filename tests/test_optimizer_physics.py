@@ -999,6 +999,166 @@ def test_d045_refused_species_bound_below_threshold_is_feasible_with_flag() -> N
     assert flag["flux_upper_bound_kg_per_campaign"] == pytest.approx(4.0e-4)
 
 
+def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> None:
+    import json
+
+    from simulator.optimize.physics import (
+        GateMargin,
+        ThresholdSpec,
+        _coating_authority_flags,
+        _compact_coating_status_payload,
+        _expand_coating_records,
+    )
+    from simulator.optimize.results_store import (
+        _serialize_margins,
+        _serialize_objectives,
+    )
+    from simulator.optimize.sso2_evidence import _gate_margin_payload
+    from simulator.optimize.objective import ObjectiveValue, ObjectiveVector
+
+    authority = {
+        "code": "wall_saturation_pressure_refused",
+        "authoritative_for_deposit_mass": False,
+        "wall_saturation_pressure_refused_species": ["Fe"],
+        "wall_saturation_pressure_refusals_by_species": {
+            "Fe": "above_source_certified_range",
+        },
+    }
+    flags = _coating_authority_flags(authority)
+    warning_records = [
+        {
+            "reason": "upstream_hot_wall_refused",
+            "finding": {
+                "hour": hour,
+                "species": "Fe",
+                "segment": "stage_0_to_stage_1",
+            },
+            "authority": authority,
+            "flags": flags,
+        }
+        for hour in range(211)
+    ]
+    violation_records = [
+        {
+            "reason": "positive_upstream_wall_deposit",
+            "species": "Fe",
+            "hour": hour,
+            "deposit_kg_per_campaign": hour + 1,
+            "authority": authority,
+            "flags": flags,
+        }
+        for hour in range(211)
+    ]
+    original_payload = {
+        "sticking_alpha_authority": authority,
+        "coating_verdict": "violated",
+        "coating_warning_flags": warning_records,
+        "coating_violation_reasons": violation_records,
+    }
+
+    compact_payload = _compact_coating_status_payload(
+        original_payload,
+        authority=authority,
+    )
+
+    assert compact_payload["coating_verdict"] == original_payload["coating_verdict"]
+    assert len(compact_payload["coating_warning_flags"]) == 1
+    assert len(compact_payload["coating_violation_reasons"]) == 1
+    assert len(
+        compact_payload["coating_warning_flags"][0]["_coating_occurrences"]
+    ) == 211
+    assert len(
+        compact_payload["coating_violation_reasons"][0]["_coating_occurrences"]
+    ) == 211
+    assert compact_payload["coating_warning_flags"][0]["authority_ref"] == (
+        "sticking_alpha_authority"
+    )
+    assert compact_payload["coating_warning_flags"][0]["flags_ref"] == (
+        "coating_authority_flags"
+    )
+    assert compact_payload["coating_authority_flags"] == flags
+    assert _expand_coating_records(
+        compact_payload,
+        "coating_warning_flags",
+    ) == warning_records
+    assert _expand_coating_records(
+        compact_payload,
+        "coating_violation_reasons",
+    ) == violation_records
+
+    def margin(payload):
+        return GateMargin(
+            gate="coating",
+            feasible=False,
+            margin=-0.25,
+            threshold=ThresholdSpec(
+                id="coating-test",
+                value=0.05,
+                units="fraction",
+                source="engineering_envelope",
+                source_ref="synthetic 211-hour payload",
+            ),
+            observed=0.30,
+            detail="synthetic coating violation",
+            status_payload=payload,
+        )
+
+    original_margin = margin(original_payload)
+    compact_margin = margin(compact_payload)
+    original_margins = _serialize_margins({"coating": original_margin})
+    compact_margins = _serialize_margins({"coating": compact_margin})
+    assert (
+        original_margins["coating"]["feasible"],
+        original_margins["coating"]["margin"],
+        original_margins["coating"]["observed"],
+    ) == (
+        compact_margins["coating"]["feasible"],
+        compact_margins["coating"]["margin"],
+        compact_margins["coating"]["observed"],
+    )
+
+    metric = "sso2_pn2_fe_drain_silica"
+    original_objective = ObjectiveVector(
+        (ObjectiveValue(metric, "maximize", 0.5, "score_0_1"),),
+        evidence={metric: _gate_margin_payload(original_margin)},
+    )
+    compact_objective = ObjectiveVector(
+        (ObjectiveValue(metric, "maximize", 0.5, "score_0_1"),),
+        evidence={metric: _gate_margin_payload(compact_margin)},
+    )
+    compact_objective_payload = _serialize_objectives(compact_objective)[0][
+        "evidence"
+    ]
+    assert compact_objective_payload["sticking_alpha_authority"] == authority
+    assert compact_objective_payload["coating_authority_flags"] == flags
+    assert all(
+        "authority" not in row and "flags" not in row
+        for row in compact_objective_payload["coating_violation_reasons"]
+    )
+    original_feasibility_bytes = len(json.dumps(
+        original_margins,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8"))
+    compact_feasibility_bytes = len(json.dumps(
+        compact_margins,
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8"))
+    original_objective_bytes = len(json.dumps(
+        _serialize_objectives(original_objective),
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8"))
+    compact_objective_bytes = len(json.dumps(
+        _serialize_objectives(compact_objective),
+        sort_keys=True,
+        separators=(",", ":"),
+    ).encode("utf-8"))
+    assert compact_feasibility_bytes < original_feasibility_bytes
+    assert compact_objective_bytes < original_objective_bytes
+
+
 def test_d045_refused_species_bound_above_threshold_is_unavailable() -> None:
     report = _d045_report(
         sticking_alpha_authority={

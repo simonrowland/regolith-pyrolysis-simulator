@@ -665,6 +665,39 @@ def test_objective_evidence_json_stringifies_none_and_nonfinite_values(tmp_path)
     assert loaded.objectives.evidence[metric]["score_components"] == score_components
 
 
+def test_store_rejects_json_column_over_limit_before_sqlite_insert(
+    monkeypatch,
+    tmp_path,
+) -> None:
+    import simulator.optimize.results_store as results_store
+
+    spec = _base_spec(profile_id="oversized-objective-evidence")
+    metric = "oxygen_kg"
+    objectives = ObjectiveVector(
+        (ObjectiveValue(metric, "maximize", 1.0, "kg"),),
+        evidence={metric: {"detail": "x" * 20_000}},
+    )
+    scored = _scored(spec, objectives=objectives)
+    store = ResultStore(
+        tmp_path / "results.sqlite",
+        current_code_version=spec.code_version,
+        current_data_digests=spec.data_digests,
+    )
+    monkeypatch.setattr(
+        results_store,
+        "_result_column_limit_bytes",
+        lambda _conn: 10_000,
+    )
+
+    with pytest.raises(ResultStoreWriteRejected) as exc_info:
+        store.store(spec, scored, created_at="2026-07-06T00:00:00Z")
+
+    reasons = " ".join(exc_info.value.reasons)
+    assert "column=objectives" in reasons
+    assert "size_bytes=" in reasons
+    assert store.lookup(spec) is None
+
+
 def test_nullable_objective_value_round_trips_with_status_and_does_not_win_ranking(
     tmp_path,
 ) -> None:
