@@ -102,6 +102,67 @@ def load_reality_panel() -> tuple[RealityPanelSource, ...]:
     return tuple(sources)
 
 
+def _load_reality_panel_observation_catalog(
+    root: Path,
+) -> dict[str, dict[str, object]]:
+    """Load only source observations needed to resolve panel identities."""
+
+    from simulator.battery.migrate import (
+        iter_observation_store_paths,
+        load_yaml,
+        path_matches_source_tokens,
+        source_filter_tokens,
+    )
+
+    panel_sources = tuple(source.source_id for source in load_reality_panel())
+    panel_source_set = frozenset(panel_sources)
+    tokens = source_filter_tokens(panel_sources)
+    assert tokens is not None
+    catalog: dict[str, dict[str, object]] = {}
+    found_sources: set[str] = set()
+    for directory in (
+        root / "data" / "literature" / "extracts-v2",
+        root / "data" / "literature" / "observations-v2",
+    ):
+        for path in iter_observation_store_paths(directory):
+            if not path_matches_source_tokens(path, directory, tokens):
+                continue
+            document = load_yaml(path)
+            if not isinstance(document, Mapping):
+                continue
+            observations = document.get("observations")
+            if not isinstance(observations, list):
+                continue
+            for observation in observations:
+                if not isinstance(observation, Mapping):
+                    continue
+                source_id = observation.get("source_id")
+                observation_id = observation.get("observation_id")
+                if (
+                    not isinstance(source_id, str)
+                    or source_id not in panel_source_set
+                    or not isinstance(observation_id, str)
+                    or not observation_id
+                ):
+                    continue
+                identity = {
+                    "source_id": source_id,
+                    "observation_id": observation_id,
+                    "experiment_id": observation.get("experiment_id"),
+                }
+                if isinstance(observation.get("id"), str):
+                    identity["id"] = observation["id"]
+                catalog[observation_id] = identity
+                found_sources.add(source_id)
+    missing_sources = panel_source_set - found_sources
+    if missing_sources:
+        raise ValueError(
+            "reality-panel observation catalog is missing sources: "
+            + ", ".join(sorted(missing_sources))
+        )
+    return catalog
+
+
 def load_reality_panel_report(path: Path) -> dict[str, object] | None:
     """Read a persisted panel aggregate only for the ledger it describes."""
 

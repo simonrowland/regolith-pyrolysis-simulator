@@ -36,6 +36,7 @@ from simulator.battery.reality_panel import (
     EXPOSURE_CLASS_ORDER,
     _RealityPanelIdentityResolver,
     _build_identity_resolver,
+    _load_reality_panel_observation_catalog,
     decide_reality_panel,
     load_reality_panel_report_for_rows,
     partition_panel_rows,
@@ -46,9 +47,7 @@ TEMPERATURE_MARGIN_K = 100.0
 
 
 def _default_panel_identity_resolver() -> _RealityPanelIdentityResolver:
-    from simulator.battery.migrate import load_migrated_store
-
-    _works, _experiments, observations = load_migrated_store(ROOT)
+    observations = _load_reality_panel_observation_catalog(ROOT)
     return _build_identity_resolver(observations)
 
 
@@ -1569,10 +1568,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
         with _open_residual_jsonl(args.archive) as ledger:
             ledger_bytes = ledger.read()
-        from simulator.battery.migrate import load_migrated_store
-
-        _works, _experiments, observations = load_migrated_store(ROOT)
-        resolver = _build_identity_resolver(observations)
+        resolver = _default_panel_identity_resolver()
         source_rows = tuple(
             _iter_residual_jsonl_rows(io.BytesIO(ledger_bytes), args.archive)
         )

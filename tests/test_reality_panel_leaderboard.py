@@ -443,8 +443,8 @@ def _matrix_output(
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None: context)
     monkeypatch.setattr(
         pin_sidecar_cli,
-        "load_migrated_store",
-        lambda _root=None: ({}, {}, context.observations),
+        "_load_reality_panel_observation_catalog",
+        lambda _root: context.observations,
     )
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
@@ -504,7 +504,13 @@ def _matrix_output(
             observations=context.observations,
         )
         output = path.read_text(encoding="utf-8")
-        return output, len(json.loads(output).get("records", ()))
+        records = json.loads(output).get("records", ())
+        contributing_count = sum(
+            int(record.get("n_scored") or record.get("n") or 0)
+            for record in records
+            if isinstance(record, dict)
+        )
+        return output, contributing_count
     if output_path in {"leaderboard.csv", "leaderboard-group", "leaderboard-rows"}:
         level = "group" if output_path == "leaderboard-group" else "row"
         result, _panel = _leaderboard_with_panel_report(

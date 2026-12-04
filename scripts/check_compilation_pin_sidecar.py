@@ -15,13 +15,15 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
-from simulator.battery.migrate import load_migrated_store
 from simulator.battery.pins import (
     PIN_COMPILATION_CHANNEL_ENGINES,
     load_pins,
     pin_failures,
 )
-from simulator.battery.reality_panel import _build_identity_resolver
+from simulator.battery.reality_panel import (
+    _build_identity_resolver,
+    _load_reality_panel_observation_catalog,
+)
 from simulator.battery.score import load_residuals_jsonl
 
 
@@ -69,7 +71,7 @@ def main(argv: list[str] | None = None) -> int:
     )
     comparisons: list[dict[str, str]] = []
     comparison_rows = tuple(iter_compilation_comparisons_jsonl(sidecar))
-    _works, _experiments, observations = load_migrated_store(ROOT)
+    observations = _load_reality_panel_observation_catalog(ROOT)
     resolver = _build_identity_resolver(
         observations, comparison_rows=comparison_rows
     )
