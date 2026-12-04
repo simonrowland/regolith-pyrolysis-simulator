@@ -2740,14 +2740,15 @@ class CondensationRouteResult:
                 + float(row["demanded_mol"])
             )
 
-        # Credits on an O2-drawing carrier belong to that scaled chain and
-        # offset its net draw. Credits on carriers with no O2 draw are
-        # unscaled sources that increase the batch's available balance.
+        # Credits on carriers with no O2 draw are unscaled sources that
+        # increase the batch's available balance. An evaporation coproduct is
+        # committed with its evaporation transition and can net within that
+        # chain. A same-carrier condensation credit commits after its O2 debit,
+        # so it cannot fund that debit without an atomic, per-leg commit.
         net_demanded_by_species = {
             species: max(
                 0.0,
                 gross_demand
-                - condensation_credits.get(species, 0.0)
                 - evaporation_credits.get(species, 0.0),
             )
             for species, gross_demand in gross_demanded_by_species.items()
@@ -2854,12 +2855,11 @@ class CondensationRouteResult:
             }
 
         # Premise: overhead O2 is one shared limiting reagent for this batch.
-        # Algebra: each draw chain contributes its gross O2 debit minus the
-        # O2 returned within that same scaled chain; independent source lots
-        # are added to A. With net batch demand D and available A, the one
-        # common extent is f=min(1,A/D). A and D are mol O2, so f is
-        # dimensionless. Only draw chains are scaled; no route is clamped on
-        # its own.
+        # Algebra: each draw contributes its debit minus only an O2 credit
+        # committed with that draw; independent source lots are added to A.
+        # With batch demand D and available A, the common extent is
+        # f=min(1,A/D). A and D are mol O2, so f is dimensionless. Only draw
+        # chains are scaled; no route is clamped on its own.
         planned = submitted_by_species(factor)
         planned_evaporation = submitted_evaporation_by_species(factor)
         while math.fsum(

@@ -1186,9 +1186,14 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     assert reservation[
         "condensation_o2_credit_mol_by_species"
     ]["CrO2"] == pytest.approx(3.333e-9, rel=1e-12)
+    cr2_gross_demand = math.fsum(
+        row["demanded_mol"]
+        for row in reservation["consumers"]
+        if row["species"] == "CrO2"
+    )
     assert reservation["net_demanded_mol_by_species"]["CrO2"] == pytest.approx(
-        0.0,
-        abs=1e-20,
+        cr2_gross_demand,
+        rel=1e-12,
     )
     assert reservation["demanded_mol"] == pytest.approx(
         math.fsum(reservation["net_demanded_mol_by_species"].values()),

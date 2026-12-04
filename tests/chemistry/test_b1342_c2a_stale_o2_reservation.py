@@ -302,6 +302,27 @@ def test_scaled_chain_credit_offsets_draw_without_increasing_available_o2():
     assert reservation["scaled_species"] == ("CrO3",)
 
 
+def test_later_self_condensation_credit_cannot_fund_earlier_evaporation_draw():
+    route = CondensationRouteResult()
+
+    reservation = route.reserve_overhead_oxygen(
+        0.0,
+        species_order=("CrO3",),
+        evaporation_o2_debit_mol_by_species={"CrO3": 3.0},
+        condensation_o2_credit_mol_by_species={"CrO3": 3.0},
+    )
+
+    assert reservation["available_mol"] == 0.0
+    assert reservation["condensation_o2_credit_mol_by_species"] == {
+        "CrO3": 3.0,
+    }
+    assert reservation["unscaled_o2_credit_mol_by_species"] == {}
+    assert reservation["net_demanded_mol_by_species"] == {"CrO3": 3.0}
+    assert reservation["demanded_mol"] == 3.0
+    assert reservation["f"] == 0.0
+    assert reservation["scaled_species"] == ("CrO3",)
+
+
 def test_later_o2_consumer_gets_its_own_reservation_after_refresh(
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):

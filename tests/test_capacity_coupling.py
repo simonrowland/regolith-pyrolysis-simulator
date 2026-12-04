@@ -1291,51 +1291,76 @@ def test_real_c0_h12_batch_reserves_cr_o3_before_ledger_commit(
     assert h12_transition_start is not None
     assert reservation["status"] == "ok"
     assert "reservation_refreshed_unlisted_consumer" not in reservation
-    assert reservation["available_mol"] > reservation[
+    assert reservation["available_mol"] == reservation[
         "pre_batch_available_mol"
     ]
-    assert reservation["unscaled_o2_credit_mol_by_species"]
-    cr3_demand = next(
-        row["demanded_mol"]
-        for row in reservation["consumers"]
-        if row["consumer"] == "oxidative_evaporation"
-        and row["species"] == "CrO3"
+    assert not {
+        "CrO2", "CrO3",
+    }.intersection(reservation["unscaled_o2_credit_mol_by_species"])
+    assert reservation["f"] < 1.0
+    assert reservation["o2_supply_flag"]["code"] == (
+        "overhead_o2_supply_limited"
     )
-    cr3_reserved = reservation[
-        "submitted_evaporation_o2_debit_mol_by_species"
-    ]["CrO3"]
-    assert cr3_reserved == pytest.approx(
-        cr3_demand * reservation["f"], rel=1e-12, abs=1e-24,
-    )
-    cr3_transition = next(
-        (
-            transition
-            for transition in sim.atom_ledger.transitions[
-                h12_transition_start:
-            ]
-            if transition.name == "evaporate_CrO3"
-        ),
-        None,
-    )
-    if cr3_reserved > 0.0:
-        assert cr3_transition is not None
-        cr3_transition_index = tick_transitions.index(cr3_transition)
+    assert reservation["o2_supply_flag"]["f"] == reservation["f"]
+    assert {"CrO2", "CrO3"} <= set(reservation["scaled_species"])
+    for species in ("CrO2", "CrO3"):
+        gross_demand = math.fsum(
+            row["demanded_mol"]
+            for row in reservation["consumers"]
+            if row["species"] == species
+        )
+        assert reservation["net_demanded_mol_by_species"][species] == (
+            pytest.approx(gross_demand, rel=1e-12)
+        )
+        assert reservation[
+            "submitted_evaporation_o2_debit_mol_by_species"
+        ][species] == pytest.approx(
+            gross_demand * reservation["f"], rel=1e-12, abs=1e-24,
+        )
+    for species in ("CrO2", "CrO3"):
+        demand = next(
+            row["demanded_mol"]
+            for row in reservation["consumers"]
+            if row["consumer"] == "oxidative_evaporation"
+            and row["species"] == species
+        )
+        reserved = reservation[
+            "submitted_evaporation_o2_debit_mol_by_species"
+        ][species]
+        assert reserved == pytest.approx(
+            demand * reservation["f"], rel=1e-12, abs=1e-24,
+        )
+        transition = next(
+            (
+                transition
+                for transition in tick_transitions
+                if transition.name == f"evaporate_{species}"
+            ),
+            None,
+        )
+        if transition is None:
+            assert any(
+                row["species"] == species
+                for row in reservation["o2_supply_flag"]["consumers"]
+            )
+            continue
         assert sim._transition_species_mol(
-            cr3_transition,
+            transition,
             side="debits",
             account="process.overhead_gas",
             species="O2",
-        ) == pytest.approx(cr3_reserved, rel=1e-12, abs=1e-24)
-        for species in reservation[
+        ) == pytest.approx(reserved, rel=1e-12, abs=1e-24)
+        transition_index = tick_transitions.index(transition)
+        for credit_species in reservation[
             "unscaled_o2_credit_mol_by_species"
         ]:
             credit_transition = next(
                 (
                     transition
-                    for transition in tick_transitions[:cr3_transition_index]
+                    for transition in tick_transitions[:transition_index]
                     if transition.name in {
-                        f"evaporate_{species}",
-                        f"condense_{species}",
+                        f"evaporate_{credit_species}",
+                        f"condense_{credit_species}",
                     }
                     if sim._transition_species_mol(
                         transition,
@@ -1346,13 +1371,10 @@ def test_real_c0_h12_batch_reserves_cr_o3_before_ledger_commit(
                 ),
                 None,
             )
-            assert credit_transition is not None, species
-    else:
-        assert cr3_transition is None
-    if reservation["f"] < 1.0 and cr3_transition is not None:
+            assert credit_transition is not None, credit_species
         flags = tuple(
             flag
-            for lot in (*cr3_transition.debits, *cr3_transition.credits)
+            for lot in (*transition.debits, *transition.credits)
             for flag in lot.meta.get("flags", ())
         )
         assert any(
@@ -1525,11 +1547,13 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     ) <= _NONTRIVIAL_FLUX_KG_HR
     assert sim._subsolidus_pending_release is None
     assert snapshot.mass_balance_error_pct <= 5.0e-12
-    # Premise: A is the opening headspace plus O2 from unscaled source lots;
-    # ΣD is each draw chain's net O2 demand. The reservation proves A >= ΣD,
-    # hence f=1 and no lot is scaled. The Fe split therefore retains its green
-    # 100% saturation pin; the prior 99.99796521879644% came from treating the
-    # absent opening-batch credits as zero availability.
+    # Premise: this C0 batch opens with effectively zero headspace O2, but
+    # unscaled SiO and CrO evaporation return 3.6688645714435573e-7 and
+    # 1.2205970757342106e-8 mol O2. Their sum A=3.7909242790169786e-7 mol
+    # exceeds the CrO2 and CrO3 draws ΣD=5.6064911595477497e-8 mol, so f=1
+    # and no route is supply-limited. The earlier 99.99796521879644% result
+    # came from omitting those pending credits and scaling unrelated routes.
+    # Units are mol O2 throughout; A/ΣD is dimensionless.
     assert snapshot.overhead.transport_saturation_pct == pytest.approx(
         100.0,
         rel=0.0,
