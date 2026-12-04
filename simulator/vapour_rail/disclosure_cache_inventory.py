@@ -1179,7 +1179,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_janaf_isomer_tables': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 1452,
+        "line": 1518,
         "kind": 'lru',
         "name": '_nasa_cea_janaf_isomer_tables',
         "carries_disclosure": False,
@@ -1187,7 +1187,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/compilation_tier.py:_nasa_cea_janaf_source_isomer': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 1507,
+        "line": 1573,
         "kind": 'lru',
         "name": '_nasa_cea_janaf_source_isomer',
         "carries_disclosure": False,

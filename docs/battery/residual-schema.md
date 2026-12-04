@@ -31,7 +31,12 @@ allotrope is `canonical_element_allotrope`: boron `beta` and
 `beta_rhombohedral` are one allotrope, and a `reference` polymorph is the
 JANAF element state at that temperature. A USGS B1259 row uses that source's
 element schedule at the same temperature. A USGS B1452 row resolves its
-generator `reference` stamp through that JANAF lookup. An omitted polymorph
+generator `reference` stamp through that JANAF lookup. A Bulletin 677 row uses
+that bulletin's printed element table at the same temperature, including the
+diatomic-gas reference it prints for sulfur, selenium, and tellurium
+compounds. When that table names no species, the reference is the JANAF table
+at the source's cited pressure. A stated-default JANAF notice stays on the row
+and is not itself an exclusion. An omitted polymorph
 matches the resolved species when the formula and phase match and the lookup
 names a species. An unresolved lookup is not an exclusion, and the printed
 magnitude is not an input. It applies to ΔfH, ΔfG, and
