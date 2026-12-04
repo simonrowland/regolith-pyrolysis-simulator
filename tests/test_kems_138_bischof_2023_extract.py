@@ -107,11 +107,19 @@ def test_pure_oxide_reservoir_migrates_and_removing_it_restores_refusal(tmp_path
     pin = next(
         sample
         for sample in document["fidelity_samples"]
-        if sample.get("path", "").endswith("values.reservoir_as_printed")
+        if sample.get("path", "").endswith(
+            "point_conditions.composition.state.reason"
+        )
     )
-    assert pin["value"] == "pure (>99.9%) Ga2O3 powder"
-    assert pin["locator"]["published_page"] == 2
-    assert pin["locator"]["pdf_page_index"] == 1
+    assert pin["value"] == "pure (>99.9%) Ga2O3"
+    assert pin["locator"] == {
+        "page": 2,
+        "published_page": 2,
+        "section": "2.1. Knudsen Effusion Mass Spectrometry (KEMS)",
+        "note": "The authors report loading approximately 40 mg of pure (>99.9%) Ga2O3 powder.",
+        "source_path": "text/kems-138-bischof-2023/pdftotext-layout.txt",
+        "source_sha256": "f34351e1772fe29760f7653f074117f2e4e40f56d60275bed3fb14cb067dcdf1",
+    }
     assert (
         rows["bischof_2023_psat_ga_1752k"]["values"]["points"][0][
             "point_conditions"
