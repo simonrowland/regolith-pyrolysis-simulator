@@ -1678,6 +1678,34 @@ def harvest_era(document: Mapping[str, Any]) -> str:
     return "unknown"
 
 
+def _janaf_fusion_entropy_j_per_mol_K(
+    delta_h_fus_kJ_per_mol: Decimal,
+    accepted_melting_temperature_K: Decimal,
+) -> Decimal:
+    """Convert fusion enthalpy at the accepted JANAF melting marker to entropy."""
+
+    # Premise: at the accepted melting marker, ΔS_fus = ΔH_fus / T_fus.
+    # Convert kJ/mol to J/mol before dividing by the temperature in kelvin.
+    return delta_h_fus_kJ_per_mol * Decimal(1000) / accepted_melting_temperature_K
+
+
+def _janaf_fusion_gibbs_kJ_per_mol(
+    delta_h_fus_kJ_per_mol: Decimal,
+    temperature_K: Decimal,
+    accepted_melting_temperature_K: Decimal,
+) -> Decimal:
+    """Compute ΔG_fus(T) in kJ/mol from the accepted melting marker.
+
+    Premise: ΔS_fus = ΔH_fus / T_fus, so ΔG_fus(T) = ΔH_fus − TΔS_fus.
+    Substitution gives ΔH_fus × (1 − T/T_fus), retaining kJ/mol throughout.
+    At T = T_fus the factor is zero, the expected melting-point limit.
+    """
+
+    return delta_h_fus_kJ_per_mol * (
+        Decimal(1) - temperature_K / accepted_melting_temperature_K
+    )
+
+
 @dataclass(frozen=True)
 class JANAFFusionEnergy:
     """One pair-specific JANAF fusion verdict and its source values.
@@ -1746,6 +1774,82 @@ class JANAFFusionEnergy:
         return (
             self.accepted_melting_temperature_K - half_width,
             self.accepted_melting_temperature_K + half_width,
+        )
+
+    @property
+    def _printed_delta_h_fus_bounds_kJ_per_mol(
+        self,
+    ) -> tuple[Decimal, Decimal] | None:
+        enthalpy = self._printed_delta_h_fus_kJ_per_mol
+        if enthalpy is None:
+            return None
+        uncertainty = self.delta_h_fus_uncertainty_kJ_per_mol
+        if uncertainty is None:
+            return enthalpy, enthalpy
+        return enthalpy - uncertainty, enthalpy + uncertainty
+
+    @property
+    def _printed_delta_h_fus_kJ_per_mol(self) -> Decimal | None:
+        return _FUSION_ENTHALPY_KJ_PER_MOL_BY_TABLE_PAIR.get(self.table_pair)
+
+    @property
+    def _printed_delta_s_fus_J_per_mol_K(self) -> Decimal | None:
+        enthalpy = self._printed_delta_h_fus_kJ_per_mol
+        if enthalpy is None:
+            return None
+        return _janaf_fusion_entropy_j_per_mol_K(
+            enthalpy, self.accepted_melting_temperature_K
+        )
+
+    @property
+    def _printed_delta_s_fus_band_J_per_mol_K(
+        self,
+    ) -> tuple[Decimal, Decimal] | None:
+        enthalpy_bounds = self._printed_delta_h_fus_bounds_kJ_per_mol
+        temperature_bounds = self.accepted_band_K
+        if enthalpy_bounds is None or temperature_bounds is None:
+            return None
+        values = tuple(
+            _janaf_fusion_entropy_j_per_mol_K(enthalpy, temperature)
+            for enthalpy in enthalpy_bounds
+            for temperature in temperature_bounds
+        )
+        return min(values), max(values)
+
+    @property
+    def _printed_delta_g_fus_kJ_per_mol(self) -> Decimal | None:
+        enthalpy = self._printed_delta_h_fus_kJ_per_mol
+        if enthalpy is None:
+            return None
+        return _janaf_fusion_gibbs_kJ_per_mol(
+            enthalpy,
+            self.temperature_K,
+            self.accepted_melting_temperature_K,
+        )
+
+    @property
+    def _printed_delta_g_fus_band_kJ_per_mol(
+        self,
+    ) -> tuple[Decimal, Decimal] | None:
+        enthalpy_bounds = self._printed_delta_h_fus_bounds_kJ_per_mol
+        temperature_bounds = self.accepted_band_K
+        if enthalpy_bounds is None or temperature_bounds is None:
+            return None
+        values = tuple(
+            _janaf_fusion_gibbs_kJ_per_mol(
+                enthalpy, self.temperature_K, temperature
+            )
+            for enthalpy in enthalpy_bounds
+            for temperature in temperature_bounds
+        )
+        return min(values), max(values)
+
+    @property
+    def _printed_transition_band_complete(self) -> bool:
+        return (
+            self._printed_delta_h_fus_kJ_per_mol is not None
+            and self.delta_h_fus_uncertainty_kJ_per_mol is not None
+            and self.accepted_melting_temperature_uncertainty_K is not None
         )
 
     @property
@@ -1825,6 +1929,35 @@ class JANAFFusionEnergy:
     @property
     def uncertainty_diagnostic(self) -> str:
         parts = []
+        if self._printed_delta_h_fus_kJ_per_mol is not None:
+            enthalpy_band = (
+                "unbanded"
+                if self.delta_h_fus_uncertainty_kJ_per_mol is None
+                else f"±{self.delta_h_fus_uncertainty_kJ_per_mol} kJ/mol"
+            )
+            parts.append(f"dfusH={self._printed_delta_h_fus_kJ_per_mol} kJ/mol")
+            parts.append(f"dfusH_band={enthalpy_band}")
+            entropy = self._printed_delta_s_fus_J_per_mol_K
+            if entropy is not None:
+                parts.append(f"dS_fus=dfusH/T_fus={entropy} J/(mol K)")
+            entropy_band = self._printed_delta_s_fus_band_J_per_mol_K
+            if entropy_band is not None:
+                parts.append(
+                    f"dS_fus_band=[{entropy_band[0]},{entropy_band[1]}] J/(mol K); "
+                    f"complete={self._printed_transition_band_complete}"
+                )
+            gibbs = self._printed_delta_g_fus_kJ_per_mol
+            if gibbs is not None:
+                parts.append(
+                    f"dG_fus(T={self.temperature_K})={gibbs} kJ/mol"
+                )
+            gibbs_band = self._printed_delta_g_fus_band_kJ_per_mol
+            if gibbs_band is not None:
+                parts.append(
+                    f"dG_fus_band(T={self.temperature_K})="
+                    f"[{gibbs_band[0]},{gibbs_band[1]}] kJ/mol; "
+                    f"complete={self._printed_transition_band_complete}"
+                )
         if self.delta_h_fus_uncertainty_kJ_per_mol is not None:
             parts.append(
                 "dH_fus_sigma="
@@ -1889,6 +2022,31 @@ class JANAFFusionConversionUncertaintyFlag:
 
 
 @dataclass(frozen=True)
+class JANAFFusionConversionSigmaConfidenceFlag:
+    """Source and stated-default metadata for a printed fusion sigma."""
+
+    reason: Literal["conversion_sigma_confidence_unstated"]
+    janaf_table_id: str
+    printed_uncertainty_kJ_per_mol: Decimal
+    reading: Literal["1sigma_default"]
+    verdict_stable_if_half_sigma: bool | None = None
+
+    @property
+    def diagnostic(self) -> str:
+        verdict = (
+            "uncomputed"
+            if self.verdict_stable_if_half_sigma is None
+            else str(self.verdict_stable_if_half_sigma)
+        )
+        return (
+            f"{self.reason}(table={self.janaf_table_id}; "
+            f"printed=±{self.printed_uncertainty_kJ_per_mol} kJ/mol; "
+            f"reading={self.reading}; "
+            f"verdict_stable_if_half_sigma={verdict})"
+        )
+
+
+@dataclass(frozen=True)
 class JANAFFusionConversionUncertainty:
     components: tuple[JANAFFusionConversionUncertaintyComponent, ...]
     flags: tuple[JANAFFusionConversionUncertaintyFlag, ...]
@@ -1899,6 +2057,7 @@ class JANAFFusionConversionUncertainty:
         "unavailable",
     ]
     standard_uncertainty_dex: Decimal | None
+    confidence_flags: tuple[JANAFFusionConversionSigmaConfidenceFlag, ...] = ()
 
 
 def _combine_independent_standard_uncertainties(
@@ -1994,11 +2153,30 @@ def _fusion_conversion_uncertainty_for_pairs(
             standard_uncertainty_dex, second_sigma
         )
         combination = "independent_quadrature"
+    confidence_flags_list: list[JANAFFusionConversionSigmaConfidenceFlag] = []
+    for pair in pairs:
+        printed_uncertainty = pair.delta_h_fus_uncertainty_kJ_per_mol
+        if printed_uncertainty is None:
+            continue
+        locator = pair.uncertainty_locator
+        if locator is None or not locator[2]:
+            raise ValueError(
+                "JANAF conversion sigma confidence flag requires its source table"
+            )
+        confidence_flags_list.append(
+            JANAFFusionConversionSigmaConfidenceFlag(
+                reason="conversion_sigma_confidence_unstated",
+                janaf_table_id=locator[2],
+                printed_uncertainty_kJ_per_mol=printed_uncertainty,
+                reading="1sigma_default",
+            )
+        )
     return JANAFFusionConversionUncertainty(
         components=components,
         flags=(),
         combination=combination,
         standard_uncertainty_dex=standard_uncertainty_dex,
+        confidence_flags=tuple(confidence_flags_list),
     )
 
 
@@ -2048,9 +2226,11 @@ _ACCEPTED_MELTING_K = {
     "TiO2": Decimal("2130"),
     "FeO": Decimal("1650"),
     "SiO2(II)": Decimal("1696"),
-    "CaO": Decimal("2886"),
+    # Chase 1998 JANAF Ca-027/Ca-028 prints T_fus = 3200 +/- 50 K.
+    "CaO": Decimal("3200"),
     "Al2O3": Decimal("2327"),
-    "MgO": Decimal("3100"),
+    # Chase 1998 JANAF Mg-008/Mg-009 prints T_fus = 3105 +/- 30 K.
+    "MgO": Decimal("3105"),
     # Chase 1998, JANAF O-038 fusion data prints 1996 +/- 5 K for
     # high cristobalite -> liquid; this value is read from the page, not computed.
     "SiO2": Decimal("1996"),
@@ -2061,12 +2241,23 @@ _ACCEPTED_MELTING_K_BY_TABLE_PAIR = {
 }
 _ACCEPTED_MELTING_TEMPERATURE_UNCERTAINTY_K_BY_TABLE_PAIR = {
     _FUSION_TABLES["SiO2"]: Decimal("5"),
+    # Chase 1998 JANAF Ca-027/Ca-028 and Mg-008/Mg-009 fusion data.
+    _FUSION_TABLES["CaO"]: Decimal("50"),
+    _FUSION_TABLES["MgO"]: Decimal("30"),
     # O-037 p. 37 (folio 1753) and O-038 prose print high-quartz fusion as
     # 1696 +/- 50 K; O-038 separately prints high-cristobalite at 1996 +/- 5 K.
     _FUSION_TABLES["SiO2(II)"]: Decimal("50"),
 }
+_FUSION_ENTHALPY_KJ_PER_MOL_BY_TABLE_PAIR = {
+    # Chase 1998 JANAF Ca-027/Ca-028 prints Δ_fus H°=79.5 kJ/mol, unbanded.
+    _FUSION_TABLES["CaO"]: Decimal("79.5"),
+    # Chase 1998 JANAF Mg-008/Mg-009 prints Δ_fus H°=77.822 +/- 16.7 kJ/mol.
+    _FUSION_TABLES["MgO"]: Decimal("77.822"),
+}
 _FUSION_ENTHALPY_UNCERTAINTY_KJ_PER_MOL_BY_TABLE_PAIR = {
-    _FUSION_TABLES["SiO2(II)"]: Decimal("0.8")
+    _FUSION_TABLES["SiO2(II)"]: Decimal("0.8"),
+    # Chase 1998 JANAF Mg-008/Mg-009 fusion data prints 77.822 +/- 16.7 kJ/mol.
+    _FUSION_TABLES["MgO"]: Decimal("16.7"),
 }
 _FUSION_ENTHALPY_UNCERTAINTY_LOCATOR_BY_TABLE_PAIR = {
     _FUSION_TABLES["SiO2(II)"]: (
@@ -2074,7 +2265,13 @@ _FUSION_ENTHALPY_UNCERTAINTY_LOCATOR_BY_TABLE_PAIR = {
         1753,
         "O-037",
         "O-037 p. 37 (folio 1753) high-quartz fusion; printed Δ_fus H°=7.699 +/- 0.8 kJ/mol",
-    )
+    ),
+    _FUSION_TABLES["MgO"]: (
+        None,
+        1537,
+        "Mg-009",
+        "Chase 1998 JANAF Mg-009 (folio 1537) MgO fusion; printed Δ_fus H°=77.822 +/- 16.7 kJ/mol",
+    ),
 }
 
 
@@ -2204,18 +2401,21 @@ def _janaf_fusion_energy_for_pair(
         int | str | None, int | str | None, str | None, str | None
     ] | None = None
     if fusion_enthalpy_uncertainty is not None:
-        # O-037 p. 37 (folio 1753) prints Δ_fus H°=7.699 +/- 0.8 kJ/mol
-        # and T_fus=1696 +/- 50 K for high quartz -> liquid. From
-        # dS_fus=dH_fus/T_fus, and both terms come from the same dH reading,
-        # sigma_dG(T)=sigma_dH*|1-T/T_fus|; do not combine those correlated
-        # terms as independent uncertainties. The existing JANAF sigma field
-        # carries sigma_dG into the scorer's fusion-conversion decision band.
+        # The source's printed Δ_fus H uncertainty feeds the existing JANAF
+        # entropy and Gibbs sigma fields. Both terms derive from that same
+        # reading, so sigma_dG(T)=sigma_dH*|1-T/T_fus|; do not combine them as
+        # independent uncertainties. The owner then carries sigma_dG through
+        # the shared R*T*ln(10) dex scale into conversion decision bands.
+        # O-037 p. 37 (folio 1753) prints high-quartz Δ_fus H°=7.699 +/- 0.8
+        # kJ/mol and T_fus=1696 +/- 50 K. Those terms share the printed
+        # enthalpy uncertainty and remain correlated in the Gibbs uncertainty.
         uncertainty_locator = (
             _FUSION_ENTHALPY_UNCERTAINTY_LOCATOR_BY_TABLE_PAIR.get(pair)
         )
         sigma_delta_g = abs(
-            fusion_enthalpy_uncertainty
-            * (Decimal(1) - temperature_K / accepted_tm)
+            _janaf_fusion_gibbs_kJ_per_mol(
+                fusion_enthalpy_uncertainty, temperature_K, accepted_tm
+            )
         )
     crystal_table = solid_table
     crystal, crystal_sha = _fusion_table_points(solid_table)
@@ -2285,7 +2485,9 @@ def _janaf_fusion_energy_for_pair(
         delta_s_fus_uncertainty_J_per_mol_K=(
             None
             if fusion_enthalpy_uncertainty is None
-            else fusion_enthalpy_uncertainty * Decimal(1000) / accepted_tm
+            else _janaf_fusion_entropy_j_per_mol_K(
+                fusion_enthalpy_uncertainty, accepted_tm
+            )
         ),
         sigma_delta_g_fus_kJ_per_mol=sigma_delta_g,
         uncertainty_locator=uncertainty_locator,

@@ -326,6 +326,7 @@ class RunExecutor:
         session: SimSession,
         *,
         hours: int,
+        project_only: bool = False,
         stop_at_stage0_exit: bool | None = None,
         initial_refusal: (
             CampaignPressureSetpointRefusal
@@ -389,6 +390,7 @@ class RunExecutor:
                 operator_decisions=operator_decisions,
                 stop_at_stage0_exit=bool(stop_at_stage0_exit),
                 until_campaign_complete=until_campaign_complete,
+                project_only=project_only,
             ))
             while True:
                 # A typed refusal is an infeasible point, not a partially

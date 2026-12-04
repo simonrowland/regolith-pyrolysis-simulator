@@ -101,6 +101,49 @@ def _pt0_store_state_bytes(store) -> bytes:
     return memory_bytes + b"\0" + bytes(backing_bytes)
 
 
+def test_project_only_zero_step_preserves_unbounded_hours_zero_behavior(
+    monkeypatch,
+):
+    monkeypatch.setattr(
+        session_module,
+        "_refuse_phase_without_an_end",
+        lambda _session: None,
+    )
+
+    class Session:
+        def __init__(self):
+            self.steps = 0
+
+        def is_complete(self):
+            return self.steps > 0
+
+        def pending_decision(self):
+            return None
+
+        def advance(self):
+            self.steps += 1
+            return self.steps
+
+    unbounded = Session()
+    assert list(session_module.drive_session(
+        unbounded,
+        hours=0,
+        policy=DecisionPolicy.AUTO_APPLY,
+        until_campaign_complete=True,
+    )) == [1]
+    assert unbounded.steps == 1
+
+    projection = Session()
+    assert list(session_module.drive_session(
+        projection,
+        hours=0,
+        policy=DecisionPolicy.AUTO_APPLY,
+        until_campaign_complete=True,
+        project_only=True,
+    )) == []
+    assert projection.steps == 0
+
+
 def test_session_passes_stage0_subprocess_inputs_to_resolver(monkeypatch):
     calls: list[dict] = []
 

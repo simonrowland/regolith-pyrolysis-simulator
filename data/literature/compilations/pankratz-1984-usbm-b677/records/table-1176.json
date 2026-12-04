@@ -705,12 +705,13 @@
           "source_column_index": 2
         },
         {
-          "raw": "39.820",
-          "value": 39.82,
+          "raw": "30.820",
+          "value": 30.82,
           "ocr_suspect": false,
-          "ocr_check": "raster_table_bbox_token_agreement",
+          "ocr_check": "image_verified",
           "source_row_index": 8,
-          "source_column_index": 3
+          "source_column_index": 3,
+          "raw_ocr_token": "39.820"
         },
         {
           "raw": "-193.584",
@@ -978,41 +979,21 @@
       "column_index": 5,
       "raw_token": "$\\Delta Gf^o$",
       "reason": "Automated comparison with the rendered table-heading region did not agree; no correction inferred."
-    },
-    {
-      "kind": "identity_disagreement",
-      "record_id": "table-1176",
-      "page": 270,
-      "row_index": 7,
-      "detector": "integral Cp dT approximately equals enthalpy-increment change",
-      "predicted_kcal_per_mol": 6.809,
-      "observed_kcal_per_mol": 15.81,
-      "raw_tokens": [
-        "1000",
-        "1200",
-        "34.050",
-        "34.040",
-        "24.010",
-        "39.820"
-      ]
-    },
-    {
-      "kind": "identity_disagreement",
-      "record_id": "table-1176",
-      "page": 270,
-      "row_index": 8,
-      "detector": "integral Cp dT approximately equals enthalpy-increment change",
-      "predicted_kcal_per_mol": 6.807,
-      "observed_kcal_per_mol": -2.192,
-      "raw_tokens": [
-        "1200",
-        "1400",
-        "34.040",
-        "34.030",
-        "39.820",
-        "37.628"
-      ]
     }
   ],
-  "corrections": []
+  "corrections": [
+    {
+      "record_id": "table-1176",
+      "printed_page": 270,
+      "pdf_page": 274,
+      "source_row_index": 8,
+      "column": "H°−H°298",
+      "column_index": 3,
+      "kind": "repair",
+      "ocr_token": "39.820",
+      "printed_token": "30.820",
+      "image_quote": "T=1200 K; H°−H°298=30.820",
+      "render_dpi": 300
+    }
+  ]
 }

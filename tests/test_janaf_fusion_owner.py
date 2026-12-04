@@ -92,6 +92,58 @@ def test_sio2_quartz_pair_uses_its_accepted_melting_anchor():
     assert at_accepted_anchor.sigma_delta_g_fus_kJ_per_mol == Decimal("0")
 
 
+@pytest.mark.parametrize(
+    ("oxide", "solid_table", "liquid_table", "temperature", "source_table", "printed"),
+    (
+        ("SiO2", "O-037", "O-038", "1500", "O-037", "0.8"),
+        ("MgO", "Mg-008", "Mg-009", "1873", "Mg-009", "16.7"),
+    ),
+)
+def test_conversion_sigma_confidence_flag_records_janaf_default(
+    oxide, solid_table, liquid_table, temperature, source_table, printed
+):
+    from simulator.reference_data.janaf import (
+        _fusion_conversion_uncertainty_for_pairs,
+        _janaf_fusion_energy_for_pair,
+    )
+
+    fusion = _janaf_fusion_energy_for_pair(
+        oxide, solid_table, liquid_table, Decimal(temperature)
+    )
+    conversion = _fusion_conversion_uncertainty_for_pairs((fusion,))
+
+    assert len(conversion.confidence_flags) == 1
+    flag = conversion.confidence_flags[0]
+    assert flag.reason == "conversion_sigma_confidence_unstated"
+    assert flag.janaf_table_id == source_table
+    assert flag.printed_uncertainty_kJ_per_mol == Decimal(printed)
+    assert flag.reading == "1sigma_default"
+    assert flag.verdict_stable_if_half_sigma is None
+
+
+@pytest.mark.parametrize(
+    ("oxide", "solid_table", "liquid_table", "temperature"),
+    (
+        ("CaO", "Ca-027", "Ca-028", "1873"),
+        ("SiO2", "O-035", "O-038", "1500"),
+    ),
+)
+def test_conversion_sigma_confidence_flag_requires_printed_fusion_width(
+    oxide, solid_table, liquid_table, temperature
+):
+    from simulator.reference_data.janaf import (
+        _fusion_conversion_uncertainty_for_pairs,
+        _janaf_fusion_energy_for_pair,
+    )
+
+    fusion = _janaf_fusion_energy_for_pair(
+        oxide, solid_table, liquid_table, Decimal(temperature)
+    )
+    conversion = _fusion_conversion_uncertainty_for_pairs((fusion,))
+
+    assert conversion.confidence_flags == ()
+
+
 @pytest.mark.parametrize("oxide", ["FeO", "Cr2O3", "TiO2", "Al2O3", "SiO2(II)"])
 def test_fusion_correction_vanishes_at_its_table_crossing(oxide):
     fusion = janaf_fusion_energy(oxide, Decimal("1773.15"))

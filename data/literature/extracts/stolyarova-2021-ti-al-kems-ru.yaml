@@ -42,6 +42,37 @@ experiments:
     table: '3'
     row: '1'
   apparatus_family: High-temperature mass spectrometry using a Knudsen effusion cell.
+  apparatus:
+    calibration:
+      technique:
+        state:
+          tag: value
+          value: mass_spectrometry
+        locator:
+          page: 8
+          pdf_page_index: 7
+          published_page: 1565
+          section: Experimental part
+          note: 'методом высокотемпературной дифференциальной масс-спектрометрии на масс-спектрометре МС-1301'
+      comparison:
+        state:
+          tag: value
+          value: multiple_cell_or_successive_pure_reference_sample
+        locator:
+          page: 6
+          pdf_page_index: 5
+          published_page: 1563
+          note: 'В один отсек эффузионной камеры загружали изучаемый образец, а во второй ‒ образец сравнения, индивидуальный TiO2.'
+      calcium_fluoride_reference_calibration:
+        state:
+          tag: value
+          value: precalibrated_against_calcium_fluoride_vapor_pressure
+        locator:
+          page: 8
+          pdf_page_index: 7
+          published_page: 1565
+          section: Experimental part
+          note: 'Аппаратуру предварительно калибровали по давлению пара фторида кальция.'
 fidelity_samples:
 - path: species.TiO2.observations[stolyarova_2021_table3_TiO2_partial_pressure_row_01].values.pressure_Pa
   value: '1.34'
@@ -122,6 +153,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -237,6 +279,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -352,6 +405,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -467,6 +531,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -582,6 +657,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -697,6 +783,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -812,6 +909,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -927,6 +1035,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1042,6 +1161,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1157,6 +1287,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1272,6 +1413,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1389,6 +1541,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1504,6 +1667,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1619,6 +1793,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1735,6 +1920,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1853,6 +2049,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -1969,6 +2176,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -2087,6 +2305,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -2202,6 +2431,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -2317,6 +2557,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -2432,6 +2683,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -2547,6 +2809,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -2662,6 +2935,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -2777,6 +3061,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -2892,6 +3187,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -3007,6 +3313,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -3122,6 +3439,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -3237,6 +3565,17 @@ species:
           pure oxide at the measurement temperature. NIST-JANAF O-043 places the rutile crystal-to-liquid transition
           at 2130 K; every Table 3 activity temperature is above 2130 K.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: direct_comparison
+          locator:
+            page: 6
+            pdf_page_index: 5
+            published_page: 1563
+            table: '3'
+            equation: '10'
+            note: 'a(TiO2) = p(TiO2)/p°(TiO2) = I(TiO2+)/I°(TiO2+).'
         temperature_K:
           state:
             tag: value
@@ -4294,6 +4633,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -4402,6 +4751,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -4510,6 +4869,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -4618,6 +4987,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -4726,6 +5105,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -4834,6 +5223,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -4942,6 +5341,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5050,6 +5459,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5158,6 +5577,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5266,6 +5695,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5374,6 +5813,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5483,6 +5932,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5591,6 +6050,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5699,6 +6168,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5807,6 +6286,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -5915,6 +6404,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -6023,6 +6522,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -6131,6 +6640,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
@@ -6239,6 +6758,16 @@ species:
       standard_state: Not stated. Al2O3 activity is calculated using Gibbs-Duhem; the paper does not print its pure-oxide,
         Raoultian, or Henrian reference.
       point_conditions:
+        activity_method:
+          state:
+            tag: value
+            value: gibbs_duhem_integration
+          locator:
+            page: 7
+            pdf_page_index: 6
+            published_page: 1564
+            figure: "4"
+            note: '4 – Al2O3, рассчитано по уравнению Гиббса‒Дюгема.'
         temperature_K:
           state:
             tag: value
