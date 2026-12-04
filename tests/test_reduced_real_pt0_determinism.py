@@ -10753,25 +10753,28 @@ def test_equilibrium_replay_result_is_deep_copied_from_cached_payload() -> None:
     assert canonical_json_bytes(entry["payload"]) == stored_bytes
 
 
+@pytest.mark.parametrize("attached", (False, True), ids=("local", "attached"))
 def test_pt1_stale_replacement_publishes_fresh_measured_disclosure(
     tmp_path: Path,
+    attached: bool,
 ) -> None:
     from simulator.chemistry.ellingham_graph import (
         effective_equilibrium_pressure_Pa,
     )
     from simulator.vapour_rail.run_disclosure import disclosure_scope
 
-    db_path = tmp_path / "stale-disclosure-replacement.sqlite"
-    capture = PT0DeterminismStore("capture", db_path=db_path)
-    sim, result = _pt0_equilibrium_capture_context(capture)
-    key = capture._equilibrium_key(sim)
+    base_db_path = tmp_path / "stale-disclosure-replacement-base.sqlite"
+    local_db_path = tmp_path / "stale-disclosure-replacement-local.sqlite"
+    seed_capture = PT0DeterminismStore("capture", db_path=base_db_path)
+    sim, result = _pt0_equilibrium_capture_context(seed_capture)
+    key = seed_capture._equilibrium_key(sim)
     payload = rrd.canonical_replay_output_projection(
         "equilibrium_post_record", sim, result
     )
     stale_payload = copy.deepcopy(payload)
     stale_payload["last_vapor_pressure_diagnostic"] = 7
     _store_unadmitted_test_payload(
-        capture,
+        seed_capture,
         "equilibrium_post_record",
         key,
         stale_payload,
@@ -10788,13 +10791,23 @@ def test_pt1_stale_replacement_publishes_fresh_measured_disclosure(
         fresh_disclosures = measured.snapshot()
     assert fresh_disclosures
 
+    db_path = local_db_path if attached else base_db_path
+    capture = PT0DeterminismStore(
+        "capture",
+        db_path=db_path,
+        read_only_base_db_path=base_db_path if attached else None,
+    )
     capture._store(
         "equilibrium_post_record",
         key,
         payload,
         law_disclosures=fresh_disclosures,
     )
-    replay = PT0DeterminismStore("replay", db_path=db_path)
+    replay = PT0DeterminismStore(
+        "replay",
+        db_path=db_path,
+        read_only_base_db_path=base_db_path if attached else None,
+    )
     with disclosure_scope(inherit=False) as published:
         assert replay._lookup("equilibrium_post_record", key) == payload
         assert published.snapshot() == fresh_disclosures
@@ -12691,6 +12704,7 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
         "payload_sha256",
         "repair_notices_json",
         "law_disclosures_json",
+        "_law_disclosures_json_sqlite_type",
     }
     required_full_columns = {
         "key_hash",
@@ -12722,6 +12736,9 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
         "physics_bucket_h40c_distance",
         "physics_bucket_h30c_sha256",
         "physics_bucket_h30c_distance",
+    }
+    required_full_projection_columns = required_full_columns | {
+        "_law_disclosures_json_sqlite_type",
     }
     schema = epoch_grind.RecipeSchema()
 
@@ -12761,7 +12778,7 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
     assert rekey_result.rows_updated == 1
     assert rekey_rows
     assert all(
-        columns == required_full_columns and current_layout
+        columns == required_full_projection_columns and current_layout
         for columns, current_layout in rekey_rows
     )
 
@@ -12861,7 +12878,9 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
         expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
     )
     assert epoch_rows
-    assert all(columns == required_full_columns for columns in epoch_rows)
+    assert all(
+        columns == required_full_projection_columns for columns in epoch_rows
+    )
 
 
 _PT1_LADDER_ORDER_TEST_RUNG = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
@@ -16855,7 +16874,7 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
     assert_raw_sidecar(db_path, key_hash, malformed_raw)
 
 
-def _r103_sidecar_write_cases() -> tuple[Any, ...]:
+def _r104_sidecar_write_cases() -> tuple[Any, ...]:
     states = (
         "absent",
         "measured-empty",
@@ -16933,6 +16952,8 @@ def _r103_sidecar_write_cases() -> tuple[Any, ...]:
             ("absent", "fresh"),
             ("measured-empty", "fresh"),
             ("measured-nonempty", "fresh"),
+            # R104-A: the sidecar follows the replaced payload, even if the
+            # previous sidecar was malformed.
             ("malformed-text", "fresh"),
             ("malformed-bytes", "fresh"),
             ("malformed-text-utf8", "fresh"),
@@ -16941,6 +16962,8 @@ def _r103_sidecar_write_cases() -> tuple[Any, ...]:
             ("absent", "fresh"),
             ("measured-empty", "fresh"),
             ("measured-nonempty", "fresh"),
+            # R104-A: the sidecar follows the replaced payload, even if the
+            # previous sidecar was malformed.
             ("malformed-text", "fresh"),
             ("malformed-bytes", "fresh"),
             ("malformed-text-utf8", "fresh"),
@@ -16976,7 +16999,7 @@ def _r103_sidecar_write_cases() -> tuple[Any, ...]:
         "path_kind",
         "expected_winner",
     ),
-    _r103_sidecar_write_cases(),
+    _r104_sidecar_write_cases(),
 )
 def test_pt1_sidecar_write_decision_table(
     tmp_path: Path,
@@ -17078,7 +17101,28 @@ def test_pt1_sidecar_write_decision_table(
             label,
             include_live_vapor_provenance=(operation == "populate"),
         )
-        _put_c3a_payload(target, key, label)
+        _put_c3a_payload(
+            target,
+            key,
+            label,
+            include_live_vapor_provenance=(operation == "populate"),
+        )
+        if operation == "populate":
+            with (
+                sqlite3.connect(source) as source_conn,
+                sqlite3.connect(target) as target_conn,
+            ):
+                source_payload = source_conn.execute(
+                    f"SELECT payload_bytes, payload_sha256 "
+                    f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                    (key_hash,),
+                ).fetchone()
+                target_payload = target_conn.execute(
+                    f"SELECT payload_bytes, payload_sha256 "
+                    f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                    (key_hash,),
+                ).fetchone()
+            assert source_payload == target_payload
         set_sidecar(target, key_hash, target_state, codec_value=target_codec)
         set_sidecar(source, key_hash, source_state, codec_value=source_codec)
         if operation == "populate":
@@ -17162,7 +17206,7 @@ def test_pt1_sidecar_write_decision_table(
     with sqlite3.connect(output_db) as conn:
         row = conn.execute(
             f"SELECT CAST(law_disclosures_json AS BLOB), "
-            f"typeof(law_disclosures_json) "
+            f"typeof(law_disclosures_json), payload_codec_version "
             f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
             (key_hash,),
         ).fetchone()
@@ -17174,6 +17218,53 @@ def test_pt1_sidecar_write_decision_table(
         assert bytes_value(row[0]) == bytes_value(expected_raw)
 
     replay = PT0DeterminismStore("replay", db_path=output_db)
+    if row[2] is None:
+        assert operation == "merge"
+        assert target_codec == source_codec == "null"
+        with pytest.raises(PT0CacheMiss):
+            replay._lookup("equilibrium_post_record", key)
+        assert replay.hits == 0
+
+        with sqlite3.connect(output_db) as conn:
+            conn.row_factory = sqlite3.Row
+            table_columns = rrd._pt1_table_columns(
+                conn,
+                PT1_EQUILIBRIUM_TABLE,
+            )
+            projected_row = conn.execute(
+                f"SELECT {rrd._pt1_sql_projection(table_columns)} "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert projected_row is not None
+        admitted = rrd._admit_stored_row(
+            projected_row,
+            store_kind="pt1",
+            key=key,
+            key_bytes=canonical_json_bytes(key),
+            key_hash=key_hash,
+            key_only=True,
+            table_columns=table_columns,
+            scope="key",
+        )
+        assert admitted is not None
+        admitted_disclosures = admitted.entry["law_disclosures"]
+        if expected_class == "malformed":
+            assert isinstance(
+                admitted_disclosures,
+                type(rrd._UNKNOWN_LAW_DISCLOSURES),
+            )
+        elif expected_class == "measured":
+            expected_disclosures = (
+                ()
+                if expected_state == "measured-empty"
+                else (nonempty_disclosure,)
+            )
+            assert admitted_disclosures == expected_disclosures
+        else:
+            assert admitted_disclosures is None
+        return
+
     if expected_class == "measured":
         with disclosure_scope(inherit=False) as reported:
             assert replay._lookup("equilibrium_post_record", key) is not None

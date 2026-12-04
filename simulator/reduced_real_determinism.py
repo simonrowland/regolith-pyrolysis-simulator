@@ -1216,7 +1216,7 @@ def _law_disclosures_for_write(
     incoming_raw: Any,
     *,
     purpose: Literal["merge", "recapture"],
-    payload_is_stale: bool = False,
+    payload_replaced: bool = False,
 ) -> Any:
     """Choose one PT1 disclosure value to persist without losing raw unknowns."""
 
@@ -1225,7 +1225,8 @@ def _law_disclosures_for_write(
     existing_malformed = isinstance(existing, _UnknownLawDisclosures)
     incoming_malformed = isinstance(incoming, _UnknownLawDisclosures)
 
-    if purpose == "recapture" and payload_is_stale:
+    if purpose == "recapture" and payload_replaced:
+        # R104-A: the sidecar describes the payload written beside it.
         if incoming_malformed:
             return incoming_raw
         return _law_disclosures_json(incoming)
@@ -4698,8 +4699,7 @@ class PT1PersistentEquilibriumStore:
             effective_notices_json = repair_notices_json
             existing_admission = None
             existing_fields = None
-            stale_payload = False
-            stale_payload_codec = False
+            payload_replaced = False
             if existing is not None:
                 existing_admission = _admit_stored_row(
                     existing,
@@ -4717,9 +4717,11 @@ class PT1PersistentEquilibriumStore:
                 existing_decoded = existing_admission.decoded_payload
                 existing_fields = existing_admission.stored_columns
                 assert existing_fields is not None
-                stale_payload = existing_decoded is None
-                stale_payload_codec = existing_admission.stale_payload_codec
-                if not stale_payload and (
+                payload_replaced = (
+                    existing_admission.stale_payload_codec
+                    or existing_decoded is None
+                )
+                if not payload_replaced and (
                     entry["payload_hash"] != payload_hash
                     or canonical_json_bytes(entry["payload"]) != payload_bytes
                 ):
@@ -4737,10 +4739,10 @@ class PT1PersistentEquilibriumStore:
                         existing_fields.get("law_disclosures_json"),
                         incoming_law_disclosures_json,
                         purpose="recapture",
-                        payload_is_stale=stale_payload_codec,
+                        payload_replaced=payload_replaced,
                     )
                     final_row = dict(existing_fields)
-                    if stale_payload:
+                    if payload_replaced:
                         final_row.update(
                             {
                                 "payload_sha256": payload_hash,
@@ -4764,7 +4766,7 @@ class PT1PersistentEquilibriumStore:
                         }
                     )
                     final_row = _gate_row_for_write(final_row)
-                    if stale_payload:
+                    if payload_replaced:
                         conn.execute(
                             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
                             "SET payload_sha256 = ?, payload_bytes = ?, "
@@ -4812,7 +4814,7 @@ class PT1PersistentEquilibriumStore:
                         final_row.get("law_disclosures_json"),
                     )
                     return
-                if stale_payload:
+                if payload_replaced:
                     insert_source = None
                 elif effective_notices_json == existing_notices_json:
                     # A read-only row with no disclosure field is not a usable
@@ -4863,7 +4865,7 @@ class PT1PersistentEquilibriumStore:
                 existing_sidecar_raw,
                 incoming_law_disclosures_json,
                 purpose="recapture",
-                payload_is_stale=stale_payload_codec,
+                payload_replaced=payload_replaced,
             )
             if source is not None:
                 candidate_row = _gate_row_for_write(candidate_row)
