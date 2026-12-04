@@ -1114,7 +1114,7 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     ) == (Engine.VAPOROCK, Engine.NASA_CEA_9)
     assert _compilation_engines_for_pair(
         SCORE_ENGINE_SET, crystal_cp
-    ) == (Engine.THERMOENGINE, Engine.MAGEMIN)
+    ) == (Engine.THERMOENGINE, Engine.MAGEMIN, Engine.NASA_CEA_9)
     assert _compilation_engines_for_pair(
         SCORE_ENGINE_SET, liquid_cp
     ) == (Engine.NASA_CEA_9,)
