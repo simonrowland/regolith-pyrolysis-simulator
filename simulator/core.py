@@ -7933,8 +7933,19 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
 
     def _compute_capacity_coupling_shadow(self, equilibrium):
         degraded_before = copy.deepcopy(self._degraded_path_engagement)
+        from simulator.capacity_coupling import CapacityShadowRefusal
+        from simulator.evaporation import EvaporationFluxRefusal
+
         try:
-            return self._compute_capacity_coupling_shadow_impl(equilibrium)
+            try:
+                return self._compute_capacity_coupling_shadow_impl(equilibrium)
+            except EvaporationFluxRefusal as exc:
+                if (
+                    exc.reason
+                    != 'vapour_batch_no_debiting_pressure_outcome'
+                ):
+                    raise
+                return CapacityShadowRefusal(exc.reason, 0)
         finally:
             self._degraded_path_engagement = degraded_before
 
