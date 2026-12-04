@@ -338,6 +338,9 @@ class NoticeKind(StrEnum):
     IMCC_COMPLEX_SATURATION = "imcc_complex_saturation"
     REFERENCE_PHASE_BY_CONVENTION = "reference_phase_by_convention"
     SPECIES_IDENTIFIED_BY_COMPOSITION = "species-identified-by-composition"
+    ISOMER_MISMATCH = "isomer_mismatch"
+    ISOMER_SELECTED_BY_FORMULA_ORDER = "isomer_selected_by_formula_order"
+    ISOMER_DEFAULT_GROUND_STATE = "isomer_default_ground_state"
     # Extract omitted admission or said pending/pending_validation; d-056 admits by default, not a reviewer decision.
     ADMISSION_DEFAULTED = "admission_defaulted"
     # admission_status carried an evidence label. The reason names the legacy token.
