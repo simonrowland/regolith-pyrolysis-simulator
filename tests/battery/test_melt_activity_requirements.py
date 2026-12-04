@@ -127,6 +127,10 @@ def test_real_feo_activity_compositions_reach_openimcc(
     ]
     assert candidates, extract_name
     observation = candidates[0]
+    if extract.stem == "gaillard-2003-hydrous-silicic-melt-activity":
+        observation = next(
+            row for row in candidates if ":row=2/1:" in row.observation_id
+        )
     experiment = migrator.result.experiments[observation.experiment_id]
     request = activity_request_for_engine(
         experiment, observation, Engine.OPENIMCC.value
@@ -205,13 +209,35 @@ def test_real_feo_activity_compositions_reach_openimcc(
     assert sum(composition_mol.values()) == pytest.approx(1.0), extract_name
 
     if extract.stem == "gaillard-2003-hydrous-silicic-melt-activity":
-        assert any(
-            notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
-            and "H2O=5.21 wt%" in notice.reason
-            and "mole fractions cover listed oxides only" in notice.reason
-            for notice in observation.notices
+        sample_31 = next(
+            row
+            for row in migrator.result.observations.values()
+            if row.source_id == extract.stem
+            and "gaillard_2003_table4_run3_a_feo" in row.observation_id
+            and ":row=3/1:" in row.observation_id
         )
-        assert "out_of_certified_band" in flagged_strata(observation.notices)
+        for row, water in (
+            (observation, Decimal("5.21")),
+            (sample_31, Decimal("3.03")),
+        ):
+            notice = next(
+                (
+                    item
+                    for item in row.notices
+                    if item.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+                    and f"H2O={water} wt%" in item.reason
+                    and "mole fractions cover listed oxides only"
+                    in item.reason
+                ),
+                None,
+            )
+            assert notice is not None
+            assert notice.original == water
+            assert notice.band == (
+                "omitted printed closure volatile; mole fractions cover "
+                "listed oxides only"
+            )
+            assert "out_of_certified_band" in flagged_strata(row.notices)
 
 
 def test_unclosed_wt_percent_waypoint_requires_matching_out_of_band_notice() -> None:
