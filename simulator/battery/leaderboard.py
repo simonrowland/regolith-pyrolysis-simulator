@@ -34,12 +34,10 @@ from simulator.battery.score import (
 )
 from simulator.battery.reality_panel import (
     EXPOSURE_CLASS_ORDER,
-    _parse_reality_panel_report_payload,
+    decide_reality_panel,
     load_reality_panel_report_for_rows,
-    omitted_reality_panel,
     partition_panel_rows,
     reality_panel_markdown_lines,
-    source_id_for_row,
 )
 
 TEMPERATURE_MARGIN_K = 100.0
@@ -94,29 +92,35 @@ def _open_residual_jsonl(path: Path) -> Iterator[BinaryIO]:
 
 def _reality_panel_from_archive(
     path: Path,
-) -> tuple[bool, dict[str, object] | None]:
+    rows: Sequence[Mapping[str, Any]],
+    ledger_bytes: bytes,
+) -> dict[str, object] | None:
+    sidecar_path: Path | None = None
+    sidecar_payload: object | None = None
     if path.name.endswith(".tgz"):
         member_name = "data/battery/reality-panels.json"
         with _open_battery_archive_member(path, member_name) as source:
-            if source is None:
-                return False, None
-            payload = json.load(source)
-        ledger_name = "data/battery/residuals.jsonl"
-        with _open_battery_archive_member(path, ledger_name) as ledger:
-            if ledger is None:
-                return True, None
-            return True, _parse_reality_panel_report_payload(
-                payload, f"{path}:{member_name}", ledger=ledger
-            )
-
-    sidecar = path.parent / "reality-panels.json"
-    if not sidecar.is_file():
-        return False, None
-    payload = json.loads(sidecar.read_text(encoding="utf-8"))
-    with _open_residual_jsonl(path) as ledger:
-        return True, _parse_reality_panel_report_payload(
-            payload, str(sidecar), ledger=ledger
-        )
+            sidecar_payload = None if source is None else json.load(source)
+        if sidecar_payload is None:
+            sidecar_path = path.parent / "reality-panels.json"
+            if sidecar_path.is_file():
+                sidecar_payload = json.loads(
+                    sidecar_path.read_text(encoding="utf-8")
+                )
+            else:
+                sidecar_path = None
+    else:
+        sidecar_path = path.parent / "reality-panels.json"
+        if sidecar_path.is_file():
+            sidecar_payload = json.loads(sidecar_path.read_text(encoding="utf-8"))
+        else:
+            sidecar_path = None
+    return decide_reality_panel(
+        rows,
+        sidecar_path=sidecar_path,
+        sidecar_payload=sidecar_payload,
+        ledger_bytes=ledger_bytes,
+    )
 
 
 def _row_identity(row: Mapping[str, Any]) -> Mapping[str, Any]:
@@ -718,11 +722,6 @@ def _scored_leaderboard_row(
     }
 
 
-def _iter_archive_rows(archive: Path) -> Iterator[Mapping[str, Any]]:
-    with _open_residual_jsonl(archive) as source:
-        yield from _iter_residual_jsonl_rows(source, archive)
-
-
 def _iter_residual_jsonl_rows(
     source: BinaryIO, source_path: Path
 ) -> Iterator[Mapping[str, Any]]:
@@ -966,13 +965,11 @@ def _leaderboard_with_panel_report(
         reality_panel = _reality_panel
     else:
         source_rows = tuple(rows)
-        public_rows, held_out_rows = partition_panel_rows(source_rows)
+        public_rows, _held_out_rows = partition_panel_rows(source_rows)
         reality_panel = (
             _reality_panel
             if _reality_panel is not None
-            else (
-                omitted_reality_panel("partial_run") if held_out_rows else None
-            )
+            else decide_reality_panel(source_rows, scope_rows=source_rows)
         )
     rows = public_rows
 
@@ -1545,24 +1542,15 @@ def main(argv: Sequence[str] | None = None) -> int:
             run = loaded_run
         refused_by_engine_rail: dict[tuple[str, str], int] = defaultdict(int)
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
-        source_rows = tuple(_iter_archive_rows(args.archive))
-        public_rows, held_out_rows = partition_panel_rows(source_rows)
-        has_panel_sidecar, reality_panel = _reality_panel_from_archive(args.archive)
-        if not has_panel_sidecar and args.archive.name.endswith(".tgz"):
-            sibling_sidecar = args.archive.parent / "reality-panels.json"
-            if sibling_sidecar.is_file():
-                has_panel_sidecar = True
-                with sibling_sidecar.open(encoding="utf-8") as source:
-                    payload = json.load(source)
-                with _open_battery_archive_member(
-                    args.archive, "data/battery/residuals.jsonl"
-                ) as ledger:
-                    if ledger is not None:
-                        reality_panel = _parse_reality_panel_report_payload(
-                            payload, str(sibling_sidecar), ledger=ledger
-                        )
-        if reality_panel is None and held_out_rows:
-            reality_panel = omitted_reality_panel("partial_run")
+        with _open_residual_jsonl(args.archive) as ledger:
+            ledger_bytes = ledger.read()
+        source_rows = tuple(
+            _iter_residual_jsonl_rows(io.BytesIO(ledger_bytes), args.archive)
+        )
+        public_rows, _held_out_rows = partition_panel_rows(source_rows)
+        reality_panel = _reality_panel_from_archive(
+            args.archive, source_rows, ledger_bytes
+        )
         result, reality_panel = _leaderboard_with_panel_report(
             _with_refusal_attribution(
                 iter(public_rows),

@@ -24078,7 +24078,7 @@ def _render_score_report_from_payloads_legacy(
     _reality_panel: Mapping[str, object] | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
-        omitted_reality_panel,
+        decide_reality_panel,
         partition_panel_rows,
         public_observations,
     )
@@ -24099,9 +24099,9 @@ def _render_score_report_from_payloads_legacy(
         source_pins = tuple(pin_failures)
         source_diffs = tuple(status_diff)
         unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
+        combined_inputs = (*source_rows, *source_pins, *source_diffs, *unmapped_keys)
         public_inputs, held_out_inputs = partition_panel_rows(
-            (*source_rows, *source_pins, *source_diffs, *unmapped_keys),
-            observations=context.observations,
+            combined_inputs, observations=context.observations
         )
         public_ids = {id(row) for row in public_inputs}
         public_rows = tuple(row for row in source_rows if id(row) in public_ids)
@@ -24112,8 +24112,14 @@ def _render_score_report_from_payloads_legacy(
             for key, row in zip(unmapped_legacy_keys, unmapped_keys)
             if id(row) in public_ids
         )
-        reality_panel = (
-            omitted_reality_panel("partial_run") if held_out_inputs else None
+        reality_panel = decide_reality_panel(
+            source_rows,
+            observations=context.observations,
+            scope_rows=combined_inputs,
+            sidecar_path=context.root
+            / "data"
+            / "battery"
+            / "reality-panels.json",
         )
         rows = public_rows if held_out_inputs else input_rows
         report_context = replace(
@@ -26102,7 +26108,7 @@ def render_score_report_from_payloads(
     origins: Mapping[str, str] | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
-        omitted_reality_panel,
+        decide_reality_panel,
         partition_panel_rows,
         public_observations,
     )
@@ -26127,8 +26133,11 @@ def render_score_report_from_payloads(
         for key, row in zip(unmapped_legacy_keys, unmapped_keys)
         if id(row) in public_ids
     )
-    reality_panel = (
-        omitted_reality_panel("partial_run") if held_out_inputs else None
+    reality_panel = decide_reality_panel(
+        source_rows,
+        observations=observations,
+        scope_rows=combined,
+        sidecar_path=REPO_ROOT / "data" / "battery" / "reality-panels.json",
     )
     return _render_score_report_from_public_payloads(
         public_rows if held_out_inputs else input_rows,
