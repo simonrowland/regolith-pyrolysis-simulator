@@ -4958,17 +4958,6 @@ class BuiltinVaporPressureProvider(ChemistryProvider):
             },
             executed_compiled_laws=executed_compiled_laws,
         )
-        from simulator.vapour_rail.instrumentation import (
-            notice_attribute,
-            public_carrier_notices,
-        )
-
-        for provenance in vapor_pressure_provenance.values():
-            notices = public_carrier_notices(provenance).get(
-                "extrapolation_notice", ()
-            )
-            if notices:
-                provenance["extrapolation_notice"] = notice_attribute(notices)
 
         return IntentResult(
             intent=ChemistryIntent.VAPOR_PRESSURE,

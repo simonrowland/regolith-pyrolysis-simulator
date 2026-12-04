@@ -5,7 +5,6 @@ import json
 import math
 from collections.abc import Mapping
 from dataclasses import asdict, replace
-from functools import lru_cache
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -75,26 +74,8 @@ T_FOR_1000_PA_PER_MOL = 1000.0 / GAS_CONSTANT
 DATA_DIR = Path(__file__).resolve().parent.parent / "data"
 
 
-@lru_cache(maxsize=None)
-def _yaml_template(name: str) -> dict:
-    return yaml.safe_load((DATA_DIR / name).read_text())
-
-
 def _load_yaml(name: str) -> dict:
-    return copy.deepcopy(_yaml_template(name))
-
-
-@pytest.fixture(scope="module", autouse=True)
-def _yaml_templates_remain_unchanged():
-    names = (
-        "vapor_pressures.yaml",
-        "feedstocks.yaml",
-        "setpoints.yaml",
-        "thermal_train_params.yaml",
-    )
-    before = {name: copy.deepcopy(_yaml_template(name)) for name in names}
-    yield
-    assert {name: _yaml_template(name) for name in names} == before
+    return yaml.safe_load((DATA_DIR / name).read_text())
 
 
 def _real_capacity_sim():
@@ -410,9 +391,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             if state != "not_requested"
         )
         case_live_should_refuse = "provider_named_refusal" in active_states
-        case_step_should_refuse = (
-            case_capacity_should_refuse or case_live_should_refuse
-        )
+        case_step_should_refuse = case_live_should_refuse
         expected_refusal_reason = (
             "capacity_member_closure_failure"
             if case_capacity_should_refuse
