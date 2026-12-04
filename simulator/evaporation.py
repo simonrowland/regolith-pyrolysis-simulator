@@ -5933,21 +5933,27 @@ class EvaporationMixin:
             rate_kg_hr: float,
             *,
             transition_flags: tuple[Mapping[str, Any], ...] = (),
+            precommitted_evaporation_transition=None,
+            overhead_before_kg: float | None = None,
         ) -> None:
             if species not in evap_flux.species_kg_hr:
                 return
-            overhead_before_kg = float(
-                self.atom_ledger.kg_by_account('process.overhead_gas').get(
-                    species, 0.0,
+            if overhead_before_kg is None:
+                overhead_before_kg = float(
+                    self.atom_ledger.kg_by_account('process.overhead_gas').get(
+                        species, 0.0,
+                    )
+                    or 0.0
                 )
-                or 0.0
-            )
             route_outcome = self._route_evaporated_species_to_condensation(
                 route_result,
                 species,
                 rate_kg_hr,
                 apply_evaporative_redox_source_terms=False,
                 transition_flags=transition_flags,
+                precommitted_evaporation_transition=(
+                    precommitted_evaporation_transition
+                ),
             )
             if route_outcome.get('evaporation_transition') is not None:
                 committed_species_kg_hr[species] = rate_kg_hr
@@ -6029,6 +6035,9 @@ class EvaporationMixin:
             float(reservation.get('demanded_mol', 0.0) or 0.0) * factor
         )
         precommitted_credit_species: set[str] = set()
+        precommitted_source_transitions: dict[str, Any] = {}
+        precommitted_source_baselines_kg: dict[str, float] = {}
+        precommitted_full_route_credit_species: set[str] = set()
         if credit_species and (
             factor < 1.0 or reserved_draw > pre_batch_available
         ):
@@ -6044,6 +6053,20 @@ class EvaporationMixin:
                 if species not in credit_species
             )
             precommitted_credit_species = set(credit_species)
+            unscaled_evaporation_credits = dict(
+                reservation.get('evaporation_o2_credit_mol_by_species') or {}
+            )
+            source_only_credit_species = {
+                species for species in credit_species
+                if float(unscaled_evaporation_credits.get(species, 0.0) or 0.0) > 0.0
+                and float(
+                    math.fsum(
+                        float(row.get('demanded_mol') or 0.0)
+                        for row in reservation.get('consumers', ())
+                        if row.get('species') == species
+                    )
+                ) > 0.0
+            }
             for species in species_order:
                 if species not in precommitted_credit_species:
                     continue
@@ -6051,7 +6074,30 @@ class EvaporationMixin:
                     0.0,
                     float(evap_flux.species_kg_hr[species]) * phase_scalar,
                 )
-                commit_species(species, rate_kg_hr)
+                if species not in source_only_credit_species:
+                    precommitted_full_route_credit_species.add(species)
+                    commit_species(species, rate_kg_hr)
+                    continue
+
+                precommitted_source_baselines_kg[species] = float(
+                    self.atom_ledger.kg_by_account(
+                        'process.overhead_gas'
+                    ).get(species, 0.0) or 0.0
+                )
+                _credited, transition = self._credit_evaporation_transition(
+                    species,
+                    rate_kg_hr,
+                    rate_kg_hr,
+                    (
+                        self.vapor_pressures.get('metals', {}).get(species)
+                        or self.vapor_pressures.get('oxide_vapors', {}).get(species)
+                        or {}
+                    ),
+                    apply_evaporative_redox_source_terms=False,
+                    return_transition=True,
+                )
+                if transition is not None:
+                    precommitted_source_transitions[species] = transition
 
             # A projected source may be a valid vapor prediction while its
             # coupled ledger transition is a no-op at the provider's numeric
@@ -6072,7 +6118,7 @@ class EvaporationMixin:
             remaining_condensation_credits = {
                 species: credit
                 for species, credit in condensation_o2_credit_mol_by_species.items()
-                if species not in precommitted_credit_species
+                if species not in precommitted_full_route_credit_species
             }
             object.__setattr__(route_result, 'overhead_o2_reservation', None)
             reservation = route_result.reserve_overhead_oxygen(
@@ -6121,54 +6167,121 @@ class EvaporationMixin:
             set(reservation.get('scaled_species') or ())
             if factor < 1.0 else set()
         )
+        scaled_evaporation_species = (
+            set(reservation.get('scaled_evaporation_species') or ())
+            if factor < 1.0 else set()
+        )
+        submitted_evaporation = dict(
+            reservation.get(
+                'submitted_evaporation_o2_debit_mol_by_species',
+            ) or {}
+        )
+        evaporation_rates_to_commit = {
+            species: max(
+                0.0,
+                float(evap_flux.species_kg_hr[species]) * phase_scalar,
+            )
+            for species in evap_flux.species_kg_hr
+        }
+        evaporation_extent_by_species = {
+            species: 1.0 for species in evap_flux.species_kg_hr
+        }
+        for species in scaled_evaporation_species:
+            demanded_mol = float(
+                evaporation_o2_debit_mol_hr_by_species.get(species, 0.0)
+                or 0.0
+            )
+            if demanded_mol <= 0.0:
+                continue
+            target_mol = float(
+                submitted_evaporation.get(species, demanded_mol * factor)
+            )
+            raw_rate = evaporation_rates_for_reservation[species]
+            # Premise: the oxidative O2 debit is linear in vapor rate.
+            # Algebra: rate × (reserved mol / raw mol) gives the allocated
+            # rate; the ratio is dimensionless and the one-hour tick leaves
+            # the projected result in mol. Round toward zero only if the
+            # production projection's multiply-divide order would exceed the
+            # exact reserved draw.
+            rate = raw_rate * (target_mol / demanded_mol)
+            while rate > 0.0:
+                projected_debit: dict[str, float] = {}
+                self._project_evaporation_overhead_source_mol_hr(
+                    {species: rate},
+                    {species: stoich_by_species[species]},
+                    o2_debit_mol_hr_by_species=projected_debit,
+                )
+                if float(projected_debit.get(species, 0.0) or 0.0) <= target_mol:
+                    break
+                rate = math.nextafter(rate, 0.0)
+            evaporation_rates_to_commit[species] = rate
+            if raw_rate > 0.0:
+                evaporation_extent_by_species[species] = rate / raw_rate
+
+        route_extent_by_species = {
+            species: (
+                evaporation_extent_by_species.get(species, factor)
+                if species in scaled_evaporation_species else factor
+            )
+            for species in scaled_chain_species
+        }
         for species in scaled_chain_species:
+            extent = route_extent_by_species[species]
             if species in route_result.remaining_by_species:
-                route_result.remaining_by_species[species] *= factor
+                route_result.remaining_by_species[species] *= extent
             for stage_species in (
                 route_result.condensed_by_stage_species.values()
             ):
                 if species in stage_species:
-                    stage_species[species] *= factor
+                    stage_species[species] *= extent
             for identity_species in (
                 route_result.capture_kg_by_stage_identity.values()
             ):
                 if species in identity_species:
-                    identity_species[species] *= factor
+                    identity_species[species] *= extent
         computed_supply = getattr(self, '_wall_supply_computed_kg_hr', None)
         if isinstance(computed_supply, dict):
-            for species in scaled_chain_species:
+            for species in scaled_evaporation_species:
                 if species in computed_supply:
                     computed_supply[species] = (
-                        float(computed_supply[species]) * factor
+                        float(computed_supply[species])
+                        * evaporation_extent_by_species[species]
                     )
         debit_species_kg_hr = {
-            species: max(0.0, float(rate_kg_hr)) * (
-                factor if species in scaled_chain_species else 1.0
-            )
+            species: max(0.0, float(rate_kg_hr))
+            * evaporation_extent_by_species.get(species, 1.0)
             for species, rate_kg_hr in evap_flux.species_kg_hr.items()
         }
         planned_residual_species_kg_hr = {
-            species: max(0.0, float(rate_kg_hr) * phase_scalar * (
-                factor if species in scaled_chain_species else 1.0
-            ))
+            species: evaporation_rates_to_commit[species]
             for species, rate_kg_hr in evap_flux.species_kg_hr.items()
         }
         for species, rate_kg_hr in planned_residual_species_kg_hr.items():
             if species not in residual_species_kg_hr:
                 residual_species_kg_hr[species] = rate_kg_hr
         for species in species_order:
-            if (
-                species not in evap_flux.species_kg_hr
-                or species in precommitted_credit_species
-            ):
+            if species not in evap_flux.species_kg_hr:
                 continue
+            precommitted_transition = None
+            if species in precommitted_credit_species:
+                if species not in precommitted_source_transitions:
+                    continue
+                precommitted_transition = (
+                    precommitted_source_transitions[species]
+                )
             rate_kg_hr = residual_species_kg_hr.get(species, 0.0)
             commit_species(
                 species,
                 rate_kg_hr,
+                precommitted_evaporation_transition=(
+                    precommitted_transition
+                ),
+                overhead_before_kg=(
+                    precommitted_source_baselines_kg.get(species)
+                ),
                 transition_flags=(
                     (dict(o2_supply_flag),)
-                    if species in scaled_chain_species
+                    if species in scaled_evaporation_species
                     else ()
                 ),
             )
@@ -6252,6 +6365,7 @@ class EvaporationMixin:
         *,
         apply_evaporative_redox_source_terms: bool = True,
         transition_flags: tuple[Mapping[str, Any], ...] = (),
+        precommitted_evaporation_transition=None,
     ) -> dict[str, Any]:
         authority = dict(
             getattr(route_result, 'condensation_authority_by_species', {}).get(
@@ -6291,10 +6405,11 @@ class EvaporationMixin:
         stoich = self._evaporation_stoich(species, sp_data)
         if stoich is None:
             return {}
-        available_kg = self.atom_ledger.kg_by_account(
-            'process.cleaned_melt').get(stoich['parent_oxide'], 0.0)
-        if available_kg <= 1e-12:
-            return {}
+        if precommitted_evaporation_transition is None:
+            available_kg = self.atom_ledger.kg_by_account(
+                'process.cleaned_melt').get(stoich['parent_oxide'], 0.0)
+            if available_kg <= 1e-12:
+                return {}
         remaining_kg_hr = route_result.remaining_by_species.get(
             species, 0.0)
         if (
@@ -6306,19 +6421,22 @@ class EvaporationMixin:
                 "unphysical remaining vapor mass"
             )
 
-        _credited_from_evaporation, evaporation_transition = (
-            self._credit_evaporation_transition(
-                species,
-                rate_kg_hr,
-                rate_kg_hr,
-                sp_data,
-                apply_evaporative_redox_source_terms=(
-                    apply_evaporative_redox_source_terms
-                ),
-                return_transition=True,
-                transition_flags=transition_flags,
+        if precommitted_evaporation_transition is None:
+            _credited_from_evaporation, evaporation_transition = (
+                self._credit_evaporation_transition(
+                    species,
+                    rate_kg_hr,
+                    rate_kg_hr,
+                    sp_data,
+                    apply_evaporative_redox_source_terms=(
+                        apply_evaporative_redox_source_terms
+                    ),
+                    return_transition=True,
+                    transition_flags=transition_flags,
+                )
             )
-        )
+        else:
+            evaporation_transition = precommitted_evaporation_transition
         if evaporation_transition is None:
             return {}
 

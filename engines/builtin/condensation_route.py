@@ -437,6 +437,12 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 for row in consumers_with_reservation
                 if float(row.get("demanded_mol") or 0.0) > 0.0
             }
+        reserved_wall_draws_by_leg = {
+            int(row["booking_leg_index"]): float(row.get("reserved_mol") or 0.0)
+            for row in consumers_with_reservation
+            if row.get("species") == species
+            and row.get("booking_leg_index") is not None
+        }
         species_factor = factor if species in scaled_species else 1.0
         o2_supply_flag = (
             reservation_supply_flag
@@ -490,7 +496,11 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             try:
                 booking, unreacted_booking_vapor = (
                     self._scale_o2_consuming_wall_booking(
-                        booking, species_factor,
+                        booking,
+                        species_factor,
+                        reserved_o2_mol_by_leg=(
+                            reserved_wall_draws_by_leg
+                        ),
                     )
                 )
             except ValueError as exc:
@@ -849,29 +859,25 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             debits[self.RETAINED_HOLDUP_ACCOUNT] = {
                 species: prior_holdup_mol
             }
-        submitted_o2_debit_mol = oxygen_mol if reactive_mol > 0.0 else 0.0
+        submitted_o2_draws = (
+            [oxygen_mol] if reactive_mol > 0.0 else []
+        )
         if isinstance(booking, Mapping):
-            booking_o2_debit = float(
-                booking.get("baffle_oxygen_debit_mol") or 0.0
-            )
             o2_credit = float(booking.get("baffle_oxygen_credit_mol") or 0.0)
-            wall_o2_debit = float(
-                booking.get("wall_oxygen_debit_mol") or 0.0
-            )
             wall_o2_credit = float(
                 booking.get("wall_oxygen_credit_mol") or 0.0
             )
-            if wall_o2_debit > 0.0:
-                booking_o2_debit += wall_o2_debit
+            submitted_o2_draws.extend(
+                float(leg.get("oxygen_debit_mol") or 0.0)
+                for leg in booking.get("reaction_legs") or ()
+                if isinstance(leg, Mapping)
+                and float(leg.get("oxygen_debit_mol") or 0.0) > 0.0
+            )
             o2_credit += wall_o2_credit
-            if booking_o2_debit > 0.0:
-                if submitted_o2_debit_mol > 0.0:
-                    submitted_o2_debit_mol += booking_o2_debit
-                else:
-                    submitted_o2_debit_mol = booking_o2_debit
             if o2_credit > 0.0:
                 overhead_credit = credits.setdefault('process.overhead_gas', {})
                 overhead_credit['O2'] = overhead_credit.get('O2', 0.0) + o2_credit
+        submitted_o2_debit_mol = math.fsum(submitted_o2_draws)
         reserved_o2_debit_mol = float(
             dict(reservation.get("submitted_o2_debit_mol_by_species") or {}).get(
                 species, 0.0,
@@ -1268,6 +1274,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
     def _scale_o2_consuming_wall_booking(
         booking: Mapping[str, Any],
         factor: float,
+        *,
+        reserved_o2_mol_by_leg: Mapping[int, float] | None = None,
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Scale every O2-consuming leg and rebuild totals through its owner."""
 
@@ -1284,7 +1292,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         wall_original_mol_by_account: dict[str, float] = {}
         wall_scaled_mol_by_account: dict[str, float] = {}
 
-        for raw_leg in raw_legs:
+        for leg_index, raw_leg in enumerate(raw_legs):
             if not isinstance(raw_leg, Mapping):
                 raise ValueError("O2 booking reaction leg is not a mapping")
             leg = dict(raw_leg)
@@ -1295,8 +1303,14 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             oxygen_credit = float(leg.get("oxygen_credit_mol") or 0.0)
             products = dict(leg.get("products_mol") or {})
             if oxygen_debit > 0.0:
+                leg_factor = factor
+                if reserved_o2_mol_by_leg and leg_index in reserved_o2_mol_by_leg:
+                    leg_factor = (
+                        float(reserved_o2_mol_by_leg[leg_index])
+                        / oxygen_debit
+                    )
                 vapor_mol = float(leg.get("vapour_mol") or 0.0)
-                scaled_vapor_mol = vapor_mol * factor
+                scaled_vapor_mol = vapor_mol * leg_factor
                 if surface == "baffle":
                     baffle_original_mol += vapor_mol
                     baffle_scaled_mol += scaled_vapor_mol
@@ -1317,11 +1331,11 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                     )
                 leg["vapour_mol"] = scaled_vapor_mol
                 products = {
-                    str(product): float(mol) * factor
+                    str(product): float(mol) * leg_factor
                     for product, mol in products.items()
                 }
-                oxygen_debit *= factor
-                oxygen_credit *= factor
+                oxygen_debit *= leg_factor
+                oxygen_credit *= leg_factor
                 leg["products_mol"] = products
                 leg["oxygen_debit_mol"] = oxygen_debit
                 leg["oxygen_credit_mol"] = oxygen_credit
