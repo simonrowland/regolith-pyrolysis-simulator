@@ -1169,6 +1169,22 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": False,
         "how": 'Indexes NASA-9 source records by formula and id. It stores source mappings, not evaluated vapour-law results.',
     },
+    'lru:simulator/battery/compilation_tier.py:_nasa_cea_janaf_isomer_tables': {
+        "path": 'simulator/battery/compilation_tier.py',
+        "line": 1364,
+        "kind": 'lru',
+        "name": '_nasa_cea_janaf_isomer_tables',
+        "carries_disclosure": False,
+        "how": 'Loads JANAF gas-table conformers and their printed 298.15 K formation enthalpy. A source loader. It never evaluates a vapour law.',
+    },
+    'lru:simulator/battery/compilation_tier.py:_nasa_cea_janaf_source_isomer': {
+        "path": 'simulator/battery/compilation_tier.py',
+        "line": 1419,
+        "kind": 'lru',
+        "name": '_nasa_cea_janaf_source_isomer',
+        "carries_disclosure": False,
+        "how": 'Returns the cis/trans label and printed title of one JANAF gas table, or None. A source loader. It never evaluates a vapour law.',
+    },
     'lru:simulator/battery/generators/janaf.py:_janaf_liquid_element_table_ids': {
         "path": 'simulator/battery/generators/janaf.py',
         "line": 3105,
