@@ -3446,15 +3446,19 @@ def _validate_pt1_source_metadata(
 
 def _validate_pt1_structural_integrity(
     raw_row: Mapping[str, Any],
-    table_columns: Iterable[str],
+    table_columns: Iterable[str] | None,
     *,
     scope: Literal["key", "full"],
     key_only: bool,
 ) -> _PT1StructuralIntegrity:
-    """Validate row structure before any reader can classify or skip it."""
+    """Validate row structure before any reader can classify or skip it.
+
+    Only a known physical column set can establish that a table column is
+    missing; synthetic row mappings have no table schema to validate.
+    """
 
     row = dict(raw_row)
-    columns = set(table_columns)
+    columns = None if table_columns is None else set(table_columns)
     raw_key_hash = row.get("key_hash")
     row_hash = str(raw_key_hash) if raw_key_hash is not None else "unknown"
     row_artifact = row.get("artifact")
@@ -3524,7 +3528,7 @@ def _validate_pt1_structural_integrity(
         payload_codec_version,
     )
     opaque_payloads = scope == "key" and not payload_codec_is_current
-    if payload_codec_is_current:
+    if payload_codec_is_current and columns is not None:
         missing_full_columns = tuple(
             column
             for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
@@ -3818,7 +3822,7 @@ def _admit_stored_row(
         stored_table_columns = table_columns
         if stored_table_columns is None:
             stored_table_columns = getattr(raw_row, "table_columns", None)
-        if stored_table_columns is None:
+        if stored_table_columns is None and isinstance(raw_row, sqlite3.Row):
             stored_table_columns = raw_row.keys()
         structural = _validate_pt1_structural_integrity(
             raw_row,
@@ -4487,7 +4491,6 @@ class PT1PersistentEquilibriumStore:
                     self._fetch_candidates(
                         conn,
                         key_hash,
-                        include_source_indexes=True,
                     ),
                     None,
                 )
