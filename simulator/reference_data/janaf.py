@@ -162,7 +162,7 @@ def _janaf_rt_ln_10_j_per_mol_K(temperature_K: Decimal) -> Decimal:
 
 # Decimal subscripts are retained. Charge is optional.
 FORMULA_TOKEN_RE = re.compile(r"([A-Z][a-z]?)(\d+(?:\.\d+)?)?")
-CHARGE_RE = re.compile(r"[+-]$")
+CHARGE_RE = re.compile(r"[+\-\u2212]$")
 PHASE_SUFFIX_RE = re.compile(r"\((ref|cr|l|cr,l|g|l,g|fl)\)$")
 SUBSCRIPT_ONE_RE = re.compile(r"([A-Z][a-z]?)1(?=[A-Z]|[+-]|$)")
 
@@ -799,6 +799,9 @@ def _refuse_uncorroborated_temperatures(
 
 def flatten_subscripts(value: str) -> str:
     value = re.sub(r"_\{([^}]*)\}", r"\1", value)
+    value = re.sub(r"\\mathrm\{([^{}]*)\}", r"\1", value)
+    if value.startswith("$") and value.endswith("$"):
+        value = value[1:-1]
     return value.replace("{", "").replace("}", "").replace(" ", "")
 
 
@@ -822,16 +825,47 @@ def formula_composition(value: str) -> tuple[tuple[str, float], ...] | None:
     Returns None when the string is not a composition (after charge strip).
     """
 
+    raw = str(value or "").strip()
+    if (raw.startswith("$") and raw.endswith("$")) or r"\mathrm{" in raw:
+        wrapped_formula = raw.strip("$")
+        wrapped_formula = flatten_subscripts(wrapped_formula)
+        if PHASE_SUFFIX_RE.search(wrapped_formula):
+            return None
     formula = formula_normalised(value)
     if not formula:
         return None
-    tokens = FORMULA_TOKEN_RE.findall(formula)
-    rebuilt = "".join(element + (count or "") for element, count in tokens)
-    if not tokens or rebuilt != formula:
+
+    def parse_group(
+        text: str, index: int, *, nested: bool
+    ) -> tuple[dict[str, float], int] | None:
+        counts: dict[str, float] = defaultdict(float)
+        while index < len(text):
+            if text[index] == ")":
+                return (counts, index + 1) if nested and counts else None
+            if text[index] == "(":
+                parsed_group = parse_group(text, index + 1, nested=True)
+                if parsed_group is None:
+                    return None
+                group_counts, index = parsed_group
+                multiplier = re.match(r"\d+(?:\.\d+)?", text[index:])
+                factor = 1.0 if multiplier is None else float(multiplier.group())
+                if multiplier is not None:
+                    index += len(multiplier.group())
+                for element, count in group_counts.items():
+                    counts[element] += count * factor
+                continue
+            token = FORMULA_TOKEN_RE.match(text, index)
+            if token is None:
+                return None
+            element, raw_count = token.groups()
+            counts[element] += float(raw_count or "1")
+            index = token.end()
+        return (counts, index) if not nested and counts else None
+
+    parsed = parse_group(formula, 0, nested=False)
+    if parsed is None or parsed[1] != len(formula):
         return None
-    counts: dict[str, float] = defaultdict(float)
-    for element, count in tokens:
-        counts[element] += float(count or "1")
+    counts = parsed[0]
     return tuple(sorted(counts.items()))
 
 

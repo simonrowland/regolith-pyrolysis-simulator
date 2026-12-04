@@ -1146,6 +1146,89 @@ def test_compilation_thermo_routes_by_phase_and_engine_quantity_capability() -> 
     )
 
 
+@pytest.mark.parametrize(
+    ("formula", "cea_formula", "cea_name"),
+    (
+        ("BClF2", "BF2Cl", "BF2CL"),
+        ("HS", "SH", "SH"),
+        ("AlF4−", "AlF4E", "ALF4-"),
+        ("(AlCl3)2", "Al2Cl6", "AL2CL6"),
+    ),
+    ids=("BClF2", "HS", "AlF4-anion", "AlCl3-dimer"),
+)
+def test_nasa9_composition_match_routes_and_survives_in_residual(
+    formula: str, cea_formula: str, cea_name: str
+) -> None:
+    from simulator.battery.compilation_tier import _compilation_engines_for_pair
+
+    experiment = F.tabulation_experiment()
+    identity = _gas_thermo(formula, Quantity.CP, Decimal("298.15"))
+    observation = F.observation(
+        f"nasa9-composition-{formula}",
+        experiment.experiment_id,
+        identity,
+        Decimal("1"),
+        evidence=EvidenceClass.COMPILATION_ASSESSED,
+        source_id="nist-janaf-4th",
+    )
+
+    assert Engine.NASA_CEA_9 in _compilation_engines_for_pair(
+        (Engine.NASA_CEA_9,), identity
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.value is not None, attempt.refusal_detail
+    composition_notice = next(
+        notice
+        for notice in attempt.notices
+        if notice.kind is NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
+    )
+    assert formula in composition_notice.reason
+    assert f"CEA record='{cea_name}' ({cea_formula};" in composition_notice.reason
+
+    context = _context(
+        observation,
+        experiments={experiment.experiment_id: experiment},
+    )
+    residuals, _ = score_store(context, engines=(Engine.NASA_CEA_9,))
+    residual = next(
+        row for row in residuals if row.reference == observation.observation_id
+    )
+    assert residual.numeric is not None
+    assert any(
+        notice.kind is NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION
+        for notice in residual.notices
+    )
+
+
+@pytest.mark.parametrize(
+    "formula",
+    ("AlOH", "FSSF", "FNNF", "cis-HONO", "trans-HONO"),
+    ids=("AlOH", "FSSF", "FNNF", "cis-HONO", "trans-HONO"),
+)
+def test_nasa9_composition_ambiguity_is_typed_and_lists_candidates(
+    formula: str,
+) -> None:
+    from simulator.battery.compilation_tier import _compilation_engines_for_pair
+
+    identity = _gas_thermo(formula, Quantity.CP, Decimal("298.15"))
+    observation = F.observation(
+        f"nasa9-ambiguous-composition-{formula}",
+        "exp-1",
+        identity,
+        Decimal("1"),
+        evidence=EvidenceClass.COMPILATION_ASSESSED,
+        source_id="nist-janaf-4th",
+    )
+    assert Engine.NASA_CEA_9 in _compilation_engines_for_pair(
+        (Engine.NASA_CEA_9,), identity
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.value is None
+    assert attempt.refusal_reason is RefusalReason.UNSUPPORTED
+    assert attempt.refusal_detail["reason"] == "nasa-cea-isomer-ambiguous"
+    assert attempt.refusal_detail["candidates"]
+
+
 def test_unrouted_summary_resolves_each_selected_cell_once(monkeypatch) -> None:
     import simulator.battery.compilation_tier as compilation_tier
     from simulator.battery.score import SCORE_ENGINE_SET

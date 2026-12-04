@@ -39,6 +39,13 @@ those oxides account for the whole sample. The reason carries the printed
 oxide sum in wt%, read from the derivation inputs. Such residuals remain
 visible in the `oxide-from-element-mass-percent-composition` flagged stratum.
 
+The `species-identified-by-composition` notice records a NASA CEA gas
+prediction selected by element composition after its exact formula lookup
+misses. Its reason names the printed formula and selected CEA record.
+An `unsupported` refusal with detail reason `nasa-cea-isomer-ambiguous` means
+the printed label is structural or multiple gas records share its composition;
+the detail's `candidates` list names the CEA records considered.
+
 **Range-only NASA-9 fit points.** An accepted fit with no source-printed grid is
 evaluated at `Tmin`, `Tmax`, and every interior multiple of 100 K. If that gives
 more than 11 points, it is evaluated at 11 evenly spaced points including both
