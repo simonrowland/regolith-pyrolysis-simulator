@@ -43,6 +43,7 @@ from simulator.battery.score import (
     ENGINE_CHANNELS,
     EnginePrediction,
     NORMAL_95_TICKET_MULTIPLIER,
+    REFERENCE_POLYMORPH_INFERRED_REASON,
     ScoreContext,
     _condensed_element_reference_table_diagnostics,
     _condensed_element_reference_table_key,
@@ -1140,6 +1141,7 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
         row_count = 0
         numeric_ids = set()
         refusals = {}
+        saw_omitted_mgo_formation_row = False
         for row in result.observations.values():
             if (
                 _condensed_element_reference_table_key(row) != table_key
@@ -1155,6 +1157,16 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
                 context=context,
                 condensed_frame_diagnostics=diagnostics,
             )
+            if row.observation_id.endswith(
+                "shornikov_2019_mgo_titania_melts_p003_t02_r03_c02"
+            ):
+                saw_omitted_mgo_formation_row = True
+                assert any(
+                    notice.reason.startswith(
+                        f"{REFERENCE_POLYMORPH_INFERRED_REASON}:"
+                    )
+                    for notice in residual.notices
+                )
             if residual.numeric is not None:
                 numeric_ids.add(row.observation_id.split("::")[-1])
                 assert residual.numeric.value.is_finite()
@@ -1173,6 +1185,8 @@ def test_condensed_element_frame_uses_production_predictions_or_typed_refusals(
             refusals[key] = refusals.get(key, 0) + 1
 
         expected_rows, expected_numeric_ids, expected_refusals = expected[source_id]
+        if source_id == SOURCE_ID:
+            assert saw_omitted_mgo_formation_row
         assert row_count == expected_rows, source_id
         assert numeric_ids == expected_numeric_ids, source_id
         assert refusals == expected_refusals, source_id

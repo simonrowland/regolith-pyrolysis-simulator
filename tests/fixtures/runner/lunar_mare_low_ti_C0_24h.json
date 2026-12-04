@@ -5815,7 +5815,67 @@
         "owner_ratify_money_projection": 33550.60000000001
       },
       "price_basis": "legacy_placeholder_awaiting_owner_ratification"
-    }
+    },
+    "run_flags": [
+      {
+        "kind": "run_diagnostic",
+        "code": "run_hour_budget_exhausted_mid_campaign",
+        "detail": {
+          "campaign": "C4",
+          "steps": 24,
+          "limit": 24,
+          "simulated_hours": 24,
+          "hours_run_in_campaign": 4,
+          "at_campaign_boundary": false,
+          "just_completed_campaign": null,
+          "successors_not_reached": [
+            "C2A"
+          ],
+          "upcoming_decision": {
+            "decision_type": "C6_PROCEED",
+            "options": [
+              "yes",
+              "no"
+            ],
+            "context": "Proceed with C6 Mg thermite reduction? Requires ~50-60 kg Mg from inventory. Produces Al (+ Ti alloy if TiO\u2082 retained)."
+          },
+          "decision_dependent": {
+            "decision_id": "C6_PROCEED"
+          },
+          "configured_limits": {
+            "max_hold_hr": 20,
+            "max_target_acquisition_hr": 120,
+            "max_hours_override": null
+          }
+        }
+      }
+    ],
+    "campaign_stops": [
+      {
+        "campaign": "C0",
+        "stop_reason": "endpoint_met",
+        "duration_h": 5,
+        "detail": "computed_exit"
+      },
+      {
+        "campaign": "C0B",
+        "stop_reason": "endpoint_met",
+        "duration_h": 3,
+        "detail": "max_hold"
+      },
+      {
+        "campaign": "C2A_STAGED",
+        "stop_reason": "endpoint_met",
+        "duration_h": 9,
+        "detail": "fixed_duration"
+      },
+      {
+        "campaign": "C3_NA",
+        "stop_reason": "endpoint_met",
+        "duration_h": 3,
+        "detail": "staged_duration"
+      }
+    ]
   },
   "final_state": {
     "process.alkali_cartridge": {},

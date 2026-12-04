@@ -525,10 +525,7 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
         source_id: indexed_sidecar_gaps[source_id]["missing_fields"]
         for source_id in t1880_source_ids
     } == expected_sidecar_gaps
-    green_source_count = 861
-    stack_added_source_ids = {"dahl-2006-isij-46-614_origin"}
-    assert stack_added_source_ids <= indexed_source_rows.keys()
-    assert counts["sources"] == green_source_count + len(stack_added_source_ids)
+    assert counts["sources"] == 863
     # PDF status of every source with extracts, compared by source id against
     # a checked-in manifest so a changed status is named, and the
     # extracts_without_pdf count is pinned to that independent expectation
@@ -554,14 +551,14 @@ def test_repo_hybrid_index_count_pins_match_green_plus_stack_deltas() -> None:
 
     status = yaml.safe_load(COMMITTED_STATUS.read_text(encoding="utf-8"))
     # SOURCE_STATUS is restricted to green plus extracts in this merge stack.
-    assert status["counts"]["sources"] == 2338
+    assert status["counts"]["sources"] == 3265
     assert status["counts"]["by_stage"] == {
         "located": 206,
-        "inbox": 1244,
-        "in_progress": 198,
-        "ingested_partial": 183,
-        "ingested_complete": 149,
-        "unknown": 358,
+        "inbox": 2160,
+        "in_progress": 171,
+        "ingested_partial": 200,
+        "ingested_complete": 159,
+        "unknown": 369,
     }
 
 

@@ -8,8 +8,20 @@ work:
     corpus_repo: regolith-corpus
     corpus_commit:
       tag: value
-      value: 3ab26d3e0674afd45eabcf1ccce6fb6c2ae9c11d
+      value: 71d8051689dde81fe5f73d2b750994157a7186d7
     files:
+    - asset_id: pdf:banchor-matsui-naito-1986
+      role: pdf
+      path: raw/banchor-matsui-naito-1986/banchor-matsui-naito-1986.pdf
+      sha256:
+        tag: value
+        value: fc6c55d69230cc54d15a1ee45128593626a3f1f2f06442edd337043e942473c3
+    - asset_id: pdftotext:banchor-matsui-naito-1986
+      role: pdftotext
+      path: text/banchor-matsui-naito-1986
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
     - asset_id: unknown:banchor-matsui-naito-1986
       role: pdftotext
       path: unknown

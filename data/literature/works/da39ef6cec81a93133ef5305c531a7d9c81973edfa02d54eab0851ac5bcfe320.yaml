@@ -1,0 +1,459 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  citation: Rein, R. H. and Chipman, J. (1965), Activities in the Liquid Solution SiO2-CaO-MgO-Al2O3 at 1600 °C, Transactions
+    of the Metallurgical Society of AIME 233, 415–425.
+  source_ids:
+  - rein-chipman-1965-sio2-cao-mgo-al2o3
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: 71d8051689dde81fe5f73d2b750994157a7186d7
+    files:
+    - asset_id: pdf:rein-chipman-1965-sio2-cao-mgo-al2o3
+      role: pdf
+      path: raw/rein-chipman-1965-sio2-cao-mgo-al2o3/rein-chipman-1965-sio2-cao-mgo-al2o3.pdf
+      sha256:
+        tag: value
+        value: 4e51181e42d3d12826b9d0993c48a081eb76fd9680dc456febd0a065e90d7d53
+    - asset_id: pdftotext:rein-chipman-1965-sio2-cao-mgo-al2o3
+      role: pdftotext
+      path: text/rein-chipman-1965-sio2-cao-mgo-al2o3
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: unknown:rein-chipman-1965-sio2-cao-mgo-al2o3
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320::experiment::rein_chipman_1965_silicon_distribution
+  kind: literature
+  method:
+    tag: value
+    value: static_equilibrium
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  locator:
+    page: 2
+    published_page: 416
+    pdf_page_index: 1
+    equation: 1–2
+- experiment_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320::rein-chipman-1965-sio2-cao-mgo-al2o3
+  kind: literature
+  method:
+    tag: unknown
+    reason: source does not state method
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  locator:
+    page: 7
+    published_page: 421
+    pdf_page_index: 6
+    table: IV
+    note: row=a; column=log aSiO2
+context:
+- observation_id: rein_chipman_1965_fig12_legend
+  type: figure_context
+  locator:
+    page: 9
+    pdf_page_index: 8
+    published_page: 423
+    figure: '12'
+  units: dimensionless activity
+  values:
+    marker_as_printed: SiO2 saturation
+    marker_glyph: crosshair with open circle
+    composition_ticks_as_printed:
+    - '0.40'
+    - '0.50'
+    - '0.60'
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_fig12_legend
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2
+- observation_id: rein_chipman_1965_fig15_legend
+  type: figure_context
+  locator:
+    page: 10
+    pdf_page_index: 9
+    published_page: 424
+    figure: '15'
+  units: dimensionless activity
+  values:
+    contour_labels_as_printed:
+    - '1.0'
+    - '0.9'
+    - '0.8'
+    - '0.7'
+    - '0.6'
+    - '0.5'
+    - '0.4'
+    - '0.3'
+    - '0.2'
+    - '0.1'
+    - '0.05'
+    - '0.025'
+    - '0.01'
+    composition_basis_as_printed: wt % on the 10 wt % MgO plane
+    legend_label_as_printed: aSiO2
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_fig15_legend
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2
+- observation_id: rein_chipman_1965_fig2_legend
+  type: figure_context
+  locator:
+    page: 3
+    pdf_page_index: 2
+    published_page: 417
+    figure: '2'
+  units: °C
+  values:
+    marker_temperatures:
+      open circle: '1600'
+      open square: '1550'
+      open triangle: '1500'
+    triangle_attribution: Sharma and Richardson
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_fig2_legend
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2
+- observation_id: rein_chipman_1965_fig4_legend
+  type: figure_context
+  locator:
+    page: 5
+    pdf_page_index: 4
+    published_page: 419
+    figure: '4'
+  units: dimensionless activity
+  values:
+    contour_labels_as_printed:
+    - '0.90'
+    - '0.80'
+    - '0.70'
+    - '0.60'
+    - '0.50'
+    - '0.40'
+    - '0.30'
+    - '0.20'
+    - '0.10'
+    - '0.05'
+    - '0.025'
+    - '0.01'
+    - '0.003'
+    - 10^-3
+    - 10^-4
+    composition_basis_as_printed: mole fractions on the AlO1.5 basis
+    legend_label_as_printed: aSiO2
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_fig4_legend
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2
+- observation_id: rein_chipman_1965_fig5_legend
+  type: figure_context
+  locator:
+    page: 5
+    pdf_page_index: 4
+    published_page: 419
+    figure: '5'
+  units: dimensionless activity
+  values:
+    contour_labels_as_printed:
+    - '0.90'
+    - '0.80'
+    - '0.70'
+    - '0.60'
+    - '0.50'
+    - '0.40'
+    - '0.30'
+    - '0.20'
+    - '0.10'
+    - '0.05'
+    - '0.025'
+    - '0.010'
+    - '0.005'
+    - 10^-3
+    - 10^-4
+    composition_basis_as_printed: mole fractions on the AlO1.5 basis
+    legend_label_as_printed: aSiO2
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_fig5_legend
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2
+- observation_id: rein_chipman_1965_reported_activity_uncertainty
+  type: method_context
+  locator:
+    page: 10
+    pdf_page_index: 9
+    published_page: 424
+    section: Concluding Remarks
+  units: log10 activity
+  values:
+    uncertainty_as_printed: ± 0.13 in log aSiO2
+    description_as_printed: Combining these values gives an uncertainty of ± 0.13 in log aSiO2.
+    confidence_level: not_stated
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_reported_activity_uncertainty
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2
+- observation_id: rein_chipman_1965_table_i_inputs
+  type: table_context
+  locator:
+    page: 2
+    pdf_page_index: 1
+    published_page: 416
+    table: I
+  units: as printed
+  values:
+    temperature_range_as_printed: 1700° to 1900°K
+    rows:
+    - row: '1'
+      formation_basis: elements
+      species_or_phase_as_printed: SiO2, quartz
+      delta_F_standard_as_printed: −226,800 + 47.7 T
+      reference_as_printed: 7, 8
+    - row: '2'
+      formation_basis: elements
+      species_or_phase_as_printed: SiO2, cristobalite
+      delta_F_standard_as_printed: −226,500 + 47.5 T
+      reference_as_printed: 7, 8, 11
+    - row: '3'
+      formation_basis: elements
+      species_or_phase_as_printed: CO, g
+      delta_F_standard_as_printed: −28,100 − 20.2 T
+      reference_as_printed: '13'
+    - row: '4'
+      formation_basis: elements
+      species_or_phase_as_printed: SiC, β
+      delta_F_standard_as_printed: −27,400 + 8.9 T
+      reference_as_printed: '14'
+    - row: '5'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·SiO2, pseudowollastonite
+      delta_F_standard_as_printed: −19,900 − 0.7 T
+      reference_as_printed: 12, 15
+    - row: '6'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·SiO2, liquid
+      delta_F_standard_as_printed: −5,200 − 8.8 T
+      reference_as_printed: 15, 3
+    - row: '7'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 2CaO·SiO2, dicalcium silicate
+      delta_F_standard_as_printed: −24,400 − 5.8 T
+      reference_as_printed: 12, 15
+    - row: '8'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 3CaO·Al2O3, s
+      delta_F_standard_as_printed: −4,100 − 6.4 T
+      reference_as_printed: '16'
+    - row: '9'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 3CaO·Al2O3, s
+      delta_F_standard_as_printed: −5,200 − 7.0 T
+      reference_as_printed: This study
+    - row: '10'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 12/7CaO·Al2O3, s
+      delta_F_standard_as_printed: −2,400 − 7.3 T
+      reference_as_printed: '16'
+    - row: '11'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 12/7CaO·Al2O3, liquid
+      delta_F_standard_as_printed: +21,100 − 20.9 T
+      reference_as_printed: '16'
+    - row: '12'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·Al2O3, s
+      delta_F_standard_as_printed: −4,600 − 4.2 T
+      reference_as_printed: '16'
+    - row: '13'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·Al2O3, liquid
+      delta_F_standard_as_printed: +14,200 − 14.2 T
+      reference_as_printed: '16'
+    - row: '14'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·2Al2O3, s
+      delta_F_standard_as_printed: −1,000 − 6.1 T
+      reference_as_printed: '16'
+    - row: '15'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·2Al2O3, s
+      delta_F_standard_as_printed: −4,000 − 6.1 T
+      reference_as_printed: This study
+    - row: '16'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 2SiO2·3Al2O3, mullite
+      delta_F_standard_as_printed: −1,040 − 2.5 T
+      reference_as_printed: This study
+    - row: '17'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·Al2O3·2SiO2, anorthite
+      delta_F_standard_as_printed: −18,400 − 7.9 T
+      reference_as_printed: '12'
+    - row: '18'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·Al2O3·2SiO2, liquid
+      delta_F_standard_as_printed: −1,000 − 17.6 T
+      reference_as_printed: '12'
+    - row: '19'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 2CaO·Al2O3·SiO2, gehlenite
+      delta_F_standard_as_printed: −27,800 − 9.3 T
+      reference_as_printed: 12, 31
+    - row: '20'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: MgO·SiO2, clinoenstatite
+      delta_F_standard_as_printed: −9,100 + 1.0 T
+      reference_as_printed: '12'
+    - row: '21'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: MgO·SiO2, liquid
+      delta_F_standard_as_printed: +5,700 − 7.1 T
+      reference_as_printed: 12, 3
+    - row: '22'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 2MgO·SiO2, forsterite
+      delta_F_standard_as_printed: −13,600 − 0.8 T
+      reference_as_printed: '12'
+    - row: '23'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: MgO·Al2O3, spinel
+      delta_F_standard_as_printed: −4,500 − 1.5 T
+      reference_as_printed: This study
+    - row: '24'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: CaO·MgO·2SiO2, liquid
+      delta_F_standard_as_printed: −19,200 − 12.4 T
+      reference_as_printed: '12'
+    - row: '25'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 2CaO·MgO·2SiO2, akermanite
+      delta_F_standard_as_printed: −44,500 + 0.4 T
+      reference_as_printed: 12, 33b
+    - row: '26'
+      formation_basis: cristobalite and other solid oxides
+      species_or_phase_as_printed: 2CaO·MgO·2SiO2, liquid
+      delta_F_standard_as_printed: −17,600 − 15.2 T
+      reference_as_printed: 12, 33b
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_table_i_inputs
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2
+- observation_id: rein_chipman_1965_table_ii_inputs
+  type: table_context
+  locator:
+    page: 2
+    pdf_page_index: 1
+    published_page: 416
+    table: II
+  units: as printed
+  values:
+    rows:
+    - reaction: SiO2 + 2C (gr) = Si (l) + 2CO (g)
+      T_C: '1550'
+      delta_F_standard_as_printed: +10,060
+      log_K_as_printed: −1.204
+      K_as_printed: '0.063'
+      equation_as_printed: 170,300 − 87.9 T
+    - reaction: SiO2 + 2C (gr) = Si (l) + 2CO (g)
+      T_C: '1600'
+      delta_F_standard_as_printed: +5,660
+      log_K_as_printed: −0.660
+      K_as_printed: '0.22'
+      equation_as_printed: 170,300 − 87.9 T
+    - reaction: SiO2 + 2SiC (β) = 3Si (l) + 2CO (g)
+      T_C: '1550'
+      delta_F_standard_as_printed: +32,400
+      log_K_as_printed: −3.890
+      K_as_printed: 1.29 × 10⁻⁴
+      equation_as_printed: 225,100 − 105.7 T
+    - reaction: SiO2 + 2SiC (β) = 3Si (l) + 2CO (g)
+      T_C: '1600'
+      delta_F_standard_as_printed: +27,100
+      log_K_as_printed: −3.165
+      K_as_printed: 6.94 × 10⁻⁴
+      equation_as_printed: 225,100 − 105.7 T
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_table_ii_inputs
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2
+- observation_id: rein_chipman_1965_table_iii_alloy_runs
+  type: table_context
+  locator:
+    page: 6
+    pdf_page_index: 5
+    published_page: 420
+    table: III
+  units: as printed
+  values:
+    temperature_C: '1550'
+    slag_saturation_as_printed: Al2O3 and mullite
+    rows:
+    - run: 85-1
+      initial_Si_pct: '20.0'
+      final_Si_pct: '20.5'
+      final_C_pct: '0.45'
+      pCO_atm: '0.972'
+      N_Si: '0.335'
+      N_C: '0.018'
+      a_Si: '0.0286'
+    - run: 85-2
+      initial_Si_pct: '21.0'
+      final_Si_pct: '21.0'
+      final_C_pct: '0.45'
+      pCO_atm: '0.972'
+      N_Si: '0.341'
+      N_C: '0.017'
+      a_Si: '0.0306'
+  context_id: rein-chipman-1965-sio2-cao-mgo-al2o3::context::rein_chipman_1965_table_iii_alloy_runs
+  work_id: da39ef6cec81a93133ef5305c531a7d9c81973edfa02d54eab0851ac5bcfe320
+  source_id: rein-chipman-1965-sio2-cao-mgo-al2o3
+  species: SiO2

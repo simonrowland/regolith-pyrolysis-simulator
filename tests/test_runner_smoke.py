@@ -331,6 +331,290 @@ def test_success_payload_builds_per_hour_projection_once(monkeypatch):
     assert len(per_hour_conversion_calls) == 1
 
 
+def test_output_projection_preserves_green_execution_shape_in_both_envelopes(
+    monkeypatch,
+):
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    success_expected = {
+        "status": "ok",
+        "run_metadata": {"marker": "success"},
+    }
+    failure_expected = {
+        "status": "failed",
+        "run_metadata": {"marker": "failure"},
+    }
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: deepcopy(success_expected),
+    )
+    monkeypatch.setattr(
+        run,
+        "_minimal_failure_output",
+        lambda _execution, **_kwargs: deepcopy(failure_expected),
+    )
+
+    success_execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+    )
+    failure_execution = SimpleNamespace(
+        envelope_detail_unavailable="detail unavailable",
+        status="failed",
+        error_message="primary failure",
+        reason="primary_failure",
+    )
+
+    assert run._build_output(success_execution) == success_expected
+    assert run._build_output(failure_execution) == failure_expected
+
+
+@pytest.mark.parametrize("malformed_attribute", ["run_flags", "campaign_stops"])
+@pytest.mark.parametrize(
+    "malformed_value",
+    [
+        pytest.param("not a collection", id="str"),
+        pytest.param({"flag": "not a collection"}, id="dict"),
+        pytest.param(42, id="int"),
+    ],
+)
+def test_malformed_execution_diagnostics_become_unresolved_run_flags(
+    monkeypatch,
+    malformed_attribute,
+    malformed_value,
+):
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    expected_payload = {"status": "ok", "run_metadata": {"marker": "ok"}}
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: deepcopy(expected_payload),
+    )
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(),
+        campaign_stops=(),
+    )
+    setattr(execution, malformed_attribute, malformed_value)
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["marker"] == "ok"
+    assert payload["run_metadata"]["run_flags"] == [{
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "TypeError",
+    }]
+
+
+def test_runner_promotes_every_nested_unresolved_diagnostic(
+    monkeypatch,
+) -> None:
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: {"status": "ok", "run_metadata": {"marker": "ok"}},
+    )
+    first = {
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "TypeError",
+        "context": {
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "ValueError",
+        },
+    }
+    incomplete = {
+        "code": "diagnostic_unresolved",
+        "error_type": "LookupError",
+    }
+    outer = {
+        "kind": "run_diagnostic",
+        "code": "budget_flag",
+        "detail": {
+            "pending_decision": first,
+            "unrelated": incomplete,
+        },
+    }
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(outer,),
+        campaign_stops=(),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["run_flags"] == [
+        outer,
+        first,
+        first["context"],
+    ]
+
+
+def test_runner_promotes_unresolved_diagnostic_from_deep_detail(
+    monkeypatch,
+) -> None:
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: {"status": "ok", "run_metadata": {"marker": "ok"}},
+    )
+
+    detail = {}
+    cursor = detail
+    for _ in range(550):
+        child = {}
+        cursor["child"] = child
+        cursor = child
+    cursor["unresolved"] = {
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "ValueError",
+    }
+    outer = {"kind": "run_diagnostic", "code": "budget_flag", "detail": detail}
+    sibling = {"kind": "run_diagnostic", "code": "sibling_flag"}
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(outer, sibling),
+        campaign_stops=(),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["status"] == "ok"
+    assert payload["run_metadata"]["marker"] == "ok"
+    flags = payload["run_metadata"]["run_flags"]
+    assert [flag["code"] for flag in flags] == [
+        "budget_flag",
+        "sibling_flag",
+        "diagnostic_unresolved",
+    ]
+    assert flags[-1]["error_type"] == "ValueError"
+
+
+@pytest.mark.parametrize(
+    "bad_flags",
+    [
+        pytest.param("campaign_time_cap_unconverged", id="str"),
+        pytest.param({"code": "campaign_time_cap_unconverged"}, id="dict"),
+        pytest.param(42, id="int"),
+    ],
+)
+def test_runner_rejects_malformed_campaign_stop_flags(
+    monkeypatch,
+    bad_flags,
+):
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    expected_payload = {"status": "ok", "run_metadata": {"marker": "ok"}}
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: deepcopy(expected_payload),
+    )
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(),
+        campaign_stops=(
+            {
+                "campaign": "C4",
+                "stop_reason": "time_cap",
+                "duration_h": 1,
+                "flags": bad_flags,
+            },
+        ),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["marker"] == "ok"
+    assert payload["run_metadata"]["campaign_stops"] == [{
+        "campaign": "C4",
+        "stop_reason": "time_cap",
+        "duration_h": 1,
+        "flags": [{
+            "kind": "run_diagnostic",
+            "code": "diagnostic_unresolved",
+            "error_type": "TypeError",
+        }],
+    }]
+
+
+def test_malformed_campaign_stop_keeps_valid_sibling_and_surfaces_flag(
+    monkeypatch,
+):
+    run = PyrolysisRun(
+        feedstock_id="lunar_mare_low_ti",
+        campaign="C0",
+        hours=1,
+    )
+    monkeypatch.setattr(
+        run,
+        "_build_output_detail",
+        lambda _execution: {"status": "ok", "run_metadata": {"marker": "ok"}},
+    )
+    valid_stop = {
+        "campaign": "C4",
+        "stop_reason": "time_cap",
+        "duration_h": 1,
+        "flags": [],
+    }
+    execution = SimpleNamespace(
+        envelope_detail_unavailable="",
+        status="ok",
+        error_message="",
+        reason="",
+        run_flags=(),
+        campaign_stops=(valid_stop, None),
+    )
+
+    payload = run._build_output(execution)
+
+    assert payload["run_metadata"]["campaign_stops"] == [valid_stop]
+    assert payload["run_metadata"]["run_flags"] == [{
+        "kind": "run_diagnostic",
+        "code": "diagnostic_unresolved",
+        "error_type": "TypeError",
+        "index": 1,
+    }]
+
+
 def test_failure_payload_builds_per_hour_projection_once(monkeypatch):
     per_hour_projection_calls = []
     project_per_hour = runner_module._execution_per_hour_summary

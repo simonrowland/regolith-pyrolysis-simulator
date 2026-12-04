@@ -7836,13 +7836,13 @@ def test_missing_janaf_fusion_entropy_is_typed_refusal_and_scoring_continues(
 def test_janaf_fusion_entropy_returns_prediction_when_crossing_fails(
     monkeypatch, crossing_error: str
 ) -> None:
-    from simulator.battery.generators import janaf
+    import simulator.reference_data.janaf as janaf_owner
 
     def unavailable_crossing(*_args, **_kwargs):
         raise ValueError(crossing_error)
 
     monkeypatch.setattr(
-        janaf, "_janaf_fusion_energy_for_pair", unavailable_crossing
+        janaf_owner, "_janaf_fusion_energy_for_pair", unavailable_crossing
     )
     experiment = F.tabulation_experiment()
     observation = F.observation(
