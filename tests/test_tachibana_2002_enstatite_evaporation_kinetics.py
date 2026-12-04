@@ -435,26 +435,9 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         assert conditions["hydrogen_partial_pressure_bar"].state.value == pressures[
             pressure_index
         ]
-        if is_mass_loss_fraction:
-            mass_g, area_cm2 = TACHIBANA_TABLE3_INITIAL_MASS_G_AND_AREA_CM2[
-                int(expected_row) - 1
-            ]
-            for key, value, printed_header in (
-                ("sample_mass_g", mass_g, "W0 (g)"),
-                ("exposed_area_cm2", area_cm2, "S (cm2)"),
-            ):
-                condition = conditions[key]
-                assert condition.state.value == Decimal(value)
-                assert condition.locator is not None
-                assert condition.locator.published_page == 721
-                assert condition.locator.pdf_page_index == 8
-                assert condition.locator.table == "3"
-                assert condition.locator.note == (
-                    f"row={expected_row}; {printed_header}"
-                )
-
     from simulator.battery.residue import (
         ResidueInventoryRefusal,
+        _mass_loss_area_inputs,
         _duration_seconds_with_source,
         predict_mass_loss_fraction,
     )
@@ -484,6 +467,13 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         "point_conditions.duration_h (published_page=721, "
         "pdf_page_index=8, table=3)"
     )
+    with pytest.raises(ResidueInventoryRefusal) as area_refusal:
+        _mass_loss_area_inputs(
+            result.experiments[tachibana_row.experiment_id],
+            tachibana_row,
+            {},
+        )
+    assert area_refusal.value.reason == "sample_area_endpoints_not_stated"
     with pytest.raises(ResidueInventoryRefusal) as row_refusal:
         predict_mass_loss_fraction(
             "internal-analytical",
@@ -511,6 +501,25 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         and observation.identity.quantity.value.value == "mass_loss_fraction"
     }
     assert set(fraction_rows) == {str(row) for row in range(1, 28)}
+    v2 = yaml.safe_load(V2_EXTRACT.read_text(encoding="utf-8"))
+    v2_ids = {
+        row["observation_id"]
+        for row in v2["observations"]
+        if row["identity"]["quantity"].get("value") == "mass_loss_fraction"
+    }
+    assert {row.observation_id for row in fraction_rows.values()} == v2_ids
+
+    for observation in fraction_rows.values():
+        temperature = observation.identity.temperature_K
+        assert temperature is not None and temperature.is_value
+        with pytest.raises(ResidueInventoryRefusal) as refusal:
+            predict_mass_loss_fraction(
+                "internal-analytical",
+                result.experiments[observation.experiment_id],
+                temperature_K=float(temperature.value),
+                observation=observation,
+            )
+        assert refusal.value.reason == "residue_method_unsupported"
 
     expected_composition = wt_pct_to_mole_fraction(
         {
