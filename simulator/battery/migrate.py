@@ -6252,6 +6252,28 @@ def _feo_activity_omitted_volatile_notices(
         )
     ):
         return ()
+    oxide_map = next(
+        (
+            source_map
+            for payload in payloads
+            if (source_map := _printed_composition_source_map(payload)) is not None
+        ),
+        None,
+    )
+    # The band applies to printed oxide weights entering the mole map; omitted
+    # closure volatiles are deliberately excluded from this total.
+    kept_oxide_total = (
+        sum(
+            _oxide_mass_percent_components(oxide_map).values(),
+            Decimal("0"),
+        )
+        if oxide_map is not None
+        else None
+    )
+    band = (
+        f"{_MASS_PERCENT_MINIMUM_KEPT_SUM}-"
+        f"{_MASS_PERCENT_MAXIMUM_KEPT_SUM} wt% kept oxide total"
+    )
     return tuple(
         Notice(
             kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
@@ -6262,7 +6284,10 @@ def _feo_activity_omitted_volatile_notices(
                 "listed oxides only"
             ),
             origin=origin,
-            original=amount,
+            band=band,
+            original=(
+                kept_oxide_total if kept_oxide_total is not None else amount
+            ),
         )
         for component, amount in _printed_volatile_mass_percent(
             *payloads
