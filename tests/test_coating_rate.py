@@ -695,8 +695,13 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # Recomputed with produce_coating_golden on the merged production tree.
         # fold10: post wall-supply publish, remeasured on 13c95d7bb0.
         # b-1338 fold12. Cover-oxygen SiO law. Engagement stayed False
-        # (total_count 0). Studio digest at this tip.
-        "046797bac5742c7eaf5d935fae0d930fb44c6be84660b3879a9822ea6fef2b49"
+        # (total_count 0).
+        # b-1338 fold15. The condenser operating pressure is the chamber
+        # total, so the wall total is no longer the vapour-partial sum.
+        # Digests: green 40d9f252b545ebbaac0a695359406133e02368cd06b0180a0de5b3ee8ead7698,
+        # 5bda 046797bac5742c7eaf5d935fae0d930fb44c6be84660b3879a9822ea6fef2b49,
+        # this tip 0254a8c5bb801bdfa6d58da9832f108efc9c3b5c7d3b341d1384cd13f1bd623b.
+        "0254a8c5bb801bdfa6d58da9832f108efc9c3b5c7d3b341d1384cd13f1bd623b"
     )
 
 
@@ -827,8 +832,11 @@ def test_shadow_rate_shares_species_supply_across_segments() -> None:
         and record["supersaturated"] is False
         for record in records_by_species["Na"]
     )
-    # t-1217: complete first-wall SiO capture leaves one segment with positive supply.
-    assert len(records_by_species["SiO"]) == 1
+    # t-1217 held one SiO segment while the vapour-partial sum was the
+    # wall total, so the first wall took the supply. The chamber total
+    # is larger than that sum, the SiO partial fraction drops, and the
+    # supply is recorded on three segments. Green and 5bda: 1. This tip: 3.
+    assert len(records_by_species["SiO"]) == 3
     for species, records in records_by_species.items():
         available_supply_mol_s = max(
             float(record["available_supply_mol_s"])

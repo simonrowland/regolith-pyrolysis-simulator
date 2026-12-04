@@ -661,10 +661,12 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
     # predict this residual (lunar 0.785 of the old pin, mars 3.95 times).
     # Atom-ledger mass balance stays within 5e-12 percent.
     expected_closure_error_pct = {
-        # b-1338 fold12. Same residual as the fold11 studio obtain after
-        # the cover-oxygen duct law. The pipe-cap fold and the Na drain
-        # did not move it.
-        "lunar_mare_low_ti": 1.4449537492418734e-06,
+        # b-1338 fold15. The chamber total, not the vapour-partial sum,
+        # is the condenser operating pressure, so committed SiO and this
+        # residual both move. Percent. Green 1.664998945735705e-6, 5bda
+        # 1.4449537492418734e-6, this tip 1.5431667157208458e-6.
+        # Tolerance stays rel 1e-9.
+        "lunar_mare_low_ti": 1.5431667157208458e-06,
         # r3's melt-to-headspace clamp advances fO2 only for oxygen committed
         # from reservoir.fo2_buffer; the unbacked remainder is held and the
         # resulting subtraction residual is reported by the production resolver.

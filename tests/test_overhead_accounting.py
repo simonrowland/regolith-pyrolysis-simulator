@@ -5,6 +5,7 @@ import pytest
 
 import simulator.evaporation as evaporation_module
 from simulator.accounting import AccountingError, MaterialLot
+from simulator.campaigns import C2A_STAGED_PN2_SWEEP_MIN_MBAR
 from simulator.condensation import CondensationRouteResult
 from simulator.core import PyrolysisSimulator
 from simulator.melt_backend.base import InternalAnalyticalBackend
@@ -1877,8 +1878,21 @@ def test_next_tick_p_bulk_uses_upstream_headspace_after_near_total_capture(
     assert configured_inlet_partials[-1]["Fe"] * 100.0 == pytest.approx(
         sim._surface_backpressure_partials_Pa["Fe"]
     )
+    # The condenser operating pressure is the chamber total, not the
+    # species-inlet sum. This C2A step's requested pressure is
+    # free-molecular, so the melt total becomes the Knudsen floor
+    # C2A_STAGED_PN2_SWEEP_MIN_MBAR and the transport pressure is that
+    # floor. Green and 5bda set overhead equal to the inlet sum. The
+    # inlet stays the surface partial, and it is the value P_bulk
+    # reads below, not the floor.
+    species_sum_mbar = sum(configured_inlet_partials[-1].values())
+    assert sim.melt.p_total_mbar == pytest.approx(C2A_STAGED_PN2_SWEEP_MIN_MBAR)
     assert sim.condensation_model.overhead_pressure_mbar == pytest.approx(
-        sum(configured_inlet_partials[-1].values())
+        sim.melt.p_total_mbar
+    )
+    assert sim.condensation_model.overhead_pressure_mbar > species_sum_mbar
+    assert sim._surface_backpressure_partials_Pa["Fe"] != pytest.approx(
+        sim.condensation_model.overhead_pressure_mbar * 100.0
     )
 
     # Both projections are mbar: the upstream value is not a converted

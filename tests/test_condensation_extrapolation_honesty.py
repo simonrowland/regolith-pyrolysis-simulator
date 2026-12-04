@@ -424,7 +424,14 @@ def test_predict_flag_invalid_wall_input_is_typed_and_terminal(monkeypatch, inva
         allow_fallback_vapor=True, allow_unmeasured_alpha_fallback=True,
     )
     execution = RunExecutor().execute(run._session_config())
-    assert execution.status == "failed"
+    # d-460: missing or NaN Antoine B is invalid input. Surface
+    # backpressure cannot evaluate Mg Psat, so the hour ends as the
+    # typed flux refusal. The published message is that deposition
+    # refusal (class and pure_component_antoine.B), not the reason token.
+    assert execution.status == "refused", (
+        f"{execution.reason} | {execution.error_message} | "
+        f"{type(execution.failure_exception).__name__}"
+    )
     assert len(execution.snapshots) == 0
     assert "DepositionInputRefusal" in execution.error_message
     assert "pure_component_antoine.B" in execution.error_message
@@ -500,15 +507,18 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
             assert tuple(record["valid_range_K"]) == (864.0, 2499.0)
             assert "24%" in str(record.get("notice") or "")
         assert "Al2" not in refused
-        # d-019 predicts Al2 wall saturation by continuing the nearest cited
-        # thermochemistry record and carries the out-of-range authority flag.
-        al2_wall = wall["wall_saturation_pressure_extrapolations_by_species"]["Al2"]
-        assert any(
-            record["authority_level"] == "extrapolated"
-            and record["reason"] == "wall_condensation_thermo_extrapolated"
-            and record["valid_range_K"]
-            for record in al2_wall.values()
-        ), al2_wall
+        # Green stored an extrapolated Al2 wall-thermo notice, so the wall
+        # law ran. 5bda and this tip (studio KeyError at this lookup) have
+        # no Al2 key, and the refusal map also has none. The route calls
+        # the wall law only when flowing supply is above 1e-15 kg/h.
+        # Al2's source is 2 AlO1.5(l) -> Al2(g) + 1.5 O2, pO2 exponent
+        # -1.5 (data/vapor_pressures.yaml). The surface-oxygen partial,
+        # cover plus coproduct, lowers that equilibrium until the hour
+        # publishes no Al2 flux, so there is no wall evaluation and no
+        # notice to invent.
+        assert "Al2" not in wall[
+            "wall_saturation_pressure_extrapolations_by_species"
+        ]
     assert document["per_hour_summary"][0]["T_C"] == 2200.0
     if hours == 24:
         assert not any(record.get("refusal_type") == "DepositionInputRefusal"

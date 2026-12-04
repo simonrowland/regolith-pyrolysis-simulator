@@ -89,7 +89,11 @@ def test_condensation_operating_conditions_keep_gas_and_wall_temperatures_distin
 
     assert configured["gas_temperature_C"] == pytest.approx(1450.0)
     assert configured["wall_temperature_C"] == pytest.approx(900.0)
-    assert configured["overhead_pressure_mbar"] == pytest.approx(1.0)
+    # Chamber total is the transport pressure, 2.0 mbar. The species
+    # inlet stays the surface partial, 100 Pa = 1.0 mbar. Green and
+    # 5bda published that partial as the condenser operating pressure.
+    # Dalton: P_total >= sum(p_i), so the operating pressure is 2.0.
+    assert configured["overhead_pressure_mbar"] == pytest.approx(2.0)
     assert configured["species_partial_pressures_mbar"] == {"SiO": 1.0}
     assert configured["pipe_segment_temperatures_C"] == {
         "duct_a": 850.0,

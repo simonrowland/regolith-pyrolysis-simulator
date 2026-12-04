@@ -4007,12 +4007,17 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             for species, pressure in surface_partials_Pa.items()
             if float(pressure) > 0.0 or str(species) in condensable_flux_species
         }
-        # Premise: surface_partials_mbar are the same-step vapour
-        # partials. The chamber total is the transport pressure, and
-        # Dalton requires P_total >= sum(p_i). Algebra: publish
-        # max(transport pressure, sum of partials), in mbar. Limit: a
-        # 10 mbar chamber with trace vapour stays at 10 mbar; using the
-        # partial sum alone publishes that sum as the wall total.
+        # Two quantities. surface_partials_mbar is the same-step
+        # surface-balance vector: condenser species inlet, and the only
+        # map copied into the headspace the next tick's P_bulk reads.
+        # overhead_pressure_mbar is the chamber total: Knudsen number,
+        # regime, conductance, and the condenser operating pressure
+        # (wall total_pressure_pa). Dalton requires P_total >= sum(p_i).
+        # Algebra: chamber total = max(transport pressure, sum of
+        # partials), in mbar. A 10 mbar chamber with trace vapour stays
+        # at 10 mbar. Publishing the partial sum as that total collapses
+        # the wall pressure onto the vapour. The partials are not
+        # replaced by the total.
         vapour_partial_sum_mbar = sum(surface_partials_mbar.values())
         chamber_total_mbar = max(
             float(transport['pressure_mbar']),

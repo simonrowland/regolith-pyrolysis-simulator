@@ -6637,10 +6637,13 @@ class EvaporationMixin:
                 )
                 if pressure > 0.0
             }
-            # Same Dalton total as the hourly condenser setup: the
-            # transport pressure is the chamber total, and the surface
-            # partials are only the vapour part. Units mbar. A trace
-            # vapour under a 10 mbar command must not become the total.
+            # Same split as the hourly condenser setup. The surface
+            # partials are the species inlet only. The chamber total,
+            # max(transport pressure, sum of partials), is what Knudsen
+            # number, regime, and the condenser operating pressure read.
+            # Units mbar. A trace vapour under a 10 mbar command must
+            # not become that total, and the total must not be written
+            # back into a species partial.
             vapour_partial_sum_mbar = sum(surface_partials_mbar.values())
             chamber_total_mbar = max(
                 float(transport['pressure_mbar']),

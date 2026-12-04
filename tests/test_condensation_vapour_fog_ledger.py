@@ -32,7 +32,12 @@ _LEDGER_DIGEST = {
     "mars_c2a_18h_declared_carbon": (
         "ac611224a755ad99d474794ccc36c5ef73ea47748e75d6e3affd574c15207d9c"
     ),
-    "ci_c2a_18h": "4a46c2783fa6027b1a70d5c8283ce74c98e5c0e492f87d7221af1d87cedcd748",
+    # ci moved when the condenser operating pressure became the chamber
+    # total. Green 4a46c2783fa6027b1a70d5c8283ce74c98e5c0e492f87d7221af1d87cedcd748,
+    # 5bda aa1178c68d3314def95b3f3fbf47124f7f720477e7b43594b2089051e48bd79b,
+    # this tip ddf7e34074c1f033d2751dd5c56c280986ef5b26fd88056a0c775f2c235102d0.
+    # lunar_c0 and mars_c2a already failed at green and stay pinned.
+    "ci_c2a_18h": "ddf7e34074c1f033d2751dd5c56c280986ef5b26fd88056a0c775f2c235102d0",
     "lunar_c0_24h": "4cc08d07f14f337cf710ebe4dce80dffa4f46ae9f68193fd0dd1d70b2ad74038",
 }
 
