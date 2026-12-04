@@ -4900,7 +4900,7 @@ class EvaporationMixin:
             self, flux_overlay_report
         )
         vapor_pressures = control_vapor_pressures
-        if not vapor_pressures:
+        if requested_species_ids is not None and not requested_species_ids:
             no_request_diagnostic = {
                 **dict(outcome.evidence),
                 'evaporation_flux_kg_hr': {},

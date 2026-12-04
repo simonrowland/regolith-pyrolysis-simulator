@@ -7988,6 +7988,7 @@ def _run_interpolation_class_guard_hour(
     replay_interpolation_into_flux: bool = False,
     run_step: bool = True,
     temperature_C: float = 1500.0,
+    interpolation_pO2_bar: float = 1.0e-8,
 ) -> tuple[Any, Any, int]:
     sim = _build_pt0_sim(store)
     if store.read_only_base_db_path is not None:
@@ -8047,6 +8048,11 @@ def _run_interpolation_class_guard_hour(
     publish_live_backend_admission(backend)
     sim.start_campaign(CampaignPhase.C2A_STAGED)
     sim.melt.temperature_C = float(temperature_C)
+    sim._commanded_pO2_bar = lambda: float(interpolation_pO2_bar)
+    sim._headspace_transport_pO2_bar = lambda: float(interpolation_pO2_bar)
+    sim._vapor_pressure_dispatch_pO2_bar = (
+        lambda: float(interpolation_pO2_bar)
+    )
     seed_gate_curve_memo_record(
         sim,
         {
@@ -8096,8 +8102,12 @@ def _capture_interpolation_class_guard_neighbors(
     store: PT0DeterminismStore,
     *,
     query_temperature_C: float,
+    interpolation_pO2_bar: float = 1.0e-8,
+    expected_refusal_reason: str | None = None,
 ) -> None:
     """Capture real equilibrium rows on either side of the query temperature."""
+    import simulator.reduced_real_cache_interpolation as interpolation
+
     store.cache_tier_ceiling = "cached_exact"
     for temperature_C in (
         query_temperature_C - 1.0,
@@ -8107,8 +8117,40 @@ def _capture_interpolation_class_guard_neighbors(
             store,
             run_step=False,
             temperature_C=temperature_C,
+            interpolation_pO2_bar=interpolation_pO2_bar,
         )
         candidate_sim._get_equilibrium()
+    query_sim, _, _ = _run_interpolation_class_guard_hour(
+        store,
+        run_step=False,
+        temperature_C=query_temperature_C,
+        interpolation_pO2_bar=interpolation_pO2_bar,
+    )
+    query_key = store._equilibrium_key(query_sim)
+    assert store.persistent_store is not None
+    candidates = store.persistent_store.list_interpolation_candidates(
+        artifact="equilibrium_post_record",
+        replay_scope_sha256=interpolation.replay_scope_for_interpolation(
+            query_key
+        ),
+        exclude_key_hash=_key_hash(query_key),
+    )
+    neighbors = interpolation.greedy_nearest_neighbors(query_key, candidates)
+    assert len(neighbors) == 2
+    gate = interpolation.interpolation_validity_gate(query_key, neighbors)
+    if expected_refusal_reason is None:
+        for neighbor in neighbors:
+            budget = rrd.physics_control_rung_error_budget(
+                query_key,
+                neighbor["key"],
+                "h30c",
+                source_payload=neighbor.get("payload"),
+            )
+            assert budget["accepted"] is True, budget
+        assert gate["accepted"] is True, gate
+    else:
+        assert gate["accepted"] is False, gate
+        assert gate["refusal_reason"] == expected_refusal_reason, gate
 
 
 def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
@@ -8327,6 +8369,37 @@ def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
 
     assert bypasses == [sim]
     assert sim.backend.calls > backend_calls_before
+
+
+def test_interpolation_class_guard_refuses_si_knee_pO2(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    """The same cache interpolation flow refuses to coarsen across the SiO knee."""
+    _install_interpolation_test_binding_receipt(tmp_path, monkeypatch)
+    cold_store = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / "interpolation-class-knee-neighbors.sqlite",
+    )
+    _capture_interpolation_class_guard_neighbors(
+        cold_store,
+        query_temperature_C=1500.0,
+        interpolation_pO2_bar=1.0e-9,
+        expected_refusal_reason="pO2_knee_bucket",
+    )
+    warm_store = PT0DeterminismStore(
+        "capture",
+        db_path=tmp_path / "interpolation-class-knee-warm.sqlite",
+        read_only_base_db_path=cold_store.persistent_path,
+    )
+    sim, _, _ = _run_interpolation_class_guard_hour(
+        warm_store,
+        run_step=False,
+        temperature_C=1500.0,
+        interpolation_pO2_bar=1.0e-9,
+    )
+
+    assert warm_store.cached_equilibrium(sim, flux_consumer=False) is None
 
 
 def test_tier_ceiling_cached_exact_refuses_physics_bucket_hit(tmp_path: Path) -> None:
