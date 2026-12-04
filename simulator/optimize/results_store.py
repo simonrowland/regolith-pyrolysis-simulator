@@ -320,6 +320,52 @@ class ResultStore:
         result_blob = _result_blob(scored_result)
         corpus_version = current_corpus_version()
         def write(conn: sqlite3.Connection) -> None:
+            column_limit_bytes = _result_column_limit_bytes(conn)
+            data_digests_json = _checked_result_column_text(
+                "data_digests",
+                _canonical_json(eval_spec.data_digests),
+                column_limit_bytes,
+            )
+            result_scope_json_value = _checked_result_column_text(
+                "result_scope",
+                result_scope_json(eval_spec),
+                column_limit_bytes,
+            )
+            objective_json = _json_dump_column(
+                "objectives",
+                objectives,
+                column_limit_bytes,
+            )
+            feasibility_margins_json = _json_dump_column(
+                "feasibility_margins",
+                _serialize_margins(scored_result.feasibility_margins),
+                column_limit_bytes,
+            )
+            failing_gates_json = _json_dump_column(
+                "failing_gates",
+                list(scored_result.failing_gates),
+                column_limit_bytes,
+            )
+            result_blob_json = _json_dump_column(
+                "result_blob",
+                result_blob,
+                column_limit_bytes,
+            )
+            run_reference_json = _json_dump_column(
+                "run_reference",
+                _serialize_run_reference(scored_result.run_reference),
+                column_limit_bytes,
+            )
+            eval_spec_json = _json_dump_column(
+                "eval_spec",
+                _serialize_eval_spec(eval_spec),
+                column_limit_bytes,
+            )
+            notes_json = _json_dump_column(
+                "notes",
+                list(scored_result.notes),
+                column_limit_bytes,
+            )
             conn.execute(
                 """
                 INSERT INTO results (
@@ -359,22 +405,22 @@ class ResultStore:
                     eval_spec.fidelity,
                     eval_spec.code_version,
                     corpus_version,
-                    _canonical_json(eval_spec.data_digests),
-                    result_scope_json(eval_spec),
+                    data_digests_json,
+                    result_scope_json_value,
                     int(scored_result.feasible),
                     (
                         scored_result.failure_category.value
                         if scored_result.failure_category is not None
                         else None
                     ),
-                    _json_dump(objectives),
-                    _json_dump(_serialize_margins(scored_result.feasibility_margins)),
-                    _json_dump(list(scored_result.failing_gates)),
+                    objective_json,
+                    feasibility_margins_json,
+                    failing_gates_json,
                     scored_result.candidate_id,
-                    _json_dump(result_blob),
-                    _json_dump(_serialize_run_reference(scored_result.run_reference)),
-                    _json_dump(_serialize_eval_spec(eval_spec)),
-                    _json_dump(list(scored_result.notes)),
+                    result_blob_json,
+                    run_reference_json,
+                    eval_spec_json,
+                    notes_json,
                     created_at,
                 ),
             )
@@ -1866,7 +1912,62 @@ def _canonical_json(value: Any) -> str:
 
 
 def _json_dump(value: Any) -> str:
-    return json.dumps(value, sort_keys=True, separators=(",", ":"), allow_nan=False)
+    return _result_json_encoder().encode(value)
+
+
+def _result_json_encoder() -> json.JSONEncoder:
+    return json.JSONEncoder(
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    )
+
+
+def _result_column_limit_bytes(conn: sqlite3.Connection) -> int:
+    return int(conn.getlimit(sqlite3.SQLITE_LIMIT_LENGTH))
+
+
+def _checked_result_column_text(
+    column: str,
+    value: str,
+    limit_bytes: int,
+) -> str:
+    size_bytes = len(value.encode("utf-8"))
+    if size_bytes > limit_bytes:
+        _reject_result_column_size(column, size_bytes, limit_bytes)
+    return value
+
+
+def _json_dump_column(
+    column: str,
+    value: Any,
+    limit_bytes: int,
+) -> str:
+    encoder = _result_json_encoder()
+    chunks: list[str] = []
+    size_bytes = 0
+    exceeds_limit = False
+    for chunk in encoder.iterencode(value):
+        size_bytes += len(chunk.encode("utf-8"))
+        if size_bytes > limit_bytes:
+            exceeds_limit = True
+            chunks.clear()
+        elif not exceeds_limit:
+            chunks.append(chunk)
+    if exceeds_limit:
+        _reject_result_column_size(column, size_bytes, limit_bytes)
+    return "".join(chunks)
+
+
+def _reject_result_column_size(
+    column: str,
+    size_bytes: int,
+    limit_bytes: int,
+) -> None:
+    raise ResultStoreWriteRejected((
+        "result_column_payload_too_large: "
+        f"column={column} size_bytes={size_bytes} limit_bytes={limit_bytes}",
+    ))
 
 
 def _json_load(value: str) -> Any:
