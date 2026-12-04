@@ -33,6 +33,16 @@ fidelity_samples:
     published_page: 35
     table: II
     row: '8'
+- path: species.Na4FeO3.observations[dai_1984_table2_na4feo3_heat_evolution_average].values.value
+  value: '625968'
+  reviewed_by: w1204b1373
+  reviewed_on: '2026-12-04'
+  locator:
+    page: 4
+    pdf_page_index: 3
+    published_page: 35
+    table: II
+    row: '12'
 - path: species.Na2Fe2O4.observations[dai_1984_table3_na2fe2o4_gibbs_from_oxides].values.table_cell_as_printed
   value: -86000 - 61.89T
   locator:
@@ -2031,6 +2041,7 @@ species:
           and simulator/battery/enums.py::Quantity.PARTIAL_MOLAR_ENTHALPY.
         value: '345600'
         value_as_printed: '345600'
+        flag: printed_value_inconsistent_with_printed_average
         substance_as_printed: Na2FeO2
         reaction_as_printed: Na2FeO2(s) + 4HCl(6M,aq) = 2NaCl(aq) + FeCl2(aq) + 2H2O(l)
         T_C: '40'
@@ -2172,10 +2183,13 @@ species:
         confidence_level: not_stated
         reaction_as_printed: Na2FeO2(s) + 4HCl(6M,aq) = 2NaCl(aq) + FeCl2(aq) + 2H2O(l)
         T_C: '40'
-        source_consistency_note: The rendered fourth-cell series includes 345600;
-          the arithmetic mean of all four printed cells does not equal the printed
-          average 307691. Both are preserved as printed; no averaging correction is
-          inferred.
+        source_consistency_note: >-
+          The 600 dpi render reads the fourth heat-evolution cell as 345600. The four
+          printed observations average 317689 J/mol, not 307691. Replacing 345600
+          with 305600 would give 307689, 2 J/mol below the reported average; Eq.
+          (21) would then give -119108 J/mol, 2 J/mol from its printed -119106.
+          Eqs. (21) and (27) carry the reported 307691 into -119106 J/mol exactly.
+          Both readings are retained as printed and the row inconsistency is flagged.
       uncertainty: ±2850 J/mol; confidence level not stated
       derived_from:
       - dai_1984_table2_na2feo2_heat_evolution_1
@@ -2757,12 +2771,20 @@ species:
           and simulator/battery/enums.py::Quantity.PARTIAL_MOLAR_ENTHALPY.
         value: '625968'
         value_as_printed: '625968'
+        flag: printed_average_inconsistent_with_printed_observations
         substance_as_printed: Na4FeO3
         reported_average_as_printed: '625968'
         uncertainty_as_printed: ±8210 J/mol
         confidence_level: not_stated
         reaction_as_printed: Na4FeO3(s) + 6HCl(6M,aq) = 4NaCl(aq) + FeCl2(aq) + 3H2O(l)
         T_C: '40'
+        source_consistency_note: >-
+          The two printed readings average (632633 + 619441) / 2 = 626037 J/mol,
+          69 above the reported 625968; this cannot be explained by rounding the
+          printed integer readings. Eqs. (22) and (28), and Table III row 3, carry
+          the reported value into -147988 J/mol, while Eq. (34) separately prints
+          -147998 J/mol. Both readings and the reported average are retained as
+          printed; no individual-cell correction is inferred.
       uncertainty: ±8210 J/mol; confidence level not stated
       derived_from:
       - dai_1984_table2_na4feo3_heat_evolution_1
