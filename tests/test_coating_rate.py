@@ -693,7 +693,8 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # IA stateless: the 7 hour-16 certified-gamma certificates carry hour/window_K/composition_window_L1 = null (21 leaves);
         # the history-dependent cap-step seam notice is gone (1 notice); 2 keys reordered; 0 numeric leaves changed. Payload = runner C0 fixture bytes.
         # Recomputed with produce_coating_golden on the merged production tree.
-        "40d9f252b545ebbaac0a695359406133e02368cd06b0180a0de5b3ee8ead7698"
+        # fold10: post wall-supply publish, studio produce_coating_golden.
+        "e3f5111737e7b5897fab8954214e18f59dce55a775c531583a6d12321db26dd3"
     )
 
 

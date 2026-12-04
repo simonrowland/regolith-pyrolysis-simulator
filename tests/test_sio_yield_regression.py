@@ -1293,6 +1293,71 @@ def test_pipe_conductance_fail_closes_on_nonphysical_absolute_temperature():
     assert model._pipe_conductance(100.0, -274.0) == 0.0
 
 
+def _series_depletion_factor(k_per_hr: float) -> float:
+    """Mean of exp(-k t) over one hour. Independent of the solver expm1.
+
+    Premise: a first-order parent draw has rate raw * exp(-k t).
+    Algebra: the hour mean is sum_n (-k)^n / (n+1)!. Units: k is 1/h
+    and the factor is dimensionless. Limit: k = 0 gives 1.
+    """
+
+    if k_per_hr == 0.0:
+        return 1.0
+    total = 0.0
+    term = 1.0
+    for n in range(0, 64):
+        total += term
+        term *= -k_per_hr / (n + 2)
+        if abs(term) <= 1.0e-18 * max(1.0, abs(total)):
+            break
+    return total
+
+
+def _parent_depletion_factor(sim, cleaned_kg, terms, parent_oxide: str) -> float:
+    """Series factor for every solve species that draws ``parent_oxide``."""
+
+    from simulator.accounting.formulas import resolve_species_formula
+    from simulator.evaporation import (
+        _evaporation_stoich,
+        _vapour_debit_floor_kg_hr,
+    )
+
+    available = float(cleaned_kg.get(parent_oxide, 0.0))
+    if available <= 0.0:
+        raise AssertionError(f"no {parent_oxide} inventory before the tick")
+    floor = float(_vapour_debit_floor_kg_hr())
+    vapors = sim.vapor_pressures
+    registry = sim.species_formula_registry
+    draw_kg_hr = 0.0
+    for species, term in terms.items():
+        if not isinstance(term, dict) or "q_mol_s" not in term:
+            continue
+        raw_kg_hr = (
+            float(term["q_mol_s"])
+            * resolve_species_formula(str(species), registry).molar_mass_kg_per_mol()
+            * 3600.0
+        )
+        if raw_kg_hr <= floor:
+            continue
+        sp_data = {}
+        for section in ("metals", "oxide_vapors"):
+            block = vapors.get(section) or {}
+            if isinstance(block, dict) and isinstance(block.get(species), dict):
+                sp_data = block[species]
+                break
+        if not sp_data:
+            continue
+        stoich = _evaporation_stoich(str(species), sp_data, registry)
+        if stoich["parent_oxide"] != parent_oxide:
+            continue
+        if float(stoich.get("O2_per_product_kg") or 0.0) < -1.0e-12:
+            raise AssertionError(f"{species} consumes oxygen; parent factor is not the whole commit")
+        draw_kg_hr += raw_kg_hr * float(stoich["oxide_per_product_kg"])
+    if draw_kg_hr <= 0.0:
+        return 1.0
+    return _series_depletion_factor(draw_kg_hr / available)
+
+
 def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     """The pO2 lever suppresses SiO via the 1/sqrt(pO2) Ellingham factor.
 
@@ -1359,6 +1424,12 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
             )
 
         initial_si_mol = _si_product_mol_total()
+        cleaned_before = {
+            str(oxide): float(kg)
+            for oxide, kg in sim.atom_ledger.kg_by_account(
+                "process.cleaned_melt"
+            ).items()
+        }
         snapshot = sim.step()
         si_mol = max(0.0, _si_product_mol_total() - initial_si_mol)
         from simulator.state import MOLAR_MASS
@@ -1379,13 +1450,15 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
             )
             or 0.0
         )
+        sio_term = dict(terms.get("SiO") or {})
         return (
             si_mol * si_molar_mass_kg_mol,
             float(sim._surface_backpressure_partials_Pa["O2"]) / 1.0e5,
             float(series["P_eq_Pa"]),
             committed_kg_hr,
-            dict(terms.get("SiO") or {}),
+            sio_term,
             sio_record,
+            _parent_depletion_factor(sim, cleaned_before, terms, "SiO2"),
         )
 
     # pO2 ~vacuum: tiny floor, near hard-vacuum suppression.
@@ -1396,6 +1469,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         low_committed_kg_hr,
         low_term,
         low_record,
+        low_depletion,
     ) = _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
     # pO2 = 1 mbar: the lever asserts the 1/sqrt(pO2) Ellingham suppression.
     (
@@ -1405,6 +1479,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
         high_committed_kg_hr,
         high_term,
         high_record,
+        high_depletion,
     ) = _evolved_sio_kg_one_tick(pO2_mbar=1.0)
 
     # Premise: the SiO source row declares pO2_exponent=-1/2, so at equal
@@ -1448,11 +1523,18 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     _assert_solve_used_exponent(high_term, high_record)
     assert low_committed_kg_hr > 0.0
     assert high_committed_kg_hr > 0.0
-    # Committed SiO mass-flow ratio, not the published P_eq ratio. Same
-    # species, so kg/h and mol/s ratios match when the commit is the
-    # inner flow.
+    # Premise: the committed SiO rate is the inner flow times the SiO2
+    # depletion factor. The ticks draw the parent at different k, so
+    # committed_high/committed_low = (q_high/q_low) * (f_high/f_low).
+    # Algebra: f is the one-hour mean of exp(-k t), from the series above,
+    # using every solve species that draws SiO2. Units: kg/h over kg/h.
+    # Limit: equal k gives f_high/f_low = 1 and the two ratios match.
+    # The tolerance stays 1e-8.
+    assert low_depletion > 0.0
+    assert high_depletion > 0.0
     assert high_committed_kg_hr / low_committed_kg_hr == pytest.approx(
-        float(high_term["q_mol_s"]) / float(low_term["q_mol_s"]),
+        (float(high_term["q_mol_s"]) / float(low_term["q_mol_s"]))
+        * (high_depletion / low_depletion),
         rel=1.0e-8,
     )
     assert o2_mode < no_suppress, (

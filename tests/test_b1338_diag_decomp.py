@@ -20,8 +20,11 @@ the oxygen partial are the nested solve's own values. The identity
 then compares that product with the committed q. ``q_inner`` is the
 flow the closed form committed. A miss against q_inner is
 ``identity_open_on_solve_terms``. A miss only against the committed q
-is ``committed_q_not_inner_closed_form``. Without those terms the
-line still rebuilds K and C from the partial map.
+is the parent-inventory depletion factor when
+``committed/inner`` matches that factor to 1e-9. The factor is the
+power series for the mean of exp(-k t) over one hour, not the
+solver's expm1. Without those terms the line still rebuilds K and C
+from the partial map.
 """
 
 from __future__ import annotations
@@ -79,7 +82,7 @@ _SEGMENT_KEY = re.compile(
     r"^(?:stage[_-]?\d+[a-z]?|.*segment.*|pipe(?:[_-].+)?)$",
     re.IGNORECASE,
 )
-_MESSAGE_LIMIT = 3900
+_MESSAGE_LIMIT = 60000
 
 
 def _num(value):
@@ -249,6 +252,13 @@ def _freeze(sim, flux):
         film = _num(context.get("film_pressure_Pa"))
     rates = _float_map(getattr(flux, "species_kg_hr", None))
     p_mbar = _num(getattr(melt, "p_total_mbar", None))
+    closed_terms = _term_map(diagnostic.get("closed_form_terms"))
+    draws, debit_floor = _supply_draws(sim, records, closed_terms)
+    melt_kg = {}
+    ledger = getattr(sim, "atom_ledger", None)
+    reader = getattr(ledger, "kg_by_account", None)
+    if callable(reader):
+        melt_kg = _float_map(reader("process.cleaned_melt"))
     return {
         "records": records,
         "partials": _float_map(diagnostic.get("partial_pressures_Pa")),
@@ -267,7 +277,16 @@ def _freeze(sim, flux):
         "iterations": diagnostic.get("iterations"),
         "residual_Pa": _num(diagnostic.get("residual_Pa")),
         "status": diagnostic.get("status"),
-        "closed_form_terms": _term_map(diagnostic.get("closed_form_terms")),
+        "closed_form_terms": closed_terms,
+        "draws": draws,
+        "melt_kg": melt_kg,
+        "debit_floor_kg_hr": debit_floor,
+        "host_supply_kg_hr": _float_map(
+            getattr(sim, "_wall_supply_computed_kg_hr", None)
+        ),
+        "published_kg_hr": _float_map(
+            getattr(flux, "published_species_kg_hr", None)
+        ),
     }
 
 
@@ -297,16 +316,43 @@ def _install(monkeypatch, surfaces, steps):
     if step is not None:
 
         def _wrapped_step(self, *args, **kwargs):
+            before_sio2 = None
+            ledger = getattr(self, "atom_ledger", None)
+            reader = getattr(ledger, "kg_by_account", None)
+            if callable(reader):
+                before_sio2 = _num(reader("process.cleaned_melt").get("SiO2"))
             snapshot = step(self, *args, **kwargs)
             try:
                 flux = getattr(snapshot, "evap_flux", None)
                 rates = _float_map(getattr(flux, "species_kg_hr", None))
+                after_sio2 = None
+                parent_eq = None
+                if callable(reader):
+                    after_sio2 = _num(reader("process.cleaned_melt").get("SiO2"))
+                if before_sio2 is not None and after_sio2 is not None:
+                    try:
+                        from simulator.accounting.formulas import (
+                            resolve_species_formula,
+                        )
+
+                        registry = getattr(self, "species_formula_registry", None)
+                        m_sio = resolve_species_formula(
+                            "SiO", registry
+                        ).molar_mass_kg_per_mol()
+                        m_sio2 = resolve_species_formula(
+                            "SiO2", registry
+                        ).molar_mass_kg_per_mol()
+                        if m_sio2 > 0.0:
+                            parent_eq = (before_sio2 - after_sio2) * m_sio / m_sio2
+                    except Exception:
+                        parent_eq = None
                 steps.append(
                     {
                         "hour": getattr(snapshot, "hour", None),
                         "T_C": _num(getattr(snapshot, "temperature_C", None)),
                         "total_kg_hr": _num(getattr(flux, "total_kg_hr", None)),
                         "rates_kg_hr": rates,
+                        "parent_eq_kg": _num(parent_eq),
                     }
                 )
             except Exception as exc:
@@ -386,6 +432,114 @@ def _identity_rel(product, ratio):
     scale = max(abs(product), abs(ratio))
     rel = 0.0 if scale == 0.0 else abs(product - ratio) / scale
     return ("ok" if rel <= 1.0e-9 else "FAIL"), rel
+
+
+def _series_depletion_factor(k_per_hr):
+    """Mean of exp(-k t) on a one-hour step, as a power series.
+
+    Premise: the parent draw is first order, so the rate at t hours is
+    raw * exp(-k t). Algebra: the committed rate is the integral mean
+    sum_n (-k)^n / (n+1)!. This series does not call expm1. Units: k is
+    1/h and the sum is dimensionless. Limit: k = 0 leaves the factor 1.
+    """
+
+    if k_per_hr is None or not math.isfinite(k_per_hr) or k_per_hr < 0.0:
+        return None
+    if k_per_hr == 0.0:
+        return 1.0
+    total = 0.0
+    term = 1.0
+    for n in range(0, 64):
+        total += term
+        term *= -k_per_hr / (n + 2)
+        if abs(term) <= 1.0e-18 * max(1.0, abs(total)):
+            break
+    return total
+
+
+def _supply_draws(sim, records, terms):
+    """Inner kg/h draws that clear the debit floor, with parent stoich."""
+
+    try:
+        from simulator.evaporation import (
+            _evaporation_stoich,
+            _vapour_debit_floor_kg_hr,
+        )
+    except ImportError:
+        return [], None
+    floor = float(_vapour_debit_floor_kg_hr())
+    molar = {
+        record.get("species"): record.get("molar_mass_kg_mol")
+        for record in records
+        if record.get("species")
+    }
+    vapors = getattr(sim, "vapor_pressures", None) or {}
+    registry = getattr(sim, "species_formula_registry", None)
+    draws = []
+    for species, term in terms.items():
+        q_inner = term.get("q_mol_s")
+        mass = molar.get(species)
+        if q_inner is None or mass is None or mass <= 0.0:
+            continue
+        raw_kg_hr = float(q_inner) * float(mass) * 3600.0
+        if raw_kg_hr <= floor:
+            continue
+        sp_data = {}
+        for section in ("metals", "oxide_vapors"):
+            block = vapors.get(section) or {}
+            if isinstance(block, dict) and isinstance(block.get(species), dict):
+                sp_data = block[species]
+                break
+        if not sp_data:
+            continue
+        stoich = _evaporation_stoich(str(species), sp_data, registry)
+        draws.append(
+            {
+                "species": str(species),
+                "parent": str(stoich["parent_oxide"]),
+                "raw_kg_hr": raw_kg_hr,
+                "oxide_per": float(stoich["oxide_per_product_kg"]),
+                "o2_per": float(stoich.get("O2_per_product_kg") or 0.0),
+            }
+        )
+    return draws, floor
+
+
+def _depletion_factor(capture, species):
+    """Independent parent factor for one committed species.
+
+    Returns (factor, k_per_hr, parent). Oxygen consumption is not this
+    factor; a consuming row stays unmeasured so it cannot be signed off
+    as the parent integral.
+    """
+
+    draws = capture.get("draws") or ()
+    mine = None
+    for draw in draws:
+        if draw.get("species") == species:
+            mine = draw
+            break
+    if mine is None:
+        return None, None, None
+    parent = mine.get("parent")
+    available = (capture.get("melt_kg") or {}).get(parent)
+    if parent is None or available is None or available <= 0.0:
+        return None, None, parent
+    if float(mine.get("o2_per") or 0.0) < -1.0e-12:
+        return None, None, parent
+    total_draw = 0.0
+    for draw in draws:
+        if draw.get("parent") != parent:
+            continue
+        raw = draw.get("raw_kg_hr")
+        oxide = draw.get("oxide_per")
+        if raw is None or oxide is None:
+            return None, None, parent
+        total_draw += float(raw) * float(oxide)
+    if total_draw <= 0.0:
+        return 1.0, 0.0, parent
+    k_per_hr = total_draw / float(available)
+    return _series_depletion_factor(k_per_hr), k_per_hr, parent
 
 
 def _decompose(capture, species, snap_kg_hr):
@@ -512,9 +666,33 @@ def _decompose(capture, species, snap_kg_hr):
     if use_terms and inner_status == "FAIL":
         identity = "FAIL"
     finding = ""
+    dep_factor, dep_k, dep_parent = _depletion_factor(capture, species)
+    committed_over_inner = None
+    if (
+        q_mol_s is not None
+        and q_inner not in (None, 0.0)
+        and math.isfinite(q_mol_s)
+        and math.isfinite(float(q_inner))
+    ):
+        committed_over_inner = q_mol_s / float(q_inner)
+    dep_status, dep_rel = (
+        _identity_rel(committed_over_inner, dep_factor)
+        if dep_factor is not None
+        else ("unmeasured", None)
+    )
     if use_terms:
         if inner_status == "FAIL":
             finding = " identity_open_on_solve_terms"
+        elif dep_status == "ok":
+            # The operand product matches q_inner. The committed flow is
+            # that inner flow times the parent depletion factor.
+            identity = "ok"
+            finding = " depletion_factor_closes"
+            if species == "SiO":
+                finding += " sio_residue_is_parent_depletion"
+        elif dep_status == "FAIL":
+            identity = "FAIL"
+            finding = " depletion_does_not_close"
         elif identity == "FAIL":
             finding = " committed_q_not_inner_closed_form"
     balance_kg_hr = (capture.get("balance_kg_hr") or {}).get(species)
@@ -541,7 +719,10 @@ def _decompose(capture, species, snap_kg_hr):
     if use_terms:
         solve_note = (
             f" src=solve q_inner={_g(q_inner)}"
-            f" id_inner={inner_status} rel_inner={_g(inner_rel)}{finding}"
+            f" id_inner={inner_status} rel_inner={_g(inner_rel)}"
+            f" committed/inner={_g(committed_over_inner)}"
+            f" dep={_g(dep_factor)} k_per_h={_g(dep_k)} parent={dep_parent or '-'}"
+            f" rel_dep={_g(dep_rel)}{finding}"
         )
     line = (
         f"  {species} K={_g(k_value)} C={_g(conductance)} psink={_g(p_sink)}"
@@ -711,9 +892,160 @@ def _weighted_campaign_line(captures, steps, species, obtained, old):
         compared = weighted / camp
     shown = weighted if n else None
     return (
-        f"  weighted_factors={_g(shown)} weight={_g(weight)} n={n}"
+        f"  tip_flux_weighted_not_green={_g(shown)} weight={_g(weight)} n={n}"
         f" weighted/camp={_g(compared)}"
     )
+
+
+def _hour_trace(label, captures, steps):
+    """Per-hour tip SiO factors. Green hours come from the paired run."""
+
+    lines = [
+        f"  hour_trace {label} tip. q is the committed mol/s, K C Peq are"
+        " the solve terms, dep is the independent parent factor."
+        " green q is not in this process; weight by green kg from the"
+        " paired run at 0ef47e3c09."
+    ]
+    sio_sum = 0.0
+    parent_sum = 0.0
+    parent_n = 0
+    for step in steps:
+        if step.get("capture_error"):
+            lines.append(f"  h=? unmeasured: {step['capture_error']}")
+            continue
+        rate = _num((step.get("rates_kg_hr") or {}).get("SiO"))
+        hour = step.get("hour")
+        capture, match = _match_capture(captures, hour)
+        _line, status, _ratio, _product = _decompose(capture, "SiO", rate)
+        factor, k_per_hr, _parent = _depletion_factor(capture or {}, "SiO")
+        term = ((capture or {}).get("closed_form_terms") or {}).get("SiO") or {}
+        parent_eq = _num(step.get("parent_eq_kg"))
+        if rate is not None:
+            sio_sum += rate
+        if parent_eq is not None:
+            parent_sum += parent_eq
+            parent_n += 1
+        transport = _transport_factor(
+            term.get("K_mol_s_Pa"), term.get("C_mol_s_Pa")
+        )
+        lines.append(
+            f"  h={hour} T={_g(step.get('T_C'))} qkg={_g(rate)}"
+            f" q={_g(term.get('q_mol_s'))} K={_g(term.get('K_mol_s_Pa'))}"
+            f" C={_g(term.get('C_mol_s_Pa'))} Peq={_g(term.get('P_eq_Pa'))}"
+            f" Pref={_g(term.get('P_eq_ref_Pa'))} psink={_g(term.get('p_sink_Pa'))}"
+            f" e={_g(term.get('p_o2_exponent'))} trans={_g(transport)}"
+            f" dep={_g(factor)} k={_g(k_per_hr)} id={status} match={match}"
+            f" parent_eq={_g(parent_eq)}"
+        )
+    lines.append(
+        f"  tip_sio_sum_kg={_full(sio_sum)} tip_parent_eq_sum_kg={_full(parent_sum)}"
+        f" n_parent={parent_n}"
+    )
+    return lines
+
+
+def _mg_supply_line(label, captures):
+    """Hour-1 Mg supply against the 1e-12 kg debit floor."""
+
+    capture = None
+    for item in captures:
+        if item.get("snap_hour") == 1:
+            capture = item
+            break
+    if capture is None and captures:
+        capture = captures[0]
+    if not isinstance(capture, dict):
+        return f"  Mg {label} unmeasured"
+    host = (capture.get("host_supply_kg_hr") or {}).get("Mg")
+    published = (capture.get("published_kg_hr") or {}).get("Mg")
+    debit = (capture.get("rates_kg_hr") or {}).get("Mg")
+    return (
+        f"  Mg {label} h={capture.get('snap_hour')} host_kg_hr={_full(host)}"
+        f" published_kg_hr={_full(published)} debit_kg_hr={_full(debit)}"
+        f" floor_kg_hr={_g(capture.get('debit_floor_kg_hr'))}"
+    )
+
+
+def _c_derivation(capture):
+    """Chapman-Enskog film versus the carrier escape that the solve calls C."""
+
+    lines = [
+        "  C derivation. SiO, 1000 Pa N2, carrier_balance, T=1365 C."
+        " The reported C is the sweep escape, not the gas film."
+    ]
+    try:
+        from simulator.condensation import (
+            DEFAULT_SHERWOOD_LAMINAR,
+            _LENNARD_JONES_PARAMS,
+            _chapman_enskog_d_ab_m2_s,
+            _stirring_enhanced_sherwood,
+        )
+        from simulator.overhead import DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S
+    except ImportError as exc:
+        return [f"  C derivation unmeasured: {type(exc).__name__}: {exc}"]
+    sio = _LENNARD_JONES_PARAMS["SiO"]
+    n2 = _LENNARD_JONES_PARAMS["N2"]
+    temperature_k = 1365.0 + 273.15
+    pressure_pa = 1000.0
+    diffusivity = _chapman_enskog_d_ab_m2_s("SiO", temperature_k, pressure_pa, "N2")
+    sherwood = _stirring_enhanced_sherwood(radial_stir_factor=1.0)
+    # data/setpoints.yaml pipe_diameter_m. The continuum film law uses this
+    # diameter as L in k_g = Sh*D/(L*R*T). It is not a measured thickness.
+    film_length_m = 0.12
+    gas_r = 8.314462618
+    k_mt = sherwood * diffusivity / (film_length_m * gas_r * temperature_k)
+    area = _num((capture or {}).get("area_m2"))
+    if area is None:
+        area = 0.41006003
+    c_film = area * k_mt
+    sweep_b = float(DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S)
+    c_sweep = sweep_b / pressure_pa
+    term = ((capture or {}).get("closed_form_terms") or {}).get("SiO") or {}
+    k_value = _num(term.get("K_mol_s_Pa"))
+    conductance = _num(term.get("C_mol_s_Pa"))
+    record = _record(capture or {}, "SiO") or {}
+    r_interface = record.get("r_interface")
+    r_gas = record.get("r_gas")
+    r_melt = record.get("r_melt") or 0.0
+    film_share = None
+    if (
+        r_interface is not None
+        and r_gas is not None
+        and (r_interface + r_gas + r_melt) > 0.0
+    ):
+        film_share = r_gas / (r_interface + r_gas + r_melt)
+    split = None
+    if (
+        k_value not in (None, 0.0)
+        and conductance is not None
+        and math.isfinite(k_value)
+        and math.isfinite(conductance)
+    ):
+        split = conductance / (k_value + conductance)
+    sigma_ab = (sio[0] + n2[0]) / 2.0
+    epsilon_ab = math.sqrt(sio[1] * n2[1])
+    lines.append(
+        f"  D_SiO-N2={_full(diffusivity)} m2/s T_K={_g(temperature_k)} P_Pa={_g(pressure_pa)}"
+        f" sigma_SiO_A={sio[0]} eps_SiO_K={sio[1]} source=estimated_sparse"
+        f" sigma_N2_A={n2[0]} eps_N2_K={n2[1]} source=BSL_Table_E.1"
+        f" sigma_AB_A={_g(sigma_ab)} eps_AB_K={_g(epsilon_ab)}"
+    )
+    lines.append(
+        f"  Sh={_g(sherwood)} laminar={DEFAULT_SHERWOOD_LAMINAR} radial_stir=1"
+        f" L_m={film_length_m} k_mt_mol_s_m2_Pa={_full(k_mt)}"
+        f" C_film=A*k_mt={_full(c_film)} A_m2={_g(area)}"
+        f" C_sweep=B/P={_full(c_sweep)} B_mol_s={sweep_b}"
+    )
+    lines.append(
+        f"  printed_K={_full(k_value)} printed_C={_full(conductance)}"
+        f" C/(K+C)={_full(split)} film_share_of_series_r={_full(film_share)}"
+        " C/(K+C) is the sweep escape over the film-limited series HK."
+        " The film is r_gas inside K (evaporation_flux continuum branch)."
+        " Green at 0ef47e3c09 has that film and _sio_oxygen_pressure_factor"
+        " and has no carrier C. The one-sided tip factor is C/(K+C) from"
+        " DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S (overhead.py)."
+    )
+    return lines
 
 
 def _campaign_clause(obtained, old, step_ratio, extra):
@@ -869,6 +1201,22 @@ def test_b1338_diag_surface_decomposition(monkeypatch):
                 case_surfaces, case_steps, "SiO", obtained, old_kg
             )
         )
+        lines.append(_mg_supply_line(feedstock_id, case_surfaces))
+        lines.extend(_hour_trace(feedstock_id, case_surfaces, case_steps))
+        if feedstock_id == "lunar_mare_low_ti":
+            lines.extend(_c_derivation(capture))
+        parent_sum = sum(
+            value
+            for item in case_steps
+            if (value := _num(item.get("parent_eq_kg"))) is not None
+        )
+        parent_rel = None
+        if obtained not in (None, 0.0):
+            parent_rel = abs(parent_sum - obtained) / abs(obtained)
+        lines.append(
+            f"  parent_eq_vs_obtained rel={_g(parent_rel)}"
+            f" parent_sum={_full(parent_sum)} obtained={_full(obtained)}"
+        )
         lead.append(
             f"SIO {feedstock_id} obtained/pin={_g(_ratio(obtained, old_kg))}"
             f" SiO_q/q0={_g(ratio)}"
@@ -878,7 +1226,7 @@ def test_b1338_diag_surface_decomposition(monkeypatch):
         f"identity_ok={identity['ok']} identity_fail={identity['FAIL']}"
         f" identity_unmeasured={identity['unmeasured']}"
     )
-    _fail_on_purpose("\n".join([summary, *lead, *lines]))
+    _fail_on_purpose("\n".join([summary, *lead, *lines, "FOOTER " + summary, *lead]))
 
 
 def _coating_digest(payload):

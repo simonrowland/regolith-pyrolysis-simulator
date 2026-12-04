@@ -1924,15 +1924,23 @@ class EvaporationMixin:
             )
             depleted = EvaporationFlux(species_kg_hr=actual_rates)
             depleted.update_totals()
-            # The debit map omits a positive rate at or below the floor.
-            # The wall-supply map keeps it, so a later route can still
-            # publish that species' sticking record.
-            if supply_out and not depletion_overridden:
-                publish_wall_supply_on_flux(
-                    depleted,
+            # route() reads this map before the commit-time publish. The
+            # debit map omits a positive rate at or below 1e-12 kg/h, and
+            # the solve never sees a seed species that missed that floor.
+            # The host map still holds that seed rate. Merge host first,
+            # then this balance's supply, and let the debit layer win so
+            # a committed rate is not replaced by the seed.
+            if not depletion_overridden:
+                computed_supply = wall_supply_rates_kg_hr(
+                    getattr(self, "_wall_supply_computed_kg_hr", None),
                     supply_out,
-                    debit_kg_hr=actual_rates,
                 )
+                if computed_supply:
+                    publish_wall_supply_on_flux(
+                        depleted,
+                        computed_supply,
+                        debit_kg_hr=actual_rates,
+                    )
             return depleted
 
         def _series_refusal(detail: str) -> EvaporationFluxRefusal:
@@ -6384,6 +6392,26 @@ class EvaporationMixin:
         supply_out: dict[str, float] | None = None,
     ) -> dict[str, float]:
         """Pure frozen-inventory transform from raw HK rates to actual rates.
+
+        Premise: one parent oxide is one well-mixed inventory, and every
+        product that clears the debit floor draws it in proportion to its
+        raw rate. The draw is first order, so the instantaneous product
+        rate is raw * exp(-k t), with k = (sum of that parent's draws,
+        kg/h) / (parent mass, kg).
+
+        Algebra: over a step of dt hours the committed rate is the mean,
+        raw * (-expm1(-k*dt) / (k*dt)). The surface step uses dt = 1 h,
+        so committed/raw = -expm1(-k)/k. The product's share of the parent
+        draw cancels, and every product of that parent gets the same factor.
+
+        Units: k is 1/h, dt is h, the factor is dimensionless, and both
+        rates are kg/h.
+
+        Limit: k = 0 (no draw, or no finite inventory in the empty-inventory
+        branch above) gives factor 1, so the committed rate is the raw rate.
+        A second factor runs only when the product consumes oxygen
+        (O2_per_product_kg < -1e-12). Metals and SiO from oxides produce
+        oxygen, so only this parent factor changes their commit.
 
         ``supply_out``, when passed, receives every input species' computed
         post-depletion rate, including a positive rate at or below the
