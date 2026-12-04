@@ -1316,13 +1316,12 @@ def test_source_value_flags_reuse_existing_notice_stratum() -> None:
         flagged_strata,
     )
 
-    notices = _source_value_flag_notices(
+    direct_notices = _source_value_flag_notices(
         {
             "flag": "synthetic_activity_flag",
             "post_quench_flag": True,
             "measurement_stage": "post-quench glass",
             "quench_provenance": "preservation is not explicitly asserted",
-            "points": [{"table3_flag": "** samples containing Cr6+"}],
             "marker_reading_notes": {
                 "overlap_unresolved": [{"flag": "overlap_unresolved"}]
             },
@@ -1330,11 +1329,58 @@ def test_source_value_flags_reuse_existing_notice_stratum() -> None:
         quantity=Quantity.ACTIVITY,
         origin="synthetic-flagged-activity",
     )
-    assert len(notices) == 3
+    chromium_notices = tuple(
+        notice
+        for marker in (
+            "** samples containing Cr6+",
+            "†† samples containing Cr-spinel",
+        )
+        for notice in _source_value_flag_notices(
+            {
+                "table3_flag": marker,
+                "fit_status_as_printed": (
+                    "excluded from authors’ fit because spectra indicate this marker"
+                ),
+            },
+            quantity=Quantity.VALENCE_RATIO,
+            origin=f"synthetic-{marker}",
+        )
+    )
+    composition_gap_notices = _source_value_flag_notices(
+        {
+            "table3_flag": "‡‡ intermediate composition between AD and AD + 15% Mg2SiO4",
+            "fit_status_as_printed": (
+                "composition differs from the named series; kept as an "
+                "unknown-composition measurement"
+            ),
+        },
+        quantity=Quantity.VALENCE_RATIO,
+        origin="synthetic-unknown-composition",
+    )
+    parent_series_notices = _source_value_flag_notices(
+        {
+            "post_quench_flag": True,
+            "points": [
+                {
+                    "table3_flag": "** samples containing Cr6+",
+                    "fit_status_as_printed": "excluded from authors’ fit because spectra indicate Cr6+",
+                }
+            ],
+        },
+        quantity=Quantity.VALENCE_RATIO,
+        origin="synthetic-parent-series",
+    )
+    notices = direct_notices + chromium_notices
+    assert len(direct_notices) == 1
+    assert len(chromium_notices) == 2
+    assert composition_gap_notices == ()
+    assert parent_series_notices == ()
     reasons = {notice.reason for notice in notices}
     assert "source_flagged_less_reliable: flag=synthetic_activity_flag" in reasons
-    assert any("post_quench_flag=true" in reason for reason in reasons)
-    assert any("table3_flag=** samples containing Cr6+" in reason for reason in reasons)
+    assert {
+        "source_flagged_less_reliable: table3_flag=** samples containing Cr6+",
+        "source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel",
+    } <= reasons
     assert all(
         FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata((notice,))
         for notice in notices

@@ -64,6 +64,7 @@ fidelity_samples:
     T_C: '1500'
     slag_designation_as_printed: '0040'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -126,6 +127,7 @@ fidelity_samples:
     T_C: '1525'
     slag_designation_as_printed: '0040'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -188,6 +190,7 @@ fidelity_samples:
     T_C: '1550'
     slag_designation_as_printed: '0040'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -250,6 +253,7 @@ fidelity_samples:
     T_C: '1575'
     slag_designation_as_printed: '0040'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -374,6 +378,7 @@ fidelity_samples:
     T_C: '1500'
     slag_designation_as_printed: '00425'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -436,6 +441,7 @@ fidelity_samples:
     T_C: '1525'
     slag_designation_as_printed: '00425'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -498,6 +504,7 @@ fidelity_samples:
     T_C: '1550'
     slag_designation_as_printed: '00425'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -560,6 +567,7 @@ fidelity_samples:
     T_C: '1575'
     slag_designation_as_printed: '00425'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -684,6 +692,7 @@ fidelity_samples:
     T_C: '1525'
     slag_designation_as_printed: '0045'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -746,6 +755,7 @@ fidelity_samples:
     T_C: '1550'
     slag_designation_as_printed: '0045'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -808,6 +818,7 @@ fidelity_samples:
     T_C: '1575'
     slag_designation_as_printed: '0045'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -932,6 +943,7 @@ fidelity_samples:
     T_C: '1550'
     slag_designation_as_printed: '00475'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -994,6 +1006,7 @@ fidelity_samples:
     T_C: '1575'
     slag_designation_as_printed: '00475'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -1118,6 +1131,7 @@ fidelity_samples:
     T_C: '1550'
     slag_designation_as_printed: '0050'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -1180,6 +1194,7 @@ fidelity_samples:
     T_C: '1575'
     slag_designation_as_printed: '0050'
     admission_status: admitted
+    flag: activity_reference_temperature_assumed
   locator:
     page: 25
     pdf_page_index: 24
@@ -1495,7 +1510,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1575
@@ -1567,7 +1582,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1550
@@ -1696,7 +1711,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1575
@@ -1768,7 +1783,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1550
@@ -1891,7 +1906,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1575
@@ -1963,7 +1978,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1550
@@ -2035,7 +2050,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1525
@@ -2164,7 +2179,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1575
@@ -2236,7 +2251,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1550
@@ -2308,7 +2323,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1525
@@ -2380,7 +2395,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1500
@@ -2503,7 +2518,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1575
@@ -2575,7 +2590,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1550
@@ -2647,7 +2662,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1525
@@ -2719,7 +2734,7 @@ species:
           C, 0.844 at 1550 C, 0.770 at 1525 C, and 0.702 at 1500 C. Algebra: a(T) = a_printed / a_pure_beta_cristobalite(T),
           using this page''s pure row at the same temperature. The 1600 C reference is the printed
           standard, and the divisor is that pure-row cell. Unit check: both factors are dimensionless,
-          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 lowers the activity
+          so the quotient is dimensionless. Sanity: at 1500 C, dividing by 0.702 raises log10(a)
           by 0.153 dex (-log10(0.702)).'
       derived_from:
       - chang_derge_1947_t14_pure_divisor_1500

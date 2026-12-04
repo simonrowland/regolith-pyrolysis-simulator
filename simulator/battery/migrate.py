@@ -10841,21 +10841,15 @@ def _source_value_flag_notices(
     raw_value_flag = values.get("flag")
     if isinstance(raw_value_flag, str) and raw_value_flag.strip():
         flags.append(f"flag={raw_value_flag.strip()}")
-    if values.get("post_quench_flag") is True:
-        details = "; ".join(
-            f"{key}={values[key]}"
-            for key in ("measurement_stage", "quench_provenance")
-            if values.get(key)
-        )
-        flags.append("post_quench_flag=true" + (f"; {details}" if details else ""))
-    points = values.get("points")
-    if isinstance(points, (list, tuple)):
-        for point in points:
-            if not isinstance(point, Mapping):
-                continue
-            table3_flag = point.get("table3_flag")
-            if isinstance(table3_flag, str) and table3_flag.strip():
-                flags.append(f"table3_flag={table3_flag.strip()}")
+    table3_flag = values.get("table3_flag")
+    fit_status = values.get("fit_status_as_printed")
+    if (
+        isinstance(table3_flag, str)
+        and table3_flag.strip()
+        and isinstance(fit_status, str)
+        and fit_status.startswith("excluded from authors’ fit")
+    ):
+        flags.append(f"table3_flag={table3_flag.strip()}")
     return tuple(
         Notice(
             kind=NoticeKind.SOURCE_DISAGREEMENT,
@@ -32322,6 +32316,12 @@ class Migrator:
             if oxygen_applied and refreshed_oxygen.state.is_value:
                 identity = replace(identity, fO2_Pa=refreshed_oxygen.state)
         child_notices = list(notices)
+        if isinstance(raw_item, Mapping):
+            child_notices.extend(
+                _source_value_flag_notices(
+                    raw_item, quantity=q_token_point, origin=point_id
+                )
+            )
         if gas_volume_bases and isinstance(q_token_point, Quantity):
             child_notices.append(
                 Notice(
