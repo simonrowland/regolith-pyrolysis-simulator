@@ -162,7 +162,9 @@ def test_barcza_table_v_values_migrate_with_species_temperature_and_points(tmp_p
         assert row.value.approximate is approximate
         assert row.identity.species.formula == formula
         if observation_id.endswith("_activity"):
-            assert row.identity.phase_role is None
+            assert row.identity.phase_role is not None
+            assert row.identity.phase_role.is_value
+            assert row.identity.phase_role.value.value == role
             assert row.identity.species.phase.value.value == "l"
         else:
             assert row.identity.phase_role.value.value == role
