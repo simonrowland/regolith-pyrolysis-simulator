@@ -8094,10 +8094,15 @@ def _run_interpolation_class_guard_hour(
 
 def _capture_interpolation_class_guard_neighbors(
     store: PT0DeterminismStore,
+    *,
+    query_temperature_C: float,
 ) -> None:
     """Capture real equilibrium rows on either side of the query temperature."""
     store.cache_tier_ceiling = "cached_exact"
-    for temperature_C in (1499.0, 1501.0):
+    for temperature_C in (
+        query_temperature_C - 1.0,
+        query_temperature_C + 1.0,
+    ):
         candidate_sim, _, _ = _run_interpolation_class_guard_hour(
             store,
             run_step=False,
@@ -8124,7 +8129,10 @@ def test_interpolated_equilibrium_cache_miss_keeps_campaign_flux_and_ledger(
         "capture",
         db_path=tmp_path / "interpolation-class-neighbors.sqlite",
     )
-    _capture_interpolation_class_guard_neighbors(warm_base_store)
+    _capture_interpolation_class_guard_neighbors(
+        warm_base_store,
+        query_temperature_C=1250.0,
+    )
 
     attempted_interpolations: list[Mapping[str, Any]] = []
     import simulator.reduced_real_cache_interpolation as interpolation
@@ -8215,7 +8223,10 @@ def test_interpolated_flux_replay_mutation_runs_live_equilibrium_before_flux(
         "capture",
         db_path=tmp_path / "interpolation-mutation-cold.sqlite",
     )
-    _capture_interpolation_class_guard_neighbors(cold_store)
+    _capture_interpolation_class_guard_neighbors(
+        cold_store,
+        query_temperature_C=1250.0,
+    )
     warm_store = PT0DeterminismStore(
         "capture",
         db_path=tmp_path / "interpolation-mutation-warm.sqlite",
@@ -8266,7 +8277,10 @@ def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
         "capture",
         db_path=tmp_path / f"repeated-interpolation-cold-{consumer}.sqlite",
     )
-    _capture_interpolation_class_guard_neighbors(cold_store)
+    _capture_interpolation_class_guard_neighbors(
+        cold_store,
+        query_temperature_C=1500.0,
+    )
     warm_store = PT0DeterminismStore(
         "capture",
         db_path=tmp_path / f"repeated-interpolation-warm-{consumer}.sqlite",

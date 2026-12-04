@@ -4900,6 +4900,24 @@ class EvaporationMixin:
             self, flux_overlay_report
         )
         vapor_pressures = control_vapor_pressures
+        if not vapor_pressures:
+            no_request_diagnostic = {
+                **dict(outcome.evidence),
+                'evaporation_flux_kg_hr': {},
+                'vapour_batch': batch_report,
+                'vapour_batch_flux_overlay': flux_overlay_report,
+            }
+            if outcome.reason is not None:
+                no_request_diagnostic['reason'] = outcome.reason
+            if _partial_sz_notes:
+                from simulator.silent_zero import merge_notes_into_mapping
+
+                merge_notes_into_mapping(
+                    no_request_diagnostic,
+                    _partial_sz_notes,
+                )
+            self._last_evaporation_flux_diagnostic = no_request_diagnostic
+            return flux
         kernel_result = self._dispatch_only(
             ChemistryIntent.EVAPORATION_FLUX,
             control_inputs=control_inputs,
