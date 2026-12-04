@@ -3,7 +3,15 @@
 import json
 from decimal import Decimal
 
-from simulator.battery.enums import PerBasis, Phase, Quantity, UncertaintyKind, ValueKind
+from simulator.battery.compilation_tier import _iter_compilation_series_cells
+from simulator.battery.enums import (
+    PerBasis,
+    Phase,
+    Polymorph,
+    Quantity,
+    UncertaintyKind,
+    ValueKind,
+)
 from simulator.battery.generators.compilation_formula import aligned_raster_formula
 from simulator.battery.generators.usgs_b2131 import (
     SOURCE_ID,
@@ -303,16 +311,38 @@ def test_lime_formation_basis_is_not_copied_onto_heat_capacity() -> None:
         Quantity.DELTA_FG,
         Quantity.LOG10_KF,
     }
-    # Ca(cr) -> Ca(cr) across 716 K, then liquid, then gas. Four windows.
+    # One printed series. Ca(alpha), Ca(beta), Ca(l), and Ca(g) are cells.
     for quantity in (Quantity.DELTA_FH, Quantity.DELTA_FG, Quantity.LOG10_KF):
-        assert len(grouped[quantity]) == 4
-        for observation in grouped[quantity]:
-            identity = observation.identity
-            assert identity.per.value is PerBasis.MOL_SPECIES
-            assert ":313-315" in identity.per.reason
-            assert identity.standard_pressure_Pa.value == bar_to_pa(1)
-            assert identity.reaction.is_value
-            assert identity.species.phase.value is Phase.CR
+        assert len(grouped[quantity]) == 1
+        observation = grouped[quantity][0]
+        identity = observation.identity
+        assert identity.per.value is PerBasis.MOL_SPECIES
+        assert ":313-315" in identity.per.reason
+        assert identity.standard_pressure_Pa.value == bar_to_pa(1)
+        assert identity.reaction.is_unknown
+        assert "element reference reaction changes inside this series" in (
+            identity.reaction.reason or ""
+        )
+        assert identity.species.phase.value is Phase.CR
+        references = set()
+        for cell in _iter_compilation_series_cells(observation):
+            reaction = cell.identity.reaction
+            assert reaction.is_value and reaction.value is not None
+            for term in reaction.value.terms:
+                if term.species.formula == "Ca" and term.coefficient < 0:
+                    phase = term.species.phase.value
+                    polymorph = (
+                        term.species.polymorph.value
+                        if term.species.polymorph.is_value
+                        else None
+                    )
+                    references.add((phase, polymorph))
+        assert references == {
+            (Phase.CR, Polymorph.ALPHA),
+            (Phase.CR, Polymorph.BETA),
+            (Phase.L, None),
+            (Phase.G, None),
+        }
     for quantity in (Quantity.CP, Quantity.S):
         assert len(grouped[quantity]) == 1
         heat = grouped[quantity][0].identity

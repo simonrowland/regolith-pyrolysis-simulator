@@ -635,6 +635,45 @@ def _series_point_cell(
     """One printed series cell. The catalog and the scorer share this constructor."""
 
     identity = replace(observation.identity, temperature_K=State.of(temperature))
+    notices = observation.notices
+    reaction = identity.reaction
+    # The stored series has one id. A reference that changes with temperature
+    # is unknown on that id and resolved here, at the printed temperature.
+    if (
+        isinstance(reaction, State)
+        and reaction.is_unknown
+        and reaction.reason
+        and "element reference reaction changes inside this series" in reaction.reason
+    ):
+        from simulator.battery.migrate import (
+            _formation_window_notices,
+            compilation_formation_at_temperature,
+        )
+
+        species = identity.species
+        quantity = quantity_token(identity)
+        source_id = observation.source_id
+        if (
+            species is not None
+            and species.formula
+            and quantity is not None
+            and source_id
+        ):
+            formed = compilation_formation_at_temperature(
+                source_id, species.formula, species, temperature
+            )
+            if formed is not None:
+                identity = replace(
+                    identity,
+                    reaction=formed.reaction,
+                    formation_elements=formed.formation_elements,
+                )
+                notices = observation.notices + _formation_window_notices(
+                    formed,
+                    (temperature,),
+                    quantity,
+                    observation.observation_id,
+                )
     return _CompilationSeriesCell(
         parent=observation,
         observation_id=compilation_point_id(
@@ -642,7 +681,7 @@ def _series_point_cell(
         ),
         identity=identity,
         value=Value.point_of(magnitude),
-        notices=observation.notices,
+        notices=notices,
     )
 
 
