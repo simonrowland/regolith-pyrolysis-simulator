@@ -539,14 +539,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         resolve_then_remove_parent
                     )
 
-            if (
-                any(
-                    state in {"provider_refusal", "provider_named_refusal"}
-                    for state in state_by_species.values()
-                )
-                or "unavailable_parent" in state_by_species.values()
-                or "closure_proven_zero" in state_by_species.values()
-            ):
+            if state_by_species:
                 from engines.builtin.evaporation_flux import (
                     BuiltinEvaporationFluxProvider,
                 )
@@ -822,7 +815,12 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             for request_species in request_maps
         ), (case_name, provider_request_maps_by_path)
         for provider_path, request_maps in provider_request_maps_by_path.items():
-            assert bool(request_maps) is step_dispatch_expected, (
+            dispatch_expected = (
+                not case_capacity_should_refuse
+                if provider_path == "capacity"
+                else step_dispatch_expected
+            )
+            assert bool(request_maps) is dispatch_expected, (
                 case_name,
                 provider_path,
                 provider_request_maps_by_path,
