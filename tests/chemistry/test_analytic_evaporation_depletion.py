@@ -121,9 +121,15 @@ def test_evaporation_batch_redox_is_independent_of_carrier_commit_order(
         else:
             sim._route_to_condensation(flux)
             assert set(sim._ledger_committed_evap_flux_this_tick.species_kg_hr) == set(flux.species_kg_hr)
-        assert tuple(committed) == (
-            ("TiO", "Mg", "Fe") if mode == "producer_first" else canonical_order
+        # TiO's unscaled overhead-O2 credit belongs to A. When the opening
+        # balance cannot fund the reserved draws alone, its source transition
+        # commits first; the redox source application below remains canonical.
+        expected_commit_order = (
+            canonical_order
+            if mode == "single_canonical_reference"
+            else ("TiO", "Mg", "Fe")
         )
+        assert tuple(committed) == expected_commit_order
         assert sim._redox_source_terms_this_hr["redox_source:evaporative_oxygen_loss"] < 0.0
         assert sim._redox_source_terms_this_hr["redox_source:evaporative_metal_loss"] > 0.0
         results.append((

@@ -1183,7 +1183,7 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     assert all(
         any(actual == expected for actual in actual_order)
         for expected in expected_transition_order
-    )
+    ), f"actual C0 transition order: {transition_reasons!r}"
     assert "retain_condensation_holdup_AlO" in transition_reasons
     assert sim.atom_ledger.project_account_kg("terminal.offgas").get(
         "Ca", 0.0
