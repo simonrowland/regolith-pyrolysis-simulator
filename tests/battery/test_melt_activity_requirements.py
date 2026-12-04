@@ -74,6 +74,225 @@ def test_fill_identity_retains_known_uncompared_activity_axes() -> None:
     assert identity.total_pressure_Pa == pressure
 
 
+@pytest.mark.parametrize(
+    ("extract_name", "quantity", "observation_id_part"),
+    (
+        (
+            "basu-2008-feo-steelmaking.yaml",
+            Quantity.ACTIVITY,
+            "basu_2008_tii_s01_a_feo_1873k",
+        ),
+        (
+            "li-2005-na-al-phosphate-fe-activities.yaml",
+            Quantity.ACTIVITY_COEFFICIENT,
+            "li_2005_table_1_feo_activity_coefficient",
+        ),
+        (
+            "gaillard-2003-hydrous-silicic-melt-activity.yaml",
+            Quantity.ACTIVITY,
+            "gaillard_2003_table4_run2_a_feo",
+        ),
+        (
+            "oneill-2002-feo-activity-coefficients-cmas.yaml",
+            Quantity.ACTIVITY_COEFFICIENT,
+            "oneill_2002_table7_feo",
+        ),
+    ),
+    ids=("basu", "li", "gaillard", "oneill"),
+)
+def test_real_feo_activity_compositions_reach_openimcc(
+    extract_name: str, quantity: Quantity, observation_id_part: str
+) -> None:
+    """Kill mutation: remove the FeO activity wt%-to-mole conversion."""
+
+    from pathlib import Path
+
+    from simulator.battery.enums import Engine, ExecutionState, NoticeKind
+    from simulator.battery.generators.bench import activity_request_for_engine
+    from simulator.battery.migrate import oxide_molar_mass
+    from simulator.battery.score import flagged_strata, predict_with_engine
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = root / "data" / "literature" / "extracts" / extract_name
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    candidates = [
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is quantity
+        and row.identity.species.formula == "FeO"
+        and observation_id_part in row.observation_id
+    ]
+    assert candidates, extract_name
+    observation = candidates[0]
+    if extract.stem == "gaillard-2003-hydrous-silicic-melt-activity":
+        observation = next(
+            row for row in candidates if ":row=2/1:" in row.observation_id
+        )
+    experiment = migrator.result.experiments[observation.experiment_id]
+    request = activity_request_for_engine(
+        experiment, observation, Engine.OPENIMCC.value
+    )
+
+    assert request is not None, extract_name
+    if extract.stem == "basu-2008-feo-steelmaking":
+        joint_gap = next(
+            (
+                gap
+                for gap in request.readiness.gaps
+                if gap.waypoint == "metal_saturation_condition"
+            ),
+            None,
+        )
+        assert joint_gap is not None, extract_name
+        assert not any(
+            gap.waypoint in {"composition", "normalized_composition"}
+            for gap in request.readiness.gaps
+        ), extract_name
+        assert any(
+            "fO2 and a_FeO must be solved jointly from bulk composition" in reason
+            for reason in joint_gap.missing
+        )
+
+        # The OpenIMCC closed redox owner solves a_FeO and fO2 from the row's
+        # bulk composition and the stated Fe-metal-saturation condition.
+        prediction = predict_with_engine(
+            Engine.OPENIMCC, observation, experiment=experiment
+        )
+        assert prediction.execution.state is ExecutionState.PRODUCED
+        assert (
+            prediction.execution.call_evidence
+            == "openimcc.redox.evaluate_redox:closed_fe_metal_saturation"
+        )
+        assert prediction.identity is not None
+        assert prediction.identity.fO2_Pa is not None
+        assert prediction.identity.fO2_Pa.is_value
+        assert prediction.requested_composition is not None
+        assert prediction.requested_composition.is_value
+        requested_composition = prediction.requested_composition.value.as_map()
+
+        printed_wt_pct = {
+            "CaO": Decimal("51.63"),
+            "SiO2": Decimal("16.88"),
+            "FeO": Decimal("17.53"),
+            "MgO": Decimal("4.49"),
+            "P2O5": Decimal("3.65"),
+        }
+        unnormalized_moles = {
+            oxide: amount / oxide_molar_mass(oxide)
+            for oxide, amount in printed_wt_pct.items()
+        }
+        total_moles = sum(unnormalized_moles.values(), Decimal("0"))
+        expected_mole_fractions = {
+            oxide: amount / total_moles
+            for oxide, amount in unnormalized_moles.items()
+        }
+        assert expected_mole_fractions["FeO"] == Decimal(
+            "0.1541614656272997301077782643"
+        )
+        assert requested_composition == expected_mole_fractions
+        assert any(
+            notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+            and "d-460 stated default" in notice.reason
+            and "solved jointly" in notice.reason
+            for notice in prediction.notices
+        )
+        assert "out_of_certified_band" in flagged_strata(prediction.notices)
+        return
+
+    assert request.readiness.status is ReadinessStatus.READY, extract_name
+    assert request.payload is not None, extract_name
+    composition_mol = request.payload["composition_mol"]
+    assert len(composition_mol) > 1, extract_name
+    assert sum(composition_mol.values()) == pytest.approx(1.0), extract_name
+
+    if extract.stem == "gaillard-2003-hydrous-silicic-melt-activity":
+        sample_31 = next(
+            row
+            for row in migrator.result.observations.values()
+            if row.source_id == extract.stem
+            and "gaillard_2003_table4_run3_a_feo" in row.observation_id
+            and ":row=3/1:" in row.observation_id
+        )
+        for row, water in (
+            (observation, Decimal("5.21")),
+            (sample_31, Decimal("3.03")),
+        ):
+            notice = next(
+                (
+                    item
+                    for item in row.notices
+                    if item.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+                    and f"H2O={water} wt%" in item.reason
+                    and "mole fractions cover listed oxides only"
+                    in item.reason
+                ),
+                None,
+            )
+            assert notice is not None
+            assert notice.original == water
+            assert notice.band == (
+                "omitted printed closure volatile; mole fractions cover "
+                "listed oxides only"
+            )
+            assert "out_of_certified_band" in flagged_strata(row.notices)
+
+
+def test_unclosed_wt_percent_waypoint_requires_matching_out_of_band_notice() -> None:
+    from pathlib import Path
+
+    from simulator.battery.enums import NoticeKind
+    from tests.battery.factories import migrate_one_extract
+
+    root = Path(__file__).resolve().parents[2]
+    extract = root / "data" / "literature" / "extracts" / "basu-2008-feo-steelmaking.yaml"
+    migrator = migrate_one_extract(root, extract, index=None, aliases={})
+    migrator.finalize()
+    observation = next(
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and "basu_2008_tii_s01_a_feo_1873k" in row.observation_id
+    )
+    experiment = migrator.result.experiments[observation.experiment_id]
+    bench = Bench(
+        getattr(experiment, "bench_id", None) or observation.observation_id,
+        getattr(experiment, "work_id", None) or observation.source_id,
+        BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
+    )
+
+    def matching_unclosed_notice(notice) -> bool:
+        return (
+            notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+            and notice.origin == observation.observation_id
+            and notice.original == Decimal("94.18")
+        )
+
+    with_notice = collect_consumer_inputs(
+        experiment, bench, observation
+    ).waypoints["normalized_composition"]
+    assert with_notice.selected is not None
+    assert any(matching_unclosed_notice(notice) for notice in observation.notices)
+
+    without_notice = replace(
+        observation,
+        notices=tuple(
+            notice
+            for notice in observation.notices
+            if not matching_unclosed_notice(notice)
+        ),
+    )
+    refused = collect_consumer_inputs(
+        experiment, bench, without_notice
+    ).waypoints["normalized_composition"]
+    assert refused.selected is None
+    assert refused.absence is not None
+    assert refused.absence.reason is GapReason.UNSUPPORTED_PRINT_FORM
+
+
 def test_nonfinite_activity_pressure_stays_required() -> None:
     identity = fill_identity(
         Quantity.ACTIVITY,
