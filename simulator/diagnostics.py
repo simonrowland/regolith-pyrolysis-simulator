@@ -391,8 +391,10 @@ def wall_deposit_sticking_authority_status(
         if status == VAPOUR_CARRIER_AUTHORITY_MISSING
     ))
     carrier_authority_kwargs = {
-        "evaporation_transport_notices_by_species": notice.get(
-            "evaporation_transport_notices_by_species", {}
+        "evaporation_transport_notices_by_species": (
+            notice["evaporation_transport_notices_by_species"]
+            if "evaporation_transport_notices_by_species" in notice
+            else None
         ),
         "wall_saturation_pressure_extrapolations_by_species": notice.get(
             "wall_saturation_pressure_extrapolations_by_species", {}
@@ -1029,12 +1031,16 @@ def _wall_deposit_authority_payload(
         )
         payload["authority_level"] = "extrapolated"
         payload["message"] += " Wall saturation includes EXTRAPOLATED quantities; source bands and reasons remain attached."
-    if evaporation_transport_notices_by_species:
+    # None: transport was not published. {} : transport ran and no species
+    # needed a notice (b-1338 fold18). Only a non-empty map is an
+    # extrapolation; an empty map must not change authority.
+    if evaporation_transport_notices_by_species is not None:
         payload["evaporation_transport_notices_by_species"] = _plain_mapping(
             evaporation_transport_notices_by_species
         )
-        payload["authority_level"] = "extrapolated"
-        payload["message"] += " Evaporation transport includes EXTRAPOLATED or unavailable channels; source domains and reasons remain attached."
+        if evaporation_transport_notices_by_species:
+            payload["authority_level"] = "extrapolated"
+            payload["message"] += " Evaporation transport includes EXTRAPOLATED or unavailable channels; source domains and reasons remain attached."
     if surface_geometry_provenance:
         payload["surface_geometry_provenance"] = _plain_mapping(
             surface_geometry_provenance)

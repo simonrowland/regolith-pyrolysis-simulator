@@ -668,19 +668,14 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
         # The piecewise segment solve changes the cancellation residual by
         # 1.134167275e-14 percentage points from the single-exponential pin;
         # canonical atom-ledger balance remains within 5e-12 percent.
-        # b-1338 fold17. Leave this pin. It is the f15A obtain.
-        # f16A obtained the fold12 value 2.5027536628984083e-06 on
-        # the same algebra. Those two receipts are the load-hold pair.
-        # The carrier remainder is positive only when the transport
-        # pressure exceeds the vapour partial sum:
-        # n_carrier = n_vapour * (P - sum p) / sum p, with P the
-        # chamber total. C2A_continuous commands 10.0 mbar
-        # (data/setpoints.yaml p_total_mbar_default), band [5, 15].
-        # The vapour sum is that hour's surface-balance vector, not
-        # a campaign constant, and this residual is the 24 h closure,
-        # not one hour. The mechanism does not choose the number.
-        # Tolerance stays rel 1e-9. Units are percent.
-        "mars_basalt": 2.512096512358265e-06,
+        # b-1338 fold18. Guarded studio obtain at 786c0d9f7f
+        # (f17key.log, no environment hold). This is the fold12 /
+        # 90a557 value. The 2.512096512358265e-06 pin from fold16
+        # was the f15A obtain at 173b; the guard classifies that
+        # receipt as an environment hold (load-dependent freeze
+        # gate, b-1378). The carrier remainder does not decide
+        # this residual. Tolerance stays rel 1e-9. Units are percent.
+        "mars_basalt": 2.5027536628984083e-06,
     }
     assert diagnostics["closure_error_pct"] == pytest.approx(
         expected_closure_error_pct[feedstock], rel=1.0e-9, abs=1.0e-15

@@ -3499,21 +3499,52 @@ class EvaporationMixin:
                 flux.carrier_authority_by_species[str(species)] = channel
         continuum_notice = diagnostic.get('continuum_extrapolation_notice')
         condensation_model = getattr(self, 'condensation_model', None)
-        if continuum_notice and condensation_model is not None:
+        series_resistance = diagnostic.get('evaporation_series_resistance') or {}
+        if not isinstance(series_resistance, Mapping):
+            series_resistance = {}
+        missing_transport_notices = (
+            missing_transport if isinstance(missing_transport, Mapping) else {}
+        )
+        # A series row or a missing Chapman-Enskog record means a species
+        # ran the evaporation transport. The public map has to exist after
+        # that (d-460). Recording used to wait for continuum_extrapolation_notice,
+        # so an in-domain hour, or an hour whose series rows carried no
+        # per-species notice, left the key off the wall.
+        transport_ran = bool(series_resistance) or bool(missing_transport_notices)
+        if transport_ran and condensation_model is not None:
             from simulator.wall_deposition import _record_wall_pressure_notice
 
-            for species, series in diagnostic.get('evaporation_series_resistance', {}).items():
+            for species, series in series_resistance.items():
+                if not isinstance(series, Mapping):
+                    continue
                 if notice := series.get('continuum_extrapolation_notice'):
                     _record_wall_pressure_notice(
                         condensation_model, 'evaporation_transport_notices_by_species',
                         species, 'evaporation', notice,
                     )
-            for species, notice in diagnostic.get('missing_transport_parameters', {}).items():
+            for species, notice in missing_transport_notices.items():
+                if not isinstance(notice, Mapping):
+                    continue
+                record = dict(notice)
+                if isinstance(continuum_notice, Mapping):
+                    record['temperature_K'] = continuum_notice['gas_temperature_K']
                 _record_wall_pressure_notice(
                     condensation_model, 'evaporation_transport_notices_by_species',
-                    species, 'evaporation', {
-                        **notice, 'temperature_K': continuum_notice['gas_temperature_K'],
-                    },
+                    species, 'evaporation', record,
+                )
+            # b-1338 fold18. Empty map when transport ran and no species
+            # needed a notice: no series row had continuum_extrapolation_notice
+            # and missing_transport_parameters wrote no record. That is the
+            # in-domain / parameter-complete hour. Do not invent a species
+            # notice, and do not treat this empty map as an extrapolation.
+            # A mass probe sets _suppress_wall_pressure_notices and must
+            # not create the key either.
+            if not getattr(
+                condensation_model, '_suppress_wall_pressure_notices', False
+            ):
+                condensation_model.last_sticking_alpha_provenance_notice.setdefault(
+                    'evaporation_transport_notices_by_species',
+                    {},
                 )
         alpha_authority_statuses = dict(
             diagnostic.get('alpha_authority_status_by_species', {}) or {}

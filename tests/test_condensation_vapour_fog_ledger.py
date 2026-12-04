@@ -49,16 +49,47 @@ _LEDGER_DIGEST = {
     # 0 kg/h either way and does not move these bytes. The fog flag
     # does not move mass.
     "lunar_c2a_18h": "f2ad0a5e5f5331a4e746fd3d8b2d916f5d1bc2875107d6a8aae013a6b0d71986",
+    # Green ac611224a755ad99d474794ccc36c5ef73ea47748e75d6e3affd574c15207d9c
+    # passes (greenfog.log, s3 -n 0). 5bda, before the chamber total,
+    # 5d745e1b7e8979aae849548428087ecd708d1a09d75fe8867912a862a59ec127:
+    # surface-closed evaporation changed the committed vapour. This tip,
+    # f14B at 90a557 and f17B at 786c, guard passed:
+    # 04928a24e59270760aa00ded844c2a43271281e5fc73c8f79fe290e565791efb.
+    # Same chamber-total carrier as lunar C2A. P is max(transport
+    # pressure, sum of surface partials). n_carrier = n_vapour *
+    # (P - sum p) / sum p dilutes the wall partials, so captured kg
+    # moves on process.condensation_train, process.alkali_cartridge,
+    # process.alkali_cartridge_solid_residue, and
+    # terminal.chromium_condensed_oxide_stored. Uncaptured remainder
+    # moves on process.overhead_gas and terminal.offgas. The pipe cap
+    # does not run outside C0. The fog flag does not move mass.
     "mars_c2a_18h_declared_carbon": (
-        "ac611224a755ad99d474794ccc36c5ef73ea47748e75d6e3affd574c15207d9c"
+        "04928a24e59270760aa00ded844c2a43271281e5fc73c8f79fe290e565791efb"
     ),
     # ci moved when the condenser operating pressure became the chamber
     # total. Green 4a46c2783fa6027b1a70d5c8283ce74c98e5c0e492f87d7221af1d87cedcd748,
     # 5bda aa1178c68d3314def95b3f3fbf47124f7f720477e7b43594b2089051e48bd79b,
     # this tip ddf7e34074c1f033d2751dd5c56c280986ef5b26fd88056a0c775f2c235102d0.
-    # lunar_c0 and mars_c2a already failed at green and stay pinned.
     "ci_c2a_18h": "ddf7e34074c1f033d2751dd5c56c280986ef5b26fd88056a0c775f2c235102d0",
-    "lunar_c0_24h": "4cc08d07f14f337cf710ebe4dce80dffa4f46ae9f68193fd0dd1d70b2ad74038",
+    # Green 4cc08d07f14f337cf710ebe4dce80dffa4f46ae9f68193fd0dd1d70b2ad74038
+    # passes (greenfog.log). 5bda, f14B, f15B, and f16B all obtain
+    # f4d68f9e743817e56955b0054776372dd1f03edb01e6aa0d4a65840074fed9c8.
+    # The chamber-total carrier does not move this digest: C0 is the
+    # 1.0 mbar Ar cleanup campaign (data/setpoints.yaml
+    # p_total_mbar_default), and the hash is unchanged from 5bda to
+    # 90a557. The mover is the surface-closed evaporation through
+    # 5bda, and the C0-only commit floor.
+    # _cap_c0_joint_release_to_pipe_capacity returns the flux unchanged
+    # outside C0. When a scaled vapour's parent debit or oxygen leg is
+    # at or below 1e-12 kg/h, 5bda withholds that rate instead of
+    # folding it onto an admitted species (7ca2d5bfa6). The withheld
+    # kg stays in the melt parent-oxide accounts and off
+    # process.overhead_gas, process.condensation_train, and
+    # terminal.offgas. The flag is coupled_stoichiometric_leg_floor,
+    # not a ledger account. Rates that still commit move on those
+    # vapour accounts because the surface closure changed them. The
+    # fog flag does not move mass.
+    "lunar_c0_24h": "f4d68f9e743817e56955b0054776372dd1f03edb01e6aa0d4a65840074fed9c8",
 }
 
 

@@ -4840,11 +4840,21 @@ class CondensationModel:
                         extrapolations[str(species)] = by_surface
             if extrapolations:
                 sticking_notice['wall_saturation_pressure_extrapolations_by_species'] = copy.deepcopy(extrapolations)
-            transport_notices = self.last_sticking_alpha_provenance_notice.get(
-                'evaporation_transport_notices_by_species', {}
-            )
-            if transport_notices:
-                sticking_notice['evaporation_transport_notices_by_species'] = copy.deepcopy(transport_notices)
+            # An explicit empty map is a completed transport hour where no
+            # species needed a notice (b-1338 fold18). Dropping it here was
+            # the silent absence. A missing key is still omitted.
+            if (
+                'evaporation_transport_notices_by_species'
+                in self.last_sticking_alpha_provenance_notice
+            ):
+                transport_notices = self.last_sticking_alpha_provenance_notice.get(
+                    'evaporation_transport_notices_by_species', {}
+                )
+                sticking_notice['evaporation_transport_notices_by_species'] = (
+                    copy.deepcopy(transport_notices)
+                    if isinstance(transport_notices, Mapping)
+                    else {}
+                )
             prior_refusals = self.last_sticking_alpha_provenance_notice.get(
                 'wall_saturation_pressure_refusals_by_species',
                 {},
