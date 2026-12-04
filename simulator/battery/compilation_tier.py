@@ -970,7 +970,7 @@ def _janaf_element_reference(
 
     species_state, _count, _locator, note, _convention = _element_reference_state(
         formula, temperature_K
-    )
+    )[:5]
     if not species_state.is_value:
         return None, species_state.reason or note
     species = species_state.value
