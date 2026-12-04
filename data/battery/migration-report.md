@@ -210,9 +210,9 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | admission_statuses | 374 | 32915 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
 | series | 60 | 2410 (mismatch) |
-| gibbs_reference_pressures | 1617 | 1921 (mismatch) |
+| gibbs_reference_pressures | 1617 | 1941 (mismatch) |
 | gibbs_reference_100000 | 1023 | 1242 (mismatch) |
-| gibbs_reference_101325 | 594 | 639 (mismatch) |
+| gibbs_reference_101325 | 594 | 659 (mismatch) |
 | formulas | 1625 | 23432 (mismatch) |
 | equipment_payloads | 670 | 940 (mismatch) |
 | absent_admissions | 3511 | 19059 (mismatch) |
@@ -19998,11 +19998,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 324484
+advisory issues: 322562
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 324484 |
+| `identity_incomplete` | 322562 |
 
 ## Notices
 

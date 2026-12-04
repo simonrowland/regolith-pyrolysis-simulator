@@ -252599,8 +252599,20 @@ observations:
         component_basis: K
         reference_pressure_bar: '1'
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: K2O
+        phase:
+          tag: unknown
+          reason: 'd-460 stated default: phase not printed; stable condensed phase at T unresolved because melting_point_K
+            is missing for K2O'
+        polymorph:
+          tag: unknown
+          reason: phase unknown; polymorph unresolved
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -252637,6 +252649,13 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: input_omitted
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; stable condensed phase at T unresolved
+      because melting_point_K is missing for K2O'
+    origin: georges-2000-potassium-evaporation-thesis::georges_2000_table_iii_3_pk_1
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -252706,7 +252725,7 @@ observations:
         source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
   derivation:
     relation: atm_to_Pa; species.phase=gas declared by source standard_state K(g); identity.reference_state=ideal-gas K(g)
-      at 1 bar from source-declared partial pressure
+      at 1 bar from source-declared partial pressure; identity.reservoir=source-stated parent formula K2O
     inputs:
     - pdf:georges-2000-potassium-evaporation-thesis
     parameters:
@@ -252819,8 +252838,20 @@ observations:
         component_basis: K
         reference_pressure_bar: '1'
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: K2O
+        phase:
+          tag: unknown
+          reason: 'd-460 stated default: phase not printed; stable condensed phase at T unresolved because melting_point_K
+            is missing for K2O'
+        polymorph:
+          tag: unknown
+          reason: phase unknown; polymorph unresolved
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -252857,6 +252888,13 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: input_omitted
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; stable condensed phase at T unresolved
+      because melting_point_K is missing for K2O'
+    origin: georges-2000-potassium-evaporation-thesis::georges_2000_table_iii_3_pk_2
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -252926,7 +252964,7 @@ observations:
         source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
   derivation:
     relation: atm_to_Pa; species.phase=gas declared by source standard_state K(g); identity.reference_state=ideal-gas K(g)
-      at 1 bar from source-declared partial pressure
+      at 1 bar from source-declared partial pressure; identity.reservoir=source-stated parent formula K2O
     inputs:
     - pdf:georges-2000-potassium-evaporation-thesis
     parameters:
@@ -253039,8 +253077,20 @@ observations:
         component_basis: K
         reference_pressure_bar: '1'
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: K2O
+        phase:
+          tag: unknown
+          reason: 'd-460 stated default: phase not printed; stable condensed phase at T unresolved because melting_point_K
+            is missing for K2O'
+        polymorph:
+          tag: unknown
+          reason: phase unknown; polymorph unresolved
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -253077,6 +253127,13 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: input_omitted
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; stable condensed phase at T unresolved
+      because melting_point_K is missing for K2O'
+    origin: georges-2000-potassium-evaporation-thesis::georges_2000_table_iii_3_pk_3
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -253146,7 +253203,7 @@ observations:
         source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
   derivation:
     relation: atm_to_Pa; species.phase=gas declared by source standard_state K(g); identity.reference_state=ideal-gas K(g)
-      at 1 bar from source-declared partial pressure
+      at 1 bar from source-declared partial pressure; identity.reservoir=source-stated parent formula K2O
     inputs:
     - pdf:georges-2000-potassium-evaporation-thesis
     parameters:
@@ -253259,8 +253316,20 @@ observations:
         component_basis: K
         reference_pressure_bar: '1'
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: K2O
+        phase:
+          tag: unknown
+          reason: 'd-460 stated default: phase not printed; stable condensed phase at T unresolved because melting_point_K
+            is missing for K2O'
+        polymorph:
+          tag: unknown
+          reason: phase unknown; polymorph unresolved
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -253297,6 +253366,13 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: input_omitted
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; stable condensed phase at T unresolved
+      because melting_point_K is missing for K2O'
+    origin: georges-2000-potassium-evaporation-thesis::georges_2000_table_iii_3_pk_4
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -253366,7 +253442,7 @@ observations:
         source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
   derivation:
     relation: atm_to_Pa; species.phase=gas declared by source standard_state K(g); identity.reference_state=ideal-gas K(g)
-      at 1 bar from source-declared partial pressure
+      at 1 bar from source-declared partial pressure; identity.reservoir=source-stated parent formula K2O
     inputs:
     - pdf:georges-2000-potassium-evaporation-thesis
     parameters:
@@ -264847,8 +264923,20 @@ observations:
         component_basis: K
         reference_pressure_bar: '1'
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: K2O
+        phase:
+          tag: unknown
+          reason: 'd-460 stated default: phase not printed; stable condensed phase at T unresolved because melting_point_K
+            is missing for K2O'
+        polymorph:
+          tag: unknown
+          reason: phase unknown; polymorph unresolved
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -264885,6 +264973,13 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: input_omitted
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; stable condensed phase at T unresolved
+      because melting_point_K is missing for K2O'
+    origin: georges-2000-potassium-evaporation-thesis::georges_2000_table_iii_4_pk_1
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -264954,7 +265049,7 @@ observations:
         source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
   derivation:
     relation: atm_to_Pa; species.phase=gas declared by source standard_state K(g); identity.reference_state=ideal-gas K(g)
-      at 1 bar from source-declared partial pressure
+      at 1 bar from source-declared partial pressure; identity.reservoir=source-stated parent formula K2O
     inputs:
     - pdf:georges-2000-potassium-evaporation-thesis
     parameters:
@@ -273185,8 +273280,20 @@ observations:
         component_basis: K
         reference_pressure_bar: '1'
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: K2O
+        phase:
+          tag: unknown
+          reason: 'd-460 stated default: phase not printed; stable condensed phase at T unresolved because melting_point_K
+            is missing for K2O'
+        polymorph:
+          tag: unknown
+          reason: phase unknown; polymorph unresolved
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -273223,6 +273330,13 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: input_omitted
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; stable condensed phase at T unresolved
+      because melting_point_K is missing for K2O'
+    origin: georges-2000-potassium-evaporation-thesis::georges_2000_table_iii_6_pk_1
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -273292,7 +273406,7 @@ observations:
         source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
   derivation:
     relation: atm_to_Pa; species.phase=gas declared by source standard_state K(g); identity.reference_state=ideal-gas K(g)
-      at 1 bar from source-declared partial pressure
+      at 1 bar from source-declared partial pressure; identity.reservoir=source-stated parent formula K2O
     inputs:
     - pdf:georges-2000-potassium-evaporation-thesis
     parameters:
@@ -273405,8 +273519,20 @@ observations:
         component_basis: K
         reference_pressure_bar: '1'
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: K2O
+        phase:
+          tag: unknown
+          reason: 'd-460 stated default: phase not printed; stable condensed phase at T unresolved because melting_point_K
+            is missing for K2O'
+        polymorph:
+          tag: unknown
+          reason: phase unknown; polymorph unresolved
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -273443,6 +273569,13 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: input_omitted
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; stable condensed phase at T unresolved
+      because melting_point_K is missing for K2O'
+    origin: georges-2000-potassium-evaporation-thesis::georges_2000_table_iii_6_pk_2
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -273512,7 +273645,7 @@ observations:
         source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
   derivation:
     relation: atm_to_Pa; species.phase=gas declared by source standard_state K(g); identity.reference_state=ideal-gas K(g)
-      at 1 bar from source-declared partial pressure
+      at 1 bar from source-declared partial pressure; identity.reservoir=source-stated parent formula K2O
     inputs:
     - pdf:georges-2000-potassium-evaporation-thesis
     parameters:
@@ -288241,8 +288374,20 @@ observations:
         component_basis: K
         reference_pressure_bar: '1'
     reservoir:
-      tag: unknown
-      reason: source condensed reservoir not grounded
+      tag: value
+      value:
+        formula: K2O
+        phase:
+          tag: unknown
+          reason: 'd-460 stated default: phase not printed; stable condensed phase at T unresolved because melting_point_K
+            is missing for K2O'
+        polymorph:
+          tag: unknown
+          reason: phase unknown; polymorph unresolved
+          rejection_kind: omitted
+        charge:
+          tag: value
+          value: 0
     composition:
       tag: unknown
       reason: no composition mapped from source
@@ -288279,6 +288424,13 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: input_omitted
+    affected_quantities:
+    - p_partial
+    reason: 'reservoir phase omitted from source; d-460 stated default: phase not printed; stable condensed phase at T unresolved
+      because melting_point_K is missing for K2O'
+    origin: georges-2000-potassium-evaporation-thesis::georges_2000_table_iii_7_pk_1
+    authority: convention
   - kind: admission_defaulted
     affected_quantities:
     - p_partial
@@ -288348,7 +288500,7 @@ observations:
         source_path: corpus/raw/georges-2000-potassium-evaporation-thesis/georges-2000-potassium-evaporation-thesis.pdf
   derivation:
     relation: atm_to_Pa; species.phase=gas declared by source standard_state K(g); identity.reference_state=ideal-gas K(g)
-      at 1 bar from source-declared partial pressure
+      at 1 bar from source-declared partial pressure; identity.reservoir=source-stated parent formula K2O
     inputs:
     - pdf:georges-2000-potassium-evaporation-thesis
     parameters:
