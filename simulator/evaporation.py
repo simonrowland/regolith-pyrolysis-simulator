@@ -2828,6 +2828,7 @@ class EvaporationMixin:
                 not pressures
                 and provider_zero_reason
                 and overlay.get('batch_pa_by_species')
+                and not capacity_solve
             ):
                 # Match the base's pre-provider empty-map return. A stored
                 # PressureValue can accompany a local refusal or upper

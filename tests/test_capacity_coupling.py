@@ -391,7 +391,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             if state != "not_requested"
         )
         case_live_should_refuse = "provider_named_refusal" in active_states
-        case_step_should_refuse = case_live_should_refuse
+        case_step_should_refuse = (
+            case_live_should_refuse
+            or case_name == "unavailable_catalog+unavailable_catalog"
+        )
         expected_refusal_reason = (
             "capacity_member_closure_failure"
             if case_capacity_should_refuse
@@ -788,6 +791,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         )
         assert (capacity_refusal is not None) is case_capacity_should_refuse, case_name
         assert (step_refusal is not None) is case_step_should_refuse, case_name
+        if case_name == "unavailable_catalog+unavailable_catalog":
+            assert step_refusal.reason == expected_refusal_reason, case_name
         if case_live_should_refuse:
             assert live_refusal.reason == "invalid_stoich_by_species", case_name
             assert step_refusal.reason == "invalid_stoich_by_species", case_name

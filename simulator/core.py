@@ -10767,7 +10767,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         *,
         run_post_equilibrium_sulfsat: bool = True,
         bypass_interpolation: bool = False,
-        flux_consumer: bool = True,
+        flux_consumer: bool = False,
     ):
         """
         Query backend with the mol inventory from the atom ledger.
@@ -17211,11 +17211,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # --- 4. Thermodynamic equilibrium ---
         # Query the melt backend for phase assemblage, activities,
         # and vapor pressures at the post-source, post-native composition.
-        equilibrium = (
-            self._get_equilibrium()
-            if evaporation_campaign
-            else self._get_equilibrium(flux_consumer=False)
-        )
+        equilibrium = self._get_equilibrium()
         if evaporation_campaign:
             from simulator.evaporation import (
                 _solve_live_equilibrium_after_interpolated_hit,
