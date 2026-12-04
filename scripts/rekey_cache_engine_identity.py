@@ -26,7 +26,6 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     PT1PersistentStoreCorrupt,
     UncacheableKey,
     _admit_stored_row,
-    _pt1_payload_codec_stamp_is_current,
     _derive_pt1_key_indexes,
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
@@ -53,15 +52,6 @@ class RekeyResult:
 
 
 _json_loads = json.loads
-_REKEY_PRESERVED_PAYLOAD_COLUMNS = (
-    "payload_bytes",
-    "payload_sha256",
-    "repair_notices_json",
-    "law_disclosures_json",
-)
-_REKEY_CURRENT_CODEC_SQL_FUNCTION = "pt1_payload_codec_stamp_is_current"
-
-
 def _physics_columns(key: dict[str, Any]) -> dict[str, Any]:
     """Keep the rekey index hook while delegating its fields to the owner."""
 
@@ -86,21 +76,18 @@ def _key_from_stored_row(
     row: sqlite3.Row,
     *,
     current_layout: bool = False,
+    table_columns: set[str],
 ) -> dict[str, Any]:
     values = dict(row)
     key_hash = str(values.get("key_hash", ""))
-    current_codec_stamp = _pt1_payload_codec_stamp_is_current(
-        values.get("artifact"),
-        values.get("payload_codec_version"),
-    )
     admitted = _admit_stored_row(
         values,
         store_kind="pt1",
         scope="key",
         validate_store_schema_version=current_layout,
-        validate_interpolation_domain=current_codec_stamp,
-        key_only=not current_codec_stamp,
-        validate_canonical_key_bytes=not current_layout,
+        validate_interpolation_domain=True,
+        key_only=True,
+        table_columns=table_columns,
     )
     if admitted is None:
         raise PT1PersistentStoreCorrupt(
@@ -109,89 +96,14 @@ def _key_from_stored_row(
     return dict(admitted.entry["key"])
 
 
-def _rekey_preserved_payload_columns(table_columns: set[str]) -> tuple[str, ...]:
-    return tuple(
-        column
-        for column in _REKEY_PRESERVED_PAYLOAD_COLUMNS
-        if column in table_columns
-    )
-
-
-def _rekey_column_selection(
-    columns: tuple[str, ...],
-    table_columns: set[str],
-) -> str:
-    artifact = '"artifact"' if "artifact" in table_columns else "NULL"
-    codec_stamp = (
-        '"payload_codec_version"'
-        if "payload_codec_version" in table_columns
-        else "NULL"
-    )
-    current_codec_stamp = (
-        f"{_REKEY_CURRENT_CODEC_SQL_FUNCTION}({artifact}, {codec_stamp})"
-    )
-
-    selections = []
-    for column in columns:
-        if column not in table_columns:
-            continue
-        quoted = f'"{column}"'
-        if column in _REKEY_PRESERVED_PAYLOAD_COLUMNS:
-            selections.append(
-                f"CASE WHEN {current_codec_stamp} THEN {quoted} "
-                f"ELSE CAST({quoted} AS BLOB) END AS {quoted}"
-            )
-        else:
-            selections.append(quoted)
-    return ", ".join(selections)
-
-
 def _rekey_row_projection(
     table_columns: set[str],
-    *,
-    current_codec_stamp: bool,
 ) -> str:
-    scope = "full" if current_codec_stamp else "key"
-    admission_columns = _PT1_STORED_ROW_ADMISSION_COLUMNS[scope]
-    columns = tuple(
-        dict.fromkeys(
-            (
-                *admission_columns,
-                *_rekey_preserved_payload_columns(table_columns),
-            )
-        )
+    return ", ".join(
+        f'"{column}"'
+        for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+        if column in table_columns
     )
-    return _rekey_column_selection(
-        columns,
-        table_columns,
-    )
-
-
-def _row_for_rekey_admission(
-    conn: sqlite3.Connection,
-    row: sqlite3.Row,
-    table_columns: set[str],
-) -> sqlite3.Row:
-    if not _pt1_payload_codec_stamp_is_current(
-        row["artifact"] if "artifact" in row.keys() else None,
-        row["payload_codec_version"]
-        if "payload_codec_version" in row.keys()
-        else None,
-    ):
-        return row
-    selection = _rekey_row_projection(
-        table_columns,
-        current_codec_stamp=True,
-    )
-    full_row = conn.execute(
-        f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
-        (row["key_hash"],),
-    ).fetchone()
-    if full_row is None:
-        raise PT1PersistentStoreCorrupt(
-            f"PT-1 cache row disappeared during rekey admission: {row['key_hash']}"
-        )
-    return full_row
 
 
 def _ensure_corpus_column(conn: sqlite3.Connection) -> None:
@@ -223,26 +135,16 @@ def _count_rows_needing_rekey(
     target_corpus_version: str,
 ) -> int:
     count = 0
-    conn.create_function(
-        _REKEY_CURRENT_CODEC_SQL_FUNCTION,
-        2,
-        lambda artifact, codec_stamp: int(
-            _pt1_payload_codec_stamp_is_current(artifact, codec_stamp)
-        ),
-    )
     table_columns = _table_columns(conn)
     current_layout = _has_current_layout(table_columns)
-    selection = _rekey_row_projection(
-        table_columns,
-        current_codec_stamp=False,
-    )
-    for projected_row in conn.execute(
+    selection = _rekey_row_projection(table_columns)
+    for row in conn.execute(
         f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
     ):
-        row = _row_for_rekey_admission(conn, projected_row, table_columns)
         key = _key_from_stored_row(
             row,
             current_layout=current_layout,
+            table_columns=table_columns,
         )
         if not rekey_row_matches_engine(key, engine):
             continue
@@ -335,19 +237,15 @@ def rekey_cache(
         current_layout = _has_current_layout(table_columns)
         physics_index_columns = set(_pt1_physics_index_column_names())
         physics_columns_present = physics_index_columns & table_columns
-        preserved_payload_columns = _rekey_preserved_payload_columns(table_columns)
-        selection = _rekey_row_projection(
-            table_columns,
-            current_codec_stamp=False,
-        )
-        for projected_row in conn.execute(
+        selection = _rekey_row_projection(table_columns)
+        for row in conn.execute(
             f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
         ):
-            row = _row_for_rekey_admission(conn, projected_row, table_columns)
             row_values = dict(row)
             key = _key_from_stored_row(
                 row,
                 current_layout=current_layout,
+                table_columns=table_columns,
             )
             if not rekey_row_matches_engine(key, engine):
                 continue
@@ -359,9 +257,6 @@ def rekey_cache(
             if not replace_rekey_cache_identity(key, target):
                 continue
             old_key_hash = str(row["key_hash"])
-            preserved_payload_values = tuple(
-                row_values[column] for column in preserved_payload_columns
-            )
             row_columns = set(row.keys())
             artifact = row["artifact"] if "artifact" in row_columns else None
             legacy_layout = (
@@ -442,25 +337,6 @@ def rekey_cache(
                 """,
                 tuple(values),
             )
-            if preserved_payload_columns:
-                quoted_columns = _rekey_column_selection(
-                    preserved_payload_columns,
-                    table_columns,
-                )
-                persisted = conn.execute(
-                    f"SELECT {quoted_columns} FROM {PT1_EQUILIBRIUM_TABLE} "
-                    "WHERE key_hash = ?",
-                    (key_hash,),
-                ).fetchone()
-                if persisted is None:
-                    raise PT1PersistentStoreCorrupt(
-                        f"PT-1 rekeyed row disappeared before commit: {key_hash}"
-                    )
-                persisted_values = tuple(persisted)
-                if persisted_values != preserved_payload_values:
-                    raise PT1PersistentStoreCorrupt(
-                        f"PT-1 rekey changed stored payload fields: {key_hash}"
-                    )
             updated += 1
 
         conn.commit()

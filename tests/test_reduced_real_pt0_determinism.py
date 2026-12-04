@@ -12318,6 +12318,189 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
             assert str(raised.value) == expected_error
 
 
+@pytest.mark.parametrize(
+    "defect",
+    (
+        "unknown-codec-integer",
+        "unknown-schema-stamp",
+        "malformed-repair-notices-json",
+        "malformed-law-disclosures-json",
+        "noncanonical-key",
+        "wrong-key-bytes-storage-type",
+        "missing-current-full-column",
+    ),
+)
+@pytest.mark.parametrize(
+    "reader",
+    (
+        "exact",
+        "bucket",
+        "ladder",
+        "interpolation",
+        "rekey-preview",
+        "rekey-update",
+        "epoch-seed",
+        "populate",
+    ),
+)
+def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
+    tmp_path: Path,
+    defect: str,
+    reader: str,
+) -> None:
+    from scripts import epoch_grind, populate_reduced_real_cache
+    from scripts import rekey_cache_engine_identity
+
+    error_pattern = {
+        "unknown-codec-integer": "payload codec stamp is unknown",
+        "unknown-schema-stamp": "store schema version drift",
+        "malformed-repair-notices-json": "repair_notices_json is invalid JSON",
+        "malformed-law-disclosures-json": "law_disclosures_json is invalid JSON",
+        "noncanonical-key": "non-canonical request bytes",
+        "wrong-key-bytes-storage-type": "invalid key bytes",
+        "missing-current-full-column": "missing full admission columns: fields=.*git_dirty",
+    }[defect]
+
+    db_path = tmp_path / f"structural-{defect}-{reader}.sqlite"
+    seed_schema = epoch_grind.RecipeSchema()
+    key = _c3a_ladder_key(
+        "structural-admission",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key.update(
+        {
+            "allowlist_version": "allowlist-old",
+            "recipe_schema_version": seed_schema.recipe_schema_version,
+            "recipe_id": "structural-admission-seed",
+        }
+    )
+    artifact = "equilibrium_post_record"
+    _put_c3a_payload(db_path, key, reader)
+    key_hash = _key_hash(key)
+
+    with sqlite3.connect(db_path) as conn:
+        if defect == "unknown-codec-integer":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_codec_version = 9999 WHERE key_hash = ?",
+                (key_hash,),
+            )
+        elif defect == "unknown-schema-stamp":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET store_schema_version = 'pt1-unknown' WHERE key_hash = ?",
+                (key_hash,),
+            )
+        elif defect == "malformed-repair-notices-json":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET repair_notices_json = '[' WHERE key_hash = ?",
+                (key_hash,),
+            )
+        elif defect == "malformed-law-disclosures-json":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET law_disclosures_json = '[' WHERE key_hash = ?",
+                (key_hash,),
+            )
+        elif defect == "noncanonical-key":
+            noncanonical_key_bytes = json.dumps(
+                key,
+                sort_keys=True,
+                separators=(",", ": "),
+            ).encode("utf-8")
+            noncanonical_hash = rrd._sha256(noncanonical_key_bytes)
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET key_hash = ?, key_sha256 = ?, key_bytes = ? "
+                "WHERE key_hash = ?",
+                (
+                    noncanonical_hash,
+                    noncanonical_hash,
+                    sqlite3.Binary(noncanonical_key_bytes),
+                    key_hash,
+                ),
+            )
+            key_hash = noncanonical_hash
+        elif defect == "wrong-key-bytes-storage-type":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET key_bytes = CAST(key_bytes AS TEXT) WHERE key_hash = ?",
+                (key_hash,),
+            )
+        elif defect == "missing-current-full-column":
+            conn.execute(
+                f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
+            )
+
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    bucket_bytes = canonical_json_bytes(bucket_key)
+    rung_tag = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
+    rung_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
+        key,
+        rung_tag,
+    )
+
+    def run_reader() -> Any:
+        if reader == "exact":
+            return PT1PersistentEquilibriumStore(db_path)._get_with_decoded(
+                artifact=artifact,
+                key=key,
+                key_bytes=canonical_json_bytes(key),
+                key_hash=key_hash,
+            )
+        if reader == "bucket":
+            return PT1PersistentEquilibriumStore(db_path)._get_by_physics_bucket(
+                artifact=artifact,
+                physics_bucket_key=bucket_key,
+                physics_bucket_bytes=bucket_bytes,
+                physics_bucket_hash=rrd._sha256(bucket_bytes),
+                query_key=key,
+            )
+        if reader == "ladder":
+            rung_bytes = canonical_json_bytes(rung_key)
+            return PT1PersistentEquilibriumStore(
+                db_path
+            )._get_by_physics_ladder_bucket(
+                artifact=artifact,
+                rung_tag=rung_tag,
+                rung_key=rung_key,
+                rung_hash=rrd._sha256(rung_bytes),
+                query_key=key,
+            )
+        if reader == "interpolation":
+            return PT1PersistentEquilibriumStore(
+                db_path
+            )._list_interpolation_candidates(
+                artifact=artifact,
+                replay_scope_sha256=rrd._replay_scope_hash(bucket_key),
+                query_key=key,
+            )
+        if reader.startswith("rekey-"):
+            return rekey_cache_engine_identity.rekey_cache(
+                db_path,
+                target_corpus_version=current_corpus_version(),
+                dry_run=reader == "rekey-preview",
+            )
+        if reader == "epoch-seed":
+            return epoch_grind.seed_job_cache(
+                tmp_path / "structural-epoch-seed.sqlite",
+                db_path,
+                point_sources=[
+                    {"point_id": key_hash, "source": "ladder_polish"}
+                ],
+                job_id="structural-admission-seed",
+                expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+            )
+        row = populate_reduced_real_cache._cache_payload_rows(db_path)[0]
+        return populate_reduced_real_cache._validated_cache_payload_row(row)
+
+    with pytest.raises(PT1PersistentStoreCorrupt, match=error_pattern) as raised:
+        run_reader()
+    assert type(raised.value) is PT1PersistentStoreCorrupt
+
+
 def test_rekey_and_epoch_seed_select_shared_admission_columns(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

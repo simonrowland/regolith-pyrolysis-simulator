@@ -1082,20 +1082,6 @@ def _seed_cache_rows_from_base(
             if column in source_columns
         )
         selection = ", ".join(f'"{column}"' for column in selected_columns)
-        required_columns = {
-            str(row["name"])
-            for row in conn.execute(
-                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-            )
-            if bool(row["notnull"]) or bool(row["pk"])
-        }
-        # Nullable destination columns are supplied as NULL by the row copier.
-        source_required_columns = required_columns.intersection(source_columns)
-        if required_columns != source_required_columns:
-            raise ValueError(
-                "acquisition seed source schema mismatch: "
-                f"{base_cache} does not match {shard_db}"
-            )
         placeholders = ",".join("?" for _ in point_ids)
         rows = conn.execute(
             f"""
@@ -1119,7 +1105,10 @@ def _seed_cache_rows_from_base(
             point_id = str(point["point_id"])
             row = rows_by_hash[point_id]
             # Check key bytes and shape before stale-epoch classification.
-            key_payload = _seed_row_key_payload(row)
+            key_payload = _seed_row_key_payload(
+                row,
+                table_columns=source_columns,
+            )
             rejection = _seed_epoch_rejection(
                 key_payload,
                 expected_seed_epoch=expected_seed_epoch,
@@ -1135,12 +1124,14 @@ def _seed_cache_rows_from_base(
                     store_kind="pt1",
                     strict_source_validation=True,
                     scope="full",
+                    table_columns=source_columns,
                 )
             else:
                 admitted = _admit_stored_row(
                     row,
                     store_kind="pt1",
                     scope="full",
+                    table_columns=source_columns,
                 )
             assert admitted is not None
             seeded_sources.append(point)
@@ -1192,7 +1183,11 @@ def _current_seed_epoch_identity() -> dict[str, Any]:
     }
 
 
-def _seed_row_key_payload(row: sqlite3.Row) -> dict[str, Any]:
+def _seed_row_key_payload(
+    row: sqlite3.Row,
+    *,
+    table_columns: set[str],
+) -> dict[str, Any]:
     admitted = _admit_stored_row(
         row,
         store_kind="pt1",
@@ -1202,6 +1197,7 @@ def _seed_row_key_payload(row: sqlite3.Row) -> dict[str, Any]:
         key_only=True,
         validate_store_schema_version=True,
         allow_legacy_seed_store_schema_stamp=True,
+        table_columns=table_columns,
     )
     assert admitted is not None
     return dict(admitted.entry["key"])

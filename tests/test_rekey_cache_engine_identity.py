@@ -232,8 +232,6 @@ def test_rekey_current_layout_admits_full_row_for_count_and_write(
     for columns, kwargs in admission_rows:
         assert {"payload_bytes", "payload_sha256"} <= columns
         assert kwargs["store_kind"] == "pt1"
-        assert kwargs["scope"] == "key"
-        assert kwargs["key_only"] is False
         assert kwargs["validate_store_schema_version"] is True
         assert kwargs["validate_interpolation_domain"] is True
 
@@ -330,14 +328,96 @@ def test_rekey_current_layout_ignores_unused_invalid_utf8_text(
 
 
 @pytest.mark.parametrize("corruption", ("payload-checksum", "repair-notices"))
-@pytest.mark.parametrize("dry_run", (True, False), ids=("preview", "update"))
 def test_rekey_current_layout_still_validates_carried_integrity(
+    tmp_path: Path,
+    target_corpus_version: str,
+    corruption: str,
+) -> None:
+    db_path = tmp_path / f"current-layout-corrupt-{corruption}.db"
+    key_hash, _payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        if corruption == "payload-checksum":
+            conn.execute(
+                f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_sha256 = ? WHERE key_hash = ?",
+                ("0" * 64, key_hash),
+            )
+        else:
+            conn.execute(
+                f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+                "SET repair_notices_json = ? WHERE key_hash = ?",
+                ("[", key_hash),
+            )
+
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=target_corpus_version,
+        )
+
+
+def test_rekey_current_layout_uses_key_scope_with_full_projection(
+    tmp_path: Path,
+    target_corpus_version: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "current-layout-rekey-scope.db"
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    admission_rows: list[tuple[set[str], dict[str, object]]] = []
+    original_admission = rekey._admit_stored_row
+
+    def record_admission(row: object, **kwargs: object) -> object:
+        admission_rows.append((set(row.keys()), dict(kwargs)))  # type: ignore[attr-defined]
+        return original_admission(row, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(rekey, "_admit_stored_row", record_admission)
+    result = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
+
+    assert result.rows_before == 1
+    assert result.rows_updated == 1
+    assert len(admission_rows) == 2
+    for columns, kwargs in admission_rows:
+        assert {
+            "payload_bytes",
+            "payload_sha256",
+            "repair_notices_json",
+            "law_disclosures_json",
+            "git_dirty",
+            "physics_bucket_sha256",
+        } <= columns
+        assert kwargs["store_kind"] == "pt1"
+        assert kwargs["scope"] == "key"
+        assert kwargs["key_only"] is True
+        assert kwargs["validate_store_schema_version"] is True
+        assert kwargs["validate_interpolation_domain"] is True
+
+
+@pytest.mark.parametrize("corruption", ("payload-checksum", "repair-notices"))
+@pytest.mark.parametrize("dry_run", (True, False), ids=("preview", "update"))
+def test_rekey_current_layout_carried_integrity_fails_in_preview_and_update(
     tmp_path: Path,
     target_corpus_version: str,
     corruption: str,
     dry_run: bool,
 ) -> None:
-    db_path = tmp_path / f"current-layout-corrupt-{corruption}.db"
+    db_path = tmp_path / f"current-layout-corrupt-{corruption}-{dry_run}.db"
     key_hash, _payload_bytes = put_rekey_gate_row(
         db_path,
         {

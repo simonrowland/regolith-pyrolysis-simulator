@@ -238,6 +238,34 @@ class _PT1RowByteIntegrity:
 
 
 @dataclasses.dataclass(frozen=True)
+class _PT1StructuralIntegrity:
+    row: dict[str, Any]
+    row_hash: str
+    artifact: str
+    store_schema_version: Any
+    current_layout: bool
+    payload_codec_version: Any
+    payload_codec_is_current: bool
+    byte_integrity: _PT1RowByteIntegrity
+    key: Mapping[str, Any]
+    repair_notices_json: str | None
+    law_disclosures: tuple[dict[str, Any], ...] | None
+
+
+class _PT1StoredRow(dict[str, Any]):
+    """Carry physical SQLite columns alongside a projected PT-1 row."""
+
+    def __init__(
+        self,
+        row: Mapping[str, Any],
+        *,
+        table_columns: Iterable[str],
+    ) -> None:
+        super().__init__(row)
+        self.table_columns = frozenset(table_columns)
+
+
+@dataclasses.dataclass(frozen=True)
 class _PT1KeyIndexValidation:
     key: Mapping[str, Any]
     key_bytes: bytes
@@ -1117,7 +1145,11 @@ def _decode_sidecar_json(
         ) from exc
 
 
-def _law_disclosures_from_json(raw: Any) -> tuple[dict[str, Any], ...] | None:
+def _law_disclosures_from_json(
+    raw: Any,
+    *,
+    invalid_json_is_corrupt: bool = False,
+) -> tuple[dict[str, Any], ...] | None:
     from simulator.vapour_rail.run_disclosure import parse_stored_disclosure_field
 
     if raw is None:
@@ -1126,11 +1158,20 @@ def _law_disclosures_from_json(raw: Any) -> tuple[dict[str, Any], ...] | None:
         raw = _decode_sidecar_json(
             raw,
             field="law_disclosures_json",
-            invalid_json_is_corrupt=False,
+            invalid_json_is_corrupt=invalid_json_is_corrupt,
         )
         if raw is None or isinstance(raw, str):
+            if invalid_json_is_corrupt:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 law_disclosures_json contains an invalid value"
+                )
             return None
-    return parse_stored_disclosure_field(raw, present=True)
+    disclosures = parse_stored_disclosure_field(raw, present=True)
+    if disclosures is None and invalid_json_is_corrupt:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 law_disclosures_json contains an invalid value"
+        )
+    return disclosures
 
 
 def _disclosures_known(entry: Mapping[str, Any]) -> bool:
@@ -3383,43 +3424,7 @@ def _validate_pt1_source_metadata(
     row: Mapping[str, Any],
     *,
     current_layout: bool,
-    raw_key_bytes_are_bytes: bool,
-    raw_payload_bytes_are_bytes: bool,
 ) -> None:
-    invalid_types = []
-    for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS:
-        if current_layout and not isinstance(row.get(field), str):
-            invalid_types.append(field)
-        elif (
-            not current_layout
-            and field in row
-            and row[field] is not None
-            and not isinstance(row[field], str)
-        ):
-            invalid_types.append(field)
-    for field in ("corpus_version", "engine_version"):
-        if row.get(field) is not None and not isinstance(row[field], str):
-            invalid_types.append(field)
-    if (current_layout and type(row.get("git_dirty")) is not int) or (
-        not current_layout
-        and row.get("git_dirty") is not None
-        and type(row.get("git_dirty")) is not int
-    ):
-        invalid_types.append("git_dirty")
-    if not raw_key_bytes_are_bytes:
-        invalid_types.append("key_bytes")
-    if not raw_payload_bytes_are_bytes:
-        invalid_types.append("payload_bytes")
-    if row.get("repair_notices_json") is not None and not isinstance(
-        row["repair_notices_json"], str
-    ):
-        invalid_types.append("repair_notices_json")
-    if invalid_types:
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 cache source row invalid storage types: "
-            f"fields={','.join(invalid_types)}"
-        )
-
     provenance_mismatches: list[str] = []
     if row.get("created_at") is not None:
         try:
@@ -3437,6 +3442,163 @@ def _validate_pt1_source_metadata(
             "PT-1 cache source row canonical/provenance mismatch: "
             f"fields={','.join(provenance_mismatches)}"
         )
+
+
+def _validate_pt1_structural_integrity(
+    raw_row: Mapping[str, Any],
+    table_columns: Iterable[str],
+    *,
+    scope: Literal["key", "full"],
+    key_only: bool,
+) -> _PT1StructuralIntegrity:
+    """Validate row structure before any reader can classify or skip it."""
+
+    row = dict(raw_row)
+    columns = set(table_columns)
+    raw_key_hash = row.get("key_hash")
+    row_hash = str(raw_key_hash) if raw_key_hash is not None else "unknown"
+    row_artifact = row.get("artifact")
+    store_schema_version = row.get("store_schema_version")
+    payload_codec_version = row.get("payload_codec_version")
+
+    if "artifact" not in row and not key_only:
+        raise PT1PersistentStoreCorrupt(
+            f"PT-1 row is missing artifact: {row_hash}"
+        )
+
+    invalid_types: list[str] = []
+    if not isinstance(raw_key_hash, str):
+        invalid_types.append("key_hash")
+    if row_artifact is not None and not isinstance(row_artifact, str):
+        invalid_types.append("artifact")
+    if store_schema_version is not None and not isinstance(
+        store_schema_version, str
+    ):
+        invalid_types.append("store_schema_version")
+    if payload_codec_version is not None and type(payload_codec_version) is not int:
+        invalid_types.append("payload_codec_version")
+    for field in ("key_sha256", "payload_sha256"):
+        if row.get(field) is not None and not isinstance(row[field], str):
+            invalid_types.append(field)
+    for field in ("repair_notices_json", "law_disclosures_json"):
+        if row.get(field) is not None and not isinstance(row[field], str):
+            invalid_types.append(field)
+    for field in ("corpus_version", "engine_version"):
+        if row.get(field) is not None and not isinstance(row[field], str):
+            invalid_types.append(field)
+    if row.get("git_dirty") is not None and type(row["git_dirty"]) is not int:
+        invalid_types.append("git_dirty")
+    if (
+        row.get("payload_bytes") is not None
+        and not isinstance(row["payload_bytes"], (bytes, bytearray, memoryview))
+    ):
+        invalid_types.append("payload_bytes")
+    if invalid_types:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row invalid storage types: "
+            f"fields={','.join(dict.fromkeys(invalid_types))}"
+        )
+
+    row_artifact = row_artifact if isinstance(row_artifact, str) else "unknown"
+    if store_schema_version is not None and store_schema_version not in (
+        *PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
+        "pt1",
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row store schema version drift: "
+            f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
+        )
+    expected_codec_version = _payload_codec_version(row_artifact)
+    if payload_codec_version is not None and (
+        expected_codec_version is None
+        or not 0 <= payload_codec_version <= expected_codec_version
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row payload codec stamp is unknown: "
+            f"{payload_codec_version!r}: {row_hash}"
+        )
+
+    current_layout = store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+    payload_codec_is_current = _pt1_payload_codec_stamp_is_current(
+        row_artifact,
+        payload_codec_version,
+    )
+    opaque_payloads = scope == "key" and not payload_codec_is_current
+    if payload_codec_is_current:
+        missing_full_columns = tuple(
+            column
+            for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+            if column not in columns
+        )
+        if missing_full_columns:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 current-codec row is missing full admission columns: "
+                f"fields={','.join(missing_full_columns)}: {row_hash}"
+            )
+
+    expected_text_fields = tuple(
+        field
+        for field in _PT1_SOURCE_REQUIRED_TEXT_FIELDS
+        if not (opaque_payloads and field == "payload_sha256")
+    )
+    for field in expected_text_fields:
+        if current_layout and not isinstance(row.get(field), str):
+            invalid_types.append(field)
+        elif (
+            not current_layout
+            and field in row
+            and row[field] is not None
+            and not isinstance(row[field], str)
+        ):
+            invalid_types.append(field)
+    if current_layout and type(row.get("git_dirty")) is not int:
+        invalid_types.append("git_dirty")
+    if invalid_types:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row invalid storage types: "
+            f"fields={','.join(dict.fromkeys(invalid_types))}"
+        )
+
+    byte_integrity = _pt1_row_byte_integrity(
+        row,
+        require_checksums=current_layout or payload_codec_is_current,
+        opaque_payloads=opaque_payloads,
+    )
+    row_key = _pt1_row_key(byte_integrity.key_bytes, key_hash=row_hash)
+    _validate_pt1_row_key_canonical_bytes(
+        row_key,
+        byte_integrity.key_bytes,
+        key_hash=row_hash,
+    )
+    if (
+        "artifact" in row
+        and "artifact" in row_key
+        and row_key["artifact"] != row_artifact
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row canonical/provenance mismatch: "
+            "fields=artifact"
+        )
+
+    repair_notices_json = _row_repair_notices(row)
+    decode_repair_notices_json(repair_notices_json)
+    law_disclosures = _law_disclosures_from_json(
+        row.get("law_disclosures_json"),
+        invalid_json_is_corrupt=True,
+    )
+    return _PT1StructuralIntegrity(
+        row=row,
+        row_hash=row_hash,
+        artifact=row_artifact,
+        store_schema_version=store_schema_version,
+        current_layout=current_layout,
+        payload_codec_version=payload_codec_version,
+        payload_codec_is_current=payload_codec_is_current,
+        byte_integrity=byte_integrity,
+        key=row_key,
+        repair_notices_json=repair_notices_json,
+        law_disclosures=law_disclosures,
+    )
 
 
 def _admit_stored_row(
@@ -3467,7 +3629,7 @@ def _admit_stored_row(
     strict_vapor_gate: bool = False,
     preserve_seed_policy_runtime_errors: bool = False,
     key_only: bool = False,
-    validate_canonical_key_bytes: bool = False,
+    table_columns: Iterable[str] | None = None,
     scope: Literal["key", "full"] = "full",
 ) -> _AdmittedStoredRow | None:
     """Admit one row using source-import or ordinary-reader check order.
@@ -3653,46 +3815,29 @@ def _admit_stored_row(
         )
 
     try:
-        row = dict(raw_row)
+        stored_table_columns = table_columns
+        if stored_table_columns is None:
+            stored_table_columns = getattr(raw_row, "table_columns", None)
+        if stored_table_columns is None:
+            stored_table_columns = raw_row.keys()
+        structural = _validate_pt1_structural_integrity(
+            raw_row,
+            stored_table_columns,
+            scope=scope,
+            key_only=key_only,
+        )
+        row = structural.row
         physical_row_columns = set(row)
-        raw_key_bytes_are_bytes = isinstance(
-            row.get("key_bytes"), (bytes, bytearray, memoryview)
-        )
-        raw_payload_bytes_are_bytes = isinstance(
-            row.get("payload_bytes"), (bytes, bytearray, memoryview)
-        )
-        row_hash = str(row["key_hash"])
-        if "artifact" not in row and not key_only:
-            raise PT1PersistentStoreCorrupt(
-                f"PT-1 row is missing artifact: {row_hash}"
-            )
-        row_artifact = str(row.get("artifact", "unknown"))
+        row_hash = structural.row_hash
+        row_artifact = structural.artifact
         expected_codec_version = _payload_codec_version(row_artifact)
-        store_schema_version = row.get("store_schema_version")
-        current_layout = (
-            store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
-        )
-        payload_codec_version = row.get("payload_codec_version")
-        payload_codec_is_current = _pt1_payload_codec_stamp_is_current(
-            row_artifact,
-            payload_codec_version,
-        )
+        store_schema_version = structural.store_schema_version
+        current_layout = structural.current_layout
+        payload_codec_version = structural.payload_codec_version
+        payload_codec_is_current = structural.payload_codec_is_current
         key_scope = scope == "key" and not payload_codec_is_current
-        byte_integrity = _pt1_row_byte_integrity(
-            row,
-            require_checksums=current_layout,
-            opaque_payloads=key_scope,
-        )
-        row_key = _pt1_row_key(byte_integrity.key_bytes, key_hash=row_hash)
-        if (
-            "artifact" in row
-            and "artifact" in row_key
-            and row_key["artifact"] != row_artifact
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 cache source row canonical/provenance mismatch: "
-                "fields=artifact"
-            )
+        byte_integrity = structural.byte_integrity
+        row_key = structural.key
         legacy_seed_store_schema_stamp = (
             allow_legacy_seed_store_schema_stamp
             and store_schema_version == "pt1"
@@ -3706,29 +3851,7 @@ def _admit_stored_row(
                 "PT-1 row store schema version drift: "
                 f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
             )
-        if payload_codec_version is not None and type(payload_codec_version) is not int:
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 cache source row invalid storage types: "
-                "fields=payload_codec_version"
-            )
-        if payload_codec_is_current and (scope == "key" or key_only):
-            missing_full_columns = tuple(
-                column
-                for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
-                if column not in physical_row_columns
-            )
-            if missing_full_columns:
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 current-codec row is missing full admission columns: "
-                    f"fields={','.join(missing_full_columns)}: {row_hash}"
-                )
-        if key_scope or (key_only and scope == "key"):
-            if validate_canonical_key_bytes:
-                _validate_pt1_row_key_canonical_bytes(
-                    row_key,
-                    byte_integrity.key_bytes,
-                    key_hash=row_hash,
-                )
+        if key_scope:
             return _AdmittedStoredRow(
                 {
                     "artifact": row_artifact,
@@ -3745,11 +3868,8 @@ def _admit_stored_row(
                 key_hash=row_hash,
                 require_checksums=current_layout,
             )
-        repair_notices_json = _row_repair_notices(row)
-        validate_repair_notices_json(repair_notices_json)
-        law_disclosures = _law_disclosures_from_json(
-            row.get("law_disclosures_json")
-        )
+        repair_notices_json = structural.repair_notices_json
+        law_disclosures = structural.law_disclosures
         try:
             index_validation = _validate_pt1_key_indexes(
                 row,
@@ -3806,8 +3926,6 @@ def _admit_stored_row(
             _validate_pt1_source_metadata(
                 row,
                 current_layout=current_layout,
-                raw_key_bytes_are_bytes=raw_key_bytes_are_bytes,
-                raw_payload_bytes_are_bytes=raw_payload_bytes_are_bytes,
             )
         # Copy paths consume normalized bytes and validated provenance values.
         row["key_bytes"] = row_key_bytes
@@ -5153,16 +5271,14 @@ class PT1PersistentEquilibriumStore:
         self,
         conn: sqlite3.Connection,
         key_hash: str,
-    ) -> sqlite3.Row | None:
+    ) -> Mapping[str, Any] | None:
         return next(self._fetch_candidates(conn, key_hash), None)
 
     def _fetch_candidates(
         self,
         conn: sqlite3.Connection,
         key_hash: str,
-        *,
-        include_source_indexes: bool = False,
-    ) -> Iterator[sqlite3.Row]:
+    ) -> Iterator[Mapping[str, Any]]:
         tables = [PT1_EQUILIBRIUM_TABLE]
         read_only_table = self._read_only_equilibrium_table(conn)
         if read_only_table is not None:
@@ -5176,55 +5292,15 @@ class PT1PersistentEquilibriumStore:
             else:
                 table_info = conn.execute(f"PRAGMA table_info({table})")
             table_columns = {str(info["name"]) for info in table_info}
-            repair_column = (
-                "repair_notices_json"
-                if "repair_notices_json" in table_columns
-                else "NULL"
-            )
-            law_column = (
-                "law_disclosures_json"
-                if "law_disclosures_json" in table_columns
-                else "NULL"
-            )
-            codec_version_column = (
-                "payload_codec_version"
-                if "payload_codec_version" in table_columns
-                else "NULL"
-            )
-            key_checksum_column = (
-                "key_sha256" if "key_sha256" in table_columns else "NULL"
-            )
-            payload_checksum_column = (
-                "payload_sha256"
-                if "payload_sha256" in table_columns
-                else "NULL"
-            )
-            columns = [
-                "key_hash",
-                "artifact",
-                "store_schema_version",
-                "request_schema_version",
-                f"{key_checksum_column} AS key_sha256",
-                f"{payload_checksum_column} AS payload_sha256",
-                f"{codec_version_column} AS payload_codec_version",
-                "key_bytes",
-                "payload_bytes",
-                "code_version",
-                "corpus_version",
-                "engine_version",
-                "data_digests_json",
-                "created_at",
-                "git_dirty",
-                f"{repair_column} AS repair_notices_json",
-                f"{law_column} AS law_disclosures_json",
-            ]
-            if include_source_indexes:
-                columns.extend(
-                    f'"{column}"'
-                    for column in _pt1_physics_index_column_names()
+            columns = tuple(dict.fromkeys(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"]))
+            selected_columns = ",\n                        ".join(
+                (
+                    f'"{column}" AS "{column}"'
                     if column in table_columns
+                    else f'NULL AS "{column}"'
                 )
-            selected_columns = ",\n                        ".join(columns)
+                for column in columns
+            )
             row = conn.execute(
                 f"""
                 SELECT {selected_columns}
@@ -5234,7 +5310,7 @@ class PT1PersistentEquilibriumStore:
                 (key_hash,),
             ).fetchone()
             if row is not None:
-                yield row
+                yield _PT1StoredRow(row, table_columns=table_columns)
 
     @staticmethod
     def _table_has_column(
@@ -5329,6 +5405,9 @@ class _PT1RowAdmissionRequest(dict[str, Any]):
         super().__init__(row)
         self.admission_options = dict(admission_options)
         self.return_admission = return_admission
+        self.table_columns = frozenset(
+            getattr(row, "table_columns", row.keys())
+        )
 
 
 def _pt1_row_admission(

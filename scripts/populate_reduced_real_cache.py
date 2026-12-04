@@ -45,6 +45,7 @@ from simulator.reduced_real_determinism import (
     PT0NonFinitePayload,
     PT1_EQUILIBRIUM_TABLE,
     PT1PersistentEquilibriumStore,
+    _PT1StoredRow,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
 )
@@ -657,12 +658,16 @@ def _cache_payload_rows(db_path: Path) -> list[dict[str, Any]]:
         ).fetchone()
         if table is None:
             return []
-        rows = [
-            dict(stored_row)
-            for stored_row in conn.execute(
-                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
+        rows = []
+        for stored_row in conn.execute(
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
+        ):
+            rows.append(
+                _PT1StoredRow(
+                    stored_row,
+                    table_columns=stored_row.keys(),
+                )
             )
-        ]
         for row in rows:
             row.setdefault("corpus_version", None)
             row.setdefault("repair_notices_json", None)
