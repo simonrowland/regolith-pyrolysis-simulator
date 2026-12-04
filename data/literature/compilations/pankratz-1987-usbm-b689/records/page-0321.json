@@ -400,11 +400,12 @@
           "footnote_markers": []
         },
         "delta_g": {
-          "raw": "67.072",
-          "value": 67.072,
-          "ocr_suspect": true,
-          "ocr_check": "not_image_verified",
-          "footnote_markers": []
+          "raw": "-67.072",
+          "value": -67.072,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
+          "footnote_markers": [],
+          "raw_ocr_token": "67.072"
         },
         "log_k": {
           "raw": "24.431",
@@ -1455,7 +1456,20 @@
       "printed_form_ocr": "321 "
     }
   ],
-  "corrections": [],
+  "corrections": [
+    {
+      "record_id": "page-0321",
+      "printed_page": 321,
+      "pdf_page": 325,
+      "source_row_index": 6,
+      "column": "delta_g",
+      "kind": "repair",
+      "ocr_token": "67.072",
+      "printed_token": "-67.072",
+      "image_quote": "SO₂Cl₂(g), T=600 K: printed delta_g=-67.072",
+      "render_dpi": 300
+    }
+  ],
   "ambiguities": [
     {
       "kind": "post_table_note_ocr_unverified",

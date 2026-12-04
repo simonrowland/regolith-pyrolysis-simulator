@@ -686,11 +686,12 @@
           "footnote_markers": []
         },
         "delta_g": {
-          "raw": "39.988",
-          "value": 39.988,
-          "ocr_suspect": true,
-          "ocr_check": "not_image_verified",
-          "footnote_markers": []
+          "raw": "-39.988",
+          "value": -39.988,
+          "ocr_suspect": false,
+          "ocr_check": "image_verified",
+          "footnote_markers": [],
+          "raw_ocr_token": "39.988"
         },
         "log_k": {
           "raw": "8.739",
@@ -1353,6 +1354,18 @@
         "pdf_page": 351,
         "render_dpi": 300
       }
+    },
+    {
+      "record_id": "page-0347",
+      "printed_page": 347,
+      "pdf_page": 351,
+      "source_row_index": 10,
+      "column": "delta_g",
+      "kind": "repair",
+      "ocr_token": "39.988",
+      "printed_token": "-39.988",
+      "image_quote": "SiS(c,l), T=1000 K: printed delta_g=-39.988",
+      "render_dpi": 300
     }
   ],
   "ambiguities": [
