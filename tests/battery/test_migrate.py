@@ -1282,6 +1282,111 @@ def test_flemetakis_approximate_sample_mass_reaches_value_without_row_growth(
     assert sample_masses[0].approximate is True
 
 
+def test_chang_off_1600_activity_flag_reaches_migration_notice(
+    tmp_path: Path,
+) -> None:
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+        flagged_strata,
+    )
+
+    result = _migrate_real_extract(
+        tmp_path, "chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml"
+    )
+    flagged = [
+        row
+        for row in result.observations.values()
+        if any(
+            notice.reason
+            == "source_flagged_less_reliable: flag=activity_reference_temperature_assumed"
+            for notice in row.notices
+        )
+    ]
+    assert len(flagged) == 15
+    assert all(row.value.point is not None for row in flagged)
+    assert FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata(
+        flagged[0].notices
+    )
+
+
+def test_source_value_flags_reuse_existing_notice_stratum() -> None:
+    from simulator.battery.migrate import _source_value_flag_notices
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+        flagged_strata,
+    )
+
+    direct_notices = _source_value_flag_notices(
+        {
+            "flag": "synthetic_activity_flag",
+            "post_quench_flag": True,
+            "measurement_stage": "post-quench glass",
+            "quench_provenance": "preservation is not explicitly asserted",
+            "marker_reading_notes": {
+                "overlap_unresolved": [{"flag": "overlap_unresolved"}]
+            },
+        },
+        quantity=Quantity.ACTIVITY,
+        origin="synthetic-flagged-activity",
+    )
+    chromium_notices = tuple(
+        notice
+        for marker in (
+            "** samples containing Cr6+",
+            "†† samples containing Cr-spinel",
+        )
+        for notice in _source_value_flag_notices(
+            {
+                "table3_flag": marker,
+                "fit_status_as_printed": (
+                    "excluded from authors’ fit because spectra indicate this marker"
+                ),
+            },
+            quantity=Quantity.VALENCE_RATIO,
+            origin=f"synthetic-{marker}",
+        )
+    )
+    composition_gap_notices = _source_value_flag_notices(
+        {
+            "table3_flag": "‡‡ intermediate composition between AD and AD + 15% Mg2SiO4",
+            "fit_status_as_printed": (
+                "composition differs from the named series; kept as an "
+                "unknown-composition measurement"
+            ),
+        },
+        quantity=Quantity.VALENCE_RATIO,
+        origin="synthetic-unknown-composition",
+    )
+    parent_series_notices = _source_value_flag_notices(
+        {
+            "post_quench_flag": True,
+            "points": [
+                {
+                    "table3_flag": "** samples containing Cr6+",
+                    "fit_status_as_printed": "excluded from authors’ fit because spectra indicate Cr6+",
+                }
+            ],
+        },
+        quantity=Quantity.VALENCE_RATIO,
+        origin="synthetic-parent-series",
+    )
+    notices = direct_notices + chromium_notices
+    assert len(direct_notices) == 1
+    assert len(chromium_notices) == 2
+    assert composition_gap_notices == ()
+    assert parent_series_notices == ()
+    reasons = {notice.reason for notice in notices}
+    assert "source_flagged_less_reliable: flag=synthetic_activity_flag" in reasons
+    assert {
+        "source_flagged_less_reliable: table3_flag=** samples containing Cr6+",
+        "source_flagged_less_reliable: table3_flag=†† samples containing Cr-spinel",
+    } <= reasons
+    assert all(
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata((notice,))
+        for notice in notices
+    )
+
+
 def test_ueshima_quoted_fe_activity_migrates_with_attribution_and_coordinates(
     tmp_path: Path,
 ) -> None:
