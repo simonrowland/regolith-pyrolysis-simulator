@@ -1106,6 +1106,11 @@ def _b2131_formation_observation_serialization(tmp_path):
 
 
 def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
+    # 945 delta_fG rows. 12 rows stamp the carbon reactant as crystal
+    # graphite. Changed fields, both formula C:
+    # identity.reaction.value.terms[*].species.polymorph and
+    # identity.formation_elements.value[*][1].polymorph.
+    # The omitted C-002 reason becomes value graphite.
     # The source generator keeps phase-window identities (including p274's
     # two SrCO3 windows and p367's KAlSi3O8 window) where fallback IDs split
     # differently. Against the old 928-row fallback: 864 generator IDs are
@@ -1116,7 +1121,7 @@ def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
     # p007-13 are typed unavailable. These are source-page grounded changes.
     assert _b2131_formation_observation_serialization(tmp_path) == (
         945,
-        "13187d096dd3ffcc4079d147484c31edbfb8e432be9f2def01393a4cf1a2c2d7",
+        "fa6fbc3d85f75701c778154161b1d0e81c32ba1fde32a1c37eb6d56a139ba89e",
     )
 
 
