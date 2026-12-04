@@ -561,7 +561,7 @@ def _typed_quench_condition(
     )
 
 
-_CHARGE_SUFFIX_RE = re.compile(r"([+-])$")
+_CHARGE_SUFFIX_RE = re.compile(r"([+\-\u2212])$")
 
 
 def split_formula_charge(formula: str) -> tuple[str, int]:

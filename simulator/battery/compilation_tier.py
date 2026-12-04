@@ -29,7 +29,7 @@ from decimal import Decimal, ROUND_FLOOR
 from functools import lru_cache
 from fractions import Fraction
 from pathlib import Path
-from typing import Callable, Iterable, Mapping, Sequence
+from typing import Callable, Iterable, Literal, Mapping, NamedTuple, Sequence
 
 from simulator.battery.decimal_tokens import decimal_token
 from simulator.battery.source_declarations import B677_SOURCE_ID, SOURCE_DECLARATIONS
@@ -240,8 +240,8 @@ def _compilation_engines_for_pair(
                 routed.append(engine)
             continue
         if engine is Engine.NASA_CEA_9:
-            record, reason = _nasa_cea_9_record_for_species(species)
-            if record is not None or reason not in {
+            resolution = _nasa_cea_9_record_for_species(species)
+            if resolution.record is not None or resolution.reason not in {
                 "nasa-cea-formula-not-covered",
                 "nasa-cea-phase-not-covered",
             }:
@@ -1206,11 +1206,35 @@ def _refuse(
     )
 
 
+class _NasaCeaRecordResolution(NamedTuple):
+    record: Mapping[str, object] | None
+    reason: str
+    match_kind: Literal["exact", "composition", "ambiguous", "none"]
+    candidates: tuple[str, ...] = ()
+
+
+def _nasa_cea_printed_formula(species) -> str:
+    from simulator.battery.records import charge_value
+
+    formula = species.formula
+    charge = charge_value(species)
+    if charge == 1:
+        return f"{formula}+"
+    if charge == -1:
+        return f"{formula}−"
+    if charge:
+        return f"{formula}^{charge:+d}"
+    return formula
+
+
 @lru_cache(maxsize=1)
 def _nasa_cea_9_record_index():
     from simulator.reference_data.nasa_glenn import load_all_record_documents
 
     by_formula: dict[str, list[Mapping[str, object]]] = defaultdict(list)
+    by_composition: dict[
+        tuple[tuple[str, float], ...], list[Mapping[str, object]]
+    ] = defaultdict(list)
     by_id: dict[str, Mapping[str, object]] = {}
     for record in load_all_record_documents():
         formula = record.get("formula")
@@ -1218,20 +1242,40 @@ def _nasa_cea_9_record_index():
         if isinstance(formula, str) and isinstance(record_id, str):
             by_formula[formula].append(record)
             by_id[record_id] = record
+        raw_composition = record.get("composition")
+        if isinstance(raw_composition, Sequence) and not isinstance(
+            raw_composition, (str, bytes)
+        ):
+            counts: dict[str, float] = defaultdict(float)
+            for item in raw_composition:
+                if not isinstance(item, Mapping):
+                    continue
+                element = item.get("element")
+                count = item.get("count")
+                if (
+                    isinstance(element, str)
+                    and isinstance(count, (int, float))
+                    and math.isfinite(float(count))
+                    and float(count) != 0.0
+                ):
+                    counts[element] += float(count)
+            composition = tuple(sorted(counts.items()))
+            if composition:
+                by_composition[composition].append(record)
     return (
         {formula: tuple(records) for formula, records in by_formula.items()},
         by_id,
+        {composition: tuple(records) for composition, records in by_composition.items()},
     )
 
 
-def _nasa_cea_9_record_for_species(
-    species,
-) -> tuple[Mapping[str, object] | None, str]:
-    by_formula, _by_id = _nasa_cea_9_record_index()
+def _nasa_cea_9_record_for_species(species) -> _NasaCeaRecordResolution:
+    from simulator.battery.composition import parse_species_formula
+    from simulator.battery.records import charge_value
+    from simulator.reference_data.janaf import FORMULA_TOKEN_RE, flatten_subscripts
+
+    by_formula, _by_id, by_composition = _nasa_cea_9_record_index()
     formula = species.formula
-    records = by_formula.get(formula, ())
-    if not records:
-        return None, "nasa-cea-formula-not-covered"
     phase = phase_token(species)
     polymorph = polymorph_token(species)
     if phase is Phase.G:
@@ -1246,20 +1290,118 @@ def _nasa_cea_9_record_for_species(
         )
         phase_labels = {phase_label}
     else:
-        return None, "nasa-cea-phase-not-covered"
-    matches = [
+        phase_labels = set()
+    if not phase_labels:
+        return _NasaCeaRecordResolution(
+            None, "nasa-cea-phase-not-covered", "none"
+        )
+
+    exact_records = by_formula.get(formula, ())
+    exact_matches = tuple(
         record
-        for record in records
+        for record in exact_records
         if str(record.get("phase", "")).strip().casefold() in phase_labels
-    ]
-    if not matches:
-        return None, "nasa-cea-phase-not-covered"
-    if len(matches) != 1:
-        return None, "nasa-cea-phase-ambiguous"
-    record = matches[0]
-    if record.get("phase_ordinal") is not None:
-        return None, "nasa-cea-phase-ordinal-unresolved"
-    return record, ""
+    )
+
+    def candidate_names(
+        records: Sequence[Mapping[str, object]],
+    ) -> tuple[str, ...]:
+        return tuple(
+            f"{record.get('name_as_published') or record.get('formula')} "
+            f"({record.get('formula')}; {record.get('record_id')})"
+            for record in records
+        )
+
+    label = flatten_subscripts(formula).strip()
+    structural_prefix = re.match(r"(?i)^(?:cis|trans)[-\s]+(.+)$", label)
+    structural_label = structural_prefix is not None
+    target_formula = structural_prefix.group(1) if structural_prefix else formula
+    if structural_prefix is None:
+        tokens = FORMULA_TOKEN_RE.findall(label)
+        rebuilt = "".join(element + (count or "") for element, count in tokens)
+        symbols = [element for element, _count in tokens]
+        # Symmetric, unsubscripted atom strings can encode connectivity (FNNF),
+        # which a composition match cannot preserve.
+        structural_label = (
+            bool(tokens)
+            and rebuilt == label
+            and len(tokens) >= 4
+            and len(set(symbols)) > 1
+            and all(not count for _element, count in tokens)
+            and symbols == list(reversed(symbols))
+        )
+
+    target_composition = None
+    if phase is Phase.G:
+        parsed = parse_species_formula(target_formula)
+        charge = charge_value(species)
+        if parsed is not None and charge is not None:
+            counts = dict(parsed)
+            if charge:
+                counts["E"] = float(-charge)
+            target_composition = tuple(
+                sorted((element, count) for element, count in counts.items() if count)
+            )
+    composition_matches = (
+        tuple(
+            record
+            for record in by_composition.get(target_composition, ())
+            if str(record.get("phase", "")).strip().casefold() in {"g", "gas"}
+        )
+        if target_composition is not None and phase is Phase.G
+        else ()
+    )
+
+    if phase is Phase.G and structural_label:
+        return _NasaCeaRecordResolution(
+            None,
+            "nasa-cea-isomer-ambiguous",
+            "ambiguous",
+            candidate_names(composition_matches or exact_matches),
+        )
+
+    if exact_matches:
+        if len(exact_matches) > 1:
+            if phase is Phase.G:
+                return _NasaCeaRecordResolution(
+                    None,
+                    "nasa-cea-isomer-ambiguous",
+                    "ambiguous",
+                    candidate_names(exact_matches),
+                )
+            return _NasaCeaRecordResolution(
+                None,
+                "nasa-cea-phase-ambiguous",
+                "ambiguous",
+                candidate_names(exact_matches),
+            )
+        record = exact_matches[0]
+        if record.get("phase_ordinal") is not None:
+            return _NasaCeaRecordResolution(
+                None, "nasa-cea-phase-ordinal-unresolved", "none"
+            )
+        return _NasaCeaRecordResolution(record, "", "exact")
+
+    if phase is Phase.G:
+        if len(composition_matches) > 1:
+            return _NasaCeaRecordResolution(
+                None,
+                "nasa-cea-isomer-ambiguous",
+                "ambiguous",
+                candidate_names(composition_matches),
+            )
+        if len(composition_matches) == 1:
+            return _NasaCeaRecordResolution(
+                composition_matches[0],
+                "species-identified-by-composition",
+                "composition",
+            )
+
+    if not exact_records:
+        return _NasaCeaRecordResolution(
+            None, "nasa-cea-formula-not-covered", "none"
+        )
+    return _NasaCeaRecordResolution(None, "nasa-cea-phase-not-covered", "none")
 
 
 @lru_cache(maxsize=512)
@@ -1270,7 +1412,7 @@ def _nasa_cea_9_polynomial(record_id: str):
     )
     from simulator.vapour_rail.nasa_cea import NASA9_DEFAULT_EXPONENTS
 
-    _by_formula, by_id = _nasa_cea_9_record_index()
+    _by_formula, by_id, _by_composition = _nasa_cea_9_record_index()
     record = by_id[record_id]
     phase = str(record["phase"]).strip().casefold()
     standard_state = {
@@ -1341,16 +1483,29 @@ def _nasa_cea_9_attempt_success(
     call_evidence: str,
     polynomials: Sequence[object],
     extrapolated: bool,
+    composition_matches: Sequence[tuple[str, Mapping[str, object]]] = (),
 ) -> ThermoAttempt:
     authority = Authority.EXTRAPOLATED if extrapolated else Authority.BRIDGE
-    notices: tuple[Notice, ...] = ()
+    notices: tuple[Notice, ...] = tuple(
+        Notice(
+            kind=NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION,
+            affected_quantities=(quantity,),
+            reason=(
+                f"printed_formula={printed_formula!r}; CEA record="
+                f"{record.get('name_as_published') or record.get('formula')!r} "
+                f"({record.get('formula')}; {record.get('record_id')})"
+            ),
+            origin=origin,
+        )
+        for printed_formula, record in composition_matches
+    )
     if extrapolated:
         band = "; ".join(
             f"{polynomial.name} [{polynomial.T_min_K}, "
             f"{polynomial.T_max_K}] K"
             for polynomial in polynomials
         )
-        notices = (
+        notices += (
             Notice(
                 kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
                 affected_quantities=(quantity,),
@@ -1408,18 +1563,23 @@ def _nasa_cea_9_attempt(
                 quantity=quantity,
                 origin=origin,
             )
-        gas_record, gas_reason = _nasa_cea_9_record_for_species(identity.species)
-        condensed_record, condensed_reason = _nasa_cea_9_record_for_species(
-            reservoir.value
-        )
+        gas_resolution = _nasa_cea_9_record_for_species(identity.species)
+        condensed_resolution = _nasa_cea_9_record_for_species(reservoir.value)
+        gas_record = gas_resolution.record
+        condensed_record = condensed_resolution.record
         if gas_record is None or condensed_record is None:
-            reason = gas_reason if gas_record is None else condensed_reason
+            resolution = (
+                gas_resolution if gas_record is None else condensed_resolution
+            )
+            extra: dict[str, object] = {"formula": identity.species.formula}
+            if resolution.candidates:
+                extra["candidates"] = list(resolution.candidates)
             return _refuse(
                 RefusalReason.UNSUPPORTED,
-                reason,
+                resolution.reason,
                 quantity=quantity,
                 origin=origin,
-                extra={"formula": identity.species.formula},
+                extra=extra,
             )
         try:
             gas_poly = _nasa_cea_9_polynomial(str(gas_record["record_id"]))
@@ -1465,6 +1625,15 @@ def _nasa_cea_9_attempt(
             ),
             polynomials=(gas_poly, condensed_poly),
             extrapolated=gas_outside or condensed_outside,
+            composition_matches=tuple(
+                (_nasa_cea_printed_formula(species), resolution.record)
+                for species, resolution in (
+                    (identity.species, gas_resolution),
+                    (reservoir.value, condensed_resolution),
+                )
+                if resolution.match_kind == "composition"
+                and resolution.record is not None
+            ),
         )
 
     if quantity in {Quantity.CP, Quantity.S, Quantity.H_MINUS_H298}:
@@ -1486,14 +1655,18 @@ def _nasa_cea_9_attempt(
             if isinstance(accepted, ThermoAttempt):
                 return accepted
             reference_temperature, declared_anchor = accepted
-        record, reason = _nasa_cea_9_record_for_species(identity.species)
+        resolution = _nasa_cea_9_record_for_species(identity.species)
+        record = resolution.record
         if record is None:
+            extra: dict[str, object] = {"formula": identity.species.formula}
+            if resolution.candidates:
+                extra["candidates"] = list(resolution.candidates)
             return _refuse(
                 RefusalReason.UNSUPPORTED,
-                reason,
+                resolution.reason,
                 quantity=quantity,
                 origin=origin,
-                extra={"formula": identity.species.formula},
+                extra=extra,
             )
         gas_entropy_pressure: Decimal | None = None
         assumed_gas_entropy_pressure = False
@@ -1572,6 +1745,11 @@ def _nasa_cea_9_attempt(
             call_evidence=evidence,
             polynomials=(polynomial,),
             extrapolated=outside,
+            composition_matches=(
+                ((_nasa_cea_printed_formula(identity.species), record),)
+                if resolution.match_kind == "composition"
+                else ()
+            ),
         )
         if assumed_gas_entropy_pressure:
             # Premise: the model uses 1 bar, while the older standard
@@ -1636,16 +1814,25 @@ def _nasa_cea_9_attempt(
 
             term_states = []
             polynomials = []
+            composition_matches: list[tuple[str, Mapping[str, object]]] = []
             extrapolated = False
             for term in reaction.terms:
-                record, reason = _nasa_cea_9_record_for_species(term.species)
+                resolution = _nasa_cea_9_record_for_species(term.species)
+                record = resolution.record
                 if record is None:
+                    extra: dict[str, object] = {"formula": term.species.formula}
+                    if resolution.candidates:
+                        extra["candidates"] = list(resolution.candidates)
                     return _refuse(
                         RefusalReason.UNSUPPORTED,
-                        reason,
+                        resolution.reason,
                         quantity=quantity,
                         origin=origin,
-                        extra={"formula": term.species.formula},
+                        extra=extra,
+                    )
+                if resolution.match_kind == "composition":
+                    composition_matches.append(
+                        (_nasa_cea_printed_formula(term.species), record)
                     )
                 polynomial = _nasa_cea_9_polynomial(str(record["record_id"]))
                 state, outside = _nasa_cea_9_state(polynomial, temperature_K)
@@ -1723,6 +1910,7 @@ def _nasa_cea_9_attempt(
             ),
             polynomials=polynomials,
             extrapolated=extrapolated,
+            composition_matches=composition_matches,
         )
 
     return _refuse(
