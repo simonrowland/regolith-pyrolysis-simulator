@@ -10225,6 +10225,37 @@ def total_pressure_bar_for_score(
     return float(_DEFAULT_PRESSURE_BAR), notice, None
 
 
+def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
+    if not isinstance(provenance, Mapping):
+        return ()
+    notices = []
+    for key in ("method_assumption", "pressure_assumption", "schedule_assumption"):
+        assumption = provenance.get(key)
+        if not assumption:
+            continue
+        pressure_assumption = key == "pressure_assumption"
+        reason = str(assumption)
+        if pressure_assumption:
+            reason = reason.removeprefix("mass_loss_total_pressure_assumption: ")
+        notices.append(
+            Notice(
+                kind=(
+                    NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+                    if pressure_assumption
+                    else NoticeKind.FALLBACK
+                ),
+                affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+                reason=reason,
+                origin=(
+                    "score:predict_with_engine"
+                    if pressure_assumption
+                    else "score:mass_loss_assumption"
+                ),
+            )
+        )
+    return tuple(notices)
+
+
 _IMPLIED_ALPHA_SCORING_KIND = "implied_alpha_from_alpha_times_Gamma"
 _IMPLIED_ALPHA_LOW = Decimal("0.07")
 _IMPLIED_ALPHA_HIGH = Decimal("0.3")
@@ -12707,7 +12738,8 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=refusal,
             refusal_detail=detail,
-            notices=omission_notices(payload),
+            notices=omission_notices(payload)
+            + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
     except ResidueEngineNonconvergence as exc:
@@ -12728,7 +12760,8 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail=detail,
-            notices=omission_notices(payload),
+            notices=omission_notices(payload)
+            + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
 
@@ -12761,18 +12794,32 @@ def _predict_mass_loss_with_residue(
 
     notices = tuple(
         Notice(
-            kind=(NoticeKind.UNVERIFIED_APPARATUS if flag.startswith(
-                "mass_loss_alpha_assumed_unity:"
-            ) else NoticeKind.OUT_OF_CERTIFIED_BAND if (
-                "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
-                or flag.startswith("alpha_extrapolated:")
-            ) else NoticeKind.FALLBACK),
+            kind=(
+                NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else NoticeKind.UNVERIFIED_APPARATUS
+                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                else NoticeKind.OUT_OF_CERTIFIED_BAND
+                if (
+                    "paper-demonstrated-window" in flag
+                    or flag == "openimcc_extrapolated"
+                    or flag.startswith("alpha_extrapolated:")
+                )
+                else NoticeKind.FALLBACK
+            ),
             affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
             reason=(
                 alpha_assumed_notice_reason(flag)
-                if flag.startswith("mass_loss_alpha_assumed_unity:") else flag
+                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                else flag.removeprefix("mass_loss_total_pressure_assumption: ")
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else flag
             ),
-            origin=f"engine:{engine.value}",
+            origin=(
+                "score:predict_with_engine"
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else f"engine:{engine.value}"
+            ),
         )
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"

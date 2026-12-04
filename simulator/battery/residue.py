@@ -2348,6 +2348,81 @@ def predict_knudsen_residue_composition(
         raise
 
 
+def _mass_loss_method_for_prediction(
+    experiment: object,
+    observation: object | None = None,
+) -> tuple[str, str | None]:
+    """Resolve only an absent method; keep the hydrogen capability refusal."""
+    from simulator.battery.enums import MethodToken
+
+    method_state = getattr(experiment, "method", None)
+    state_like = hasattr(method_state, "is_value")
+    method = (
+        getattr(method_state, "value", None)
+        if state_like and getattr(method_state, "is_value", False)
+        else None if state_like else method_state
+    )
+    if method is None:
+        pressure_environment = getattr(experiment, "pressure_environment", None)
+        sweep_state = getattr(pressure_environment, "sweep_gas", None)
+        sweep_gas = (
+            getattr(sweep_state, "value", None)
+            if getattr(sweep_state, "is_value", False)
+            else sweep_state
+        )
+        hydrogen_ambient = getattr(sweep_gas, "species", None) == "H2" or any(
+            getattr(component, "species", None) == "H2"
+            for component in (getattr(sweep_gas, "components", None) or ())
+        )
+        if (
+            hydrogen_ambient
+            and getattr(observation, "source_id", None)
+            == "tachibana-2002-enstatite-evaporation-kinetics"
+        ):
+            raise ResidueInventoryRefusal(
+                "residue_method_unsupported",
+                "capability=free_evaporation_residue_integrator; "
+                "experiment.method=unknown; ambient=H2",
+            )
+        return (
+            MethodToken.LANGMUIR_FREE_EVAPORATION.value,
+            "mass_loss_method_assumption: experiment.method is absent; "
+            "default=langmuir_free_evaporation; "
+            "neutral bulk mass-loss model with no inferred cell geometry or gas correction",
+        )
+
+    method_value = getattr(method, "value", method)
+    if method_value != MethodToken.LANGMUIR_FREE_EVAPORATION.value:
+        raise ResidueInventoryRefusal(
+            "residue_method_unsupported",
+            "capability=free_evaporation_residue_integrator; "
+            f"experiment.method={method_value!r}",
+        )
+    return str(method_value), None
+
+
+def _mass_loss_total_pressure_from_score(observation: object | None):
+    """Use the scorer's pressure owner, including its assumption notice."""
+    identity = getattr(observation, "identity", None)
+    if identity is None:
+        raise ResidueInventoryRefusal("total_pressure_not_stated")
+
+    from simulator.battery.enums import Quantity
+    from simulator.battery.score import total_pressure_bar_for_score
+
+    pressure_bar, notice, invalid = total_pressure_bar_for_score(
+        identity, Quantity.MASS_LOSS_FRACTION
+    )
+    if invalid is not None:
+        raise ResidueInventoryRefusal(invalid)
+    flag = (
+        None
+        if notice is None
+        else f"mass_loss_total_pressure_assumption: {notice.reason}"
+    )
+    return pressure_bar * PA_PER_BAR, notice, flag
+
+
 def predict_mass_loss_fraction(
     engine: str,
     experiment: object,
@@ -2422,8 +2497,17 @@ def predict_mass_loss_fraction(
             wt_pct=wt_pct,
             duration_s=duration_s,
             duration_source=duration_source,
+            provenance=duration_provenance,
         )
     except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+        try:
+            _method, method_assumption = _mass_loss_method_for_prediction(
+                experiment, observation
+            )
+        except ResidueInventoryRefusal:
+            method_assumption = None
+        if method_assumption is not None:
+            duration_provenance["method_assumption"] = method_assumption
         exc.provenance = {
             **getattr(exc, "provenance", {}),
             **duration_provenance,
@@ -2442,6 +2526,7 @@ def _predict_mass_loss_fraction_after_duration(
     wt_pct: Mapping[str, float],
     duration_s: float,
     duration_source: str,
+    provenance: dict[str, Any],
 ) -> ResidueMassLossPrediction:
     """Run the mass-loss path after the duration owner has admitted its clock."""
     if temperature_K is None or not math.isfinite(float(temperature_K)):
@@ -2475,16 +2560,9 @@ def _predict_mass_loss_fraction_after_duration(
             "apparatus.geometry.exposed_area_m2 point",
         )
 
-    method_state = getattr(experiment, "method", None)
-    method = getattr(method_state, "value", None) if getattr(
-        method_state, "is_value", False
-    ) else None
-    if getattr(method, "value", method) != "langmuir_free_evaporation":
-        raise ResidueInventoryRefusal(
-            "residue_method_unsupported",
-            "capability=free_evaporation_residue_integrator; "
-            f"experiment.method={getattr(method, 'value', method)!r}",
-        )
+    _method, method_assumption = _mass_loss_method_for_prediction(
+        experiment, observation
+    )
 
     pressure_environment = getattr(experiment, "pressure_environment", None)
     total_pressure_Pa = _located_point(
@@ -2501,8 +2579,17 @@ def _predict_mass_loss_fraction_after_duration(
     )
     if pressure_is_bound:
         total_pressure_Pa = float(pressure_value.bound_value)
-    if engine == "internal-analytical" and total_pressure_Pa is None:
-        raise ResidueInventoryRefusal("total_pressure_not_stated")
+    pressure_assumption_flag = None
+    if total_pressure_Pa is None:
+        (
+            total_pressure_Pa,
+            _pressure_assumption_notice,
+            pressure_assumption_flag,
+        ) = (
+            _mass_loss_total_pressure_from_score(observation)
+        )
+        if pressure_assumption_flag is not None:
+            provenance["pressure_assumption"] = pressure_assumption_flag
 
     total_wt_pct = math.fsum(wt_pct.values())
     if (
@@ -2547,6 +2634,10 @@ def _predict_mass_loss_fraction_after_duration(
     )
     flags: set[str] = set()
     metadata: dict[str, str] = {}
+    if method_assumption is not None:
+        flags.add(method_assumption)
+    if pressure_assumption_flag is not None:
+        flags.add(pressure_assumption_flag)
     flags.add(
         "mass_loss_oxygen_escape_assumption: alpha_O=1.0; alpha_O2=1.0; "
         "declared free-desorption assumption, not independently sourced coefficients; "

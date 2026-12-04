@@ -12,6 +12,7 @@ from simulator.battery.enums import (
     Engine,
     MethodToken,
     MetricOperation,
+    NoticeKind,
     Quantity,
     RefusalReason,
     ResidualStatus,
@@ -144,6 +145,39 @@ def mass_loss_rows():
         richter_r14,
         experiments[richter_r14.experiment_id],
     )
+
+
+def test_unknown_mass_loss_method_uses_flagged_langmuir_default(mass_loss_rows) -> None:
+    from simulator.battery.residue import _mass_loss_method_for_prediction
+
+    _richter, experiment, *_ = mass_loss_rows
+    method, flag = _mass_loss_method_for_prediction(
+        replace(experiment, method=None)
+    )
+
+    assert method == MethodToken.LANGMUIR_FREE_EVAPORATION.value
+    assert flag is not None
+    assert flag.startswith("mass_loss_method_assumption:")
+    assert "neutral bulk mass-loss model" in flag
+
+
+def test_missing_mass_loss_pressure_reuses_score_default_and_notice(mass_loss_rows) -> None:
+    from simulator.battery.residue import _mass_loss_total_pressure_from_score
+
+    row, *_ = mass_loss_rows
+    observation = replace(
+        row,
+        identity=replace(row.identity, total_pressure_Pa=None),
+    )
+    pressure_pa, notice, flag = _mass_loss_total_pressure_from_score(observation)
+
+    assert pressure_pa == pytest.approx(0.1)
+    assert notice is not None
+    assert notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    assert notice.affected_quantities == (Quantity.MASS_LOSS_FRACTION,)
+    assert notice.origin == "score:predict_with_engine"
+    assert "1e-06 bar" in notice.reason
+    assert flag == f"mass_loss_total_pressure_assumption: {notice.reason}"
 
 
 def _richter_rep5_run(experiment):
@@ -533,7 +567,11 @@ def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
     )
 
     _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
-    assert prediction.notices == ()
+    assert any(
+        notice.kind is NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+        and "residual assumes 1e-06 bar" in notice.reason
+        for notice in prediction.notices
+    )
     context = load_score_context(sources=("kems-010-richter-2007",))
     context = replace(
         context,
@@ -554,6 +592,26 @@ def test_richter_rep5_row_uses_unity_alpha_before_preheat_refusal(
     assert scored.refusal is not None
     assert scored.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
     assert scored.refusal.detail["reason"] == "preheat_bound_not_negligible"
+
+
+@pytest.mark.usefixtures("without_sourced_alpha_context")
+def test_unknown_mass_loss_method_default_is_flagged_before_preheat_refusal(
+    mass_loss_rows, unity_alpha_records,
+) -> None:
+    richter, experiment, *_ = mass_loss_rows
+    experiment = replace(_richter_rep5_run(experiment), method=None)
+
+    prediction = predict_with_engine(
+        Engine.OPENIMCC, richter, experiment=experiment
+    )
+
+    _assert_preheat_after_unity_alpha(prediction, unity_alpha_records)
+    assert any(
+        notice.kind is NoticeKind.FALLBACK
+        and notice.reason.startswith("mass_loss_method_assumption:")
+        and "neutral bulk mass-loss model" in notice.reason
+        for notice in prediction.notices
+    )
 
 
 def test_richter_rep5_table1_inputs_migrate_to_sample_mass_and_area() -> None:
