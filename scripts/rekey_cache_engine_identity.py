@@ -29,6 +29,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _derive_pt1_key_indexes,
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
+    _pt1_sql_projection,
     _validate_pt1_key_indexes,
     _sha256,
     cache_row_needs_rekey,
@@ -76,10 +77,10 @@ def _key_from_stored_row(
     row: sqlite3.Row,
     *,
     current_layout: bool = False,
-    table_columns: set[str],
 ) -> dict[str, Any]:
     values = dict(row)
     key_hash = str(values.get("key_hash", ""))
+    table_columns = set(row.keys())
     admitted = _admit_stored_row(
         values,
         store_kind="pt1",
@@ -98,10 +99,17 @@ def _key_from_stored_row(
 
 def _rekey_row_projection(
     table_columns: set[str],
+    *,
+    current_layout: bool,
 ) -> str:
-    return ", ".join(
-        f'"{column}"'
-        for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+    projection = (
+        _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+        if current_layout
+        else _PT1_STORED_ROW_ADMISSION_COLUMNS["rekey"]
+    )
+    return _pt1_sql_projection(
+        column
+        for column in projection
         if column in table_columns
     )
 
@@ -137,14 +145,16 @@ def _count_rows_needing_rekey(
     count = 0
     table_columns = _table_columns(conn)
     current_layout = _has_current_layout(table_columns)
-    selection = _rekey_row_projection(table_columns)
+    selection = _rekey_row_projection(
+        table_columns,
+        current_layout=current_layout,
+    )
     for row in conn.execute(
         f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
     ):
         key = _key_from_stored_row(
             row,
             current_layout=current_layout,
-            table_columns=table_columns,
         )
         if not rekey_row_matches_engine(key, engine):
             continue
@@ -237,7 +247,10 @@ def rekey_cache(
         current_layout = _has_current_layout(table_columns)
         physics_index_columns = set(_pt1_physics_index_column_names())
         physics_columns_present = physics_index_columns & table_columns
-        selection = _rekey_row_projection(table_columns)
+        selection = _rekey_row_projection(
+            table_columns,
+            current_layout=current_layout,
+        )
         for row in conn.execute(
             f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
         ):
@@ -245,7 +258,6 @@ def rekey_cache(
             key = _key_from_stored_row(
                 row,
                 current_layout=current_layout,
-                table_columns=table_columns,
             )
             if not rekey_row_matches_engine(key, engine):
                 continue

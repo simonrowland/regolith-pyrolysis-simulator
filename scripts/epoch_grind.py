@@ -79,6 +79,7 @@ from simulator.reduced_real_determinism import (
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
+    _pt1_sql_projection,
 )
 from simulator.interpolation_uncertainty import (
     DEFAULT_RANK_LIMIT as DEFAULT_INTERPOLATION_RANK_LIMIT,
@@ -1081,7 +1082,7 @@ def _seed_cache_rows_from_base(
             for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
             if column in source_columns
         )
-        selection = ", ".join(f'"{column}"' for column in selected_columns)
+        selection = _pt1_sql_projection(selected_columns)
         placeholders = ",".join("?" for _ in point_ids)
         rows = conn.execute(
             f"""

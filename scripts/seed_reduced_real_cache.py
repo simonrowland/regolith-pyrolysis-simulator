@@ -24,6 +24,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _PT1SourcePayloadInvalid,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
+    _pt1_reader_projection,
 )
 
 
@@ -137,7 +138,8 @@ def _source_payload_rows(source: Path) -> list[sqlite3.Row]:
         ).fetchone()
         if exists is None:
             return []
-        return list(con.execute(f"SELECT * FROM {PAYLOAD_TABLE}"))
+        projection = _pt1_reader_projection(con, PAYLOAD_TABLE)
+        return list(con.execute(f"SELECT {projection} FROM {PAYLOAD_TABLE}"))
     finally:
         con.close()
 

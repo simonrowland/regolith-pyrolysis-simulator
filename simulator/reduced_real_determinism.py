@@ -1154,6 +1154,11 @@ def _law_disclosures_from_json(
 
     if raw is None:
         return None
+    if isinstance(raw, (bytes, bytearray, memoryview)):
+        try:
+            raw = bytes(raw).decode("utf-8")
+        except UnicodeDecodeError:
+            return None
     if isinstance(raw, str):
         raw = _decode_sidecar_json(
             raw,
@@ -1161,17 +1166,8 @@ def _law_disclosures_from_json(
             invalid_json_is_corrupt=invalid_json_is_corrupt,
         )
         if raw is None or isinstance(raw, str):
-            if invalid_json_is_corrupt:
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 law_disclosures_json contains an invalid value"
-                )
             return None
-    disclosures = parse_stored_disclosure_field(raw, present=True)
-    if disclosures is None and invalid_json_is_corrupt:
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 law_disclosures_json contains an invalid value"
-        )
-    return disclosures
+    return parse_stored_disclosure_field(raw, present=True)
 
 
 def _disclosures_known(entry: Mapping[str, Any]) -> bool:
@@ -3395,15 +3391,23 @@ def _pt1_physics_index_column_names() -> tuple[str, ...]:
     )
 
 
+_PT1_STORED_ROW_KEY_ADMISSION_COLUMNS = (
+    "key_hash",
+    "artifact",
+    "store_schema_version",
+    "key_sha256",
+    "key_bytes",
+    "payload_codec_version",
+    "engine_version",
+)
 _PT1_STORED_ROW_ADMISSION_COLUMNS = {
-    "key": (
-        "key_hash",
-        "artifact",
-        "store_schema_version",
-        "key_sha256",
-        "key_bytes",
-        "payload_codec_version",
-        "engine_version",
+    "key": _PT1_STORED_ROW_KEY_ADMISSION_COLUMNS,
+    "rekey": (
+        *_PT1_STORED_ROW_KEY_ADMISSION_COLUMNS,
+        "payload_bytes",
+        "payload_sha256",
+        "repair_notices_json",
+        "law_disclosures_json",
     ),
     "full": (
         *_PT1_SOURCE_REQUIRED_TEXT_FIELDS,
@@ -3418,6 +3422,30 @@ _PT1_STORED_ROW_ADMISSION_COLUMNS = {
         *_pt1_physics_index_column_names(),
     ),
 }
+
+
+def _pt1_table_columns(conn: sqlite3.Connection, table: str) -> tuple[str, ...]:
+    if "." in table:
+        schema, table_name = table.split(".", 1)
+        table_info = conn.execute(f"PRAGMA {schema}.table_info({table_name})")
+    else:
+        table_info = conn.execute(f"PRAGMA table_info({table})")
+    return tuple(str(info["name"]) for info in table_info)
+
+
+def _pt1_sql_projection(columns: Iterable[str]) -> str:
+    return ", ".join(
+        (
+            f'CAST("{column}" AS BLOB) AS "{column}"'
+            if column == "law_disclosures_json"
+            else f'"{column}"'
+        )
+        for column in columns
+    )
+
+
+def _pt1_reader_projection(conn: sqlite3.Connection, table: str) -> str:
+    return _pt1_sql_projection(_pt1_table_columns(conn, table))
 
 
 def _validate_pt1_source_metadata(
@@ -3479,24 +3507,18 @@ def _validate_pt1_structural_integrity(
         store_schema_version, str
     ):
         invalid_types.append("store_schema_version")
-    if payload_codec_version is not None and type(payload_codec_version) is not int:
-        invalid_types.append("payload_codec_version")
     for field in ("key_sha256", "payload_sha256"):
         if row.get(field) is not None and not isinstance(row[field], str):
             invalid_types.append(field)
-    for field in ("repair_notices_json", "law_disclosures_json"):
-        if row.get(field) is not None and not isinstance(row[field], str):
-            invalid_types.append(field)
+    if row.get("repair_notices_json") is not None and not isinstance(
+        row["repair_notices_json"], str
+    ):
+        invalid_types.append("repair_notices_json")
     for field in ("corpus_version", "engine_version"):
         if row.get(field) is not None and not isinstance(row[field], str):
             invalid_types.append(field)
     if row.get("git_dirty") is not None and type(row["git_dirty"]) is not int:
         invalid_types.append("git_dirty")
-    if (
-        row.get("payload_bytes") is not None
-        and not isinstance(row["payload_bytes"], (bytes, bytearray, memoryview))
-    ):
-        invalid_types.append("payload_bytes")
     if invalid_types:
         raise PT1PersistentStoreCorrupt(
             "PT-1 cache source row invalid storage types: "
@@ -3512,16 +3534,6 @@ def _validate_pt1_structural_integrity(
             "PT-1 row store schema version drift: "
             f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
         )
-    expected_codec_version = _payload_codec_version(row_artifact)
-    if payload_codec_version is not None and (
-        expected_codec_version is None
-        or not 0 <= payload_codec_version <= expected_codec_version
-    ):
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 row payload codec stamp is unknown: "
-            f"{payload_codec_version!r}: {row_hash}"
-        )
-
     current_layout = store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
     payload_codec_is_current = _pt1_payload_codec_stamp_is_current(
         row_artifact,
@@ -3529,10 +3541,13 @@ def _validate_pt1_structural_integrity(
     )
     opaque_payloads = scope == "key" and not payload_codec_is_current
     if payload_codec_is_current and columns is not None:
+        optional_columns = set(_pt1_physics_index_column_names())
+        if store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION:
+            optional_columns.add("repair_notices_json")
         missing_full_columns = tuple(
             column
             for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
-            if column not in columns
+            if column not in columns and column not in optional_columns
         )
         if missing_full_columns:
             raise PT1PersistentStoreCorrupt(
@@ -3854,6 +3869,22 @@ def _admit_stored_row(
             raise PT1PersistentStoreCorrupt(
                 "PT-1 row store schema version drift: "
                 f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
+            )
+        if (
+            payload_codec_version is not None
+            and type(payload_codec_version) is not int
+        ):
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 cache source row invalid storage types: "
+                "fields=payload_codec_version"
+            )
+        if payload_codec_version is not None and (
+            expected_codec_version is None
+            or not 0 <= payload_codec_version <= expected_codec_version
+        ):
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 row payload codec stamp is unknown: "
+                f"{payload_codec_version!r}: {row_hash}"
             )
         if key_scope:
             return _AdmittedStoredRow(
@@ -4482,7 +4513,8 @@ class PT1PersistentEquilibriumStore:
         with self._connect() as conn:
             self._initialize(conn)
             existing = conn.execute(
-                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                f"SELECT {_pt1_reader_projection(conn, PT1_EQUILIBRIUM_TABLE)} "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
                 (key_hash,),
             ).fetchone()
             local_row_exists = existing is not None
@@ -4491,6 +4523,7 @@ class PT1PersistentEquilibriumStore:
                     self._fetch_candidates(
                         conn,
                         key_hash,
+                        include_source_indexes=True,
                     ),
                     None,
                 )
@@ -4771,7 +4804,7 @@ class PT1PersistentEquilibriumStore:
         if not isinstance(bucket_fields, Mapping):
             return None
         query = f"""
-            SELECT *
+            SELECT {{columns}}
             FROM {{table}}
             WHERE artifact = ?
               AND physics_bucket_schema_version = ?
@@ -4792,7 +4825,13 @@ class PT1PersistentEquilibriumStore:
             if read_only_table is not None:
                 tables.append(read_only_table)
             for table in tables:
-                rows = conn.execute(query.format(table=table), params)
+                rows = conn.execute(
+                    query.format(
+                        table=table,
+                        columns=_pt1_reader_projection(conn, table),
+                    ),
+                    params,
+                )
                 for row in rows:
                     entry, decoded = self._entry_from_physics_bucket_row(
                         row,
@@ -4831,7 +4870,7 @@ class PT1PersistentEquilibriumStore:
         if query_key is not None and _ladder_indexability(query_key) is not None:
             return []
         query = f"""
-            SELECT *
+            SELECT {{columns}}
             FROM {{table}}
             WHERE artifact = ?
               AND replay_scope_sha256 = ?
@@ -4847,7 +4886,13 @@ class PT1PersistentEquilibriumStore:
             if read_only_table is not None:
                 tables.append(read_only_table)
             for table in tables:
-                rows = conn.execute(query.format(table=table), params)
+                rows = conn.execute(
+                    query.format(
+                        table=table,
+                        columns=_pt1_reader_projection(conn, table),
+                    ),
+                    params,
+                )
                 for row in rows:
                     row_hash = str(row["key_hash"])
                     if exclude_key_hash is not None and row_hash == exclude_key_hash:
@@ -4935,7 +4980,7 @@ class PT1PersistentEquilibriumStore:
         hash_column = _physics_ladder_hash_column(rung_tag)
         distance_column = _physics_ladder_distance_column(rung_tag)
         query = f"""
-            SELECT *
+            SELECT {{columns}}
             FROM {{table}}
             WHERE artifact = ?
               AND replay_scope_sha256 = ?
@@ -4957,7 +5002,13 @@ class PT1PersistentEquilibriumStore:
             best_decoded: Any = None
             best_sort: tuple[float, str] | None = None
             for table in tables:
-                rows = conn.execute(query.format(table=table), params)
+                rows = conn.execute(
+                    query.format(
+                        table=table,
+                        columns=_pt1_reader_projection(conn, table),
+                    ),
+                    params,
+                )
                 for row in rows:
                     entry, decoded = self._entry_from_physics_ladder_bucket_row(
                         row,
@@ -5281,29 +5332,64 @@ class PT1PersistentEquilibriumStore:
         self,
         conn: sqlite3.Connection,
         key_hash: str,
+        *,
+        include_source_indexes: bool = False,
     ) -> Iterator[Mapping[str, Any]]:
         tables = [PT1_EQUILIBRIUM_TABLE]
         read_only_table = self._read_only_equilibrium_table(conn)
         if read_only_table is not None:
             tables.append(read_only_table)
         for table in tables:
-            if "." in table:
-                schema, table_name = table.split(".", 1)
-                table_info = conn.execute(
-                    f"PRAGMA {schema}.table_info({table_name})"
-                )
-            else:
-                table_info = conn.execute(f"PRAGMA table_info({table})")
-            table_columns = {str(info["name"]) for info in table_info}
-            columns = tuple(dict.fromkeys(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"]))
-            selected_columns = ",\n                        ".join(
-                (
-                    f'"{column}" AS "{column}"'
-                    if column in table_columns
-                    else f'NULL AS "{column}"'
-                )
-                for column in columns
+            table_columns = set(_pt1_table_columns(conn, table))
+            repair_column = (
+                "repair_notices_json"
+                if "repair_notices_json" in table_columns
+                else "NULL"
             )
+            law_column = (
+                _pt1_sql_projection(("law_disclosures_json",))
+                if "law_disclosures_json" in table_columns
+                else 'NULL AS "law_disclosures_json"'
+            )
+            codec_version_column = (
+                "payload_codec_version"
+                if "payload_codec_version" in table_columns
+                else "NULL"
+            )
+            key_checksum_column = (
+                "key_sha256" if "key_sha256" in table_columns else "NULL"
+            )
+            payload_checksum_column = (
+                "payload_sha256"
+                if "payload_sha256" in table_columns
+                else "NULL"
+            )
+            columns = [
+                "key_hash",
+                "artifact",
+                "store_schema_version",
+                "request_schema_version",
+                f"{key_checksum_column} AS key_sha256",
+                f"{payload_checksum_column} AS payload_sha256",
+                f"{codec_version_column} AS payload_codec_version",
+                "key_bytes",
+                "payload_bytes",
+                "code_version",
+                "corpus_version",
+                "engine_version",
+                "data_digests_json",
+                "created_at",
+                "git_dirty",
+                f"{repair_column} AS repair_notices_json",
+                law_column,
+            ]
+            if include_source_indexes:
+                columns.extend(
+                    f'"{column}"'
+                    for column in _pt1_physics_index_column_names()
+                    if column in table_columns
+                )
+            selected_columns = ",\n                        ".join(columns)
             row = conn.execute(
                 f"""
                 SELECT {selected_columns}
@@ -5321,12 +5407,7 @@ class PT1PersistentEquilibriumStore:
         table: str,
         column: str,
     ) -> bool:
-        if "." in table:
-            schema, table_name = table.split(".", 1)
-            rows = conn.execute(f"PRAGMA {schema}.table_info({table_name})")
-        else:
-            rows = conn.execute(f"PRAGMA table_info({table})")
-        return any(str(row["name"]) == column for row in rows)
+        return column in _pt1_table_columns(conn, table)
 
     def _entry_from_row(
         self,
@@ -5475,7 +5556,8 @@ def _copy_pt1_equilibrium_rows(
         original_target_rows: dict[str, dict[str, Any]] = {}
         original_target_admission: dict[str, _AdmittedStoredRow] = {}
         for row in target_conn.execute(
-            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
+            f"SELECT {_pt1_reader_projection(target_conn, PT1_EQUILIBRIUM_TABLE)} "
+            f"FROM {PT1_EQUILIBRIUM_TABLE}"
         ):
             admitted = _pt1_row_admission(
                 _PT1RowAdmissionRequest(
@@ -5509,7 +5591,8 @@ def _copy_pt1_equilibrium_rows(
             try:
                 if selected_hashes is None:
                     source_rows = source_conn.execute(
-                        f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
+                        f"SELECT {_pt1_reader_projection(source_conn, PT1_EQUILIBRIUM_TABLE)} "
+                        f"FROM {PT1_EQUILIBRIUM_TABLE}"
                     ).fetchall()
                 elif not selected_hashes:
                     source_rows = []
@@ -5521,7 +5604,8 @@ def _copy_pt1_equilibrium_rows(
                         placeholders = ",".join("?" for _ in batch)
                         source_rows.extend(
                             source_conn.execute(
-                                f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} "
+                                f"SELECT {_pt1_reader_projection(source_conn, PT1_EQUILIBRIUM_TABLE)} "
+                                f"FROM {PT1_EQUILIBRIUM_TABLE} "
                                 f"WHERE key_hash IN ({placeholders})",
                                 tuple(batch),
                             ).fetchall()

@@ -48,6 +48,7 @@ from simulator.reduced_real_determinism import (
     _PT1StoredRow,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
+    _pt1_reader_projection,
 )
 from simulator.grind_preflight import (
     GrindSourceGateError,
@@ -660,7 +661,8 @@ def _cache_payload_rows(db_path: Path) -> list[dict[str, Any]]:
             return []
         rows = []
         for stored_row in conn.execute(
-            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
+            f"SELECT {_pt1_reader_projection(conn, PT1_EQUILIBRIUM_TABLE)} "
+            f"FROM {PT1_EQUILIBRIUM_TABLE}"
         ):
             rows.append(
                 _PT1StoredRow(
