@@ -169,11 +169,12 @@ sources:
       polynomial plus comment-only CAS stanzas; XML used only as a cross-check (2005 snapshot); round-trip test in tests/test_burcat_compilation.py.
       Archives.zip not committed.
   fastchem_v3_1_3:
-    citation: 'FastChem project contributors. FastChem v3.1.3 gas and condensate equilibrium-constant fit coefficients. Tag
-      commit 51857a84e2b25d4246624c978cdebe988789a729, not current master.'
+    citation: FastChem project contributors. FastChem v3.1.3 gas and condensate equilibrium-constant fit coefficients. Tag
+      commit 51857a84e2b25d4246624c978cdebe988789a729, not current master.
     access: open_public_source
     official_url: https://github.com/NewStrangeWorlds/FastChem
-    licence: Repository GPL-3. Upstream JANAF, Barin, and other thermochemical sources named on each record keep their own rights.
+    licence: Repository GPL-3. Upstream JANAF, Barin, and other thermochemical sources named on each record keep their own
+      rights.
     local_status: complete_harvest
     harvested_path: data/literature/compilations/fastchem-v3-1-3/
     harvested_record_count: 861
@@ -187,8 +188,8 @@ sources:
     extended_path: data/literature/compilations/fastchem-v3-1-3/source/logK_extended.dat
     extended_sha256: 9bc4f8dd1d7d4cd29c4b7b33ab7bb00bb3f16d5fe39dedea5465939532064a3d
     date: '2026-10-30'
-    evidence: Byte-copied seated v3.1.3 coefficient files; printed five-token ln K fits, no refit; extended file's shared gas
-      rows stored once; round-trip test in tests/test_fastchem_compilation.py. Reference input only, not a scored quantity.
+    evidence: Byte-copied seated v3.1.3 coefficient files; printed five-token ln K fits, no refit; extended file's shared
+      gas rows stored once; round-trip test in tests/test_fastchem_compilation.py. Reference input only, not a scored quantity.
   ivtanthermo_glushko:
     citation: IVTANTHERMO thermodynamic database, Institute for High Temperatures, Russian Academy of Sciences; Glushko thermodynamic-property
       compilation.
