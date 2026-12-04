@@ -687,6 +687,106 @@ def test_berry_oneill_2004_table3_valence_fractions_and_render_pins():
     }
 
 
+def test_berry_author_excluded_point_flags_reach_migrated_rows():
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+    )
+
+    result = _migrate_berry_cr()
+    document = yaml.safe_load(BERRY_CR.read_text(encoding="utf-8"))
+    source_rows = {
+        row["observation_id"]: row
+        for species in document["species"].values()
+        for row in species.get("observations", [])
+    }
+    by_local_id = {
+        row.observation_id.split("::", 1)[1].split("::", 1)[0]: row
+        for row in result.observations.values()
+        if row.observation_id.startswith("berry-oneill-2004-chromium-xanes::")
+    }
+    expected = {
+        "** samples containing Cr6+": 25,
+        "†† samples containing Cr-spinel": 8,
+    }
+    for marker, count in expected.items():
+        local_ids = {
+            observation_id
+            for observation_id, row in source_rows.items()
+            if any(
+                point.get("table3_flag") == marker
+                for point in row.get("values", {}).get("points", [])
+            )
+        }
+        assert len(local_ids) == count
+        migrated = [by_local_id[local_id] for local_id in local_ids]
+        reason = f"source_flagged_less_reliable: table3_flag={marker}"
+        assert all(
+            any(notice.reason == reason for notice in row.notices)
+            and FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE
+            in flagged_strata(row.notices)
+            for row in migrated
+        ), f"{marker} emitted point notices"
+
+    composition_gap_ids = {
+        observation_id
+        for observation_id, row in source_rows.items()
+        if any(
+            str(point.get("table3_flag", "")).startswith("‡‡")
+            for point in row.get("values", {}).get("points", [])
+        )
+    }
+    assert len(composition_gap_ids) == 2
+    assert all(
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE
+        not in flagged_strata(by_local_id[local_id].notices)
+        for local_id in composition_gap_ids
+    )
+
+
+def test_berry_point_flag_pin_detects_skipped_emission_notice(monkeypatch):
+    import simulator.battery.migrate as migration_module
+
+    original = migration_module._source_value_flag_notices
+
+    def skip_point_emission_notice(values, **kwargs):
+        if values.get("table3_flag"):
+            return ()
+        return original(values, **kwargs)
+
+    monkeypatch.setattr(
+        migration_module,
+        "_source_value_flag_notices",
+        skip_point_emission_notice,
+    )
+    with pytest.raises(AssertionError, match="Cr6\\+.*emitted point notices"):
+        test_berry_author_excluded_point_flags_reach_migrated_rows()
+
+
+def test_leister_post_quench_parent_flag_stays_off_emitted_rows():
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+    )
+
+    migrator = Migrator(ROOT)
+    migrator._migrate_extract(
+        ROOT / "data/literature/extracts/leister-ehrt-2000-polyvalent-redox.yaml"
+    )
+    migrator.finalize()
+    rows = [
+        row
+        for row in migrator.result.observations.values()
+        if row.observation_id.startswith(
+            "leister-ehrt-2000-polyvalent-redox::"
+        )
+    ]
+    assert len(rows) == 14
+    assert all(
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE
+        not in flagged_strata(row.notices)
+        for row in rows
+    )
+
+
 def _candidate_oxide_composition(*components: tuple[str, str]) -> Composition:
     return Composition(
         basis="test_candidate_oxide_mass_percent",
