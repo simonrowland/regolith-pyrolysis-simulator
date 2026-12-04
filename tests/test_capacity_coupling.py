@@ -3,6 +3,7 @@ from __future__ import annotations
 import copy
 import json
 import math
+import traceback
 from dataclasses import asdict, replace
 from functools import lru_cache
 from pathlib import Path
@@ -1193,10 +1194,13 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
 
 
 def test_real_c0_h12_batch_reserves_cr_o3_before_ledger_commit(
-    vapor_pressure_data, feedstocks_data, setpoints_data, monkeypatch,
+    monkeypatch,
 ):
     # This is random-0-000000's C0 patch through global h12. Keep the test on
     # the real step, vapor-pressure, condensation, and ledger callers.
+    vapor_pressure_data = _load_yaml("vapor_pressures.yaml")
+    feedstocks_data = _load_yaml("feedstocks.yaml")
+    setpoints_data = _load_yaml("setpoints.yaml")
     patched_setpoints = copy.deepcopy(setpoints_data)
     patched_setpoints["campaigns"]["C0"]["dT_dt_C_per_hr"] = (
         69.80171831324697
@@ -1279,7 +1283,9 @@ def test_real_c0_h12_batch_reserves_cr_o3_before_ledger_commit(
     assert h12_error is None, (
         "real C0 h12 step failed before its shared reservation could protect "
         f"the ledger: {h12_error}; reservation={reservation}; "
-        f"o2_sequence={o2_sequence}; vapor_pressure={pO2_diagnostic}"
+        f"o2_sequence={o2_sequence}; vapor_pressure={pO2_diagnostic}; "
+        "traceback="
+        f"{''.join(traceback.format_exception(h12_error)) if h12_error else ''}"
     )
     assert len(routes) == 1
     assert h12_transition_start is not None
