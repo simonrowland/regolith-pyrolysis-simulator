@@ -23592,6 +23592,7 @@ def write_headline_summary_json(
 
     from simulator.battery.reality_panel import (
         _build_identity_resolver,
+        _reality_panel_sidecar_path,
         load_reality_panel_report_for_rows,
         partition_panel_rows,
         public_observations,

@@ -70,11 +70,9 @@ from simulator.battery.reality_panel import (  # noqa: E402
     _build_identity_resolver,
     _write_reality_panel_report_for_ledger,
     decide_reality_panel,
-    load_reality_panel_report,
     partition_panel_rows,
     public_observations,
     reality_panel_markdown_lines,
-    write_reality_panel_report,
 )
 from simulator.engine_cache import (  # noqa: E402
     _configured_engine_cache_path,
@@ -935,18 +933,15 @@ def main(argv: list[str] | None = None) -> int:
             _build_reality_panel=not studio_routed,
         )
     partial_path = residuals_path.with_name(residuals_path.name + ".partial")
-    os.replace(partial_path, residuals_path)
     report_aggregate = metadata.aggregate
     assert report_aggregate is not None
     panel_path = output_directory / "reality-panels.json"
-    write_reality_panel_report(panel_path, report_aggregate.reality_panel)
-    reality_panel = load_reality_panel_report(panel_path)
-    report_aggregate.reality_panel = reality_panel
+    panel_stage_path = panel_path.with_name(panel_path.name + ".staged")
     payloads = _ResidualJsonlRows(
-        residuals_path,
+        partial_path,
         metadata=metadata,
     )
-    recorded = load_residuals_stamp(residuals_path)
+    recorded = load_residuals_stamp(partial_path)
     live = derive_store_stamp(args.root)
     mismatch = emit_store_stamp_mismatch_warning(recorded, live)
 
@@ -969,6 +964,11 @@ def main(argv: list[str] | None = None) -> int:
     key_map: dict[str, str] = {}
     scored = report_aggregate.scored_count
     try:
+        _write_reality_panel_report_for_ledger(
+            panel_stage_path,
+            report_aggregate.reality_panel,
+            ledger_path=partial_path,
+        )
         with tempfile.TemporaryDirectory(prefix="battery-pin-evidence-") as evidence_dir:
             full_comparisons_path = Path(evidence_dir) / "compilation-comparisons.jsonl"
             _write_compilation_comparisons_jsonl(
@@ -1092,8 +1092,21 @@ def main(argv: list[str] | None = None) -> int:
         os.replace(summary_partial_path, summary_path)
         os.replace(report_partial_path, report_path)
         os.replace(compilation_comparisons_partial_path, compilation_comparisons_path)
+        os.replace(partial_path, residuals_path)
+        if panel_stage_path.is_file():
+            os.replace(panel_stage_path, panel_path)
+        else:
+            panel_path.unlink(missing_ok=True)
     finally:
-        compilation_comparisons_partial_path.unlink(missing_ok=True)
+        for staged_path in (
+            compilation_comparisons_partial_path,
+            partial_path,
+            summary_partial_path,
+            report_partial_path,
+            panel_stage_path,
+            panel_stage_path.with_name(panel_stage_path.name + ".partial"),
+        ):
+            staged_path.unlink(missing_ok=True)
     if subset:
         print(
             f"residuals={written} scored={scored} "

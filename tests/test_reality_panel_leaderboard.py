@@ -14,7 +14,6 @@ from types import SimpleNamespace
 from scripts import battery_score as scorer_cli
 from scripts import check_compilation_pin_sidecar as pin_sidecar_cli
 import simulator.battery.score as score_module
-import simulator.battery.migrate as migrate_module
 import simulator.battery.leaderboard as leaderboard_module
 from simulator.battery.enums import (
     EvidenceClass,
@@ -433,14 +432,13 @@ def _matrix_output(
         "hard_issues": 0,
     }
     monkeypatch.setattr(score_module, "load_score_context", lambda _root=None: context)
+    monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None: context)
     monkeypatch.setattr(
-        migrate_module,
+        pin_sidecar_cli,
         "load_migrated_store",
         lambda _root=None: ({}, {}, context.observations),
     )
-    monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
-    monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None: context)
-    monkeypatch.setattr(pin_sidecar_cli, "load_score_context", lambda _root=None: context)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
@@ -921,7 +919,7 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
         root = tmp_path / name
         battery = root / "data" / "battery"
         battery.mkdir(parents=True)
-        context = ScoreContext({}, {}, {}, observations={}, root=root)
+        context = ScoreContext({}, {}, {}, root=root)
         monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
         assert scorer_cli.main(
             [
@@ -1033,7 +1031,9 @@ def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
         battery = root / "data" / "battery"
         battery.mkdir(parents=True)
         monkeypatch.setattr(
-            scorer_cli, "load_score_context", lambda _root: ScoreContext({}, {}, {}, observations={}, root=root)
+            scorer_cli,
+            "load_score_context",
+            lambda _root: ScoreContext({}, {}, {}, root=root),
         )
         monkeypatch.setattr(scorer_cli.socket, "gethostname", lambda: host)
         argv = [
@@ -1241,7 +1241,7 @@ def test_legacy_leaderboard_and_report_only_slices_omit_panel_without_sidecar(
         monkeypatch.setattr(
             scorer_cli,
             "load_score_context",
-            lambda _root, root=root: ScoreContext({}, {}, {}, observations={}, root=root),
+            lambda _root, root=root: ScoreContext({}, {}, {}, root=root),
         )
         assert scorer_cli.main(
             ["--root", str(root), "--report-only", "--engines", "internal-analytical"]
@@ -1275,7 +1275,7 @@ def test_recovery_before_heldout_result_omits_three_contributor_panel(
     assert complete_panel is not None
     assert complete_panel["classes"]["independent"]["n_numeric"] == 3
 
-    context = ScoreContext({}, {}, {}, observations={}, root=tmp_path)
+    context = ScoreContext({}, {}, {}, root=tmp_path)
     store_stamp = {
         "kind": "battery_store_stamp",
         "revision": "fixture",
@@ -1469,7 +1469,7 @@ def test_panel_sidecar_is_rejected_when_its_ledger_digest_does_not_match(
         limit=10,
     )["reality_panels"] == panel
 
-    context = ScoreContext({}, {}, {}, observations={}, root=root)
+    context = ScoreContext({}, {}, {}, root=root)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp_a)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp_a)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
@@ -1918,7 +1918,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     root = tmp_path / "score-root"
     battery = root / "data" / "battery"
     battery.mkdir(parents=True)
-    context = ScoreContext({}, {}, {}, observations={}, root=root)
+    context = ScoreContext({}, {}, {}, root=root)
     stamp = {
         "kind": "battery_store_stamp",
         "revision": "fixture",
@@ -2349,7 +2349,7 @@ def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
         ],
     }
     (battery / "pins.yaml").write_text(json.dumps(pins), encoding="utf-8")
-    context = ScoreContext({}, {}, {}, observations={}, root=root)
+    context = ScoreContext({}, {}, {}, root=root)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)
@@ -2557,7 +2557,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         return [held_out, *invalid_rows, *public], public
 
     full_rows, public_rows = payload_rows()
-    context = ScoreContext({}, {}, {}, observations={})
+    context = ScoreContext({}, {}, {})
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: store_stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: store_stamp)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root: context)

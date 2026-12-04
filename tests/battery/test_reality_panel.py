@@ -1,6 +1,8 @@
 from __future__ import annotations
 
+import json
 from decimal import Decimal
+from pathlib import Path
 
 from simulator.battery.enums import (
     AmountBasis,
@@ -22,7 +24,12 @@ from simulator.battery.records import (
     Residual,
     ResidualNumeric,
 )
-from simulator.battery.reality_panel import REALITY_PANEL_ID, load_reality_panel
+from simulator.battery.reality_panel import (
+    REALITY_PANEL_ID,
+    load_reality_panel,
+    reality_panel_report_payloads,
+    write_reality_panel_report,
+)
 from simulator.battery.score import (
     ScoreContext,
     _render_score_report_from_payloads_legacy,
@@ -91,7 +98,9 @@ def test_manifest_contains_only_landed_sources_with_exposure_basis() -> None:
     assert all("ledger" in source.basis.casefold() for source in sources)
 
 
-def test_score_report_shows_panel_aggregates_and_refusal_counts_only() -> None:
+def test_score_report_shows_panel_aggregates_and_refusal_counts_only(
+    tmp_path: Path,
+) -> None:
     demaria = "kems-023-demaria-1973"
     tyurnina = "tyurnina-2023-sro-al2o3-sio2-vaporization"
     rows = (
@@ -110,11 +119,24 @@ def test_score_report_shows_panel_aggregates_and_refusal_counts_only() -> None:
         ),
     )
 
+    battery = tmp_path / "data" / "battery"
+    battery.mkdir(parents=True)
+    (battery / "residuals.jsonl").write_text(
+        "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    panel = reality_panel_report_payloads(
+        rows, observations={}, engines=(Engine.INTERNAL_ANALYTICAL,)
+    )
+    assert panel is not None
+    write_reality_panel_report(battery / "reality-panels.json", panel)
+
     report = render_score_report_from_payloads(
         rows,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         hostname="test",
         observations={},
+        output_directory=battery,
     )
     panel_section = report.split("## Reality panel: reality-panel-v1", 1)[1].split(
         "## Flagged strata", 1
@@ -133,7 +155,7 @@ def test_score_report_shows_panel_aggregates_and_refusal_counts_only() -> None:
 
     legacy = _render_score_report_from_payloads_legacy(
         rows,
-        context=ScoreContext({}, {}, {}, hostname="test"),
+        context=ScoreContext({}, {}, {}, hostname="test", root=tmp_path),
         engines=(Engine.INTERNAL_ANALYTICAL,),
         store_stamp={},
     )
