@@ -23,7 +23,7 @@ from simulator.battery.oxygen_balance import (
     _net_evaporation_pressure_Pa,
     _solve_vacuum_oxygen_balance,
 )
-from simulator.battery.records import nominal_pressure_pa
+from simulator.battery.records import ThermalSchedule, nominal_pressure_pa
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
     SOSSI_SOURCE_ID as _SOSSI_SOURCE_ID,
@@ -1708,6 +1708,26 @@ def _located_point(located: object | None) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _markova_mass_loss_schedule_for_experiment(
+    experiment: object | None,
+) -> tuple[ThermalSchedule, str] | None:
+    """Return the typed Markova schedule and its assumption notice, if present."""
+    schedule = getattr(experiment, "thermal_schedule", None)
+    if not isinstance(schedule, ThermalSchedule):
+        return None
+    method = getattr(schedule, "method", None)
+    method_state = getattr(method, "state", None)
+    method_text = str(getattr(method_state, "value", ""))
+    if "scoring preset: Markova 1984 step schedule" not in method_text:
+        return None
+    flag_marker = "mass_loss_schedule_assumption:"
+    flag_index = method_text.find(flag_marker)
+    assumption = (
+        method_text[flag_index:] if flag_index >= 0 else method_text
+    )
+    return schedule, assumption
+
+
 def _duration_seconds_with_source(
     experiment: object | None, observation: object | None
 ) -> tuple[float | None, str]:
@@ -1733,12 +1753,14 @@ def _duration_seconds_with_source(
     )
     experiment_duration_s = _located_point(experiment_duration)
     if experiment_duration_s is not None:
-        method = getattr(getattr(schedule, "method", None), "state", None)
-        method_text = str(getattr(method, "value", ""))
-        if "scoring preset: Markova 1984 step schedule" in method_text:
+        markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
+        if markova_schedule is not None:
             return (
                 experiment_duration_s,
-                f"scoring_preset.markova_1984_step_schedule ({method_text})",
+                source_label(
+                    "scoring_preset.markova_1984_step_schedule",
+                    getattr(markova_schedule[0], "method", None),
+                ),
             )
         return (
             experiment_duration_s,
@@ -2017,12 +2039,11 @@ def _mass_loss_thermal_segments(
         # (Tachibana row 1: 8 h = 28800 s). Their shared ramp/preheat notes
         # are not per-row, so only the located row hold enters this path.
         return temperature_K, 0.0, ((temperature_K, duration_s),)
-    ramps = getattr(schedule, "ramps", None)
-    method = getattr(getattr(schedule, "method", None), "state", None)
-    method_text = str(getattr(method, "value", ""))
-    if "scoring preset: Markova 1984 step schedule" in method_text:
+    markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
+    if markova_schedule is not None:
+        schedule, _assumption = markova_schedule
         steps = []
-        for setpoint in getattr(schedule, "setpoints_and_holds", None) or ():
+        for setpoint in schedule.setpoints_and_holds or ():
             at = _located_point(setpoint.temperature_K)
             hold = _located_point(setpoint.hold_duration_s)
             if (
@@ -2043,6 +2064,9 @@ def _mass_loss_thermal_segments(
         ):
             raise ResidueInventoryRefusal("thermal_schedule_invalid")
         return max(at for at, _hold in steps), 0.0, tuple(steps)
+    ramps = getattr(schedule, "ramps", None)
+    method = getattr(getattr(schedule, "method", None), "state", None)
+    method_text = str(getattr(method, "value", ""))
     if not ramps or "about an hour" not in method_text:
         raise ResidueInventoryRefusal("preheat_bound_not_stated")
     maximum = _located_point(ramps[0].start_temperature_K)
@@ -2418,7 +2442,8 @@ def _mass_loss_method_for_prediction(
             MethodToken.LANGMUIR_FREE_EVAPORATION.value,
             "mass_loss_method_assumption: experiment.method is absent; "
             "default=langmuir_free_evaporation; "
-            "neutral bulk mass-loss model with no inferred cell geometry or gas correction",
+            "kinetic upper bound: Hertz-Knudsen free evaporation with alpha=1, "
+            "no Clausing factor, and no gas film",
         )
 
     method_value = getattr(method, "value", method)
@@ -2507,16 +2532,9 @@ def predict_mass_loss_fraction(
         "duration_source": duration_source,
         "duration_locator": duration_locator,
     }
-    schedule = getattr(experiment, "thermal_schedule", None)
-    schedule_method = getattr(getattr(schedule, "method", None), "state", None)
-    schedule_method_text = str(getattr(schedule_method, "value", ""))
-    preset_marker = "scoring preset: Markova 1984 step schedule"
-    if preset_marker in schedule_method_text:
-        flag_marker = "mass_loss_schedule_assumption:"
-        flag_index = schedule_method_text.find(flag_marker)
-        duration_provenance["schedule_assumption"] = schedule_method_text[
-            flag_index if flag_index >= 0 else schedule_method_text.index(preset_marker):
-        ]
+    markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
+    if markova_schedule is not None:
+        duration_provenance["schedule_assumption"] = markova_schedule[1]
     if duration_s is None or duration_s <= 0.0:
         duration_detail = (
             duration_source
@@ -2676,6 +2694,9 @@ def _predict_mass_loss_fraction_after_duration(
     metadata: dict[str, str] = {}
     if method_assumption is not None:
         flags.add(method_assumption)
+    markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
+    if markova_schedule is not None:
+        flags.add(markova_schedule[1])
     if pressure_assumption_flag is not None:
         flags.add(pressure_assumption_flag)
     flags.add(

@@ -628,6 +628,7 @@ FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED = "liquidus-position-contested"
 FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
 FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
+FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION = "mass_loss_assumption"
 
 
 @dataclass(frozen=True)
@@ -2534,18 +2535,25 @@ def _cell_apparatus_inference_notices(
 
 def flagged_strata(notices: Sequence[Notice]) -> tuple[str, ...]:
     return _classify_flagged_notice_facts(
-        tuple((notice.kind.value, notice.reason) for notice in notices)
+        tuple(
+            (
+                notice.kind.value,
+                notice.reason,
+                tuple(quantity.value for quantity in notice.affected_quantities),
+            )
+            for notice in notices
+        )
     )
 
 
 def _classify_flagged_notice_facts(
-    notices: Sequence[tuple[str, object]],
+    notices: Sequence[tuple[str, object, tuple[str, ...]]],
 ) -> tuple[str, ...]:
     strata: list[str] = []
-    kinds = {kind for kind, _reason in notices}
+    kinds = {kind for kind, _reason, _quantities in notices}
     unverified_apparatus = tuple(
         reason
-        for kind, reason in notices
+        for kind, reason, _quantities in notices
         if kind == NoticeKind.UNVERIFIED_APPARATUS.value
     )
     if any(_is_calibration_not_grounded_reason(reason) for reason in unverified_apparatus):
@@ -2555,6 +2563,24 @@ def _classify_flagged_notice_facts(
         for reason in unverified_apparatus
     ):
         strata.append(FLAGGED_STRATUM_UNVERIFIED_APPARATUS)
+    if any(
+        "mass_loss_fraction" in quantities
+        and (
+            kind == NoticeKind.PRESSURE_PROVENANCE_UNKNOWN.value
+            or (
+                kind == NoticeKind.FALLBACK.value
+                and isinstance(reason, str)
+                and reason.startswith(
+                    (
+                        "mass_loss_method_assumption:",
+                        "mass_loss_schedule_assumption:",
+                    )
+                )
+            )
+        )
+        for kind, reason, quantities in notices
+    ):
+        strata.append(FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION)
     if NoticeKind.CELL_MATERIAL_INFERRED.value in kinds:
         strata.append(FLAGGED_STRATUM_CELL_MATERIAL_INFERRED)
     if NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG.value in kinds:
@@ -2565,17 +2591,20 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_OXIDE_FROM_ELEMENT_MASS_PERCENT_COMPOSITION)
     if any(
         _is_source_internally_inconsistent(kind, reason)
-        for kind, reason in notices
+        for kind, reason, _quantities in notices
     ):
         strata.append(FLAGGED_STRATUM_SOURCE_INTERNALLY_INCONSISTENT)
     if NoticeKind.IMCC_COMPLEX_SATURATION.value in kinds:
         strata.append(FLAGGED_STRATUM_IMCC_COMPLEX_SATURATION)
-    if any(_is_fusion_conversion_reason(reason) for _kind, reason in notices):
+    if any(
+        _is_fusion_conversion_reason(reason)
+        for _kind, reason, _quantities in notices
+    ):
         strata.append(FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION)
     if any(
         isinstance(reason, str)
         and reason.startswith(f"{FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED}:")
-        for _kind, reason in notices
+        for _kind, reason, _quantities in notices
     ):
         strata.append(FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED)
     if any(
@@ -2583,13 +2612,13 @@ def _classify_flagged_notice_facts(
         and reason.startswith(
             f"{FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE}:"
         )
-        for _kind, reason in notices
+        for _kind, reason, _quantities in notices
     ):
         strata.append(FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE)
     if any(
         kind == NoticeKind.FIGURE_ONLY.value
         and (reason == "figure_only" or reason.startswith("figure_only:"))
-        for kind, reason in notices
+        for kind, reason, _quantities in notices
     ):
         strata.append(FLAGGED_STRATUM_FIGURE_ONLY)
     if NoticeKind.APPROXIMATE_VALUE.value in kinds:
@@ -12940,21 +12969,6 @@ def _predict_mass_loss_with_residue(
             + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
-
-    schedule_method = getattr(
-        getattr(getattr(experiment, "thermal_schedule", None), "method", None),
-        "state",
-        None,
-    )
-    schedule_method_text = str(getattr(schedule_method, "value", ""))
-    schedule_flag_marker = "mass_loss_schedule_assumption:"
-    if schedule_flag_marker in schedule_method_text:
-        flag_index = schedule_method_text.index(schedule_flag_marker)
-        schedule_flag = schedule_method_text[flag_index:]
-        if schedule_flag not in result.engine_flags:
-            result = replace(
-                result, engine_flags=(*result.engine_flags, schedule_flag)
-            )
 
     alpha_assumed_contributions = json.loads(
         result.engine_metadata.get("alpha_assumed_contributions", "{}")
@@ -24648,7 +24662,14 @@ def _headline_payload_admits(row: Mapping[str, object], *, tier: str) -> bool:
 
 def _flagged_payload_strata(row: Mapping[str, object]) -> tuple[str, ...]:
     notices = tuple(
-        (str(notice.get("kind") or ""), notice.get("reason"))
+        (
+            str(notice.get("kind") or ""),
+            notice.get("reason"),
+            tuple(
+                str(quantity)
+                for quantity in (notice.get("affected_quantities") or ())
+            ),
+        )
         for notice in (row.get("notices") or ())
         if isinstance(notice, Mapping)
     )

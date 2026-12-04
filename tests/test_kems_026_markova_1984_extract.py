@@ -63,6 +63,8 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
         and "series" in item["values"]
     }
     scheduled_rows = 0
+    heated_rows = 0
+    initial_rows = 0
     for row in rows:
         experiment = migrator.result.experiments[row.experiment_id]
         temperature = row.identity.temperature_K
@@ -76,13 +78,21 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
             experiment, row, document, temperature_K
         )
         if temperature_K is None:
+            initial_rows += 1
             assert preset is experiment
+            duration_s, duration_source = _duration_seconds_with_source(
+                experiment, row
+            )
+            assert duration_s is None
+            assert "published_page=510" in duration_source
+            assert "15 minutes for each printed temperature step." not in duration_source
             prediction = predict_with_engine(
                 Engine.INTERNAL_ANALYTICAL, row, experiment=experiment
             )
             assert prediction.refusal_detail["reason"] == "temperature_not_stated"
             continue
 
+        heated_rows += 1
         assert preset is not experiment
         duration_s, duration_source = _duration_seconds_with_source(preset, row)
         expected_steps = [
@@ -94,6 +104,7 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
         ]
         assert duration_s == len(expected_steps) * 900.0
         assert "scoring_preset.markova_1984_step_schedule" in duration_source
+        assert "published_page=509" in duration_source
         schedule_method = preset.thermal_schedule.method.state.value
         assert "mass_loss_schedule_assumption:" in schedule_method
         assert "step set inferred from the table T grid" in schedule_method
@@ -105,24 +116,42 @@ def test_markova_1984_uses_flagged_table_grid_schedule_without_extract_total() -
         prediction = predict_with_engine(
             Engine.INTERNAL_ANALYTICAL, row, experiment=experiment
         )
-        if prediction.refusal_detail is not None:
-            assert prediction.refusal_detail["reason"] != "duration_not_stated"
-            assert "scoring_preset.markova_1984_step_schedule" in prediction.refusal_detail[
-                "duration_source"
-            ]
-        else:
-            assert prediction.value is not None
-            assert any(
-                notice.kind is NoticeKind.FALLBACK
-                and notice.reason.startswith("mass_loss_schedule_assumption:")
-                for notice in prediction.notices
-            )
+        assert prediction.refusal_detail is not None
+        assert prediction.refusal_detail["reason"] == "sample_mass_not_stated"
+        assert "scoring_preset.markova_1984_step_schedule" in prediction.refusal_detail[
+            "duration_source"
+        ]
+        assert any(
+            notice.kind is NoticeKind.FALLBACK
+            and notice.reason.startswith("mass_loss_schedule_assumption:")
+            for notice in prediction.notices
+        )
         scheduled_rows += 1
 
+    assert heated_rows == 22
+    assert initial_rows == 2
     assert scheduled_rows == 22
     assert max(len(steps) for steps in step_tables.values()) == 12  # T=0 plus 11 holds.
-    # Premise: each of the 11 nonzero VI table temperatures is held for 15 min.
-    # Algebra: 11 steps × 15 min/step × 60 s/min = 9900 s.
-    # Unit check: steps and minutes cancel, leaving seconds.
-    # Sanity value: the complete listed VI schedule is 165 min, or 2 h 45 min.
-    assert 11 * 15 * 60 == 9900  # Final printed hold sequence: 165 minutes.
+    vi_final_rows = [
+        row
+        for row in rows
+        if row.experiment_id.endswith("::VI")
+        and row.identity.temperature_K is not None
+        and row.identity.temperature_K.is_value
+        and row.identity.temperature_K.value == 2564.15
+    ]
+    assert len(vi_final_rows) == 1
+    vi_final = vi_final_rows[0]
+    vi_final_experiment = migrator.result.experiments[vi_final.experiment_id]
+    vi_final_preset = score_module._markova_mass_loss_schedule_preset(
+        vi_final_experiment,
+        vi_final,
+        document,
+        float(vi_final.identity.temperature_K.value),
+    )
+    assert vi_final_preset is not vi_final_experiment
+    vi_duration_s, vi_duration_source = _duration_seconds_with_source(
+        vi_final_preset, vi_final
+    )
+    assert vi_duration_s == 9900.0
+    assert "published_page=509" in vi_duration_source
