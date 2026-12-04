@@ -5923,10 +5923,58 @@ class EvaporationMixin:
                 )
             if credit > 0.0:
                 condensation_o2_credit_mol_by_species[species] = credit
-        # Reserve from the exact ledger balance before any carrier transition
-        # in this evaporation batch commits. The caller supplies the tick's
-        # opening balance plus already committed same-tick net changes; direct
-        # calls use the current exact ledger balance.
+
+        committed_species_kg_hr: dict[str, float] = {}
+        evaporation_transitions = {}
+        residual_species_kg_hr: dict[str, float] = {}
+
+        def commit_species(
+            species: str,
+            rate_kg_hr: float,
+            *,
+            transition_flags: tuple[Mapping[str, Any], ...] = (),
+        ) -> None:
+            if species not in evap_flux.species_kg_hr:
+                return
+            overhead_before_kg = float(
+                self.atom_ledger.kg_by_account('process.overhead_gas').get(
+                    species, 0.0,
+                )
+                or 0.0
+            )
+            route_outcome = self._route_evaporated_species_to_condensation(
+                route_result,
+                species,
+                rate_kg_hr,
+                apply_evaporative_redox_source_terms=False,
+                transition_flags=transition_flags,
+            )
+            if route_outcome.get('evaporation_transition') is not None:
+                committed_species_kg_hr[species] = rate_kg_hr
+                evaporation_transitions[species] = (
+                    route_outcome['evaporation_transition']
+                )
+            overhead_after_kg = float(
+                self.atom_ledger.kg_by_account('process.overhead_gas').get(
+                    species, 0.0,
+                )
+                or 0.0
+            )
+
+            # Premise: the ledger delta spans this tick's full vapor credit and
+            # every committed removal (baffle, wall, or retained holdup).
+            # Algebra: free-vapor delta = (before + evolved - removals) - before
+            # = evolved - removals. Unit check: kg - kg = kg per one-hour tick,
+            # numerically kg/hr. Sanity: zero removal leaves the evolved rate;
+            # complete committed removal leaves zero, independent of diagnostics.
+            residual_species_kg_hr[species] = max(
+                0.0, overhead_after_kg - overhead_before_kg,
+            )
+
+        # Begin with the exact ledger balance before any carrier transition in
+        # this batch. The caller supplies the tick's opening balance plus
+        # already committed same-tick net changes; direct calls use the current
+        # exact ledger balance.
         overhead_o2_mol = (
             float(available_overhead_o2_mol)
             if available_overhead_o2_mol is not None
@@ -5980,7 +6028,10 @@ class EvaporationMixin:
         reserved_draw = (
             float(reservation.get('demanded_mol', 0.0) or 0.0) * factor
         )
-        if credit_species and reserved_draw > pre_batch_available:
+        precommitted_credit_species: set[str] = set()
+        if credit_species and (
+            factor < 1.0 or reserved_draw > pre_batch_available
+        ):
             # The reservation includes these unscaled credits in A, so
             # commit their source transitions before a draw that exceeds the
             # already-committed opening balance. Otherwise retain carrier
@@ -5992,6 +6043,77 @@ class EvaporationMixin:
                 species for species in species_order
                 if species not in credit_species
             )
+            precommitted_credit_species = set(credit_species)
+            for species in species_order:
+                if species not in precommitted_credit_species:
+                    continue
+                rate_kg_hr = max(
+                    0.0,
+                    float(evap_flux.species_kg_hr[species]) * phase_scalar,
+                )
+                commit_species(species, rate_kg_hr)
+
+            # A projected source may be a valid vapor prediction while its
+            # coupled ledger transition is a no-op at the provider's numeric
+            # floor. Use the exact balance after the source attempts, remove
+            # those projected credits from the plan, and reserve the consumers
+            # again before any O2 draw. This keeps one final f for the batch
+            # without duplicating the provider's commit-floor rule here.
+            live_overhead_o2_mol = float(
+                self.atom_ledger.mol_by_account(
+                    'process.overhead_gas'
+                ).get('O2', 0.0) or 0.0
+            )
+            remaining_evaporation_credits = {
+                species: credit
+                for species, credit in evaporation_o2_credit_mol_hr_by_species.items()
+                if species not in precommitted_credit_species
+            }
+            remaining_condensation_credits = {
+                species: credit
+                for species, credit in condensation_o2_credit_mol_by_species.items()
+                if species not in precommitted_credit_species
+            }
+            object.__setattr__(route_result, 'overhead_o2_reservation', None)
+            reservation = route_result.reserve_overhead_oxygen(
+                live_overhead_o2_mol,
+                species_order=species_order,
+                evaporation_o2_debit_mol_by_species=(
+                    evaporation_o2_debit_mol_hr_by_species
+                ),
+                evaporation_o2_credit_mol_by_species=(
+                    remaining_evaporation_credits
+                ),
+                condensation_o2_credit_mol_by_species=(
+                    remaining_condensation_credits
+                ),
+            )
+            if reservation.get('status') != 'ok':
+                raise EvaporationFluxRefusal(
+                    str(
+                        reservation.get('reason')
+                        or 'invalid_overhead_o2_reservation'
+                    ),
+                    reservation,
+                )
+            factor = float(reservation.get('f', 1.0))
+            if not math.isfinite(factor) or not 0.0 <= factor <= 1.0:
+                raise EvaporationFluxRefusal(
+                    'invalid_overhead_o2_reservation_factor', reservation,
+                )
+            o2_supply_flag = reservation.get('o2_supply_flag')
+            if factor < 1.0 and not isinstance(o2_supply_flag, Mapping):
+                raise EvaporationFluxRefusal(
+                    'missing_overhead_o2_supply_flag', reservation,
+                )
+            unscaled_o2_credits = dict(
+                reservation.get('unscaled_o2_credit_mol_by_species') or {}
+            )
+            if factor < 1.0 and unscaled_o2_credits:
+                raise EvaporationFluxRefusal(
+                    'uncommitted_overhead_o2_reservation_credit',
+                    reservation,
+                )
         # The reservation's scaled set is the whole O2-drawing chain: it can
         # include an evaporation coproduct linked to a condensation draw, as
         # well as an oxidative-evaporation draw and its condensation return.
@@ -6025,53 +6147,30 @@ class EvaporationMixin:
             )
             for species, rate_kg_hr in evap_flux.species_kg_hr.items()
         }
-        residual_species_kg_hr = {
+        planned_residual_species_kg_hr = {
             species: max(0.0, float(rate_kg_hr) * phase_scalar * (
                 factor if species in scaled_chain_species else 1.0
             ))
             for species, rate_kg_hr in evap_flux.species_kg_hr.items()
         }
-        committed_species_kg_hr: dict[str, float] = {}
-        evaporation_transitions = {}
+        for species, rate_kg_hr in planned_residual_species_kg_hr.items():
+            if species not in residual_species_kg_hr:
+                residual_species_kg_hr[species] = rate_kg_hr
         for species in species_order:
-            if species not in evap_flux.species_kg_hr:
+            if (
+                species not in evap_flux.species_kg_hr
+                or species in precommitted_credit_species
+            ):
                 continue
             rate_kg_hr = residual_species_kg_hr.get(species, 0.0)
-            overhead_before_kg = float(
-                self.atom_ledger.kg_by_account('process.overhead_gas').get(
-                    species, 0.0,
-                )
-                or 0.0
-            )
-            route_outcome = self._route_evaporated_species_to_condensation(
-                route_result,
+            commit_species(
                 species,
                 rate_kg_hr,
-                apply_evaporative_redox_source_terms=False,
                 transition_flags=(
                     (dict(o2_supply_flag),)
                     if species in scaled_chain_species
                     else ()
                 ),
-            )
-            if route_outcome.get('evaporation_transition') is not None:
-                committed_species_kg_hr[species] = rate_kg_hr
-                evaporation_transitions[species] = route_outcome['evaporation_transition']
-            overhead_after_kg = float(
-                self.atom_ledger.kg_by_account('process.overhead_gas').get(
-                    species, 0.0,
-                )
-                or 0.0
-            )
-
-            # Premise: the ledger delta spans this tick's full vapor credit and
-            # every committed removal (baffle, wall, or retained holdup).
-            # Algebra: free-vapor delta = (before + evolved - removals) - before
-            # = evolved - removals. Unit check: kg - kg = kg per one-hour tick,
-            # numerically kg/hr. Sanity: zero removal leaves the evolved rate;
-            # complete committed removal leaves zero, independent of diagnostics.
-            residual_species_kg_hr[species] = max(
-                0.0, overhead_after_kg - overhead_before_kg,
             )
 
         # Premise: the finite-capacity redox clamp is sequential and nonlinear;

@@ -236,7 +236,10 @@ def test_same_tick_credit_commits_before_reserved_oxidative_draw(
         / o2_molar_mass
     )
     expected_credit_mol = expected_draw_mol * 0.5
-    assert reservation["pre_batch_available_mol"] == 0.0
+    assert math.isclose(
+        reservation["pre_batch_available_mol"], expected_credit_mol,
+        rel_tol=1e-12, abs_tol=1e-24,
+    )
     assert math.isclose(
         reservation["available_mol"], expected_credit_mol,
         rel_tol=1e-12, abs_tol=1e-24,
@@ -246,12 +249,8 @@ def test_same_tick_credit_commits_before_reserved_oxidative_draw(
         rel_tol=1e-12, abs_tol=1e-24,
     )
     assert math.isclose(reservation["f"], 0.5, rel_tol=1e-12)
-    unscaled_credits = reservation["unscaled_o2_credit_mol_by_species"]
-    assert set(unscaled_credits) == {"SiO"}
-    assert math.isclose(
-        unscaled_credits["SiO"], expected_credit_mol,
-        rel_tol=1e-12, abs_tol=1e-24,
-    )
+    assert reservation["unscaled_o2_credit_mol_by_species"] == {}
+    assert reservation["scaled_species"] == ("CrO3",)
 
     transitions = sim.atom_ledger.transitions[transition_start:]
     o2_transition_names = [
@@ -282,6 +281,17 @@ def test_same_tick_credit_commits_before_reserved_oxidative_draw(
         expected_draw_mol * reservation["f"],
         rel_tol=1e-12,
         abs_tol=1e-24,
+    )
+    supply_flag = "overhead_o2_supply_limited"
+    assert all(
+        flag.get("code") != supply_flag
+        for lot in (*si_o_credit.debits, *si_o_credit.credits)
+        for flag in lot.meta.get("flags", ())
+    )
+    assert any(
+        flag.get("code") == supply_flag
+        for lot in (*cr_o3_draw.debits, *cr_o3_draw.credits)
+        for flag in lot.meta.get("flags", ())
     )
 
 

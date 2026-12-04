@@ -1432,6 +1432,7 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
             available = args[0] if args else kwargs.get("available_mol")
             record["reservations"].append({
                 "available_argument_mol": available,
+                "species_order": tuple(kwargs.get("species_order", ())),
                 "evaporation_debits": copy.deepcopy(
                     kwargs.get("evaporation_o2_debit_mol_by_species") or {}
                 ),
@@ -1460,6 +1461,10 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
                 "transition_start": len(sim.atom_ledger.transitions),
                 "reservations": [],
                 "opening_argument_mol": available_overhead_o2_mol,
+                "evap_flux_species_order": tuple(evap_flux.species_kg_hr),
+                "evap_flux_species_kg_hr": copy.deepcopy(
+                    evap_flux.species_kg_hr
+                ),
             }
             capture["h17"] = record
             active_route["record"] = record
@@ -1516,7 +1521,24 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
         f"error={record.get('error')!r}; "
         f"stack={(record.get('stack') or '').splitlines()[-18:]}"
     )
-    reservation = record["reservations"][-1]["reservation"]
+    batch_reservations = [
+        call
+        for call in record["reservations"]
+        if set(call["species_order"])
+        == set(record["evap_flux_species_order"])
+    ]
+    assert batch_reservations, (
+        "optimizer h17 reached only per-species reservation calls: "
+        f"route_species={record['evap_flux_species_order']}; "
+        f"calls={[call['species_order'] for call in record['reservations']]}"
+    )
+    reservation_call = batch_reservations[-1]
+    reservation = reservation_call["reservation"]
+    first_reservation = batch_reservations[0]["reservation"]
+    assert first_reservation[
+        "unscaled_o2_credit_mol_by_species"
+    ]["SiO"] > 0.0
+    assert "SiO" not in reservation_call["evaporation_credits"]
     sim = record["sim"]
     transitions = record.get("transitions", ())
 
@@ -1541,7 +1563,7 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
             if name in {f"evaporate_{species}", f"condense_{species}"}
             and amount > 0.0
         )
-        for species in reservation.get(
+        for species in first_reservation.get(
             "unscaled_o2_credit_mol_by_species", {}
         )
     }
@@ -1552,11 +1574,21 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
         "unscaled_credits_mol": reservation.get(
             "unscaled_o2_credit_mol_by_species", {}
         ),
-        "evaporation_credit_inputs_mol": record["reservations"][-1][
+        "initial_unscaled_credits_mol": first_reservation.get(
+            "unscaled_o2_credit_mol_by_species", {}
+        ),
+        "evaporation_credit_inputs_mol": reservation_call[
             "evaporation_credits"
         ],
-        "condensation_credit_inputs_mol": record["reservations"][-1][
+        "condensation_credit_inputs_mol": reservation_call[
             "condensation_credits"
+        ],
+        "route_species_order": record["evap_flux_species_order"],
+        "route_evaporation_rates_kg_hr": record[
+            "evap_flux_species_kg_hr"
+        ],
+        "batch_reservation_orders": [
+            call["species_order"] for call in batch_reservations
         ],
         "consumers_and_demand_mol": reservation.get("consumers", ()),
         "SigmaD_mol": reservation.get("demanded_mol"),
@@ -1582,33 +1614,63 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
     assert reservation["status"] == "ok"
     assert "reservation_refreshed_unlisted_consumer" not in reservation
     assert reservation["f"] < 1.0
-    assert "CrO2" in reservation["scaled_species"]
-    cr_o2_demand = next(
-        row["demanded_mol"]
-        for row in reservation["consumers"]
-        if row["consumer"] == "oxidative_evaporation"
-        and row["species"] == "CrO2"
+    assert reservation["unscaled_o2_credit_mol_by_species"] == {}
+    assert not any(
+        name in {"evaporate_SiO", "condense_SiO"} and amount > 0.0
+        for _index, name, amount in o2_sequence
     )
-    assert reservation[
-        "submitted_evaporation_o2_debit_mol_by_species"
-    ]["CrO2"] == pytest.approx(cr_o2_demand * reservation["f"], rel=1e-12)
-    cr_o2_draw = next(
-        transition for transition in transitions
-        if transition.name == "evaporate_CrO2"
+    first_o2_draw = next(
+        (index, name, amount)
+        for index, name, amount in o2_sequence
+        if amount < 0.0
     )
-    assert transition_o2(cr_o2_draw, "debits") == pytest.approx(
-        reservation[
-            "submitted_evaporation_o2_debit_mol_by_species"
-        ]["CrO2"],
+    committed_o2_before_draw = math.fsum(
+        amount
+        for index, _name, amount in o2_sequence
+        if index < first_o2_draw[0]
+    )
+    assert committed_o2_before_draw > 0.0
+    assert reservation["pre_batch_available_mol"] == pytest.approx(
+        record["opening_argument_mol"] + committed_o2_before_draw,
         rel=1e-12,
         abs=1e-24,
     )
-    assert any(
-        flag["code"] == "overhead_o2_supply_limited"
-        and flag["f"] == reservation["f"]
-        for lot in (*cr_o2_draw.debits, *cr_o2_draw.credits)
-        for flag in lot.meta.get("flags", ())
-    )
+    for species in ("CrO2", "CrO3"):
+        assert species in reservation["scaled_species"]
+        demand = next(
+            row["demanded_mol"]
+            for row in reservation["consumers"]
+            if row["consumer"] == "oxidative_evaporation"
+            and row["species"] == species
+        )
+        submitted = reservation[
+            "submitted_evaporation_o2_debit_mol_by_species"
+        ][species]
+        assert submitted == pytest.approx(
+            demand * reservation["f"], rel=1e-12, abs=1e-24,
+        )
+        draw = next(
+            (
+                transition for transition in transitions
+                if transition.name == f"evaporate_{species}"
+            ),
+            None,
+        )
+        if draw is None:
+            assert any(
+                row["species"] == species
+                for row in reservation["o2_supply_flag"]["consumers"]
+            )
+            continue
+        assert transition_o2(draw, "debits") == pytest.approx(
+            submitted, rel=1e-12, abs=1e-24,
+        )
+        assert any(
+            flag["code"] == "overhead_o2_supply_limited"
+            and flag["f"] == reservation["f"]
+            for lot in (*draw.debits, *draw.credits)
+            for flag in lot.meta.get("flags", ())
+        )
 
 
 def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkeypatch):
@@ -1641,6 +1703,10 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
 
     monkeypatch.setattr(sim.condensation_model, "route", capture_route)
 
+    opening_o2_mol = float(
+        sim.atom_ledger.mol_by_account("process.overhead_gas").get("O2", 0.0)
+        or 0.0
+    )
     transition_start = len(sim.atom_ledger.transitions)
     snapshot = sim.step()
 
@@ -1692,15 +1758,6 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     available_o2_mol = reservation["available_mol"]
     demanded_o2_mol = reservation["demanded_mol"]
     factor = reservation["f"]
-    assert available_o2_mol == pytest.approx(
-        reservation["pre_batch_available_mol"]
-        + math.fsum(
-            reservation["unscaled_o2_credit_mol_by_species"].values()
-        ),
-        rel=1e-12,
-    )
-    assert reservation["unscaled_o2_credit_mol_by_species"]["SiO"] > 0.0
-    assert reservation["unscaled_o2_credit_mol_by_species"]["CrO"] > 0.0
     assert demanded_o2_mol <= available_o2_mol
     assert factor == 1.0
     assert reservation["o2_supply_flag"] is None
@@ -1709,6 +1766,41 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         for row in reservation["consumers"]
     )
     tick_transitions = sim.atom_ledger.transitions[transition_start:]
+    o2_deltas = [
+        sim._transition_species_mol(
+            transition,
+            side="credits",
+            account="process.overhead_gas",
+            species="O2",
+        )
+        - sim._transition_species_mol(
+            transition,
+            side="debits",
+            account="process.overhead_gas",
+            species="O2",
+        )
+        for transition in tick_transitions
+    ]
+    first_o2_draw_index = next(
+        index for index, delta in enumerate(o2_deltas) if delta < 0.0
+    )
+    committed_source_o2_mol = math.fsum(
+        delta
+        for index, delta in enumerate(o2_deltas)
+        if index < first_o2_draw_index
+    )
+    assert committed_source_o2_mol > 0.0
+    assert reservation["unscaled_o2_credit_mol_by_species"] == {}
+    assert reservation["pre_batch_available_mol"] == pytest.approx(
+        opening_o2_mol + committed_source_o2_mol,
+        rel=1e-12,
+        abs=1e-24,
+    )
+    assert available_o2_mol == pytest.approx(
+        reservation["pre_batch_available_mol"],
+        rel=1e-12,
+        abs=1e-24,
+    )
     bleed_index = next(
         index for index, transition in enumerate(tick_transitions)
         if transition.reason == "overhead_bleed"
