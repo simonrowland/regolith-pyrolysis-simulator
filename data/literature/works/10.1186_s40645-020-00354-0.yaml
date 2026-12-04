@@ -47,7 +47,7 @@ experiments:
       locator:
         page: 3
         section: Experimental methods
-        note: Printed approximately 15 mg; unit conversion only
+        note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
       inference:
         relation: mg_to_kg
         inputs:
@@ -61,7 +61,7 @@ experiments:
             locator:
               page: 3
               section: Experimental methods
-              note: Printed approximately 15 mg; unit conversion only
+              note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
         - - factor
           - state:
               tag: value
@@ -69,7 +69,7 @@ experiments:
             locator:
               page: 3
               section: Experimental methods
-              note: Printed approximately 15 mg; unit conversion only
+              note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
         output_unit: kg
         references: []
     initial_composition:
@@ -101,10 +101,11 @@ experiments:
           amount_basis: mole_fraction
       locator:
         page: 2
+        pdf_page_index: 1
         table: '1'
-        note: Allende row; mol% of MOx as printed (NaO0.5 0.84, MgO 35.19, AlO1.5 3.40, SiO2 32.82, KO0.5 0.04, CaO 2.47,
-          TiO2 0.10, CrO1.5 0.39, MnO 0.15, FeO 24.60, Total 100); stored as mole_fraction by /100 unit conversion only; not
-          renormalised; later evaporation-product tables not used as the charge
+        note: 'Allende row; mol% of MOx as printed (NaO0.5 0.84, MgO 35.19, AlO1.5 3.40, SiO2 32.82, KO0.5 0.04, CaO 2.47,
+          TiO2 0.10, CrO1.5 0.39, MnO 0.15, FeO 24.60, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
     printed_composition:
       state:
         tag: value
@@ -116,10 +117,21 @@ experiments:
     form:
       state:
         tag: value
-        value: cylindrical pressed and fired charge
+        value: cylindrical pressed and fired charge; approximately 3 mm high and 2.3 mm in diameter
       locator:
         page: 3
         section: Experimental methods
+        note: 'Quote: "adjusted for their shape and weight to ~3 mm in height ~2.3 mm in diameter"; rendered page crop SHA-256:
+          93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'The paper describes a Re wire and graphite disk as the holder but names no sample container; rendered page
+          crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     pretreatment:
       state:
         tag: value
@@ -143,39 +155,17 @@ experiments:
       locator:
         page: 3
         section: Apparatus
-        note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-      inference:
-        relation: bar_to_Pa
-        inputs:
-        - P_Pa = P_bar × 1e5
-        - original_unit=bar
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '0.3'
-            locator:
-              page: 3
-              section: Apparatus
-              note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-        - - factor
-          - state:
-              tag: value
-              value: '100000'
-            locator:
-              page: 3
-              section: Apparatus
-              note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-        output_unit: Pa
-        references: []
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; 0.3 bar is printed as total; rendered page crop
+          SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     sweep_gas:
       state:
         tag: unknown
-        reason: not_published
+        reason: not_representable_as_single_sweep_gas
       locator:
         page: 3
         section: Apparatus
-        note: The registry SweepGas shape cannot represent the printed two-gas mixture without selecting one species.
+        note: 'The printed mixture is carried as point-condition atmosphere text; SweepGas cannot represent both "Ar gas"
+          and "H2 gas" as one species; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     regime:
       regime_class:
         tag: unknown
@@ -219,7 +209,7 @@ experiments:
   locator:
     page: 3
     section: Experimental methods; Apparatus
-    note: Allende charges in the own laser-heating and inert-gas-cooling experiments.
+    note: 'Allende initial charges in the laser-heating and inert-gas-cooling experiments; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   bench_id: 10.1186/s40645-020-00354-0::bench::co2-laser-boiling-chamber
   thermal_schedule:
     method:
@@ -260,7 +250,7 @@ experiments:
       locator:
         page: 3
         section: Experimental methods
-        note: Printed approximately 15 mg; unit conversion only
+        note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
       inference:
         relation: mg_to_kg
         inputs:
@@ -274,7 +264,7 @@ experiments:
             locator:
               page: 3
               section: Experimental methods
-              note: Printed approximately 15 mg; unit conversion only
+              note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
         - - factor
           - state:
               tag: value
@@ -282,7 +272,7 @@ experiments:
             locator:
               page: 3
               section: Experimental methods
-              note: Printed approximately 15 mg; unit conversion only
+              note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
         output_unit: kg
         references: []
     printed_composition:
@@ -296,10 +286,21 @@ experiments:
     form:
       state:
         tag: value
-        value: cylindrical pressed and fired charge
+        value: cylindrical pressed and fired charge; approximately 3 mm high and 2.3 mm in diameter
       locator:
         page: 3
         section: Experimental methods
+        note: 'Quote: "adjusted for their shape and weight to ~3 mm in height ~2.3 mm in diameter"; rendered page crop SHA-256:
+          93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'The paper describes a Re wire and graphite disk as the holder but names no sample container; rendered page
+          crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     pretreatment:
       state:
         tag: value
@@ -323,39 +324,17 @@ experiments:
       locator:
         page: 3
         section: Apparatus
-        note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-      inference:
-        relation: bar_to_Pa
-        inputs:
-        - P_Pa = P_bar × 1e5
-        - original_unit=bar
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '0.3'
-            locator:
-              page: 3
-              section: Apparatus
-              note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-        - - factor
-          - state:
-              tag: value
-              value: '100000'
-            locator:
-              page: 3
-              section: Apparatus
-              note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-        output_unit: Pa
-        references: []
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; 0.3 bar is printed as total; rendered page crop
+          SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     sweep_gas:
       state:
         tag: unknown
-        reason: not_published
+        reason: not_representable_as_single_sweep_gas
       locator:
         page: 3
         section: Apparatus
-        note: The registry SweepGas shape cannot represent the printed two-gas mixture without selecting one species.
+        note: 'The printed mixture is carried as point-condition atmosphere text; SweepGas cannot represent both "Ar gas"
+          and "H2 gas" as one species; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     regime:
       regime_class:
         tag: unknown
@@ -440,7 +419,7 @@ experiments:
       locator:
         page: 3
         section: Experimental methods
-        note: Printed approximately 15 mg; unit conversion only
+        note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
       inference:
         relation: mg_to_kg
         inputs:
@@ -454,7 +433,7 @@ experiments:
             locator:
               page: 3
               section: Experimental methods
-              note: Printed approximately 15 mg; unit conversion only
+              note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
         - - factor
           - state:
               tag: value
@@ -462,7 +441,7 @@ experiments:
             locator:
               page: 3
               section: Experimental methods
-              note: Printed approximately 15 mg; unit conversion only
+              note: 'Quote: "and ~15 mg"; unit conversion only; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
         output_unit: kg
         references: []
     initial_composition:
@@ -494,10 +473,11 @@ experiments:
           amount_basis: mole_fraction
       locator:
         page: 2
+        pdf_page_index: 1
         table: '1'
-        note: Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2
-          0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); stored as mole_fraction by /100 unit conversion only; not renormalised;
-          later evaporation-product tables not used as the charge
+        note: 'Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2
+          0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
     printed_composition:
       state:
         tag: value
@@ -509,10 +489,21 @@ experiments:
     form:
       state:
         tag: value
-        value: cylindrical pressed and fired charge
+        value: cylindrical pressed and fired charge; approximately 3 mm high and 2.3 mm in diameter
       locator:
         page: 3
         section: Experimental methods
+        note: 'Quote: "adjusted for their shape and weight to ~3 mm in height ~2.3 mm in diameter"; rendered page crop SHA-256:
+          93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'The paper describes a Re wire and graphite disk as the holder but names no sample container; rendered page
+          crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     pretreatment:
       state:
         tag: value
@@ -536,39 +527,17 @@ experiments:
       locator:
         page: 3
         section: Apparatus
-        note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-      inference:
-        relation: bar_to_Pa
-        inputs:
-        - P_Pa = P_bar × 1e5
-        - original_unit=bar
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '0.3'
-            locator:
-              page: 3
-              section: Apparatus
-              note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-        - - factor
-          - state:
-              tag: value
-              value: '100000'
-            locator:
-              page: 3
-              section: Apparatus
-              note: Printed total pressure 0.3 bar; unit conversion only. H2 partial pressure is not added to derive a total.
-        output_unit: Pa
-        references: []
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; 0.3 bar is printed as total; rendered page crop
+          SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     sweep_gas:
       state:
         tag: unknown
-        reason: not_published
+        reason: not_representable_as_single_sweep_gas
       locator:
         page: 3
         section: Apparatus
-        note: The registry SweepGas shape cannot represent the printed two-gas mixture without selecting one species.
+        note: 'The printed mixture is carried as point-condition atmosphere text; SweepGas cannot represent both "Ar gas"
+          and "H2 gas" as one species; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     regime:
       regime_class:
         tag: unknown
@@ -612,7 +581,8 @@ experiments:
   locator:
     page: 3
     section: Experimental methods; Apparatus
-    note: Synthetic Lsil charges in the own laser-heating and inert-gas-cooling experiments.
+    note: 'Synthetic Lsil initial charges in the laser-heating and inert-gas-cooling experiments; rendered page crop SHA-256:
+      93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   bench_id: 10.1186/s40645-020-00354-0::bench::co2-laser-boiling-chamber
   thermal_schedule:
     method:
@@ -679,15 +649,28 @@ benches:
       value: CO2-laser boiling chamber
     locator:
       page: 3
+      pdf_page_index: 2
       section: Apparatus
+      note: 'Quote: "A cw-CO2 laser"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   method:
     state:
       tag: value
       value: cw-CO2 laser heating with inert-gas cooling
     locator:
       page: 3
+      pdf_page_index: 2
       section: Apparatus
+      note: 'Quote: "A cw-CO2 laser"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   geometry:
+    orifice_diameter_m:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'The apparatus description gives the chamber and gas handling but states no orifice; rendered page crop SHA-256:
+          93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     chamber_dimensions:
       inner_diameter_m:
         state:
@@ -765,7 +748,9 @@ benches:
       value: 50 L/s turbomolecular pump and oil-free roughing pump
     locator:
       page: 3
+      pdf_page_index: 2
       section: Apparatus
+      note: 'Quote: "A cw-CO2 laser"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   pumping_speed_m3_s:
     state:
       tag: value
@@ -815,14 +800,18 @@ benches:
         value: IMPAC IS-12 automated pyrometer
       locator:
         page: 3
+        pdf_page_index: 2
         section: Apparatus
+        note: 'Quote: "A cw-CO2 laser"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   heating_method:
     state:
       tag: value
       value: cw-CO2 laser, 10.6 um, 20-210 W
     locator:
       page: 3
+      pdf_page_index: 2
       section: Apparatus
+      note: 'Quote: "A cw-CO2 laser"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   other_facts:
   - name: measurement_gas_composition_as_printed
     value:
@@ -835,5 +824,6 @@ benches:
       locator:
         page: 3
         section: Apparatus
-        note: Printed operands retained without deriving a combined pressure.
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; printed operands retained without deriving a
+          combined pressure; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     unit: as_published

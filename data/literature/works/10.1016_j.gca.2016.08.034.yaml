@@ -35,8 +35,8 @@ experiments:
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-1
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -46,7 +46,7 @@ experiments:
           point: '0.0000334'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-1
     initial_composition:
@@ -64,12 +64,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue
-          row
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -87,9 +90,17 @@ experiments:
           SiO2: '37.16'
           CaO: '12.52'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-1
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -103,9 +114,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-1
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -116,9 +151,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -130,27 +166,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -166,7 +203,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -180,7 +217,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -188,23 +225,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-1
+    note: quote=FUNC-1 | 15; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -215,14 +270,14 @@ experiments:
           point: '900'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-1
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-10
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -232,7 +287,7 @@ experiments:
           point: '0.000025'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-10
     initial_composition:
@@ -250,12 +305,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue
-          row
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -273,9 +331,17 @@ experiments:
           SiO2: '40.74'
           CaO: '10.48'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-10
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -289,9 +355,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-10
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -302,9 +392,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -316,27 +407,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -352,7 +444,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -366,7 +458,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -374,23 +466,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-10
+    note: quote=FUNC-10 | 5; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -401,14 +511,14 @@ experiments:
           point: '300'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-10
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-3
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -418,7 +528,7 @@ experiments:
           point: '0.0000294'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-3
     initial_composition:
@@ -436,12 +546,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue
-          row
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -459,9 +572,17 @@ experiments:
           SiO2: '34.24'
           CaO: '16.72'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-3
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -475,9 +596,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-3
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -488,9 +633,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -502,27 +648,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -538,7 +685,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -552,7 +699,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -560,23 +707,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-3
+    note: quote=FUNC-3 | 30; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -587,14 +752,14 @@ experiments:
           point: '1800'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-3
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-4
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -604,7 +769,7 @@ experiments:
           point: '0.000034'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-4
     initial_composition:
@@ -622,12 +787,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue
-          row
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -645,9 +813,17 @@ experiments:
           SiO2: '27.32'
           CaO: '24.03'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-4
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -661,9 +837,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-4
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -674,9 +874,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -688,27 +889,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -724,7 +926,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -738,7 +940,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -746,23 +948,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-4
+    note: quote=FUNC-4 | 45; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -773,14 +993,14 @@ experiments:
           point: '2700'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-4
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-5
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -790,7 +1010,7 @@ experiments:
           point: '0.0000285'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-5
     initial_composition:
@@ -808,10 +1028,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
-        paragraph: FUNC-5
+        paragraph: FUNC starting
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -829,9 +1054,18 @@ experiments:
           SiO2: '42.9'
           CaO: '7.6'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
-        paragraph: FUNC-5
+        paragraph: FUNC starting
+        note: Printed starting-material oxide wt% row, not a run-residue row
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -845,9 +1079,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-5
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -858,9 +1116,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -872,27 +1131,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -908,7 +1168,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -922,7 +1182,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -930,23 +1190,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-5
+    note: quote=FUNC-5 | 0; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -957,14 +1235,14 @@ experiments:
           point: '0'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-5
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-6
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -974,7 +1252,7 @@ experiments:
           point: '0.000039'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-6
     initial_composition:
@@ -992,12 +1270,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue
-          row
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -1015,9 +1296,17 @@ experiments:
           SiO2: '22.16'
           CaO: '26.75'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-6
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -1031,9 +1320,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-6
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -1044,9 +1357,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -1058,27 +1372,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -1094,7 +1409,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -1108,7 +1423,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -1116,23 +1431,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-6
+    note: quote=FUNC-6 | 55; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -1143,14 +1476,14 @@ experiments:
           point: '3300'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-6
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-7
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -1160,7 +1493,7 @@ experiments:
           point: '0.0000342'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-7
     initial_composition:
@@ -1178,12 +1511,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue
-          row
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -1201,9 +1537,17 @@ experiments:
           SiO2: '31.63'
           CaO: '19.22'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-7
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -1217,9 +1561,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-7
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -1230,9 +1598,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -1244,27 +1613,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -1280,7 +1650,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -1294,7 +1664,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -1302,23 +1672,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-7
+    note: quote=FUNC-7 | 35; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -1329,14 +1717,14 @@ experiments:
           point: '2100'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-7
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-8
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -1346,7 +1734,7 @@ experiments:
           point: '0.0000361'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-8
     initial_composition:
@@ -1364,12 +1752,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue
-          row
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -1387,9 +1778,17 @@ experiments:
           SiO2: '28.21'
           CaO: '21.37'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-8
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -1403,9 +1802,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-8
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -1416,9 +1839,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -1430,27 +1854,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -1466,7 +1891,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -1480,7 +1905,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -1488,23 +1913,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-8
+    note: quote=FUNC-8 | 40; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -1515,14 +1958,14 @@ experiments:
           point: '2400'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-8
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-9
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample:
     mass_kg:
       state:
@@ -1532,7 +1975,7 @@ experiments:
           point: '0.0000276'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-9
     initial_composition:
@@ -1550,12 +1993,15 @@ experiments:
           - - CaO
             - '0.071193218264'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          proxy_source: Mendybaev et al. (2017), Table 1 starting material
+          analysis_selection_rule: Use the FUNC starting recipe only; Table 1 separately reports measured run-residue analyses.
+          input_provenance: printed_starting_bulk
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC starting
-        note: derived wt% to mole fraction for initial_composition; printed starting-material composition, not the evaporation-residue
-          row
+        note: Printed starting-material oxide wt% row, not a run-residue row
       inference:
         relation: wt_pct_to_mole_fraction
         inputs:
@@ -1573,9 +2019,17 @@ experiments:
           SiO2: '35.54'
           CaO: '14.77'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-9
+    container:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        pdf_page_index: 8
+        section: '3.1'
+        note: The paper identifies an iridium wire-loop support but states no evaporation container.
     pretreatment:
       state:
         tag: value
@@ -1589,9 +2043,33 @@ experiments:
         tag: value
         value: '2173.15'
       locator:
-        pdf_page_index: 39
-        table: '1'
-        paragraph: FUNC-9
+        pdf_page_index: 7
+        section: '3.1'
+        note: Printed 1900°C hold temperature; converted to Kelvin.
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1900'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              pdf_page_index: 7
+              section: '3.1'
+              note: Printed 1900°C hold temperature; converted to Kelvin.
+        output_unit: K
+        references: []
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -1602,9 +2080,10 @@ experiments:
           bound_value: '0.0001'
           approximate: false
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum <10^-9 bars during evaporation; unit conversion only
+        note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted from
+          bar to Pa without changing it.'
       inference:
         relation: bar_to_Pa
         inputs:
@@ -1616,27 +2095,28 @@ experiments:
               tag: value
               value: '0.000000001'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         - - factor
           - state:
               tag: value
               value: '100000'
             locator:
-              pdf_page_index: 8
+              pdf_page_index: 7
               section: '3.1'
-              note: Vacuum <10^-9 bars during evaporation; unit conversion only
+              note: 'Printed run: evaporated in vacuum (<10^-9 bars) at 1900°C; PDF page 8 / printed page 133. Bound converted
+                from bar to Pa without changing it.'
         output_unit: Pa
         references: []
     sweep_gas:
       state:
         tag: not_applicable
-        reason: not_applicable
+        reason: vacuum
       locator:
-        pdf_page_index: 8
+        pdf_page_index: 7
         section: '3.1'
-        note: Vacuum evaporation
     regime:
       regime_class:
         tag: unknown
@@ -1652,7 +2132,7 @@ experiments:
         locator:
           pdf_page_index: 8
           section: '3.1'
-          note: Pumped down to about 10^-7 bars before heating; unit conversion only
+          note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
         inference:
           relation: bar_to_Pa
           inputs:
@@ -1666,7 +2146,7 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           - - factor
             - state:
                 tag: value
@@ -1674,23 +2154,41 @@ experiments:
               locator:
                 pdf_page_index: 8
                 section: '3.1'
-                note: Pumped down to about 10^-7 bars before heating; unit conversion only
+                note: Pump-down pressure at room temperature; source says about 10^-7 bars, converted to Pa.
           output_unit: Pa
           references: []
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-9
+    note: quote=FUNC-9 | 20; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: Furnace details are referred to Hashimoto (1990); this paper does not state an orifice dimension.
+      exposed_area_m2:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          pdf_page_index: 8
+          section: '3.1'
+          note: The 2.5 mm measurement is the loop diameter; the individual molten-droplet surface area is not reported.
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
   thermal_schedule:
     total_duration_s:
@@ -1701,14 +2199,14 @@ experiments:
           point: '1200'
           approximate: false
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-9
 - experiment_id: 10.1016/j.gca.2016.08.034::experiment::func-evaporation-series
   kind: literature
   method:
-    tag: unknown
-    reason: regime 'vacuum_pyrolysis' is not a closed method token (kems_effusion alone is insufficient)
+    tag: value
+    value: langmuir_free_evaporation
   sample: {}
   conditions:
     temperature_K:
@@ -1733,16 +2231,17 @@ experiments:
         reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 8
+    pdf_page_index: 7
     section: '3.1'
-    note: Series-level FUNC evaporation summary; per-run experiments remain declared below
+    note: Series-level FUNC evaporation summary; per-run experiments remain declared below; quote=The starting material containing
+      37.9 wt% MgO, 11.6 wt% Al2O3, 42.9 wt% SiO2 and 7.6 wt% CaO was evaporated in vacuum (<10^-9 bars) at 1900°C.; image_crop_sha256=26253f728d4c3129884f6b645a4c7706d5398a7c5b0470f99c256d81c04bb414
   apparatus:
     cell_material_and_liner:
       state:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 2.5 mm diameter iridium wire loops
         section: '3.1'
   bench_id: 10.1016/j.gca.2016.08.034::bench::chicago-high-vacuum-furnace
@@ -1768,7 +2267,7 @@ experiments:
             - '0.07119321826435993042515170709'
           amount_basis: mole_fraction
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-5
       inference:
@@ -1782,7 +2281,7 @@ experiments:
               tag: value
               value: '37.9'
             locator:
-              pdf_page_index: 39
+              pdf_page_index: 38
               table: '1'
               paragraph: FUNC-5
         - - M_MgO_g_mol
@@ -1790,7 +2289,7 @@ experiments:
               tag: value
               value: '40.304'
             locator:
-              pdf_page_index: 39
+              pdf_page_index: 38
               table: '1'
               paragraph: FUNC-5
         - - original_Al2O3_wt_pct
@@ -1798,7 +2297,7 @@ experiments:
               tag: value
               value: '11.6'
             locator:
-              pdf_page_index: 39
+              pdf_page_index: 38
               table: '1'
               paragraph: FUNC-5
         - - M_Al2O3_g_mol
@@ -1806,7 +2305,7 @@ experiments:
               tag: value
               value: '101.960077'
             locator:
-              pdf_page_index: 39
+              pdf_page_index: 38
               table: '1'
               paragraph: FUNC-5
         - - original_SiO2_wt_pct
@@ -1814,7 +2313,7 @@ experiments:
               tag: value
               value: '42.9'
             locator:
-              pdf_page_index: 39
+              pdf_page_index: 38
               table: '1'
               paragraph: FUNC-5
         - - M_SiO2_g_mol
@@ -1822,7 +2321,7 @@ experiments:
               tag: value
               value: '60.083'
             locator:
-              pdf_page_index: 39
+              pdf_page_index: 38
               table: '1'
               paragraph: FUNC-5
         - - original_CaO_wt_pct
@@ -1830,7 +2329,7 @@ experiments:
               tag: value
               value: '7.6'
             locator:
-              pdf_page_index: 39
+              pdf_page_index: 38
               table: '1'
               paragraph: FUNC-5
         - - M_CaO_g_mol
@@ -1838,7 +2337,7 @@ experiments:
               tag: value
               value: '56.077000000000005'
             locator:
-              pdf_page_index: 39
+              pdf_page_index: 38
               table: '1'
               paragraph: FUNC-5
         output_unit: mole_fraction
@@ -1852,7 +2351,7 @@ experiments:
           MgO: '37.9'
           SiO2: '42.9'
       locator:
-        pdf_page_index: 39
+        pdf_page_index: 38
         table: '1'
         paragraph: FUNC-5
     form:
@@ -1860,7 +2359,7 @@ experiments:
         tag: value
         value: molten_droplet_on_Ir_wire_loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 2.5 mm diameter iridium wire loops
         section: '3.1'
   conditions:
@@ -1886,7 +2385,7 @@ experiments:
         reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
   work_id: 10.1016/j.gca.2016.08.034
   locator:
-    pdf_page_index: 39
+    pdf_page_index: 38
     table: '1'
     paragraph: FUNC-5
   apparatus:
@@ -1895,7 +2394,7 @@ experiments:
         tag: value
         value: 2.5 mm diameter iridium wire loop
       locator:
-        pdf_page_index: 9
+        pdf_page_index: 8
         paragraph: 25–40 mg of the mixture loaded onto 2.5 mm diameter iridium wire loops
         section: '3.1'
 benches:

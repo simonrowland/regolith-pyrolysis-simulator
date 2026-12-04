@@ -223,6 +223,8 @@ from simulator.battery.stable_ids import (
     temperature_token,
 )
 from simulator.battery.records import (
+    COMPOSITION_FROM_OTHER_LABORATORY_PROXY_FLAG,
+    COMPOSITION_FROM_SAMPLE_CATALOG_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
     SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX,
@@ -238,6 +240,7 @@ from simulator.battery.records import (
     BenchIdentity,
     BenchReference,
     Composition,
+    composition_proxy_notice,
     Derivation,
     Evidence,
     Experiment,
@@ -269,6 +272,7 @@ from simulator.battery.records import (
     Value,
     Work,
     _bound_operator_semantics,
+    is_proxy_composition_flag,
     _is_source_internally_inconsistent,
     _value_has_numeric_value,
     approx_pressure_from_mapping,
@@ -628,13 +632,18 @@ def _phase_for_recorded_vapour_sample(
     condensed_form: object,
     sample_phase: object,
 ) -> tuple[bool, Phase | None]:
-    """Read a row's explicit condensed state before its experiment's sample."""
+    """Read a row's explicit condensed state, including unknown, first."""
 
     state = (
         condensed_form.get("state")
         if isinstance(condensed_form, Mapping)
         else condensed_form
     )
+    if isinstance(state, Mapping):
+        if state.get("tag") == "unknown":
+            return True, None
+        if state.get("tag") == "value":
+            state = state.get("value")
     if isinstance(state, str) and state.strip():
         phase = _phase_for_sample_description(state)
         return True, phase
@@ -1054,6 +1063,13 @@ def _provenance_with_printed_phase(
     return selected
 
 
+_ION_CURRENT_COMPARISON_METHOD_TOKENS = (
+    "ion current comparison",
+    "ion comparison",
+    "comparison ratio",
+)
+
+
 def _provenance_from_extract(
     obs: Mapping[str, Any],
     values: Mapping[str, Any],
@@ -1093,22 +1109,99 @@ def _provenance_from_extract(
             if value is not None:
                 selected = dict(selected or {})
                 selected.setdefault(name, value)
-    method_text = " ".join(
-        str(values[key])
-        for key in ("method", "experimental_method", "method_as_printed")
-        if values.get(key)
-    )
-    method_token = " ".join(
-        method_text.casefold().replace("_", " ").replace("-", " ").split()
-    )
-    if quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT} and any(
-        token in method_token
-        for token in (
-            "ion current comparison",
-            "ion comparison",
-            "ion current ratio",
-            "comparison ratio",
+    method_texts: list[str] = []
+    printed_method_texts: list[str] = []
+    direct_method_texts: list[str] = []
+    row_reduction_texts: list[str] = []
+    for payload in (obs, values):
+        for key in ("method_as_printed", "method", "experimental_method"):
+            candidate = payload.get(key)
+            if isinstance(candidate, str) and candidate.strip():
+                method_texts.append(candidate)
+                if key == "method_as_printed":
+                    printed_method_texts.append(candidate)
+                else:
+                    direct_method_texts.append(candidate)
+
+    for payload in (obs, values):
+        derivation = payload.get("derivation")
+        if not isinstance(derivation, Mapping):
+            continue
+        derivation_method = derivation.get("method")
+        if isinstance(derivation_method, Mapping):
+            method_locator = derivation_method.get("locator")
+            if isinstance(method_locator, Mapping):
+                method_note = method_locator.get("note")
+                if isinstance(method_note, str) and method_note.strip():
+                    method_texts.append(method_note)
+            method_state = derivation_method.get("state")
+            if (
+                isinstance(method_state, Mapping)
+                and method_state.get("tag", "value") == "value"
+            ):
+                derivation_method = method_state.get("value")
+        if isinstance(derivation_method, str) and derivation_method.strip():
+            method_texts.append(derivation_method)
+            row_reduction_texts.append(derivation_method)
+        derivation_relation = derivation.get("relation")
+        if isinstance(derivation_relation, str) and derivation_relation.strip():
+            method_texts.append(derivation_relation)
+            row_reduction_texts.append(derivation_relation)
+
+    def normalize_method_text(text: str) -> str:
+        return " ".join(
+            text.casefold()
+            .replace("_", " ")
+            .replace("-", " ")
+            .replace("–", " ")
+            .split()
         )
+
+    def has_comparison_method(text: str) -> bool:
+        token = normalize_method_text(text)
+        return any(
+            method_token in token
+            for method_token in _ION_CURRENT_COMPARISON_METHOD_TOKENS
+        )
+
+    def is_integrated_reduction(text: str) -> bool:
+        token = normalize_method_text(text)
+        return "integrat" in token or "integral" in token
+
+    method_token = normalize_method_text(" ".join(method_texts))
+    row_reduction_decides = any(
+        has_comparison_method(text) or is_integrated_reduction(text)
+        for text in row_reduction_texts
+    )
+    direct_method_decides = any(
+        has_comparison_method(text) or is_integrated_reduction(text)
+        for text in direct_method_texts
+    )
+    if row_reduction_decides:
+        row_method_texts = row_reduction_texts
+    elif direct_method_decides:
+        row_method_texts = direct_method_texts
+    else:
+        row_method_texts = []
+    if row_method_texts:
+        integrated_row_reduction = any(
+            is_integrated_reduction(text) for text in row_method_texts
+        )
+        explicit_comparison_method = any(
+            has_comparison_method(text) for text in row_method_texts
+        ) and not integrated_row_reduction
+    else:
+        printed_clauses = [
+            clause for text in printed_method_texts for clause in text.split(";")
+        ]
+        explicit_comparison_method = any(
+            has_comparison_method(clause)
+            and not is_integrated_reduction(clause)
+            for clause in printed_clauses
+        )
+    if (
+        quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        and explicit_comparison_method
     ):
         selected = dict(selected or {})
         selected.setdefault(
@@ -8257,6 +8350,11 @@ def _composition_axis_is_required(
         raise
 
 
+_OTHER_LABORATORY_COMPOSITION_SOURCE_KIND = (
+    "published_other_laboratory_same_sample_bulk_analysis"
+)
+
+
 def _catalogue_composition_located_from_values(
     values: object,
     locator: Locator | None,
@@ -8264,21 +8362,45 @@ def _catalogue_composition_located_from_values(
     """Map an explicitly marked same-sample catalogue composition.
 
     The catalogue map is an engine input proxy, never the paper's printed
-    composition. Keep its source and analysis rule on the typed value so the
-    scorer can carry the flag without creating a second provenance path.
+    composition. Keep its source relation and analysis rule on the typed value
+    so consumers can carry the flag without creating a second provenance path.
     """
 
-    if not isinstance(values, Mapping) or values.get("composition_from_sample_catalog") is not True:
+    if (
+        not isinstance(values, Mapping)
+        or values.get("composition_from_sample_catalog") is not True
+    ):
         return None
+    composition_values = values
+    base_map = values.get("sample_oxide_composition_wt_pct")
+    overlay_map = values.get("composition_overlay_wt_pct")
+    if isinstance(base_map, Mapping) and isinstance(overlay_map, Mapping):
+        composition_values = {
+            **values,
+            "sample_oxide_composition_wt_pct": {**base_map, **overlay_map},
+        }
     wt = _initial_oxide_map_from_values(
-        values,
-        declared_map=_declared_wt_composition_point_map(values, None),
+        composition_values,
+        declared_map=_declared_wt_composition_point_map(composition_values, None),
     )
-    declared_component_map = _named_printed_composition_map(values)
+    declared_component_map = _named_printed_composition_map(composition_values)
     if not wt or len(wt) < 2:
         return None
-    source_raw = values.get("composition_source") or values.get("composition_source_locator")
+    source_raw = values.get("composition_source") or values.get(
+        "composition_source_locator"
+    )
     source = str(source_raw).strip() if source_raw not in (None, "") else None
+    printed_source_raw = values.get("printed_composition_source")
+    if (
+        isinstance(overlay_map, Mapping)
+        and printed_source_raw not in (None, "")
+    ):
+        printed_source = str(printed_source_raw).strip()
+        source = (
+            f"{source}; scored oxide values: {printed_source}"
+            if source
+            else printed_source
+        )
     rule_raw = values.get("analysis_selection_rule") or values.get(
         "composition_analysis_selection_rule"
     )
@@ -8292,25 +8414,40 @@ def _catalogue_composition_located_from_values(
         rule = selection_match.group(1)
         rule = re.split(r"\s+(?:This composition|Sample \d+ is)\b", rule, maxsplit=1)[0]
         rule = rule.strip(" .")
+    source_locator = values.get("composition_source_locator")
+    if (
+        not rule
+        and isinstance(overlay_map, Mapping)
+        and isinstance(source_locator, Mapping)
+        and source_locator.get("source_id") not in (None, "")
+    ):
+        basis_raw = values.get("composition_basis")
+        rule = str(basis_raw).strip() if basis_raw not in (None, "") else ""
     if not rule:
         rule = "source-declared catalogue analysis; no separate selection rule stated"
     closure_result = _wt_percent_conversion_or_refusal(
         wt,
-        closure_context=values,
+        closure_context=composition_values,
         declared_component_map=declared_component_map,
     )
     converted_state = _wt_percent_conversion_state(
         wt,
-        closure_context=values,
+        closure_context=composition_values,
         declared_component_map=declared_component_map,
         closure_result=closure_result,
     )
     if not converted_state.is_value:
         return None
+    proxy_flag = (
+        COMPOSITION_FROM_OTHER_LABORATORY_PROXY_FLAG
+        if values.get("composition_source_kind")
+        == _OTHER_LABORATORY_COMPOSITION_SOURCE_KIND
+        else COMPOSITION_FROM_SAMPLE_CATALOG_PROXY_FLAG
+    )
     composition = replace(
         converted_state.value,
         basis="sample_catalog_proxy",
-        proxy_flag="composition_from_sample_catalog",
+        proxy_flag=proxy_flag,
         proxy_source=source or "sample catalogue source not named",
         analysis_selection_rule=rule,
     )
@@ -9215,7 +9352,7 @@ def _stamp_promoted_point_composition(
 
     if composition.input_provenance is not None:
         return composition
-    if composition.proxy_flag == "composition_from_sample_catalog":
+    if is_proxy_composition_flag(composition.proxy_flag):
         return composition
     if composition.basis in {
         ELEMENT_WT_PERCENT_BASIS,
@@ -9263,7 +9400,7 @@ def _finalize_input_provenance(
         condition_locator = getattr(located_composition, "locator", None)
         if isinstance(condition_locator, Locator):
             map_locator = condition_locator
-    if composition.proxy_flag == "composition_from_sample_catalog":
+    if is_proxy_composition_flag(composition.proxy_flag):
         return
     if composition.basis in {
         ELEMENT_WT_PERCENT_BASIS,
@@ -9449,7 +9586,7 @@ def _apply_equilibrium_starting_bulk(
     if _keeps_existing_composition(ident_kwargs.get("composition")):
         return point_conditions, []
     composition_for_row = composition
-    if composition.proxy_flag != "composition_from_sample_catalog":
+    if not is_proxy_composition_flag(composition.proxy_flag):
         composition_for_row = composition_with_provenance(
             composition, PRINTED_STARTING_BULK
         )
@@ -20063,7 +20200,7 @@ def _initial_composition_authority(initial: Located[Composition]) -> int:
     # Composition has no typed measured-versus-nominal marker. Owner-selected
     # source values, including initial charges, therefore tie; only the typed
     # catalogue marker and proxy flag can lower or raise their authority.
-    if composition.proxy_flag == "composition_from_sample_catalog":
+    if is_proxy_composition_flag(composition.proxy_flag):
         return 2
     if composition.proxy_flag not in (None, INITIAL_CHARGE_ONLY_PROXY_FLAG):
         return 1
@@ -29969,23 +30106,14 @@ class Migrator:
             and identity.composition is not None
             and identity.composition.is_value
             and identity.composition.value is not None
-            and identity.composition.value.proxy_flag
-            == "composition_from_sample_catalog"
         ):
-            composition = identity.composition.value
-            observation_notices.append(
-                Notice(
-                    kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
-                    affected_quantities=(q_token,),
-                    reason=(
-                        "composition_from_sample_catalog: "
-                        f"source={composition.proxy_source}; "
-                        f"analysis_selection_rule={composition.analysis_selection_rule}"
-                    ),
-                    origin=obs_id,
-                    source=composition.proxy_source,
-                )
+            proxy_notice = composition_proxy_notice(
+                identity.composition.value,
+                quantity=q_token,
+                origin=obs_id,
             )
+            if proxy_notice is not None:
+                observation_notices.append(proxy_notice)
         if named_material_lot is not None and isinstance(q_token, Quantity):
             lot_reason, lot_source = named_material_lot
             observation_notices.append(
@@ -30771,7 +30899,7 @@ class Migrator:
             )
             coord = t_sel.amount
             row_extra = series_row_extra(
-                raw_item, include_locator=content_stable_id
+                raw_item, parent_id=parent_id, include_locator=content_stable_id
             )
             if coord is None and ordinal_point_id is not None:
                 point_id = ordinal_point_id
@@ -32298,27 +32426,16 @@ class Migrator:
             and composition_state is not None
             and composition_state.is_value
             and composition_state.value is not None
-            and composition_state.value.proxy_flag
-            == "composition_from_sample_catalog"
-            and not any(
-                notice.kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG
-                for notice in child_notices
-            )
         ):
-            composition = composition_state.value
-            child_notices.append(
-                Notice(
-                    kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
-                    affected_quantities=(q_token_point,),
-                    reason=(
-                        "composition_from_sample_catalog: "
-                        f"source={composition.proxy_source}; "
-                        f"analysis_selection_rule={composition.analysis_selection_rule}"
-                    ),
-                    origin=point_id,
-                    source=composition.proxy_source,
-                )
+            proxy_notice = composition_proxy_notice(
+                composition_state.value,
+                quantity=q_token_point,
+                origin=point_id,
             )
+            if proxy_notice is not None and not any(
+                notice.kind is proxy_notice.kind for notice in child_notices
+            ):
+                child_notices.append(proxy_notice)
         if printed_phase_kind == "two_phase" and isinstance(q_token_point, Quantity):
             child_notices.append(
                 Notice(

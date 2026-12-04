@@ -3,14 +3,14 @@
 rows in: 94841
 records out (observations): 194210
 works: 862
-experiments: 8127
-queue size: 124869
-queue backlog: 100463
+experiments: 8146
+queue size: 124883
+queue backlog: 100477
 reference inputs: 24406
 identical-payload dedupe aliases: 342
 metadata files: 50
 index sources: 861
-hard issues: 543
+hard issues: 542
 
 ## Unavailable input work census
 
@@ -207,7 +207,7 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | citations | 147 | 855 (mismatch) |
 | doi_works | 56 | 460 (mismatch) |
 | no_doi_works | 91 | 402 (mismatch) |
-| admission_statuses | 374 | 32607 (mismatch) |
+| admission_statuses | 374 | 32628 (mismatch) |
 | supersedes | 422 | 649 (mismatch) |
 | series | 60 | 2410 (mismatch) |
 | gibbs_reference_pressures | 1617 | 1921 (mismatch) |
@@ -215,10 +215,10 @@ Each count is page-grounding work keyed by the value's typed unavailable_reason.
 | gibbs_reference_101325 | 594 | 639 (mismatch) |
 | formulas | 1625 | 23432 (mismatch) |
 | equipment_payloads | 670 | 940 (mismatch) |
-| absent_admissions | 3511 | 19080 (mismatch) |
+| absent_admissions | 3511 | 19059 (mismatch) |
 | absent_classes | 2174 | 2095 (mismatch) |
 | range_only_T | 3125 | 3091 (mismatch) |
-| system_like_phases | 1065 | 2934 (mismatch) |
+| system_like_phases | 1065 | 2948 (mismatch) |
 | missing_phases | 237 | 1435 (mismatch) |
 | tabulated_lists | — | 6 |
 
@@ -19883,7 +19883,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 | `data/literature/extracts/yan-wang-deng-wu-dong-2020-cao-sio2-vox-gibbs-energy.yaml` | 230 | 230 | 250 | 0 |
 | `data/literature/extracts/yang-2025-na2o-cao-silica-thermodynamics.yaml` | 0 | 0 | 1 | 0 |
 | `data/literature/extracts/yang-teng-seetharaman-2012-vanadium-evaporation.yaml` | 3 | 3 | 3 | 0 |
-| `data/literature/extracts/yokokawa-1984-alumina-carbon-volatilization.yaml` | 16 | 16 | 16 | 0 |
+| `data/literature/extracts/yokokawa-1984-alumina-carbon-volatilization.yaml` | 16 | 16 | 30 | 0 |
 | `data/literature/extracts/yu-2003-k-na-evaporation-chondrule-melts.yaml` | 1 | 32 | 1 | 0 |
 | `data/literature/extracts/yu-hewins-1997-lpsc28-1613.yaml` | 4 | 4 | 8 | 0 |
 | `data/literature/extracts/zagrtdenov-2020-chromite-magnesiochromite-solubility.yaml` | 132 | 132 | 29 | 0 |
@@ -19927,7 +19927,7 @@ Unrecognised printed spellings become State.unknown with the original spelling i
 
 ## Hard issue census
 
-hard issues: 543
+hard issues: 542
 
 MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointers are not fabricated. Unstated derived_from / derivation is a hard conditional_field queued for page-grounding.
 
@@ -19936,7 +19936,7 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 | `conditional_field:derived_from` | 386 |
 | `conditional_field:derivation` | 133 |
 | `conditional_field:inputs` | 20 |
-| `invalid_source:initial_composition` | 4 |
+| `invalid_source:initial_composition` | 3 |
 
 ## Hard issues (first 50)
 
@@ -19993,11 +19993,11 @@ MODEL_DERIVED / MEASURED_REDUCED keep their mapped evidence class. Parent pointe
 
 ## Advisory issue census
 
-advisory issues: 324468
+advisory issues: 324456
 
 | kind | count |
 |---|---:|
-| `identity_incomplete` | 324468 |
+| `identity_incomplete` | 324456 |
 
 ## Notices
 

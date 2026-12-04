@@ -35,14 +35,130 @@ experiments:
 - experiment_id: 10.1134/s1087659622600909::experiment::tyurnina-2023-sas-kems
   kind: literature
   method:
+    tag: value
+    value: knudsen_effusion
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '2000'
+          approximate: false
+      locator:
+        page: 6
+        pdf_page_index: 5
+        table: '3'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 6
+        pdf_page_index: 5
+        table: '3'
+        note: No experimental fO2 is reported; Table 3 p(O) values are calculated.
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        published_page: 43
+        pdf_page_index: 2
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: not_published
+      locator:
+        page: 3
+        published_page: 43
+        pdf_page_index: 2
+    regime:
+      regime_class:
+        tag: unknown
+        reason: not_published
+  work_id: 10.1134/s1087659622600909
+  locator:
+    page: 3
+    published_page: 43
+    pdf_page_index: 2
+    section: Experimental method
+  apparatus:
+    cell_material_and_liner:
+      state:
+        tag: value
+        value: Double single-temperature Knudsen chamber made of tungsten; SrO or silicon oxide in the comparative cell.
+      locator:
+        page: 3
+        published_page: 43
+        pdf_page_index: 2
+    geometry:
+      orifice_diameter_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 3
+          published_page: 43
+          pdf_page_index: 2
+          note: Orifice size is not given in the apparatus description.
+      orifice_channel_length_m:
+        state:
+          tag: unknown
+          reason: not_published
+        locator:
+          page: 3
+          published_page: 43
+          pdf_page_index: 2
+    ionization:
+      ionizing_energy_eV:
+        state:
+          tag: value
+          value: '30'
+        locator:
+          page: 3
+          published_page: 43
+          pdf_page_index: 2
+    calibration:
+      reference_substance:
+        state:
+          tag: value
+          value: CaF2 vapor pressure
+        locator:
+          page: 3
+          published_page: 43
+          pdf_page_index: 2
+      method:
+        state:
+          tag: value
+          value: Preliminary equipment calibration against the vapor pressure of CaF2 [33].
+        locator:
+          page: 3
+          published_page: 43
+          pdf_page_index: 2
+    temperature_measurement:
+      sensor:
+        state:
+          tag: value
+          value: EOP-66 optical pyrometer
+        locator:
+          page: 3
+          published_page: 43
+          pdf_page_index: 2
+- experiment_id: 10.1134/s1087659622600909::tyurnina-2023-sro-al2o3-sio2-vaporization
+  kind: literature
+  method:
     tag: unknown
-    reason: experiment method not published
+    reason: source does not state method
   sample: {}
   conditions:
     temperature_K:
       state:
         tag: unknown
-        reason: experiment temperature not published
+        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
   pressure_environment:
     total_pressure_Pa:
       state:
@@ -61,67 +177,10 @@ experiments:
         reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
   work_id: 10.1134/s1087659622600909
   locator:
-    page: 6
-    pdf_page_index: 5
-    table: '3'
-- experiment_id: 10.1134/s1087659622600909::tyurnina-2023-sro-al2o3-sio2-vaporization
-  kind: literature
-  method:
-    tag: unknown
-    reason: source does not state method
-  sample: {}
-  conditions:
-    temperature_K:
-      state:
-        tag: unknown
-        reason: no temperature field under keys T_K / T_C / temperature_K in this extract
-  pressure_environment:
-    total_pressure_Pa:
-      state:
-        tag: value
-        value:
-          kind: point
-          point: '2.69'
-          approximate: false
-      locator:
-        page: 6
-        pdf_page_index: 5
-        table: '3'
-        note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 9; column_header=$p_i$
-          , Pa Sr
-      inference:
-        relation: identity:Pa
-        inputs:
-        - as_published=2.69 Pa
-        - printed=pressure_Pa
-        parameters:
-        - - original
-          - state:
-              tag: value
-              value: '2.69'
-            locator:
-              page: 6
-              pdf_page_index: 5
-              table: '3'
-              note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 9; column_header=$p_i$
-                , Pa Sr
-        output_unit: Pa
-        references: []
-    sweep_gas:
-      state:
-        tag: unknown
-        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
-    regime:
-      regime_class:
-        tag: unknown
-        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
-  work_id: 10.1134/s1087659622600909
-  locator:
-    page: 6
-    pdf_page_index: 5
-    table: '3'
-    note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 10; column_header=$p_i$
-      , Pa SiO
+    page: 5
+    pdf_page_index: 4
+    table: '2'
+    note: row_label=sample 1; column_header=Tmelt
 context:
 - observation_id: tyurnina_2023_mullite_enthalpy_context
   type: thermochemical_context

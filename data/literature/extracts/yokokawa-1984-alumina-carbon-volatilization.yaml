@@ -11,10 +11,592 @@ extraction:
   date: '2026-10-20'
   worker: codex
 review_status: draft
+benches:
+- id: yokokawa-1984-thermal-analyzer
+  identity: {basis: described_in_this_work}
+  apparatus_family:
+    state: {tag: value, value: Mettler thermoanalyzer No. 195}
+    quote: Measurements were made with a thermo-analyzer of Mettler (No. 195).
+    image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+    locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Thermal analysis}
+  method:
+    state: {tag: value, value: thermogravimetric analysis}
+    quote: Table 1 Summaries of thermogravimetric results
+    image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+    locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1'}
+  heating_method:
+    state: {tag: value, value: Tungsten heating element fabricated in a hexagonal tube}
+    quote: A heating element of tungsten fabricated in a hexagonal tube form.
+    image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+    locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Thermal analysis}
+  temperature_measurement:
+    sensor:
+      state: {tag: value, value: W-Re alloy rod and tungsten-wire thermocouple parts}
+      quote: >-
+        This rod was also used as a part of thermocouples for measuring temperature
+        as well as DTA output between sample and reference; the other parts of
+        thermocouples made of tungsten wire were welded to two, separate, holding
+        plates.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Thermal analysis}
+    differential_thermal_analysis_reference:
+      state: {tag: value, value: graphite powder}
+      quote: Use was made of graphite powder as the reference for DTA measurements.
+      image_crop_sha256: cd0fdba5dcef60620d78f8e362bc33cfa9426ed0f72386090e70bcaa8195da68
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+  gauges:
+    pressure:
+      state:
+        tag: value
+        value: Pressure sensor in a cold zone, insensitive to recondensable vapor species
+      quote: >-
+        The sensor of pressure is placed in a cold zone between the high temperature
+        furnace and the evacuating system, and is, therefore, insensitive to the
+        recondensable vapor species.
+      image_crop_sha256: cd0fdba5dcef60620d78f8e362bc33cfa9426ed0f72386090e70bcaa8195da68
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+  temperature_calibration:
+    method:
+      state: {tag: unknown, reason: not_published}
+      locator:
+        page: 4
+        pdf_page_index: 3
+        published_page: 190
+        section: Thermal analysis
+        note: The paper identifies the thermocouple materials but reports no calibration method.
+  other_facts:
+  - name: heating_rate
+    unit: K/min
+    value:
+      state: {tag: value, value: {kind: point, point: '4'}}
+      quote: The heating rate was fixed at 4 K/min throughout the experiments.
+      image_crop_sha256: cd0fdba5dcef60620d78f8e362bc33cfa9426ed0f72386090e70bcaa8195da68
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+experiments:
+- experiment_id: yokokawa-1984-t1-1a
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 1-a}
+  sample:
+    composition_role: &yokokawa_initial_charge_role
+      value: initial_charge_only
+      quote: ratio (W_1 - W_f)/W_1
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1'}
+    printed_composition:
+      state: {tag: value, value: Al4O4C; Table 1 holding scheme (b)}
+      quote: 1-a Al4O4C (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 1-a}
+    container: &yokokawa_container_b
+      state: {tag: value, value: Graphite crucible placed on a tungsten plate (scheme b)}
+      quote: >-
+        In the latter scheme of holding sample, samples were loaded into a
+        graphite crucible which was placed on a tungsten plate.
+      image_crop_sha256: cd0fdba5dcef60620d78f8e362bc33cfa9426ed0f72386090e70bcaa8195da68
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+    initial_composition:
+      state: {tag: unknown, reason: The collected Al4O4C crystals contained an unquantified several-percent alpha-alumina impurity.}
+      quote: >-
+        The sample was contaminated by a small amount of α-alumina; this was
+        roughly evaluated as several per cent from the peak height ratio of
+        appropriate diffraction lines.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form:
+      state: {tag: value, value: Needle-like Al4O4C crystals collected from reaction products}
+      quote: We collected needle-like crystals of Al4O4C out of the reaction products.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    surface_area_m2:
+      state: {tag: unknown, reason: Crystal dimensions and surface area are not reported.}
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+  apparatus: &yokokawa_apparatus
+    geometry:
+      orifice_diameter_m:
+        state: {tag: unknown, reason: not_published}
+        locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+  conditions: &yokokawa_conditions
+    temperature_K:
+      state:
+        tag: unknown
+        reason: A fixed temperature is not stated for the ramped experiments; row event temperatures are retained on the observations.
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1'}
+  pressure_environment: &yokokawa_pressure
+    total_pressure_Pa:
+      state: {tag: unknown, reason: No numerical pressure at the sample is reported.}
+      quote: >-
+        The sensor of pressure is placed in a cold zone between the high temperature
+        furnace and the evacuating system, and is, therefore, insensitive to the
+        recondensable vapor species.
+      image_crop_sha256: cd0fdba5dcef60620d78f8e362bc33cfa9426ed0f72386090e70bcaa8195da68
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+    sweep_gas:
+      state: {tag: unknown, reason: The paper reports vacuum but no sweep-gas species.}
+      quote: Measurements were made in vacuum.
+      image_crop_sha256: cd0fdba5dcef60620d78f8e362bc33cfa9426ed0f72386090e70bcaa8195da68
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+    regime:
+      regime_class: {tag: unknown, reason: No flow-regime information is reported.}
+  thermal_schedule: &yokokawa_schedule
+    method:
+      state: {tag: value, value: Continuous heating ramp at 4 K/min}
+      quote: The heating rate was fixed at 4 K/min throughout the experiments.
+      image_crop_sha256: cd0fdba5dcef60620d78f8e362bc33cfa9426ed0f72386090e70bcaa8195da68
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+    total_duration_s:
+      state: {tag: unknown, reason: not_published}
+      locator:
+        page: 5
+        pdf_page_index: 4
+        published_page: 191
+        section: Thermal analysis
+        note: The paper reports the heating rate but no run duration or temperature interval for the full ramp.
+- experiment_id: yokokawa-1984-t1-1b
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 1-b}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: Al2OC; Table 1 holding scheme (b)}
+      quote: 1-b Al2OC (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 1-b}
+    initial_composition:
+      state:
+        tag: unknown
+        reason: "The Al2OC solid solution contains unquantified SiC, AlN, Al4Si2C5, and graphite."
+      quote: >-
+        This sample was of a solid solution with a few per cent of SiC and AlN,
+        and its crystal structure is of type (high temperature normal 2H
+        structure). In addition to solutes of SiC and AlN, the sample was found
+        from X-ray diffractometry to contain a small amount of Al4Si2C5 and
+        graphite.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: &yokokawa_unpelletized_form
+      state: {tag: value, value: Sample measured without pelletization; particle form not specified}
+      quote: Measurements were made without any pelletization of sample with the aims described in Introduction.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    surface_area_m2: &yokokawa_unknown_surface_area
+      state: {tag: unknown, reason: Sample dimensions are not reported.}
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-2a
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-a}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: Al2O3 + 3C}
+      quote: 2-a Al2O3 + 3C (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-a}
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          amount_basis: mol_inventory
+          components: [[Al2O3, '1'], [C, '3']]
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and Experimental section
+      quote: >-
+        In the latter case, the mole ratio of m(Al2O3)/m(C)=1/3 was adopted.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-2b
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-b}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: (Al2O3 + 3C) + SiC <5 mass %}
+      quote: 2-b (Al2O3 + 3C) + SiC <5 mass % (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-b}
+    initial_composition:
+      state: {tag: unknown, reason: "The SiC addition is reported only as <5 mass%, so the full starting inventory is not unique."}
+      quote: >-
+        In the latter case, the mole ratio of m(Al2O3)/m(C)=1/3 was adopted.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-2c
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-c}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: (Al2O3 + 3C) + Si3N4 <5 mass %}
+      quote: 2-c (Al2O3 + 3C) + Si3N4 <5 mass % (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-c}
+    initial_composition:
+      state: {tag: unknown, reason: "The Si3N4 addition is bounded below 5 mass%, so the starting inventory is not unique."}
+      quote: >-
+        In the latter case, the mole ratio of m(Al2O3)/m(C)=1/3 was adopted.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-2d
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-d}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: (Al2O3 + 3C) + (Fe2O3 + 3C) <5 mass %}
+      quote: 2-d (Al2O3 + 3C) + (Fe2O3 + 3C) <5 mass % (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-d}
+    initial_composition:
+      state: {tag: unknown, reason: "The (Fe2O3 + 3C) addition is bounded below 5 mass%, so the starting inventory is not unique."}
+      quote: >-
+        In the latter case, the mole ratio of m(Al2O3)/m(C)=1/3 was adopted.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-2e
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-e}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: (Al2O3 + 3C) + (Fe2O3 + 3C) <10 mass %}
+      quote: 2-e (Al2O3 + 3C) + (Fe2O3 + 3C) <10 mass % (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-e}
+    initial_composition:
+      state: {tag: unknown, reason: The (Fe2O3 + 3C) addition is bounded in Table 1 and stated as 10 mass% in the Experimental section.}
+      quote: >-
+        In the latter case, the mole ratio of m(Al2O3)/m(C)=1/3 was adopted, and
+        effects of additives such as (Fe2O3+3C), Si3N4 and SiC in 5 mass % were
+        also examined; for the case of iron oxide addition, measurements were
+        made on two additional samples containing 10 and 20 mass % of (Fe2O3+3C),
+        respectively.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-2f
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-f}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: (Al2O3 + 3C) + (Fe2O3 + 3C) <20 mass %}
+      quote: 2-f (Al2O3 + 3C) + (Fe2O3 + 3C) <20 mass % (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 2-f}
+    initial_composition:
+      state: {tag: unknown, reason: The (Fe2O3 + 3C) addition is bounded in Table 1 and stated as 20 mass% in the Experimental section.}
+      quote: >-
+        In the latter case, the mole ratio of m(Al2O3)/m(C)=1/3 was adopted, and
+        effects of additives such as (Fe2O3+3C), Si3N4 and SiC in 5 mass % were
+        also examined; for the case of iron oxide addition, measurements were
+        made on two additional samples containing 10 and 20 mass % of (Fe2O3+3C),
+        respectively.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-3a
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 3-a}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: Al2O3 + Al4C3}
+      quote: 3-a Al2O3 + Al4C3 (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 3-a}
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          amount_basis: mol_inventory
+          components: [[Al2O3, '1'], [Al4C3, '1']]
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and Experimental section
+      quote: >-
+        The mole ratio of oxide to carbide was chosen as m(Al2O3)/m(Al4C3)=1,
+        and m(Al2O3)/m(SiC)=1/3.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-3b
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 3-b}
+  sample:
+    container: *yokokawa_container_b
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: Al2O3 + SiC}
+      quote: 3-b Al2O3 + SiC (b)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 3-b}
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          amount_basis: mol_inventory
+          components: [[Al2O3, '1'], [SiC, '3']]
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and Experimental section
+      quote: >-
+        The mole ratio of oxide to carbide was chosen as m(Al2O3)/m(Al4C3)=1,
+        and m(Al2O3)/m(SiC)=1/3.
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-4a
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-a}
+  sample:
+    container: &yokokawa_container_a
+      state: {tag: value, value: Alumina crucible placed in a tungsten crucible (scheme a)}
+      quote: >-
+        In the former, samples were loaded into an alumina crucible that was
+        placed in a tungsten crucible.
+      image_crop_sha256: cd0fdba5dcef60620d78f8e362bc33cfa9426ed0f72386090e70bcaa8195da68
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, section: Thermal analysis}
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: 2Al2O3 + 3SiO2 + 12C}
+      quote: 4-a 2Al2O3 + 3SiO2 + 12C (a)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-a}
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          amount_basis: mol_inventory
+          components: [[Al2O3, '2'], [SiO2, '3'], [C, '12']]
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and Experimental section
+      quote: >-
+        We measured also on mixtures of alumina, silica (or mullite), iron oxide
+        and carbon; the mole ratio of oxide to carbon was fixed so that m(O)=m(C).
+      image_crop_sha256: 7cf4aa153654bc0a434fa37e8181e134b312e7e5dacba029a3d0d90e10822566
+      locator: {page: 4, pdf_page_index: 3, published_page: 190, section: Materials}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-4b
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-b}
+  sample:
+    container: *yokokawa_container_a
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state: {tag: value, value: 3Al2O3−2SiO2+13C (M*)}
+      quote: '4-b 3Al2O3−2SiO2+13C (M*) (a)'
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-b}
+    composition_definition_as_printed:
+      value: M denotes mixture of (3Al2O3−2SiO2+13C)
+      quote: M denotes mixture of (3Al2O3−2SiO2+13C).
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: '*'}
+    initial_composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          amount_basis: mol_inventory
+          components: [[Al2O3, '3'], [SiO2, '2'], [C, '13']]
+          proxy_flag: initial_charge_only
+          proxy_source: Yokokawa et al. (1984), Table 1 and section IV
+      quote: >-
+        Mixture of mullite and carbon (3Al2O3 · 2SiO2 +13C) showed also the two
+        stage volatilization.
+      image_crop_sha256: 6885a020e872f89b8ac59280b57d5117d3383b6ec0f5f2bb2d0eb00f53db3cb5
+      locator:
+        page: 8
+        pdf_page_index: 7
+        published_page: 194
+        section: IV. Alumina, silica and carbon
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-4c
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-c}
+  sample:
+    container: *yokokawa_container_a
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state:
+        tag: value
+        value: M + AF <5 mass %
+      quote: 4-c M + AF <5 mass % (a)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-c}
+    composition_definition_as_printed: &yokokawa_M_AF_definition
+      value: M denotes mixture of (3Al2O3−2SiO2+13C). AF; mixture of (0.5Al2O3+0.5Fe2O3+3C)
+      quote: >-
+        M denotes mixture of (3Al2O3−2SiO2+13C). AF; mixture of
+        (0.5Al2O3+0.5Fe2O3+3C)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '*'}
+    initial_composition:
+      state: {tag: unknown, reason: "The AF addition is reported only as a mass-percent bound, so the starting inventory is not unique."}
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-c}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-4d
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-d}
+  sample:
+    container: *yokokawa_container_a
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state:
+        tag: value
+        value: M + AF <10 mass %
+      quote: 4-d M + AF <10 mass % (a)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-d}
+    composition_definition_as_printed: *yokokawa_M_AF_definition
+    initial_composition:
+      state: {tag: unknown, reason: "The AF addition is reported only as a mass-percent bound, so the starting inventory is not unique."}
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-d}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-4e
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-e}
+  sample:
+    container: *yokokawa_container_a
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state:
+        tag: value
+        value: M + AF <20 mass %
+      quote: 4-e M + AF <20 mass % (a)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-e}
+    composition_definition_as_printed: *yokokawa_M_AF_definition
+    initial_composition:
+      state: {tag: unknown, reason: "The AF addition is reported only as a mass-percent bound, so the starting inventory is not unique."}
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-e}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
+- experiment_id: yokokawa-1984-t1-4f
+  bench_id: yokokawa-1984-thermal-analyzer
+  method: tga
+  locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-f}
+  sample:
+    container: *yokokawa_container_a
+    composition_role: *yokokawa_initial_charge_role
+    printed_composition:
+      state:
+        tag: value
+        value: M + AF <50 mass %
+      quote: 4-f M + AF <50 mass % (a)
+      image_crop_sha256: 3880dcd4ae072d3dda1dad669b5fe777132c1ffa73baca0bc22d106e5debacb3
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-f}
+    composition_definition_as_printed: *yokokawa_M_AF_definition
+    initial_composition:
+      state: {tag: unknown, reason: "The AF addition is reported only as a mass-percent bound, so the starting inventory is not unique."}
+      locator: {page: 5, pdf_page_index: 4, published_page: 191, table: '1', row: 4-f}
+    form: *yokokawa_unpelletized_form
+    surface_area_m2: *yokokawa_unknown_surface_area
+  apparatus: *yokokawa_apparatus
+  conditions: *yokokawa_conditions
+  pressure_environment: *yokokawa_pressure
+  thermal_schedule: *yokokawa_schedule
 species:
   unknown:
     observations:
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r03_c06
+      experiment: yokokawa-1984-t1-1a
       type: mass_loss
       locator:
         page: 5
@@ -33,7 +615,6 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '22.8'
         final_mass_mg_as_printed: '6.6'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
       phase: cr
       point_conditions:
         temperature_K:
@@ -47,6 +628,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r04_c06
+      experiment: yokokawa-1984-t1-1b
       type: mass_loss
       locator:
         page: 5
@@ -65,7 +647,6 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '33.6'
         final_mass_mg_as_printed: '2.7'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
       phase: cr
       point_conditions:
         temperature_K:
@@ -79,6 +660,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r05_c06
+      experiment: yokokawa-1984-t1-2a
       type: mass_loss
       locator:
         page: 5
@@ -97,8 +679,7 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '36.9'
         final_mass_mg_as_printed: '16.1'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       point_conditions:
         temperature_K:
           state:
@@ -111,6 +692,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r06_c06
+      experiment: yokokawa-1984-t1-2b
       type: mass_loss
       locator:
         page: 5
@@ -129,8 +711,7 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '19.6'
         final_mass_mg_as_printed: '6.0'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       point_conditions:
         temperature_K:
           state:
@@ -143,6 +724,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r07_c06
+      experiment: yokokawa-1984-t1-2c
       type: mass_loss
       locator:
         page: 5
@@ -161,8 +743,7 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '23.4'
         final_mass_mg_as_printed: '7.4'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       point_conditions:
         temperature_K:
           state:
@@ -175,6 +756,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r08_c06
+      experiment: yokokawa-1984-t1-2d
       type: mass_loss
       locator:
         page: 5
@@ -193,8 +775,7 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '20.9'
         final_mass_mg_as_printed: '5.1'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       point_conditions:
         temperature_K:
           state:
@@ -207,6 +788,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r09_c06
+      experiment: yokokawa-1984-t1-2e
       type: mass_loss
       locator:
         page: 5
@@ -225,8 +807,7 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '19.7'
         final_mass_mg_as_printed: '2.2'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       point_conditions:
         temperature_K:
           state:
@@ -239,6 +820,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r10_c06
+      experiment: yokokawa-1984-t1-2f
       type: mass_loss
       locator:
         page: 5
@@ -257,8 +839,7 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '18.2'
         final_mass_mg_as_printed: '1.9'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       point_conditions:
         temperature_K:
           state:
@@ -271,6 +852,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r11_c06
+      experiment: yokokawa-1984-t1-3a
       type: mass_loss
       locator:
         page: 5
@@ -289,8 +871,7 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '19.0'
         final_mass_mg_as_printed: '0.2'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       point_conditions:
         temperature_K:
           state:
@@ -303,6 +884,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_alumina_carbon_volatilization_p005_t01_r12_c06
+      experiment: yokokawa-1984-t1-3b
       type: mass_loss
       locator:
         page: 5
@@ -321,8 +903,7 @@ species:
         holding_scheme_as_printed: '(b)'
         initial_mass_mg_as_printed: '22.2'
         final_mass_mg_as_printed: '5.5'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       point_conditions:
         temperature_K:
           state:
@@ -335,6 +916,7 @@ species:
             published_page: 191
             table: '1'
     - observation_id: yokokawa_1984_table1_series_a_event_mass_loss_fraction
+      experiment: yokokawa-1984-t1-4a
       type: mass_loss
       locator:
         pdf_page_index: 4
@@ -344,7 +926,7 @@ species:
         row_label: 4-a
         column_header: ratio (W1-Wf)/W1; parenthetical event value
       units: fraction
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       values:
         quantity: mass_loss_fraction
         method_class: measured_tabulated
@@ -356,7 +938,6 @@ species:
         initial_mass_mg_as_printed: '56.3'
         final_mass_mg_as_printed: '-0.1'
         final_ratio_as_printed: '1.002'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
         note: The ratio and temperature in parentheses are the in-progress values when the sample left
           the crucible after an abrupt weight change; the final weight is negative due to crucible/sample
           side reaction.
@@ -372,6 +953,7 @@ species:
             table: '1'
             row_label: 4-a
     - observation_id: yokokawa_1984_table1_series_b_event_mass_loss_fraction
+      experiment: yokokawa-1984-t1-4b
       type: mass_loss
       locator:
         pdf_page_index: 4
@@ -381,7 +963,7 @@ species:
         row_label: 4-b
         column_header: ratio (W1-Wf)/W1; parenthetical event value
       units: fraction
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       values:
         quantity: mass_loss_fraction
         method_class: measured_tabulated
@@ -393,7 +975,6 @@ species:
         initial_mass_mg_as_printed: '61.5'
         final_mass_mg_as_printed: '-5.5'
         final_ratio_as_printed: '1.089'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
         note: The ratio and temperature in parentheses are the in-progress values when the sample left
           the crucible after an abrupt weight change; the final weight is negative due to crucible/sample
           side reaction.
@@ -409,6 +990,7 @@ species:
             table: '1'
             row_label: 4-b
     - observation_id: yokokawa_1984_table1_series_c_event_mass_loss_fraction
+      experiment: yokokawa-1984-t1-4c
       type: mass_loss
       locator:
         pdf_page_index: 4
@@ -418,7 +1000,7 @@ species:
         row_label: 4-c
         column_header: ratio (W1-Wf)/W1; parenthetical event value
       units: fraction
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       values:
         quantity: mass_loss_fraction
         method_class: measured_tabulated
@@ -430,7 +1012,6 @@ species:
         initial_mass_mg_as_printed: '56.2'
         final_mass_mg_as_printed: '-3.9'
         final_ratio_as_printed: '1.069'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
         note: The ratio and temperature in parentheses are the in-progress values when the sample left
           the crucible after an abrupt weight change; the final weight is negative due to crucible/sample
           side reaction.
@@ -446,6 +1027,7 @@ species:
             table: '1'
             row_label: 4-c
     - observation_id: yokokawa_1984_table1_series_d_event_mass_loss_fraction
+      experiment: yokokawa-1984-t1-4d
       type: mass_loss
       locator:
         pdf_page_index: 4
@@ -455,7 +1037,7 @@ species:
         row_label: 4-d
         column_header: ratio (W1-Wf)/W1; parenthetical event value
       units: fraction
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       values:
         quantity: mass_loss_fraction
         method_class: measured_tabulated
@@ -467,7 +1049,6 @@ species:
         initial_mass_mg_as_printed: '46.3'
         final_mass_mg_as_printed: '-2.9'
         final_ratio_as_printed: '1.063'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
         note: The ratio and temperature in parentheses are the in-progress values when the sample left
           the crucible after an abrupt weight change; the final weight is negative due to crucible/sample
           side reaction.
@@ -483,6 +1064,7 @@ species:
             table: '1'
             row_label: 4-d
     - observation_id: yokokawa_1984_table1_series_e_event_mass_loss_fraction
+      experiment: yokokawa-1984-t1-4e
       type: mass_loss
       locator:
         pdf_page_index: 4
@@ -492,7 +1074,7 @@ species:
         row_label: 4-e
         column_header: ratio (W1-Wf)/W1; parenthetical event value
       units: fraction
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       values:
         quantity: mass_loss_fraction
         method_class: measured_tabulated
@@ -504,7 +1086,6 @@ species:
         initial_mass_mg_as_printed: '51.1'
         final_mass_mg_as_printed: '-1.4'
         final_ratio_as_printed: '1.027'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
         note: The ratio and temperature in parentheses are the in-progress values when the sample left
           the crucible after an abrupt weight change; the final weight is negative due to crucible/sample
           side reaction.
@@ -520,6 +1101,7 @@ species:
             table: '1'
             row_label: 4-e
     - observation_id: yokokawa_1984_table1_series_f_event_mass_loss_fraction
+      experiment: yokokawa-1984-t1-4f
       type: mass_loss
       locator:
         pdf_page_index: 4
@@ -529,7 +1111,7 @@ species:
         row_label: 4-f
         column_header: ratio (W1-Wf)/W1; parenthetical event value
       units: fraction
-      phase: cr
+      phase: {tag: unknown, reason: The source does not identify one phase for this multi-component starting mixture.}
       values:
         quantity: mass_loss_fraction
         method_class: measured_tabulated
@@ -541,7 +1123,6 @@ species:
         initial_mass_mg_as_printed: '56.6'
         final_mass_mg_as_printed: '-6.8'
         final_ratio_as_printed: '1.120'
-        atmosphere_as_printed: vacuum (numeric pressure not reported for this table row)
         note: The ratio and temperature in parentheses are the in-progress values when the sample left
           the crucible after an abrupt weight change; the final weight is negative due to crucible/sample
           side reaction.

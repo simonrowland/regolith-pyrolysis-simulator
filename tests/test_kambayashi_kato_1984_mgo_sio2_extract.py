@@ -5,9 +5,16 @@ from __future__ import annotations
 from collections import Counter
 from decimal import Decimal
 
+import pytest
 import yaml
 
-from simulator.battery.enums import Quantity, UncertaintyKind, ValueKind
+from simulator.battery.enums import (
+    EvidenceClass,
+    NoticeKind,
+    Quantity,
+    UncertaintyKind,
+    ValueKind,
+)
 from simulator.battery.migrate import Migrator, REPO_ROOT
 from tools.validate_literature_extracts import validate_extract_document
 
@@ -74,8 +81,13 @@ def test_tables_match_rendered_rows_and_migrate_all_typed_values_as_points() -> 
                 endmember = reference_state.value.endmember
                 assert endmember.phase.value.value == "cr"
                 assert endmember.polymorph.is_unknown
+                assert endmember.polymorph.reason == "source does not state polymorph"
                 assert row["standard_state"]["inferred"] is False
                 note = row["standard_state"]["note"]
+                assert (
+                    "high cristobalite is inferred as the stable solid at 1973 K"
+                    in note
+                )
                 assert "authors' Gibbs changes for reactions" in note
                 assert "(5) and (6) as −(55.7 ± 0.5) and −(35.5 ± 0.5)" in note
                 assert "JANAF values for those reactions are −60 and −33" in note
@@ -121,15 +133,75 @@ def test_tables_match_rendered_rows_and_migrate_all_typed_values_as_points() -> 
         migrated = migrator.result.observations[
             f"{EXTRACT.stem}::{row['observation_id']}"
         ]
+        assert migrated.evidence.class_.value is EvidenceClass.MEASURED_REDUCED
         assert migrated.uncertainty.kind is UncertaintyKind.NONE
         assert migrated.locator is not None
         assert migrated.locator.page == 6
         assert migrated.locator.published_page == 246
         assert migrated.locator.table == "2"
-        assert row["locator"]["note"] == (
+        assert row["locator"]["note"].startswith(
             "No numeric uncertainty is printed for the activity cell."
         )
         assert row["locator"]["note"] in migrated.locator.note
+
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
+        _is_bulk_not_liquid_composition,
+        flagged_strata,
+    )
+
+    outside_rows = [
+        row
+        for _formula, row in activity_rows
+        if row["values"]["composition_mole_fraction"]["SiO2"]
+        in {"0.795", "0.631", "0.415", "0.348", "0.220"}
+    ]
+    assert len(outside_rows) == 16
+    for row in outside_rows:
+        migrated = migrator.result.observations[
+            f"{EXTRACT.stem}::{row['observation_id']}"
+        ]
+        (notice,) = [
+            notice
+            for notice in migrated.notices
+            if notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+        ]
+        assert notice.band == "outside_published_liquid_phase_window"
+        assert "x=0.426 to 0.606 at 1973 K" in notice.reason
+        assert "PDF page 4, published page 244, PDF index 3" in notice.reason
+        assert FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND in flagged_strata(
+            migrated.notices
+        )
+        assert not _is_bulk_not_liquid_composition(migrated)
+        assert migrated.value.kind is ValueKind.POINT
+        assert migrated.value.point == Decimal(str(row["values"]["activity"]))
+
+    footnote_a = [
+        row
+        for _formula, row in activity_rows
+        if row["values"].get("x_SiO2_as_printed") == "0.547a"
+    ]
+    footnote_b = [
+        row
+        for _formula, row in activity_rows
+        if row["values"].get("x_SiO2_as_printed") == "0.442b"
+    ]
+    assert len(footnote_a) == len(footnote_b) == 2
+    assert all(
+        "orifice diameter was about 0.2 mm" in row["locator"]["note"]
+        for row in footnote_a
+    )
+    assert all("(Pt + Rh) alloy" in row["locator"]["note"] for row in footnote_b)
+    assert all(
+        "Gibbs–Duhem integration" in row["values"]["method_as_printed"]
+        and not any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in migrator.result.observations[
+                f"{EXTRACT.stem}::{row['observation_id']}"
+            ].notices
+        )
+        for _formula, row in activity_rows
+    )
 
     ion_rows = [
         (formula, row)
@@ -246,3 +318,80 @@ def test_figure_values_are_deferred_and_table2_blank_cell_stays_blank() -> None:
     )
     assert len(ratios["values"]["rows"]) == 16
     assert ratios["values"]["rows"][7]["activity_current_ratio_as_printed"] is None
+
+
+def test_legacy_ratio_only_method_mutation_breaks_the_migration_contract(monkeypatch) -> None:
+    import simulator.battery.migrate as migrate_module
+
+    original = migrate_module._provenance_from_extract
+
+    def legacy_ratio_only_method(obs, values, inherited, *, quantity):
+        method = str(values.get("method_as_printed") or "")
+        if "Gibbs–Duhem integration" in method:
+            values = {**values, "method_as_printed": "measured ion-current ratio"}
+        if values.get("method_as_printed") == "measured ion-current ratio":
+            return original(
+                {},
+                {"method_as_printed": "ion-current comparison"},
+                inherited,
+                quantity=quantity,
+            )
+        return original(obs, values, inherited, quantity=quantity)
+
+    monkeypatch.setattr(
+        migrate_module, "_provenance_from_extract", legacy_ratio_only_method
+    )
+    migrator = Migrator(root=REPO_ROOT, index={}, aliases={})
+    migrator._migrate_extract(EXTRACT)
+    migrator.finalize()
+    comparison_rows = [
+        observation
+        for observation in migrator.result.observations.values()
+        if observation.source_id == EXTRACT.stem
+        and any(
+            notice.kind is NoticeKind.COMPARISON_METHOD_CELL_CONSTANT_CANCELS
+            for notice in observation.notices
+        )
+    ]
+    assert len(comparison_rows) == 32
+
+    with pytest.raises(AssertionError):
+        assert not comparison_rows
+
+
+@pytest.mark.parametrize(
+    "source_name",
+    (
+        "kems-055-kambayashi-1983.yaml",
+        "kambayashi-kato-1984-mgo-sio2-1973k.yaml",
+    ),
+)
+def test_unnamed_silica_reference_uses_janaf_owner_after_migration(source_name: str) -> None:
+    from simulator.battery.enums import Polymorph
+    from simulator.battery.score import (
+        _inferred_reference_polymorph,
+        fusion_comparison_reference,
+    )
+
+    extract = EXTRACT.with_name(source_name)
+    migrator = Migrator(root=REPO_ROOT, index={}, aliases={})
+    migrator._migrate_extract(extract)
+    migrator.finalize()
+    rows = [
+        row
+        for row in migrator.result.observations.values()
+        if row.source_id == extract.stem
+        and row.identity.species.formula == "SiO2"
+        and row.identity.quantity.value is Quantity.ACTIVITY
+    ]
+    assert rows
+    for row in rows:
+        assert row.identity.reference_state.value.endmember.polymorph.is_unknown
+        scored = fusion_comparison_reference(row)
+        assert _inferred_reference_polymorph(scored.notices) is Polymorph.CRISTOBALITE_HIGH
+        assert any(
+            notice.reason.startswith(
+                "reference_polymorph_inferred_stable_phase:"
+            )
+            for notice in scored.notices
+        )

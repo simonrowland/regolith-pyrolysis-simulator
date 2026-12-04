@@ -958,8 +958,8 @@ def test_hero_hollow_encoding_uses_only_scorer_flags(tmp_path: Path) -> None:
     )
     flagged["notices"] = [
         {
-            "kind": NoticeKind.UNVERIFIED_APPARATUS.value,
-            "reason": "apparatus_unverified:test",
+            "kind": NoticeKind.OUT_OF_CERTIFIED_BAND.value,
+            "reason": "outside_certified_band:test",
         }
     ]
     rows = [
@@ -1037,6 +1037,70 @@ def test_hero_hollow_encoding_uses_only_scorer_flags(tmp_path: Path) -> None:
         )
     finally:
         plt.close(tile_figure)
+
+
+@pytest.mark.parametrize(
+    "reason",
+    (
+        "calibration_not_grounded: no calibration is recorded",
+        "method_unknown: method is not stated",
+        "apparatus_unverified: geometry is not verified",
+    ),
+)
+def test_preserved_uapp_rows_are_excluded_from_hero_with_mutation(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+) -> None:
+    residuals = tmp_path / "preserved-uapp-hero.jsonl"
+    ordinary = _record(
+        engine="openimcc",
+        experiment="ordinary-hero-row",
+        formula="SiO",
+        temperature_K=1200,
+        residual=0.2,
+    )
+    preserved = _record(
+        engine="openimcc",
+        experiment="preserved-uapp-row",
+        formula="CaO",
+        temperature_K=1300,
+        residual=0.3,
+    )
+    preserved["notices"] = [
+        {
+            "kind": NoticeKind.UNVERIFIED_APPARATUS.value,
+            "reason": reason,
+        }
+    ]
+    residuals.write_text(
+        "".join(
+            json.dumps(row) + "\n"
+            for row in (
+                {"kind": "battery_store_stamp", "revision": "preserved-uapp"},
+                ordinary,
+                preserved,
+            )
+        ),
+        encoding="utf-8",
+    )
+
+    key = ("openimcc", "CaO", "vapour")
+    data = read_scores(residuals, rails=HERO_RAILS)
+    assert key not in data.series
+    assert ("vapour", "CaO", "openimcc", "unknown") not in data.hero_series
+
+    # Mutation probe: without the scorer-owned UAPP exclusion the same row
+    # returns to both the ordinary series and the hero series.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            hero_plot,
+            "_has_band_preserved_unverified_apparatus_flag",
+            lambda _notices: False,
+        )
+        mutated = read_scores(residuals, rails=HERO_RAILS)
+        assert key in mutated.series
+        assert ("vapour", "CaO", "openimcc", "unknown") in mutated.hero_series
 
 
 def test_species_view_labels_major_curves_and_element_view_labels_elements(

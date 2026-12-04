@@ -108,7 +108,10 @@ from simulator.diagnostics import (
     pressure_coating_pareto_diagnostic,
     wall_deposit_sticking_authority_status,
 )
-from simulator.vapour_rail.instrumentation import public_carrier_notices
+from simulator.vapour_rail.instrumentation import (
+    notice_attribute,
+    public_carrier_notices,
+)
 from simulator.wall_deposit_availability import wall_deposit_figure_availability
 from simulator.liner_life import build_liner_life_run_diagnostic
 from simulator.diagnostic_helpers.vacuum_pyrolysis import (
@@ -2987,10 +2990,10 @@ def build_per_hour_summary(
                         key: [dict(item) for item in items]
                         for key, items in found.items()
                     }
-        # Each notice key publishes the full list. A carrier whose only
-        # notice is a diagnostic admission still appears.
+        # Preserve singleton notice objects; multiple notices remain a list.
+        # A carrier whose only notice is a diagnostic admission still appears.
         extrapolation_notices = {
-            species: notices["extrapolation_notice"]
+            species: notice_attribute(notices["extrapolation_notice"])
             for species, notices in pressure_notices.items()
             if notices.get("extrapolation_notice")
         }

@@ -923,10 +923,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -962,7 +966,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=10:h=e90a73d3cf60
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -978,64 +988,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=10
     temperature_K:
       state:
         tag: value
@@ -1135,10 +1100,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1174,7 +1143,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=11:h=24fea9d00268
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1190,64 +1165,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=11
     temperature_K:
       state:
         tag: value
@@ -1347,10 +1277,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1386,7 +1320,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=12:h=7c2c074eee43
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1402,64 +1342,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=12
     temperature_K:
       state:
         tag: value
@@ -1559,10 +1454,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1598,7 +1497,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=13:h=6e5a3a62b394
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1614,64 +1519,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=13
     temperature_K:
       state:
         tag: value
@@ -1771,10 +1631,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1810,7 +1674,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=14:h=9dfff15e460e
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -1826,64 +1696,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=14
     temperature_K:
       state:
         tag: value
@@ -1983,10 +1808,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -2022,7 +1851,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1673.15:row=15:h=aff858a95866
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -2038,64 +1873,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=15
     temperature_K:
       state:
         tag: value
@@ -2195,10 +1985,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -2234,7 +2028,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=16:h=039793892696
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -2250,64 +2050,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=16
     temperature_K:
       state:
         tag: value
@@ -2407,10 +2162,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -2446,7 +2205,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=17:h=5c71edb545a6
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -2462,64 +2227,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=17
     temperature_K:
       state:
         tag: value
@@ -2619,10 +2339,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -2658,7 +2382,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1773.15:row=18:h=7dde47dc1412
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -2674,64 +2404,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=18
     temperature_K:
       state:
         tag: value
@@ -3704,10 +3389,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -3743,7 +3432,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=1:h=6e30d452dba2
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -3759,64 +3454,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=1
     temperature_K:
       state:
         tag: value
@@ -3916,10 +3566,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -3955,7 +3609,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=2:h=09e801bbfb0e
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -3971,64 +3631,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=2
     temperature_K:
       state:
         tag: value
@@ -4128,10 +3743,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -4167,7 +3786,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=3:h=223be28b6aca
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4183,64 +3808,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=3
     temperature_K:
       state:
         tag: value
@@ -4340,10 +3920,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -4379,7 +3963,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=4:h=1b939ce086d7
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4395,64 +3985,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=4
     temperature_K:
       state:
         tag: value
@@ -4552,10 +4097,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -4591,7 +4140,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=5:h=3e3ac54c9f2b
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4607,64 +4162,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=5
     temperature_K:
       state:
         tag: value
@@ -4764,10 +4274,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -4803,7 +4317,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1673.15:row=6:h=4b8855ca7802
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -4819,64 +4339,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=6
     temperature_K:
       state:
         tag: value
@@ -4976,10 +4451,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -5015,7 +4494,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=7:h=b2220226c3ba
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -5031,64 +4516,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=7
     temperature_K:
       state:
         tag: value
@@ -5188,10 +4628,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -5227,7 +4671,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=8:h=298efe1dfaae
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -5243,64 +4693,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=8
     temperature_K:
       state:
         tag: value
@@ -5400,10 +4805,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -5439,7 +4848,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1773.15:row=9:h=c36f08d2fbdd
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -5455,64 +4870,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=9
     temperature_K:
       state:
         tag: value
@@ -6485,10 +5855,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -6524,7 +5898,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=19:h=ea634b177ac7
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6540,64 +5920,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=19
     temperature_K:
       state:
         tag: value
@@ -6697,10 +6032,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -6736,7 +6075,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=20:h=54c0f926d438
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6752,64 +6097,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=20
     temperature_K:
       state:
         tag: value
@@ -6909,10 +6209,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -6948,7 +6252,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=21:h=4d2ff19108bf
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -6964,64 +6274,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=21
     temperature_K:
       state:
         tag: value
@@ -7121,10 +6386,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -7160,7 +6429,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=22:h=a85ffe7a97f2
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -7176,64 +6451,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=22
     temperature_K:
       state:
         tag: value
@@ -7333,10 +6563,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -7372,7 +6606,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=23:h=8b0b6ed1e020
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -7388,64 +6628,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=23
     temperature_K:
       state:
         tag: value
@@ -7545,10 +6740,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -7584,7 +6783,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1673.15:row=24:h=6b8fcfec6eb7
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -7600,64 +6805,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=24
     temperature_K:
       state:
         tag: value
@@ -7757,10 +6917,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -7796,7 +6960,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=25:h=bba48384dcf0
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -7812,64 +6982,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=25
     temperature_K:
       state:
         tag: value
@@ -7969,10 +7094,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -8008,7 +7137,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=26:h=70e49f03396a
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -8024,64 +7159,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=26
     temperature_K:
       state:
         tag: value
@@ -8181,10 +7271,14 @@ observations:
         basis: printed_oxides
         components:
         - - MgO
-          - '0.4972214312152585664028382713'
+          - '0.4970564272226208519292849497'
         - - SiO2
-          - '0.5027785687847414335971617289'
+          - '0.5026117206441466196057544084'
+        - - V2O5
+          - '0.0003318521332325284649606421692'
         amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -8220,7 +7314,13 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1773.15:row=27:h=e7bc3adac172
   source_id: tachibana-2002-enstatite-evaporation-kinetics
   locator:
     published_page: 721
@@ -8236,64 +7336,19 @@ observations:
           basis: printed_oxides
           components:
           - - MgO
-            - '0.4972214312152585664028382713'
+            - '0.4970564272226208519292849497'
           - - SiO2
-            - '0.5027785687847414335971617289'
+            - '0.5026117206441466196057544084'
+          - - V2O5
+            - '0.0003318521332325284649606421692'
           amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
       locator:
         published_page: 721
         pdf_page_index: 8
         table: '3'
-      inference:
-        relation: wt_pct_to_mole_fraction
-        inputs:
-        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
-        - original_unit=wt_pct
-        parameters:
-        - - original_MgO_wt_pct
-          - state:
-              tag: value
-              value: '39.83'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_MgO_g_mol
-          - state:
-              tag: value
-              value: '40.304'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - original_SiO2_wt_pct
-          - state:
-              tag: value
-              value: '60.04'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        - - M_SiO2_g_mol
-          - state:
-              tag: value
-              value: '60.083'
-            locator:
-              published_page: 721
-              pdf_page_index: 8
-              table: '3'
-        output_unit: mole_fraction
-        references: []
-    printed_composition:
-      state:
-        tag: value
-        value:
-          MgO: '39.83'
-          SiO2: '60.04'
-      locator:
-        published_page: 721
-        pdf_page_index: 8
-        table: '3'
+        note: row=27
     temperature_K:
       state:
         tag: value

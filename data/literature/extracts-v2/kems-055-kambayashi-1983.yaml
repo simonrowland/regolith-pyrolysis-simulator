@@ -3457,7 +3457,14 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: row=0.625
-  notices: []
+  notices:
+  - kind: out_of_certified_band
+    affected_quantities:
+    - activity
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.625 is outside the printed liquid-phase range x=0.448 to 0.565
+      at 1873 K (PDF page 2, published page 702, PDF index 1).'
+    origin: kambayashi_1983_table2_mgo_activity_01
+    band: outside_published_liquid_phase_window
   source_id: kems-055-kambayashi-1983
   locator:
     page: 6
@@ -3637,7 +3644,14 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: row=0.569
-  notices: []
+  notices:
+  - kind: out_of_certified_band
+    affected_quantities:
+    - activity
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.569 is outside the printed liquid-phase range x=0.448 to 0.565
+      at 1873 K (PDF page 2, published page 702, PDF index 1).'
+    origin: kambayashi_1983_table2_mgo_activity_02
+    band: outside_published_liquid_phase_window
   source_id: kems-055-kambayashi-1983
   locator:
     page: 6
@@ -4897,7 +4911,14 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: row=0.400
-  notices: []
+  notices:
+  - kind: out_of_certified_band
+    affected_quantities:
+    - activity
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.400 is outside the printed liquid-phase range x=0.448 to 0.565
+      at 1873 K (PDF page 2, published page 702, PDF index 1).'
+    origin: kambayashi_1983_table2_mgo_activity_09
+    band: outside_published_liquid_phase_window
   source_id: kems-055-kambayashi-1983
   locator:
     page: 6
@@ -5077,7 +5098,14 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: row=0.220
-  notices: []
+  notices:
+  - kind: out_of_certified_band
+    affected_quantities:
+    - activity
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.448 to 0.565
+      at 1873 K (PDF page 2, published page 702, PDF index 1).'
+    origin: kambayashi_1983_table2_mgo_activity_10
+    band: outside_published_liquid_phase_window
   source_id: kems-055-kambayashi-1983
   locator:
     page: 6
@@ -5197,8 +5225,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -5257,7 +5286,14 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: row=0.625
-  notices: []
+  notices:
+  - kind: out_of_certified_band
+    affected_quantities:
+    - activity
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.625 is outside the printed liquid-phase range x=0.448 to 0.565
+      at 1873 K (PDF page 2, published page 702, PDF index 1).'
+    origin: kambayashi_1983_table2_sio2_activity_01
+    band: outside_published_liquid_phase_window
   source_id: kems-055-kambayashi-1983
   locator:
     page: 6
@@ -5377,8 +5413,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -5437,7 +5474,14 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: row=0.569
-  notices: []
+  notices:
+  - kind: out_of_certified_band
+    affected_quantities:
+    - activity
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.569 is outside the printed liquid-phase range x=0.448 to 0.565
+      at 1873 K (PDF page 2, published page 702, PDF index 1).'
+    origin: kambayashi_1983_table2_sio2_activity_02
+    band: outside_published_liquid_phase_window
   source_id: kems-055-kambayashi-1983
   locator:
     page: 6
@@ -5557,8 +5601,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -5737,8 +5782,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -5917,8 +5963,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -6097,8 +6144,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -6277,8 +6325,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -6457,8 +6506,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -6637,8 +6687,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -6697,7 +6748,14 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: row=0.400
-  notices: []
+  notices:
+  - kind: out_of_certified_band
+    affected_quantities:
+    - activity
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.400 is outside the printed liquid-phase range x=0.448 to 0.565
+      at 1873 K (PDF page 2, published page 702, PDF index 1).'
+    origin: kambayashi_1983_table2_sio2_activity_09
+    band: outside_published_liquid_phase_window
   source_id: kems-055-kambayashi-1983
   locator:
     page: 6
@@ -6817,8 +6875,9 @@ observations:
             tag: value
             value: cr
           polymorph:
-            tag: value
-            value: cristobalite_high
+            tag: unknown
+            reason: source does not state polymorph
+            rejection_kind: omitted
           charge:
             tag: value
             value: 0
@@ -6877,7 +6936,14 @@ observations:
         pdf_page_index: 5
         table: '2'
         note: row=0.220
-  notices: []
+  notices:
+  - kind: out_of_certified_band
+    affected_quantities:
+    - activity
+    reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.448 to 0.565
+      at 1873 K (PDF page 2, published page 702, PDF index 1).'
+    origin: kambayashi_1983_table2_sio2_activity_10
+    band: outside_published_liquid_phase_window
   source_id: kems-055-kambayashi-1983
   locator:
     page: 6

@@ -10,7 +10,10 @@ from typing import Any
 from simulator.alpha_kinetics import ALPHA_AUTHORITY_STATUS_FIELD
 from simulator.config import DEFAULT_DATA_DIR
 from simulator.scalar_boundary import finite_float
-from simulator.vapour_rail.instrumentation import public_carrier_notices
+from simulator.vapour_rail.instrumentation import (
+    notice_attribute,
+    public_carrier_notices,
+)
 from simulator.wall_deposit_availability import (
     WALL_SATURATION_PRESSURE_REFUSED_CODE,
 )
@@ -1642,7 +1645,9 @@ def _attach_pareto_source_notices(
             if not published:
                 continue
             if key == "extrapolation_notice":
-                entry["vapour_pressure_extrapolation_notice"] = published
+                entry["vapour_pressure_extrapolation_notice"] = (
+                    notice_attribute(published)
+                )
                 entry["authority_level"] = "extrapolated"
                 if entry.get("status") == "ok":
                     entry["status"] = "extrapolated"

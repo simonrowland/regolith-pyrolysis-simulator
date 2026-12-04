@@ -67,7 +67,12 @@ def tabulated_cell_suffix(
     return suffix
 
 
-def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | None:
+def series_row_extra(
+    raw_item: Any,
+    *,
+    parent_id: str | None = None,
+    include_locator: bool = True,
+) -> str | None:
     """Content suffix for a series row when T alone is not unique.
 
     Prefer a printed row label (run / sample / locator.paragraph) plus a
@@ -89,8 +94,40 @@ def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | No
             label = loc.get("paragraph") or loc.get("row")
     if label is not None and str(label).strip():
         parts.append(f"row={_name_slug(str(label))}")
+    point_conditions = raw_item.get("point_conditions")
+    recorded_run_id = (
+        point_conditions.get("run_id")
+        if isinstance(point_conditions, Mapping)
+        else None
+    )
+    run_state = (
+        recorded_run_id.get("state")
+        if isinstance(recorded_run_id, Mapping)
+        else None
+    )
+    if isinstance(run_state, Mapping) and run_state.get("tag") == "value":
+        recorded_run_id = run_state.get("value")
+    is_demaria_derived_step = (
+        isinstance(recorded_run_id, str)
+        and recorded_run_id.startswith("demaria-1973:")
+    )
+    is_legacy_demaria_quoted_na_row = (
+        isinstance(parent_id, str)
+        and parent_id.endswith(
+            "demaria_1973_na_psat_table1_quoted_demaria_1971"
+        )
+        and (
+            raw_item.get("sample") == "12022"
+            and raw_item.get("T_K") in (1300, 1400)
+            or (
+                raw_item.get("sample") == "12065"
+                and raw_item.get("T_K") in (1300, 1400, 1500)
+            )
+        )
+    )
     # These fields annotate a row's identity or provenance without changing
-    # its printed content, so declaring them must not rename the point id.
+    # De Maria 1973's printed content, so declaring them must not rename its
+    # point id. Other sources keep their existing hash inputs.
     skip = {
         "T_K",
         "T_C",
@@ -101,6 +138,50 @@ def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | No
         "derived_from",
         "duplicate_of_observation_id",
     }
+    if is_demaria_derived_step and is_legacy_demaria_quoted_na_row:
+        # These five quoted Na points already hashed source-composition
+        # metadata in green. Ignore only fields added since then; retain the
+        # original sample, composition, source text, and basis in the digest.
+        skip.update(
+            {
+                "admission_status",
+                "composition_source_kind",
+                "composition_source_locator",
+                "printed_composition_source_locator",
+                "smales_method_by_oxide",
+                "composition_overlay_wt_pct",
+                "point_conditions",
+            }
+        )
+        if raw_item.get("sample") == "12065":
+            # This field was added to 12065 after green; 12022 had it already.
+            skip.add("composition_basis")
+    elif is_demaria_derived_step:
+        # De Maria's row label already contains the sample token, and these
+        # source annotations are carried beside the printed point data.
+        skip.update(
+            {
+                "admission_status",
+                "composition_from_sample_catalog",
+                "composition_source_kind",
+                "composition_source_observation_id",
+                "composition_basis",
+                "printed_composition",
+                "printed_composition_source",
+                "printed_composition_source_locator",
+                "composition_source",
+                "composition_source_locator",
+                "sample_oxide_composition_wt_pct",
+                "composition_overlay_wt_pct",
+                "smales_method_by_oxide",
+            }
+        )
+        if (
+            not is_legacy_demaria_quoted_na_row
+            and label is not None
+            and raw_item.get("sample") == label
+        ):
+            skip.add("sample")
     printed_species = raw_item.get("species_as_printed")
     if isinstance(printed_species, str) and printed_species in (
         raw_item.get("sample"),
@@ -111,6 +192,36 @@ def series_row_extra(raw_item: Any, *, include_locator: bool = True) -> str | No
     if not include_locator:
         skip.add("locator")
     residual = {k: raw_item[k] for k in raw_item if k not in skip}
+    point_conditions = residual.get("point_conditions")
+    if isinstance(point_conditions, Mapping):
+        # Keep measured conditions in the hash; only discard De Maria's
+        # derived join key, evidence reference, and typed unknown oxygen
+        # placeholder.
+        ignored_conditions: set[str] = set()
+        if is_demaria_derived_step:
+            ignored_conditions.update(
+                {"run_id", "phase_evidence", "cell_material"}
+            )
+        oxygen = point_conditions.get("fO2_log")
+        oxygen_state = oxygen.get("state") if isinstance(oxygen, Mapping) else None
+        if (
+            is_demaria_derived_step
+            and isinstance(oxygen_state, Mapping)
+            and oxygen_state.get("tag") == "unknown"
+        ):
+            ignored_conditions.add("fO2_log")
+        retained_conditions = {
+            key: value
+            for key, value in point_conditions.items()
+            if key not in ignored_conditions
+        }
+        if retained_conditions:
+            residual["point_conditions"] = retained_conditions
+        elif is_demaria_derived_step:
+            # Only this extract added point-condition annotations after its
+            # legacy IDs were minted. Other sources keep even an empty map in
+            # the content fingerprint, as they did at green.
+            residual.pop("point_conditions")
     if residual:
         blob = json.dumps(residual, sort_keys=True, default=str, separators=(",", ":"))
         digest = hashlib.sha1(blob.encode("utf-8")).hexdigest()[:12]

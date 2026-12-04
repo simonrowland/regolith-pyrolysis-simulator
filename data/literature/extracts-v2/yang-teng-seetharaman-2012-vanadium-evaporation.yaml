@@ -3,7 +3,7 @@ sources:
 - data/literature/extracts/yang-teng-seetharaman-2012-vanadium-evaporation.yaml
 observations:
 - observation_id: yang-teng-seetharaman-2012-vanadium-evaporation::yang_2012_results_air_mass_loss_fraction
-  experiment_id: 10.1007/s11663-012-9742-3::yang-teng-seetharaman-2012-vanadium-evaporation
+  experiment_id: 10.1007/s11663-012-9742-3::experiment::yang_2012_air_tga_1873k
   identity:
     quantity:
       tag: value
@@ -44,14 +44,24 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_formula_stoichiometry
+        components:
+        - - V2O5
+          - '1'
+        amount_basis: mol_inventory
+        proxy_flag: initial_charge_only
+        proxy_source: Yang et al. (2012), Materials and Sample preparation
+        analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but does
+          not identify or quantify the remaining material, and does not measure the run composition.
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
-      reason: invalid total pressure for printed air fO2; no value assigned
+      reason: no fO2_Pa mapped from source
     total_pressure_Pa:
       tag: unknown
-      reason: No total pressure is stated for the TGA run.
+      reason: not_published
     sweep_gas:
       tag: unknown
       reason: no sweep_gas mapped from source
@@ -79,10 +89,11 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
-  - kind: input_omitted
+  - kind: source_disagreement
     affected_quantities:
     - mass_loss_fraction
-    reason: invalid total pressure for printed air fO2; no value assigned
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
     origin: yang-teng-seetharaman-2012-vanadium-evaporation::yang_2012_results_air_mass_loss_fraction
   - kind: admission_defaulted
     affected_quantities:
@@ -94,7 +105,11 @@ observations:
     page: 3
     pdf_page_index: 2
     section: Results
-    note: The text gives this corresponding mass-loss value after the about-six-hour oxygen result.
+    note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about 6
+      hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35." The
+      source does not separately state an event time for this corresponding value. Phase quote: "The evaporation studies were
+      conducted in homogeneous liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 °C)." Rendered
+      page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352. 2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
   read_from: pdf:yang-teng-seetharaman-2012-vanadium-evaporation
   point_conditions:
     temperature_K:
@@ -105,34 +120,60 @@ observations:
         page: 3
         pdf_page_index: 2
         section: Results
-        note: The text gives this corresponding mass-loss value after the about-six-hour oxygen result.
+        note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+          6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+          The source does not separately state an event time for this corresponding value. Phase quote: "The evaporation studies
+          were conducted in homogeneous liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 °C)."
+          Rendered page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352. 2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
     atmosphere:
       state:
         tag: value
-        value: air
+        value: Air as oxidant/carrier gas at 400 Nml/min during the hold; argon at 50 Nml/min during heat-up.
       locator:
-        page: 3
-        pdf_page_index: 2
-        section: Results
-    fO2_log:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quotes: "in argon atmosphere at a flow rate of 50 Nml/min. The oxidant gas was switched on when the system
+          had attained steady target temperature"; "the oxidant gas flow rate was kept constant at 400 Nml/min"; Results quote:
+          "The corresponding values obtained in air and CO2 are 0.9 and 0.35." Rendered page crop SHA-256 values: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04
+          and 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db; Results crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
+    duration_h:
       state:
-        tag: unknown
-        reason: invalid total pressure for printed air fO2; no value assigned
+        tag: value
+        value:
+          kind: point
+          point: '7'
+          approximate: false
       locator:
-        page: 3
-        pdf_page_index: 2
-        section: Results
-      inference:
-        relation: air_fO2_requires_stated_total_pressure
-        inputs:
-        - atmosphere=air
-        parameters: []
-        output_unit: log10(fO2/bar)
-        references: []
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The sample was maintained at the target temperature for 7 hours." This is the experimental hold; only
+          the oxygen Results quote gives a separate approximate event time. Rendered page crop SHA-256: 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - V2O5
+            - '1'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yang et al. (2012), Materials and Sample preparation
+          analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but
+            does not identify or quantify the remaining material, and does not measure the run composition.
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
   provenance:
     printed_phase: l
 - observation_id: yang-teng-seetharaman-2012-vanadium-evaporation::yang_2012_results_co2_mass_loss_fraction
-  experiment_id: 10.1007/s11663-012-9742-3::yang-teng-seetharaman-2012-vanadium-evaporation
+  experiment_id: 10.1007/s11663-012-9742-3::experiment::yang_2012_co2_tga_1873k
   identity:
     quantity:
       tag: value
@@ -173,14 +214,24 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_formula_stoichiometry
+        components:
+        - - V2O5
+          - '1'
+        amount_basis: mol_inventory
+        proxy_flag: initial_charge_only
+        proxy_source: Yang et al. (2012), Materials and Sample preparation
+        analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but does
+          not identify or quantify the remaining material, and does not measure the run composition.
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
     total_pressure_Pa:
       tag: unknown
-      reason: No total pressure is stated for the TGA run.
+      reason: not_published
     sweep_gas:
       tag: unknown
       reason: no sweep_gas mapped from source
@@ -208,6 +259,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: yang-teng-seetharaman-2012-vanadium-evaporation::yang_2012_results_co2_mass_loss_fraction
   - kind: admission_defaulted
     affected_quantities:
     - mass_loss_fraction
@@ -218,7 +275,11 @@ observations:
     page: 3
     pdf_page_index: 2
     section: Results
-    note: The text gives this corresponding mass-loss value after the about-six-hour oxygen result.
+    note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about 6
+      hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35." The
+      source does not separately state an event time for this corresponding value. Phase quote: "The evaporation studies were
+      conducted in homogeneous liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 °C)." Rendered
+      page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352. 2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
   read_from: pdf:yang-teng-seetharaman-2012-vanadium-evaporation
   point_conditions:
     temperature_K:
@@ -229,19 +290,60 @@ observations:
         page: 3
         pdf_page_index: 2
         section: Results
-        note: The text gives this corresponding mass-loss value after the about-six-hour oxygen result.
+        note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+          6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+          The source does not separately state an event time for this corresponding value. Phase quote: "The evaporation studies
+          were conducted in homogeneous liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 °C)."
+          Rendered page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352. 2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
     atmosphere:
       state:
         tag: value
-        value: CO2
+        value: CO2 as oxidant/carrier gas at 400 Nml/min during the hold; argon at 50 Nml/min during heat-up.
       locator:
-        page: 3
-        pdf_page_index: 2
-        section: Results
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quotes: "in argon atmosphere at a flow rate of 50 Nml/min. The oxidant gas was switched on when the system
+          had attained steady target temperature"; "the oxidant gas flow rate was kept constant at 400 Nml/min"; Results quote:
+          "The corresponding values obtained in air and CO2 are 0.9 and 0.35." Rendered page crop SHA-256 values: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04
+          and 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db; Results crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
+    duration_h:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '7'
+          approximate: false
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The sample was maintained at the target temperature for 7 hours." This is the experimental hold; only
+          the oxygen Results quote gives a separate approximate event time. Rendered page crop SHA-256: 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - V2O5
+            - '1'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yang et al. (2012), Materials and Sample preparation
+          analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but
+            does not identify or quantify the remaining material, and does not measure the run composition.
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
   provenance:
     printed_phase: l
 - observation_id: yang-teng-seetharaman-2012-vanadium-evaporation::yang_2012_results_oxygen_mass_loss_fraction
-  experiment_id: 10.1007/s11663-012-9742-3::yang-teng-seetharaman-2012-vanadium-evaporation
+  experiment_id: 10.1007/s11663-012-9742-3::experiment::yang_2012_oxygen_tga_1873k
   identity:
     quantity:
       tag: value
@@ -282,14 +384,24 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_formula_stoichiometry
+        components:
+        - - V2O5
+          - '1'
+        amount_basis: mol_inventory
+        proxy_flag: initial_charge_only
+        proxy_source: Yang et al. (2012), Materials and Sample preparation
+        analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but does
+          not identify or quantify the remaining material, and does not measure the run composition.
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
     total_pressure_Pa:
       tag: unknown
-      reason: No total pressure is stated for the TGA run.
+      reason: not_published
     sweep_gas:
       tag: unknown
       reason: no sweep_gas mapped from source
@@ -317,6 +429,12 @@ observations:
     status: admitted
     reason: 'admission_defaulted: no observation admission_status mapped from source; owner ruling d-056; not a reviewer decision'
   notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: yang-teng-seetharaman-2012-vanadium-evaporation::yang_2012_results_oxygen_mass_loss_fraction
   - kind: admission_defaulted
     affected_quantities:
     - mass_loss_fraction
@@ -327,7 +445,13 @@ observations:
     page: 3
     pdf_page_index: 2
     section: Results
-    note: The text reports total evaporation at 1873 K in about 6 hours; the figure-based time series is deferred.
+    note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about 6
+      hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35." The
+      paper reports a 7-hour isothermal hold; this quote gives the approximate time to total evaporation. The corresponding
+      air/CO2 summary values do not repeat an event time. Phase quote: "The evaporation studies were conducted in homogeneous
+      liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 C)." The experimental range covers both
+      oxide melts. Rendered page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352 and
+      2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
   read_from: pdf:yang-teng-seetharaman-2012-vanadium-evaporation
   point_conditions:
     temperature_K:
@@ -338,14 +462,57 @@ observations:
         page: 3
         pdf_page_index: 2
         section: Results
-        note: The text reports total evaporation at 1873 K in about 6 hours; the figure-based time series is deferred.
+        note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+          6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+          The paper reports a 7-hour isothermal hold; this quote gives the approximate time to total evaporation. The corresponding
+          air/CO2 summary values do not repeat an event time. Phase quote: "The evaporation studies were conducted in homogeneous
+          liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 C)." The experimental range covers
+          both oxide melts. Rendered page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352
+          and 2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
     atmosphere:
       state:
         tag: value
-        value: oxygen carrier gas
+        value: Oxygen as oxidant/carrier gas at 400 Nml/min during the hold; argon at 50 Nml/min during heat-up.
       locator:
-        page: 3
-        pdf_page_index: 2
-        section: Results
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quotes: "in argon atmosphere at a flow rate of 50 Nml/min. The oxidant gas was switched on when the system
+          had attained steady target temperature"; "the oxidant gas flow rate was kept constant at 400 Nml/min"; Results quote:
+          "when oxygen is used as the carrier gas." Rendered page crop SHA-256 values: bec9c759aaa19649e5f96db7519f0c7fea4e9e92acb12e7acb42e9fdead1db04
+          and 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db; Results crop SHA-256: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352.'
+    duration_h:
+      state:
+        tag: value
+        value:
+          kind: point
+          point: '7'
+          approximate: false
+      locator:
+        page: 2
+        pdf_page_index: 1
+        section: Experimental Apparatus and Procedure
+        note: 'Quote: "The sample was maintained at the target temperature for 7 hours." This is the experimental hold; only
+          the oxygen Results quote gives a separate approximate event time. Rendered page crop SHA-256: 07d081dd4b7ef5f45d8267b376488ff872e79efd378d92fa0a386b598d3e85db.'
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_formula_stoichiometry
+          components:
+          - - V2O5
+            - '1'
+          amount_basis: mol_inventory
+          proxy_flag: initial_charge_only
+          proxy_source: Yang et al. (2012), Materials and Sample preparation
+          analysis_selection_rule: Use the named V2O5 starting reagent formula only. The paper reports 99.6 pct purity but
+            does not identify or quantify the remaining material, and does not measure the run composition.
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 1
+        pdf_page_index: 0
+        section: Materials and Sample preparation
+        note: 'Quote: "V2O5 with a purity of 99.6 pct was supplied by Sigma Aldrich Chemie (Germany)." The source gives the
+          formula and purity but no impurity analysis; rendered page crop SHA-256: a251a6f648f77579cfb0cd1d822a9379e86de3479ceb49efb4b87d85816fc055.'
   provenance:
     printed_phase: l

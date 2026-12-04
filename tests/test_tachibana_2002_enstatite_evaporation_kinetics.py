@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import subprocess
 import sys
 from decimal import Decimal
 from pathlib import Path
@@ -9,13 +10,14 @@ import yaml
 from simulator.battery.enums import PerBasis
 from simulator.battery.migrate import (
     Migrator,
-    convert_pressure_to_pa,
     wt_pct_to_mole_fraction,
 )
 
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/tachibana-2002-enstatite-evaporation-kinetics.yaml"
+BASE_SHA = "0ef47e3c09508b4b7a04e2fa09ac8098f77fafca"
+RELATIVE_EXTRACT = EXTRACT.relative_to(ROOT).as_posix()
 TOOLS = ROOT / "tools"
 if str(TOOLS) not in sys.path:
     sys.path.insert(0, str(TOOLS))
@@ -25,6 +27,17 @@ import validate_literature_extracts as vle  # noqa: E402
 
 def _document() -> dict:
     return yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+
+
+def _green_document() -> dict:
+    result = subprocess.run(
+        ["git", "show", f"{BASE_SHA}:{RELATIVE_EXTRACT}"],
+        cwd=ROOT,
+        check=True,
+        capture_output=True,
+        text=True,
+    )
+    return yaml.safe_load(result.stdout)
 
 
 def test_tachibana_2002_table3_values_match_600_dpi_render_pins() -> None:
@@ -106,6 +119,214 @@ def test_tachibana_2002_table3_values_match_600_dpi_render_pins() -> None:
     ] == "model_derived"
 
 
+def test_tachibana_hydrogen_run_facts_are_located_and_measurements_match_green() -> None:
+    document = _document()
+    green = _green_document()
+    experiments = {row["experiment_id"]: row for row in document["experiments"]}
+    assert set(experiments) == {
+        "tachibana_2002_enstatite_h2_6p1e6",
+        "tachibana_2002_enstatite_h2_2p0e6",
+        "tachibana_2002_enstatite_h2_7p2e7",
+    }
+
+    sample = experiments["tachibana_2002_enstatite_h2_6p1e6"]["sample"]
+    start = sample["initial_composition"]
+    assert start["state"]["value"] == {
+        "basis": "printed_oxides",
+        "amount_basis": "mass_percent",
+        "components": [["MgO", "39.83"], ["SiO2", "60.04"], ["V2O5", "0.12"]],
+        "proxy_flag": "initial_charge_only",
+        "proxy_source": "Tachibana et al. (2002), Table 1",
+        "analysis_selection_rule": (
+            "Use Table 1 Average (wt%) values only; do not substitute values "
+            "attributed to Ito (1975)."
+        ),
+    }
+    assert start["quote"] == (
+        "Table 1, Average (wt%) values: MgO 39.83; SiO2 60.04; V2O5 0.12; "
+        "MoO3 ND; Li2O —; Total 99.99."
+    )
+    assert start["locator"]["pdf_page_index"] == 2
+    assert start["locator"]["published_page"] == 715
+    assert start["locator"]["table"] == "1"
+    assert start["image_crop_sha256"] == (
+        "98299ecb8a71b584bf71c958af1c64ea4ad88261ef9c34d40254388ed11d709e"
+    )
+    assert sample["composition_role"]["value"] == "initial_charge_only"
+    assert sample["composition_role"]["quote"] == (
+        "In the experiments in hydrogen gas, a prism-shaped enstatite crystal "
+        "was prepared by cutting off both the pyramids on the sides "
+        "perpendicular to the c-axis."
+    )
+    assert sample["composition_role"]["locator"]["pdf_page_index"] == 2
+    assert sample["composition_role"]["image_crop_sha256"] == (
+        "7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3"
+    )
+    assert sample["composition_component_status_as_printed"]["MoO3"]["state"] == {
+        "tag": "unknown",
+        "reason": "not_detected_by_electron_microprobe",
+    }
+    assert sample["composition_component_status_as_printed"]["Li2O"]["state"] == {
+        "tag": "unknown",
+        "reason": "not_measured",
+    }
+
+    assert sample["form"]["quote"] == (
+        "In the experiments in hydrogen gas, a prism-shaped enstatite crystal "
+        "was prepared by cutting off both the pyramids on the sides "
+        "perpendicular to the c-axis."
+    )
+    assert sample["form"]["locator"]["published_page"] == 715
+    assert sample["form"]["locator"]["pdf_page_index"] == 2
+    assert sample["form"]["image_crop_sha256"] == (
+        "7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3"
+    )
+    assert sample["container"]["quote"] == (
+        "The sample was put in a box made of molybdenum foil and set in a hot "
+        "spot of the molybdenum crucible."
+    )
+    assert sample["container"]["locator"]["published_page"] == 715
+    assert sample["container"]["locator"]["pdf_page_index"] == 2
+    assert sample["container"]["image_crop_sha256"] == (
+        "7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3"
+    )
+    assert sample["geometry_as_printed"]["quote"] == (
+        "The surface area of an enstatite prism (S) was measured by image "
+        "analyses, assuming a perfect prism with flat surfaces. The uncertainty "
+        "of the measurement of the surface area was estimated to be ~30%."
+    )
+    assert sample["geometry_as_printed"]["image_crop_sha256"] == (
+        "7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3"
+    )
+    assert "protoenstatite" in sample["characterization"]["state"]["value"]
+    assert "clinoenstatite" in sample["characterization"]["state"]["value"]
+    assert sample["characterization"]["locator"]["published_page"] == 716
+    assert sample["characterization"]["image_crop_sha256"] == (
+        "55046df5f9e181aed0a50a9f4abf83f85a7a020efd726d6f0d1df91ff0e35411"
+    )
+
+    partial_pressure_pa = {
+        "tachibana_2002_enstatite_h2_6p1e6": "0.61",
+        "tachibana_2002_enstatite_h2_2p0e6": "0.20",
+        "tachibana_2002_enstatite_h2_7p2e7": "0.072",
+    }
+    for experiment_id, experiment in experiments.items():
+        assert experiment["sample"] == sample
+        assert experiment["method"]["state"]["tag"] == "unknown"
+        assert "no matching" in experiment["method"]["state"]["reason"]
+        assert experiment["method_quote_as_printed"]["quote"] == (
+            "Furnace 2 was used in experiments in hydrogen gas because hydrogen "
+            "gas could be flowed through the sample chamber."
+        )
+        assert experiment["method_quote_as_printed"]["locator"]["published_page"] == 715
+        assert experiment["method_quote_as_printed"]["locator"]["pdf_page_index"] == 2
+        assert experiment["method_quote_as_printed"]["image_crop_sha256"] == (
+            "7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3"
+        )
+        sweep_gas = experiment["pressure_environment"]["sweep_gas"]
+        assert sweep_gas["locator"]["pdf_page_index"] == 2
+        assert sweep_gas["state"]["value"]["partial_pressure_Pa"] == {
+            "tag": "value",
+            "value": partial_pressure_pa[experiment_id],
+        }
+        assert sweep_gas["quote"] == (
+            "The hydrogen pressure in the chamber was kept constant (7.2 × 10^-7, "
+            "2.0 × 10^-6, or 6.1 × 10^-6 bar) by adjusting the flow rate of "
+            "hydrogen gas by a microvalve during experiments under continuous "
+            "evacuation."
+        )
+        assert sweep_gas["image_crop_sha256"] == (
+            "7b13ca9599f95521ef3835ee1166737d6f8598d59c4af83e4edefb68a9460fe3"
+        )
+        assert experiment["pressure_environment"]["total_pressure_Pa"]["state"] == {
+            "tag": "unknown",
+            "reason": "total_pressure_during_hydrogen_flow_not_separately_published",
+        }
+        assert experiment["pressure_environment"]["total_pressure_Pa"]["locator"][
+            "pdf_page_index"
+        ] == 2
+        assert experiment["conditions"]["sample_chamber_pressure_before_hydrogen_bar"][
+            "state"
+        ]["value"]["approximate"] is True
+        assert experiment["conditions"]["sample_chamber_pressure_before_hydrogen_bar"][
+            "quote"
+        ] == (
+            "The hydrogen gas was flowed into the sample chamber after the pressure "
+            "in the chamber reached ~5 × 10^-9 bar."
+        )
+        assert experiment["thermal_schedule"]["ramp_as_printed"]["quote"] == (
+            "It took ~15 min to heat the sample from 500°C to the experimental "
+            "temperature. Experimental temperatures were 1300, 1400, and 1500°C, "
+            "and heating duration ranged from 1 to 44 h."
+        )
+        assert experiment["thermal_schedule"]["ramp_as_printed"]["locator"][
+            "pdf_page_index"
+        ] == 3
+        assert experiment["thermal_schedule"]["cooling_or_quench"]["locator"][
+            "published_page"
+        ] == 716
+        assert experiment["thermal_schedule"]["cooling_or_quench"]["locator"][
+            "pdf_page_index"
+        ] == 3
+        geometry = experiment["apparatus"]["geometry"]
+        assert geometry["orifice_area_m2"]["state"] == {
+            "tag": "unknown",
+            "reason": "not_published",
+        }
+        assert geometry["orifice_diameter_m"]["state"] == {
+            "tag": "unknown",
+            "reason": "not_published",
+        }
+
+    observations = document["species"]["enstatite"]["observations"]
+    fraction_observations = [
+        row
+        for row in observations
+        if row["values"].get("quantity") == "mass_loss_fraction"
+    ]
+    assert sum(len(row["values"]["points"]) for row in fraction_observations) == 27
+    for observation in fraction_observations:
+        assert observation["values"]["oxides_wt_pct"] == {
+            "MgO": "39.83",
+            "SiO2": "60.04",
+            "V2O5": "0.12",
+        }
+        assert observation["values"]["composition_role"]["value"] == (
+            "initial_charge_only"
+        )
+    green_observations = green["species"]["enstatite"]["observations"]
+    current_points = {
+        row["observation_id"]: row["values"]["points"] for row in observations
+    }
+    green_points = {
+        row["observation_id"]: row["values"]["points"]
+        for row in green_observations
+    }
+    assert current_points == green_points
+    current_table3 = next(
+        row["values"]["rows_as_printed"]
+        for row in document["species"]["enstatite"]["context"]
+        if row["observation_id"]
+        == "tachibana_2002_table3_hydrogen_conditions_and_raw_results"
+    )
+    green_table3 = next(
+        row["values"]["rows_as_printed"]
+        for row in green["species"]["enstatite"]["context"]
+        if row["observation_id"]
+        == "tachibana_2002_table3_hydrogen_conditions_and_raw_results"
+    )
+    assert current_table3 == green_table3
+    current_context = {
+        row["observation_id"]: row.get("values")
+        for row in document["species"]["enstatite"]["context"]
+    }
+    green_context = {
+        row["observation_id"]: row.get("values")
+        for row in green["species"]["enstatite"]["context"]
+    }
+    assert current_context == green_context
+
+
 def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
     document = _document()
     migrator = Migrator(root=ROOT, index={}, aliases={})
@@ -145,7 +366,7 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             and observation.identity.quantity.value.value == "mass_loss_fraction"
         )
         if is_mass_loss_fraction:
-            expected_condition_keys.update({"composition", "printed_composition"})
+            expected_condition_keys.add("composition")
         assert set(conditions) == expected_condition_keys
         expected_row = observation.locator.note.removeprefix("row=")
         assert observation.locator.note == f"row={expected_row}"
@@ -165,15 +386,6 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         assert conditions["hydrogen_partial_pressure_bar"].state.value == pressures[
             pressure_index
         ]
-        if is_mass_loss_fraction:
-            expected_pressure, conversion = convert_pressure_to_pa(
-                pressures[pressure_index], "bar"
-            )
-            assert conversion == "bar_to_Pa"
-            assert expected_pressure is not None
-            total_pressure = observation.identity.total_pressure_Pa
-            assert total_pressure is not None and total_pressure.is_value
-            assert total_pressure.value == expected_pressure
 
     fraction_rows = {
         observation.locator.note.removeprefix("row="): observation
@@ -186,13 +398,17 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
     assert set(fraction_rows) == {str(row) for row in range(1, 28)}
 
     expected_composition = wt_pct_to_mole_fraction(
-        {"MgO": Decimal("39.83"), "SiO2": Decimal("60.04")}
+        {
+            "MgO": Decimal("39.83"),
+            "SiO2": Decimal("60.04"),
+            "V2O5": Decimal("0.12"),
+        }
     )
-    for row in ("1", "10", "19"):
-        observation = fraction_rows[row]
+    for observation in fraction_rows.values():
         composition = observation.identity.composition
         assert composition is not None and composition.is_value
-        assert composition.value == expected_composition
+        assert composition.value.components == expected_composition.components
+        assert composition.value.proxy_flag == "initial_charge_only"
 
         per = observation.identity.per
         assert per is not None and per.is_value

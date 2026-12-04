@@ -1526,8 +1526,8 @@ def refusal_closure(
 
                 apply_public_carrier_notices(evaluation_extra, provenance)
                 # Floor inversion keeps its public alias on the typed extra.
-                # The alias is a list, including when it is the only notice.
-                # A notice already published on extrapolation_notice stays.
+                # Keep the merge list internally; answer publication restores
+                # singleton shape. Existing extrapolation notices stay intact.
                 if (
                     "extrapolation_notice" not in evaluation_extra
                     and "floor_inversion_notice" in evaluation_extra
@@ -1774,6 +1774,18 @@ def refusal_closure(
                     source_reaction_activity.report_label
                     or "status-bearing-not-point"
                 )
+        from simulator.vapour_rail.instrumentation import (
+            notice_attribute,
+            public_carrier_notices,
+        )
+
+        extrapolation_notices = public_carrier_notices(
+            evaluation_extra
+        ).get("extrapolation_notice", ())
+        if extrapolation_notices:
+            evaluation_extra["extrapolation_notice"] = notice_attribute(
+                extrapolation_notices
+            )
         extra_payload.update(evaluation_extra)
         return VapourAnswer(
             species_id=rule.species_id,

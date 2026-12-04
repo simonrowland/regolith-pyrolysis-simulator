@@ -3007,6 +3007,15 @@
           ],
           "derivation": {
     "relation": "a_MgO = p_MgO/p_MgO° = p_Mg p_O/(p_Mg° p_O°), Eq. (27). Pure MgO vapor-pressure references are evaluated from thermochemical data [11].",
+            "method": {
+              "state": {"tag": "value", "value": "Activity a_MgO using Eq. (27)."},
+              "locator": {
+                "page": 5,
+                "published_page": 1451,
+                "pdf_page_index": 4,
+                "equation": "27"
+              }
+            },
             "inputs": [
               "shornikov_2018_t1_p_mgo"
             ],
@@ -3017,7 +3026,6 @@
             "method_class": "measured_reduced",
             "admission_status": "admitted",
             "method": "Eq. (27) reduction of partial-pressure or ion-current ratios.",
-            "method_as_printed": "Activity a_MgO using Eq. (27).",
             "calculation_method": "Eq. (27)",
             "composition_component": "Al2O3",
             "composition_basis": "mol % as printed",
@@ -3654,6 +3662,16 @@
           ],
           "derivation": {
             "relation": "ln a_MgO = ln a_MgO* − integral from x_Al2O3* to x_Al2O3 of [x_Al2O3/(1+x_Al2O3)] d ln(I_Al I_AlO/I_Mg^2), Eq. (41). The starting value is the accepted Eq. (27) value at x_Al2O3*=0.5.",
+            "method": {
+              "state": {"tag": "value", "value": "Activity a_MgO using Eq. (41)."},
+              "locator": {
+                "page": 7,
+                "published_page": 1453,
+                "pdf_page_index": 6,
+                "equation": "41",
+                "note": "The printed integral uses the ion-current ratio I_Al I_AlO/I_Mg^2."
+              }
+            },
             "inputs": [
               "shornikov_2018_t1_p_mg",
               "shornikov_2018_t1_p_al",
@@ -3666,7 +3684,6 @@
             "method_class": "measured_reduced",
             "admission_status": "admitted",
             "method": "Eq. (41) reduction of partial-pressure or ion-current ratios.",
-            "method_as_printed": "Activity a_MgO using Eq. (41).",
             "calculation_method": "Eq. (41)",
             "composition_component": "Al2O3",
             "composition_basis": "mol % as printed",
@@ -9480,6 +9497,15 @@
           ],
           "derivation": {
             "relation": "a_Al2O3 = (p_Al/p_Al°)^2(p_O/p_O°)^3 = (p_AlO/p_AlO°)^2(p_O/p_O°) = (p_Al2O/p_Al2O°)(p_O/p_O°)^2, Eq. (28). Pure Al2O3 vapor-pressure references are evaluated from thermochemical data [11].",
+            "method": {
+              "state": {"tag": "value", "value": "Activity a_Al2O3 using Eq. (28)."},
+              "locator": {
+                "page": 5,
+                "published_page": 1451,
+                "pdf_page_index": 4,
+                "equation": "28"
+              }
+            },
             "inputs": [
               "shornikov_2018_t1_p_al",
               "shornikov_2018_t1_p_o",
@@ -9493,7 +9519,6 @@
             "method_class": "measured_reduced",
             "admission_status": "admitted",
             "method": "Eq. (28) reduction of partial-pressure or ion-current ratios.",
-            "method_as_printed": "Activity a_Al2O3 using Eq. (28).",
             "calculation_method": "Eq. (28)",
             "composition_component": "Al2O3",
             "composition_basis": "mol % as printed",
@@ -10127,6 +10152,16 @@
           ],
           "derivation": {
             "relation": "ln a_Al2O3 = − integral from x_MgO* to x_MgO of [x_MgO/(1−x_MgO)] d ln a_MgO, Eq. (29), with a_Al2O3=1 at the spinel/Al2O3 boundary. Eq. (27) MgO activity is the input.",
+            "method": {
+              "state": {"tag": "value", "value": "Gibbs-Duhem integration, Eq. (29)."},
+              "locator": {
+                "page": 6,
+                "published_page": 1452,
+                "pdf_page_index": 5,
+                "equation": "29",
+                "note": "Equation (29) is the Gibbs-Duhem activity relation."
+              }
+            },
             "inputs": [
               "shornikov_2018_t3_amgo_eq27"
             ],
@@ -10773,6 +10808,16 @@
           ],
           "derivation": {
             "relation": "ln a_Al2O3 = − integral from x_MgO* to x_MgO of [x_MgO/(1−x_MgO)] d ln(I_Mg I_Al2O/I_Al^2), Eq. (42), with a_Al2O3=1 at the spinel/Al2O3 boundary.",
+            "method": {
+              "state": {"tag": "value", "value": "Activity a_Al2O3 using Eq. (42)."},
+              "locator": {
+                "page": 7,
+                "published_page": 1453,
+                "pdf_page_index": 6,
+                "equation": "42",
+                "note": "The printed integral uses the ion-current ratio I_Mg I_Al2O/I_Al^2."
+              }
+            },
             "inputs": [
               "shornikov_2018_t1_p_mg",
               "shornikov_2018_t1_p_al",
@@ -10785,7 +10830,6 @@
             "method_class": "measured_reduced",
             "admission_status": "admitted",
             "method": "Eq. (42) reduction of partial-pressure or ion-current ratios.",
-            "method_as_printed": "Activity a_Al2O3 using Eq. (42).",
             "calculation_method": "Eq. (42)",
             "composition_component": "Al2O3",
             "composition_basis": "mol % as printed",

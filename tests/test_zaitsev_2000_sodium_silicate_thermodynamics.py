@@ -1,10 +1,13 @@
 from decimal import Decimal
 from pathlib import Path
 
+import pytest
 import yaml
 
-from simulator.battery.enums import Phase, ReferenceStateConvention
+from simulator.battery.enums import Phase, ReferenceStateConvention, UncertaintyKind
+from simulator.battery.identity import quantity_token
 from simulator.battery.migrate import Migrator
+from simulator.battery.score import _printed_uncertainty_band
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,10 +16,106 @@ EXTRACT = (
     / "data/literature/extracts/zaitsev-2000-sodium-silicate-thermodynamics.yaml"
 )
 PRIMARY_EXTRACT = ROOT / "data/literature/extracts/zaitsev-1999-na2o-sio2-pccp.yaml"
+TABLE4_NA2O_ACTIVITY_VALUES = (
+    "7.19e-10", "2.61e-9", "5.29e-11", "1.35e-9", "2.61e-8",
+    "1.20e-10", "2.94e-9", "3.24e-8", "4.67e-11", "1.63e-9",
+    "2.41e-8", "2.01e-10", "6.10e-9", "7.63e-8", "6.10e-9",
+    "1.02e-7", "3.20e-7", "1.45e-7", "5.24e-7", "1.53e-6",
+    "1.32e-6", "4.27e-6", "5.71e-6", "1.83e-5", "2.01e-5",
+    "1.56e-5", "4.73e-5", "5.20e-5", "3.80e-5",
+)
+TABLE5_THIS_WORK_ACTIVITY_VALUES = (
+    "9.394", "9.158", "9.094", "8.827", "8.580", "8.348", "9.261",
+    "8.966", "8.689", "8.429", "8.188", "8.674", "8.062", "7.794",
+    "7.543", "7.305", "6.264", "6.030", "5.810",
+)
+TABLE5_MODEL_ACTIVITY_VALUES = ("7.080", "6.784", "6.512")
+
+
+def _assert_experimental_activity_cells(document: dict) -> None:
+    observations = document["species"]["Na2O"]["observations"]
+    rows = {row["observation_id"]: row for row in observations}
+    assert tuple(
+        point["activity"]
+        for point in rows[
+            "zaitsev_2000_table4_na2o_experimental_activity"
+        ]["values"]["points"]
+    ) == TABLE4_NA2O_ACTIVITY_VALUES
+    assert tuple(
+        point["activity"]
+        for point in rows[
+            "zaitsev_2000_table5_this_work_na2o_activity"
+        ]["values"]["points"]
+    ) == TABLE5_THIS_WORK_ACTIVITY_VALUES
+    assert tuple(
+        point["activity"]
+        for point in rows[
+            "zaitsev_2000_table5_this_work_model_na2o_activity"
+        ]["values"]["points"]
+    ) == TABLE5_MODEL_ACTIVITY_VALUES
 
 
 def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    range_context = (
+        'Printed error-magnitude quote: “coincided within the experimental '
+        'error (1-3%)” (PDF p. 3; published p. 531); covers Table 4 '
+        'experimental Na2O (29 points) and Table 5 this-work Na2O (19 points). '
+        'Kept as source context pending a decision-band ruling.'
+    )
+    table4_na2o = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"] == "zaitsev_2000_table4_na2o_experimental_activity"
+    )
+    table5_this_work = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"] == "zaitsev_2000_table5_this_work_na2o_activity"
+    )
+    table5_model = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"] == "zaitsev_2000_table5_this_work_model_na2o_activity"
+    )
+    table5_ref39 = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"] == "zaitsev_2000_table5_ref39_na2o_activity"
+    )
+    assert table4_na2o.get("uncertainty") is None
+    assert table5_this_work.get("uncertainty") is None
+    assert table5_model.get("uncertainty") is None
+    assert table4_na2o["locator"]["note"] == range_context
+    assert table5_this_work["locator"]["note"] == range_context
+    assert table5_model["locator"].get("note") is None
+    assert table5_ref39.get("uncertainty") is None
+    assert [
+        point["row_as_printed"]
+        for point in table4_na2o["values"]["points"]
+        if not point.get("duplicate_of_observation_id")
+    ] == ["26", "27", "28", "29"]
+    assert len(table4_na2o["values"]["points"]) == 29
+    assert sum(
+        point.get("duplicate_of_observation_id") is not None
+        for point in table4_na2o["values"]["points"]
+    ) == 25
+    assert [
+        point["row_as_printed"]
+        for point in table5_this_work["values"]["points"]
+        if not point.get("duplicate_of_observation_id")
+    ] == ["x(Na2O)=0.254; T=1557 K; this work=8.348"]
+    assert len(table5_this_work["values"]["points"]) == 19
+    assert sum(
+        point.get("duplicate_of_observation_id") is not None
+        for point in table5_this_work["values"]["points"]
+    ) == 18
+    assert len(table5_model["values"]["points"]) == 3
+    assert all(
+        "**" in point["row_as_printed"]
+        for point in table5_model["values"]["points"]
+    )
+    _assert_experimental_activity_cells(document)
     migrator = Migrator(
         root=ROOT,
         index={document["source_id"]: dict(document["source"])},
@@ -29,6 +128,32 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
     assert migrator.result.validation.ok
     assert migrator.result.validation.hard_issues == ()
     assert len(migrator.result.observations) == 110
+    for parent_id, expected_count in (
+        (table4_na2o["observation_id"], 29),
+        (table5_this_work["observation_id"], 19),
+        (table5_model["observation_id"], 3),
+    ):
+        descendants = [
+            observation
+            for observation in migrator.result.observations.values()
+            if observation.source_id == document["source_id"]
+            and observation.observation_id.split("::", 1)[1].startswith(
+                f"{parent_id}::"
+            )
+        ]
+        assert len(descendants) == expected_count
+        for observation in descendants:
+            assert observation.uncertainty.kind is UncertaintyKind.NONE
+            assert observation.value.point is not None
+            quantity = quantity_token(observation.identity)
+            assert quantity is not None
+            resolution = _printed_uncertainty_band(
+                quantity,
+                observation.uncertainty,
+                observation.value.point,
+                source_observation=observation,
+            )
+            assert resolution.band is None
     assert all(
         all(
             key in (observation.point_conditions or {})
@@ -38,6 +163,7 @@ def test_zaitsev_2000_tables_4_and_6_migrate_with_binary_conditions_and_signs():
         )
         for observation in migrator.result.observations.values()
     )
+
     table5 = [
         observation
         for observation in migrator.result.observations.values()
@@ -208,3 +334,16 @@ def test_zaitsev_2000_reprint_links_72_admitted_1999_activity_cells():
         if observation.source_id == EXTRACT.stem
         and observation.identity.quantity.value is not Quantity.ACTIVITY
     )
+
+
+def test_table_activity_mutation_fails_literal_source_pins():
+    document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
+    row = next(
+        row
+        for row in document["species"]["Na2O"]["observations"]
+        if row["observation_id"]
+        == "zaitsev_2000_table4_na2o_experimental_activity"
+    )
+    row["values"]["points"][0]["activity"] = "7.20e-10"
+    with pytest.raises(AssertionError):
+        _assert_experimental_activity_cells(document)
