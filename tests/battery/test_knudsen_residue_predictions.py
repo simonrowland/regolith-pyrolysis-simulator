@@ -18,7 +18,7 @@ from simulator.battery.enums import (
 from simulator.battery.identity import Identity
 from simulator.battery.records import (
     Admission, Apparatus, ApparatusGeometry, Composition, Evidence, Experiment, FlowRegime, Located, Locator, Observation,
-    PressureEnvironment, Sample, Species, State, ThermalSchedule, Uncertainty, Value,
+    PressureEnvironment, Sample, Species, State, ThermalRamp, ThermalSchedule, Uncertainty, Value,
 )
 from simulator.battery.residue import (
     ResidueChannel, ResidueInventoryRefusal, integrate_knudsen_residue_inventory,
@@ -199,6 +199,226 @@ def extent_point(monkeypatch):
     monkeypatch.setattr(residue, "_make_residue_pressure_model", lambda *a, **k:
                         lambda n, p: {"Fe": 1e-8 * 10**(-p / 2), "O2": 1e5 * 10**p})
     return reference, experiment, rows
+
+
+def test_printed_row_duration_fallback_is_mutation_sensitive(extent_point, monkeypatch):
+    import simulator.battery.residue as residue
+    from simulator.battery.residue import (
+        _duration_seconds_with_source,
+        _mass_loss_thermal_segments,
+        predict_mass_loss_fraction,
+    )
+
+    reference, experiment, _rows = extent_point
+    locator = reference.locator
+    row = replace(
+        reference,
+        point_conditions={
+            "duration_h": Located(
+                State.of(Value.point_of(Decimal("1"))), locator
+            )
+        },
+    )
+    no_experiment_duration = replace(experiment, thermal_schedule=None)
+
+    duration_s, source = _duration_seconds_with_source(
+        no_experiment_duration, row
+    )
+    assert duration_s == 3600.0
+    assert source.startswith("point_conditions.duration_h")
+    assert "published_page=510" in source
+    assert "table=2" in source
+    maximum_K, preheat_s, row_hold = _mass_loss_thermal_segments(
+        no_experiment_duration, 2100.0, duration_s
+    )
+    assert (maximum_K, preheat_s, row_hold) == (2100.0, 0.0, ((2100.0, 3600.0),))
+
+    seconds_row = replace(
+        row,
+        point_conditions={
+            "duration_s": Located(
+                State.of(Value.point_of(Decimal("7200"))), locator
+            )
+        },
+    )
+    duration_s, source = _duration_seconds_with_source(
+        no_experiment_duration, seconds_row
+    )
+    assert duration_s == 7200.0
+    assert source.startswith("point_conditions.duration_s")
+
+    unknown_experiment_duration = replace(
+        experiment,
+        thermal_schedule=replace(
+            experiment.thermal_schedule,
+            total_duration_s=Located(
+                State.unknown("not_published"), locator
+            ),
+        ),
+    )
+    duration_s, source = _duration_seconds_with_source(
+        unknown_experiment_duration, row
+    )
+    assert duration_s == 3600.0
+    assert source.startswith("point_conditions.duration_h")
+
+    unlocated_row = replace(
+        row,
+        point_conditions={
+            "duration_h": Located(State.of(Value.point_of(Decimal("1"))))
+        },
+    )
+    duration_s, _source = _duration_seconds_with_source(
+        no_experiment_duration, unlocated_row
+    )
+    assert duration_s is None
+
+    with pytest.raises(ResidueInventoryRefusal) as row_duration_result:
+        predict_mass_loss_fraction(
+            "internal-analytical",
+            no_experiment_duration,
+            temperature_K=2100.0,
+            observation=row,
+        )
+    assert row_duration_result.value.reason == "sample_mass_not_stated"
+
+    experiment_with_duration = replace(
+        experiment,
+        thermal_schedule=ThermalSchedule(
+            method=Located(State.of("The furnace was preheated in about an hour"), locator),
+            ramps=(
+                ThermalRamp(
+                    rate_K_s=Located(State.of(Value.point_of(Decimal("1"))), locator),
+                    start_temperature_K=Located(
+                        State.of(Value.point_of(Decimal("1000"))), locator
+                    ),
+                    end_temperature_K=Located(
+                        State.of(Value.point_of(Decimal("2100"))), locator
+                    ),
+                ),
+            ),
+            total_duration_s=Located(
+                State.of(Value.point_of(Decimal("7200"))), locator
+            ),
+        ),
+    )
+    duration_s, source = _duration_seconds_with_source(
+        experiment_with_duration, row
+    )
+    assert duration_s == 7200.0
+    assert source.startswith("experiment.thermal_schedule.total_duration_s")
+    maximum_K, preheat_s, experiment_hold = _mass_loss_thermal_segments(
+        experiment_with_duration, 2100.0, duration_s
+    )
+    assert (maximum_K, preheat_s, experiment_hold[-1]) == (
+        1000.0,
+        3600.0,
+        (2100.0, 7200.0),
+    )
+
+    def experiment_only_duration(source_experiment, _observation):
+        schedule = source_experiment.thermal_schedule
+        located = None if schedule is None else schedule.total_duration_s
+        return residue._located_point(located), (
+            "experiment.thermal_schedule.total_duration_s"
+        )
+
+    # Mutation 1: restore experiment-only lookup. The row-only fixture refuses,
+    # while the row hold above reaches the later sample-mass gate.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            residue, "_duration_seconds_with_source", experiment_only_duration
+        )
+        with pytest.raises(ResidueInventoryRefusal) as old_lookup:
+            predict_mass_loss_fraction(
+                "internal-analytical",
+                no_experiment_duration,
+                temperature_K=2100.0,
+                observation=row,
+            )
+        assert old_lookup.value.reason == "duration_not_stated"
+
+    # Mutation 2: force the owner to None with an experiment total present. This
+    # differs from the old lookup above, which would select the experiment's 7200 s.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            residue,
+            "_duration_seconds_with_source",
+            lambda _experiment, _observation: (
+                None,
+                "experiment.thermal_schedule.total_duration_s",
+            ),
+        )
+        with pytest.raises(ResidueInventoryRefusal) as forced_none:
+            predict_mass_loss_fraction(
+                "internal-analytical",
+                experiment_with_duration,
+                temperature_K=2100.0,
+                observation=row,
+            )
+        assert forced_none.value.reason == "duration_not_stated"
+
+
+def test_knudsen_score_gate_uses_row_duration_fallback(extent_point, monkeypatch):
+    import simulator.battery.residue as residue
+    from simulator.battery.score import ScoreContext, _knudsen_residue_prediction
+
+    reference, experiment, rows = extent_point
+    row = replace(
+        reference,
+        identity=replace(
+            reference.identity, quantity=Quantity.ELEMENT_RETENTION_RATIO
+        ),
+        point_conditions={
+            "duration_h": Located(
+                State.of(Value.point_of(Decimal("1"))), reference.locator
+            )
+        },
+    )
+    no_experiment_duration = replace(experiment, thermal_schedule=None)
+    monkeypatch.setattr(
+        residue,
+        "predict_knudsen_residue_composition",
+        lambda *_args, **_kwargs: {
+            "notices": (),
+            "initial_inventory_mol": {"FeO": 1.0},
+            "final_inventory_mol": {"FeO": 0.5},
+            "final_bulk_mass_adjustment_kg": 0.0,
+            "composition_wt_pct": {"FeO": 50.0},
+        },
+    )
+    monkeypatch.setattr(
+        residue, "_printed_fm_definition", lambda _condition: (None, {})
+    )
+    context = ScoreContext(
+        {},
+        {no_experiment_duration.experiment_id: no_experiment_duration},
+        {item.observation_id: item for item in (*rows, row)},
+    )
+
+    prediction = _knudsen_residue_prediction(
+        context, row, Engine.INTERNAL_ANALYTICAL
+    )
+    assert prediction.refusal_detail["reason"] == "fO2_missing"
+    assert prediction.refusal_detail["duration_s"] == 3600.0
+    assert "point_conditions.duration_h" in prediction.refusal_detail[
+        "duration_source"
+    ]
+
+    # Mutation: reverting the score consumer to experiment-only lookup must
+    # fail this row at the duration gate.
+    monkeypatch.setattr(
+        residue,
+        "_duration_seconds_with_source",
+        lambda _experiment, _observation: (
+            None,
+            "experiment.thermal_schedule.total_duration_s",
+        ),
+    )
+    mutated = _knudsen_residue_prediction(
+        context, row, Engine.INTERNAL_ANALYTICAL
+    )
+    assert mutated.refusal_detail["reason"] == "duration_missing"
 
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
