@@ -2514,6 +2514,24 @@ class CondensationRouteResult:
             for stage_species in self.condensed_by_stage_species.values()
         )
 
+    def mark_overhead_o2_consumer_committed(
+        self, species: str, *, consumer: str,
+    ) -> None:
+        """Record a committed tick consumer for later reservation checks."""
+
+        reservation = self.overhead_o2_reservation
+        if not isinstance(reservation, dict):
+            return
+        field = {
+            "evaporation": "committed_evaporation_species",
+            "condensation": "committed_condensation_species",
+        }.get(consumer)
+        if field is None:
+            raise ValueError(f"unsupported overhead O2 consumer: {consumer!r}")
+        committed = set(reservation.get(field) or ())
+        committed.add(str(species))
+        reservation[field] = tuple(sorted(committed))
+
     def reserve_overhead_oxygen(
         self,
         available_mol: float,
@@ -2584,6 +2602,7 @@ class CondensationRouteResult:
                 "reason": "invalid_overhead_o2_credit",
             })
         committed_evaporation = set(committed_evaporation_species)
+        committed_condensation: set[str] = set()
         # Keep the common batch extent while this carrier's reserved debit
         # still fits. A stale refresh replaces it with a single-carrier plan,
         # so a later O2 consumer missing from that plan is refreshed as well.
@@ -2591,6 +2610,14 @@ class CondensationRouteResult:
         if isinstance(existing, Mapping):
             if existing.get("status") != "ok":
                 return existing
+            committed_evaporation.update(
+                str(species)
+                for species in existing.get("committed_evaporation_species", ())
+            )
+            committed_condensation.update(
+                str(species)
+                for species in existing.get("committed_condensation_species", ())
+            )
             planned = existing.get("submitted_o2_debit_mol_by_species")
             if isinstance(planned, Mapping):
                 planned_evaporation = existing.get(
@@ -2654,8 +2681,10 @@ class CondensationRouteResult:
                         requires_reservation = (
                             requires_reservation or requires_evaporation
                         )
-                        planned_for_dispatch = float(
-                            planned.get(carrier, 0.0) or 0.0
+                        planned_for_dispatch = (
+                            0.0 if carrier in committed_condensation else float(
+                                planned.get(carrier, 0.0) or 0.0
+                            )
                         )
                         if (
                             isinstance(planned_evaporation, Mapping)
@@ -2921,6 +2950,12 @@ class CondensationRouteResult:
             "submitted_o2_debit_mol_by_species": planned,
             "submitted_evaporation_o2_debit_mol_by_species": (
                 planned_evaporation
+            ),
+            "committed_evaporation_species": tuple(
+                sorted(committed_evaporation)
+            ),
+            "committed_condensation_species": tuple(
+                sorted(committed_condensation)
             ),
             "o2_supply_flag": supply_flag,
         }

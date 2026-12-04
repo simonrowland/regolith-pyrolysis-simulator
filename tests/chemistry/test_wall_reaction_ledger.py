@@ -1009,9 +1009,9 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     sim.melt.campaign_hour = 3
     sim.melt.hour = 124
     # Reproduce the measured h124 order: exchange credits 4.863e-9 mol O2,
-    # then AlO evaporation supplies 3.43e-10 mol. AlO also has a wall O2
-    # draw, so that evaporation credit belongs to its scaled chain and is not
-    # counted in A; CrO2/CrO3 and the AlO/Na2 bookings share the reservation.
+    # then AlO evaporation supplies 3.43e-10 mol. Its source evaporation does
+    # not draw O2, so it stays full extent while the wall reaction shares the
+    # reservation with CrO2/CrO3 evaporation and the Na2 booking.
     exchange_mol = 4.863e-9
     sim.atom_ledger.load_external_mol(
         "reservoir.fo2_buffer",
@@ -1167,6 +1167,7 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     assert set(reservation["scaled_species"]) == {
         "AlO", "CrO2", "CrO3", "Na2",
     }
+    assert reservation["scaled_evaporation_species"] == ("CrO2", "CrO3")
     evap_demands = {
         row["species"]: row["demanded_mol"]
         for row in reservation["consumers"]
@@ -1182,7 +1183,7 @@ def test_post_c4_plain_c2a_batch_reserves_evaporation_and_condensation_o2(
     ] == pytest.approx({"AlO": 0.343e-9}, rel=1e-12)
     assert _transition_o2_mol(
         by_name["evaporate_AlO"], "credits",
-    ) == pytest.approx(0.343e-9 * factor, rel=1e-12)
+    ) == pytest.approx(0.343e-9, rel=1e-12)
     assert reservation[
         "condensation_o2_credit_mol_by_species"
     ]["CrO2"] == pytest.approx(3.333e-9, rel=1e-12)
@@ -1414,10 +1415,17 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
     assert expected_final_draw - actual_final_draw <= math.ulp(
         expected_final_draw,
     )
-    assert reserved_consumers[-1]["reserved_mol"] == actual_final_draw
+    # The transition builder and source projection use equivalent but
+    # differently ordered floating-point arithmetic; their O2 totals may
+    # differ by one representable value while denoting the same draw.
+    assert reserved_consumers[-1]["reserved_mol"] == pytest.approx(
+        actual_final_draw, rel=0.0, abs=math.ulp(actual_final_draw),
+    )
     assert route.overhead_o2_reservation[
         "submitted_evaporation_o2_debit_mol_by_species"
-    ]["CrO3"] == actual_final_draw
+    ]["CrO3"] == pytest.approx(
+        actual_final_draw, rel=0.0, abs=math.ulp(actual_final_draw),
+    )
     committed_credit = _transition_o2_mol(
         by_name["condense_CrO3"], "credits",
     )

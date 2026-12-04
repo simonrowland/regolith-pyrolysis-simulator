@@ -213,6 +213,7 @@ def test_competing_carriers_use_one_precomputed_extent(
     assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) >= 0.0
 
 
+@pytest.mark.usefixtures("production_configured_condensation_route")
 def test_o2_limited_sio_condensation_commits_a_mass_balanced_transition(
     vapor_pressure_data, feedstocks_data, setpoints_data,
 ):
@@ -278,6 +279,7 @@ def test_o2_limited_sio_condensation_commits_a_mass_balanced_transition(
     ) <= available_o2_mol
 
 
+@pytest.mark.usefixtures("production_configured_condensation_route")
 def test_condensation_only_o2_limit_keeps_sio_source_and_sibling_extent(
     monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
 ):

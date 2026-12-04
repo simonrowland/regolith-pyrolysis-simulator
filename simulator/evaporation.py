@@ -6124,6 +6124,9 @@ class EvaporationMixin:
                 transition_flags=transition_flags,
             )
             if route_outcome.get('evaporation_transition') is not None:
+                route_result.mark_overhead_o2_consumer_committed(
+                    species, consumer="evaporation",
+                )
                 committed_species_kg_hr[species] = rate_kg_hr
                 evaporation_transitions[species] = (
                     route_outcome['evaporation_transition']
@@ -6791,6 +6794,9 @@ class EvaporationMixin:
             diagnostic=diagnostic,
             control_inputs=control_inputs,
             transition_meta=transition_meta,
+        )
+        route_result.mark_overhead_o2_consumer_committed(
+            species, consumer="condensation",
         )
         self._record_wall_deposit_delta(species, diagnostic)
         self._record_wall_alkali_binding_diagnostic_state(diagnostic)
