@@ -184,16 +184,43 @@ def test_printed_melt_composition_migrates_and_removing_it_restores_refusal(
     document = yaml.safe_load(EXTRACT.read_text(encoding="utf-8"))
     sodium = document["species"]["Na"]["observations"][0]
     assert sodium["values"]["melt_composition_as_printed"] == "Na20.3Si02"
+    compositions = {
+        row["observation_id"]: row["values"]["melt_composition_as_printed"]
+        for species in ("Na", "Na2O", "Rb", "Rb2O")
+        for row in document["species"][species]["observations"]
+    }
+    assert compositions == {
+        "kassis_1981_fig2_pna": "Na20.3Si02",
+        "kassis_1981_fig2_p_total_na_melt": "Na20.3Si02",
+        "kassis_1981_fig2_prb": "Rb,0.3Si02",
+        "kassis_1981_fig2_p_total_rb_melt": "Rb,0.3Si02",
+    }
     assert sodium["values"]["points"][0]["point_conditions"]["composition"][
         "state"
     ]["value"]["components"] == [["Na2O", "0.25"], ["SiO2", "0.75"]]
-    pin = next(
+    assert sodium["values"]["quote_as_printed"] == (
+        "Na20.3Si02and Rb,0.3Si02 melts were"
+    )
+    composition_pins = [
         sample
         for sample in document["fidelity_samples"]
-        if sample.get("path", "").endswith("values.melt_composition_as_printed")
-        and sample.get("path", "").startswith("species.Na.")
+        if sample.get("path", "").endswith("values.quote_as_printed")
+    ]
+    assert len(composition_pins) == 2
+    assert {sample["value"] for sample in composition_pins} == {
+        "Na20.3Si02and Rb,0.3Si02 melts were"
+    }
+    assert all(
+        sample["locator"]["published_page"] == "C-28"
+        and sample["locator"]["pdf_page_index"] == 0
+        and sample["locator"]["source_path"]
+        == "text/kassis-frischat-1981-silicate-glass-vapour/pdftotext-layout.txt"
+        and sample["locator"]["source_sha256"]
+        == "648c4bec25eeb9b63f608417816ea951d2519066c0ed95371e844b8fa4aa52fd"
+        for sample in composition_pins
     )
-    assert pin["value"] == "Na20.3Si02"
+    assert "garbles" in composition_pins[0]["locator"]["note"]
+    assert "garbles" not in composition_pins[1]["locator"]["note"]
 
     migrator = migrate_one_extract(REPO_ROOT, EXTRACT, index={}, aliases={})
     migrator.finalize()
@@ -217,15 +244,10 @@ def test_printed_melt_composition_migrates_and_removing_it_restores_refusal(
     mutated = deepcopy(document)
     sodium = mutated["species"]["Na"]["observations"][0]
     sodium["values"].pop("melt_composition_as_printed")
+    sodium["values"].pop("quote_as_printed")
     for point in sodium["values"]["points"]:
         point["point_conditions"].pop("composition")
     mutated["experiments"][0]["sample"].pop("printed_composition")
-    mutated["fidelity_samples"] = [
-        sample
-        for sample in mutated["fidelity_samples"]
-        if not sample.get("path", "").startswith("species.Na.")
-        or not sample.get("path", "").endswith("values.melt_composition_as_printed")
-    ]
     root = tmp_path / "mutated"
     path = root / "data/literature/extracts" / EXTRACT.name
     path.parent.mkdir(parents=True)

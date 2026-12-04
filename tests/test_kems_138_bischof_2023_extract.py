@@ -79,7 +79,39 @@ def test_pure_oxide_reservoir_migrates_and_removing_it_restores_refusal(tmp_path
     }
     rows = _observations(document)
     for observation_id, formula in expected.items():
-        assert rows[observation_id]["reservoir"] == {"formula": formula, "phase": "cr"}
+        reservoir = rows[observation_id]["reservoir"]
+        assert reservoir["formula"] == formula
+        assert reservoir["phase"] == "cr"
+        if formula == "Ga2O3":
+            assert reservoir["polymorph"] == {"tag": "value", "value": "beta"}
+        else:
+            assert reservoir["polymorph"] == {
+                "tag": "unknown",
+                "reason": "source does not state the In2O3 polymorph",
+            }
+    polymorph_source = rows["bischof_2023_psat_ga_1752k"]["values"]
+    assert polymorph_source["reservoir_polymorph_as_printed"] == "β-Ga2O3"
+    polymorph_locator = polymorph_source["reservoir_polymorph_locator"]
+    assert polymorph_locator["published_page"] == 1
+    assert polymorph_locator["pdf_page_index"] == 1
+    assert polymorph_locator["note"] == (
+        "Among the five, the only stable form throughout the whole temperature "
+        "range to the melting point of 2013 K is β-Ga2O3,"
+    )
+    assert polymorph_locator["source_path"] == (
+        "text/kems-138-bischof-2023/pdftotext-layout.txt"
+    )
+    assert polymorph_locator["source_sha256"] == (
+        "f34351e1772fe29760f7653f074117f2e4e40f56d60275bed3fb14cb067dcdf1"
+    )
+    pin = next(
+        sample
+        for sample in document["fidelity_samples"]
+        if sample.get("path", "").endswith("values.reservoir_as_printed")
+    )
+    assert pin["value"] == "pure (>99.9%) Ga2O3 powder"
+    assert pin["locator"]["published_page"] == 2
+    assert pin["locator"]["pdf_page_index"] == 1
     assert (
         rows["bischof_2023_psat_ga_1752k"]["values"]["points"][0][
             "point_conditions"
@@ -101,6 +133,7 @@ def test_pure_oxide_reservoir_migrates_and_removing_it_restores_refusal(tmp_path
     assert migrated.identity.reservoir.is_value
     assert migrated.identity.reservoir.value.formula == "Ga2O3"
     assert migrated.identity.reservoir.value.phase.value == "cr"
+    assert migrated.identity.reservoir.value.polymorph.value.value == "beta"
     with_reservoir = predict_with_engine(Engine.VAPOROCK, migrated)
     assert with_reservoir.execution.state is not ExecutionState.NOT_PROBED
     assert (
