@@ -1056,10 +1056,7 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         "coating_violation_reasons": violation_records,
     }
 
-    compact_payload = _compact_coating_status_payload(
-        original_payload,
-        authority=authority,
-    )
+    compact_payload = _compact_coating_status_payload(original_payload)
 
     assert compact_payload["coating_verdict"] == original_payload["coating_verdict"]
     assert len(compact_payload["coating_warning_flags"]) == 1
@@ -1076,6 +1073,10 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
     assert compact_payload["coating_warning_flags"][0]["flags_ref"] == (
         "coating_authority_flags"
     )
+    assert compact_payload["coating_warning_flags"][0]["finding"] == {
+        "species": "Fe",
+        "segment": "stage_0_to_stage_1",
+    }
     assert compact_payload["coating_authority_flags"] == flags
     assert _expand_coating_records(
         compact_payload,
@@ -1086,25 +1087,34 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         "coating_violation_reasons",
     ) == violation_records
 
-    def margin(payload):
-        return GateMargin(
-            gate="coating",
-            feasible=False,
-            margin=-0.25,
-            threshold=ThresholdSpec(
-                id="coating-test",
-                value=0.05,
-                units="fraction",
-                source="engineering_envelope",
-                source_ref="synthetic 211-hour payload",
-            ),
-            observed=0.30,
-            detail="synthetic coating violation",
-            status_payload=payload,
-        )
-
-    original_margin = margin(original_payload)
-    compact_margin = margin(compact_payload)
+    threshold = ThresholdSpec(
+        id="coating-test",
+        value=0.05,
+        units="fraction",
+        source="engineering_envelope",
+        source_ref="synthetic 211-hour payload",
+    )
+    margin_fields = {
+        "gate": "coating",
+        "feasible": False,
+        "margin": -0.25,
+        "threshold": threshold,
+        "observed": 0.30,
+        "detail": "synthetic coating violation",
+        "status": "available",
+        "authoritative": False,
+        "output_status": "authoritative",
+        "status_reason": "",
+    }
+    original_margin = SimpleNamespace(
+        **margin_fields,
+        status_payload=original_payload,
+    )
+    compact_margin = GateMargin(
+        **margin_fields,
+        status_payload=original_payload,
+    )
+    assert compact_margin.status_payload == compact_payload
     original_margins = _serialize_margins({"coating": original_margin})
     compact_margins = _serialize_margins({"coating": compact_margin})
     assert (
@@ -1155,6 +1165,12 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         sort_keys=True,
         separators=(",", ":"),
     ).encode("utf-8"))
+    assert (
+        original_feasibility_bytes,
+        compact_feasibility_bytes,
+        original_objective_bytes,
+        compact_objective_bytes,
+    ) == (236_688, 26_140, 117_983, 15_555)
     assert compact_feasibility_bytes < original_feasibility_bytes
     assert compact_objective_bytes < original_objective_bytes
 
@@ -1913,7 +1929,12 @@ def test_review_table_flagged_upstream_deposits_fail_no_coating_gate(
     assert not coating.feasible
     assert coating.status == "warning"
     assert coating.authoritative is False
-    reason = coating.status_payload["coating_violation_reasons"][0]
+    from simulator.optimize.physics import _expand_coating_records
+
+    reason = _expand_coating_records(
+        coating.status_payload,
+        "coating_violation_reasons",
+    )[0]
     assert reason["reason"] == "positive_upstream_wall_deposit"
     assert reason["species"] == species
     assert reason["deposit_kg_per_campaign"] == pytest.approx(deposit_kg)

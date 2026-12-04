@@ -693,6 +693,7 @@ def test_store_rejects_json_column_over_limit_before_sqlite_insert(
         store.store(spec, scored, created_at="2026-07-06T00:00:00Z")
 
     reasons = " ".join(exc_info.value.reasons)
+    assert "result_column_payload_too_large" in reasons
     assert "column=objectives" in reasons
     assert "size_bytes=" in reasons
     assert store.lookup(spec) is None
