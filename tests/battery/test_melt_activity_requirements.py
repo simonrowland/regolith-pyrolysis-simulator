@@ -775,7 +775,17 @@ def test_reference_mismatch_names_the_missing_quantity():
     )
     assert "missing infinite-dilution activity coefficient for Na2O" in one_weight
     solid = _clause(ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "Na2O")
-    assert "missing JANAF fusion table pair for Na2O" in solid
+    assert (
+        "fusion bridge requires component_basis equal to the formula; "
+        "basis oxide is not Na2O"
+    ) in solid
+    assert "missing JANAF fusion table pair for Na2O" not in solid
+    # K2O has crystal table K-012 and no liquid table, so it is outside the
+    # JANAF fusion pair map. The missing-pair sentence stays on this row.
+    unpaired = _clause(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "K2O"
+    )
+    assert "missing JANAF fusion table pair for K2O" in unpaired
     owned = _clause(
         ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "SiO2", "SiO2"
     )
