@@ -3433,12 +3433,21 @@ def _pt1_table_columns(conn: sqlite3.Connection, table: str) -> tuple[str, ...]:
     return tuple(str(info["name"]) for info in table_info)
 
 
-def _pt1_sql_projection(columns: Iterable[str]) -> str:
+def _pt1_sql_projection(
+    columns: Iterable[str],
+    *,
+    available_columns: Iterable[str] | None = None,
+) -> str:
+    available = None if available_columns is None else set(available_columns)
     return ", ".join(
         (
-            f'CAST("{column}" AS BLOB) AS "{column}"'
-            if column == "law_disclosures_json"
-            else f'"{column}"'
+            f'NULL AS "{column}"'
+            if available is not None and column not in available
+            else (
+                f'CAST("{column}" AS BLOB) AS "{column}"'
+                if column == "law_disclosures_json"
+                else f'"{column}"'
+            )
         )
         for column in columns
     )
@@ -3600,7 +3609,8 @@ def _validate_pt1_structural_integrity(
         )
 
     repair_notices_json = _row_repair_notices(row)
-    decode_repair_notices_json(repair_notices_json)
+    if scope == "full" or payload_codec_is_current:
+        decode_repair_notices_json(repair_notices_json)
     law_disclosures = _law_disclosures_from_json(
         row.get("law_disclosures_json"),
         invalid_json_is_corrupt=True,
@@ -5341,55 +5351,22 @@ class PT1PersistentEquilibriumStore:
             tables.append(read_only_table)
         for table in tables:
             table_columns = set(_pt1_table_columns(conn, table))
-            repair_column = (
-                "repair_notices_json"
-                if "repair_notices_json" in table_columns
-                else "NULL"
+            optional_index_columns = set(_pt1_physics_index_column_names())
+            columns = tuple(
+                column
+                for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+                if column not in optional_index_columns
             )
-            law_column = (
-                _pt1_sql_projection(("law_disclosures_json",))
-                if "law_disclosures_json" in table_columns
-                else 'NULL AS "law_disclosures_json"'
-            )
-            codec_version_column = (
-                "payload_codec_version"
-                if "payload_codec_version" in table_columns
-                else "NULL"
-            )
-            key_checksum_column = (
-                "key_sha256" if "key_sha256" in table_columns else "NULL"
-            )
-            payload_checksum_column = (
-                "payload_sha256"
-                if "payload_sha256" in table_columns
-                else "NULL"
-            )
-            columns = [
-                "key_hash",
-                "artifact",
-                "store_schema_version",
-                "request_schema_version",
-                f"{key_checksum_column} AS key_sha256",
-                f"{payload_checksum_column} AS payload_sha256",
-                f"{codec_version_column} AS payload_codec_version",
-                "key_bytes",
-                "payload_bytes",
-                "code_version",
-                "corpus_version",
-                "engine_version",
-                "data_digests_json",
-                "created_at",
-                "git_dirty",
-                f"{repair_column} AS repair_notices_json",
-                law_column,
-            ]
             if include_source_indexes:
-                columns.extend(
-                    f'"{column}"'
+                columns += tuple(
+                    column
                     for column in _pt1_physics_index_column_names()
                     if column in table_columns
                 )
-            selected_columns = ",\n                        ".join(columns)
+            selected_columns = _pt1_sql_projection(
+                columns,
+                available_columns=table_columns,
+            )
             row = conn.execute(
                 f"""
                 SELECT {selected_columns}
