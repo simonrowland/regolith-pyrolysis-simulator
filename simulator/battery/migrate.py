@@ -28218,6 +28218,15 @@ class Migrator:
             if method.is_value
             else (experiment.method if experiment is not None else method)
         )
+        if (
+            q_token in MELT_ACTIVITY_QUANTITIES
+            and effective_method.is_value
+            and effective_method.value is MethodToken.STATIC_EQUILIBRIUM
+        ):
+            # Preserve the existing source phase_label for static activity rows.
+            activity_phase_role = _phase_role_token(values.get("phase_label"))
+            if activity_phase_role is not None:
+                ident_kwargs["phase_role"] = State.of(activity_phase_role)
         validity_notices: list[Notice] = []
         if (
             q_token is Quantity.P_SAT

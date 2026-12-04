@@ -435,7 +435,7 @@ class QuenchDirection(StrEnum):
 
 
 class PhaseRole(StrEnum):
-    """Printed phase role on a phase-composition row.
+    """Printed phase role of the observed sample.
 
     Thermodynamic ``Phase`` cannot separate melt, slag, metal, and matte:
     those are often all liquid. The role is the identity axis.
