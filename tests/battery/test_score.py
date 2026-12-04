@@ -6552,7 +6552,11 @@ def test_ruled_unverified_apparatus_band_is_flagged_and_out_of_all_headlines(
         mutation.setattr(
             score_module,
             "_classify_flagged_notice_facts",
-            lambda _notices: (),
+            # Mirror the real keyword-only signature exactly (no **kwargs), so a
+            # future classifier input fails this probe loudly instead of being
+            # swallowed. The flag's own effect on the strata is pinned by
+            # test_janaf_conversion_sigma_confidence_flag_reaches_scored_rows.
+            lambda _notices, *, conversion_sigma_confidence_unstated=None: (),
         )
         with pytest.raises(AssertionError):
             assert headline_n("measured", context) == 0
