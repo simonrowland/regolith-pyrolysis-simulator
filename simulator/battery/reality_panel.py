@@ -419,16 +419,20 @@ class _RealityPanelIdentityResolver:
                     )
 
     def _sources_for_identifier(self, value: str) -> tuple[str, ...]:
-        source_ids = list(self.observation_sources.get(value, ()))
+        source_ids = self.observation_sources.get(value, ())
+        if source_ids:
+            return source_ids
+        # Series-point ids need the existing parent lookup when the point itself
+        # is not one of the catalog's indexed observation identities.
         observation = self._reference_observation(self.observations, value)
         source_id = (
             observation.get("source_id")
             if isinstance(observation, Mapping)
             else getattr(observation, "source_id", None)
         )
-        if isinstance(source_id, str) and source_id and source_id not in source_ids:
-            source_ids.append(source_id)
-        return tuple(source_ids)
+        if isinstance(source_id, str) and source_id:
+            return (source_id,)
+        return ()
 
     def source_ids(
         self,

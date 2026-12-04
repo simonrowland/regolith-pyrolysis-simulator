@@ -59,18 +59,6 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"compilation comparison sidecar does not exist: {sidecar}")
 
     loaded = load_pins(args.pins)
-    compilation_channels = {
-        channel.value for channel in PIN_COMPILATION_CHANNEL_ENGINES
-    }
-    pins = tuple(
-        record
-        for record in loaded["pin_band_records"]
-        if not record.tombstone
-        and record.centre is not None
-        and record.pin_band_value is not None
-        and record.key.rsplit("::", 1)[-1] in compilation_channels
-    )
-    comparisons: list[dict[str, str]] = []
     comparison_rows = tuple(iter_compilation_comparisons_jsonl(sidecar))
     observations = _load_reality_panel_observation_catalog(
         ROOT, additional_sources=None
@@ -78,6 +66,23 @@ def main(argv: list[str] | None = None) -> int:
     resolver = _build_identity_resolver(
         observations, comparison_rows=comparison_rows
     )
+    compilation_channels = {
+        channel.value for channel in PIN_COMPILATION_CHANNEL_ENGINES
+    }
+    # Keep unresolved pins in the totals; pin_failures strips their details
+    # through this same catalog-backed resolver.
+    pins = tuple(
+        record
+        for record in loaded["pin_band_records"]
+        if not record.tombstone
+        and record.centre is not None
+        and record.pin_band_value is not None
+        and (
+            record.key.rsplit("::", 1)[-1] in compilation_channels
+            or not resolver.source_ids(record)
+        )
+    )
+    comparisons: list[dict[str, str]] = []
     failures = pin_failures(
         load_residuals_jsonl(args.residuals),
         pins,

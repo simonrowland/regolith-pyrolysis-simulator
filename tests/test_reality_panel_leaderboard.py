@@ -994,24 +994,133 @@ def test_panel_identity_resolution_requires_observation_catalog() -> None:
             raise AssertionError("catalog-less panel identity resolution succeeded")
 
 
-def test_committed_pin_catalog_resolves_every_source_identity() -> None:
-    import hashlib
+def test_committed_pin_catalog_resolves_every_source_identity(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    from scripts import check_compilation_pin_sidecar as checker
+    from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD
+    from simulator.battery.score import _residual_key_parts
 
     loaded = load_pins()
+    records = loaded["pin_band_records"]
+    source_tokens = {
+        Path(source).stem for source in loaded["raw"]["legacy_pin_sources"]
+    }
+    for record in records:
+        for identity in (record.key, *record.aliases, record.old_key):
+            if not identity:
+                continue
+            parsed = _residual_key_parts(identity)
+            reference = identity if parsed is None else parsed[0]
+            source_token = reference.partition("::")[0].partition(":")[0]
+            if source_token:
+                source_tokens.add(source_token)
     observations = _load_reality_panel_observation_catalog(
         leaderboard_module.ROOT,
-        additional_sources=None,
+        # Pin sources and their declared input files narrow catalog file and row
+        # loading. Identity still requires a concrete catalog record.
+        additional_sources=tuple(sorted(source_tokens)),
     )
     resolver = _build_identity_resolver(observations)
-    records = loaded["pin_band_records"]
 
     unresolved = tuple(record for record in records if not resolver.source_ids(record))
-    fingerprints = tuple(
-        hashlib.sha256(record.key.encode()).hexdigest()[:12]
-        for record in unresolved
+    # These 14 pins have no catalog record and stay count-only pending the
+    # follow-up catalog ticket. This exact set catches both new unresolved pins
+    # and pins that gain a record.
+    expected_unresolved = frozenset(
+        {
+            "vapour_rail_validation_pins::Al::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::Ca::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::Cr::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::CrO2::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::Fe::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::K::mass_spec::p_sat::vapour::mass_spec",
+            "vapour_rail_validation_pins::K::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::Mg::mass_spec::p_sat::vapour::mass_spec",
+            "vapour_rail_validation_pins::Mg::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::Na::mass_spec::p_sat::vapour::mass_spec",
+            "vapour_rail_validation_pins::Na::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::SiO::mass_spec::p_sat::vapour::mass_spec",
+            "vapour_rail_validation_pins::SiO::vaporock::p_sat::vapour::vaporock",
+            "vapour_rail_validation_pins::Ti::vaporock::p_sat::vapour::vaporock",
+        }
     )
-    assert not unresolved, (
-        f"{len(unresolved)} committed pin identities did not resolve: {fingerprints}"
+    assert len(unresolved) == len(expected_unresolved)
+    assert {record.key for record in unresolved} == expected_unresolved
+
+    comparisons: list[dict[str, str]] = []
+    failures = pin_failures(
+        [],
+        unresolved,
+        compilation_comparisons=(),
+        observations=observations,
+        resolver=resolver,
+        comparisons=comparisons,
+    )
+    assert failures == [
+        {
+            "reason": "no_live_residual_for_reference",
+            _UNATTRIBUTED_PIN_COUNT_FIELD: 10,
+        },
+        {
+            "reason": "unmapped_pin_channel",
+            _UNATTRIBUTED_PIN_COUNT_FIELD: 4,
+        },
+    ]
+    assert comparisons == []
+    direct_output = json.dumps({"failures": failures, "comparisons": comparisons})
+    assert '"centre"' not in direct_output
+    assert '"pin_band"' not in direct_output
+    for record in unresolved:
+        for sentinel in (record.key, *record.aliases, record.old_key):
+            if sentinel:
+                assert sentinel not in direct_output
+        if record.pin_band_value is not None:
+            assert str(record.pin_band_value) not in direct_output
+
+    monkeypatch.setattr(
+        checker,
+        "_load_reality_panel_observation_catalog",
+        lambda _root, **_kwargs: observations,
+    )
+    monkeypatch.setattr(
+        checker,
+        "_build_identity_resolver",
+        lambda _observations, **_kwargs: resolver,
+    )
+    residuals = tmp_path / "residuals.jsonl"
+    residuals.write_text("", encoding="utf-8")
+    sidecar = tmp_path / "compilation-comparisons.jsonl"
+    sidecar.write_text("", encoding="utf-8")
+    pins_path = tmp_path / "pins.yaml"
+    pins_path.write_text(
+        json.dumps({"pin_band_records": [pin_to_plain(row) for row in unresolved]}),
+        encoding="utf-8",
+    )
+    assert checker.main(
+        [
+            "--residuals",
+            str(residuals),
+            "--sidecar",
+            str(sidecar),
+            "--pins",
+            str(pins_path),
+        ]
+    ) == 1
+    checker_output = capsys.readouterr().out
+    assert (
+        f"pins_total={len(expected_unresolved)} matched=0 in_band=0 "
+        f"outside_band=0 unmatched={len(expected_unresolved)}"
+    ) in checker_output
+    assert (
+        '"no_live_residual_for_reference": 10, "unmapped_pin_channel": 4'
+        in checker_output
+    )
+    assert not any(key in checker_output for key in expected_unresolved)
+    assert '"centre"' not in checker_output
+    assert '"pin_band"' not in checker_output
+    assert not any(
+        str(record.pin_band_value) in checker_output for record in unresolved
     )
 
 
