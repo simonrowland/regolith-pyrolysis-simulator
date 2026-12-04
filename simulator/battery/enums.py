@@ -705,6 +705,26 @@ class ResidualStatus(StrEnum):
     MISMATCH = "mismatch"
     NO_BAND = "no_band"
     REFUSED = "refused"
+    EXCLUDED = "excluded"
+
+
+class ResidualExclusionKind(StrEnum):
+    DEFINITIONAL_IDENTITY = "definitional-identity"
+
+
+_RESIDUAL_STATUS_BUCKET = {
+    ResidualStatus.MATCH: "numeric",
+    ResidualStatus.MISMATCH: "numeric",
+    ResidualStatus.NO_BAND: "numeric",
+    ResidualStatus.REFUSED: "refused",
+    ResidualStatus.EXCLUDED: "excluded",
+}
+
+
+def residual_status_bucket(status: ResidualStatus) -> str:
+    """Exhaustive status family used by scoring, validation, and reporting."""
+
+    return _RESIDUAL_STATUS_BUCKET[status]
 
 
 def residual_status_token(status: object) -> ResidualStatus | None:

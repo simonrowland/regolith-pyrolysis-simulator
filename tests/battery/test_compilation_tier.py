@@ -42,6 +42,7 @@ from simulator.battery.enums import (
     QUANTITY_UNITS,
     RefusalReason,
     ResidualStatus,
+    residual_status_bucket,
     SourceRelation,
     UncertaintyKind,
     ValueKind,
@@ -57,6 +58,8 @@ from simulator.battery.identity import (
 )
 from simulator.battery.records import (
     Composition,
+    Reaction,
+    ReactionTerm,
     SourceFile,
     SourceFiles,
     Species,
@@ -88,6 +91,30 @@ from tests.engine_availability import (
 _PRINTED_DFG = Decimal("-3.886")
 _PRINTED_LOGK = Decimal("0.092")
 _T = Decimal("2200")
+
+
+def _element_identity(
+    formula: str,
+    element: str,
+    phase: Phase,
+    quantity: Quantity,
+    temperature_K: Decimal,
+):
+    species = Species(formula, phase)
+    return replace(
+        F.o2_identity(temperature_K),
+        quantity=quantity,
+        species=species,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(species, Fraction(1)),
+                    ReactionTerm(species, Fraction(-1)),
+                )
+            )
+        ),
+        formation_elements=State.of(((element, species),)),
+    )
 
 
 def _na2o_liquid(quantity: Quantity = Quantity.DELTA_FG):
@@ -379,6 +406,265 @@ def _context(*observations, works=None, experiments=None, origins=None):
         extract_review={obs.source_id or "": None for obs in observations},
         hostname="test",
     )
+
+
+@pytest.mark.parametrize(
+    ("formula", "element", "phase", "quantity", "temperature_K", "engine"),
+    [
+        (
+            "O2", "O", Phase.G, Quantity.DELTA_FG, Decimal("298.15"),
+            Engine.NASA_CEA_9,
+        ),
+        (
+            "W", "W", Phase.CR, Quantity.LOG10_KF, Decimal("298.15"),
+            Engine.INTERNAL_ANALYTICAL,
+        ),
+    ],
+    ids=("o2_g_delta_fg", "w_cr_log10_kf"),
+)
+def test_definitional_elemental_formation_is_a_typed_exclusion(
+    formula, element, phase, quantity, temperature_K, engine
+):
+    from simulator.battery.enums import ResidualExclusionKind
+
+    identity = _element_identity(
+        formula, element, phase, quantity, temperature_K
+    )
+    observation = F.observation(
+        f"defzero-{formula}-{quantity.value}", "exp-1", identity, Decimal(0)
+    )
+    attempt = predict_thermo_attempt(engine, observation)
+    assert attempt.exclusion is not None
+    assert attempt.exclusion.kind is ResidualExclusionKind.DEFINITIONAL_IDENTITY
+    assert attempt.exclusion.reaction == (
+        f"{formula}({phase.value}) -> {formula}({phase.value})"
+    )
+    assert "reference state" in attempt.exclusion.reason
+
+    residual, _ = compile_residual(
+        observation,
+        engine,
+        context=_context(observation),
+        comparison_ids=set(),
+    )
+    assert residual.status is ResidualStatus.EXCLUDED
+    assert residual.exclusion == attempt.exclusion
+    assert residual.numeric is None
+    assert residual.refusal is None
+    from simulator.battery.migrate import to_plain
+
+    payload = to_plain(residual)
+    assert isinstance(payload, dict)
+    assert payload["status"] == ResidualStatus.EXCLUDED.value
+    exclusion_payload = payload.get("exclusion")
+    assert isinstance(exclusion_payload, dict)
+    assert exclusion_payload["kind"] == "definitional-identity"
+    assert exclusion_payload["reaction"] == attempt.exclusion.reaction
+
+
+@pytest.mark.parametrize(
+    (
+        "formula",
+        "element",
+        "phase",
+        "temperature_K",
+        "element_reference",
+        "reference_coefficient",
+    ),
+    [
+        (
+            "Na", "Na", Phase.G, Decimal("1000"), Species("Na", Phase.L),
+            Fraction(-1),
+        ),
+        (
+            "O", "O", Phase.G, Decimal("298.15"), Species("O2", Phase.G),
+            Fraction(-1, 2),
+        ),
+    ],
+    ids=("na_g_below_boiling", "o_g_atom"),
+)
+def test_nonreference_elemental_phase_is_not_definitional(
+    formula,
+    element,
+    phase,
+    temperature_K,
+    element_reference,
+    reference_coefficient,
+):
+    identity = _element_identity(
+        formula, element, phase, Quantity.DELTA_FG, temperature_K
+    )
+    target = identity.species
+    identity = replace(
+        identity,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(target, Fraction(1)),
+                    ReactionTerm(element_reference, reference_coefficient),
+                )
+            )
+        ),
+    )
+    observation = F.observation(
+        f"not-defzero-{formula}", "exp-1", identity, Decimal(0)
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.exclusion is None
+    assert attempt.value is not None
+    observation = replace(observation, value=Value.point_of(attempt.value))
+    residual, _ = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=_context(observation),
+        comparison_ids=set(),
+    )
+    assert residual.numeric is not None
+    assert residual.status is not ResidualStatus.EXCLUDED
+
+
+def test_same_element_reaction_with_different_phase_is_not_definitional():
+    identity = _element_identity(
+        "W", "W", Phase.CR, Quantity.DELTA_FG, Decimal("298.15")
+    )
+    target = identity.species
+    identity = replace(
+        identity,
+        reaction=State.of(
+            Reaction(
+                (
+                    ReactionTerm(target, Fraction(1)),
+                    ReactionTerm(Species("W", Phase.L), Fraction(-1)),
+                )
+            )
+        ),
+    )
+    observation = F.observation(
+        "w-cr-from-liquid-is-not-definitional",
+        "exp-1",
+        identity,
+        Decimal(0),
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, observation)
+    assert attempt.exclusion is None
+    assert attempt.value is not None
+
+
+@pytest.mark.parametrize("quantity", (Quantity.CP, Quantity.S))
+def test_definitional_species_nonformation_thermo_remains_scored(quantity):
+    identity = replace(
+        _gas_thermo("O2", quantity, Decimal("298.15")),
+        reaction=State.not_applicable("not a formation quantity"),
+    )
+    predicted = F.observation(
+        f"o2-{quantity.value}-298", "exp-1", identity, Decimal(0)
+    )
+    attempt = predict_thermo_attempt(Engine.NASA_CEA_9, predicted)
+    assert attempt.exclusion is None
+    assert attempt.value is not None
+    observation = replace(predicted, value=Value.point_of(attempt.value))
+    residual, _ = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=_context(observation),
+        comparison_ids=set(),
+    )
+    assert residual.numeric is not None
+    assert residual.status is not ResidualStatus.EXCLUDED
+
+
+def test_definitional_count_is_out_of_per_rail_headline_denominator():
+    observation = F.observation(
+        "defzero-o2-headline",
+        "exp-1",
+        _element_identity(
+            "O2", "O", Phase.G, Quantity.DELTA_FG, Decimal("298.15")
+        ),
+        Decimal(0),
+    )
+    context = _context(observation)
+    residual, _ = compile_residual(
+        observation,
+        Engine.NASA_CEA_9,
+        context=context,
+        comparison_ids=set(),
+    )
+    matching = [
+        row
+        for row in headline_rows(
+            (residual,),
+            context=context,
+            tier="compilation",
+            engines=(Engine.NASA_CEA_9,),
+        )
+        if row["rail"] == residual.rail.value
+        and row["engine"] == Engine.NASA_CEA_9.value
+    ]
+    assert matching
+    assert sum(row["n_definitional"] for row in matching) == 1
+    assert sum(row["n_candidates"] for row in matching) == 0
+    assert sum(row["n_refused"] for row in matching) == 0
+    assert sum(row["n_scored"] for row in matching) == 0
+
+
+def test_residual_status_bucket_exhaustively_classifies_every_status():
+    from simulator.battery.score import _legacy_bucket, numeric_comparison_available
+
+    expected = {
+        ResidualStatus.MATCH: "numeric",
+        ResidualStatus.MISMATCH: "numeric",
+        ResidualStatus.NO_BAND: "numeric",
+        ResidualStatus.REFUSED: "refused",
+        ResidualStatus.EXCLUDED: "excluded",
+    }
+    assert set(expected) == set(ResidualStatus)
+    assert {
+        status: residual_status_bucket(status) for status in ResidualStatus
+    } == expected
+    assert not numeric_comparison_available(ResidualStatus.EXCLUDED)
+    assert _legacy_bucket(
+        {
+            "status": ResidualStatus.EXCLUDED.value,
+            "score_eligible": True,
+            "numeric": {"value": "0"},
+        }
+    ) == "excluded"
+
+
+def test_nasa9_fit_definitional_counts_are_not_refusals():
+    from simulator.battery.score_report_data import nasa9_fit_comparison_report_data
+
+    data = nasa9_fit_comparison_report_data(
+        (
+            {
+                "comparison_channel": "nasa9_fit:nasa-cea-9",
+                "quantity": Quantity.DELTA_FG.value,
+                "status": ResidualStatus.EXCLUDED.value,
+                "value": None,
+                "exclusion": {"kind": "definitional-identity"},
+            },
+            {
+                "comparison_channel": "nasa9_fit:nasa-cea-9",
+                "quantity": Quantity.DELTA_FG.value,
+                "status": ResidualStatus.REFUSED.value,
+                "value": None,
+                "refusal_reason": "unsupported",
+            },
+        )
+    )
+    assert data.counts == (("nasa-cea-9", "delta_fG", 2, 0, 1, 1),)
+    assert len(data.refusals) == 1
+
+
+def test_legacy_residual_serialization_omits_optional_exclusion():
+    from simulator.battery.migrate import to_plain
+
+    residual = F.residual(
+        "legacy-residual", "legacy-observation", status=ResidualStatus.MATCH
+    )
+    payload = to_plain(residual)
+    assert isinstance(payload, dict)
+    assert "exclusion" not in payload
 
 
 class _CpuTimerProbeBackend:

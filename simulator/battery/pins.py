@@ -647,6 +647,18 @@ def _pin_failures_from_live(
             live = matches[0]
         source_engine = live.engine or engine
         source = "unknown" if source_engine is None else source_engine.value
+        if live.status is ResidualStatus.EXCLUDED:
+            if record.expected_outcome == ResidualStatus.EXCLUDED.value:
+                continue
+            failures.append(
+                {
+                    **base,
+                    "reason": "unexpected_definitional_exclusion",
+                    "live": live.status.value,
+                    "source": source,
+                }
+            )
+            continue
         if live.status.value != record.expected_outcome:
             if record.expected_outcome == ResidualStatus.REFUSED.value:
                 if live.status is ResidualStatus.REFUSED:
