@@ -15214,14 +15214,15 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         capacity = self._c0_pipe_capacity_kg_hr(inlet)
         if demand <= capacity:
             return evap_flux
-        # No solid host returns this flux object, and the scale below
-        # folds debit-floor dust onto one species. Copy the measured
-        # split first. Premise: mass capacity is proportional to the
-        # mole-weighted molar mass. Algebra: a uniform scale of this
-        # split has that same mass, so the later estimate returns this
-        # capacity when its total is this capacity. The folded snapshot
-        # is a different mixture and must not be that estimate's inlet.
-        # Units kg/h. Limit: a non-positive scaled inlet leaves no pin.
+        # No solid host returns this flux object. Copy the measured
+        # split first. Premise: the cap is a mass-transport limit on
+        # the measured mixture, and conductance follows that mixture's
+        # molar mass. Algebra: a uniform scale of this split totals the
+        # measured capacity. The ledger then withholds species that
+        # cannot commit. That subset is a different mixture, so the
+        # later estimate keeps reading this split. The pin does not
+        # move withheld mass onto another species. Units kg/h. Limit:
+        # a non-positive scaled inlet leaves no pin.
         measured = {
             str(species): float(rate)
             for species, rate in inlet.species_kg_hr.items()
@@ -15269,14 +15270,28 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         species: str,
         rate_kg_hr: float,
         floor_kg_hr: float,
+        subfloor_legs_kg: dict[str, float] | None = None,
     ) -> bool:
         """True when this vapour's parent debit and oxygen leg both clear.
 
         The transition provider withholds the species when any positive
         coupled leg is at or below ``floor_kg_hr``. The oxygen coproduct
         is ``rate * O2_per_product``. A zero oxygen term is not a leg.
+        ``subfloor_legs_kg``, when given, receives each positive leg that
+        fails the floor. The boolean is the withhold decision.
         """
+
+        def _note(name: str, kg: float) -> None:
+            if (
+                subfloor_legs_kg is not None
+                and math.isfinite(kg)
+                and kg > 0.0
+                and kg <= floor_kg_hr
+            ):
+                subfloor_legs_kg[name] = float(kg)
+
         if not math.isfinite(rate_kg_hr) or rate_kg_hr <= floor_kg_hr:
+            _note("vapor_rate", rate_kg_hr)
             return False
         vapors = getattr(self, "vapor_pressures", None) or {}
         sp_data = {}
@@ -15296,12 +15311,44 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             o2_per = float(stoich.get("O2_per_product_kg", 0.0) or 0.0)
         except (TypeError, ValueError):
             return False
-        if rate_kg_hr * oxide_per <= floor_kg_hr:
-            return False
+        oxide_kg = rate_kg_hr * oxide_per
         oxygen_kg = abs(rate_kg_hr * o2_per)
+        if oxide_kg <= floor_kg_hr:
+            _note("parent_oxide", oxide_kg)
         if oxygen_kg > 0.0 and oxygen_kg <= floor_kg_hr:
+            _note("oxygen_coproduct", oxygen_kg)
+        if oxide_kg <= floor_kg_hr or (
+            oxygen_kg > 0.0 and oxygen_kg <= floor_kg_hr
+        ):
             return False
         return True
+
+    def _flag_c0_pipe_cap_withheld(
+        self,
+        withheld: Mapping[str, Mapping[str, Any]],
+    ) -> None:
+        """Record scaled kg/h the commit floor withheld from this cap.
+
+        Same record as an evaporation transition withheld for a coupled
+        leg at or below the floor. The mass stays off every other species.
+        """
+        if not withheld:
+            return
+        flux_diagnostic = getattr(
+            self, "_last_evaporation_flux_diagnostic", None
+        )
+        if not isinstance(flux_diagnostic, dict):
+            return
+        flagged = flux_diagnostic.setdefault(
+            "coupled_stoichiometric_leg_floor", {}
+        )
+        if not isinstance(flagged, dict):
+            return
+        for species, record in withheld.items():
+            flagged[str(species)] = {
+                "rate_kg_hr": float(record["rate_kg_hr"]),
+                "subfloor_legs_kg": dict(record.get("subfloor_legs_kg") or {}),
+            }
 
     def _scale_c0_joint_release(
         self,
@@ -15334,17 +15381,14 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     scaled_accounts[str(account)] = species_scaled
             return scaled_accounts
 
-        # Premise: the ledger commits a vapour only when the parent-oxide
-        # debit and every positive oxygen leg clear 1e-12 kg. A vapour
-        # rate above that floor can still carry an O2 leg under it, and
-        # the transition is withheld. Several withheld rates sum past
-        # the floor, so the admitted total misses pipe capacity.
-        # Algebra: move that sum onto the largest admitted species.
-        # The admitted total stays the uniform scale of the measured
-        # inlet. Do not multiply by M_after/M_before: that ratio is the
-        # conductance of the folded mixture, a second capacity. The
-        # later estimate reads the pre-fold split. Units kg/h. Limit:
-        # no admitted species leaves the scaled flux.
+        # Premise: the cap is a mass-transport limit on the measured
+        # mixture. The commit floor is a ledger limit. A scaled vapour
+        # cannot commit when its parent debit or a positive oxygen leg
+        # is at or below 1e-12 kg. Algebra: withhold that rate and record
+        # its kg/h. Do not add it to another species. The admitted total
+        # is the uniform scale minus the withheld dust, so it sits at or
+        # under capacity. Units kg/h. Limit: nothing admitted leaves the
+        # flux empty, and every withheld rate is on the flag.
         floor_kg_hr = _vapour_debit_floor_kg_hr()
         scaled_rates: dict[str, float] = {}
         for species, rate in evap_flux.species_kg_hr.items():
@@ -15352,21 +15396,21 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             if math.isfinite(amount) and amount > 0.0:
                 scaled_rates[str(species)] = amount
         kept: dict[str, float] = {}
-        dust_kg_hr = 0.0
+        withheld: dict[str, dict[str, Any]] = {}
         for species, rate in scaled_rates.items():
-            if self._c0_vapor_clears_commit_floor(species, rate, floor_kg_hr):
+            legs: dict[str, float] = {}
+            if self._c0_vapor_clears_commit_floor(
+                species, rate, floor_kg_hr, legs
+            ):
                 kept[species] = rate
             else:
-                dust_kg_hr += rate
-        if dust_kg_hr > 0.0 and kept:
-            largest = max(kept, key=kept.get)
-            kept[largest] += dust_kg_hr
-            evap_flux.species_kg_hr = kept
-        elif kept:
-            evap_flux.species_kg_hr = kept
-        else:
-            evap_flux.species_kg_hr = scaled_rates
+                withheld[species] = {
+                    "rate_kg_hr": float(rate),
+                    "subfloor_legs_kg": dict(legs),
+                }
+        evap_flux.species_kg_hr = kept
         evap_flux.update_totals()
+        self._flag_c0_pipe_cap_withheld(withheld)
         # Same scale on the supply map, without the 1e-15 debit floor.
         self._scale_wall_supply_computed(scale)
         pending = getattr(self, "_subsolidus_pending_release", None)
@@ -16548,10 +16592,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             evap_flux.total_kg_hr > 0
             or bool(evap_flux.carrier_authority_by_species)
         ):
-            # The pinned inlet is the pre-fold mixture at the measured
-            # capacity. Estimating the folded snapshot here is a second
-            # binding: its molar mass is not the mixture that set the
-            # capacity, so demand exceeds the recomputed conductance.
+            # The pinned inlet is the measured mixture at its capacity.
+            # The ledger omits species below the commit floor. Estimating
+            # that subset here is a second binding: its molar mass is not
+            # the mixture that set the capacity.
             configure_flux = (
                 inlet_flux
                 if getattr(self, "_c0_pipe_cap_transport_kg_hr", None)

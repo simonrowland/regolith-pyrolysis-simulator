@@ -1216,6 +1216,15 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     assert alo_offgas == pytest.approx(
         snapshot.evap_flux.species_kg_hr["AlO"], rel=1.0e-9, abs=0.0
     )
+    # The condensed parcel is at or below the floor, so the route does
+    # not book it. The flag is that unbooked kg. The vapour still leaves
+    # on the bleed, which the offgas assert above already checks.
+    alo_unbooked = (
+        getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
+    ).get("subfloor_condensation_unbooked", {}).get("AlO")
+    assert isinstance(alo_unbooked, dict)
+    assert alo_unbooked.get("reason_skipped") == "below numerical floor"
+    assert 0.0 <= float(alo_unbooked["condensed_kg"]) <= 1.0e-12
     assert sim.atom_ledger.project_account_kg("terminal.offgas").get(
         "Ca", 0.0
     ) > 0.0
@@ -1252,8 +1261,9 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     snapshot = sim.step()
 
     # Default-off skips the optional shadow. This step still hits the
-    # mandatory C0 pipe cap: one estimate is over capacity, and the
-    # admitted release matches that estimate within the flux floor.
+    # mandatory C0 pipe cap: one estimate is over capacity. Admitted
+    # release plus withheld kg/h equals that capacity. Admitted release
+    # does not.
     binding = [
         call
         for call in transport_calls
@@ -1279,7 +1289,38 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         for species, rate in snapshot.evap_flux.species_kg_hr.items()
         if float(rate) > 0.0
     }
-    assert abs(released_kg_hr - capacity_kg_hr) <= _NONTRIVIAL_FLUX_KG_HR
+    # Same operands as the binding call: its capacity, the committed
+    # flux, and the kg/h the cap flagged instead of relabelling.
+    # One ulp. The 1e-12 floor is not this equality's tolerance.
+    withheld_records = (
+        getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
+    ).get("coupled_stoichiometric_leg_floor") or {}
+    withheld_rates: list[float] = []
+    for species, record in withheld_records.items():
+        assert isinstance(record, dict), species
+        rate = float(record["rate_kg_hr"])
+        assert rate > 0.0, species
+        assert str(species) not in released_species, species
+        withheld_rates.append(rate)
+    withheld_flagged = math.fsum(withheld_rates)
+    # The operands are the committed species rates and the flagged rates,
+    # not a second conductance. fsum is their sum rounded once.
+    assert released_kg_hr <= capacity_kg_hr
+    assert abs(
+        math.fsum((*released_species.values(), *withheld_rates))
+        - capacity_kg_hr
+    ) <= math.ulp(capacity_kg_hr)
+    assert abs(
+        (released_kg_hr + withheld_flagged) - capacity_kg_hr
+    ) <= math.ulp(capacity_kg_hr)
+    # A fold onto the largest admitted species would put that species
+    # above its own scaled share of the measured inlet.
+    scale = capacity_kg_hr / demand_kg_hr
+    for species, released_i in released_species.items():
+        own_share = demand_species.get(species, 0.0) * scale
+        assert released_i <= own_share + 4.0 * math.ulp(
+            max(own_share, released_i)
+        ), species
     assert demand_kg_hr - capacity_kg_hr > _NONTRIVIAL_FLUX_KG_HR
 
     def _committed_vapor_kg(species: str) -> float:

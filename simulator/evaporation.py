@@ -7158,6 +7158,25 @@ class EvaporationMixin:
             },
         )
         if kernel_result.transition is None:
+            # A condensed parcel at or below 1e-12 kg is not booked.
+            # The vapour stays in overhead for the typed bleed. Record
+            # the unbooked parcel. Do not invent a retain. Units kg.
+            skipped = dict(kernel_result.diagnostic or {})
+            if skipped.get("reason_skipped") == "below numerical floor":
+                flux_diagnostic = getattr(
+                    self, "_last_evaporation_flux_diagnostic", None
+                )
+                if isinstance(flux_diagnostic, dict):
+                    unbooked = flux_diagnostic.setdefault(
+                        "subfloor_condensation_unbooked", {}
+                    )
+                    if isinstance(unbooked, dict):
+                        unbooked[str(species)] = {
+                            "condensed_kg": float(
+                                skipped.get("retained_holdup_kg", 0.0) or 0.0
+                            ),
+                            "reason_skipped": "below numerical floor",
+                        }
             return 0.0
 
         diagnostic = dict(kernel_result.diagnostic or {})
