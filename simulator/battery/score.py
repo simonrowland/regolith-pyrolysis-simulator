@@ -217,6 +217,7 @@ from simulator.battery.records import (
     Execution,
     Experiment,
     Located,
+    Locator,
     Notice,
     Observation,
     Residual,
@@ -236,6 +237,8 @@ from simulator.battery.records import (
     polymorph_token,
     Species,
     StandardState,
+    ThermalSchedule,
+    ThermalSetpoint,
     union_notices,
 )
 from simulator.battery.score_report import (
@@ -631,6 +634,7 @@ FLAGGED_STRATUM_LIQUIDUS_POSITION_CONTESTED = "liquidus-position-contested"
 FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
 FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
+FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION = "mass_loss_assumption"
 
 
 @dataclass(frozen=True)
@@ -2523,18 +2527,25 @@ def _cell_apparatus_inference_notices(
 
 def flagged_strata(notices: Sequence[Notice]) -> tuple[str, ...]:
     return _classify_flagged_notice_facts(
-        tuple((notice.kind.value, notice.reason) for notice in notices)
+        tuple(
+            (
+                notice.kind.value,
+                notice.reason,
+                tuple(quantity.value for quantity in notice.affected_quantities),
+            )
+            for notice in notices
+        )
     )
 
 
 def _classify_flagged_notice_facts(
-    notices: Sequence[tuple[str, object]],
+    notices: Sequence[tuple[str, object, tuple[str, ...]]],
 ) -> tuple[str, ...]:
     strata: list[str] = []
-    kinds = {kind for kind, _reason in notices}
+    kinds = {kind for kind, _reason, _quantities in notices}
     unverified_apparatus = tuple(
         reason
-        for kind, reason in notices
+        for kind, reason, _quantities in notices
         if kind == NoticeKind.UNVERIFIED_APPARATUS.value
     )
     if any(_is_calibration_not_grounded_reason(reason) for reason in unverified_apparatus):
@@ -2544,6 +2555,24 @@ def _classify_flagged_notice_facts(
         for reason in unverified_apparatus
     ):
         strata.append(FLAGGED_STRATUM_UNVERIFIED_APPARATUS)
+    if any(
+        "mass_loss_fraction" in quantities
+        and (
+            kind == NoticeKind.PRESSURE_PROVENANCE_UNKNOWN.value
+            or (
+                kind == NoticeKind.FALLBACK.value
+                and isinstance(reason, str)
+                and reason.startswith(
+                    (
+                        "mass_loss_method_assumption:",
+                        "mass_loss_schedule_assumption:",
+                    )
+                )
+            )
+        )
+        for kind, reason, quantities in notices
+    ):
+        strata.append(FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION)
     if NoticeKind.CELL_MATERIAL_INFERRED.value in kinds:
         strata.append(FLAGGED_STRATUM_CELL_MATERIAL_INFERRED)
     if NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG.value in kinds:
@@ -2554,17 +2583,20 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_OXIDE_FROM_ELEMENT_MASS_PERCENT_COMPOSITION)
     if any(
         _is_source_internally_inconsistent(kind, reason)
-        for kind, reason in notices
+        for kind, reason, _quantities in notices
     ):
         strata.append(FLAGGED_STRATUM_SOURCE_INTERNALLY_INCONSISTENT)
     if NoticeKind.IMCC_COMPLEX_SATURATION.value in kinds:
         strata.append(FLAGGED_STRATUM_IMCC_COMPLEX_SATURATION)
-    if any(_is_fusion_conversion_reason(reason) for _kind, reason in notices):
+    if any(
+        _is_fusion_conversion_reason(reason)
+        for _kind, reason, _quantities in notices
+    ):
         strata.append(FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION)
     if any(
         isinstance(reason, str)
         and reason.startswith(f"{FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED}:")
-        for _kind, reason in notices
+        for _kind, reason, _quantities in notices
     ):
         strata.append(FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED)
     if any(
@@ -2572,13 +2604,13 @@ def _classify_flagged_notice_facts(
         and reason.startswith(
             f"{FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE}:"
         )
-        for _kind, reason in notices
+        for _kind, reason, _quantities in notices
     ):
         strata.append(FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE)
     if any(
         kind == NoticeKind.FIGURE_ONLY.value
         and (reason == "figure_only" or reason.startswith("figure_only:"))
-        for kind, reason in notices
+        for kind, reason, _quantities in notices
     ):
         strata.append(FLAGGED_STRATUM_FIGURE_ONLY)
     if NoticeKind.APPROXIMATE_VALUE.value in kinds:
@@ -10197,6 +10229,37 @@ def total_pressure_bar_for_score(
     return float(_DEFAULT_PRESSURE_BAR), notice, None
 
 
+def _mass_loss_assumption_notices(provenance: object) -> tuple[Notice, ...]:
+    if not isinstance(provenance, Mapping):
+        return ()
+    notices = []
+    for key in ("method_assumption", "pressure_assumption", "schedule_assumption"):
+        assumption = provenance.get(key)
+        if not assumption:
+            continue
+        pressure_assumption = key == "pressure_assumption"
+        reason = str(assumption)
+        if pressure_assumption:
+            reason = reason.removeprefix("mass_loss_total_pressure_assumption: ")
+        notices.append(
+            Notice(
+                kind=(
+                    NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+                    if pressure_assumption
+                    else NoticeKind.FALLBACK
+                ),
+                affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
+                reason=reason,
+                origin=(
+                    "score:predict_with_engine"
+                    if pressure_assumption
+                    else "score:mass_loss_assumption"
+                ),
+            )
+        )
+    return tuple(notices)
+
+
 _IMPLIED_ALPHA_SCORING_KIND = "implied_alpha_from_alpha_times_Gamma"
 _IMPLIED_ALPHA_LOW = Decimal("0.07")
 _IMPLIED_ALPHA_HIGH = Decimal("0.3")
@@ -12575,6 +12638,178 @@ def _predict_phase_row(
     )
 
 
+def _residue_exception_provenance(exc: object) -> dict[str, object]:
+    provenance = getattr(exc, "provenance", None)
+    return dict(provenance) if isinstance(provenance, Mapping) else {}
+
+
+def _markova_mass_loss_schedule_preset(
+    experiment: Experiment | None,
+    observation: Observation,
+    source_document: Mapping[str, Any],
+    temperature_K: float | None,
+) -> Experiment | None:
+    """Build the Markova step schedule from its table grid for this row."""
+    if (
+        observation.source_id != "kems-026-markova-1984"
+        or experiment is None
+        or temperature_K is None
+    ):
+        return experiment
+
+    sample_id = str(experiment.experiment_id).rsplit("::", 1)[-1]
+    if sample_id not in {"V", "VI"}:
+        return experiment
+
+    method_context = next(
+        (
+            context
+            for block in (source_document.get("species") or {}).values()
+            if isinstance(block, Mapping)
+            for context in block.get("context", ()) or ()
+            if isinstance(context, Mapping)
+            if context.get("observation_id")
+            == "markova_1984_kems_method_stepwise_heating"
+        ),
+        None,
+    )
+    method_values = None if method_context is None else method_context.get("values")
+    step_duration_min = (
+        method_values.get("step_duration_min")
+        if isinstance(method_values, Mapping)
+        else None
+    )
+    if not isinstance(step_duration_min, (int, float)) or step_duration_min <= 0:
+        return experiment
+
+    table = next(
+        (
+            row
+            for block in (source_document.get("species") or {}).values()
+            if isinstance(block, Mapping)
+            for row in block.get("observations", ()) or ()
+            if isinstance(row, Mapping)
+            and row.get("observation_id", "").startswith(
+                "markova_1984_table2_residual_melt_"
+            )
+            and isinstance(row.get("values"), Mapping)
+            and row["values"].get("composition_id") == sample_id
+        ),
+        None,
+    )
+    if table is None:
+        return experiment
+
+    series = table["values"].get("series") or ()
+    # The T=0 row is the initial charge, not a run temperature or a hold.
+    printed_steps = [
+        row
+        for row in series
+        if isinstance(row, Mapping)
+        and isinstance(row.get("T_C"), (int, float))
+        and float(row["T_C"]) > 0.0
+        and isinstance(row.get("mass_loss_pct"), (int, float))
+    ]
+    target_C = float(temperature_K) - 273.15
+    target_index = next(
+        (
+            index
+            for index, row in enumerate(printed_steps)
+            if math.isclose(float(row["T_C"]), target_C, abs_tol=0.01)
+        ),
+        None,
+    )
+    if target_index is None:
+        return experiment
+    printed_steps = printed_steps[: target_index + 1]
+    if any(
+        float(right["T_C"]) <= float(left["T_C"])
+        for left, right in zip(printed_steps, printed_steps[1:])
+    ):
+        return experiment
+
+    # Premise: each inferred Table 2 temperature is held for the printed 15 min.
+    # Algebra: t_total = Σ(15 min per step) = n × 15 min; each interval uses its listed T.
+    # Unit check: n × min × 60 s/min leaves seconds.
+    # Sanity value: the final VI grid has 11 holds, so t_total = 165 min = 9900 s.
+    step_duration_s = float(step_duration_min) * 60.0
+    duration_locator_raw = method_context.get("locator", {})
+    duration_locator = (
+        Locator(**{
+            key: duration_locator_raw[key]
+            for key in (
+                "page", "published_page", "pdf_page_index", "table", "paragraph",
+                "section", "note",
+            )
+            if duration_locator_raw.get(key) is not None
+        })
+        if isinstance(duration_locator_raw, Mapping)
+        else None
+    )
+    setpoints = []
+    for row in printed_steps:
+        locator_raw = row.get("locator")
+        locator = (
+            Locator(**{
+                key: locator_raw[key]
+                for key in (
+                    "page", "published_page", "pdf_page_index", "table",
+                    "note",
+                )
+                if locator_raw.get(key) is not None
+            })
+            if isinstance(locator_raw, Mapping)
+            else None
+        )
+        setpoints.append(
+            ThermalSetpoint(
+                temperature_K=Located(
+                    State.of(
+                        Value(
+                            ValueKind.POINT,
+                            point=Decimal(str(float(row["T_C"]) + 273.15)),
+                        )
+                    ),
+                    locator,
+                ),
+                hold_duration_s=Located(
+                    State.of(
+                        Value(ValueKind.POINT, point=Decimal(str(step_duration_s)))
+                    ),
+                    duration_locator,
+                ),
+            )
+        )
+    total_duration_s = step_duration_s * len(setpoints)
+    existing_schedule = experiment.thermal_schedule or ThermalSchedule()
+    existing_method = existing_schedule.method
+    original_method = (
+        str(existing_method.state.value)
+        if existing_method is not None and existing_method.state.is_value
+        else "stepwise heating"
+    )
+    schedule_assumption = (
+        "mass_loss_schedule_assumption: scoring preset: Markova 1984 step schedule; "
+        "stated assumption: "
+        "15-minute holds at each nonzero printed Table 2 temperature through this row, "
+        "in table order; step set inferred from the table T grid"
+    )
+    schedule = replace(
+        existing_schedule,
+        method=Located(
+            State.of(f"{original_method}; {schedule_assumption}"),
+            None if existing_method is None else existing_method.locator,
+        ),
+        setpoints_and_holds=tuple(setpoints),
+        total_duration_s=Located(
+            State.of(
+                Value(ValueKind.POINT, point=Decimal(str(total_duration_s)))
+            )
+        ),
+    )
+    return replace(experiment, thermal_schedule=schedule)
+
+
 def _predict_mass_loss_with_residue(
     engine: Engine,
     identity: Identity,
@@ -12625,6 +12860,12 @@ def _predict_mass_loss_with_residue(
     )
     source_document = load_yaml(source_path) if source_path.is_file() else {}
     temperature = temperature_of(identity)
+    experiment = _markova_mass_loss_schedule_preset(
+        experiment,
+        observation,
+        source_document,
+        None if temperature is None else float(temperature),
+    )
     try:
         result = predict_mass_loss_fraction(
             engine.value,
@@ -12676,7 +12917,8 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=refusal,
             refusal_detail=detail,
-            notices=omission_notices(payload),
+            notices=omission_notices(payload)
+            + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
     except ResidueEngineNonconvergence as exc:
@@ -12696,19 +12938,66 @@ def _predict_mass_loss_with_residue(
             lineage_complete=False,
             refusal_reason=RefusalReason.ATTEMPTED_UNAVAILABLE,
             refusal_detail=detail,
-            notices=omission_notices(payload),
+            notices=omission_notices(payload)
+            + _mass_loss_assumption_notices(getattr(exc, "provenance", None)),
             identity=identity,
         )
 
+    alpha_assumed_contributions = json.loads(
+        result.engine_metadata.get("alpha_assumed_contributions", "{}")
+    )
+
+    def alpha_assumed_notice_reason(flag: str) -> str:
+        channel = flag.removeprefix("mass_loss_alpha_assumed_unity:")
+        reason = (
+            "apparatus_unverified:evaporation_alpha_assumed_unity; "
+            f"channel={channel}; alpha=1.0; assumed evaporation alpha=1.0; not measured"
+        )
+        by_channel = alpha_assumed_contributions.get("channels", {})
+        channel_result = by_channel.get(channel) if isinstance(by_channel, Mapping) else None
+        if not isinstance(channel_result, Mapping):
+            return reason
+        disclosure = {
+            "channel_contribution_kg": channel_result.get("contribution_kg"),
+            "channel_fraction_of_point": channel_result.get("fraction_of_point"),
+            "total_assumed_alpha_contribution_kg": alpha_assumed_contributions.get(
+                "total_contribution_kg"
+            ),
+            "total_assumed_alpha_fraction_of_point": alpha_assumed_contributions.get(
+                "fraction_of_point"
+            ),
+            "one_sided_range_kg": alpha_assumed_contributions.get("one_sided_range_kg"),
+        }
+        return f"{reason}; disclosure={json.dumps(disclosure, sort_keys=True)}"
+
     notices = tuple(
         Notice(
-            kind=(NoticeKind.OUT_OF_CERTIFIED_BAND if (
-                "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
-                or flag.startswith("alpha_extrapolated:")
-            ) else NoticeKind.FALLBACK),
+            kind=(
+                NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else NoticeKind.UNVERIFIED_APPARATUS
+                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                else NoticeKind.OUT_OF_CERTIFIED_BAND
+                if (
+                    "paper-demonstrated-window" in flag
+                    or flag == "openimcc_extrapolated"
+                    or flag.startswith("alpha_extrapolated:")
+                )
+                else NoticeKind.FALLBACK
+            ),
             affected_quantities=(Quantity.MASS_LOSS_FRACTION,),
-            reason=flag,
-            origin=f"engine:{engine.value}",
+            reason=(
+                alpha_assumed_notice_reason(flag)
+                if flag.startswith("mass_loss_alpha_assumed_unity:")
+                else flag.removeprefix("mass_loss_total_pressure_assumption: ")
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else flag
+            ),
+            origin=(
+                "score:predict_with_engine"
+                if flag.startswith("mass_loss_total_pressure_assumption:")
+                else f"engine:{engine.value}"
+            ),
         )
         for flag in result.engine_flags
         if "paper-demonstrated-window" in flag or flag == "openimcc_extrapolated"
@@ -24326,7 +24615,14 @@ def _headline_payload_admits(row: Mapping[str, object], *, tier: str) -> bool:
 
 def _flagged_payload_strata(row: Mapping[str, object]) -> tuple[str, ...]:
     notices = tuple(
-        (str(notice.get("kind") or ""), notice.get("reason"))
+        (
+            str(notice.get("kind") or ""),
+            notice.get("reason"),
+            tuple(
+                str(quantity)
+                for quantity in (notice.get("affected_quantities") or ())
+            ),
+        )
         for notice in (row.get("notices") or ())
         if isinstance(notice, Mapping)
     )

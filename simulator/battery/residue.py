@@ -23,7 +23,7 @@ from simulator.battery.oxygen_balance import (
     _net_evaporation_pressure_Pa,
     _solve_vacuum_oxygen_balance,
 )
-from simulator.battery.records import nominal_pressure_pa
+from simulator.battery.records import ThermalSchedule, nominal_pressure_pa
 from simulator.source_ids import (
     HASHIMOTO_SOURCE_ID,
     SOSSI_SOURCE_ID as _SOSSI_SOURCE_ID,
@@ -1678,6 +1678,105 @@ def _located_point(located: object | None) -> float | None:
     return number if math.isfinite(number) else None
 
 
+def _markova_mass_loss_schedule_for_experiment(
+    experiment: object | None,
+) -> tuple[ThermalSchedule, str] | None:
+    """Return the typed Markova schedule and its assumption notice, if present."""
+    schedule = getattr(experiment, "thermal_schedule", None)
+    if not isinstance(schedule, ThermalSchedule):
+        return None
+    method = getattr(schedule, "method", None)
+    method_state = getattr(method, "state", None)
+    method_text = str(getattr(method_state, "value", ""))
+    if "scoring preset: Markova 1984 step schedule" not in method_text:
+        return None
+    flag_marker = "mass_loss_schedule_assumption:"
+    flag_index = method_text.find(flag_marker)
+    assumption = (
+        method_text[flag_index:] if flag_index >= 0 else method_text
+    )
+    return schedule, assumption
+
+
+def _duration_seconds_with_source(
+    experiment: object | None, observation: object | None
+) -> tuple[float | None, str]:
+    """Use the experiment duration, or a located printed row duration if absent."""
+
+    def source_label(field: str, located: object | None) -> str:
+        locator = getattr(located, "locator", None)
+        if locator is None:
+            return field
+        parts = [
+            f"{name}={value}"
+            for name in ("page", "published_page", "pdf_page_index", "table")
+            if (value := getattr(locator, name, None)) is not None
+        ]
+        note = getattr(locator, "note", None)
+        if note is not None:
+            parts.append(str(note))
+        return f"{field} ({', '.join(parts)})" if parts else field
+
+    schedule = getattr(experiment, "thermal_schedule", None)
+    experiment_duration = (
+        None if schedule is None else getattr(schedule, "total_duration_s", None)
+    )
+    experiment_duration_s = _located_point(experiment_duration)
+    if experiment_duration_s is not None:
+        markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
+        if markova_schedule is not None:
+            return (
+                experiment_duration_s,
+                source_label(
+                    "scoring_preset.markova_1984_step_schedule",
+                    getattr(markova_schedule[0], "method", None),
+                ),
+            )
+        return (
+            experiment_duration_s,
+            source_label("experiment.thermal_schedule.total_duration_s", experiment_duration),
+        )
+
+    point_conditions = getattr(observation, "point_conditions", None)
+    if isinstance(point_conditions, Mapping):
+        # Zhang's printed Time min. is stored as seconds in the extract:
+        # 1 min × 60 s/min = 60 s (for example, 15 min = 900 s).
+        for field in ("duration_s", "duration_h"):
+            located = point_conditions.get(field)
+            if located is None or getattr(located, "locator", None) is None:
+                continue
+            duration = _located_point(located)
+            state = getattr(located, "state", None)
+            raw_duration = getattr(state, "value", None)
+            if (
+                duration is None
+                and getattr(state, "is_value", False)
+                and isinstance(raw_duration, (int, float, Decimal))
+                and not isinstance(raw_duration, bool)
+            ):
+                try:
+                    decimal_duration = float(raw_duration)
+                except (TypeError, ValueError, OverflowError):
+                    decimal_duration = math.nan
+                duration = (
+                    decimal_duration
+                    if math.isfinite(decimal_duration)
+                    else None
+                )
+            note = getattr(getattr(located, "locator", None), "note", None)
+            if field == "duration_h" and isinstance(note, str) and (
+                "each printed temperature step" in note
+            ):
+                # Markova's 15 min is one step in a cumulative series, not a
+                # whole-run hold; the paper does not print the step count/total.
+                return None, source_label(f"point_conditions.{field}", located)
+            if field == "duration_h" and duration is not None:
+                # 1 h × 3600 s/h = 3600 s; reuse the battery's seconds-per-hour constant.
+                duration *= _SECONDS_PER_HOUR
+            return duration, source_label(f"point_conditions.{field}", located)
+    return None, "no located experiment or row duration"
+
+
 def _initial_oxide_wt_percent(sample: object) -> dict[str, float]:
     initial = getattr(sample, "initial_composition", None)
     state = None if initial is None else getattr(initial, "state", None)
@@ -1831,6 +1930,40 @@ def _mass_loss_thermal_segments(
 ) -> tuple[float, float, tuple[tuple[float, float], ...]]:
     """Return preheat rectangle and documented (T midpoint K, duration s)."""
     schedule = getattr(experiment, "thermal_schedule", None)
+    total_duration = (
+        None if schedule is None else getattr(schedule, "total_duration_s", None)
+    )
+    if _located_point(total_duration) is None:
+        # Tachibana Table 3 and Zhang Table 1 report independent isothermal
+        # runs: hold = printed Time; h × _SECONDS_PER_HOUR gives seconds
+        # (Tachibana row 1: 8 h = 28800 s). Their shared ramp/preheat notes
+        # are not per-row, so only the located row hold enters this path.
+        return temperature_K, 0.0, ((temperature_K, duration_s),)
+    markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
+    if markova_schedule is not None:
+        schedule, _assumption = markova_schedule
+        steps = []
+        for setpoint in schedule.setpoints_and_holds or ():
+            at = _located_point(setpoint.temperature_K)
+            hold = _located_point(setpoint.hold_duration_s)
+            if (
+                at is None or hold is None or hold <= 0.0
+                or (steps and at <= steps[-1][0])
+            ):
+                raise ResidueInventoryRefusal("thermal_schedule_invalid")
+            steps.append((at, hold))
+        # Premise: each inferred printed-temperature step holds for 15 min.
+        # Algebra: total time is Σ(step holds); integrate each listed T over its hold.
+        # Unit check: every hold and the summed duration are in seconds.
+        # Sanity value: 11 VI holds give 11 × 900 s = 9900 s (165 min).
+        scheduled_duration_s = math.fsum(hold for _at, hold in steps)
+        if (
+            not steps
+            or not math.isclose(steps[-1][0], temperature_K, abs_tol=1e-9)
+            or not math.isclose(scheduled_duration_s, duration_s, rel_tol=0.0, abs_tol=1e-9)
+        ):
+            raise ResidueInventoryRefusal("thermal_schedule_invalid")
+        return max(at for at, _hold in steps), 0.0, tuple(steps)
     ramps = getattr(schedule, "ramps", None)
     method = getattr(getattr(schedule, "method", None), "state", None)
     method_text = str(getattr(method, "value", ""))
@@ -2174,6 +2307,134 @@ def predict_knudsen_residue_composition(
         raise
 
 
+def _mass_loss_method_for_prediction(
+    experiment: object,
+    observation: object | None = None,
+    *,
+    capability_gate_only: bool = False,
+) -> tuple[str | None, str | None]:
+    """Resolve method defaults and keep the early hydrogen capability gate."""
+    from simulator.battery.enums import MethodToken
+
+    method_state = getattr(experiment, "method", None)
+    state_like = hasattr(method_state, "is_value")
+    method = (
+        getattr(method_state, "value", None)
+        if state_like and getattr(method_state, "is_value", False)
+        else None if state_like else method_state
+    )
+    # This early call checks only the no-method H2 capability refusal.
+    if capability_gate_only and method is not None:
+        return str(getattr(method, "value", method)), None
+    if method is None:
+        pressure_environment = getattr(experiment, "pressure_environment", None)
+        sweep_located = getattr(pressure_environment, "sweep_gas", None)
+        sweep_state = getattr(sweep_located, "state", sweep_located)
+        sweep_gas = (
+            getattr(sweep_state, "value", None)
+            if getattr(sweep_state, "is_value", False)
+            else sweep_state
+        )
+        hydrogen_ambient = getattr(sweep_gas, "species", None) == "H2" or any(
+            getattr(component, "species", None) == "H2"
+            for component in (getattr(sweep_gas, "components", None) or ())
+        )
+        if (
+            hydrogen_ambient
+            and getattr(observation, "source_id", None)
+            == "tachibana-2002-enstatite-evaporation-kinetics"
+        ):
+            raise ResidueInventoryRefusal(
+                "residue_method_unsupported",
+                "capability=free_evaporation_residue_integrator; "
+                "experiment.method=unknown; ambient=H2",
+            )
+        if capability_gate_only:
+            return None, None
+        return (
+            MethodToken.LANGMUIR_FREE_EVAPORATION.value,
+            "mass_loss_method_assumption: experiment.method is absent; "
+            "default=langmuir_free_evaporation; "
+            "kinetic upper bound: Hertz-Knudsen free evaporation with alpha=1, "
+            "no Clausing factor, and no gas film",
+        )
+
+    method_value = getattr(method, "value", method)
+    if method_value != MethodToken.LANGMUIR_FREE_EVAPORATION.value:
+        raise ResidueInventoryRefusal(
+            "residue_method_unsupported",
+            "capability=free_evaporation_residue_integrator; "
+            f"experiment.method={method_value!r}",
+        )
+    return str(method_value), None
+
+
+def _mass_loss_total_pressure_from_score(observation: object | None):
+    """Use the scorer's pressure owner, including its assumption notice."""
+    identity = getattr(observation, "identity", None)
+    if identity is None:
+        raise ResidueInventoryRefusal("total_pressure_not_stated")
+
+    from simulator.battery.enums import Quantity
+    from simulator.battery.score import total_pressure_bar_for_score
+
+    pressure_bar, notice, invalid = total_pressure_bar_for_score(
+        identity, Quantity.MASS_LOSS_FRACTION
+    )
+    if invalid is not None:
+        raise ResidueInventoryRefusal(invalid)
+    flag = (
+        None
+        if notice is None
+        else f"mass_loss_total_pressure_assumption: {notice.reason}"
+    )
+    return pressure_bar * PA_PER_BAR, notice, flag
+
+
+def _mass_loss_duration_provenance(
+    experiment: object, observation: object | None,
+) -> tuple[float | None, str, dict[str, Any]]:
+    duration_s, duration_source = _duration_seconds_with_source(
+        experiment, observation
+    )
+    if duration_source.startswith("experiment."):
+        schedule = getattr(experiment, "thermal_schedule", None)
+        located_duration = (
+            None if schedule is None else getattr(schedule, "total_duration_s", None)
+        )
+    else:
+        point_conditions = getattr(observation, "point_conditions", None)
+        duration_field = next(
+            (
+                field for field in ("duration_s", "duration_h")
+                if duration_source.startswith(f"point_conditions.{field}")
+            ),
+            None,
+        )
+        located_duration = (
+            point_conditions.get(duration_field)
+            if isinstance(point_conditions, Mapping) and duration_field is not None
+            else None
+        )
+    locator = getattr(located_duration, "locator", None)
+    duration_locator = None
+    if locator is not None:
+        duration_locator = {
+            name: value
+            for name in ("page", "published_page", "pdf_page_index", "table", "note")
+            if (value := getattr(locator, name, None)) is not None
+        }
+    provenance = {
+        "duration_s": duration_s,
+        "duration_source": duration_source,
+        "duration_locator": duration_locator,
+    }
+    markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
+    if markova_schedule is not None:
+        provenance["schedule_assumption"] = markova_schedule[1]
+    return duration_s, duration_source, provenance
+
+
 def predict_mass_loss_fraction(
     engine: str,
     experiment: object,
@@ -2189,18 +2450,79 @@ def predict_mass_loss_fraction(
             f"engine={engine}; capability=free_evaporation_residue_integrator",
         )
 
+    # Tachibana's H2 path has no engine capability, regardless of row inputs.
+    try:
+        _mass_loss_method_for_prediction(
+            experiment, observation, capability_gate_only=True
+        )
+    except ResidueInventoryRefusal as exc:
+        _duration_s, _duration_source, duration_provenance = (
+            _mass_loss_duration_provenance(experiment, observation)
+        )
+        exc.provenance = duration_provenance
+        raise
+
     sample = getattr(experiment, "sample", None)
     wt_pct = _initial_oxide_wt_percent(sample)
-    schedule = getattr(experiment, "thermal_schedule", None)
-    duration_s = _located_point(
-        None if schedule is None else getattr(schedule, "total_duration_s", None)
-    )
-    if duration_s is None or duration_s <= 0.0:
-        raise ResidueInventoryRefusal(
-            "duration_not_stated", "thermal_schedule.total_duration_s"
-        )
     if temperature_K is None or not math.isfinite(float(temperature_K)):
         raise ResidueInventoryRefusal("temperature_not_stated", "identity.temperature_K")
+    duration_s, duration_source, duration_provenance = (
+        _mass_loss_duration_provenance(experiment, observation)
+    )
+    if duration_s is None or duration_s <= 0.0:
+        duration_detail = (
+            duration_source
+            if "each printed temperature step" in duration_source
+            else "thermal_schedule.total_duration_s"
+        )
+        refusal = ResidueInventoryRefusal(
+            "duration_not_stated", duration_detail
+        )
+        refusal.provenance = duration_provenance
+        raise refusal
+    try:
+        return _predict_mass_loss_fraction_after_duration(
+            engine,
+            experiment,
+            temperature_K=temperature_K,
+            source_document=source_document,
+            observation=observation,
+            sample=sample,
+            wt_pct=wt_pct,
+            duration_s=duration_s,
+            duration_source=duration_source,
+            provenance=duration_provenance,
+        )
+    except (ResidueInventoryRefusal, ResidueEngineNonconvergence) as exc:
+        try:
+            _method, method_assumption = _mass_loss_method_for_prediction(
+                experiment, observation
+            )
+        except ResidueInventoryRefusal:
+            method_assumption = None
+        if method_assumption is not None:
+            duration_provenance["method_assumption"] = method_assumption
+        exc.provenance = {
+            **getattr(exc, "provenance", {}),
+            **duration_provenance,
+        }
+        raise
+
+
+def _predict_mass_loss_fraction_after_duration(
+    engine: str,
+    experiment: object,
+    *,
+    temperature_K: float | None,
+    source_document: Mapping[str, Any] | None,
+    observation: object | None,
+    sample: object,
+    wt_pct: Mapping[str, float],
+    duration_s: float,
+    duration_source: str,
+    provenance: dict[str, Any],
+) -> ResidueMassLossPrediction:
+    """Run the mass-loss path after the duration owner has admitted its clock."""
     sample_mass_kg = _located_point(getattr(sample, "mass_kg", None))
     if sample_mass_kg is None or sample_mass_kg <= 0.0:
         raise ResidueInventoryRefusal("sample_mass_not_stated", "sample.mass_kg point")
@@ -2214,17 +2536,9 @@ def predict_mass_loss_fraction(
             "sample_geometry_not_stated",
             "apparatus.geometry.exposed_area_m2 point",
         )
-
-    method_state = getattr(experiment, "method", None)
-    method = getattr(method_state, "value", None) if getattr(
-        method_state, "is_value", False
-    ) else None
-    if getattr(method, "value", method) != "langmuir_free_evaporation":
-        raise ResidueInventoryRefusal(
-            "residue_method_unsupported",
-            "capability=free_evaporation_residue_integrator; "
-            f"experiment.method={getattr(method, 'value', method)!r}",
-        )
+    _method, method_assumption = _mass_loss_method_for_prediction(
+        experiment, observation
+    )
 
     pressure_environment = getattr(experiment, "pressure_environment", None)
     total_pressure_Pa = _located_point(
@@ -2241,8 +2555,17 @@ def predict_mass_loss_fraction(
     )
     if pressure_is_bound:
         total_pressure_Pa = float(pressure_value.bound_value)
-    if engine == "internal-analytical" and total_pressure_Pa is None:
-        raise ResidueInventoryRefusal("total_pressure_not_stated")
+    pressure_assumption_flag = None
+    if total_pressure_Pa is None:
+        (
+            total_pressure_Pa,
+            _pressure_assumption_notice,
+            pressure_assumption_flag,
+        ) = (
+            _mass_loss_total_pressure_from_score(observation)
+        )
+        if pressure_assumption_flag is not None:
+            provenance["pressure_assumption"] = pressure_assumption_flag
 
     total_wt_pct = math.fsum(wt_pct.values())
     if (
@@ -2287,6 +2610,13 @@ def predict_mass_loss_fraction(
     )
     flags: set[str] = set()
     metadata: dict[str, str] = {}
+    if method_assumption is not None:
+        flags.add(method_assumption)
+    markova_schedule = _markova_mass_loss_schedule_for_experiment(experiment)
+    if markova_schedule is not None:
+        flags.add(markova_schedule[1])
+    if pressure_assumption_flag is not None:
+        flags.add(pressure_assumption_flag)
     flags.add(
         "mass_loss_oxygen_escape_assumption: alpha_O=1.0; alpha_O2=1.0; "
         "declared free-desorption assumption, not independently sourced coefficients; "

@@ -6,6 +6,7 @@ from decimal import Decimal
 from pathlib import Path
 
 import yaml
+import pytest
 
 from simulator.battery.enums import PerBasis
 from simulator.battery.migrate import (
@@ -386,6 +387,55 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         assert conditions["hydrogen_partial_pressure_bar"].state.value == pressures[
             pressure_index
         ]
+    from simulator.battery.residue import (
+        ResidueInventoryRefusal,
+        _mass_loss_area_inputs,
+        _duration_seconds_with_source,
+        predict_mass_loss_fraction,
+    )
+
+    tachibana_row = next(
+        observation
+        for observation in result.observations.values()
+        if observation.observation_id.startswith(
+            "tachibana-2002-enstatite-evaporation-kinetics::"
+            "tachibana_2002_table3_h2_6p1e6_mass_loss_fraction"
+        )
+        and observation.locator is not None
+        and observation.locator.note == "row=1"
+    )
+    duration_s, duration_source = _duration_seconds_with_source(
+        result.experiments[tachibana_row.experiment_id], tachibana_row
+    )
+    assert duration_s == 28800.0
+    assert duration_source == (
+        "point_conditions.duration_h (published_page=721, "
+        "pdf_page_index=8, table=3)"
+    )
+    with pytest.raises(ResidueInventoryRefusal) as area_refusal:
+        _mass_loss_area_inputs(
+            result.experiments[tachibana_row.experiment_id],
+            tachibana_row,
+            {},
+        )
+    assert area_refusal.value.reason == "sample_area_endpoints_not_stated"
+    with pytest.raises(ResidueInventoryRefusal) as row_refusal:
+        predict_mass_loss_fraction(
+            "internal-analytical",
+            result.experiments[tachibana_row.experiment_id],
+            temperature_K=float(tachibana_row.identity.temperature_K.value),
+            observation=tachibana_row,
+        )
+    assert row_refusal.value.reason == "residue_method_unsupported"
+    assert row_refusal.value.provenance == {
+        "duration_s": 28800.0,
+        "duration_source": duration_source,
+        "duration_locator": {
+            "published_page": 721,
+            "pdf_page_index": 8,
+            "table": "3",
+        },
+    }
 
     fraction_rows = {
         observation.locator.note.removeprefix("row="): observation
