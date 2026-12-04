@@ -16466,6 +16466,7 @@ def test_pt1_copy_merge_keeps_malformed_disclosures_unknown(
         pytest.param("invalid-json", "merge-precodec-target", id="invalid-json-merge-precodec-target"),
         pytest.param("invalid-json", "merge-precodec-source", id="invalid-json-merge-precodec-source"),
         pytest.param("invalid-json", "populate", id="invalid-json-populate"),
+        pytest.param("invalid-json", "same-payload-recapture", id="invalid-json-recapture"),
         pytest.param("invalid-json", "rekey-preview", id="invalid-json-rekey-preview"),
         pytest.param("invalid-json", "rekey-update", id="invalid-json-rekey-update"),
         pytest.param("invalid-json", "copied-entry", id="invalid-json-copy"),
@@ -16476,6 +16477,7 @@ def test_pt1_copy_merge_keeps_malformed_disclosures_unknown(
         pytest.param("invalid-utf8", "merge-precodec-target", id="invalid-utf8-merge-precodec-target"),
         pytest.param("invalid-utf8", "merge-precodec-source", id="invalid-utf8-merge-precodec-source"),
         pytest.param("invalid-utf8", "populate", id="invalid-utf8-populate"),
+        pytest.param("invalid-utf8", "same-payload-recapture", id="invalid-utf8-recapture"),
         pytest.param("invalid-utf8", "rekey-preview", id="invalid-utf8-rekey-preview"),
         pytest.param("invalid-utf8", "rekey-update", id="invalid-utf8-rekey-update"),
         pytest.param("invalid-utf8", "copied-entry", id="invalid-utf8-copy"),
@@ -16486,6 +16488,7 @@ def test_pt1_copy_merge_keeps_malformed_disclosures_unknown(
         pytest.param("wrong-shape", "merge-precodec-target", id="wrong-shape-merge-precodec-target"),
         pytest.param("wrong-shape", "merge-precodec-source", id="wrong-shape-merge-precodec-source"),
         pytest.param("wrong-shape", "populate", id="wrong-shape-populate"),
+        pytest.param("wrong-shape", "same-payload-recapture", id="wrong-shape-recapture"),
         pytest.param("wrong-shape", "rekey-preview", id="wrong-shape-rekey-preview"),
         pytest.param("wrong-shape", "rekey-update", id="wrong-shape-rekey-update"),
         pytest.param("wrong-shape", "copied-entry", id="wrong-shape-copy"),
@@ -16496,6 +16499,7 @@ def test_pt1_copy_merge_keeps_malformed_disclosures_unknown(
         pytest.param("numeric-overflow", "merge-precodec-target", id="numeric-overflow-merge-precodec-target"),
         pytest.param("numeric-overflow", "merge-precodec-source", id="numeric-overflow-merge-precodec-source"),
         pytest.param("numeric-overflow", "populate", id="numeric-overflow-populate"),
+        pytest.param("numeric-overflow", "same-payload-recapture", id="numeric-overflow-recapture"),
         pytest.param("numeric-overflow", "rekey-preview", id="numeric-overflow-rekey-preview"),
         pytest.param("numeric-overflow", "rekey-update", id="numeric-overflow-rekey-update"),
         pytest.param("numeric-overflow", "copied-entry", id="numeric-overflow-copy"),
@@ -16531,6 +16535,30 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
         "numeric-overflow": json.dumps([overflow_disclosure]),
     }[malformed_kind]
 
+    def assert_unknown(value: Any) -> None:
+        assert isinstance(value, type(rrd._UNKNOWN_LAW_DISCLOSURES))
+
+    def raw_bytes(value: Any) -> bytes | None:
+        if value is None:
+            return None
+        if isinstance(value, str):
+            return value.encode("utf-8")
+        return bytes(value)
+
+    def assert_raw_sidecar(
+        db_path: Path,
+        key_hash: str,
+        expected: Any,
+    ) -> None:
+        with sqlite3.connect(db_path) as conn:
+            row = conn.execute(
+                f"SELECT CAST(law_disclosures_json AS BLOB) "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert row is not None
+        assert row[0] == raw_bytes(expected)
+
     def assert_unknown_in_store(db_path: Path, key_hash: str) -> None:
         with sqlite3.connect(db_path) as conn:
             row = conn.execute(
@@ -16540,6 +16568,7 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
             ).fetchone()
         assert row is not None
         value = rrd._law_disclosures_from_json(row[0])
+        assert_unknown(value)
         assert not rrd._disclosures_known({"law_disclosures": value})
 
     def assert_cache_miss(
@@ -16564,7 +16593,7 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
             sqlite3.connect(target) as target_conn,
         ):
             source_conn.backup(target_conn)
-        with sqlite3.connect(source) as conn:
+        with sqlite3.connect(target) as conn:
             key_hash, key_bytes = conn.execute(
                 f"SELECT key_hash, key_bytes FROM {PT1_EQUILIBRIUM_TABLE}"
             ).fetchone()
@@ -16573,14 +16602,12 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
                 "SET law_disclosures_json = ? WHERE key_hash = ?",
                 (malformed_raw, key_hash),
             )
-        with sqlite3.connect(target) as conn:
-            conn.execute(
-                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-                "SET law_disclosures_json = '[]' WHERE key_hash = ?",
-                (key_hash,),
-            )
 
-        populate_reduced_real_cache._merge_cache_shard(source, target)
+        result = populate_reduced_real_cache._merge_cache_shard(source, target)
+        assert result["merged"] is True
+        assert result["rows"] == 1
+        assert result["inserted_rows"] == 0
+        assert_raw_sidecar(target, key_hash, malformed_raw)
         assert_unknown_in_store(target, key_hash)
         assert_cache_miss(
             PT0DeterminismStore("replay", db_path=target),
@@ -16607,6 +16634,22 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
                 "WHERE key_hash = ?",
                 (malformed_raw, key_hash),
             )
+        admitted_disclosures: list[Any] = []
+        original_admit = rekey_cache_engine_identity._admit_stored_row
+
+        def record_rekey_admission(*args: Any, **kwargs: Any) -> Any:
+            admitted = original_admit(*args, **kwargs)
+            if admitted is not None:
+                admitted_disclosures.append(
+                    admitted.entry.get("law_disclosures")
+                )
+            return admitted
+
+        monkeypatch.setattr(
+            rekey_cache_engine_identity,
+            "_admit_stored_row",
+            record_rekey_admission,
+        )
         monkeypatch.setattr(
             corpus_version,
             "interoperable_corpus_versions",
@@ -16620,10 +16663,14 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
         )
         assert result.rows_before == 1
         assert result.rows_updated == (0 if preview else 1)
+        assert len(admitted_disclosures) == (1 if preview else 2)
+        for disclosures in admitted_disclosures:
+            assert_unknown(disclosures)
         with sqlite3.connect(db_path) as conn:
             (new_key_hash,) = conn.execute(
                 f"SELECT key_hash FROM {PT1_EQUILIBRIUM_TABLE}"
             ).fetchone()
+        assert_raw_sidecar(db_path, str(new_key_hash), malformed_raw)
         assert_unknown_in_store(db_path, str(new_key_hash))
         return
 
@@ -16668,12 +16715,25 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
             target,
             require_capture_epoch_match=False,
         )
-        assert_unknown_in_store(target, key_hash)
-        assert_cache_miss(
-            PT0DeterminismStore("replay", db_path=target),
-            "equilibrium_post_record",
-            key,
-        )
+        target_sidecar = malformed_raw if malformed_side == "target" else "[]"
+        assert_raw_sidecar(target, key_hash, target_sidecar)
+        if malformed_side == "target":
+            assert_unknown_in_store(target, key_hash)
+            assert_cache_miss(
+                PT0DeterminismStore("replay", db_path=target),
+                "equilibrium_post_record",
+                key,
+            )
+        else:
+            with sqlite3.connect(target) as conn:
+                (stored_raw,) = conn.execute(
+                    f"SELECT law_disclosures_json FROM "
+                    f"{PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                    (key_hash,),
+                ).fetchone()
+            assert rrd._disclosures_known(
+                {"law_disclosures": rrd._law_disclosures_from_json(stored_raw)}
+            )
         return
 
     db_path = tmp_path / f"{consumer}.sqlite"
@@ -16684,6 +16744,38 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
             "SET law_disclosures_json = ? WHERE key_hash = ?",
             (malformed_raw, key_hash),
         )
+
+    if consumer == "same-payload-recapture":
+        with sqlite3.connect(db_path) as conn:
+            row = conn.execute(
+                f"SELECT artifact, key_bytes, payload_bytes, payload_sha256, "
+                f"engine_version FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+        assert row is not None
+        artifact, stored_key_bytes, stored_payload_bytes, payload_hash, engine_version = row
+        stored_key_bytes = bytes(stored_key_bytes)
+        stored_payload_bytes = bytes(stored_payload_bytes)
+        PT1PersistentEquilibriumStore(db_path).put(
+            artifact=str(artifact),
+            key=json.loads(stored_key_bytes),
+            key_bytes=stored_key_bytes,
+            key_hash=key_hash,
+            payload=json.loads(stored_payload_bytes),
+            payload_bytes=stored_payload_bytes,
+            payload_hash=str(payload_hash),
+            engine_version_provenance=engine_version,
+            law_disclosures=[],
+        )
+        assert_raw_sidecar(db_path, key_hash, malformed_raw)
+        assert_unknown_in_store(db_path, key_hash)
+        assert_cache_miss(
+            PT0DeterminismStore("replay", db_path=db_path),
+            "equilibrium_post_record",
+            key,
+        )
+        return
 
     replay = PT0DeterminismStore("replay", db_path=db_path)
     if consumer == "compact-admission":
@@ -16712,6 +16804,7 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
         )
         assert compact is not None
         assert compact.decoded_payload is None
+        assert_unknown(compact.entry["law_disclosures"])
         assert not rrd._disclosures_known(compact.entry)
     elif consumer == "copied-entry":
         entry, decoded = replay._entry_for_key(
@@ -16722,12 +16815,15 @@ def test_malformed_disclosures_remain_unknown_across_every_consumer(
             return_decoded=True,
         )
         assert entry is not None and decoded is not None
+        assert_unknown(replay._entries[key_hash]["law_disclosures"])
         assert not rrd._disclosures_known(replay._entries[key_hash])
         assert_cache_miss(replay, "equilibrium_post_record", key)
     else:
         assert consumer == "exact-admission"
         assert_cache_miss(replay, "equilibrium_post_record", key)
+        assert_unknown(replay._entries[key_hash]["law_disclosures"])
         assert not rrd._disclosures_known(replay._entries[key_hash])
+    assert_raw_sidecar(db_path, key_hash, malformed_raw)
 
 
 def test_pt1_interpolation_admits_duplicate_attached_rows_before_deduplication(

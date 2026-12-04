@@ -1190,7 +1190,10 @@ def _law_disclosures_from_json(
             return _UNKNOWN_LAW_DISCLOSURES
         if raw is None or isinstance(raw, str):
             return _UNKNOWN_LAW_DISCLOSURES
-    parsed = parse_stored_disclosure_field(raw, present=True)
+    try:
+        parsed = parse_stored_disclosure_field(raw, present=True)
+    except (TypeError, ValueError, OverflowError):
+        return _UNKNOWN_LAW_DISCLOSURES
     return (
         _UNKNOWN_LAW_DISCLOSURES
         if parsed is None
@@ -4632,13 +4635,10 @@ class PT1PersistentEquilibriumStore:
                     repair_notices_json,
                 )
                 if local_row_exists:
-                    write_disclosures = (
-                        incoming_disclosures
+                    disclosure_json = (
+                        _law_disclosures_json(incoming_disclosures)
                         if stale_payload
-                        else _prefer_law_disclosures(
-                            entry["law_disclosures"],
-                            incoming_disclosures,
-                        )
+                        else existing_fields.get("law_disclosures_json")
                     )
                     final_row = dict(existing_fields)
                     if stale_payload:
@@ -4650,9 +4650,7 @@ class PT1PersistentEquilibriumStore:
                             }
                         )
                     final_row["repair_notices_json"] = effective_notices_json
-                    final_row["law_disclosures_json"] = _law_disclosures_json(
-                        write_disclosures
-                    )
+                    final_row["law_disclosures_json"] = disclosure_json
                     final_row.update(
                         {
                             "_write_key": key,
@@ -4709,7 +4707,11 @@ class PT1PersistentEquilibriumStore:
                             for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS
                         },
                     )
-                    self._write_law_disclosures(conn, key_hash, write_disclosures)
+                    self._write_law_disclosures(
+                        conn,
+                        key_hash,
+                        final_row.get("law_disclosures_json"),
+                    )
                     return
                 if stale_payload:
                     insert_source = None
@@ -4763,8 +4765,10 @@ class PT1PersistentEquilibriumStore:
                 candidate_row["payload_bytes"] = source["payload_bytes"]
                 candidate_row["payload_sha256"] = source["payload_sha256"]
             candidate_row["repair_notices_json"] = effective_notices_json
-            candidate_row["law_disclosures_json"] = _law_disclosures_json(
-                write_disclosures
+            candidate_row["law_disclosures_json"] = (
+                source.get("law_disclosures_json")
+                if source is not None
+                else _law_disclosures_json(write_disclosures)
             )
             if source is not None:
                 candidate_row = _gate_row_for_write(candidate_row)
@@ -4776,19 +4780,22 @@ class PT1PersistentEquilibriumStore:
                 f"VALUES ({values_sql})",
                 insert_values,
             )
-            self._write_law_disclosures(conn, key_hash, write_disclosures)
+            self._write_law_disclosures(
+                conn,
+                key_hash,
+                candidate_row.get("law_disclosures_json"),
+            )
 
     def _write_law_disclosures(
         self,
         conn: sqlite3.Connection,
         key_hash: str,
-        disclosures: Any,
+        encoded: Any,
     ) -> None:
         if not self._table_has_column(
             conn, PT1_EQUILIBRIUM_TABLE, "law_disclosures_json"
         ):
             return
-        encoded = _law_disclosures_json(disclosures)
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
             "SET law_disclosures_json = ? WHERE key_hash = ?",
@@ -5800,19 +5807,6 @@ def _copy_pt1_equilibrium_rows(
 
                 existing_admitted = planned_admission[key_hash]
 
-                def merge_disclosure_sidecar(
-                    base_row: Mapping[str, Any],
-                ) -> dict[str, Any]:
-                    merged = dict(base_row)
-                    merged_disclosures = _prefer_law_disclosures(
-                        existing_row.get("law_disclosures_json"),
-                        incoming_row.get("law_disclosures_json"),
-                    )
-                    merged["law_disclosures_json"] = _law_disclosures_json(
-                        merged_disclosures
-                    )
-                    return merged
-
                 if existing_admitted and incoming_admitted:
                     existing_identity = _pt1_cache_merge_identity(
                         existing_row,
@@ -5827,7 +5821,11 @@ def _copy_pt1_equilibrium_rows(
                             f"PT-1 cache collision while merging {key_hash}"
                         )
 
-                    merged_sidecars = merge_disclosure_sidecar(incoming_row)
+                    merged_sidecars = dict(incoming_row)
+                    if "law_disclosures_json" in existing_row:
+                        merged_sidecars["law_disclosures_json"] = (
+                            existing_row["law_disclosures_json"]
+                        )
                     merged_sidecars["repair_notices_json"] = (
                         monotonic_repair_notices_json(
                             existing_row.get("repair_notices_json"),
@@ -5850,12 +5848,13 @@ def _copy_pt1_equilibrium_rows(
                     if merged_row != existing_row:
                         changed_rows[key_hash] = merged_row
                 elif existing_admitted:
-                    merged_row = merge_disclosure_sidecar(existing_row)
-                    planned_rows[key_hash] = merged_row
-                    if merged_row != existing_row:
-                        changed_rows[key_hash] = merged_row
+                    continue
                 else:
-                    merged_row = merge_disclosure_sidecar(incoming_row)
+                    merged_row = dict(incoming_row)
+                    if "law_disclosures_json" in existing_row:
+                        merged_row["law_disclosures_json"] = (
+                            existing_row["law_disclosures_json"]
+                        )
                     planned_rows[key_hash] = merged_row
                     planned_admission[key_hash] = incoming_admitted
                     changed_rows[key_hash] = merged_row
