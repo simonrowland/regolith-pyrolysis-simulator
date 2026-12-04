@@ -815,6 +815,11 @@ def test_shadow_rate_shares_species_supply_across_segments() -> None:
         sio_pO2_mbar=0.0,
         include_wall_deposit_rate_diagnostics=True,
     ).run()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(payload)
 
     shadow = payload["per_hour_summary"][0][
         "wall_deposition_rate_shadow_candidate"

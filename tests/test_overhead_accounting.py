@@ -291,6 +291,11 @@ def test_real_provider_partition_changes_across_two_ticks_on_both_paths(
         )
 
         sim.step()
+        from tests.chemistry.test_condensation_green_pins import (
+            deterministic_gate_payload,
+        )
+
+        deterministic_gate_payload(sim)
 
         stored_delta = _terminal_o2_mol(
             "terminal.oxygen_melt_offgas_stored"
@@ -1873,6 +1878,11 @@ def test_next_tick_p_bulk_uses_upstream_headspace_after_near_total_capture(
     )
 
     sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
 
     assert configured_inlet_partials
     assert configured_inlet_partials[-1]["Fe"] * 100.0 == pytest.approx(

@@ -484,6 +484,11 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
         allow_fallback_vapor=True, allow_unmeasured_alpha_fallback=True,
     )
     execution = RunExecutor().execute(run._session_config())
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(execution)
     assert execution.status == "ok", execution.error_message
     assert len(execution.snapshots) == hours
     document = run._build_output(execution)

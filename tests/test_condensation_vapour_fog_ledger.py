@@ -28,7 +28,27 @@ from tests.test_optimizer_evalspec import _c2a_window_profile
 # 14.7388 m2 area). Those moves change ledger bytes. This pin is not a
 # with/without check of the fog flag; the history assertion below is.
 _LEDGER_DIGEST = {
-    "lunar_c2a_18h": "bb88aafd93b3022d1692d30004c8e087ff554a0ed347314b962fd4a014730f14",
+    # Green bb88aafd93b3022d1692d30004c8e087ff554a0ed347314b962fd4a014730f14.
+    # 5bda, before the chamber total,
+    # b0ee12f5c3363420812f7ebe31b7404abc2b2f25b10ab4ad8b09c8f507e15bca.
+    # This tip, s3 -n 0, environment guard passed:
+    # f2ad0a5e5f5331a4e746fd3d8b2d916f5d1bc2875107d6a8aae013a6b0d71986.
+    # Fold14 sets the condenser operating pressure to the chamber total
+    # max(transport pressure, sum of surface partials) instead of the
+    # partial sum (simulator/core.py chamber_total_mbar and the direct
+    # route in simulator/evaporation.py). That total is Dalton P in
+    # _inlet_carrier_molar_flow_mol_s:
+    # n_carrier = n_vapour * (P - sum p) / sum p. A positive remainder
+    # is added to the inlet mixture and dilutes the wall partials, so
+    # captured kg moves on process.condensation_train,
+    # process.alkali_cartridge, process.alkali_cartridge_solid_residue,
+    # and terminal.chromium_condensed_oxide_stored. Uncaptured remainder
+    # moves on process.overhead_gas and terminal.offgas. product_ledger
+    # merges those product accounts and escaped species; kg_by_account
+    # hashes every account. The fold14 zero-drive series skip books
+    # 0 kg/h either way and does not move these bytes. The fog flag
+    # does not move mass.
+    "lunar_c2a_18h": "f2ad0a5e5f5331a4e746fd3d8b2d916f5d1bc2875107d6a8aae013a6b0d71986",
     "mars_c2a_18h_declared_carbon": (
         "ac611224a755ad99d474794ccc36c5ef73ea47748e75d6e3affd574c15207d9c"
     ),

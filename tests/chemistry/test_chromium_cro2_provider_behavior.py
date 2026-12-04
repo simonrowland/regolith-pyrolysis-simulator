@@ -177,6 +177,12 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
         snapshot = sim.step()
         closures.append(abs(snapshot.mass_balance_error_pct))
 
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
+
     terminal_chromia = sim.atom_ledger.kg_by_account(
         "terminal.chromium_condensed_oxide_stored"
     )

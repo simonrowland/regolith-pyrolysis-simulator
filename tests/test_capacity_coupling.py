@@ -536,6 +536,11 @@ def test_real_finite_capacity_result_drives_live_short_session_once(monkeypatch)
 
     active._compute_capacity_coupling_shadow = observed_shadow
     snapshot = active.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(active)
 
     assert len(shadow_results) == 1
     assert isinstance(shadow_results[0], CapacityShadowResult)
@@ -1068,6 +1073,11 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     )
 
     snapshot = sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
     # d-252's 1 mbar Ar cover and 200 C/h ramp move this first step from
     # 1600 C to 1400 C. The old hard-vacuum step was 1.39e6% over transport
     # capacity; the new Ar-film diffusion-limited value is 2.47%.
@@ -1259,6 +1269,11 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
     transport_calls = _record_transport_estimates(sim)
 
     snapshot = sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
 
     # Default-off skips the optional shadow. This step still hits the
     # mandatory C0 pipe cap: one estimate is over capacity. Admitted
@@ -1456,6 +1471,11 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     sim.melt.temperature_C = 1600.0
 
     snapshot = sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
 
     ceiling_flux_species = {"Ca", "CaO_gas", "Ti", "TiO", "TiO2_gas"}
     status = snapshot.evap_flux.alpha_authority_status_by_species

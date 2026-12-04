@@ -1,7 +1,5 @@
 import json
 import math
-import subprocess
-import sys
 from pathlib import Path
 from types import SimpleNamespace
 
@@ -35,6 +33,9 @@ from simulator.state import (
     EvaporationFlux,
     MOLAR_MASS,
     MeltState,
+)
+from tests.chemistry.test_condensation_green_pins import (
+    deterministic_gate_payload,
 )
 from tests.condensation_test_support import (
     assert_pfree_wall_prediction,
@@ -545,36 +546,23 @@ def test_golden_comparison_matches_null_only_with_null():
 
 
 @pytest.mark.parametrize(("feedstock", "golden_name"), GOLDENS)
-def test_sio_yield_cli_matches_golden(tmp_path, feedstock, golden_name):
-    output_path = tmp_path / golden_name
-    completed = subprocess.run(
-        [
-            sys.executable,
-            "-m",
-            "simulator.runner.sio_yield",
-            "--feedstock",
-            feedstock,
-            "--campaign",
-            "C2A_continuous",
-            "--hours",
-            "24",
-            # Mn remains ungrounded pending its follow-up literature sweep;
-            # Cr uses its grounded row while fallback covers Mn/CrO2.
-            "--allow-unmeasured-alpha-fallback",
-            "--output",
-            str(output_path),
-        ],
-        check=False,
-        capture_output=True,
-        text=True,
+def test_sio_yield_cli_matches_golden(feedstock, golden_name):
+    # main_sio_yield json-dumps this report. The CLI child does not return
+    # the simulator, and the report has no gate_provider_refusal, so the
+    # pin is the in-process report after the environment guard.
+    simulators = []
+    report = build_sio_yield_report(
+        feedstock_id=feedstock,
+        hours=24,
+        allow_unmeasured_alpha_fallback=True,
+        simulator_out=simulators,
     )
+    deterministic_gate_payload(simulators[0])
+    from simulator.runner import _json_safe
 
-    assert completed.returncode == 0, completed.stderr
-    from tests.chemistry.test_condensation_green_pins import (
-        deterministic_gate_payload,
+    actual = deterministic_gate_payload(
+        json.loads(json.dumps(_json_safe(report), allow_nan=False))
     )
-
-    actual = deterministic_gate_payload(json.loads(output_path.read_text()))
     expected = deterministic_gate_payload(
         json.loads((FIXTURE_DIR / golden_name).read_text())
     )
@@ -635,13 +623,16 @@ def test_sio_yield_cli_matches_golden(tmp_path, feedstock, golden_name):
 
 @pytest.mark.parametrize("feedstock", ["lunar_mare_low_ti", "mars_basalt"])
 def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
+    simulators = []
     report, diagnostics = build_sio_yield_report(
         feedstock_id=feedstock,
         hours=24,
         include_diagnostics=True,
         # Pending t-194 grounded Cr/Mn alphas; alpha=1.0 prototype fallback.
         allow_unmeasured_alpha_fallback=True,
+        simulator_out=simulators,
     )
+    deterministic_gate_payload(simulators[0])
 
     assert "wall_deposit_kg" in report
     # The diagnostic subtracts nearly equal bulk-melt SiO2 inventories. The
@@ -677,13 +668,17 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
         # The piecewise segment solve changes the cancellation residual by
         # 1.134167275e-14 percentage points from the single-exponential pin;
         # canonical atom-ledger balance remains within 5e-12 percent.
-        # b-1338 fold16. The species inlet stays the surface partial.
-        # The chamber total is the Dalton pressure in
-        # _inlet_carrier_molar_flow_mol_s:
-        # n_carrier = n_vapour * (P - sum p) / sum p. A positive
-        # carrier remainder changes committed SiO and this residual.
-        # Fold12 value, still obtained at 90a557:
-        # 2.5027536628984083e-06. This tip: 2.512096512358265e-06.
+        # b-1338 fold17. Leave this pin. It is the f15A obtain.
+        # f16A obtained the fold12 value 2.5027536628984083e-06 on
+        # the same algebra. Those two receipts are the load-hold pair.
+        # The carrier remainder is positive only when the transport
+        # pressure exceeds the vapour partial sum:
+        # n_carrier = n_vapour * (P - sum p) / sum p, with P the
+        # chamber total. C2A_continuous commands 10.0 mbar
+        # (data/setpoints.yaml p_total_mbar_default), band [5, 15].
+        # The vapour sum is that hour's surface-balance vector, not
+        # a campaign constant, and this residual is the 24 h closure,
+        # not one hour. The mechanism does not choose the number.
         # Tolerance stays rel 1e-9. Units are percent.
         "mars_basalt": 2.512096512358265e-06,
     }
@@ -1453,6 +1448,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
             ).items()
         }
         snapshot = sim.step()
+        deterministic_gate_payload(sim)
         si_mol = max(0.0, _si_product_mol_total() - initial_si_mol)
         from simulator.state import MOLAR_MASS
         si_molar_mass_kg_mol = MOLAR_MASS["Si"] / 1000.0

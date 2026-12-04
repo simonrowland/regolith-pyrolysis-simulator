@@ -677,6 +677,11 @@ def test_c2a_recipe_free_molecular_transport_is_continuous(monkeypatch):
     )
 
     document = run._run_session(session)
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
     diagnostic = document["run_metadata"]["knudsen_regime_diagnostic"]
 
     assert document["status"] in {"ok", "partial"}

@@ -703,6 +703,11 @@ def test_joint_release_stays_within_pipe_capacity():
     sim._apply_c0_bakeout = _bakeout
     sim._apply_analytic_evaporation_depletion = lambda flux: flux
     sim.step()
+    from tests.chemistry.test_condensation_green_pins import (
+        deterministic_gate_payload,
+    )
+
+    deterministic_gate_payload(sim)
     pump_admitted = 2.0 * scale
     decision = [
         call for call in transport_calls
