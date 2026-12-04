@@ -879,6 +879,26 @@ def test_reference_mismatch_names_the_missing_quantity():
         is liquid_observation
     )
 
+    cao_experiment, cao_bench, cao_observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        formula="CaO",
+        basis="CaO",
+        phase=Phase.CR,
+    )
+    cao = _by_engine(_melt(cao_experiment, cao_bench, cao_observation))
+    cao_gap = cao["magemin"].readiness.gaps[0]
+    assert cao_gap.reason is GapReason.REFERENCE_STATE_MISMATCH
+    assert cao_gap.missing[0].startswith("raoultian_pure_endmember:cr:CaO:CaO")
+    assert cao_gap.missing[1] == "raoultian_native_crystal_activity"
+    assert _FUSION_OWNS not in cao_gap.missing[0]
+    assert _FUSION_LIQUID_OWNS not in cao_gap.missing[0]
+    assert "no MAGEMin native melt activity for CaO" in cao_gap.missing[0]
+    assert (
+        fusion_comparison_reference(cao_observation, engine=Engine.MAGEMIN)
+        is cao_observation
+    )
+
 
 def test_accepted_reference_is_named_on_the_payload():
     experiment, bench, observation = _case(

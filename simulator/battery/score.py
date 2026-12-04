@@ -4919,10 +4919,13 @@ def _fusion_comparison_bridge_block(
 
     ``_fusion_comparison_reference_with_verdict`` calls this for the silent
     structural returns (admission, quantity, reference state, Temkin, species,
-    component basis, convention, phase, point, rejected polymorph). None means
+    component basis, convention, phase, point, rejected polymorph) and for a
+    MAGEMin crystal whose formula has no native melt activity. None means
     those gates passed. A readiness clause that names this owner calls this
     same function, so the two cannot drift. Later missing-input notices stay
-    in the owner; they are not these gates.
+    in the owner; they are not these gates. The verdict applies
+    ``magemin_native`` after the temperature notice and the omitted-polymorph
+    refusal, which still precede that unchanged return.
     """
 
     identity = reference.identity
@@ -4975,6 +4978,11 @@ def _fusion_comparison_bridge_block(
         return "point"
     if _source_polymorph_is_rejected(standard_state.endmember.polymorph):
         return "rejected_polymorph"
+    # Crystal formulas outside MAGEMIN_NATIVE_MELT_ACTIVITIES (CaO, FeO,
+    # Cr2O3, TiO2, SiO2(II), Al2O3) are returned unchanged. MgO and SiO2
+    # are the native pair and are not this gate.
+    if engine is Engine.MAGEMIN and not magemin_native_formula:
+        return "magemin_native"
     return None
 
 
@@ -5040,8 +5048,9 @@ def _fusion_comparison_reference_with_verdict(
                 ),
                 None,
             )
-    # Same gates the readiness clause reads. Temkin still attaches its notice;
-    # every other block is the unchanged return this owner already had.
+    # Same gates the readiness clause reads. Temkin still attaches its notice.
+    # magemin_native is the same gate, applied after the temperature notice
+    # and the omitted-polymorph refusal, which still come first.
     block = _fusion_comparison_bridge_block(reference, engine=engine)
     if block == "temkin":
         # Only the iron-saturated Fe(1-x)O(l) shape above has an owner path.
@@ -5062,7 +5071,7 @@ def _fusion_comparison_reference_with_verdict(
             ),
             None,
         )
-    if block is not None:
+    if block is not None and block != "magemin_native":
         return reference, None
     standard_state = identity.reference_state.value
     formula = standard_state.endmember.formula
@@ -5164,9 +5173,9 @@ def _fusion_comparison_reference_with_verdict(
     if engine is Engine.MAGEMIN:
         from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
 
-        native = MAGEMIN_NATIVE_MELT_ACTIVITIES.get(formula)
-        if native is None:
+        if _fusion_comparison_bridge_block(reference, engine=engine) == "magemin_native":
             return reference, None
+        native = MAGEMIN_NATIVE_MELT_ACTIVITIES[formula]
         magemin_target_polymorph = Polymorph(native[1])
         magemin_source_polymorph = polymorph_token(standard_state.endmember)
         if magemin_source_polymorph is magemin_target_polymorph:

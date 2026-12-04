@@ -349,10 +349,15 @@ def _fusion_block_clause(block: str, state: StandardState, observation) -> str:
         identity = getattr(observation, "identity", None)
         if identity is not None:
             quantity = quantity_token(identity)
-        if quantity is Quantity.ACTIVITY_COEFFICIENT or quantity is None:
+        if quantity is Quantity.ACTIVITY_COEFFICIENT:
             return (
                 "fusion bridge converts activities only; "
                 "no owned solid-to-liquid coefficient conversion"
+            )
+        if quantity is None:
+            return (
+                "fusion bridge converts activities only; "
+                "no owned solid-to-liquid conversion of an unstated quantity"
             )
         return (
             "fusion bridge converts activities only; "
@@ -398,6 +403,8 @@ def _fusion_block_clause(block: str, state: StandardState, observation) -> str:
         return (
             "fusion bridge gates were not read; this request has no observation"
         )
+    if block == "magemin_native":
+        return f"no MAGEMin native melt activity for {formula}"
     return "no owned reference-state conversion"
 
 
