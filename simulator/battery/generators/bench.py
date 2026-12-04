@@ -291,6 +291,21 @@ def _reference_matches(
     return _engine_reports_formula(engine, state.endmember.formula)
 
 
+_DILUTE_REFERENCE_CONVENTIONS = frozenset({
+    ReferenceStateConvention.HENRIAN_SOLID,
+    ReferenceStateConvention.HENRIAN_LIQUID,
+    ReferenceStateConvention.HYPOTHETICAL_1WT_PCT,
+})
+
+
+def _janaf_fusion_formulas() -> frozenset[str]:
+    """Formulas the JANAF fusion owner can bridge. Same table the scorer uses."""
+
+    from simulator.reference_data.janaf import _FUSION_TABLES
+
+    return frozenset(_FUSION_TABLES)
+
+
 def _reference_labels(state: StandardState, reported: str) -> tuple[str, str]:
     phase = phase_token(state.endmember)
     phase_name = phase.value if phase is not None else "phase_unknown"
@@ -301,9 +316,63 @@ def _reference_labels(state: StandardState, reported: str) -> tuple[str, str]:
     )
 
 
+def _unconverted_reference_clause(state: StandardState, reported: str) -> str:
+    """Name the quantity this contract does not own.
+
+    Premise: under d-460 a pure-substance reference difference is a conversion
+    only when the project already owns the bridge. Admitted solid activities
+    of a formula in the JANAF fusion tables are converted before this
+    contract by ``fusion_comparison_reference``. Algebra:
+    a_liquid = a_solid * exp(-ΔG_fus / RT), ΔG_fus = G_liquid - G_solid.
+    The sign is minus when the measured reference is the solid and the
+    engine reports the liquid; the reverse bridge is exp(+ΔG_fus / RT).
+    Units: ΔG_fus is J/mol and R is 8.31441 J/(mol·K), so the exponent is
+    dimensionless and the activity stays dimensionless. Sanity: ΔG_fus is
+    0 at the JANAF crossing, so the factor is 1. This gap does not multiply
+    by that factor again. A row that still reaches it was not converted,
+    and the clause names the missing quantity.
+    """
+
+    formula = state.endmember.formula
+    phase = phase_token(state.endmember)
+    if state.convention in _DILUTE_REFERENCE_CONVENTIONS:
+        return f"missing infinite-dilution activity coefficient for {formula}"
+    if state.convention is ReferenceStateConvention.TEMKIN:
+        return "no owned Temkin-reference conversion"
+    if state.convention is ReferenceStateConvention.CONDENSED_ELEMENT_REFERENCE:
+        return "no owned condensed-element reference conversion"
+    if phase is None:
+        return "missing source reference phase"
+    owned_fusion = (
+        state.convention is ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
+        and formula in _janaf_fusion_formulas()
+    )
+    if phase is Phase.CR:
+        if owned_fusion:
+            return (
+                "JANAF fusion comparison owns this solid reference "
+                "and was not applied"
+            )
+        return f"missing JANAF fusion table pair for {formula}"
+    if phase is Phase.G:
+        return "no owned conversion from a gas reference"
+    if phase is Phase.L and reported.startswith("typed-"):
+        return f"no owned map from {formula} onto a reported endmember"
+    if phase is Phase.L and owned_fusion and reported == "raoultian_native_crystal_activity":
+        return "liquid-to-crystal JANAF fusion comparison was not applied"
+    if phase is Phase.L:
+        return f"no owned conversion onto {reported}"
+    return "no owned reference-state conversion"
+
+
 def _reference_gap(state: StandardState, reported: str) -> ReadinessGap:
     row, engine = _reference_labels(state, reported)
-    return ReadinessGap("reference_state", GapReason.REFERENCE_STATE_MISMATCH, (row, engine))
+    clause = _unconverted_reference_clause(state, reported)
+    return ReadinessGap(
+        "reference_state",
+        GapReason.REFERENCE_STATE_MISMATCH,
+        (f"{row}; {clause}", engine),
+    )
 
 
 def _melt_composition(inputs: ConsumerInputs) -> WaypointResult:
@@ -609,8 +678,10 @@ def melt_activity_requests(
             matches, engine_side = _reference_matches(state, reported_activity, engine)
         if not matches:
             # Henrian, 1 wt%, a pure solid, a gas endmember, an unadmitted
-            # single-cation basis, or an endmember formula this engine does not report.
-            # Name both sides. Do not convert.
+            # single-cation basis, or an endmember formula this engine does
+            # not report. Name both sides. The fusion owner converts admitted
+            # solid activities before this contract; a row still here has no
+            # owned bridge, and the gap names the missing quantity.
             results.append(_not_applicable(
                 provenance,
                 engine,
@@ -627,7 +698,8 @@ def melt_activity_requests(
                 "reference_state",
                 GapReason.REFERENCE_STATE_MISMATCH,
                 (
-                    f"species:{inputs.measured_species}",
+                    f"species:{inputs.measured_species}; "
+                    "no owned stoichiometry map onto the endmember",
                     f"endmember:{state.endmember.formula}",
                 ),
             )

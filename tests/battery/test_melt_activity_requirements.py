@@ -732,6 +732,66 @@ def test_mismatched_reference_state_is_refused(convention, phase, basis, formula
     assert imcc.readiness.gaps[0].missing[1] == "raoultian_pure_liquid_oxide_parent"
 
 
+def test_reference_mismatch_names_the_missing_quantity():
+    """A refused reference names the bridge the project does not own.
+
+    The engine side stays the short reported convention. The row side keeps
+    the convention prefix and appends the missing quantity.
+    """
+
+    def _clause(convention, phase, formula, basis="oxide"):
+        experiment, bench, observation = _case(
+            composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+            oxygen=Decimal("-9"),
+            formula=formula,
+            basis=basis,
+            phase=phase,
+            convention=convention,
+        )
+        results = _melt(experiment, bench, observation)
+        gap = results[0].readiness.gaps[0]
+        assert gap.reason is GapReason.REFERENCE_STATE_MISMATCH
+        assert gap.missing[0].startswith(convention.value)
+        assert gap.missing[1] == "raoultian_pure_liquid_endmember"
+        return gap.missing[0]
+
+    henrian = _clause(ReferenceStateConvention.HENRIAN_LIQUID, Phase.L, "Na2O")
+    assert "missing infinite-dilution activity coefficient for Na2O" in henrian
+    one_weight = _clause(
+        ReferenceStateConvention.HYPOTHETICAL_1WT_PCT, Phase.L, "Na2O"
+    )
+    assert "missing infinite-dilution activity coefficient for Na2O" in one_weight
+    solid = _clause(ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "Na2O")
+    assert "missing JANAF fusion table pair for Na2O" in solid
+    owned = _clause(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "SiO2", "SiO2"
+    )
+    assert "JANAF fusion comparison owns this solid reference and was not applied" in owned
+    assert "missing JANAF fusion table pair" not in owned
+    gas = _clause(ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.G, "K")
+    assert "no owned conversion from a gas reference" in gas
+
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        formula="Na2O",
+    )
+    unphased = StandardState(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        Species("Na2O", State.unknown("source does not state the reference phase")),
+        "oxide",
+        Decimal("1"),
+    )
+    observation = replace(
+        observation,
+        identity=replace(observation.identity, reference_state=State.of(unphased)),
+    )
+    gap = _melt(experiment, bench, observation)[0].readiness.gaps[0]
+    assert gap.missing[0].startswith("raoultian_pure_endmember")
+    assert "missing source reference phase" in gap.missing[0]
+    assert gap.missing[1] == "raoultian_pure_liquid_endmember"
+
+
 def test_accepted_reference_is_named_on_the_payload():
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
