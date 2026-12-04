@@ -9576,12 +9576,14 @@ def _distin_has_fe_metal_saturation(
     )
 
 
-def _predict_distin_closed_feo_activity(
+def _predict_closed_fe_metal_saturated_feo_activity(
     engine: Engine,
     observation: Observation,
     identity: Identity,
     channel: str,
     sources: tuple[str, ...],
+    *,
+    refusal_prefix: str,
 ) -> EnginePrediction:
     def refused(reason: RefusalReason, detail: Mapping[str, object]) -> EnginePrediction:
         return EnginePrediction(
@@ -9599,14 +9601,14 @@ def _predict_distin_closed_feo_activity(
     if composition_state is None or not composition_state.is_value:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
-            {"reason": "distin_closed_redox_composition_missing"},
+            {"reason": f"{refusal_prefix}_composition_missing"},
         )
     composition = composition_state.value
     if composition.amount_basis is not AmountBasis.MOLE_FRACTION:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
             {
-                "reason": "distin_closed_redox_composition_basis_unsupported",
+                "reason": f"{refusal_prefix}_composition_basis_unsupported",
                 "amount_basis": composition.amount_basis.value,
             },
         )
@@ -9614,7 +9616,7 @@ def _predict_distin_closed_feo_activity(
     if temperature_K is None:
         return refused(
             RefusalReason.IDENTITY_UNKNOWN,
-            {"reason": "distin_closed_redox_temperature_missing"},
+            {"reason": f"{refusal_prefix}_temperature_missing"},
         )
     from simulator.accounting.exceptions import UnparseableCompositionComponent
 
@@ -9634,10 +9636,10 @@ def _predict_distin_closed_feo_activity(
     if inventory.get("Fe", 0.0) <= 0.0:
         return refused(
             RefusalReason.IDENTITY_INCOMPLETE,
-            {"reason": "distin_closed_redox_total_iron_missing"},
+            {"reason": f"{refusal_prefix}_total_iron_missing"},
         )
-    # The +1 mol reference excess is tested against the +0.5/+1/+2 mol
-    # engine-level invariance for the Distin 1880 C row.
+    # A reference excess establishes the coexisting Fe-metal phase for the
+    # closed redox solve; it is not added to the reported oxide composition.
     inventory["Fe"] = inventory.get("Fe", 0.0) + 1.0
     try:
         import openimcc
@@ -14794,13 +14796,56 @@ def _predict_with_engine(
                 identity=identity,
                 requested_composition=identity.composition,
             )
-        return _predict_distin_closed_feo_activity(
+        return _predict_closed_fe_metal_saturated_feo_activity(
             engine,
             observation,
             identity,
             channel,
             sources,
+            refusal_prefix="distin_closed_redox",
         )
+
+    if (
+        engine is Engine.OPENIMCC
+        and quantity is Quantity.ACTIVITY
+        and formula.strip().casefold() == "feo"
+        and not distin_feo_activity
+        and (
+            identity.fO2_Pa is None
+            or not identity.fO2_Pa.is_value
+        )
+    ):
+        from simulator.battery.fo2_ladder import metal_saturation_activity_refusal
+
+        if metal_saturation_activity_refusal(
+            experiment, observation, quantity
+        ) is not None:
+            prediction = _predict_closed_fe_metal_saturated_feo_activity(
+                engine,
+                observation,
+                identity,
+                channel,
+                sources,
+                refusal_prefix="closed_redox",
+            )
+            if prediction.execution.state is ExecutionState.PRODUCED:
+                prediction = replace(
+                    prediction,
+                    notices=(
+                        *prediction.notices,
+                        Notice(
+                            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                            affected_quantities=(Quantity.ACTIVITY,),
+                            reason=(
+                                "d-460 stated default: Fe-metal-saturated "
+                                "FeO(l) activity and fO2 are solved jointly "
+                                "from the listed bulk composition"
+                            ),
+                            origin=observation.observation_id,
+                        ),
+                    ),
+                )
+            return prediction
 
     wt: dict[str, float] | None = None
     requested: State[Composition] | None = None

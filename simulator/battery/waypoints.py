@@ -26,6 +26,7 @@ from simulator.battery.migrate import (
     _COMPOSITION_COMPONENTS_RETAINED_BY_DEFAULT,
     _MASS_PERCENT_MAXIMUM_DROPPED_UNKNOWN,
     _MASS_PERCENT_MAXIMUM_KEPT_SUM,
+    _MASS_PERCENT_MINIMUM_KEPT_SUM,
     _MASS_PERCENT_RENORMALIZE_ABOVE,
     _is_engine_oxide_component,
     _knudsen_effusion_chamber_background_not_for_identity,
@@ -810,6 +811,20 @@ def _structured_wt_percent_parameters(
     )
 
 
+def _structured_wt_percent_components(
+    located: Located[Composition],
+) -> dict[str, object]:
+    components: dict[str, object] = {}
+    for name, parameter in _structured_wt_percent_parameters(located):
+        component = name[len("original_") : -len("_wt_pct")]
+        if isinstance(parameter, Located):
+            value = parameter.state.value if parameter.state.is_value else None
+        else:
+            value = parameter
+        components[component] = value
+    return components
+
+
 def _derived_mass_percent_refusal(
     located: Located[Composition],
     point: Mapping[str, object],
@@ -828,14 +843,7 @@ def _derived_mass_percent_refusal(
             if sibling_printed_mass_percent_refused
             else None
         )
-    declared: dict[str, object] = {}
-    for name, parameter in parameters:
-        component = name[len("original_") : -len("_wt_pct")]
-        if isinstance(parameter, Located):
-            value = parameter.state.value if parameter.state.is_value else None
-        else:
-            value = parameter
-        declared[component] = value
+    declared = _structured_wt_percent_components(located)
     _is_mass_percent, refusal = _printed_mass_percent_map_refusal(
         declared, point, reject_dropped_components=True
     )
@@ -1034,6 +1042,12 @@ def normalized_composition(
     )
     point_printed_pairs = _printed_component_pairs(point_printed_map)
     observation_identity = getattr(observation, "identity", None)
+    observation_quantity = (
+        observation_identity.quantity.value
+        if observation_identity is not None
+        and observation_identity.quantity.is_value
+        else None
+    )
     # A component-result row is an observable, not a bulk composition claim.
     # Use the sample charge as green did; the closure guard then checks that
     # actual engine input rather than the single measured oxide.
@@ -1123,25 +1137,31 @@ def normalized_composition(
                     continue
         if field == "initial_composition" and isinstance(raw, Composition):
             refusal = _derived_mass_percent_refusal(located, point)
-            unclosed_derivation_flagged = (
-                located.inference is not None
-                and any(
-                    item.startswith("unclosed printed oxide total S=")
-                    and item.endswith("normalized listed oxides only")
-                    for item in located.inference.inputs
+            mass_components = _structured_wt_percent_components(located)
+            if (
+                refusal is not None
+                and located.inference is not None
+                and located.inference.relation == "wt_pct_to_mole_fraction"
+                and mass_components
+            ):
+                kept_total = _mass_percent_kept_total(
+                    mass_components, closure_context=point
                 )
-            )
-            unclosed_notice_flagged = (
-                observation is not None
-                and any(
+                is_unclosed = (
+                    kept_total < _MASS_PERCENT_MINIMUM_KEPT_SUM
+                    or kept_total > _MASS_PERCENT_MAXIMUM_KEPT_SUM
+                )
+                notices = getattr(observation, "notices", ())
+                matching_unclosed_notice = any(
                     notice.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
-                    and "unclosed printed oxide mass-percent total="
-                    in notice.reason
-                    for notice in observation.notices
+                    and observation is not None
+                    and notice.origin == observation.observation_id
+                    and observation_quantity in notice.affected_quantities
+                    and notice.original == kept_total
+                    for notice in notices
                 )
-            )
-            if unclosed_derivation_flagged and unclosed_notice_flagged:
-                refusal = None
+                if is_unclosed and matching_unclosed_notice:
+                    refusal = None
             if (
                 refusal is None
                 and printed_mass_percent_refused

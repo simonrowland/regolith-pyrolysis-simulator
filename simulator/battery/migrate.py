@@ -6226,8 +6226,48 @@ def _unclosed_mass_percent_notice(
         f"{kept_total} wt%; mole fractions normalize listed oxides only",
         quantity=quantity,
         origin=origin,
-        band="95-105 wt% kept oxide total",
+        band=(
+            f"{_MASS_PERCENT_MINIMUM_KEPT_SUM}-"
+            f"{_MASS_PERCENT_MAXIMUM_KEPT_SUM} wt% kept oxide total"
+        ),
         original=kept_total,
+    )
+
+
+def _feo_activity_omitted_volatile_notices(
+    *payloads: object,
+    quantity: Quantity | None,
+    formula: object,
+    origin: str,
+) -> tuple[Notice, ...]:
+    """Flag printed closure volatiles omitted from FeO activity mole maps."""
+
+    if (
+        quantity not in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
+        or re.sub(r"\s+", "", str(formula or "")).casefold() != "feo"
+        or not any(
+            isinstance(payload, Mapping)
+            and payload.get(_ACTIVITY_COMPOSITION_MASS_MAP) is True
+            for payload in payloads
+        )
+    ):
+        return ()
+    return tuple(
+        Notice(
+            kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+            affected_quantities=(quantity,),
+            reason=(
+                "d-460 stated default: printed closure volatile "
+                f"{component}={amount} wt% is omitted; mole fractions cover "
+                "listed oxides only"
+            ),
+            origin=origin,
+            original=amount,
+        )
+        for component, amount in _printed_volatile_mass_percent(
+            *payloads
+        ).items()
+        if amount != 0
     )
 
 
@@ -30286,6 +30326,15 @@ class Migrator:
         )
         if unclosed_notice is not None:
             observation_notices.append(unclosed_notice)
+        if value_sel is not None and value_sel.available:
+            observation_notices.extend(
+                _feo_activity_omitted_volatile_notices(
+                    composition_closure_context,
+                    quantity=q_token,
+                    formula=formula,
+                    origin=obs_id,
+                )
+            )
         projection_notice = _composition_projection_notice(
             (point_conditions or {}).get("composition"),
             quantity=(q_token if isinstance(q_token, Quantity) else None),
@@ -32633,6 +32682,21 @@ class Migrator:
         )
         if unclosed_notice is not None:
             child_notices.append(unclosed_notice)
+        if value_sel is not None and value_sel.available:
+            child_notices.extend(
+                _feo_activity_omitted_volatile_notices(
+                    raw_item,
+                    point_composition_context,
+                    parent_values,
+                    quantity=q_token_point,
+                    formula=(
+                        identity.species.formula
+                        if identity.species is not None
+                        else None
+                    ),
+                    origin=point_id,
+                )
+            )
         projection_notice = _composition_projection_notice(
             notice_composition_located,
             quantity=(
