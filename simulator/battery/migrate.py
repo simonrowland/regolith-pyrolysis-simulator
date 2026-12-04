@@ -16516,7 +16516,9 @@ def _convert_compilation_amount(
             return None
         return amount, "as_published"
     token = re.sub(r"\s+", "", str(unit).lower()).replace("·", "")
-    token = token.replace(".", "").replace("deg-", "deg").replace("_", "")
+    token = token.replace(".", "")
+    token = re.sub(r"deg-(?=[a-z])", "deg", token)
+    token = token.replace("_", "")
     if quantity in FUSION_QUANTITIES:
         token = token.split(";", 1)[0]
     if (
@@ -16545,6 +16547,7 @@ def _convert_compilation_amount(
             "cal15mol−1°c−1",
             "cal15mol−1c−1",
             "cal15mol−1k−1",
+            "cal15/mol/c",
         }:
             return amount * CALORIE_15_C_J, "calorie_15C_to_J_exact"
         if heat and token in {
@@ -16572,7 +16575,7 @@ def _convert_compilation_amount(
             }
             or (
                 quantity is Quantity.ENTROPY_OF_FUSION
-                and token == "jpermolk"
+                and token in {"jpermolk", "j/(molk)"}
             )
         ):
             return amount, "identity:J_per_mol_K"
@@ -16591,6 +16594,7 @@ def _convert_compilation_amount(
         if energy and token in {
             "cal15mole−1",
             "cal15mol−1",
+            "cal15/mol",
         }:
             return (
                 amount * CALORIE_15_C_J / Decimal("1000"),
@@ -26983,6 +26987,9 @@ class Migrator:
             obs.get("locator"), fallback=f"extract:{source_id}:{obs_id}"
         )
         assert locator is not None
+        # The printed unit stays on the uncertainty and the point's conversion
+        # trail. Appending it to the locator note changes locator identity for
+        # every row that already compared equal.
         if q_reason:
             self.result.add_queue(
                 work.work_id,
@@ -27817,9 +27824,9 @@ class Migrator:
         value_conversion: Derivation | None = None
         if (
             q_token in {
+                Quantity.P_PARTIAL,
                 Quantity.DENSITY,
                 Quantity.MASS_LOSS_AREAL_DENSITY,
-                Quantity.DENSITY,
                 Quantity.FUGACITY,
                 Quantity.H_MINUS_H298,
                 Quantity.EVOLVED_GAS_YIELD,
