@@ -634,8 +634,14 @@ def test_internal_analytical_sossi_aithala_redox_payload_pin():
     # locator changes from source_path=None to that PDF path. The combined
     # payload hash therefore moves from 6a3fb7b24e11ad8c838ada5e83177719d6463ebc6683b3faccfec9257b865862
     # to 0140d9de1cf1d76f49fcf1a1c1889efb3153a95adb25768a39d901cc175ddb50.
+    # Printed-width source units: score.py::_uncertainty_original now records
+    # the inferred width unit in the serialized uncertainty original (a `unit`
+    # key on a mapping, "(inferred unit=...)" on a string), and that rule text
+    # is part of residual_to_plain. Redox values and decisions are unchanged;
+    # the hash moves to bf895b72aab6f6f69becd093d98778d6dee533f85753a94bce6745e5d02af158
+    # (measured on Mac-Studio-256-2 at 11cea66f4a, not hand-computed).
     assert hashlib.sha256(encoded).hexdigest() == (
-        "0140d9de1cf1d76f49fcf1a1c1889efb3153a95adb25768a39d901cc175ddb50"
+        "bf895b72aab6f6f69becd093d98778d6dee533f85753a94bce6745e5d02af158"
     )
 
 
