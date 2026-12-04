@@ -26,7 +26,7 @@ from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
 from decimal import Decimal, InvalidOperation, ROUND_FLOOR
 from fractions import Fraction
-from functools import lru_cache, partial
+from functools import cached_property, lru_cache, partial
 from pathlib import Path
 from types import MappingProxyType
 from typing import (
@@ -966,6 +966,12 @@ class ScoreContext:
     )
     _observation_ids: frozenset[str] = field(init=False, repr=False, compare=False)
 
+    @cached_property
+    def _reality_panel_identity_index(self) -> Mapping[str, tuple[str, ...]]:
+        from simulator.battery.reality_panel import _observation_source_index
+
+        return _observation_source_index(self.observations)
+
     def __post_init__(self) -> None:
         rows_by_experiment: dict[str, list[Observation]] = {}
         observation_ids: set[str] = set()
@@ -1900,16 +1906,53 @@ def _residual_key_parts(key: object) -> tuple[str, str, str, str] | None:
 def _temperature_token(head: str) -> Decimal | None:
     """Identity temperature ``residual_key`` appends as ``:T=`` on the reference head."""
 
-    _prefix, marker, token = head.rpartition(":T=")
-    if not marker or not token:
+    parts = _temperature_identity_parts(head)
+    if parts is None:
         return None
     try:
-        value = Decimal(token)
+        value = Decimal(parts[1])
     except InvalidOperation:
         return None
     if not value.is_finite():
         return None
     return value
+
+
+_STORE_ID_PATTERN = re.compile(
+    r"^(?P<source>[^:]+)::(?P<record>[^:]+)::T=(?P<temperature>[^:]+)"
+    r":row=(?P<row>[^:]+):h=(?P<digest>[^:]+)$"
+)
+
+
+def _store_id_parts(
+    value: object,
+) -> tuple[str, str, str, str, str] | None:
+    """Parse one migrated store point id: source, record, T, row, digest."""
+
+    if not isinstance(value, str):
+        return None
+    match = _STORE_ID_PATTERN.fullmatch(value)
+    if match is None:
+        return None
+    return (
+        match.group("source"),
+        match.group("record"),
+        match.group("temperature"),
+        match.group("row"),
+        match.group("digest"),
+    )
+
+
+def _temperature_identity_parts(head: str) -> tuple[str, str] | None:
+    """Return the exact identity base and token for a temperature-qualified id."""
+
+    store_parts = _store_id_parts(head)
+    if store_parts is not None:
+        return (f"{store_parts[0]}::{store_parts[1]}", store_parts[2])
+    prefix, marker, token = head.rpartition(":T=")
+    if not marker or not token:
+        return None
+    return (prefix, token)
 
 
 def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
@@ -23739,7 +23782,9 @@ def write_headline_summary_json(
     residuals = tuple(residuals)
     report_directory = (root or context.root) / "data" / "battery"
     resolver = _score_report_identity_resolver(
-        context.observations, output_directory=report_directory
+        context.observations,
+        output_directory=report_directory,
+        identity_index=context._reality_panel_identity_index,
     )
     public_residuals, _held_out_residuals = partition_panel_rows(
         residuals, resolver=resolver
@@ -24120,6 +24165,7 @@ def _score_report_identity_resolver(
     observations: Mapping[str, Observation] | None,
     *,
     output_directory: Path,
+    identity_index: Mapping[str, tuple[str, ...]],
 ):
     from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
     from simulator.battery.reality_panel import _build_identity_resolver
@@ -24130,7 +24176,11 @@ def _score_report_identity_resolver(
         if comparison_path.is_file()
         else ()
     )
-    return _build_identity_resolver(observations, comparison_rows=comparisons)
+    return _build_identity_resolver(
+        observations,
+        comparison_rows=comparisons,
+        identity_index=identity_index,
+    )
 
 
 def render_score_report(
@@ -24157,7 +24207,9 @@ def render_score_report(
     status_diff = tuple(status_diff)
     report_directory = (root or context.root) / "data" / "battery"
     resolver = _score_report_identity_resolver(
-        context.observations, output_directory=report_directory
+        context.observations,
+        output_directory=report_directory,
+        identity_index=context._reality_panel_identity_index,
     )
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
@@ -24211,6 +24263,7 @@ def render_score_report(
         store_stamp=derive_store_stamp(root or REPO_ROOT),
         _rows_are_public=True,
         _reality_panel=reality_panel,
+        resolver=resolver,
     )
     report = _append_quench_pair_diagnostics(
         report, paired_quench_diagnostics(report_context)
@@ -24250,6 +24303,7 @@ def _render_score_report_from_payloads_legacy(
     resolver = resolver or _score_report_identity_resolver(
         context.observations,
         output_directory=context.root / "data" / "battery",
+        identity_index=context._reality_panel_identity_index,
     )
     if _rows_are_public:
         reality_panel = _reality_panel
@@ -24796,14 +24850,24 @@ class _ResidualJsonlStream:
         sort_on_finalize: bool = True,
         compact_static_refusals: bool = False,
         observations: Mapping[str, Observation] | None = None,
+        identity_index: Mapping[str, tuple[str, ...]] | None = None,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
         self.observations = observations
+        self.root = root or REPO_ROOT
         from simulator.battery.reality_panel import _build_identity_resolver
 
-        self.panel_identity_resolver = (
-            _build_identity_resolver(observations) if sort_on_finalize else None
-        )
+        if sort_on_finalize:
+            if identity_index is None:
+                raise TypeError(
+                    "sorted residual streams require the catalog identity index"
+                )
+            self.panel_identity_resolver = _build_identity_resolver(
+                observations,
+                identity_index=identity_index,
+            )
+        else:
+            self.panel_identity_resolver = None
         self.panel_exposures = (
             {}
             if self.panel_identity_resolver is None
@@ -24811,7 +24875,6 @@ class _ResidualJsonlStream:
         )
         self.panel_rows: list[Mapping[str, object]] = []
         self.partial_path = path.with_name(path.name + ".partial")
-        self.root = root or REPO_ROOT
         self.compact_static_refusals = compact_static_refusals
         self.static_refusal_counts: Counter[tuple[str, str, str]] = Counter()
         self.store_stamp = (
@@ -24937,10 +25000,14 @@ class _ResidualJsonlStream:
         if self.sort_on_finalize:
             resolver = self.panel_identity_resolver
             assert resolver is not None
-            if resolver.is_held_out(payload):
+            source_ids = resolver.source_ids(payload)
+            if not source_ids or any(
+                resolver.exposures.get(source_id) == "independent"
+                for source_id in source_ids
+            ):
                 self.panel_rows.append(payload)
                 return
-            if resolver.source_id(payload) in self.panel_exposures:
+            if any(source_id in self.panel_exposures for source_id in source_ids):
                 self.panel_rows.append(payload)
         if static_key is not None:
             self.static_refusal_counts[static_key] += 1
@@ -26163,7 +26230,9 @@ def write_headline_summary_from_payloads_json(
 
     rows = tuple(rows)
     resolver = _score_report_identity_resolver(
-        observations, output_directory=path.parent
+        observations,
+        output_directory=path.parent,
+        identity_index=_observation_source_index(observations or {}),
     )
     public_rows, _held_out_rows = partition_panel_rows(
         rows, resolver=resolver
@@ -26295,6 +26364,7 @@ def render_score_report_from_payloads(
     output_directory: Path | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
+        _observation_source_index,
         _reality_panel_sidecar_path,
         decide_reality_panel,
         partition_panel_rows,
@@ -26309,7 +26379,9 @@ def render_score_report_from_payloads(
     status_diff = tuple(status_diff)
     report_directory = output_directory or (REPO_ROOT / "data" / "battery")
     resolver = _score_report_identity_resolver(
-        observations, output_directory=report_directory
+        observations,
+        output_directory=report_directory,
+        identity_index=_observation_source_index(observations or {}),
     )
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)

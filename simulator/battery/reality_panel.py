@@ -180,6 +180,7 @@ def decide_reality_panel(
     rows: Iterable[Mapping[str, object]],
     *,
     observations: Mapping[str, Any] | None = None,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
     scope_rows: Iterable[Any] | None = None,
@@ -195,7 +196,9 @@ def decide_reality_panel(
 
     rows = tuple(rows)
     identity_resolver = resolver or _build_identity_resolver(
-        observations, comparison_rows=comparison_rows
+        observations,
+        comparison_rows=comparison_rows,
+        identity_index={} if identity_index is None else identity_index,
     )
     scope = rows if scope_rows is None else tuple(scope_rows)
     _public_scope, held_out_scope = partition_panel_rows(
@@ -337,6 +340,15 @@ def _row_identifier_values(row: Any) -> tuple[tuple[str, str], ...]:
     return tuple(dict.fromkeys(values))
 
 
+def _is_residual_identity_row(row: Any) -> bool:
+    if type(row).__name__ == "Residual":
+        return True
+    return isinstance(row, Mapping) and "reference" in row and any(
+        field in row
+        for field in ("candidate_observation", "numeric", "score_eligible", "execution")
+    )
+
+
 def _normalized_identity_values(value: str) -> tuple[str, ...]:
     """Return catalog lookup forms for one row, pin, or alias identity."""
 
@@ -418,7 +430,7 @@ class _RealityPanelIdentityResolver:
         *,
         observations: Mapping[str, Any],
         comparison_rows: Iterable[Mapping[str, object]] | None = None,
-        identity_index: Mapping[str, tuple[str, ...]] | None = None,
+        identity_index: Mapping[str, tuple[str, ...]],
     ) -> None:
         if observations is None:
             raise TypeError("reality-panel identity resolution requires observations")
@@ -427,11 +439,7 @@ class _RealityPanelIdentityResolver:
         self.exposures = {
             source.source_id: source.exposure_class for source in self.manifest
         }
-        self.observation_sources = (
-            _observation_source_index(observations)
-            if identity_index is None
-            else identity_index
-        )
+        self.observation_sources = identity_index
         self.comparison_sources: dict[str, tuple[str, ...]] = {}
         for comparison in comparison_rows or ():
             source_ids = self._source_ids(comparison, comparison_links=False)
@@ -454,6 +462,9 @@ class _RealityPanelIdentityResolver:
         matched_row: Any | None = None,
         comparison_links: bool = True,
     ) -> tuple[str, ...]:
+        if _is_residual_identity_row(row):
+            comparison_links = False
+            matched_row = None
         sources: list[str] = []
         rows = (row,) if matched_row is None else (row, matched_row)
         for candidate in rows:
@@ -495,16 +506,17 @@ class _RealityPanelIdentityResolver:
             for source_id in self.source_ids(row, matched_row=matched_row)
         )
 
+    def is_public(self, row: Any, *, matched_row: Any | None = None) -> bool:
+        return self.source_class(row, matched_row=matched_row) == "public"
+
     def source_class(self, row: Any, *, matched_row: Any | None = None) -> str:
         source_ids = self.source_ids(row, matched_row=matched_row)
-        if not source_ids:
-            return "unresolvable"
         if any(
             self.exposures.get(source_id) == "independent"
             for source_id in source_ids
         ):
             return "held-out"
-        return "public"
+        return "public" if source_ids else "unresolvable"
 
     def source_id(self, row: Any, *, matched_row: Any | None = None) -> str:
         source_ids = self.source_ids(row, matched_row=matched_row)
@@ -522,7 +534,7 @@ def _build_identity_resolver(
     observations: Mapping[str, Any] | None,
     *,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
-    identity_index: Mapping[str, tuple[str, ...]] | None = None,
+    identity_index: Mapping[str, tuple[str, ...]],
 ) -> _RealityPanelIdentityResolver:
     if observations is None:
         raise TypeError("reality-panel identity resolution requires observations")
@@ -537,19 +549,21 @@ def partition_panel_rows(
     rows: Iterable[Any],
     *,
     observations: Mapping[str, Any] | None = None,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
 ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
     """Split rows once at an output boundary into public and independent rows."""
 
     identity_resolver = resolver or _build_identity_resolver(
-        observations, comparison_rows=comparison_rows
+        observations,
+        comparison_rows=comparison_rows,
+        identity_index={} if identity_index is None else identity_index,
     )
     public_rows: list[Any] = []
     held_out_rows: list[Any] = []
     for row in rows:
-        held_out = identity_resolver.is_held_out(row)
-        if held_out:
+        if not identity_resolver.is_public(row):
             held_out_rows.append(row)
         else:
             public_rows.append(row)
@@ -559,11 +573,15 @@ def partition_panel_rows(
 def public_observations(
     observations: Mapping[str, Any] | None,
     *,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
 ) -> Mapping[str, Any] | None:
     if observations is None:
         raise TypeError("reality-panel identity resolution requires observations")
-    identity_resolver = resolver or _build_identity_resolver(observations)
+    identity_resolver = resolver or _build_identity_resolver(
+        observations,
+        identity_index={} if identity_index is None else identity_index,
+    )
     public_rows, _held_out_rows = partition_panel_rows(
         observations.values(), resolver=identity_resolver
     )
@@ -579,6 +597,7 @@ def reality_panel_report_payloads(
     rows: Iterable[Mapping[str, object]],
     *,
     observations: Mapping[str, Any] | None = None,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
     engines: Sequence[Any],
 ) -> dict[str, object] | None:
@@ -593,7 +612,10 @@ def reality_panel_report_payloads(
         refusal_census_payloads,
     )
 
-    identity_resolver = resolver or _build_identity_resolver(observations)
+    identity_resolver = resolver or _build_identity_resolver(
+        observations,
+        identity_index={} if identity_index is None else identity_index,
+    )
     catalog = identity_resolver.observations if observations is None else observations
     manifest = identity_resolver.manifest
     exposures = identity_resolver.exposures
@@ -609,8 +631,13 @@ def reality_panel_report_payloads(
     class_sources: dict[str, set[str]] = {
         exposure_class: set() for exposure_class in manifest_counts
     }
+    unresolved_counts: dict[str, int] = {}
     for row in rows:
         if not isinstance(row, Mapping) or is_store_stamp_payload(row):
+            continue
+        if identity_resolver.source_class(row) == "unresolvable":
+            reason = "catalog_identity_not_found"
+            unresolved_counts[reason] = unresolved_counts.get(reason, 0) + 1
             continue
         source_id = identity_resolver.source_id(row)
         exposure_class = exposures.get(source_id)
@@ -619,7 +646,7 @@ def reality_panel_report_payloads(
         class_rows[exposure_class].append(row)
         class_sources[exposure_class].add(source_id)
 
-    if not any(class_rows.values()):
+    if not any(class_rows.values()) and not unresolved_counts:
         return None
 
     headlines: list[dict[str, object]] = []
@@ -676,6 +703,7 @@ def reality_panel_report_payloads(
         "panel_id": REALITY_PANEL_ID,
         "classes": classes,
         "headline_rows": headlines,
+        "unresolved_counts": unresolved_counts,
     }
 
 
@@ -768,6 +796,10 @@ def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str
     classes = classes if isinstance(classes, Mapping) else {}
     headline_rows = panel.get("headline_rows")
     headline_rows = headline_rows if isinstance(headline_rows, Sequence) else ()
+    unresolved_counts = panel.get("unresolved_counts")
+    unresolved_counts = (
+        unresolved_counts if isinstance(unresolved_counts, Mapping) else {}
+    )
     lines = [
         "",
         f"## Reality panel: {panel_id}",
@@ -849,4 +881,10 @@ def reality_panel_markdown_lines(panel: Mapping[str, object] | None) -> list[str
             )
         else:
             lines.extend(["", "Refusals by reason: none."])
+    if unresolved_counts:
+        lines.extend(["", "Unresolved identities (aggregate only):"])
+        lines.extend(
+            f"- {reason}: {int(count)}"
+            for reason, count in sorted(unresolved_counts.items())
+        )
     return lines

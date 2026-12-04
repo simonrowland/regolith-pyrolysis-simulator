@@ -2204,6 +2204,7 @@ def test_streamed_report_preserves_typed_decimal_zero_in_pin_band(
         root=root,
         store_stamp=FIXTURE_STORE_STAMP,
         observations=context.observations,
+        identity_index=context._reality_panel_identity_index,
     )
     try:
         stream.append(

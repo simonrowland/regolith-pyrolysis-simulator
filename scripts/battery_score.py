@@ -765,7 +765,9 @@ def main(argv: list[str] | None = None) -> int:
             else ()
         )
         resolver = _build_identity_resolver(
-            context.observations, comparison_rows=comparison_rows
+            context.observations,
+            comparison_rows=comparison_rows,
+            identity_index=context._reality_panel_identity_index,
         )
         public_inputs, _held_out_inputs = partition_panel_rows(
             (*payloads, *old_rows, *comparison_rows),
@@ -1008,7 +1010,9 @@ def main(argv: list[str] | None = None) -> int:
                 finally:
                     studio_comparisons_path.unlink(missing_ok=True)
             resolver = _build_identity_resolver(
-                context.observations, comparison_rows=full_comparison_rows
+                context.observations,
+                comparison_rows=full_comparison_rows,
+                identity_index=context._reality_panel_identity_index,
             )
             full_residual_rows = (
                 *tuple(payloads),

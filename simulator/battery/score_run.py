@@ -1248,6 +1248,7 @@ def _score_store_to_jsonl(
         root=root,
         compact_static_refusals=compact_static_refusals,
         observations=context.observations,
+        identity_index=context._reality_panel_identity_index,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,

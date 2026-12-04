@@ -370,6 +370,39 @@ def _heldout_row_for_identity_form(
         )
     elif form == "standalone-comparison-key":
         row["comparison_key"] = legacy_key
+    elif form == "opaque-key-only-residual":
+        opaque_key = "opaque-comparison-key-only"
+        row["key"] = opaque_key
+        row["reference"] = opaque_key
+        row["comparison_key"] = opaque_key
+        row.pop("source_id", None)
+        candidate_observation = row["candidate_observation"]
+        assert isinstance(candidate_observation, dict)
+        for identity_field in ("source_id", "observation_id", "experiment_id", "id"):
+            candidate_observation.pop(identity_field, None)
+        comparisons = (
+            {
+                "reference_id": _REAL_PANEL_OBSERVATION_ID,
+                "comparison_key": opaque_key,
+                "quantity": "p_partial",
+                "comparison_channel": "nasa_cea_9",
+                "status": "match",
+                "value": _MATRIX_RESIDUAL,
+                "band": _MATRIX_BAND,
+            },
+        )
+        typed_residual = F.residual(
+            key=opaque_key,
+            reference=opaque_key,
+            status=ResidualStatus.MATCH,
+            rail=Rail.VAPOUR,
+            numeric=ResidualNumeric(
+                MetricOperation.DEX,
+                "dimensionless",
+                Decimal(_MATRIX_RESIDUAL),
+                DecisionBand(Decimal(_MATRIX_BAND), "dimensionless", "matrix"),
+            ),
+        )
     elif form == "alias":
         row["aliases"] = [
             f"{_REAL_PANEL_OBSERVATION_ID}:T=1800::delta_fG::"
@@ -558,6 +591,7 @@ def _matrix_output(
                 root=root,
                 store_stamp=stamp,
                 observations=score_context.observations,
+                identity_index=score_context._reality_panel_identity_index,
             )
             try:
                 stream.append_payload_line(
@@ -673,6 +707,7 @@ def _matrix_output(
             root=root,
             store_stamp=stamp,
             observations=context.observations,
+            identity_index=context_identity_index,
         )
         try:
             if typed_residual is None:
@@ -714,7 +749,10 @@ def _matrix_output(
             encoding="utf-8",
         )
         fresh_markdown, fresh_summary, fresh_console = fresh_score_files()
-        (battery / "residuals.jsonl").write_bytes(residuals.read_bytes())
+        residuals.write_text(
+            json.dumps(stamp) + "\n" + json.dumps(row, sort_keys=True) + "\n",
+            encoding="utf-8",
+        )
         (battery / "compilation-comparisons.jsonl").write_bytes(
             comparison_path.read_bytes()
         )
@@ -752,6 +790,15 @@ def _matrix_output(
             for value in pin_identity_values
         )
         assert "held_out_panel_pin" in fresh_markdown
+        fresh_pin_heading = fresh_markdown.find("## Pin failures")
+        report_pin_heading = markdown.find("## Pin failures")
+        assert fresh_pin_heading >= 0 and report_pin_heading >= 0
+        fresh_pin_end = fresh_markdown.find("\n## ", fresh_pin_heading + 1)
+        report_pin_end = markdown.find("\n## ", report_pin_heading + 1)
+        assert fresh_pin_end >= 0 and report_pin_end >= 0
+        assert fresh_markdown[fresh_pin_heading:fresh_pin_end] == markdown[
+            report_pin_heading:report_pin_end
+        ]
         assert "pin_failures=1" in fresh_console
         assert "pin_failures=1" in report_only_console.out + report_only_console.err
         return (
@@ -781,7 +828,9 @@ def _matrix_output(
                 if line
             )
             exported_resolver = _build_identity_resolver(
-                context.observations, comparison_rows=exported_comparisons
+                context.observations,
+                comparison_rows=exported_comparisons,
+                identity_index=context_identity_index,
             )
             failures = pin_failures(
                 tuple(score_module.load_residuals_jsonl(residuals)),
@@ -826,7 +875,34 @@ def _matrix_output(
         return output, 0
     if output_path == "archive":
         archive = root / "matrix.tgz"
-        _write_archive(archive, [row])
+        archive_observations = _matrix_observations(catalog)
+        archive_observation = next(iter(archive_observations.values()))
+        archive_residual = F.residual(
+            key=(
+                f"{archive_observation.observation_id}::p_partial::"
+                "vapour::internal-analytical"
+            ),
+            reference=archive_observation.observation_id,
+            status=ResidualStatus.MATCH,
+            rail=Rail.VAPOUR,
+            score_eligible=True,
+            candidate=archive_observation.observation_id,
+            numeric=ResidualNumeric(
+                MetricOperation.ABSOLUTE,
+                "dimensionless",
+                Decimal(_MATRIX_RESIDUAL),
+                DecisionBand(Decimal(_MATRIX_BAND), "dimensionless", "matrix"),
+            ),
+        )
+        archive_ledger = score_directory / "archive-residuals.jsonl"
+        write_residuals_jsonl(
+            (archive_residual,),
+            archive_observations,
+            archive_ledger,
+            root=leaderboard_module.ROOT,
+        )
+        with tarfile.open(archive, "w:gz") as bundle:
+            bundle.add(archive_ledger, arcname="data/battery/residuals.jsonl")
         output_file = root / "leaderboard.json"
         assert leaderboard_module.main(
             [
@@ -907,6 +983,7 @@ def test_reality_panel_identity_output_matrix(
         "legacy-experiment-id",
         "legacy-record-temperature-id",
         "standalone-comparison-key",
+        "opaque-key-only-residual",
     )
     for form in matrix_cells:
         row, comparisons, typed_residual = _heldout_row_for_identity_form(form)
@@ -921,6 +998,16 @@ def test_reality_panel_identity_output_matrix(
             comparison_rows=comparisons,
             identity_index=identity_index,
         )
+        if form == "opaque-key-only-residual":
+            assert resolver.source_class(row) == "unresolvable"
+            assert resolver.source_class(
+                row, matched_row=comparisons[0]
+            ) == "unresolvable"
+            panel = reality_panel_report_payloads(
+                (row,), resolver=resolver, engines=(Engine.INTERNAL_ANALYTICAL,)
+            )
+            assert panel is not None
+            assert panel["unresolved_counts"] == {"catalog_identity_not_found": 1}
         public_rows, held_out_rows = partition_panel_rows((row,), resolver=resolver)
         if public_rows or held_out_rows != (row,):
             matrix_failures.append(f"partition/{form}: held-out row remained public")
@@ -984,7 +1071,23 @@ def test_reality_panel_identity_output_matrix(
                     matrix_failures.append(
                         f"{form}/{output_path}: unresolved public-looking pin key leaked"
                     )
-    control = _row("public-matrix-source", "public-matrix-control", value=_MATRIX_RESIDUAL)
+    from simulator.battery.reality_panel import load_reality_panel
+
+    held_out_sources = {
+        source.source_id
+        for source in load_reality_panel()
+        if source.exposure_class == "independent"
+    }
+    public_observation = next(
+        observation
+        for observation in catalog.values()
+        if getattr(observation, "source_id", None) not in held_out_sources
+    )
+    control = _row(
+        public_observation.source_id,
+        public_observation.observation_id,
+        value=_MATRIX_RESIDUAL,
+    )
     control["candidate_observation"]["value"] = {
         "kind": "point",
         "point": _MATRIX_PREDICTION,
@@ -1004,7 +1107,8 @@ def test_reality_panel_identity_output_matrix(
     for output_path in _PANEL_OUTPUT_PATH_REGISTRY:
         control_row = dict(control)
         control_row["key"] = (
-            "public-matrix-control::delta_fG::thermochemistry::internal-analytical"
+            f"{public_observation.observation_id}::delta_fG::thermochemistry::"
+            "internal-analytical"
         )
         rendered, _count = _matrix_output(
             output_path,
@@ -1046,21 +1150,116 @@ def test_identity_resolver_keeps_heldout_source_for_shared_observation_ids() -> 
     assert held_out_rows == (row,)
 
 
+def test_store_point_id_parser_indexes_record_aliases_and_unresolved_counts() -> None:
+    from simulator.battery.reality_panel import reality_panel_markdown_lines
+
+    parsed = score_module._store_id_parts(_REAL_PANEL_OBSERVATION_ID)
+    assert parsed == (
+        _REAL_PANEL_SOURCE,
+        _REAL_PANEL_RECORD_ID,
+        "1400.0",
+        "10017",
+        "60df169fee87",
+    )
+    catalog, identity_index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT
+    )
+    resolver = _build_identity_resolver(catalog, identity_index=identity_index)
+    assert resolver.source_ids({"reference": _REAL_PANEL_RECORD_ID}) == (
+        _REAL_PANEL_SOURCE,
+    )
+    unresolved = {
+        "reference": "opaque-comparison-key-only",
+        "key": "opaque-comparison-key-only",
+        "numeric": {"value": _MATRIX_RESIDUAL},
+    }
+    empty_resolver = _build_identity_resolver({}, identity_index={})
+    assert partition_panel_rows((unresolved,), resolver=empty_resolver) == (
+        (),
+        (unresolved,),
+    )
+    panel = reality_panel_report_payloads(
+        (unresolved,), resolver=empty_resolver, engines=()
+    )
+    assert panel is not None
+    assert panel["unresolved_counts"] == {"catalog_identity_not_found": 1}
+    rendered = "\n".join(reality_panel_markdown_lines(panel))
+    assert "catalog_identity_not_found: 1" in rendered
+    assert "opaque-comparison-key-only" not in rendered
+
+
+def test_temperature_qualified_pin_requires_an_exact_residual_reference() -> None:
+    from simulator.battery.reality_panel import load_reality_panel
+
+    catalog, identity_index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT
+    )
+    held_out_sources = {
+        source.source_id
+        for source in load_reality_panel()
+        if source.exposure_class == "independent"
+    }
+    observation = next(
+        observation
+        for observation in catalog.values()
+        if getattr(observation, "source_id", None) not in held_out_sources
+    )
+    residual = F.residual(
+        key=(
+            f"{observation.observation_id}::p_partial::vapour::"
+            "internal-analytical"
+        ),
+        reference=observation.observation_id,
+        status=ResidualStatus.MATCH,
+        rail=Rail.VAPOUR,
+        numeric=ResidualNumeric(
+            MetricOperation.ABSOLUTE,
+            "dimensionless",
+            Decimal("0.1"),
+            DecisionBand(Decimal("0.2"), "dimensionless", "fixture"),
+        ),
+    )
+    pin = PinBandRecord(
+        key=(
+            f"{observation.observation_id}:T=1800::p_partial::vapour::"
+            "internal-analytical"
+        ),
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="exact-temperature coverage",
+        centre=Decimal("0"),
+        metric_operation=MetricOperation.ABSOLUTE.value,
+        metric_unit="dimensionless",
+        pin_band_value=Decimal("0.2"),
+        pin_band_unit="dimensionless",
+    )
+
+    failures = pin_failures(
+        (residual,),
+        (pin,),
+        observations=catalog,
+        resolver=_build_identity_resolver(
+            catalog, identity_index=identity_index
+        ),
+    )
+
+    assert failures[0]["reason"] == "no_live_residual_for_reference"
+
+
 def test_comparison_identity_classification_is_sticky_in_either_order() -> None:
     from simulator.battery.reality_panel import load_reality_panel
 
     catalog, identity_index = _load_reality_panel_observation_index(
         leaderboard_module.ROOT
     )
-    public_sources = {
+    held_out_sources = {
         source.source_id
         for source in load_reality_panel()
-        if source.exposure_class == "diagnosis-exposed"
+        if source.exposure_class == "independent"
     }
     public_observation = next(
         observation
         for observation in catalog.values()
-        if getattr(observation, "source_id", None) in public_sources
+        if getattr(observation, "source_id", None) not in held_out_sources
     )
     public_comparison = {
         "reference_id": public_observation.observation_id,
@@ -2566,6 +2765,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             path,
             root=root,
             observations=score_context.observations,
+            identity_index=score_context._reality_panel_identity_index,
         )
         try:
             selected_rows = measured_rows if _kwargs.get("measured_only") else rows
@@ -3148,15 +3348,15 @@ def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
     from simulator.battery.reality_panel import load_reality_panel
 
     observations, _identity_index = _load_reality_panel_observation_index(checker.ROOT)
-    diagnosis_sources = {
+    held_out_sources = {
         source.source_id
         for source in load_reality_panel()
-        if source.exposure_class == "diagnosis-exposed"
+        if source.exposure_class == "independent"
     }
     public_observation = next(
         observation
         for observation in observations.values()
-        if getattr(observation, "source_id", None) in diagnosis_sources
+        if getattr(observation, "source_id", None) not in held_out_sources
     )
     public_observation_id = public_observation.observation_id
     public_alias = (
@@ -3508,14 +3708,6 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         assert next_heading >= 0
         pin_section = full_report[pin_heading:next_heading]
         assert pin_section.count("held_out_panel_pin: 1 unattributed") == 1
-        without_disclosed_pin_count = (
-            full_report[:pin_heading]
-            + "## Pin failures\n\nNone.\n"
-            + full_report[next_heading:]
-        )
-        assert _panel_free_markdown(without_disclosed_pin_count) == _panel_free_markdown(
-            public_report
-        )
         for sentinel in (
             sentinel_key,
             live_sentinel,
@@ -3526,6 +3718,15 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             "STATUS_SENTINEL",
         ):
             assert sentinel not in full_report
+    assert all(
+        _panel_free_markdown(report) == _panel_free_markdown(report_variants[0])
+        for report in report_variants[1:]
+    )
+    assert all(
+        _panel_free_markdown(report)
+        == _panel_free_markdown(public_report_variants[0])
+        for report in public_report_variants[1:]
+    )
 
     stream_rows = full_rows
     compact_refusal = F.residual(

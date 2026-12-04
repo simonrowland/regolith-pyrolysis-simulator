@@ -154,7 +154,11 @@ def pin_to_plain(record: PinBandRecord) -> dict[str, Any]:
 def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
     """Return the identity and parsed reference for one pin key or record."""
 
-    from simulator.battery.score import _residual_key_parts, _temperature_token
+    from simulator.battery.score import (
+        _residual_key_parts,
+        _store_id_parts,
+        _temperature_identity_parts,
+    )
 
     keys = (
         (record,)
@@ -167,22 +171,58 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
             continue
         if key not in identities:
             identities.append(key)
+        store_parts = _store_id_parts(key)
+        if store_parts is not None:
+            for identity in (
+                f"{store_parts[0]}::{store_parts[1]}",
+                store_parts[1],
+            ):
+                if identity and identity not in identities:
+                    identities.append(identity)
         parsed = _residual_key_parts(key)
         if parsed is None:
             continue
         reference = parsed[1] if _pin_comparison_key(key) is not None else parsed[0]
         if reference and reference not in identities:
             identities.append(reference)
-        if _temperature_token(reference) is not None:
-            record_reference, marker, _temperature = reference.rpartition(":T=")
-            if marker and record_reference and record_reference not in identities:
+        temperature_parts = _temperature_identity_parts(reference)
+        if temperature_parts is not None:
+            record_reference = temperature_parts[0]
+            if record_reference and record_reference not in identities:
                 identities.append(record_reference)
-                _compilation_id, separator, bare_record_id = record_reference.partition(
-                    "::"
-                )
-                if separator and bare_record_id and bare_record_id not in identities:
-                    identities.append(bare_record_id)
+            store_parts = _store_id_parts(reference)
+            bare_record_id = (
+                store_parts[1]
+                if store_parts is not None
+                else record_reference.partition("::")[2]
+                if "::" in record_reference
+                else ""
+            )
+            if bare_record_id and bare_record_id not in identities:
+                identities.append(bare_record_id)
     return tuple(identities)
+
+
+def _pin_exact_reference_identities(record: PinBandRecord) -> tuple[str, ...]:
+    """Return only the references used by exact live-value pin matching."""
+
+    from simulator.battery.score import _residual_key_parts
+
+    keys = (record.key, *record.aliases, record.old_key)
+    references: list[str] = []
+    for key in keys:
+        if not key:
+            continue
+        parsed = _residual_key_parts(key)
+        if parsed is None:
+            reference = key
+        elif _pin_comparison_key(key) is not None:
+            reference = parsed[1]
+        else:
+            reference = parsed[0]
+        if reference and reference not in references:
+            references.append(reference)
+    return tuple(references)
 
 
 def load_pins(path: Path | None = None) -> dict[str, Any]:
@@ -393,17 +433,24 @@ def _pin_live_comparison(row: Mapping[str, object]) -> _PinLiveComparison | None
 
 
 def _pin_comparison_key(key: str) -> str | None:
-    from simulator.battery.score import _residual_key_parts, _temperature_token
+    from simulator.battery.score import (
+        _residual_key_parts,
+        _store_id_parts,
+        _temperature_identity_parts,
+        _temperature_token,
+    )
 
     parts = _residual_key_parts(key)
     if parts is None:
         return None
     compilation_id, point, channel, quantity = parts
+    temperature_parts = _temperature_identity_parts(point)
     temperature_K = _temperature_token(point)
-    if temperature_K is None:
+    if temperature_K is None or temperature_parts is None:
         return None
-    record_id, separator, _temperature = point.rpartition(":T=")
-    if not separator or not record_id:
+    store_parts = _store_id_parts(point)
+    record_id = store_parts[1] if store_parts is not None else temperature_parts[0]
+    if not record_id:
         return None
     from simulator.diagnostic_helpers.species_rail_differential import (
         _compilation_comparison_key,
@@ -472,6 +519,7 @@ def _pin_failures_from_live(
 
     from simulator.battery.reality_panel import (
         _build_identity_resolver,
+        _observation_source_index,
         partition_panel_rows,
     )
     from simulator.battery.score import _residual_key_parts
@@ -482,7 +530,9 @@ def _pin_failures_from_live(
         else tuple(compilation_comparisons)
     )
     identity_resolver = resolver or _build_identity_resolver(
-        observations, comparison_rows=comparison_rows
+        observations,
+        comparison_rows=comparison_rows,
+        identity_index=_observation_source_index(observations or {}),
     )
     residual_rows = tuple(rows)
     if comparison_rows is None:
@@ -519,19 +569,19 @@ def _pin_failures_from_live(
             quantity = None
             channel = record.key.rsplit("::", 1)[-1] if "::" in record.key else None
         return (
-            frozenset(_pin_reference_identities(record)),
+            frozenset(_pin_exact_reference_identities(record)),
             quantity,
             channel,
             _pin_channel_engine(channel),
         )
 
-    def pin_is_held_out(record: PinBandRecord) -> bool:
+    def pin_withheld_reason(record: PinBandRecord) -> str | None:
         references, quantity, channel, engine = pin_details(record)
-        if identity_resolver.is_held_out(record) or any(
-            identity_resolver.is_held_out({"reference": reference})
-            for reference in references
-        ):
-            return True
+        source_class = identity_resolver.source_class(record)
+        if source_class == "held-out":
+            return "held_out_panel_pin"
+        if source_class == "unresolvable":
+            return "unresolved_pin_identity"
         keys = pin_keys(record)
         comparison_engine = _pin_compilation_engine(channel)
         for comparison in held_out_comparisons:
@@ -548,7 +598,12 @@ def _pin_failures_from_live(
                 and comparison_engine is live.engine
                 and live.reference in references
             ):
-                return True
+                comparison_class = identity_resolver.source_class(comparison)
+                return (
+                    "held_out_panel_pin"
+                    if comparison_class == "held-out"
+                    else "unresolved_pin_identity"
+                )
         for row in held_out_residuals:
             live = _pin_live_residual(row)
             if live is None:
@@ -558,16 +613,22 @@ def _pin_failures_from_live(
                 and (quantity is None or live.quantity is quantity)
                 and (engine is None or live.engine is engine)
             ):
-                return True
-        return False
+                residual_class = identity_resolver.source_class(row)
+                return (
+                    "held_out_panel_pin"
+                    if residual_class == "held-out"
+                    else "unresolved_pin_identity"
+                )
+        return None
 
-    held_out_pin_count = 0
+    withheld_pin_counts: dict[str, int] = {}
     visible_records: list[PinBandRecord] = []
     for record in records:
         if record.tombstone:
             continue
-        if pin_is_held_out(record):
-            held_out_pin_count += 1
+        reason = pin_withheld_reason(record)
+        if reason is not None:
+            withheld_pin_counts[reason] = withheld_pin_counts.get(reason, 0) + 1
         else:
             visible_records.append(record)
     records = tuple(visible_records)
@@ -600,7 +661,7 @@ def _pin_failures_from_live(
             # A short pin key is not a residual key. Its channel is the last
             # field only when the key actually has a separator.
             channel = record.key.rsplit("::", 1)[-1] if "::" in record.key else None
-        references = frozenset(_pin_reference_identities(record))
+        references = frozenset(_pin_exact_reference_identities(record))
         engine = _pin_channel_engine(channel)
         pins.append((record, references, quantity, channel, engine, reference or None))
         wanted_references.update(references)
@@ -872,21 +933,21 @@ def _pin_failures_from_live(
                 matched_row=live.identity_row,
             )
     visible_failures: list[dict[str, Any]] = []
-    counts_by_reason: dict[str, int] = {}
+    counts_by_reason: dict[str, int] = dict(withheld_pin_counts)
     for failure, matched_row in failures:
-        source_class = identity_resolver.source_class(
-            failure, matched_row=matched_row
+        source_class = identity_resolver.source_class(failure)
+        matched_class = (
+            "public"
+            if matched_row is None
+            else identity_resolver.source_class(matched_row)
         )
-        if source_class == "held-out":
+        if source_class == "held-out" or matched_class == "held-out":
             continue
-        if source_class == "unresolvable":
-            reason = str(failure.get("reason") or "unmatched")
+        if source_class == "unresolvable" or matched_class == "unresolvable":
+            reason = "unresolved_pin_failure"
             counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
             continue
         visible_failures.append(failure)
-
-    if held_out_pin_count:
-        counts_by_reason["held_out_panel_pin"] = held_out_pin_count
 
     if comparisons is not None:
         comparisons.extend(
@@ -898,10 +959,9 @@ def _pin_failures_from_live(
                     "aliases": record.aliases,
                     "old_key": record.old_key,
                     "reference": reference,
-                },
-                matched_row=matched_row,
-            )
-            == "public"
+                }
+            ) == "public"
+            and identity_resolver.source_class(matched_row) == "public"
         )
 
     visible_failures.extend(

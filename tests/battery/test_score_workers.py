@@ -1050,7 +1050,9 @@ def test_jsonl_sort_preserves_append_order_for_tied_rows(
     monkeypatch.setattr("simulator.battery.score._ScorePayloadAccumulator", _SortAggregate)
     context = _worker_fixture()
     stream = _ResidualJsonlStream(
-        tmp_path / "tied.jsonl", observations=context.observations
+        tmp_path / "tied.jsonl",
+        observations=context.observations,
+        identity_index=context._reality_panel_identity_index,
     )
     stream.selected_reference_ids.update({"observation-1", "selected-without-row"})
     try:
@@ -1106,7 +1108,9 @@ def test_jsonl_sort_restores_serial_order_after_engine_shard_merge(
     monkeypatch.setattr("simulator.battery.score._ScorePayloadAccumulator", _SortAggregate)
     context = _worker_fixture()
     stream = _ResidualJsonlStream(
-        tmp_path / "sharded-ties.jsonl", observations=context.observations
+        tmp_path / "sharded-ties.jsonl",
+        observations=context.observations,
+        identity_index=context._reality_panel_identity_index,
     )
     stream.selected_reference_ids.update({"observation-1", "selected-without-row"})
     try:
