@@ -1492,9 +1492,31 @@ def to_plain(obj: object) -> object:
         if obj.rejection_kind is not None:
             payload["rejection_kind"] = obj.rejection_kind.value
         return payload
+    if isinstance(obj, Located):
+        payload = {"state": to_plain(obj.state)}
+        if obj.locator is not None:
+            payload["locator"] = to_plain(obj.locator)
+        if obj.inference is not None:
+            payload["inference"] = to_plain(obj.inference)
+        if (
+            obj.locator is not None
+            and obj.inference is None
+            and obj.state.is_value
+            and isinstance(obj.state.value, Decimal)
+        ):
+            state_payload = payload["state"]
+            if isinstance(state_payload, dict):
+                state_payload["value"] = format(obj.state.value, "f")
+        return payload
     if is_dataclass(obj) and not isinstance(obj, type):
         out: dict[str, object] = {}
         for item in fields(obj):
+            if (
+                isinstance(obj, _SourceLocator)
+                and item.name == "note"
+                and obj.row is not None
+            ):
+                out["row"] = to_plain(obj.row)
             value = getattr(obj, item.name)
             if value is None:
                 continue
@@ -1524,6 +1546,11 @@ def dump_yaml(payload: object, path: Path) -> None:
         default_flow_style=False,
     )
     path.write_text(text, encoding="utf-8")
+
+
+@dataclass(frozen=True)
+class _SourceLocator(Locator):
+    row: object | None = None
 
 
 _LOCATOR_FIELD_NAMES = {item.name for item in fields(Locator)}
@@ -1662,6 +1689,9 @@ def _locator_from_plain(payload: object) -> Locator | None:
     kwargs = {k: v for k, v in payload.items() if k in _LOCATOR_FIELD_NAMES and v is not None}
     if not kwargs:
         return None
+    row = payload.get("row")
+    if row is not None:
+        return _SourceLocator(**kwargs, row=row)
     return Locator(**kwargs)
 
 
@@ -34999,6 +35029,21 @@ def migration_queue_document(
     }
 
 
+def _observation_store_document(
+    sources: Iterable[str], observations: Iterable[Observation]
+) -> dict[str, object]:
+    return {
+        "schema_version": "battery_observations.v2.1",
+        "sources": sorted(set(sources)),
+        "observations": [
+            to_plain(observation)
+            for observation in sorted(
+                observations, key=lambda item: item.observation_id
+            )
+        ],
+    }
+
+
 def write_outputs(result: MigrationResult, root: Path | None = None) -> None:
     root = root or REPO_ROOT
     if result.queue_work_counts is None:
@@ -35130,13 +35175,7 @@ def write_outputs(result: MigrationResult, root: Path | None = None) -> None:
             ):
                 child.rmdir()
     for _, (dest, observations, sources) in sorted(family_groups.items()):
-        payload = {
-            "schema_version": "battery_observations.v2.1",
-            "sources": sorted(set(sources)),
-            "observations": [
-                to_plain(o) for o in sorted(observations, key=lambda x: x.observation_id)
-            ],
-        }
+        payload = _observation_store_document(sources, observations)
         dump_yaml(payload, dest)
 
     # A zero-observation extract is absent from family_groups. Its previous

@@ -157,6 +157,7 @@ from simulator.battery.input_provenance import (
 )
 from simulator.physical_constants import (
     ATM_PA_DECIMAL,
+    CELSIUS_TO_KELVIN_OFFSET,
     GAS_CONSTANT,
     GAS_CONSTANT_DECIMAL,
     PA_PER_BAR,
@@ -12808,7 +12809,7 @@ def _markova_mass_loss_schedule_preset(
         and float(row["T_C"]) > 0.0
         and isinstance(row.get("mass_loss_pct"), (int, float))
     ]
-    target_C = float(temperature_K) - 273.15
+    target_C = float(temperature_K) - CELSIUS_TO_KELVIN_OFFSET
     target_index = next(
         (
             index
@@ -12865,7 +12866,12 @@ def _markova_mass_loss_schedule_preset(
                     State.of(
                         Value(
                             ValueKind.POINT,
-                            point=Decimal(str(float(row["T_C"]) + 273.15)),
+                            point=Decimal(
+                                str(
+                                    float(row["T_C"])
+                                    + CELSIUS_TO_KELVIN_OFFSET
+                                )
+                            ),
                         )
                     ),
                     locator,
