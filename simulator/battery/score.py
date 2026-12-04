@@ -4927,111 +4927,6 @@ def _iron_saturated_feo_comparison(
     )
 
 
-# NASA/TP-2002-211556 nondimensionalizes H/R with this gas constant.
-# Dex sizing below still divides by the scorer's JANAF R (8.31441 J/mol/K).
-_NASA_CEA_R_J_MOL_K = Decimal("8.314510")
-
-
-def _nasa7_enthalpy_over_r(
-    coefficients: tuple[Decimal, ...], temperature_K: Decimal
-) -> Decimal:
-    """NASA-7 H/R. H/R = a1 T + a2 T^2/2 + a3 T^3/3 + a4 T^4/4 + a5 T^5/5 + a6."""
-
-    a1, a2, a3, a4, a5, a6, _a7 = coefficients
-    temperature = temperature_K
-    return (
-        a1 * temperature
-        + a2 * temperature**2 / 2
-        + a3 * temperature**3 / 3
-        + a4 * temperature**4 / 4
-        + a5 * temperature**5 / 5
-        + a6
-    )
-
-
-def _cited_fusion_enthalpy_J_per_mol(
-    solid: tuple[Decimal, ...],
-    liquid: tuple[Decimal, ...],
-    melting_K: Decimal,
-) -> Decimal:
-    """dH_fus = R * (H_liquid/R - H_solid/R) at Tm, with the NASA CEA R."""
-
-    return (
-        _nasa7_enthalpy_over_r(liquid, melting_K)
-        - _nasa7_enthalpy_over_r(solid, melting_K)
-    ) * _NASA_CEA_R_J_MOL_K
-
-
-# K2O(a) and K2O(L) in NASA Glenn thermo.inp share every Cp coefficient
-# (a3 = 12.02716696, the rest zero), so dCp_fus is 0 in that fit and
-# dH_fus/R is b1(L) - b1(a). The bridge still records dCp_fus as neglected.
-_K2O_FUSION_ENTHALPY_J_PER_MOL = (
-    Decimal("-4.389860860E+04") - Decimal("-4.714594370E+04")
-) * _NASA_CEA_R_J_MOL_K
-# Burcat BU-2745 MnO(S) high interval (1000 K to 2115 K) and BU-2746 MnO(L)
-# high interval (2115 K to 2500 K). Barin 1989. Evaluated at the shared bound.
-_MNO_SOLID_NASA7 = (
-    Decimal("1.35627103E+01"),
-    Decimal("-2.23122322E-02"),
-    Decimal("2.45011706E-05"),
-    Decimal("-1.09793320E-08"),
-    Decimal("1.74986515E-12"),
-    Decimal("-5.02522690E+04"),
-    Decimal("-6.60188273E+01"),
-)
-_MNO_LIQUID_NASA7 = (
-    Decimal("-2.63748329E+01"),
-    Decimal("5.81346781E-02"),
-    Decimal("-3.75984688E-05"),
-    Decimal("1.07961809E-08"),
-    Decimal("-1.16134596E-12"),
-    Decimal("-2.88800210E+04"),
-    Decimal("1.56912584E+02"),
-)
-_MNO_MELTING_K = Decimal("2115")
-_MNO_FUSION_ENTHALPY_J_PER_MOL = _cited_fusion_enthalpy_J_per_mol(
-    _MNO_SOLID_NASA7, _MNO_LIQUID_NASA7, _MNO_MELTING_K
-)
-
-
-@dataclass(frozen=True)
-class _FusionEnthalpyEstimate:
-    """dH_fus(Tm) for an oxide JANAF 4th does not tabulate as both phases."""
-
-    melting_K: Decimal
-    delta_h_fus_J_per_mol: Decimal
-    solid_id: str
-    liquid_id: str
-    citation: str
-
-
-# Not a second fusion table. _FUSION_TABLES remains the only JANAF pair map.
-# These two oxides have no liquid JANAF table (K2O) or no JANAF table (MnO).
-_FUSION_ENTHALPY_ESTIMATES: Mapping[str, _FusionEnthalpyEstimate] = {
-    "K2O": _FusionEnthalpyEstimate(
-        melting_K=Decimal("1013"),
-        delta_h_fus_J_per_mol=_K2O_FUSION_ENTHALPY_J_PER_MOL,
-        solid_id="K2O(a)",
-        liquid_id="K2O(L)",
-        citation=(
-            "Gurvich 1982 pt1 p377 pt2 p406, carried by McBride, Zehe and "
-            "Gordon, NASA/TP-2002-211556 thermo.inp K2O(a)/K2O(L); "
-            "Tm=1013 K; dH_fus/R = b1(L)-b1(a)"
-        ),
-    ),
-    "MnO": _FusionEnthalpyEstimate(
-        melting_K=_MNO_MELTING_K,
-        delta_h_fus_J_per_mol=_MNO_FUSION_ENTHALPY_J_PER_MOL,
-        solid_id="BU-2745",
-        liquid_id="BU-2746",
-        citation=(
-            "Burcat BU-2745 MnO(S) and BU-2746 MnO(L), Barin 1989; "
-            "Tm=2115 K; NASA-7 H/R at Tm with R=8.314510 J/(mol K)"
-        ),
-    ),
-}
-
-
 def _unprinted_pure_condensed_reference(endmember: Species) -> bool:
     """Pure-component reference whose phase the source left unprinted.
 
@@ -5113,6 +5008,8 @@ def _near_melting_notice(
     temperature_K: Decimal,
     melting_K: Decimal,
     phase: str,
+    authority: Authority,
+    certification: str,
 ) -> Notice:
     distance_K = abs(temperature_K - melting_K)
     payload = {
@@ -5134,8 +5031,8 @@ def _near_melting_notice(
             f"{REFERENCE_POLYMORPH_INFERENCE_MARGIN_K} K of the melting "
             f"crossing at {melting_K} K; inferred {phase}"
         ),
-        authority=Authority.CERTIFIED,
-        certification="melting crossing of the scorer thermo table at T",
+        authority=authority,
+        certification=certification,
     )
 
 
@@ -5143,6 +5040,36 @@ def _dex_from_delta_g_J(delta_g_J: Decimal, temperature_K: Decimal) -> str:
     return str(
         abs(delta_g_J) / janaf_owner._janaf_rt_ln_10_j_per_mol_K(temperature_K)
     )
+
+
+def _liquid_activity_from_solid(
+    solid_activity: Decimal,
+    delta_g_J_per_mol: Decimal,
+    temperature_K: Decimal,
+    *,
+    added_ln_activity: Decimal = Decimal(0),
+) -> Decimal:
+    """a_l = a_s * exp(-ΔG/RT).
+
+    For the same chemical potential, mu = G° + RT ln(a) gives
+    a_l = a_s*exp(-DeltaG/RT), where DeltaG=G_l-G_s per mole of oxide.
+    J/mol over J/(mol K)*K is dimensionless, and DeltaG=0 at the crossing
+    leaves the activity unchanged. In log10 units,
+    log10(a_l/a_s) = -DeltaG/(RT ln(10)); JANAF reports DeltaG in kJ/mol,
+    so multiply by 1000 and use R=8.31441 J/(mol*K). For CaO,
+    JANAF interpolation gives DeltaG_fus=33.80370 and 32.59870 kJ/mol at
+    1823 and 1873 K, hence shifts -0.96857 and -0.90911 dex. Sanity check:
+    DeltaH_fus(1-T/Tm), with the JANAF crossing Tm=3200 K, gives 34.208 and
+    32.966 kJ/mol at those temperatures.
+
+    ``added_ln_activity`` is the tridymite-to-cristobalite ln(a) term. It is
+    zero when that step does not apply, and it stays inside this same exp.
+    """
+
+    return solid_activity * (
+        -delta_g_J_per_mol / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
+        + added_ln_activity
+    ).exp()
 
 
 @dataclass(frozen=True)
@@ -5229,7 +5156,10 @@ def _decide_unprinted_condensed_phase(
     def with_notices(row: Observation, notices: tuple[Notice, ...]) -> Observation:
         return replace(row, notices=union_notices(row.notices, notices))
 
-    if formula in _FUSION_ENTHALPY_ESTIMATES and formula not in _ACCEPTED_MELTING_K:
+    if (
+        formula in janaf_owner._FUSION_ENTHALPY_ESTIMATES
+        and formula not in _ACCEPTED_MELTING_K
+    ):
         return _estimate_unprinted_condensed_phase(
             reference, identity, standard_state, formula, temperature_K
         )
@@ -5268,6 +5198,10 @@ def _decide_unprinted_condensed_phase(
                 temperature_K=temperature_K,
                 melting_K=crossing_K,
                 phase=phase,
+                authority=Authority.CERTIFIED,
+                certification=(
+                    "melting crossing of the scorer thermo table at T"
+                ),
             )
         )
 
@@ -5442,7 +5376,7 @@ def _estimate_unprinted_condensed_phase(
 ) -> _UnprintedCondensedDecision:
     """Solid/liquid choice from a cited dH_fus when JANAF has no pair."""
 
-    estimate = _FUSION_ENTHALPY_ESTIMATES[formula]
+    estimate = janaf_owner._FUSION_ENTHALPY_ESTIMATES[formula]
     melting_K = estimate.melting_K
     phase = "liquid" if temperature_K >= melting_K else "solid"
     near = abs(temperature_K - melting_K) <= REFERENCE_POLYMORPH_INFERENCE_MARGIN_K
@@ -5460,6 +5394,8 @@ def _estimate_unprinted_condensed_phase(
                 temperature_K=temperature_K,
                 melting_K=melting_K,
                 phase=phase,
+                authority=Authority.BRIDGE,
+                certification=estimate.citation,
             )
         )
     if phase == "liquid":
@@ -5492,15 +5428,16 @@ def _estimate_unprinted_condensed_phase(
             replace(retagged, notices=union_notices(retagged.notices, tuple(notices)))
         )
 
-    # dG_fus = dH_fus*(1-T/Tm). a_l = a_s*exp(-dG/RT). J/mol over
-    # J/(mol·K)*K is dimensionless. At T=Tm the factor is 0.
-    delta_g_J = estimate.delta_h_fus_J_per_mol * (
-        Decimal(1) - temperature_K / melting_K
-    )
+    # The Gibbs owner returns kJ/mol. The activity helper takes J/mol.
+    delta_g_J = janaf_owner._janaf_fusion_gibbs_kJ_per_mol(
+        estimate.delta_h_fus_J_per_mol / Decimal(1000),
+        temperature_K,
+        melting_K,
+    ) * Decimal(1000)
     assert reference.value.point is not None
-    converted = reference.value.point * (
-        -delta_g_J / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
-    ).exp()
+    converted = _liquid_activity_from_solid(
+        reference.value.point, delta_g_J, temperature_K
+    )
     sizing_dex = _dex_from_delta_g_J(delta_g_J, temperature_K)
     extra = {
         **extra,
@@ -6253,21 +6190,13 @@ def _fusion_comparison_reference_with_verdict(
                 None,
             )
 
-    # For the same chemical potential, mu = G° + RT ln(a) gives
-    # a_l = a_s*exp(-DeltaG/RT), where DeltaG=G_l-G_s per mole of oxide.
-    # J/mol over J/(mol K)*K is dimensionless, and DeltaG=0 at the crossing
-    # leaves the activity unchanged. In log10 units,
-    # log10(a_l/a_s) = -DeltaG/(RT ln(10)); JANAF reports DeltaG in kJ/mol,
-    # so multiply by 1000 and use R=8.31441 J/(mol*K). For CaO,
-    # JANAF interpolation gives DeltaG_fus=33.80370 and 32.59870 kJ/mol at
-    # 1823 and 1873 K, hence shifts -0.96857 and -0.90911 dex. Sanity check:
-    # DeltaH_fus(1-T/Tm), with the JANAF crossing Tm=3200 K, gives 34.208 and
-    # 32.966 kJ/mol at those temperatures.
-    converted_activity = reference.value.point * (
-        -delta_g_fus_J_per_mol
-        / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
-        + tridymite_offset_dex * Decimal(10).ln()
-    ).exp()
+    assert reference.value.point is not None
+    converted_activity = _liquid_activity_from_solid(
+        reference.value.point,
+        delta_g_fus_J_per_mol,
+        temperature_K,
+        added_ln_activity=tridymite_offset_dex * Decimal(10).ln(),
+    )
     if fusion.liquid_status == "natural":
         fusion_distance = (
             f"distance_above_JANAF_Tm={temperature_K - fusion.crossing_K} K"

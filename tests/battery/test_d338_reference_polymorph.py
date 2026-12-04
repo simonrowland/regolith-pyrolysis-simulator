@@ -708,6 +708,108 @@ def test_unprinted_pure_oxide_infers_solid_or_liquid_at_T() -> None:
     assert phase_token(mno.identity.reference_state.value.endmember) is None
 
 
+def _burcat_mno_enthalpy_J_per_mol(melting_K: Decimal) -> Decimal:
+    """NASA-7 H/R at Tm from the cited Burcat coefficients, times the CEA R.
+
+    Written here, not read from ``_cited_fusion_enthalpy_J_per_mol``.
+    """
+
+    solid = (
+        Decimal("1.35627103E+01"),
+        Decimal("-2.23122322E-02"),
+        Decimal("2.45011706E-05"),
+        Decimal("-1.09793320E-08"),
+        Decimal("1.74986515E-12"),
+        Decimal("-5.02522690E+04"),
+        Decimal("-6.60188273E+01"),
+    )
+    liquid = (
+        Decimal("-2.63748329E+01"),
+        Decimal("5.81346781E-02"),
+        Decimal("-3.75984688E-05"),
+        Decimal("1.07961809E-08"),
+        Decimal("-1.16134596E-12"),
+        Decimal("-2.88800210E+04"),
+        Decimal("1.56912584E+02"),
+    )
+
+    def enthalpy_over_r(coefficients: tuple[Decimal, ...]) -> Decimal:
+        a1, a2, a3, a4, a5, a6, _a7 = coefficients
+        temperature = melting_K
+        return (
+            a1 * temperature
+            + a2 * temperature**2 / 2
+            + a3 * temperature**3 / 3
+            + a4 * temperature**4 / 4
+            + a5 * temperature**5 / 5
+            + a6
+        )
+
+    return (enthalpy_over_r(liquid) - enthalpy_over_r(solid)) * Decimal(
+        "8.314510"
+    )
+
+
+def test_liquid_activity_conversion_sign_pins_mno_magnitude() -> None:
+    """Flipping exp(-dG/RT) to exp(+dG/RT) makes this red.
+
+    Di Donato MnO ``di_donato_2000_t4_slag1_r1`` is recomputed from the
+    Burcat coefficients, ``_janaf_fusion_gibbs_kJ_per_mol``, and
+    a_s*exp(-dG/RT). The notice field is not the expected value.
+    """
+
+    mno = _printed_activity(
+        "di-donato-granati-2000.yaml",
+        "di_donato_2000_t4_slag1_r1",
+        "0.034",
+    )
+    assert mno.identity.temperature_K.is_value
+    temperature = mno.identity.temperature_K.value
+    assert temperature == Decimal("1873.15")
+    melting_K = Decimal("2115")
+    delta_h_J = _burcat_mno_enthalpy_J_per_mol(melting_K)
+    delta_g_J = janaf_owner._janaf_fusion_gibbs_kJ_per_mol(
+        delta_h_J / Decimal(1000),
+        temperature,
+        melting_K,
+    ) * Decimal(1000)
+    solid_activity = Decimal("0.034")
+    expected = solid_activity * (
+        -delta_g_J / (janaf_owner.JANAF_R_J_MOL_K * temperature)
+    ).exp()
+    assert expected == Decimal("0.02462590395650434246336402397")
+    assert expected < solid_activity
+    compared = _score(mno)
+    assert compared.value.point == expected
+    assert compared.value.point < solid_activity
+
+
+def test_enthalpy_estimate_near_melting_names_the_cited_marker() -> None:
+    """Burcat 2115 K is not a crossing of the scorer thermo table.
+
+    Ten kelvin under that marker still infers the solid. The notice is
+    BRIDGE and names Burcat. The JANAF path stays CERTIFIED; that sentence
+    is pinned on the Shornikov SiO2 row in the margin test.
+    """
+
+    mno = _printed_activity(
+        "di-donato-granati-2000.yaml",
+        "di_donato_2000_t4_slag1_r1",
+        "0.034",
+    )
+    edged = _score(_at_temperature(mno, Decimal("2105")))
+    near = _near_melting(edged)
+    assert near is not None
+    assert near.authority is Authority.BRIDGE
+    assert near.certification is not None
+    assert "Burcat" in near.certification
+    assert "2115" in near.certification
+    assert "scorer thermo table" not in near.certification
+    _notice, detail = _condensed_inference(edged)
+    assert detail["phase"] == "solid"
+    assert detail["axis"] == "condensed_phase"
+
+
 def test_within_25k_of_melting_flags_and_still_infers() -> None:
     """Deleting the margin comparison makes this red.
 
@@ -727,6 +829,10 @@ def test_within_25k_of_melting_flags_and_still_infers() -> None:
     compared = _score(silica)
     near = _near_melting(compared)
     assert near is not None
+    assert near.authority is Authority.CERTIFIED
+    assert (
+        near.certification == "melting crossing of the scorer thermo table at T"
+    )
     _notice, detail = _condensed_inference(compared)
     assert detail["phase"] == "liquid"
     assert detail["table_id"] == "O-038"

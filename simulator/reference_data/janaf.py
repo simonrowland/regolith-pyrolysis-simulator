@@ -1706,6 +1706,111 @@ def _janaf_fusion_gibbs_kJ_per_mol(
     )
 
 
+# NASA/TP-2002-211556 nondimensionalizes H/R with this gas constant.
+# Dex sizing in the scorer still divides by the JANAF R (8.31441 J/mol/K).
+_NASA_CEA_R_J_MOL_K = Decimal("8.314510")
+
+
+def _nasa7_enthalpy_over_r(
+    coefficients: tuple[Decimal, ...], temperature_K: Decimal
+) -> Decimal:
+    """NASA-7 H/R. H/R = a1 T + a2 T^2/2 + a3 T^3/3 + a4 T^4/4 + a5 T^5/5 + a6."""
+
+    a1, a2, a3, a4, a5, a6, _a7 = coefficients
+    temperature = temperature_K
+    return (
+        a1 * temperature
+        + a2 * temperature**2 / 2
+        + a3 * temperature**3 / 3
+        + a4 * temperature**4 / 4
+        + a5 * temperature**5 / 5
+        + a6
+    )
+
+
+def _cited_fusion_enthalpy_J_per_mol(
+    solid: tuple[Decimal, ...],
+    liquid: tuple[Decimal, ...],
+    melting_K: Decimal,
+) -> Decimal:
+    """dH_fus = R * (H_liquid/R - H_solid/R) at Tm, with the NASA CEA R."""
+
+    return (
+        _nasa7_enthalpy_over_r(liquid, melting_K)
+        - _nasa7_enthalpy_over_r(solid, melting_K)
+    ) * _NASA_CEA_R_J_MOL_K
+
+
+# K2O(a) and K2O(L) in NASA Glenn thermo.inp share every Cp coefficient
+# (a3 = 12.02716696, the rest zero), so dCp_fus is 0 in that fit and
+# dH_fus/R is b1(L) - b1(a). The bridge still records dCp_fus as neglected.
+_K2O_FUSION_ENTHALPY_J_PER_MOL = (
+    Decimal("-4.389860860E+04") - Decimal("-4.714594370E+04")
+) * _NASA_CEA_R_J_MOL_K
+# Burcat BU-2745 MnO(S) high interval (1000 K to 2115 K) and BU-2746 MnO(L)
+# high interval (2115 K to 2500 K). Barin 1989. Evaluated at the shared bound.
+_MNO_SOLID_NASA7 = (
+    Decimal("1.35627103E+01"),
+    Decimal("-2.23122322E-02"),
+    Decimal("2.45011706E-05"),
+    Decimal("-1.09793320E-08"),
+    Decimal("1.74986515E-12"),
+    Decimal("-5.02522690E+04"),
+    Decimal("-6.60188273E+01"),
+)
+_MNO_LIQUID_NASA7 = (
+    Decimal("-2.63748329E+01"),
+    Decimal("5.81346781E-02"),
+    Decimal("-3.75984688E-05"),
+    Decimal("1.07961809E-08"),
+    Decimal("-1.16134596E-12"),
+    Decimal("-2.88800210E+04"),
+    Decimal("1.56912584E+02"),
+)
+_MNO_MELTING_K = Decimal("2115")
+_MNO_FUSION_ENTHALPY_J_PER_MOL = _cited_fusion_enthalpy_J_per_mol(
+    _MNO_SOLID_NASA7, _MNO_LIQUID_NASA7, _MNO_MELTING_K
+)
+
+
+@dataclass(frozen=True)
+class _FusionEnthalpyEstimate:
+    """dH_fus(Tm) for an oxide JANAF 4th does not tabulate as both phases."""
+
+    melting_K: Decimal
+    delta_h_fus_J_per_mol: Decimal
+    solid_id: str
+    liquid_id: str
+    citation: str
+
+
+# Not a second fusion table. _FUSION_TABLES remains the only JANAF pair map.
+# These two oxides have no liquid JANAF table (K2O) or no JANAF table (MnO).
+_FUSION_ENTHALPY_ESTIMATES: Mapping[str, _FusionEnthalpyEstimate] = {
+    "K2O": _FusionEnthalpyEstimate(
+        melting_K=Decimal("1013"),
+        delta_h_fus_J_per_mol=_K2O_FUSION_ENTHALPY_J_PER_MOL,
+        solid_id="K2O(a)",
+        liquid_id="K2O(L)",
+        citation=(
+            "Gurvich 1982 pt1 p377 pt2 p406, carried by McBride, Zehe and "
+            "Gordon, NASA/TP-2002-211556 thermo.inp K2O(a)/K2O(L); "
+            "Tm=1013 K; dH_fus/R = b1(L)-b1(a)"
+        ),
+    ),
+    "MnO": _FusionEnthalpyEstimate(
+        melting_K=_MNO_MELTING_K,
+        delta_h_fus_J_per_mol=_MNO_FUSION_ENTHALPY_J_PER_MOL,
+        solid_id="BU-2745",
+        liquid_id="BU-2746",
+        citation=(
+            "Burcat BU-2745 MnO(S) and BU-2746 MnO(L), Barin 1989; "
+            "Tm=2115 K; NASA-7 H/R at Tm with R=8.314510 J/(mol K)"
+        ),
+    ),
+}
+
+
 @dataclass(frozen=True)
 class JANAFFusionEnergy:
     """One pair-specific JANAF fusion verdict and its source values.
