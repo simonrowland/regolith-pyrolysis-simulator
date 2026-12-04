@@ -28,6 +28,7 @@ DEST = ROOT / "data/literature/compilations" / SOURCE_ID
 CORPUS = regolith_corpus_root()
 MINERU = CORPUS / "text" / SOURCE_ID / "mineru"
 PDF = CORPUS / "raw" / SOURCE_ID / f"{SOURCE_ID}.pdf"
+PDF_RELATIVE_PATH = Path("raw") / SOURCE_ID / f"{SOURCE_ID}.pdf"
 SIDECAR = CORPUS / "raw" / SOURCE_ID / "sidecar.yaml"
 RASTER = Path("/private/tmp/pankratz-1984-usbm-b677-raster")
 NUMBER = re.compile(r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[Ee][+-]?\d+)?\Z")
@@ -477,13 +478,9 @@ def section_for(page: int) -> str:
 
 def load_source_tables() -> list[dict]:
     tables: list[dict] = []
-    source_dir = DEST / "source/mineru"
-    source_dir.mkdir(parents=True, exist_ok=True)
     for directory in sorted(MINERU.glob("chunk-*")):
         start = int(re.search(r"p(\d+)", directory.name).group(1))
         markdown_path = next(directory.glob("*.md"))
-        copied = source_dir / markdown_path.name
-        shutil.copyfile(markdown_path, copied)
         markdown = markdown_path.read_text(encoding="utf-8")
         matches = list(re.finditer(r"<table>[\s\S]*?</table>", markdown))
         content_path = next(path for path in directory.glob("*_content_list.json") if "_v2" not in path.name)
@@ -505,7 +502,7 @@ def load_source_tables() -> list[dict]:
             ) if start + int(item["page_idx"]) - 4 >= 47 else ""
             tables.append({
                 "chunk": directory.name,
-                "source_file": copied.name,
+                "source_file": markdown_path.name,
                 "source_table_index": index,
                 "html": match.group(),
                 "context": context[-12:],
@@ -605,8 +602,9 @@ def heading_token(
     words: list[str],
     corrected: bool = False,
     evidence_value: str | None = None,
+    agreement: bool | None = None,
 ) -> dict:
-    agreed = image_token_agrees(evidence_value or value, words)
+    agreed = image_token_agrees(evidence_value or value, words) if agreement is None else agreement
     return {
         "raw": raw or "",
         "value": value,
@@ -677,9 +675,13 @@ def identity_disagreements(rows: list[dict], record_id: str, page: int) -> list[
     return issues
 
 
-def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict], list[dict]]:
-    records_dir = DEST / "records"
-    records_dir.mkdir(parents=True, exist_ok=True)
+def build_records(
+    tables: list[dict],
+    raster: dict[int, dict],
+    fixture: dict,
+    raster_decisions: dict[str, dict] | None = None,
+) -> tuple[list[dict], list[dict]]:
+    """Build records from OCR tables, optionally replaying committed raster decisions."""
     records = []
     manifest_entries = []
     for ordinal, table in enumerate(tables, 1):
@@ -709,6 +711,7 @@ def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict
         width = max((len(row) for row in parsed), default=0)
         header_rows = [row + [""] * (width - len(row)) for row in parsed[:data_start]]
         headings = [" / ".join(row[i] for row in header_rows if row[i]).strip() for i in range(width)]
+        decisions = raster_decisions.get(record_id) if raster_decisions is not None else None
         corrections = []
         columns = []
         for column_index, raw_heading in enumerate(headings):
@@ -720,6 +723,10 @@ def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict
                     raise ValueError(f"{record_id} column correction raw token drifted")
                 published_heading = correction["printed_token"]
                 corrections.append(correction)
+            heading_agreement = (
+                decisions["column_headings"][column_index]
+                if decisions is not None else None
+            )
             columns.append({
                 "index": column_index,
                 "heading_raw": raw_heading,
@@ -728,13 +735,17 @@ def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict
                 "heading_token": heading_token(
                     raw_heading,
                     published_heading,
-                    raster_column_header_words(
+                    [] if decisions is not None else raster_column_header_words(
                         raster[table["pdf_page"]], table["bbox"], column_index, width
                     ),
                     bool(correction),
+                    agreement=heading_agreement,
                 ),
             })
-        image_agreements = source_cell_agreements(source_rows, raster[table["pdf_page"]], table["bbox"])
+        image_agreements = (
+            decisions["cell_agreements"] if decisions is not None else
+            source_cell_agreements(source_rows, raster[table["pdf_page"]], table["bbox"])
+        )
         rows = []
         for source_row_index, source_row in enumerate(parsed[data_start:], data_start):
             padded = source_row + [""] * (width - len(source_row))
@@ -743,6 +754,24 @@ def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict
                 "source_row_index": source_row_index,
                 "cells": [cell(raw, position in image_agreements if position is not None else False, position) for raw, position in zip(padded, source_positions, strict=True)],
             })
+        for correction in fixture["numeric_corrections"]:
+            if correction["record_id"] != record_id:
+                continue
+            row = next(row for row in rows if row["source_row_index"] == correction["source_row_index"])
+            cell_record = row["cells"][correction["column_index"]]
+            if cell_record["raw"] != correction["ocr_token"]:
+                raise ValueError(f"stale numeric correction: {correction}")
+            value, _, _ = parse_number(correction["printed_token"])
+            if value is None:
+                raise ValueError(f"non-numeric printed correction: {correction}")
+            cell_record.update({
+                "raw": correction["printed_token"],
+                "value": value,
+                "ocr_suspect": False,
+                "ocr_check": "image_verified",
+                "raw_ocr_token": correction["ocr_token"],
+            })
+            corrections.append(correction)
         formula, name, phase, formula_raw, name_raw = heading(table["context"], chapter_two)
         table_number_match = next((re.search(r"TABLE\s+(\d+)", line, re.I) for line in reversed(table["context"]) if re.search(r"TABLE\s+\d+", line, re.I)), None)
         if record_id in HEADING_CORRECTIONS:
@@ -755,20 +784,33 @@ def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict
                 corrections.append(correction)
             else:
                 raise ValueError(f"{record_id} heading correction raw token drifted")
-        identity_words = raster_region_words(raster[table["pdf_page"]], table["bbox"], -140, -3)
-        formula_corrected = any(item["field"] == "formula_as_published" for item in corrections)
-        name_corrected = any(item["field"] == "name_as_published" for item in corrections)
+        identity_words = (
+            [] if decisions is not None else
+            raster_region_words(raster[table["pdf_page"]], table["bbox"], -140, -3)
+        )
+        formula_corrected = any(item.get("field") == "formula_as_published" for item in corrections)
+        name_corrected = any(item.get("field") == "name_as_published" for item in corrections)
         formula_phase_evidence = f"{formula or ''}{phase or ''}"
         formula_state = heading_token(
-            formula_raw, formula, identity_words, formula_corrected, formula_phase_evidence
+            formula_raw, formula, identity_words, formula_corrected, formula_phase_evidence,
+            agreement=decisions["formula_agreement"] if decisions is not None else None,
         )
-        name_state = heading_token(name_raw, name, identity_words, name_corrected)
-        phase_state = heading_token(phase, phase, identity_words, False, formula_phase_evidence)
+        name_state = heading_token(
+            name_raw, name, identity_words, name_corrected,
+            agreement=decisions["name_agreement"] if decisions is not None else None,
+        )
+        phase_state = heading_token(
+            phase, phase, identity_words, False, formula_phase_evidence,
+            agreement=decisions["phase_agreement"] if decisions is not None else None,
+        )
         note_block = parse_note_block(
             table["post_table_note_block_raw"], record_id in IMAGE_VERIFIED_NOTE_RECORDS
         )
         ambiguities = []
-        corrected_fields = {(item["field"], item.get("column_index")) for item in corrections}
+        corrected_fields = {
+            (item["field"], item.get("column_index"))
+            for item in corrections if "field" in item
+        }
         for field, state in (("formula_as_published", formula_state), ("name_as_published", name_state), ("phase_as_published", phase_state)):
             if state["ocr_suspect"] and (field, None) not in corrected_fields:
                 ambiguities.append({
@@ -835,8 +877,6 @@ def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict
             "ambiguities": ambiguities,
             "corrections": corrections,
         }
-        path = records_dir / f"{record_id}.json"
-        path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
         numeric = [item for row in rows for item in row["cells"] if item["value"] is not None]
         suspects = [item for row in rows for item in row["cells"] if item["ocr_suspect"]]
         manifest_entries.append({
@@ -844,7 +884,7 @@ def build_records(tables: list[dict], raster: dict[int, str]) -> tuple[list[dict
             "formula": formula,
             "phase": phase,
             "name_as_published": name,
-            "path": str(path.relative_to(DEST)),
+            "path": f"records/{record_id}.json",
             "source_locator": record["source_locator"],
             "page": page,
             "pdf_page": table["pdf_page"],
@@ -905,19 +945,8 @@ def update_access_status(pdf_sha: str, record_count: int) -> None:
     write_yaml(path, data)
 
 
-def main() -> None:
-    sidecar = load_source_sidecar()
-    pdf_sha = sha256(PDF)
-    if pdf_sha != sidecar["sha256"]:
-        raise ValueError("PDF checksum differs from corpus sidecar")
-    DEST.mkdir(parents=True, exist_ok=True)
-    tables = load_source_tables()
-    if len(tables) != 1571:
-        raise ValueError(f"expected MinerU decode census 1571, got {len(tables)}")
-    raster = render_and_ocr({table["pdf_page"] for table in tables})
-    records, entries = build_records(tables, raster)
+def build_manifest(records: list[dict], entries: list[dict], pdf_sha: str) -> dict:
     census = build_census(entries)
-    (DEST / "census.json").write_text(json.dumps(census, indent=2) + "\n", encoding="utf-8")
     numeric_cells = [item for record in records for row in record["rows"] for item in row["cells"] if item["value"] is not None]
     suspects = [item for record in records for row in record["rows"] for item in row["cells"] if item["ocr_suspect"]]
     identity = [item for record in records for item in record["ambiguities"] if item.get("kind") == "identity_disagreement"]
@@ -950,7 +979,7 @@ def main() -> None:
         "licence": "United States government work; public domain in the United States.",
         "access_date": "2026-09-07",
     }
-    manifest = {
+    return {
         "schema_version": "literature_compilation_manifest.v1",
         "source_id": SOURCE_ID,
         "source": source,
@@ -962,7 +991,7 @@ def main() -> None:
         },
         "source_files": [
             {
-                "path": PDF.relative_to(CORPUS).as_posix(),
+                "path": PDF_RELATIVE_PATH.as_posix(),
                 "sha256": pdf_sha,
                 "storage": "external read-only regolith corpus",
             }
@@ -1003,9 +1032,35 @@ def main() -> None:
         ],
         "entries": [{**entry, "source": source, "sha256": pdf_sha, "original_record_text_location": entry["source_locator"]} for entry in entries],
     }
+
+
+def main() -> None:
+    sidecar = load_source_sidecar()
+    pdf_sha = sha256(PDF)
+    if pdf_sha != sidecar["sha256"]:
+        raise ValueError("PDF checksum differs from corpus sidecar")
+    fixture = json.loads((DEST / "source/image-verified-fixture.json").read_text(encoding="utf-8"))
+    if fixture["source_pdf_sha256"] != pdf_sha:
+        raise ValueError("image-verified fixture PDF checksum differs from corpus sidecar")
+    DEST.mkdir(parents=True, exist_ok=True)
+    tables = load_source_tables()
+    if len(tables) != 1571:
+        raise ValueError(f"expected MinerU decode census 1571, got {len(tables)}")
+    raster = render_and_ocr({table["pdf_page"] for table in tables})
+    records, entries = build_records(tables, raster, fixture)
+    source_dir = DEST / "source/mineru"
+    source_dir.mkdir(parents=True, exist_ok=True)
+    for markdown_path in sorted(MINERU.glob("chunk-*/*.md")):
+        shutil.copyfile(markdown_path, source_dir / markdown_path.name)
+    for record in records:
+        path = DEST / "records" / f"{record['record_id']}.json"
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(record, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+    manifest = build_manifest(records, entries, pdf_sha)
+    (DEST / "census.json").write_text(json.dumps(manifest["census"], indent=2) + "\n", encoding="utf-8")
     write_yaml(DEST / "manifest.yaml", manifest)
     write_yaml(DEST / "source/sidecar.yaml", sidecar)
-    update_access_status(pdf_sha, len(records))
+    update_access_status(pdf_sha, manifest["summary"]["record_count"])
     print(json.dumps(manifest["summary"], sort_keys=True), flush=True)
 
 

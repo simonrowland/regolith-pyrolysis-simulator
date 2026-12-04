@@ -2001,12 +2001,19 @@ class Residual:
     fo2_mode: Fo2Mode | None = None
     assumed_band: bool | None = None
     assumed_band_details: Mapping[str, Any] | None = None
+    conversion_sigma_confidence_unstated: bool | None = None
 
     def __post_init__(self) -> None:
         if not self.key:
             raise ValueError("Residual.key is required")
         if not self.reference:
             raise ValueError("Residual.reference is required")
+        if self.conversion_sigma_confidence_unstated is not None and type(
+            self.conversion_sigma_confidence_unstated
+        ) is not bool:
+            raise TypeError(
+                "Residual.conversion_sigma_confidence_unstated must be bool or absent"
+            )
 
 
 def union_notices(*groups: tuple[Notice, ...] | None) -> tuple[Notice, ...]:

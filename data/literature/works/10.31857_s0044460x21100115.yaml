@@ -65,6 +65,38 @@ experiments:
     pdf_page_index: 5
     table: '3'
     note: row=1
+  apparatus:
+    calibration:
+      technique:
+        state:
+          tag: value
+          value: mass_spectrometry
+        locator:
+          page: 8
+          published_page: 1565
+          pdf_page_index: 7
+          section: Experimental part
+          note: методом высокотемпературной дифференциальной масс-спектрометрии на масс-спектрометре МС-1301
+      comparison:
+        state:
+          tag: value
+          value: multiple_cell_or_successive_pure_reference_sample
+        locator:
+          page: 6
+          published_page: 1563
+          pdf_page_index: 5
+          note: В один отсек эффузионной камеры загружали изучаемый образец, а во второй ‒ образец сравнения, индивидуальный
+            TiO2.
+      calcium_fluoride_reference_calibration:
+        state:
+          tag: value
+          value: precalibrated_against_calcium_fluoride_vapor_pressure
+        locator:
+          page: 8
+          published_page: 1565
+          pdf_page_index: 7
+          section: Experimental part
+          note: Аппаратуру предварительно калибровали по давлению пара фторида кальция.
   bench_id: 10.31857/s0044460x21100115::bench::stolyarova-2021-double-knudsen-cell
 benches:
 - id: 10.31857/s0044460x21100115::bench::stolyarova-2021-double-knudsen-cell
