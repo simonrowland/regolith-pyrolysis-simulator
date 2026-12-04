@@ -720,6 +720,7 @@ from simulator.evaporation import (
     EvaporationFluxRefusal,
     EvaporationMixin,
     _KRESS91_LIQUID_CALIBRATION_FLOOR_SOURCE,
+    _vapour_debit_floor_kg_hr,
     attach_evaluated_transport_pO2,
     attach_pre_evaporation_melt_oxide_kg,
     attach_wall_supply_interval_physical_zero,
@@ -15203,6 +15204,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         there is still not clipped to pipe kg/h; saturation above 100%
         remains a next-step flag.
         """
+        self._c0_pipe_cap_transport_kg_hr = None
         if self.melt.campaign != CampaignPhase.C0:
             return evap_flux
         inlet = self._subsolidus_transport_inlet_flux(evap_flux)
@@ -15212,9 +15214,94 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         capacity = self._c0_pipe_capacity_kg_hr(inlet)
         if demand <= capacity:
             return evap_flux
+        # No solid host returns this flux object, and the scale below
+        # folds debit-floor dust onto one species. Copy the measured
+        # split first. Premise: mass capacity is proportional to the
+        # mole-weighted molar mass. Algebra: a uniform scale of this
+        # split has that same mass, so the later estimate returns this
+        # capacity when its total is this capacity. The folded snapshot
+        # is a different mixture and must not be that estimate's inlet.
+        # Units kg/h. Limit: a non-positive scaled inlet leaves no pin.
+        measured = {
+            str(species): float(rate)
+            for species, rate in inlet.species_kg_hr.items()
+            if float(rate) > 0.0
+        }
         scale = self._c0_capacity_scale(demand, capacity)
         self._scale_c0_joint_release(evap_flux, scale, demand, capacity)
+        transport: dict[str, float] = {}
+        for species, rate in measured.items():
+            scaled_rate = rate * scale
+            if math.isfinite(scaled_rate) and scaled_rate > 0.0:
+                transport[species] = scaled_rate
+        transport_total = sum(transport.values())
+        if (
+            transport_total > 0.0
+            and math.isfinite(capacity)
+            and capacity > 0.0
+        ):
+            renorm = capacity / transport_total
+            self._c0_pipe_cap_transport_kg_hr = {
+                species: rate * renorm
+                for species, rate in transport.items()
+            }
         return evap_flux
+
+    def _c0_capped_transport_inlet(
+        self,
+        evap_flux: EvaporationFlux,
+    ) -> EvaporationFlux:
+        """Inlet whose molar mass is the mixture the pipe cap measured."""
+        pinned = getattr(self, "_c0_pipe_cap_transport_kg_hr", None)
+        if not pinned:
+            return self._subsolidus_transport_inlet_flux(evap_flux)
+        flux = EvaporationFlux(
+            species_kg_hr={
+                str(species): float(rate)
+                for species, rate in pinned.items()
+            }
+        )
+        flux.update_totals()
+        return flux
+
+    def _c0_vapor_clears_commit_floor(
+        self,
+        species: str,
+        rate_kg_hr: float,
+        floor_kg_hr: float,
+    ) -> bool:
+        """True when this vapour's parent debit and oxygen leg both clear.
+
+        The transition provider withholds the species when any positive
+        coupled leg is at or below ``floor_kg_hr``. The oxygen coproduct
+        is ``rate * O2_per_product``. A zero oxygen term is not a leg.
+        """
+        if not math.isfinite(rate_kg_hr) or rate_kg_hr <= floor_kg_hr:
+            return False
+        vapors = getattr(self, "vapor_pressures", None) or {}
+        sp_data = {}
+        for section in ("metals", "oxide_vapors"):
+            block = vapors.get(section) or {}
+            if isinstance(block, Mapping) and species in block:
+                sp_data = block[species] or {}
+                break
+        if not isinstance(sp_data, Mapping) or not sp_data:
+            return False
+        try:
+            stoich = self._evaporation_stoich(species, sp_data)
+        except AccountingError:
+            return False
+        try:
+            oxide_per = float(stoich["oxide_per_product_kg"])
+            o2_per = float(stoich.get("O2_per_product_kg", 0.0) or 0.0)
+        except (TypeError, ValueError):
+            return False
+        if rate_kg_hr * oxide_per <= floor_kg_hr:
+            return False
+        oxygen_kg = abs(rate_kg_hr * o2_per)
+        if oxygen_kg > 0.0 and oxygen_kg <= floor_kg_hr:
+            return False
+        return True
 
     def _scale_c0_joint_release(
         self,
@@ -15247,61 +15334,38 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     scaled_accounts[str(account)] = species_scaled
             return scaled_accounts
 
-        evap_flux.species_kg_hr = {
-            species: rate * scale
-            for species, rate in evap_flux.species_kg_hr.items()
-            if rate * scale > 1.0e-15
-        }
-        # The debit floor drops a scaled rate at or below 1e-12 kg/hr
-        # before the snapshot total. Two such rates sum past that floor
-        # while each is under it, so the admitted total misses pipe
-        # capacity by more than the floor. Keep the mass on the largest
-        # admitted species. The floor still omits the dust species.
-        from simulator.evaporation import _vapour_debit_floor_kg_hr
-
+        # Premise: the ledger commits a vapour only when the parent-oxide
+        # debit and every positive oxygen leg clear 1e-12 kg. A vapour
+        # rate above that floor can still carry an O2 leg under it, and
+        # the transition is withheld. Several withheld rates sum past
+        # the floor, so the admitted total misses pipe capacity.
+        # Algebra: move that sum onto the largest admitted species.
+        # The admitted total stays the uniform scale of the measured
+        # inlet. Do not multiply by M_after/M_before: that ratio is the
+        # conductance of the folded mixture, a second capacity. The
+        # later estimate reads the pre-fold split. Units kg/h. Limit:
+        # no admitted species leaves the scaled flux.
         floor_kg_hr = _vapour_debit_floor_kg_hr()
+        scaled_rates: dict[str, float] = {}
+        for species, rate in evap_flux.species_kg_hr.items():
+            amount = float(rate) * scale
+            if math.isfinite(amount) and amount > 0.0:
+                scaled_rates[str(species)] = amount
         kept: dict[str, float] = {}
         dust_kg_hr = 0.0
-        for species, rate in evap_flux.species_kg_hr.items():
-            if rate > floor_kg_hr:
+        for species, rate in scaled_rates.items():
+            if self._c0_vapor_clears_commit_floor(species, rate, floor_kg_hr):
                 kept[species] = rate
             else:
                 dust_kg_hr += rate
         if dust_kg_hr > 0.0 and kept:
-            # Pipe capacity is proportional to the mole-weighted molar
-            # mass. Moving this dust onto one species changes that mass,
-            # so the pre-fold total sits above the new capacity and a
-            # later estimate binds again. Scale the kept rates with the
-            # molar mass. The admitted total then tracks the capacity
-            # the transport estimate will report, and it stays within
-            # the debit floor of the pre-fold capacity.
-            from simulator.overhead import _mean_molar_mass_kg_mol
-
-            before_kg_hr = dict(evap_flux.species_kg_hr)
             largest = max(kept, key=kept.get)
             kept[largest] += dust_kg_hr
-            registry = getattr(self, 'species_formula_registry', None)
-            molar_before = _mean_molar_mass_kg_mol(
-                before_kg_hr,
-                species_formula_registry=registry,
-            )
-            molar_after = _mean_molar_mass_kg_mol(
-                kept,
-                species_formula_registry=registry,
-            )
-            if (
-                molar_before > 0.0
-                and molar_after > 0.0
-                and math.isfinite(molar_before)
-                and math.isfinite(molar_after)
-            ):
-                ratio = molar_after / molar_before
-                if math.isfinite(ratio) and ratio > 0.0 and ratio != 1.0:
-                    kept = {
-                        species: rate * ratio
-                        for species, rate in kept.items()
-                    }
             evap_flux.species_kg_hr = kept
+        elif kept:
+            evap_flux.species_kg_hr = kept
+        else:
+            evap_flux.species_kg_hr = scaled_rates
         evap_flux.update_totals()
         # Same scale on the supply map, without the 1e-15 debit floor.
         self._scale_wall_supply_computed(scale)
@@ -16467,7 +16531,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # is capped this step. Outside C0 this leaves the flux alone.
         evap_flux = self._cap_c0_joint_release_to_pipe_capacity(evap_flux)
         overhead_flux = evap_flux
-        inlet_flux = self._subsolidus_transport_inlet_flux(evap_flux)
+        inlet_flux = self._c0_capped_transport_inlet(evap_flux)
         self._commit_pending_subsolidus_release()
         effective_transport_capacity = (
             self._controlled_o2_transport_capacity(inlet_flux)
@@ -16484,11 +16548,20 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             evap_flux.total_kg_hr > 0
             or bool(evap_flux.carrier_authority_by_species)
         ):
-            self._configure_condensation_operating_conditions(evap_flux)
+            # The pinned inlet is the pre-fold mixture at the measured
+            # capacity. Estimating the folded snapshot here is a second
+            # binding: its molar mass is not the mixture that set the
+            # capacity, so demand exceeds the recomputed conductance.
+            configure_flux = (
+                inlet_flux
+                if getattr(self, "_c0_pipe_cap_transport_kg_hr", None)
+                else evap_flux
+            )
+            self._configure_condensation_operating_conditions(configure_flux)
             self._apply_lab_surface_temperatures(sample_time_h=float(self.melt.hour) + 1.0)
             overhead_flux = self._route_to_condensation(evap_flux)
             evap_flux = self._ledger_committed_evap_flux_this_tick
-            inlet_flux = self._subsolidus_transport_inlet_flux(evap_flux)
+            inlet_flux = self._c0_capped_transport_inlet(evap_flux)
             effective_transport_capacity = (
                 self._controlled_o2_transport_capacity(inlet_flux)
             )

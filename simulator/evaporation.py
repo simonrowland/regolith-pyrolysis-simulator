@@ -7393,6 +7393,30 @@ class EvaporationMixin:
         proposal = kernel_result.transition
         if proposal is None:
             self._chem_no_op_dispatch_count += 1
+            # The parent debit can clear 1e-12 kg while the O2 coproduct
+            # does not. The provider withholds the whole transition so a
+            # partial booking cannot drop that oxygen. The vapour is then
+            # absent from terminal offgas. Record the withheld rate.
+            # Units kg/h. This does not put the species on the debit.
+            skipped = dict(kernel_result.diagnostic or {})
+            if (
+                skipped.get("reason_skipped")
+                == "coupled stoichiometric leg below numerical floor"
+            ):
+                flux_diagnostic = getattr(
+                    self, "_last_evaporation_flux_diagnostic", None
+                )
+                if isinstance(flux_diagnostic, dict):
+                    flagged = flux_diagnostic.setdefault(
+                        "coupled_stoichiometric_leg_floor", {}
+                    )
+                    if isinstance(flagged, dict):
+                        flagged[str(species)] = {
+                            "rate_kg_hr": float(rate_kg_hr),
+                            "subfloor_legs_kg": dict(
+                                skipped.get("subfloor_legs_kg") or {}
+                            ),
+                        }
             return (0.0, None) if return_transition else 0.0
 
         diagnostic = dict(kernel_result.diagnostic or {})

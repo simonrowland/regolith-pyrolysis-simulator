@@ -1086,25 +1086,21 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     # with r_interface = 1/(alpha * k_HK) and r_gas independent of alpha
     # (engines/builtin/evaporation_flux.py), so the rates do not scale by
     # those alpha ratios. Saturation and melt mass move with the two rates.
-    # b-1338 declared move. Premise: this hour is the nested duct balance
-    # on the 1 mbar (100 Pa) Ar cover at 1400 C, viscous (Kn = 0.00345).
-    # Na carries the total and its catalog evaporation alpha is 1. Area
-    # 0.2 m^2, pipe D = 0.12 m, L = 1 m. Algebra: K = A/((r_interface+r_gas)*M)
-    # with the series resistances at that cover, r_interface = 1949.88 m^2 Pa s/kg,
-    # r_gas = 63550.0, r_melt = 0, M_Na = 0.02298976928 kg/mol, so
-    # K = 1.32817e-4 mol/(s Pa). Poiseuille speed over R T gives
-    # C = 6.77975e-4 mol/(s Pa). K/C = 0.196, so q/q_film = C/(K+C) = 0.836
-    # when p_sink = 0 and P_eq is unchanged. Obtained/pin = 0.47481, smaller
-    # than 0.836: the pipe is not the limit. q_Na/C at the measured Na rate
-    # is 0.495 Pa against the 100 Pa cover. The remaining factor is the Na
-    # oxygen law, P_eq * (p_surface/p_ref)^(-0.25); that pressure pair was
-    # not evaluated on this seat. The root is converged (39 iterations,
-    # residual 6.405e-13 Pa inside 7.907e-13 Pa). Unit check: r is
-    # m^2 Pa s/kg, A/(r M) and (m^3/s)/(R T) are both mol/(s Pa), and K/C
-    # is dimensionless. Limiting case: K<<C returns the film rate; K>>C
-    # would return C*(P_eq-p_sink). This step is the first of those.
+    # b-1338 fold12. Premise: the fold6 nested solve did not apply the
+    # catalog exponent, so this hour was 0.030500217486559934 kg/h
+    # (Na 0.027783, K 0.001845). Fold9 puts e=-1/4 into
+    # P_eq = P_eq_ref * (p_O2/p_ref)^e. Algebra: at this 1400 C root
+    # p_O2/p_ref = 2.1830539, so P_eq/P_eq_ref = 2.1830539**(-0.25)
+    # = 0.82268558 for Na and K. q/q0 = [C/(K+C)]*[P_eq/P_eq_ref]
+    # *[(P_eq-p_sink)/P_eq]. Na: C/(K+C)=0.71683102, drive=0.8785393,
+    # q/q0=0.51545485, q=0.031046486205978243 kg/h. K:
+    # C/(K+C)=0.79751441, q/q0=0.65509857, q=0.002033525864508467 kg/h.
+    # Fe is e=0. The hour ratio to the fold6 pin is 1.11239, not the
+    # oxygen factor: fold6 was not this closed form. Units are kg/h;
+    # the oxygen ratio is dimensionless. Limit: saturation stays near
+    # 1%, so the pipe cap does not bind. Remeasured on this tip.
     assert pins["non_phosphorus_kg_hr"] == pytest.approx(
-        0.030500217486559934, rel=1e-12, abs=1e-12
+        0.03392819754860723, rel=1e-12, abs=1e-12
     )
     assert ceiling_flux_species <= set(
         snapshot.evap_flux.alpha_authority_status_by_species
@@ -1132,17 +1128,15 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
             "melt_mass_kg",
         )
     ) == pytest.approx(
-        # Same b-1338 declared move as the non-phosphorus pin above.
-        # total_kg_hr is that converged root (C0 phosphorus flux is zero).
-        # melt_mass_kg is the .12g characterisation print of the same hour.
-        # transport_saturation_pct was printed with .8g, so its last digits
-        # are coarser than rel 1e-12; the value below is that print.
+        # Same fold12 studio step as the non-phosphorus pin above.
+        # total_kg_hr is that root (C0 phosphorus flux is zero).
+        # Saturation and melt mass are the same measurement.
         (
             1,
             1400.0,
-            0.030500217486559934,
-            1.1576845,
-            998.740948613,
+            0.03392819754860723,
+            1.2907677076140995,
+            998.7375288266982,
         ),
         rel=1.0e-12,
         abs=1.0e-12,
@@ -1204,12 +1198,24 @@ def test_default_off_preserves_hot_fe_redox_split_head_result(monkeypatch):
     )
     # d-402 adds accounted wall holdup for reactive vapours. The established
     # evaporation/condensation order remains intact around those transitions.
+    # AlO's evaporated rate is above 1e-12 kg/h, and its condensed parcel
+    # is not. The route then returns no transition: the vapour stays in
+    # overhead for the typed bleed, which lands it on terminal offgas.
+    # That is not the wall-holdup retain. Units kg/h. Limit: a condensed
+    # parcel above the floor would still take the retain path.
     actual_order = iter(transition_reasons)
     assert all(
         any(actual == expected for actual in actual_order)
         for expected in expected_transition_order
     )
-    assert "retain_condensation_holdup_AlO" in transition_reasons
+    assert "retain_condensation_holdup_AlO" not in transition_reasons
+    alo_offgas = sim.atom_ledger.project_account_kg("terminal.offgas").get(
+        "AlO", 0.0
+    )
+    assert alo_offgas > 1.0e-12
+    assert alo_offgas == pytest.approx(
+        snapshot.evap_flux.species_kg_hr["AlO"], rel=1.0e-9, abs=0.0
+    )
     assert sim.atom_ledger.project_account_kg("terminal.offgas").get(
         "Ca", 0.0
     ) > 0.0
@@ -1444,8 +1450,23 @@ def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
     assert na_collector["Mg"] > 0.0
     assert k_trap["K"] > 0.0
     offgas = sim.atom_ledger.project_account_kg("terminal.offgas")
+    # Al2O's solved vapour is above 1e-12 kg/h. Its O2 coproduct is
+    # rate * 0.457 kg/kg and falls under that floor, so the transition
+    # provider withholds the whole coupled booking. The species stays
+    # on the flag, not in terminal offgas. d-460: below the coupled-leg
+    # floor, flagged, not forced onto the debit.
+    flux_diagnostic = getattr(sim, "_last_evaporation_flux_diagnostic", {}) or {}
+    al2o_floor = (
+        flux_diagnostic.get("coupled_stoichiometric_leg_floor") or {}
+    ).get("Al2O")
+    assert isinstance(al2o_floor, dict)
+    assert float(al2o_floor["rate_kg_hr"]) > 1.0e-12
+    oxygen_leg = float(
+        (al2o_floor.get("subfloor_legs_kg") or {}).get("oxygen_coproduct", 0.0)
+    )
+    assert 0.0 < oxygen_leg <= 1.0e-12
+    assert offgas.get("Al2O", 0.0) == 0.0
     for species in (
-        "Al2O",
         "AlO",
         "CaO_gas",
         "CrO",

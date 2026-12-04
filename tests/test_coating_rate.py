@@ -694,7 +694,9 @@ def test_coating_diagnostic_default_output_is_byte_identical_to_golden() -> None
         # the history-dependent cap-step seam notice is gone (1 notice); 2 keys reordered; 0 numeric leaves changed. Payload = runner C0 fixture bytes.
         # Recomputed with produce_coating_golden on the merged production tree.
         # fold10: post wall-supply publish, remeasured on 13c95d7bb0.
-        "04fa2d7b8538f16e931640e357c3ab678cfeecfb6946416721e8a3299936c9aa"
+        # b-1338 fold12. Cover-oxygen SiO law. Engagement stayed False
+        # (total_count 0). Studio digest at this tip.
+        "046797bac5742c7eaf5d935fae0d930fb44c6be84660b3879a9822ea6fef2b49"
     )
 
 

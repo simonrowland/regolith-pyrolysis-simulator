@@ -460,8 +460,13 @@ def test_sio_evolved_pins_agree_across_every_place_they_are_stored():
 # 8.90876677849e-07 -> 8.9850073745e-07 kg (Mars, +0.86 %) under the b265
 # condenser physics (d-402 wall-saturation capture).
 BASELINE_STAGE4_SIO2_KG = {
-    "lunar_mare_low_ti": 8.77425273074e-07,
-    "mars_basalt": 8.9850073745e-07,
+    # b-1338 fold12. Lunar stage-4 carryover follows the same cover-oxygen
+    # SiO law: 8.77425273074e-07 -> 4.78965697326e-07 kg.
+    "lunar_mare_low_ti": 4.78965697326e-07,
+    # b-1338 fold12. Mars stage-4 carryover follows the cover-oxygen SiO
+    # law: 8.9850073745e-07 -> 4.81649909146e-07 kg. Studio measurement
+    # of the CLI fixture at this tip.
+    "mars_basalt": 4.81649909146e-07,
 }
 
 # Production Stage-3 product after the d-402 flagged pO2-free solid-state wall
@@ -656,14 +661,22 @@ def test_sio_yield_restored_capture_keeps_provenance_and_closure(feedstock):
     # predict this residual (lunar 0.785 of the old pin, mars 3.95 times).
     # Atom-ledger mass balance stays within 5e-12 percent.
     expected_closure_error_pct = {
-        "lunar_mare_low_ti": 1.3073220712622402e-6,
+        # b-1338 fold12. Same residual as the fold11 studio obtain after
+        # the cover-oxygen duct law. The pipe-cap fold and the Na drain
+        # did not move it.
+        "lunar_mare_low_ti": 1.4449537492418734e-06,
         # r3's melt-to-headspace clamp advances fO2 only for oxygen committed
         # from reservoir.fo2_buffer; the unbacked remainder is held and the
         # resulting subtraction residual is reported by the production resolver.
         # The piecewise segment solve changes the cancellation residual by
         # 1.134167275e-14 percentage points from the single-exponential pin;
         # canonical atom-ledger balance remains within 5e-12 percent.
-        "mars_basalt": 1.7484345190706294e-6,
+        # b-1338 fold12. Premise: closure_error_pct is the near-equal
+        # SiO2 inventory residual after the duct law evaluates P_eq at
+        # the cover oxygen plus the coproduct drop. Studio measurement
+        # at this tip is the fold11 obtained value; the pipe-cap fold
+        # and the Na drain did not move it. Units are percent.
+        "mars_basalt": 2.5027536628984083e-06,
     }
     assert diagnostics["closure_error_pct"] == pytest.approx(
         expected_closure_error_pct[feedstock], rel=1.0e-9, abs=1.0e-15
