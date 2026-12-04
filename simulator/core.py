@@ -16377,6 +16377,11 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 live_effective_flux = (
                     self._apply_analytic_evaporation_depletion(live_raw_flux)
                 )
+                prior_terms = self._copy_closed_form_terms(
+                    (self._surface_backpressure_diagnostic or {}).get(
+                        'closed_form_terms'
+                    )
+                )
                 self._surface_backpressure_diagnostic = {
                     'partial_pressures_Pa': dict(capacity_surface_partials_Pa),
                     'committed_flux_balance': True,
@@ -16386,6 +16391,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         ).species_kg_hr
                     ),
                 }
+                if prior_terms:
+                    self._surface_backpressure_diagnostic[
+                        'closed_form_terms'
+                    ] = prior_terms
                 solved_rates = {
                     species: float(rate)
                     for species, rate in (

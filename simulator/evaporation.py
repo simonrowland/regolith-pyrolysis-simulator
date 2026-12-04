@@ -1463,6 +1463,10 @@ class EvaporationMixin:
 
         from simulator.overhead import OverheadConfigurationError
 
+        prior = getattr(self, '_surface_backpressure_diagnostic', None)
+        retained_terms = self._copy_closed_form_terms(
+            prior.get('closed_form_terms') if isinstance(prior, Mapping) else None
+        )
         cover = self.overhead_model.surface_cover_partials_Pa(self.melt)
         balance_flux = self._surface_backpressure_source_flux(flux)
         species_ids = tuple(sorted(
@@ -1472,7 +1476,7 @@ class EvaporationMixin:
         ))
         if not species_ids:
             self._surface_backpressure_partials_Pa = dict(cover)
-            self._surface_backpressure_diagnostic = {
+            diagnostic = {
                 'partial_pressures_Pa': dict(cover),
                 'committed_flux_balance': True,
                 'balance_flux_kg_hr': {},
@@ -1481,6 +1485,9 @@ class EvaporationMixin:
                 'iterations': 0,
                 'status': 'ok',
             }
+            if retained_terms:
+                diagnostic['closed_form_terms'] = retained_terms
+            self._surface_backpressure_diagnostic = diagnostic
             return dict(cover)
         cover_sum_Pa = sum(
             max(0.0, float(pressure)) for pressure in cover.values()
@@ -1578,12 +1585,15 @@ class EvaporationMixin:
             ),
         )
         self._surface_backpressure_partials_Pa = surface_partials
-        self._surface_backpressure_diagnostic = {
+        diagnostic = {
             **state,
             'partial_pressures_Pa': dict(surface_partials),
             'committed_flux_balance': True,
             'balance_flux_kg_hr': dict(balance_flux.species_kg_hr),
         }
+        if retained_terms:
+            diagnostic['closed_form_terms'] = retained_terms
+        self._surface_backpressure_diagnostic = diagnostic
         return surface_partials
 
     def _surface_backpressure_vector_for_committed_flux(
@@ -1613,17 +1623,46 @@ class EvaporationMixin:
             return partials
         return self._surface_backpressure_vector_for_flux(flux)
 
+    @staticmethod
+    def _copy_closed_form_terms(raw: Any) -> dict[str, dict[str, float]]:
+        """Copy the nested solve's closed-form operands.
+
+        A later fixed-flux or capacity diagnostic replaces the partial
+        map. This copy is put back on that diagnostic so a reader still
+        sees the K, C, sink and ``P_eq`` that produced the inner flow.
+        """
+
+        if not isinstance(raw, Mapping):
+            return {}
+        copied: dict[str, dict[str, float]] = {}
+        for species, term in raw.items():
+            if not isinstance(term, Mapping):
+                continue
+            fields: dict[str, float] = {}
+            for key, value in term.items():
+                if isinstance(value, bool) or not isinstance(value, (int, float)):
+                    continue
+                try:
+                    number = float(value)
+                except (TypeError, ValueError):
+                    continue
+                if math.isnan(number):
+                    continue
+                fields[str(key)] = number
+            copied[str(species)] = fields
+        return copied
+
     def _catalog_oxygen_exponent(self, species: str) -> float | None:
-        """Return the oxygen exponent the batch applied, if it is nonzero.
+        """Return the catalog oxygen exponent, if it is nonzero.
 
         Provenance omits ``pO2_exponent``. The legacy catalog view also
         drops ``pressure_models``, which is where SiO stores ``-0.5``.
         The compiled hot-train evaluator is the exponent ``evaluate()``
         already applied at the transport partial. A compiled zero is
         authoritative: the batch did not scale, so a leftover legacy
-        field must not. The solve keeps the provenance exponent. The
-        published series row uses this one so ``P_eq`` follows the
-        surface partial.
+        field must not. A zero provenance exponent copies a nonzero
+        result onto the species record. The nested solve and the
+        published row both read that record.
         """
 
         catalog = getattr(self, 'vapour_rail_catalog', None)
@@ -1681,12 +1720,10 @@ class EvaporationMixin:
     ) -> None:
         """Write ``P_eq(pO2_surface)`` onto the flux diagnostic.
 
-        The kernel series row still holds the batch pressure at ``p_ref``.
-        The same-step surface partial is the oxygen the balance used, so
-        the published row is ``P_eq_ref*(p_surface/p_ref)^n``. A zero
-        exponent on the Ti ceiling keeps the batch pressure. A zero
-        provenance exponent does not, when the catalog row names the
-        exponent the batch already applied.
+        The series row still holds the batch pressure at ``p_ref``. The
+        published value uses the species record the nested solve used,
+        evaluated at the partial oxygen the caller passes. A zero
+        exponent, including the Ti ceiling, keeps the batch pressure.
         """
 
         diagnostic = getattr(self, '_last_evaporation_flux_diagnostic', None)
@@ -1703,22 +1740,9 @@ class EvaporationMixin:
             series = series_map.get(record['species'])
             if not isinstance(series, dict):
                 continue
-            published = record
-            if not record.get('batch_kinetic_ceiling'):
-                try:
-                    record_exponent = float(record.get('p_o2_exponent') or 0.0)
-                except (TypeError, ValueError):
-                    record_exponent = 0.0
-                if record_exponent == 0.0:
-                    catalog_exponent = self._catalog_oxygen_exponent(
-                        str(record.get('species') or '')
-                    )
-                    if catalog_exponent not in (None, 0.0):
-                        published = dict(record)
-                        published['p_o2_exponent'] = catalog_exponent
             series['P_eq_Pa'] = (
                 self.overhead_model._surface_equilibrium_pressure_Pa(
-                    published,
+                    record,
                     oxygen_Pa,
                 )
             )
@@ -2005,7 +2029,13 @@ class EvaporationMixin:
                 == ANALYTICAL_UPPER_BOUND_ALPHA_STATUS
             )
             if batch_kinetic_ceiling:
+                # The liquid-oxide exponent is already inside the batch
+                # pressure. Do not copy the catalog exponent onto Ti.
                 exponent = 0.0
+            elif exponent == 0.0:
+                catalog_exponent = self._catalog_oxygen_exponent(species)
+                if catalog_exponent not in (None, 0.0):
+                    exponent = float(catalog_exponent)
             species_records.append({
                 'species': species,
                 'sink_Pa': float(sinks.get(species, 0.0) or 0.0),
@@ -2119,15 +2149,23 @@ class EvaporationMixin:
             == float(flux.species_kg_hr.get(species, 0.0) or 0.0)
             for species in rate_keys
         )
+        closed_terms = self._copy_closed_form_terms(
+            solved.get('closed_form_terms')
+        )
         if not rates_match:
             # Inventory depletion changed the committed flow. The duct or
             # carrier balance of that flow, not the undepleted Langmuir
-            # rate, is the partial readers must see.
+            # rate, is the partial readers must see. The closed-form
+            # operands stay those of the inner flow, so the identity can
+            # tell a depleted commit from the solve.
             self._surface_backpressure_vector_for_flux(flux)
-            self._surface_backpressure_diagnostic = {
+            replaced = {
                 **self._surface_backpressure_diagnostic,
                 'committed_flux_balance': True,
             }
+            if closed_terms:
+                replaced['closed_form_terms'] = closed_terms
+            self._surface_backpressure_diagnostic = replaced
             self._stamp_surface_equilibrium_on_flux_diagnostic(
                 self._surface_backpressure_partials_Pa,
                 species_records,
@@ -2180,6 +2218,10 @@ class EvaporationMixin:
             ),
             'carrier_gas': solved.get('carrier_gas'),
         }
+        if closed_terms:
+            self._surface_backpressure_diagnostic['closed_form_terms'] = (
+                closed_terms
+            )
         return flux
 
     def _langmuir_headspace_partials_Pa(
