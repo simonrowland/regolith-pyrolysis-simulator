@@ -5974,18 +5974,9 @@ class EvaporationMixin:
             species for species in species_order
             if float(unscaled_o2_credits.get(species, 0.0) or 0.0) > 0.0
         }
-        pre_batch_available = float(
-            reservation.get('pre_batch_available_mol', overhead_o2_mol)
-        )
-        reserved_draw = (
-            float(reservation.get('demanded_mol', 0.0) or 0.0) * factor
-        )
-        if credit_species and reserved_draw > pre_batch_available:
-            # Premise: A is the opening balance plus these independent sources.
-            # Algebra: the reserved extent needs D*f mol; move counted credits
-            # first only when D*f exceeds the already-committed opening amount.
-            # Unit check: both terms are mol O2; equality needs no reordering.
-            # This keeps ordinary carrier order when opening O2 funds the draw.
+        if credit_species:
+            # The reservation includes these unscaled credits in A, so
+            # commit their source transitions before any O2 draw can use A.
             species_order = tuple(
                 species for species in species_order
                 if species in credit_species
