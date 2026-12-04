@@ -537,6 +537,17 @@ def test_o2_limited_production_writers_cover_wall_and_evaporation_paths(
                 rel=1e-10,
                 abs=1e-24,
             )
+            assert scaled_leg["oxygen_credit_mol"] == pytest.approx(
+                float(raw_leg.get("oxygen_credit_mol") or 0.0) * extent,
+                rel=1e-10,
+                abs=1e-24,
+            )
+            for product, raw_mol in raw_leg["products_mol"].items():
+                assert scaled_leg["products_mol"][product] == pytest.approx(
+                    float(raw_mol) * extent,
+                    rel=1e-10,
+                    abs=1e-24,
+                )
     committed_debit = math.fsum(
         _o2_transition_moles(transition, "debits")
         for transition in all_transitions

@@ -1292,10 +1292,12 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         belongs to the same extent when upstream evaporation consumes O2.
         Otherwise only legs with a positive O2 debit are reagent-limited.
 
-        Premise: f is reserved mol O2 / demanded mol O2, so it is a common
-        dimensionless extent for consumers of that reagent. A sibling leg
-        with zero O2 debit keeps its own extent; if evaporation draws O2, all
-        wall legs share the vapor lot and use the evaporation extent too.
+        Premise: O2 is the limiting reagent shared across the reserved batch.
+        Algebra: f=min(1, A/D), where A and D are available and demanded mol
+        O2; f is dimensionless. A condensation sibling with zero O2 debit
+        keeps its own extent, while an upstream oxidative evaporation draw
+        scales the whole linked vapor lot. At f=0, limited legs vanish; at
+        f=1, all legs retain their booked extent.
         """
 
         raw_legs = booking.get("reaction_legs") or ()
