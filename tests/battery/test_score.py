@@ -5797,9 +5797,9 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
     )
     assert untyped_refused.status is ResidualStatus.REFUSED
     assert untyped_refused.refusal is not None
-    assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
-    assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
     if quantity is Quantity.ACTIVITY:
+        assert untyped_refused.refusal.reason is RefusalReason.INVALID_IDENTITY
+        assert untyped_refused.refusal.detail["fields"] == ["reference_state"]
         untyped_notice = next(
             notice
             for notice in untyped_refused.notices
@@ -5807,21 +5807,20 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
         )
         assert untyped_notice.reason.startswith("method_unknown:")
     else:
+        assert untyped_refused.refusal.reason is RefusalReason.METHOD_UNKNOWN
+        assert untyped_refused.refusal.detail["primary_check"] == "method"
         assert not any(
             notice.kind is NoticeKind.UNVERIFIED_APPARATUS
             for notice in untyped_refused.notices
         )
 
-    nonnumeric_activity = F.observation(
-        "published-cao-activity-unknown-method-no-numeric-value",
-        experiment.experiment_id,
-        identity,
-        Value(
+    nonnumeric_activity = replace(
+        activity,
+        observation_id="published-cao-activity-unknown-method-no-numeric-value",
+        value=Value(
             ValueKind.UNAVAILABLE,
             unavailable_reason="source has no numeric activity value",
         ),
-        evidence=EvidenceClass.MEASURED_DIRECT,
-        source_id="published-activity-work",
     )
     nonnumeric_refused, _candidate = _compile(
         nonnumeric_activity,
@@ -5835,6 +5834,73 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
     assert not any(
         notice.kind is NoticeKind.UNVERIFIED_APPARATUS
         for notice in nonnumeric_refused.notices
+    )
+
+
+def test_crystalline_unknown_method_coefficient_keeps_numberless_refusal() -> None:
+    experiment = _unknown_method_experiment()
+    identity = F.activity_identity(
+        formula="MnO",
+        T_K=Decimal("1873"),
+        endmember_phase=Phase.CR,
+        component_basis="MnO",
+        composition=Composition(
+            "printed_oxides",
+            (("MnO", Decimal("25")), ("SiO2", Decimal("75"))),
+            AmountBasis.MASS_PERCENT,
+        ),
+    )
+    reference_state = identity.reference_state.value
+    identity = replace(
+        identity,
+        quantity=Quantity.ACTIVITY_COEFFICIENT,
+        reference_state=State.of(
+            replace(
+                reference_state,
+                endmember=replace(
+                    reference_state.endmember,
+                    polymorph=State.unknown("polymorph not stated"),
+                ),
+            )
+        ),
+    )
+    reference = F.observation(
+        "published-mno-coefficient-unknown-method-solid-reference",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.3"),
+        evidence=EvidenceClass.MEASURED_REDUCED,
+        source_id="published-mno-coefficient-work",
+    )
+    prediction = EnginePrediction(
+        engine=Engine.INTERNAL_ANALYTICAL,
+        channel="internal-analytical",
+        execution=Execution(state=ExecutionState.NOT_PROBED),
+        authority=Authority.REFUSED,
+        refusal_reason=RefusalReason.UNSUPPORTED,
+        refusal_detail={"reason": "activity_coefficient_reference_state_mismatch"},
+        identity=identity,
+    )
+
+    residual, _candidate = _compile(
+        reference,
+        experiment,
+        prediction,
+        review="reviewed",
+    )
+
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
+    assert (
+        residual.refusal.detail["reason"]
+        == "activity_coefficient_reference_state_mismatch"
+    )
+    assert residual.numeric is None
+    assert residual.score_eligible is False
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in residual.notices
     )
 
 

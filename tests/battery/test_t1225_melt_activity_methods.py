@@ -9,6 +9,7 @@ from simulator.battery.enums import (
     Engine,
     FO2Channel,
     MethodToken,
+    NoticeKind,
     Phase,
     Rail,
     RefusalReason,
@@ -16,8 +17,11 @@ from simulator.battery.enums import (
 )
 from simulator.battery.records import SweepGas
 from simulator.battery.score import (
+    FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     ScoreContext,
+    flagged_strata,
     fusion_comparison_reference,
+    headline_rows,
     score_store,
 )
 from simulator.battery.waypoints import GapReason, oxygen_condition
@@ -147,7 +151,7 @@ def test_printed_quench_equilibration_reaches_melt_activity_rows(
         )
 
 
-def test_rein_chipman_quote_keeps_unknown_method_refusal(tmp_path: Path) -> None:
+def test_rein_chipman_quote_flags_unknown_method(tmp_path: Path) -> None:
     migrated = _migrate_real_extract(tmp_path, "kume-2000-cao-activities.yaml")
     observation = next(
         row
@@ -167,15 +171,29 @@ def test_rein_chipman_quote_keeps_unknown_method_refusal(tmp_path: Path) -> None
         context, rail=Rail.MELT_ACTIVITY, engines=(Engine.INTERNAL_ANALYTICAL,)
     )
     residual = next(row for row in residuals if row.reference == observation.observation_id)
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    # The quoted source method is still unknown, so validity refuses before
-    # a number. d-338 has already inferred the polymorph; that inference is
-    # not re-attached as a secondary identity refusal.
-    assert residual.refusal.reason is RefusalReason.METHOD_UNKNOWN
-    assert "fusion_source_reference_phase_unprinted" not in (
-        residual.refusal.detail.get("secondary_reasons") or ()
+    assert residual.status is ResidualStatus.NO_BAND
+    assert residual.numeric is not None
+    assert residual.score_eligible is False
+    assert flagged_strata(residual.notices) == (
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     )
+    method_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    assert method_notice.reason.startswith(
+        "method_unknown: original_reason=published activity has a typed "
+        "condensed reference"
+    )
+    headline = next(
+        row
+        for row in headline_rows(
+            (residual,), context=context, engines=(Engine.INTERNAL_ANALYTICAL,)
+        )
+        if row["rail"] == residual.rail.value
+    )
+    assert headline["n"] == 0
     assert any(
         notice.reason.startswith("reference_polymorph_inferred_stable_phase:")
         for notice in residual.notices

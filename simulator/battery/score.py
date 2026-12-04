@@ -2215,11 +2215,14 @@ def _unverified_apparatus_notices(
         and reference.evidence.class_.is_value
         and reference.evidence.class_.value is EvidenceClass.FIGURE_ONLY
     )
+    quoted_activity = (
+        reference.evidence.class_.is_value
+        and reference.evidence.class_.value is EvidenceClass.QUOTED_ATTRIBUTED
+    )
     unknown_method_melt_activity = (
         experiment.method.is_unknown
-        and gates.reason is RefusalReason.METHOD_UNKNOWN
         and quantity in {Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT}
-        and author_reported_activity
+        and (author_reported_activity or quoted_activity)
         and typed_condensed_reference
     )
     legacy_method_allowed = unknown_method_melt_activity or (
@@ -2322,6 +2325,11 @@ def _unverified_apparatus_notices(
             reason = detail.get("reason")
             if isinstance(reason, str):
                 calibration_reason = reason
+    if unknown_method_melt_activity and "method_unknown" not in missing:
+        missing["method_unknown"] = {
+            "reason": "source does not state method",
+            "method_reason": experiment.method.reason,
+        }
     if not missing:
         return ()
     notices: list[Notice] = []
@@ -17890,6 +17898,17 @@ def _compile_residual_with_lineage(
         source_relation: SourceRelation = SourceRelation.UNKNOWN,
         exclusions: tuple[str, ...] = (),
     ) -> tuple[Residual, Observation | None]:
+        residual_notices = notices
+        if quantity is Quantity.ACTIVITY_COEFFICIENT and candidate is None:
+            # A method flag describes a prediction, not a numberless refusal.
+            residual_notices = tuple(
+                notice
+                for notice in notices
+                if not (
+                    notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                    and notice.reason.startswith("method_unknown:")
+                )
+            )
         return _refused_residual(
             reference,
             engine,
@@ -17899,7 +17918,7 @@ def _compile_residual_with_lineage(
             reason,
             detail,
             execution,
-            notices,
+            residual_notices,
             check_refs=_check_refs(gates, reason),
             extra_notices=extra_notices,
             candidate=candidate,

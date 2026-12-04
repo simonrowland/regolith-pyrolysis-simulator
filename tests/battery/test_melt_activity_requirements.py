@@ -521,10 +521,22 @@ def test_missing_composition_is_refused_and_not_defaulted(quantity):
     )
     results = _melt(experiment, bench, observation)
     assert all(item.payload is None for item in results)
-    assert all(
-        item.readiness.status is ReadinessStatus.GAP
-        for item in results if item.readiness.engine != "magemin"
+    status_by_engine = {
+        item.readiness.engine: item.readiness.status for item in results
+    }
+    assert status_by_engine["alphamelts"] is ReadinessStatus.GAP
+    assert status_by_engine["thermoengine"] is ReadinessStatus.GAP
+    assert status_by_engine["internal-analytical"] is (
+        ReadinessStatus.GAP
+        if quantity is Quantity.ACTIVITY
+        else ReadinessStatus.NOT_APPLICABLE
     )
+    assert status_by_engine["magemin"] is ReadinessStatus.NOT_APPLICABLE
+    # OpenIMCC applicability depends on its available reported-oxide mapping.
+    assert status_by_engine["openimcc"] in {
+        ReadinessStatus.GAP,
+        ReadinessStatus.NOT_APPLICABLE,
+    }
     assert results[0].readiness.gaps[0].waypoint == "normalized_composition"
     assert results[0].readiness.gaps[0].reason is GapReason.MISSING_EVIDENCE
     assert not any(gap.waypoint == "oxygen_condition" for gap in results[0].readiness.gaps)
