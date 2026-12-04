@@ -49,6 +49,7 @@ from simulator.battery.enums import (
     Polymorph,
     Quantity,
     Rail,
+    ResidualExclusionKind,
     RefusalReason,
     MetricOperation,
     ResidualStatus,
@@ -78,6 +79,8 @@ from simulator.battery.records import (
     Notice,
     Observation,
     Residual,
+    ResidualExclusion,
+    Species,
     State,
     Uncertainty,
     Value,
@@ -418,6 +421,7 @@ class ThermoAttempt:
     refusal_detail: dict[str, object]
     call_evidence: str
     coefficient_sources: tuple[str, ...] | None = None
+    exclusion: ResidualExclusion | None = None
 
 
 @dataclass(frozen=True)
@@ -1207,6 +1211,112 @@ def _refuse(
         refusal_detail=payload,
         call_evidence=call_evidence,
         coefficient_sources=() if quantity in FUSION_QUANTITIES else None,
+    )
+
+
+def _exclude(
+    exclusion: ResidualExclusion,
+    *,
+    quantity: Quantity,
+    origin: str,
+) -> ThermoAttempt:
+    return ThermoAttempt(
+        value=None,
+        unit=None,
+        authority=Authority.REFUSED,
+        notices=(),
+        refusal_reason=None,
+        refusal_detail={},
+        call_evidence=f"definitional-identity:{origin}:{quantity.value}",
+        coefficient_sources=(),
+        exclusion=exclusion,
+    )
+
+
+def _is_formation_target_species(identity: Identity, species: Species) -> bool:
+    """Match a reaction species to its formation target by formula and phase."""
+
+    target = identity.species
+    return (
+        target is not None
+        and species.formula == target.formula
+        and phase_token(species) is phase_token(target)
+    )
+
+
+def _reaction_label(reaction) -> str:
+    def side(positive: bool) -> str:
+        terms = []
+        for term in reaction.terms:
+            if (term.coefficient > 0) != positive:
+                continue
+            phase = phase_token(term.species)
+            species = (
+                f"{term.species.formula}({phase.value})"
+                if phase is not None
+                else term.species.formula
+            )
+            coefficient = abs(term.coefficient)
+            terms.append(
+                species
+                if coefficient == 1
+                else f"{coefficient} {species}"
+            )
+        return " + ".join(terms) or "0"
+
+    return f"{side(False)} -> {side(True)}"
+
+
+def _definitional_identity_exclusion(
+    identity: Identity,
+    reaction,
+    temperature_K: Decimal,
+) -> ResidualExclusion | None:
+    """Identify a net-zero elemental formation reaction in its JANAF state."""
+
+    target = identity.species
+    if target is None:
+        return None
+    target_phase = phase_token(target)
+    from simulator.battery.records import charge_value
+    from simulator.battery.composition import parse_species_formula
+
+    composition = parse_species_formula(target.formula)
+    if (
+        target_phase is None
+        or charge_value(target) != 0
+        or composition is None
+        or len(composition) != 1
+        or any(
+            not _is_formation_target_species(identity, term.species)
+            or charge_value(term.species) != 0
+            for term in reaction.terms
+        )
+        or sum((term.coefficient for term in reaction.terms), Fraction(0)) != 0
+    ):
+        return None
+
+    from simulator.battery.generators.janaf import _element_reference_state
+
+    element = composition[0][0]
+    reference_state, _count, _locator, _note, _convention = (
+        _element_reference_state(element, temperature_K)
+    )
+    if not reference_state.is_value:
+        return None
+    reference_species = reference_state.value
+    if (
+        reference_species.formula != target.formula
+        or phase_token(reference_species) is not target_phase
+    ):
+        return None
+    return ResidualExclusion(
+        kind=ResidualExclusionKind.DEFINITIONAL_IDENTITY,
+        reason=(
+            f"{target.formula}({target_phase.value}) is the elemental reference "
+            f"state at {temperature_K} K and the formation reaction has zero net extent"
+        ),
+        reaction=_reaction_label(reaction),
     )
 
 
@@ -2414,21 +2524,17 @@ def _nasa_cea_9_attempt(
                 origin=origin,
                 extra={"per": None if per is None else per.value},
             )
-        target_phase = phase_token(identity.species)
-
-        def is_target_term(term) -> bool:
-            return (
-                term.species.formula == identity.species.formula
-                and phase_token(term.species) is target_phase
-            )
-
         target_coefficient = sum(
-            (term.coefficient for term in reaction.terms if is_target_term(term)),
+            (
+                term.coefficient
+                for term in reaction.terms
+                if _is_formation_target_species(identity, term.species)
+            ),
             Fraction(0),
         )
         if target_coefficient <= 0 or any(
             term.coefficient > 0
-            and not is_target_term(term)
+            and not _is_formation_target_species(identity, term.species)
             for term in reaction.terms
         ):
             return _refuse(
@@ -4487,6 +4593,14 @@ def predict_thermo_attempt(
             quantity=quantity,
             origin=origin,
         )
+    if quantity in FORMATION_QUANTITIES:
+        reaction = _explicit_reaction(identity)
+        if reaction is not None:
+            exclusion = _definitional_identity_exclusion(
+                identity, reaction, temperature_K
+            )
+            if exclusion is not None:
+                return _exclude(exclusion, quantity=quantity, origin=origin)
     if quantity in {Quantity.ENTHALPY_OF_FUSION, Quantity.ENTROPY_OF_FUSION}:
         if engine is not Engine.INTERNAL_ANALYTICAL:
             return _refuse(
@@ -4862,9 +4976,11 @@ class _TierAggregate:
     matches_by_kind: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     mismatches_by_kind: dict[str, int] = field(default_factory=lambda: defaultdict(int))
     uncertainty: str | None = None
+    definitional: int = 0
 
     def add(self, cell: _TierCell, *, keep_values: bool) -> None:
-        self.count += 1
+        self.definitional += cell.status is ResidualStatus.EXCLUDED
+        self.count += cell.status is not ResidualStatus.EXCLUDED
         if self.uncertainty is None:
             self.uncertainty = cell.uncertainty
         self.refused += cell.status is ResidualStatus.REFUSED
@@ -5015,32 +5131,32 @@ def _tier_markdown(
     lines.extend(
         [
             "",
-        "| engine | comparisons | refused | numeric | same-source | independent | match same-source | match independent |",
-        "|---|---:|---:|---:|---:|---:|---:|---:|",
+        "| engine | comparisons | definitional | refused | numeric | same-source | independent | match same-source | match independent |",
+        "|---|---:|---:|---:|---:|---:|---:|---:|---:|",
         ]
     )
     if not by_engine:
-        lines.append("| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 |")
+        lines.append("| (none) | 0 | 0 | 0 | 0 | 0 | 0 | 0 | 0 |")
     for engine, bucket in sorted(by_engine.items()):
         lines.append(
-            f"| {engine} | {bucket.count} | {bucket.refused} | {bucket.numeric_count} | "
+            f"| {engine} | {bucket.count} | {bucket.definitional} | {bucket.refused} | {bucket.numeric_count} | "
             f"{bucket.same_source_count} | {bucket.independent_count} | "
             f"{bucket.matched_same_source} | {bucket.matched_independent} |"
         )
     lines.extend(
         [
             "",
-            "| compilation | quantity | reachable | predicted | refused | median abs residual | uncertainty |",
-            "|---|---|---:|---:|---:|---:|---|",
+            "| compilation | quantity | reachable | predicted | definitional | refused | median abs residual | uncertainty |",
+            "|---|---|---:|---:|---:|---:|---:|---|",
         ]
     )
     if not by_source:
-        lines.append("| (none) |  | 0 | 0 | 0 | — |  |")
+        lines.append("| (none) |  | 0 | 0 | 0 | 0 | — |  |")
     for (family, quantity), bucket in sorted(by_source.items()):
         numeric_values = bucket.numeric_values
         lines.append(
             f"| `{family}` | `{quantity}` | {bucket.count} | {len(numeric_values)} | "
-            f"{bucket.refused} | {_median_abs(numeric_values) or '—'} | "
+            f"{bucket.definitional} | {bucket.refused} | {_median_abs(numeric_values) or '—'} | "
             f"{bucket.uncertainty or ''} |"
         )
     lines.append("")
@@ -5520,6 +5636,11 @@ def _write_compilation_comparisons_jsonl(
                     "refusal_detail": (
                         {} if refusal is None else dict(refusal.detail)
                     ),
+                    **(
+                        {}
+                        if residual.exclusion is None
+                        else {"exclusion": to_plain(residual.exclusion)}
+                    ),
                     "notices": [to_plain(notice) for notice in residual.notices],
                 }
                 stream.write(
@@ -5590,6 +5711,7 @@ def _prediction_from_attempt(engine: Engine, observation: Observation, attempt: 
         lineage_complete=False,
         refusal_reason=attempt.refusal_reason,
         refusal_detail=attempt.refusal_detail,
+        exclusion=attempt.exclusion,
         identity=identity,
     )
 
@@ -6138,6 +6260,7 @@ def compilation_tier_census(
                 "reachable": 0,
                 "engine_values": 0,
                 "numeric": 0,
+                "definitional": 0,
                 "same_source": 0,
                 "independent": 0,
                 "unknown": 0,
@@ -6316,6 +6439,9 @@ def compilation_tier_census(
         row = bucket(family, quantity.value)
         if residual.execution.state is ExecutionState.PRODUCED:
             row["engine_values"] += 1
+        if residual.status is ResidualStatus.EXCLUDED:
+            row["definitional"] += 1
+            continue
         if residual.numeric is None or residual.status is ResidualStatus.REFUSED:
             if residual.refusal is not None:
                 key = _refusal_key(residual.refusal.reason, residual.refusal.detail)
@@ -6382,9 +6508,17 @@ def compilation_tier_census(
         )
         row = fit_buckets.setdefault(
             key,
-            {"reachable": 0, "numeric": 0, "refused": defaultdict(int)},
+            {
+                "reachable": 0,
+                "numeric": 0,
+                "definitional": 0,
+                "refused": defaultdict(int),
+            },
         )
         row["reachable"] += 1
+        if residual.status is ResidualStatus.EXCLUDED:
+            row["definitional"] += 1
+            continue
         if residual.numeric is None or residual.status is ResidualStatus.REFUSED:
             refusal_key = (
                 _refusal_key(residual.refusal.reason, residual.refusal.detail)
@@ -6400,7 +6534,8 @@ def compilation_tier_census(
             "phase": phase,
             "quantity": quantity,
             "engine": engine,
-            "reachable": row["reachable"],
+            "reachable": row["reachable"] - row["definitional"],
+            "definitional": row["definitional"],
             "numeric": row["numeric"],
             "refused": dict(sorted(row["refused"].items())),
         }
@@ -6426,7 +6561,8 @@ def compilation_tier_census(
             {
                 "family": family,
                 "quantity": quantity,
-                "reachable": row["reachable"],
+                "reachable": row["reachable"] - row["definitional"],
+                "definitional": row["definitional"],
                 "engine_values": row["engine_values"],
                 "numeric": row["numeric"],
                 "same_source": row["same_source"],

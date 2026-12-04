@@ -60,6 +60,7 @@ from simulator.battery.enums import (
     Rail,
     ReferenceStateConvention,
     RefusalReason,
+    ResidualExclusionKind,
     RegimeClass,
     ResidualStatus,
     SourceRelation,
@@ -1983,6 +1984,23 @@ class ResidualRefusal:
 
 
 @dataclass(frozen=True)
+class ResidualExclusion:
+    kind: ResidualExclusionKind
+    reason: str
+    reaction: str
+
+    def __post_init__(self) -> None:
+        kind = (
+            self.kind
+            if isinstance(self.kind, ResidualExclusionKind)
+            else ResidualExclusionKind(self.kind)
+        )
+        object.__setattr__(self, "kind", kind)
+        if not self.reason or not self.reaction:
+            raise ValueError("ResidualExclusion.reason and reaction are required")
+
+
+@dataclass(frozen=True)
 class Residual:
     key: str
     reference: str
@@ -2002,6 +2020,7 @@ class Residual:
     assumed_band: bool | None = None
     assumed_band_details: Mapping[str, Any] | None = None
     conversion_sigma_confidence_unstated: bool | None = None
+    exclusion: ResidualExclusion | None = None
 
     def __post_init__(self) -> None:
         if not self.key:
@@ -2014,6 +2033,19 @@ class Residual:
             raise TypeError(
                 "Residual.conversion_sigma_confidence_unstated must be bool or absent"
             )
+        if self.status is ResidualStatus.EXCLUDED:
+            if (
+                self.exclusion is None
+                or self.numeric is not None
+                or self.refusal is not None
+                or self.score_eligible
+            ):
+                raise ValueError(
+                    "excluded residuals require an exclusion and forbid numeric, "
+                    "refusal, and score eligibility"
+                )
+        elif self.exclusion is not None:
+            raise ValueError("only excluded residuals may carry an exclusion")
 
 
 def union_notices(*groups: tuple[Notice, ...] | None) -> tuple[Notice, ...]:

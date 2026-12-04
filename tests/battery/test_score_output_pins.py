@@ -956,17 +956,17 @@ Co-equal descriptive headline (A) over every priced residual, certified and flag
 
 Numeric measured rows stay visible. score_eligible and inside-band counts are reported separately. Compilation rows are not in this table.
 
-| rail | engine | population / source relation | n candidates | n refused | n scored | n score eligible | n inside band | RMS dex | median dex | median abs dex | band width dex | RMS/band | n no band | match rate |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| SiO_evolution | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| alkali_shuttle | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| melt_activity | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| pyrolysis_yield | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| redox | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| residue_composition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| thermochemistry | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| vapour | internal-analytical | — | 2 | 1 | 1 | 1 | 1 | 0.5 | 0.5 | 0.5 | 1 | 0.5 | 0 | 1.000 |
-| wall_deposition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| rail | engine | population / source relation | n candidates | n refused | n definitional | n scored | n score eligible | n inside band | RMS dex | median dex | median abs dex | band width dex | RMS/band | n no band | match rate |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SiO_evolution | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| alkali_shuttle | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| melt_activity | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| pyrolysis_yield | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| redox | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| residue_composition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| thermochemistry | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| vapour | internal-analytical | — | 2 | 1 | 0 | 1 | 1 | 1 | 0.5 | 0.5 | 0.5 | 1 | 0.5 | 0 | 1.000 |
+| wall_deposition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
 
 ## Flagged strata
 
@@ -1714,17 +1714,17 @@ Co-equal descriptive headline (A) over every priced residual, certified and flag
 
 Numeric measured rows stay visible. score_eligible and inside-band counts are reported separately.
 
-| rail | engine | population / source relation | n candidates | n refused | n scored | n score eligible | n inside band | RMS dex | median dex | median abs dex | band width dex | RMS/band | n no band | match rate |
-|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
-| SiO_evolution | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| alkali_shuttle | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| melt_activity | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| pyrolysis_yield | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| redox | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| residue_composition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| thermochemistry | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
-| vapour | internal-analytical | — | 2 | 1 | 1 | 1 | 1 | 0.5 | 0.5 | 0.5 | 1 | 0.5 | 0 | 1.000 |
-| wall_deposition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| rail | engine | population / source relation | n candidates | n refused | n definitional | n scored | n score eligible | n inside band | RMS dex | median dex | median abs dex | band width dex | RMS/band | n no band | match rate |
+|---|---|---|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|---:|
+| SiO_evolution | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| alkali_shuttle | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| melt_activity | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| pyrolysis_yield | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| redox | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| residue_composition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| thermochemistry | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
+| vapour | internal-analytical | — | 2 | 1 | 0 | 1 | 1 | 1 | 0.5 | 0.5 | 0.5 | 1 | 0.5 | 0 | 1.000 |
+| wall_deposition | internal-analytical | — | 0 | 0 | 0 | 0 | 0 | 0 | — | — | — | — | — | 0 | — |
 
 ## Flagged strata
 
