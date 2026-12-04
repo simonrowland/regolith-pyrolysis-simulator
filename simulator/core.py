@@ -8367,6 +8367,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 iteration_overlay,
                 getattr(iteration_controls, 'transport_sidecar', {}),
             )
+            iteration_flux_pressures = dict(
+                iteration_controls.get(CONTROL_FLUX_PRESSURES_KEY) or {}
+            )
             if not iteration_flux_pressures:
                 capacity_flux_overlay = copy.deepcopy(iteration_overlay)
                 rates_cache[cache_key] = {}

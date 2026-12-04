@@ -4611,6 +4611,17 @@ class EvaporationMixin:
             for species, pressure in vapor_pressures.items()
             if str(species) not in typed_zero_species
         }
+        availability = _current_vapour_batch_hour_availability(self)
+        admitted_species = (
+            availability.get('admitted_member_species')
+            if isinstance(availability, Mapping)
+            else None
+        )
+        EvaporationMixin._include_cap_proven_zero_pressure_values(
+            vapor_pressures,
+            flux_overlay_report,
+            admitted_species=admitted_species,
+        )
         capacity_bound = None
         if (
             isinstance(capacity_bound_notice, Mapping)
@@ -4900,7 +4911,7 @@ class EvaporationMixin:
             self, flux_overlay_report
         )
         vapor_pressures = control_vapor_pressures
-        if requested_species_ids is not None and not requested_species_ids:
+        if not control_vapor_pressures:
             no_request_diagnostic = {
                 **dict(outcome.evidence),
                 'evaporation_flux_kg_hr': {},

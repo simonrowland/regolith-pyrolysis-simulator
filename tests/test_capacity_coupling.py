@@ -385,6 +385,15 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             state in {"resolved", "closure_proven_zero"}
             for state in state_by_species.values()
         )
+        step_dispatch_expected = any(
+            state in {
+                "resolved",
+                "closure_proven_zero",
+                "provider_refusal",
+                "provider_named_refusal",
+            }
+            for state in state_by_species.values()
+        )
         active_states = tuple(
             state
             for state in state_by_species.values()
@@ -807,6 +816,17 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 for notice in capacity_overlay.get("notices", ())
                 if isinstance(notice, Mapping)
             )
+        assert all(
+            request_species
+            for request_maps in provider_request_maps_by_path.values()
+            for request_species in request_maps
+        ), (case_name, provider_request_maps_by_path)
+        for provider_path, request_maps in provider_request_maps_by_path.items():
+            assert bool(request_maps) is step_dispatch_expected, (
+                case_name,
+                provider_path,
+                provider_request_maps_by_path,
+            )
         if case_capacity_should_refuse:
             assert capacity_refusal.reason == expected_refusal_reason, case_name
         if case_name == "provider_refusal_sole_carrier":
@@ -1047,18 +1067,11 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         restarted,
                     )
             if len(parent_species) < len(state_by_species):
-                assert len(provider_request_maps_by_path["live"]) == 1, (
+                assert len(provider_request_maps_by_path["live"]) == (
+                    1 if step_dispatch_expected else 0
+                ), (
                     case_name,
                     provider_request_maps_by_path,
-                )
-                step_dispatch_expected = any(
-                    state in {
-                        "resolved",
-                        "closure_proven_zero",
-                        "provider_refusal",
-                        "provider_named_refusal",
-                    }
-                    for state in state_by_species.values()
                 )
                 assert bool(provider_request_maps_by_path["step"]) is (
                     step_dispatch_expected

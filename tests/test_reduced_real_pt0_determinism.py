@@ -8361,7 +8361,23 @@ def test_repeated_cached_interpolation_is_bypassed_by_each_flux_host(
     backend_calls_before = sim.backend.calls
 
     if consumer == "capacity":
+        from simulator.thermal_train import FiniteCapacity
+
+        cold_train = SimpleNamespace(
+            accumulator_enabled=False,
+            relief={
+                "k_relief_kg_hr_Pa": 1.0e-30,
+                "p_open_Pa": 1.0e9,
+                "vessel_rating_Pa": 1.0e12,
+            },
+        )
+        monkeypatch.setattr(
+            sim,
+            "_cold_train_capacity_policy",
+            lambda: (FiniteCapacity(1.0), cold_train),
+        )
         result = sim._compute_capacity_coupling_shadow_impl(interpolated)
+        assert result is not None
         assert result.evaporation_flux_kg_hr is not None
     else:
         result = sim._calculate_evaporation(interpolated)
