@@ -7106,14 +7106,16 @@ def test_d274_unknown_point_condition_keeps_own_pressure_refusal_detail(
         )
         assert residual.refusal.detail["limit_Pa"] == "10"
     else:
-        # SiO(g) from SiO2(l) needs pO2. Unknown fO2 is a missing identity
-        # input and refuses before the apparatus flag. The gate above is what
-        # shows coverage was not established.
+        # The source has no printed point fO2, so this synthetic predictor
+        # exercises d-460's typed missing-input refusal. The gate above is
+        # what shows coverage was not established.
         assert residual.status is ResidualStatus.REFUSED
         assert residual.numeric is None
         assert residual.refusal is not None
-        assert residual.refusal.reason is RefusalReason.IDENTITY_UNKNOWN
-        assert residual.refusal.detail["fields"] == ["fO2_Pa"]
+        assert residual.refusal.reason is RefusalReason.IDENTITY_INCOMPLETE
+        assert residual.refusal.detail["reason"] == "missing_input"
+        assert residual.refusal.detail["input"] == "fO2_Pa"
+        assert residual.refusal.detail["detail"]
 
 
 @pytest.mark.parametrize(

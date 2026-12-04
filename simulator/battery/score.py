@@ -2655,6 +2655,22 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN)
     if NoticeKind.QUENCH_ALTERED.value in kinds:
         strata.append(FLAGGED_STRATUM_QUENCH_ALTERED)
+    strata.extend(
+        sorted(
+            {
+                reason.partition(":")[0]
+                for kind, reason, _band in notices
+                if kind == NoticeKind.INPUT_OMITTED.value
+                and isinstance(reason, str)
+                and reason.startswith(
+                    (
+                        "fO2_unprinted_intrinsic_default:",
+                        "fO2_unprinted_ambient_default:",
+                    )
+                )
+            }
+        )
+    )
     return tuple(strata)
 
 
@@ -11055,6 +11071,107 @@ def _knudsen_vapour_equilibrium(
     )
 
 
+def _unprinted_vapour_fo2_default(
+    *,
+    engine: Engine,
+    quantity: Quantity,
+    observation: Observation | None,
+    experiment: Experiment | None,
+) -> tuple[Po2Request, tuple[Notice, ...]] | None:
+    """Apply DP-010 after explicit source oxygen routes are exhausted.
+
+    DP-010 (owner 2026-11-27) and d-460 (owner 2026-11-22): vacuum or
+    Knudsen apparatus uses engine-intrinsic fO2; other sources use ambient.
+    """
+
+    if (
+        quantity not in _VAPOUR_EQUILIBRIUM
+        or observation is None
+        or not isinstance(observation.identity, Identity)
+        or observation.identity.species is None
+    ):
+        return None
+    if _has_printed_fo2(observation, observation.identity):
+        return None
+
+    from simulator.diagnostic_helpers.binary_pot_battery import (
+        PO2_COMMANDED,
+        PO2_NOT_AN_INPUT,
+        Po2Request,
+    )
+
+    pressure_environment = (
+        None if experiment is None else experiment.pressure_environment
+    )
+    regime = (
+        None
+        if pressure_environment is None
+        else pressure_environment.regime.regime_class
+    )
+    vacuum_method = bool(
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value is MethodToken.VACUUM_CHAMBER_PYROLYSIS
+    )
+    vacuum = (
+        _knudsen_vapour_equilibrium(quantity, experiment)
+        or vacuum_method
+        or (
+            regime is not None
+            and regime.is_value
+            and regime.value.value == "molecular"
+        )
+    )
+    rung = "vacuum" if vacuum else "ambient"
+    default_name = (
+        "fO2_unprinted_intrinsic_default"
+        if vacuum
+        else "fO2_unprinted_ambient_default"
+    )
+    detail = (
+        f"{default_name}: source={observation.source_id or 'unknown'}; "
+        f"apparatus_rung={rung}; engine={engine.value}"
+    )
+    if vacuum:
+        return (
+            Po2Request(mode=PO2_NOT_AN_INPUT, po2_bar=None),
+            (
+                Notice(
+                    kind=NoticeKind.INPUT_OMITTED,
+                    affected_quantities=(quantity,),
+                    reason=detail,
+                    origin="score:unprinted_fo2_default",
+                    fo2_mode=Fo2Mode.ENGINE_INTRINSIC,
+                ),
+            ),
+        )
+
+    ambient_po2_bar = 0.21
+    from simulator.battery.fo2_ladder import ResolvedFo2, fo2_tier_notice
+
+    return (
+        Po2Request(mode=PO2_COMMANDED, po2_bar=ambient_po2_bar),
+        (
+            Notice(
+                kind=NoticeKind.INPUT_OMITTED,
+                affected_quantities=(quantity,),
+                reason=detail,
+                origin="score:unprinted_fo2_default",
+            ),
+            fo2_tier_notice(
+                quantity,
+                ResolvedFo2(
+                    math.log10(ambient_po2_bar),
+                    3,
+                    "dp010_ambient_default",
+                    False,
+                    po2_bar=ambient_po2_bar,
+                ),
+            ),
+        ),
+    )
+
+
 def _knudsen_oxygen_refusal_notices(
     quantity: Quantity, experiment: Experiment | None
 ) -> tuple[Notice, ...]:
@@ -11140,10 +11257,11 @@ def _oxygen_input_request(
     division this path already used. Anything else goes through the row
     ladder once. A tier-3 effusion closure is the oxygen-balance mode, not
     a commanded number; engines that cannot solve it are rewritten by the
-    comparison path onto the internal-analytical closure. A row the ladder
-    cannot resolve refuses ``missing_fO2`` for every engine when oxygen is
-    required. A quantity that does not take oxygen records the omission
-    before any ladder rung can command a condition.
+    comparison path onto the internal-analytical closure. An unprinted
+    single-species vapour row applies the DP-010 apparatus default when the
+    ladder has no explicit source condition. Other unresolved oxygen inputs
+    refuse as missing. A quantity that does not take oxygen records the
+    omission before any ladder rung can command a condition.
 
     Callers that predate the ladder pass no observation. They keep the
     identity-only decision: command an identity fO2, refuse ``missing_fO2``
@@ -11244,6 +11362,18 @@ def _oxygen_input_request(
             po2_bar=None,
             cell_material=resolved.cell_material,
         )
+    # Tier 4 is a composition-only estimate, not a stated source condition.
+    if resolved is None or resolved.route == "intrinsic_melt_fO2":
+        default = _unprinted_vapour_fo2_default(
+            engine=engine,
+            quantity=quantity,
+            observation=observation,
+            experiment=experiment,
+        )
+        if default is not None:
+            request, default_notices = default
+            input_notices.extend(default_notices)
+            return request
     if resolved is not None and not resolved.closure:
         input_notices.append(fo2_tier_notice(quantity, resolved))
         bar = (
@@ -19491,7 +19621,9 @@ def _compile_residual_with_lineage(
         equal = _same_row_knudsen_residue_identity_equal(
             compared_reference, compared_candidate
         )
-    elif fo2_mode is Fo2Mode.ENGINE_INTRINSIC and quantity in MELT_ACTIVITY_QUANTITIES:
+    elif result_mode is Fo2Mode.ENGINE_INTRINSIC and (
+        quantity in MELT_ACTIVITY_QUANTITIES or quantity in _VAPOUR_EQUILIBRIUM
+    ):
         equal = _identity_equal(
             compared_reference,
             compared_candidate,
@@ -19510,6 +19642,26 @@ def _compile_residual_with_lineage(
     else:
         equal = _score_identity_equal(compared_reference, compared_candidate)
     if equal.kind is not IdentityEqualKind.EQUAL:
+        if (
+            equal.kind is IdentityEqualKind.IDENTITY_UNKNOWN
+            and equal.fields == ("fO2_Pa",)
+        ):
+            return _refused(
+                RefusalReason.IDENTITY_INCOMPLETE,
+                {
+                    "reason": "missing_input",
+                    "input": "fO2_Pa",
+                    "detail": (
+                        "the prediction supplied no printed or DP-010 default "
+                        "oxygen condition"
+                    ),
+                },
+                execution=prediction.execution,
+                extra_notices=prediction.notices,
+                candidate=candidate,
+                source_relation=source_relation,
+                exclusions=("identity_equal",),
+            )
         reason = (
             RefusalReason.IDENTITY_MISMATCH
             if equal.kind is IdentityEqualKind.IDENTITY_MISMATCH
@@ -19517,9 +19669,12 @@ def _compile_residual_with_lineage(
             if equal.kind is IdentityEqualKind.IDENTITY_UNKNOWN
             else RefusalReason.INVALID_IDENTITY
         )
+        detail = equal.detail
+        if not detail and "fO2_Pa" in equal.fields:
+            detail = "the compared oxygen conditions differ"
         return _refused(
             reason,
-            {"fields": list(equal.fields), "detail": equal.detail},
+            {"fields": list(equal.fields), "detail": detail},
             execution=prediction.execution,
             extra_notices=prediction.notices,
             candidate=candidate,

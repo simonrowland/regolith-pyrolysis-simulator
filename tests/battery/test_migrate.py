@@ -14694,14 +14694,14 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         for residual in residuals_without_solved_oxygen
         if residual.reference in solved_ids
     }
-    # Green still requires identity.fO2_Pa for p_partial comparisons. b-1346
-    # changes this to predict-and-flag with the intrinsic vacuum-rung default.
+    # This synthetic predictor has no source rung or default, so d-460 keeps
+    # its missing-input refusal typed and carries a non-empty detail.
     assert refused_repaired_rows == {
         observation_id: {
             "status": "refused",
-            "reason": "identity_unknown",
-            "fields": ["fO2_Pa"],
-            "detail": "",
+            "reason": "identity_incomplete",
+            "fields": None,
+            "detail": "the prediction supplied no printed or DP-010 default oxygen condition",
         }
         for observation_id in solved_ids
     }
@@ -14725,6 +14725,148 @@ def test_demaria_1973_table1_temperature_and_conditions_reach_every_row(
         assert spread_notice.origin == reference_id
         assert 'primary_wt_pct={"K2O":0.068,"Na2O":0.36}' in spread_notice.reason
         assert 'alternate_wt_pct={"K2O":0.061,"Na2O":0.23}' in spread_notice.reason
+
+
+def test_demaria_unprinted_vapour_rows_use_flagged_intrinsic_fo2(
+    tmp_path: Path,
+) -> None:
+    result = _migrate_real_extract(tmp_path, "kems-023-demaria-1973.yaml")
+    rows = [
+        row
+        for row in result.observations.values()
+        if row.source_id == "kems-023-demaria-1973"
+        and row.identity.species is not None
+        and row.identity.species.formula in {"SiO", "Mg"}
+        and row.identity.quantity.is_value
+        and row.identity.quantity.value is Quantity.P_PARTIAL
+        and row.identity.temperature_K is not None
+        and row.identity.temperature_K.is_value
+        and (
+            (
+                row.identity.species.formula == "SiO"
+                and row.identity.temperature_K.value == Decimal("2000")
+            )
+            or (
+                row.identity.species.formula == "Mg"
+                and row.identity.temperature_K.value == Decimal("1700")
+            )
+        )
+    ]
+    assert len(rows) == 6
+
+    from simulator.battery import score as score_module
+    from simulator.battery.score import compile_residual, flagged_strata
+    from simulator.diagnostic_helpers.binary_pot_battery import EngineHandle
+    from simulator.melt_backend.base import EquilibriumResult
+
+    calls: list[float | None] = []
+
+    class FakeBackend:
+        def equilibrate(
+            self,
+            *,
+            temperature_C,
+            composition_kg,
+            composition_mol,
+            pressure_bar,
+            fO2_log,
+            **_kwargs,
+        ):
+            calls.append(fO2_log)
+            return EquilibriumResult(
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                phase_assemblage_available=False,
+                vapor_pressures_Pa={"Mg": 1.0, "SiO": 1.0},
+            )
+
+    handle = EngineHandle(
+        name=Engine.INTERNAL_ANALYTICAL.value,
+        backend=FakeBackend(),
+        available=True,
+        unavailable_reason=None,
+        takes_fo2=True,
+        supports_intrinsic_fo2=True,
+    )
+    context = ScoreContext(
+        works=result.works,
+        experiments=result.experiments,
+        observations=result.observations,
+        extract_review={"kems-023-demaria-1973": "reviewed"},
+        benches=result.benches,
+    )
+
+    for row in rows:
+        assert row.identity.fO2_Pa is not None
+        assert row.identity.fO2_Pa.is_unknown
+        experiment = result.experiments[row.experiment_id]
+        bench = result.benches.get(experiment.bench_id or "")
+        prediction = predict_with_engine(
+            Engine.INTERNAL_ANALYTICAL,
+            row,
+            handles={Engine.INTERNAL_ANALYTICAL.value: handle},
+            isolated=False,
+            experiment=experiment,
+            bench=bench,
+        )
+        assert prediction.execution.state is ExecutionState.PRODUCED
+        assert prediction.value is not None
+        flag = next(
+            notice
+            for notice in prediction.notices
+            if notice.reason.startswith("fO2_unprinted_intrinsic_default:")
+        )
+        assert flag.reason == (
+            "fO2_unprinted_intrinsic_default: "
+            "source=kems-023-demaria-1973; apparatus_rung=vacuum; "
+            "engine=internal-analytical"
+        )
+        assert "fO2_unprinted_intrinsic_default" in flagged_strata(
+            prediction.notices
+        )
+        residual, _candidate = compile_residual(
+            row,
+            Engine.INTERNAL_ANALYTICAL,
+            context=context,
+            prediction=prediction,
+        )
+        assert residual.numeric is not None
+        assert residual.score_eligible is False
+        assert "fO2_unprinted_intrinsic_default" in flagged_strata(
+            residual.notices
+        )
+
+    assert calls == [None] * 6
+
+    ambient_row = replace(rows[0], source_id="ambient-vapour-source")
+    ambient_notices: list[Notice] = []
+    ambient = score_module._oxygen_input_request(
+        engine=Engine.INTERNAL_ANALYTICAL,
+        channel=score_module.ENGINE_CHANNELS[Engine.INTERNAL_ANALYTICAL],
+        sources=score_module.ENGINE_COEFFICIENT_SOURCES[
+            Engine.INTERNAL_ANALYTICAL
+        ],
+        identity=ambient_row.identity,
+        requested=ambient_row.identity.composition,
+        quantity=Quantity.P_PARTIAL,
+        composition_value=ambient_row.identity.composition.value,
+        input_notices=ambient_notices,
+        observation=ambient_row,
+        experiment=None,
+        temperature_K=2000.0,
+    )
+    assert getattr(ambient, "mode", None) == "commanded"
+    assert getattr(ambient, "po2_bar", None) == 0.21
+    assert any(
+        notice.reason.startswith("fO2_unprinted_ambient_default:")
+        and "apparatus_rung=ambient" in notice.reason
+        for notice in ambient_notices
+    )
+    assert any(
+        notice.reason == "fo2_tier=3; route=dp010_ambient_default"
+        for notice in ambient_notices
+    )
+    assert "fO2_unprinted_ambient_default" in flagged_strata(ambient_notices)
 
 
 def test_demaria_fe_rows_use_the_pure_iron_reference_state(tmp_path: Path) -> None:
