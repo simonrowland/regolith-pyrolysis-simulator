@@ -61,7 +61,13 @@ from simulator.battery.identity import (
     atm_to_pa,
     log10K_from_delta_fG_kJ_mol,
 )
-from simulator.battery.migrate import dump_yaml, fill_identity, make_species, to_plain
+from simulator.battery.migrate import (
+    dump_yaml,
+    fill_identity,
+    formation_reaction_from_element_reactants,
+    make_species,
+    to_plain,
+)
 from simulator.battery.polymorph_dictionary import (
     resolve_printed_name_polymorph,
     unrecognised_polymorph_state,
@@ -1560,20 +1566,17 @@ def _formation_identity(
     counts = _parse_counts(product.formula)
     if counts is None:
         return None
-    terms = [ReactionTerm(product, Fraction(1))]
     if basis != "from_the_elements":
         return None
-    elements: list[tuple[str, Species]] = []
+    reactants: list[tuple[str, Species, Fraction, Fraction]] = []
     for element, amount in counts.items():
         reference = _element_reference_species(element, temperature)
         if reference is None:
             return None
         species, atoms_per_formula = reference
-        elements.append((element, species))
-        terms.append(
-            ReactionTerm(species, -amount / atoms_per_formula)
-        )
-    return Reaction(tuple(terms)), tuple(sorted(elements))
+        reactants.append((element, species, amount, atoms_per_formula))
+    reaction, elements = formation_reaction_from_element_reactants(product, reactants)
+    return reaction, tuple(sorted(elements))
 
 
 def _basis_states(
