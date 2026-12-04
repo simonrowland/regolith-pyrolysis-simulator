@@ -12037,20 +12037,23 @@ def test_stale_codec_integrity_checks_precede_admission_for_every_reader(
 
 
 @pytest.mark.parametrize(
-    "reader",
+    ("reader", "corruption"),
     (
-        "exact",
-        "bucket",
-        "ladder",
-        "interpolation",
-        "rekey-preview",
-        "rekey-update",
-        "epoch-seed",
+        ("exact", "payload-and-key"),
+        ("bucket", "payload-and-key"),
+        ("ladder", "payload-and-key"),
+        ("interpolation", "payload-and-key"),
+        ("epoch-seed", "payload-and-key"),
+        ("rekey-preview", "key-only"),
+        ("rekey-update", "key-only"),
+        ("rekey-preview", "payload-only"),
+        ("rekey-update", "payload-only"),
     ),
 )
 def test_pt1_every_reader_uses_shared_admission_before_indexes(
     tmp_path: Path,
     reader: str,
+    corruption: str,
 ) -> None:
     from scripts import epoch_grind, rekey_cache_engine_identity
 
@@ -12074,10 +12077,28 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
     with sqlite3.connect(db_path) as conn:
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
-            "SET store_schema_version = ?, payload_sha256 = ?, "
-            "physics_key_bytes = ? WHERE key_hash = ?",
-            ("pt1", "0" * 64, sqlite3.Binary(b"{}"), key_hash),
+            "SET store_schema_version = ? WHERE key_hash = ?",
+            ("pt1", key_hash),
         )
+        if corruption == "payload-and-key":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_sha256 = ?, physics_key_bytes = ? "
+                "WHERE key_hash = ?",
+                ("0" * 64, sqlite3.Binary(b"{}"), key_hash),
+            )
+        elif corruption == "key-only":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET key_bytes = ? WHERE key_hash = ?",
+                (sqlite3.Binary(b"{}"), key_hash),
+            )
+        elif corruption == "payload-only":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_sha256 = ? WHERE key_hash = ?",
+                ("0" * 64, key_hash),
+            )
         if reader.startswith("rekey-"):
             conn.execute(
                 f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
@@ -12093,6 +12114,18 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
                 "WHERE key_hash = ?",
                 (key_hash,),
             )
+        carried_payload_fields = None
+        if corruption == "payload-only":
+            payload_bytes, payload_sha256, repair_notices_json = conn.execute(
+                f"SELECT payload_bytes, payload_sha256, repair_notices_json "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()
+            carried_payload_fields = (
+                bytes(payload_bytes),
+                payload_sha256,
+                repair_notices_json,
+            )
 
     bucket_key = canonical_physics_bucket_key_from_replay_key(key)
     bucket_bytes = canonical_json_bytes(bucket_key)
@@ -12101,11 +12134,12 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
         key,
         rung_tag,
     )
-    expected_error = (
+    expected_payload_error = (
         "PT-1 row payload hash mismatch (payload_sha256, stored payload bytes): "
         f"{artifact}: {key_hash}"
     )
-    with pytest.raises(PT1PersistentStoreCorrupt) as raised:
+
+    def run_reader() -> Any:
         if reader == "exact":
             PT1PersistentEquilibriumStore(db_path)._get_with_decoded(
                 artifact=artifact,
@@ -12137,7 +12171,7 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
                 query_key=key,
             )
         elif reader.startswith("rekey-"):
-            rekey_cache_engine_identity.rekey_cache(
+            return rekey_cache_engine_identity.rekey_cache(
                 db_path,
                 target_corpus_version=current_corpus_version(),
                 dry_run=reader == "rekey-preview",
@@ -12152,7 +12186,35 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
                 job_id="shared-admission-seed",
                 expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
             )
-    assert str(raised.value) == expected_error
+
+    if corruption == "payload-only":
+        result = run_reader()
+        assert result is not None
+        assert result.rows_before == 1
+        assert result.rows_updated == (0 if reader == "rekey-preview" else 1)
+        with sqlite3.connect(db_path) as conn:
+            stored_payload_fields = conn.execute(
+                f"SELECT payload_bytes, payload_sha256, repair_notices_json "
+                f"FROM {PT1_EQUILIBRIUM_TABLE}"
+            ).fetchone()
+        assert stored_payload_fields is not None
+        assert (
+            bytes(stored_payload_fields[0]),
+            stored_payload_fields[1],
+            stored_payload_fields[2],
+        ) == carried_payload_fields
+    else:
+        expected_error = (
+            "key bytes hash mismatch"
+            if corruption == "key-only"
+            else expected_payload_error
+        )
+        with pytest.raises(PT1PersistentStoreCorrupt) as raised:
+            run_reader()
+        if corruption == "key-only":
+            assert expected_error in str(raised.value)
+        else:
+            assert str(raised.value) == expected_error
 
 
 _PT1_LADDER_ORDER_TEST_RUNG = rrd.PHYSICS_BUCKET_LADDER_RUNGS[0][0]
