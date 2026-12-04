@@ -328,6 +328,18 @@ def test_markova_scoring_preset_clears_duration_refusal_with_flag(
     markova = selected_rows[0]
     assert markova.observation_id == point_id
     markova_experiment = markova_result.experiments[markova.experiment_id]
+    temperature = markova.identity.temperature_K
+    assert temperature is not None and temperature.is_value
+    preset_experiment = score_module._markova_mass_loss_schedule_preset(
+        markova_experiment,
+        markova,
+        load_yaml(LITERATURE / "extracts" / "kems-026-markova-1984.yaml"),
+        float(temperature.value),
+    )
+    assert preset_experiment is not None
+    setpoints = preset_experiment.thermal_schedule.setpoints_and_holds
+    assert setpoints[-1].temperature_K.state.value.point == Decimal("2564.15")
+
     step_duration = markova.point_conditions["duration_h"]
     assert step_duration.state.value == Decimal("0.25")
     assert step_duration.locator.note == "15 minutes for each printed temperature step."
