@@ -8,6 +8,7 @@ import json
 import os
 from collections.abc import Iterable, Mapping, Sequence
 from dataclasses import dataclass
+from functools import lru_cache
 from pathlib import Path
 from typing import Any, BinaryIO
 
@@ -104,24 +105,13 @@ def load_reality_panel() -> tuple[RealityPanelSource, ...]:
 
 def _load_reality_panel_observation_catalog(
     root: Path,
-    *,
-    additional_sources: Iterable[str] | None = (),
 ) -> dict[str, Any]:
-    """Load concrete panel records through the repository observation loader.
-
-    ``additional_sources`` narrows the existing loader to files likely to
-    contain callers' records. ``None`` loads the complete catalog for callers
-    that must preserve identity for every committed pin.
-    """
+    """Load the full observation catalog used by every identity resolver."""
 
     from simulator.battery.migrate import load_migrated_store
 
     panel_sources = tuple(source.source_id for source in load_reality_panel())
-    if additional_sources is None:
-        _, _, catalog = load_migrated_store(root)
-    else:
-        source_tokens = tuple(dict.fromkeys((*panel_sources, *additional_sources)))
-        _, _, catalog = load_migrated_store(root, sources=source_tokens)
+    _, _, catalog = load_migrated_store(root)
     found_sources = {
         getattr(observation, "source_id", None) for observation in catalog.values()
     }
@@ -347,6 +337,22 @@ def _row_identifier_values(row: Any) -> tuple[tuple[str, str], ...]:
     return tuple(dict.fromkeys(values))
 
 
+def _normalized_identity_values(value: str) -> tuple[str, ...]:
+    """Return catalog lookup forms for one row, pin, or alias identity."""
+
+    from simulator.battery.compilation_tier import parent_observation_id
+    from simulator.battery.pins import _pin_reference_identities
+
+    normalized: list[str] = []
+    for identity in _pin_reference_identities(value):
+        if identity not in normalized:
+            normalized.append(identity)
+        parent = parent_observation_id(identity)
+        if parent not in normalized:
+            normalized.append(parent)
+    return tuple(normalized)
+
+
 def _observation_source_index(
     observations: Mapping[str, Any] | None,
 ) -> dict[str, tuple[str, ...]]:
@@ -377,27 +383,17 @@ def _observation_source_index(
             field("id"),
             locator_record,
         ]
-        # The migrated id stores its original observation id in this catalog record.
-        catalog_id_prefix = f"{source_id}::"
-        if (
-            isinstance(observation_id, str)
-            and observation_id.startswith(catalog_id_prefix)
-        ):
-            legacy_observation_id = observation_id[len(catalog_id_prefix) :]
-            for generated_suffix in ("::T=", "::field:", "::row=", "::h="):
-                legacy_observation_id = legacy_observation_id.split(
-                    generated_suffix, 1
-                )[0]
-            if legacy_observation_id:
-                identities.append(legacy_observation_id)
+        # The catalog locator owns the bare legacy observation record id.
         if isinstance(experiment_id, str) and "::experiment::" in experiment_id:
             identities.append(experiment_id.rsplit("::experiment::", 1)[1])
         provenance = field("provenance")
         if isinstance(provenance, Mapping):
             identities.append(provenance.get("duplicate_of_observation_id"))
         for identity in identities:
-            if identity:
-                sources = sources_by_identity.setdefault(str(identity), [])
+            if not identity:
+                continue
+            for normalized in _normalized_identity_values(str(identity)):
+                sources = sources_by_identity.setdefault(normalized, [])
                 if str(source_id) not in sources:
                     sources.append(str(source_id))
     return {
@@ -406,12 +402,23 @@ def _observation_source_index(
     }
 
 
+@lru_cache(maxsize=1)
+def _load_reality_panel_observation_index(
+    root: Path,
+) -> tuple[dict[str, Any], dict[str, tuple[str, ...]]]:
+    """Load and index one immutable catalog snapshot per process and root."""
+
+    observations = _load_reality_panel_observation_catalog(root)
+    return observations, _observation_source_index(observations)
+
+
 class _RealityPanelIdentityResolver:
     def __init__(
         self,
         *,
         observations: Mapping[str, Any],
         comparison_rows: Iterable[Mapping[str, object]] | None = None,
+        identity_index: Mapping[str, tuple[str, ...]] | None = None,
     ) -> None:
         if observations is None:
             raise TypeError("reality-panel identity resolution requires observations")
@@ -420,44 +427,59 @@ class _RealityPanelIdentityResolver:
         self.exposures = {
             source.source_id: source.exposure_class for source in self.manifest
         }
-        self.observation_sources = _observation_source_index(observations)
+        self.observation_sources = (
+            _observation_source_index(observations)
+            if identity_index is None
+            else identity_index
+        )
         self.comparison_sources: dict[str, tuple[str, ...]] = {}
-        self._source_ids_cache: dict[
-            tuple[tuple[tuple[str, str], ...], ...], tuple[str, ...]
-        ] = {}
-        from simulator.battery.compilation_tier import reference_observation
-        from simulator.battery.score import _residual_key_parts, _temperature_token
-
-        self._reference_observation = reference_observation
-        self._residual_key_parts = _residual_key_parts
-        self._temperature_token = _temperature_token
         for comparison in comparison_rows or ():
-            source_ids = self.source_ids(comparison)
+            source_ids = self._source_ids(comparison, comparison_links=False)
             for form, key in _row_identifier_values(comparison):
                 if form == "comparison_key":
-                    # This is an exact join to a concrete comparison row. Its
-                    # source still comes from that row's catalog-backed ref.
-                    self.comparison_sources[key] = tuple(
-                        dict.fromkeys(
-                            (*self.comparison_sources.get(key, ()), *source_ids)
+                    for normalized in _normalized_identity_values(key):
+                        self.comparison_sources[normalized] = tuple(
+                            dict.fromkeys(
+                                (
+                                    *self.comparison_sources.get(normalized, ()),
+                                    *source_ids,
+                                )
+                            )
                         )
-                    )
 
-    def _sources_for_identifier(self, value: str) -> tuple[str, ...]:
-        source_ids = self.observation_sources.get(value, ())
-        if source_ids:
-            return source_ids
-        # Series-point ids need the existing parent lookup when the point itself
-        # is not one of the catalog's indexed observation identities.
-        observation = self._reference_observation(self.observations, value)
-        source_id = (
-            observation.get("source_id")
-            if isinstance(observation, Mapping)
-            else getattr(observation, "source_id", None)
-        )
-        if isinstance(source_id, str) and source_id:
-            return (source_id,)
-        return ()
+    def _source_ids(
+        self,
+        row: Any,
+        *,
+        matched_row: Any | None = None,
+        comparison_links: bool = True,
+    ) -> tuple[str, ...]:
+        sources: list[str] = []
+        rows = (row,) if matched_row is None else (row, matched_row)
+        for candidate in rows:
+            for form, value in _row_identifier_values(candidate):
+                if form in {"source_id", "candidate_observation.source_id"}:
+                    if (
+                        self.exposures.get(value) == "independent"
+                        and value not in sources
+                    ):
+                        sources.append(value)
+                    continue
+                for normalized in _normalized_identity_values(value):
+                    for source_id in self.observation_sources.get(normalized, ()):
+                        if source_id not in sources:
+                            sources.append(source_id)
+                    if comparison_links and form in {
+                        "key",
+                        "old_key",
+                        "new_key",
+                        "alias",
+                        "comparison_key",
+                    }:
+                        for source_id in self.comparison_sources.get(normalized, ()):
+                            if source_id not in sources:
+                                sources.append(source_id)
+        return tuple(sources)
 
     def source_ids(
         self,
@@ -465,58 +487,7 @@ class _RealityPanelIdentityResolver:
         *,
         matched_row: Any | None = None,
     ) -> tuple[str, ...]:
-        sources: list[str] = []
-        rows = (row,) if matched_row is None else (row, matched_row)
-        row_values = tuple(_row_identifier_values(candidate) for candidate in rows)
-        cached = self._source_ids_cache.get(row_values)
-        if cached is not None:
-            return cached
-        for candidate_values in row_values:
-            for form, value in candidate_values:
-                identifiers = [value]
-                parsed_key = (
-                    self._residual_key_parts(value)
-                    if form
-                    in {"key", "old_key", "new_key", "alias", "comparison_key"}
-                    else None
-                )
-                if form in {"key", "old_key", "new_key", "alias"}:
-                    if parsed_key is not None:
-                        reference = parsed_key[0]
-                        head, marker, _temperature = reference.rpartition(":T=")
-                        if marker and self._temperature_token(reference) is not None:
-                            reference = head
-                        if (
-                            reference != value
-                            and self._reference_observation(
-                                self.observations, reference
-                            )
-                            is not None
-                        ):
-                            identifiers.append(reference)
-                if parsed_key is not None:
-                    _compilation_id, point, _channel, _quantity = parsed_key
-                    record_id, separator, _temperature = point.rpartition(":T=")
-                    if separator and record_id and record_id not in identifiers:
-                        identifiers.append(record_id)
-                for identifier in identifiers:
-                    if form in {"source_id", "candidate_observation.source_id"}:
-                        if (
-                            self.exposures.get(identifier) == "independent"
-                            and identifier not in sources
-                        ):
-                            sources.append(identifier)
-                        continue
-                    for source_id in self._sources_for_identifier(identifier):
-                        if source_id not in sources:
-                            sources.append(source_id)
-                if form == "comparison_key":
-                    for source_id in self.comparison_sources.get(value, ()):
-                        if source_id not in sources:
-                            sources.append(source_id)
-        result = tuple(sources)
-        self._source_ids_cache[row_values] = result
-        return result
+        return self._source_ids(row, matched_row=matched_row)
 
     def is_held_out(self, row: Any, *, matched_row: Any | None = None) -> bool:
         return any(
@@ -551,11 +522,14 @@ def _build_identity_resolver(
     observations: Mapping[str, Any] | None,
     *,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
+    identity_index: Mapping[str, tuple[str, ...]] | None = None,
 ) -> _RealityPanelIdentityResolver:
     if observations is None:
         raise TypeError("reality-panel identity resolution requires observations")
     return _RealityPanelIdentityResolver(
-        observations=observations, comparison_rows=comparison_rows
+        observations=observations,
+        comparison_rows=comparison_rows,
+        identity_index=identity_index,
     )
 
 

@@ -23,7 +23,7 @@ from simulator.battery.pins import (
 )
 from simulator.battery.reality_panel import (
     _build_identity_resolver,
-    _load_reality_panel_observation_catalog,
+    _load_reality_panel_observation_index,
 )
 from simulator.battery.score import load_residuals_jsonl
 
@@ -60,11 +60,11 @@ def main(argv: list[str] | None = None) -> int:
 
     loaded = load_pins(args.pins)
     comparison_rows = tuple(iter_compilation_comparisons_jsonl(sidecar))
-    observations = _load_reality_panel_observation_catalog(
-        ROOT, additional_sources=None
-    )
+    observations, identity_index = _load_reality_panel_observation_index(ROOT)
     resolver = _build_identity_resolver(
-        observations, comparison_rows=comparison_rows
+        observations,
+        comparison_rows=comparison_rows,
+        identity_index=identity_index,
     )
     compilation_channels = {
         channel.value for channel in PIN_COMPILATION_CHANNEL_ENGINES

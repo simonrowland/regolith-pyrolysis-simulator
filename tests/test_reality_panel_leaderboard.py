@@ -37,7 +37,8 @@ from simulator.battery.leaderboard import (
 )
 from simulator.battery.reality_panel import (
     _build_identity_resolver,
-    _load_reality_panel_observation_catalog,
+    _load_reality_panel_observation_index,
+    _observation_source_index,
     _row_identifier_values,
     load_reality_panel_report,
     PANEL_IDENTITY_FORMS,
@@ -226,9 +227,9 @@ _MATRIX_BAND = "0.271828"
 def _matrix_observations(
     catalog: dict[str, object] | None = None,
 ) -> dict[str, Observation]:
-    catalog = catalog or _load_reality_panel_observation_catalog(
+    catalog = catalog or _load_reality_panel_observation_index(
         leaderboard_module.ROOT
-    )
+    )[0]
     record = catalog.get(_REAL_PANEL_OBSERVATION_ID)
     assert record is not None
     assert isinstance(record, Observation)
@@ -362,6 +363,11 @@ def _heldout_row_for_identity_form(
         row["observation_id"] = _REAL_PANEL_RECORD_ID
     elif form == "legacy-experiment-id":
         row["experiment_id"] = "demaria-1973-this-work-kems"
+    elif form == "legacy-record-temperature-id":
+        row["key"] = (
+            f"{_REAL_PANEL_RECORD_ID}:T=1800::delta_fG::"
+            "thermochemistry::internal-analytical"
+        )
     elif form == "standalone-comparison-key":
         row["comparison_key"] = legacy_key
     elif form == "alias":
@@ -491,10 +497,11 @@ def _matrix_output(
     monkeypatch.setattr(score_module, "load_score_context", lambda _root=None: context)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None: context)
+    context_identity_index = _observation_source_index(context.observations)
     monkeypatch.setattr(
         pin_sidecar_cli,
-        "_load_reality_panel_observation_catalog",
-        lambda _root=None, **_kwargs: context.observations,
+        "_load_reality_panel_observation_index",
+        lambda _root: (context.observations, context_identity_index),
     )
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
@@ -746,6 +753,7 @@ def _matrix_output(
         )
         assert "held_out_panel_pin" in fresh_markdown
         assert "pin_failures=1" in fresh_console
+        assert "pin_failures=1" in report_only_console.out + report_only_console.err
         return (
             "".join(opaque_pin_outputs),
             max(
@@ -818,7 +826,7 @@ def _matrix_output(
         return output, 0
     if output_path == "archive":
         archive = root / "matrix.tgz"
-        _write_archive(archive, list(public_rows))
+        _write_archive(archive, [row])
         output_file = root / "leaderboard.json"
         assert leaderboard_module.main(
             [
@@ -878,14 +886,16 @@ def test_reality_panel_identity_output_matrix(
         _MATRIX_CENTRE,
         _MATRIX_BAND,
     )
-    catalog = _load_reality_panel_observation_catalog(leaderboard_module.ROOT)
+    catalog, identity_index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT
+    )
     matrix_failures: list[str] = []
     tyurnina_id = (
         "tyurnina-2023-sro-al2o3-sio2-vaporization::"
         "tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample1_tmelt"
     )
     tyurnina_source = "tyurnina-2023-sro-al2o3-sio2-vaporization"
-    if _build_identity_resolver(catalog).source_ids(
+    if _build_identity_resolver(catalog, identity_index=identity_index).source_ids(
         {"reference": tyurnina_id}
     ) != (tyurnina_source,):
         matrix_failures.append("Tyurnina legacy observation id did not resolve")
@@ -895,6 +905,7 @@ def test_reality_panel_identity_output_matrix(
         "canonical-conversion",
         "legacy-observation-id",
         "legacy-experiment-id",
+        "legacy-record-temperature-id",
         "standalone-comparison-key",
     )
     for form in matrix_cells:
@@ -906,7 +917,9 @@ def test_reality_panel_identity_output_matrix(
                 "comparison_key": legacy_key
             }
         resolver = _build_identity_resolver(
-            catalog, comparison_rows=comparisons
+            catalog,
+            comparison_rows=comparisons,
+            identity_index=identity_index,
         )
         public_rows, held_out_rows = partition_panel_rows((row,), resolver=resolver)
         if public_rows or held_out_rows != (row,):
@@ -984,7 +997,9 @@ def test_reality_panel_identity_output_matrix(
         "value": "0.271829",
     }
     control["numeric"]["unit"] = "dimensionless"
-    control_resolver = _build_identity_resolver(catalog)
+    control_resolver = _build_identity_resolver(
+        catalog, identity_index=identity_index
+    )
     control_outputs = []
     for output_path in _PANEL_OUTPUT_PATH_REGISTRY:
         control_row = dict(control)
@@ -1029,6 +1044,47 @@ def test_identity_resolver_keeps_heldout_source_for_shared_observation_ids() -> 
 
     assert public_rows == ()
     assert held_out_rows == (row,)
+
+
+def test_comparison_identity_classification_is_sticky_in_either_order() -> None:
+    from simulator.battery.reality_panel import load_reality_panel
+
+    catalog, identity_index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT
+    )
+    public_sources = {
+        source.source_id
+        for source in load_reality_panel()
+        if source.exposure_class == "diagnosis-exposed"
+    }
+    public_observation = next(
+        observation
+        for observation in catalog.values()
+        if getattr(observation, "source_id", None) in public_sources
+    )
+    public_comparison = {
+        "reference_id": public_observation.observation_id,
+        "comparison_key": "shared-opaque-comparison-key",
+    }
+    held_out_comparison = {
+        "reference_id": _REAL_PANEL_OBSERVATION_ID,
+        "comparison_key": "shared-opaque-comparison-key",
+    }
+
+    for ordered_comparisons in (
+        (public_comparison, held_out_comparison),
+        (held_out_comparison, public_comparison),
+    ):
+        resolver = _build_identity_resolver(
+            catalog,
+            comparison_rows=ordered_comparisons,
+            identity_index=identity_index,
+        )
+        public_rows, held_out_rows = partition_panel_rows(
+            ordered_comparisons, resolver=resolver
+        )
+        assert public_rows == ()
+        assert held_out_rows == ordered_comparisons
 
 
 def test_panel_identity_resolution_requires_observation_catalog() -> None:
@@ -1093,9 +1149,13 @@ def test_committed_pin_catalog_resolves_every_source_identity(
     resolvers = []
     build_resolver = checker._build_identity_resolver
 
-    def capture_resolver(observations, *, comparison_rows=None):
+    def capture_resolver(
+        observations, *, comparison_rows=None, identity_index=None
+    ):
         resolver = build_resolver(
-            observations, comparison_rows=comparison_rows
+            observations,
+            comparison_rows=comparison_rows,
+            identity_index=identity_index,
         )
         resolvers.append(resolver)
         return resolver
@@ -1292,9 +1352,8 @@ def test_leaderboard_source_uses_candidate_attribution_not_panel_identity() -> N
 
     result = leaderboard([row], feedstock="all", level="row", limit=10)
 
-    # The candidate observation id has no catalog record, so its prefix is
-    # not source attribution.
-    assert result["rows"][0]["source"] == "unknown"
+    # Public rows keep the green leaderboard label derived from the candidate id.
+    assert result["rows"][0]["source"] == "candidate-source"
     assert "reality_panels" not in result
 
 
@@ -1310,8 +1369,11 @@ def test_leaderboard_source_prefers_explicit_candidate_attribution() -> None:
 def test_manifest_source_label_alone_is_not_catalog_identity() -> None:
     diagnosis_source = "diagnosis-exposed-manifest-source"
     independent_source = "kems-023-demaria-1973"
+    observations, identity_index = _load_reality_panel_observation_index(
+        leaderboard_module.ROOT
+    )
     resolver = _build_identity_resolver(
-        _load_reality_panel_observation_catalog(leaderboard_module.ROOT)
+        observations, identity_index=identity_index
     )
     resolver.exposures[diagnosis_source] = "diagnosis-exposed"
 
@@ -3000,13 +3062,13 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
     from scripts import check_compilation_pin_sidecar as checker
 
     source = "kems-023-demaria-1973"
-    observations = _load_reality_panel_observation_catalog(checker.ROOT)
+    observations, identity_index = _load_reality_panel_observation_index(checker.ROOT)
     reference = next(iter(_matrix_observations(observations)))
     assert observations[reference].source_id == source
     monkeypatch.setattr(
         checker,
-        "_load_reality_panel_observation_catalog",
-        lambda _root, **_kwargs: observations,
+        "_load_reality_panel_observation_index",
+        lambda _root: (observations, identity_index),
     )
     pin_key = "LEGACY_OPAQUE_COMPILATION_PIN_SENTINEL::nasa_cea_9"
     centre = "876543.210987"
@@ -3083,12 +3145,22 @@ def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
 ) -> None:
     from scripts import check_compilation_pin_sidecar as checker
 
-    tyurnina_id = (
-        "tyurnina-2023-sro-al2o3-sio2-vaporization::"
-        "tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample1_tmelt"
+    from simulator.battery.reality_panel import load_reality_panel
+
+    observations, _identity_index = _load_reality_panel_observation_index(checker.ROOT)
+    diagnosis_sources = {
+        source.source_id
+        for source in load_reality_panel()
+        if source.exposure_class == "diagnosis-exposed"
+    }
+    public_observation = next(
+        observation
+        for observation in observations.values()
+        if getattr(observation, "source_id", None) in diagnosis_sources
     )
+    public_observation_id = public_observation.observation_id
     public_alias = (
-        f"{tyurnina_id}::delta_fG::thermochemistry::internal-analytical"
+        f"{public_observation_id}::delta_fG::thermochemistry::internal-analytical"
     )
     heldout_key = (
         f"janaf::{_REAL_PANEL_RECORD_ID}:T=1800::"
@@ -3115,9 +3187,13 @@ def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
     resolvers = []
     build_resolver = checker._build_identity_resolver
 
-    def capture_resolver(observations, *, comparison_rows=None):
+    def capture_resolver(
+        observations, *, comparison_rows=None, identity_index=None
+    ):
         resolver = build_resolver(
-            observations, comparison_rows=comparison_rows
+            observations,
+            comparison_rows=comparison_rows,
+            identity_index=identity_index,
         )
         resolvers.append(resolver)
         return resolver
@@ -3136,6 +3212,9 @@ def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
     assert len(resolvers) == 1
     resolver = resolvers[0]
     observations = resolver.observations
+    assert resolver.source_ids({"reference": public_alias}) == (
+        public_observation.source_id,
+    )
     assert resolver.source_class(pin) == "held-out"
     direct_failures = pin_failures(
         (), (pin,), observations=observations, resolver=resolver
@@ -3426,12 +3505,15 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         pin_heading = full_report.find("## Pin failures")
         assert pin_heading >= 0
         next_heading = full_report.find("\n## ", pin_heading + 1)
-        without_pin_counts = (
-            full_report[:pin_heading] + full_report[next_heading:]
-            if next_heading >= 0
-            else full_report[:pin_heading]
+        assert next_heading >= 0
+        pin_section = full_report[pin_heading:next_heading]
+        assert pin_section.count("held_out_panel_pin: 1 unattributed") == 1
+        without_disclosed_pin_count = (
+            full_report[:pin_heading]
+            + "## Pin failures\n\nNone.\n"
+            + full_report[next_heading:]
         )
-        assert _panel_free_markdown(without_pin_counts) == _panel_free_markdown(
+        assert _panel_free_markdown(without_disclosed_pin_count) == _panel_free_markdown(
             public_report
         )
         for sentinel in (

@@ -36,7 +36,7 @@ from simulator.battery.reality_panel import (
     EXPOSURE_CLASS_ORDER,
     _RealityPanelIdentityResolver,
     _build_identity_resolver,
-    _load_reality_panel_observation_catalog,
+    _load_reality_panel_observation_index,
     _reality_panel_sidecar_path,
     decide_reality_panel,
     load_reality_panel_report_for_rows,
@@ -48,8 +48,8 @@ TEMPERATURE_MARGIN_K = 100.0
 
 
 def _default_panel_identity_resolver() -> _RealityPanelIdentityResolver:
-    observations = _load_reality_panel_observation_catalog(ROOT)
-    return _build_identity_resolver(observations)
+    observations, identity_index = _load_reality_panel_observation_index(ROOT)
+    return _build_identity_resolver(observations, identity_index=identity_index)
 
 
 def _state_value(value: object) -> object | None:
@@ -1032,12 +1032,11 @@ def _leaderboard_with_panel_report(
             continue
         row = payload
         candidate = _mapping(row.get("candidate_observation"))
-        source = (
-            candidate.get("source_id")
-            or row.get("source_id")
-            or resolver.source_id(row)
-            or "unknown"
-        )
+        observation_id = _observation_id(row)
+        source = candidate.get("source_id") or row.get("source_id")
+        if not source and "::" in observation_id:
+            source = observation_id.split("::", 1)[0]
+        source = source or "unknown"
         source = str(source)
         if _is_refused_row(row):
             refused_count += 1

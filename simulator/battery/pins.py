@@ -151,20 +151,38 @@ def pin_to_plain(record: PinBandRecord) -> dict[str, Any]:
     return payload
 
 
-def _pin_reference_identities(record: PinBandRecord) -> tuple[str, ...]:
-    """Return the reference identities used by the live pin checker."""
+def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
+    """Return the identity and parsed reference for one pin key or record."""
 
-    from simulator.battery.score import _residual_key_parts
+    from simulator.battery.score import _residual_key_parts, _temperature_token
 
-    parsed = _residual_key_parts(record.key)
-    reference = "" if parsed is None else parsed[0]
-    return tuple(
-        dict.fromkeys(
-            item
-            for item in (record.key, reference, *record.aliases, record.old_key)
-            if item
-        )
+    keys = (
+        (record,)
+        if isinstance(record, str)
+        else (record.key, *record.aliases, record.old_key)
     )
+    identities: list[str] = []
+    for key in keys:
+        if not key:
+            continue
+        if key not in identities:
+            identities.append(key)
+        parsed = _residual_key_parts(key)
+        if parsed is None:
+            continue
+        reference = parsed[1] if _pin_comparison_key(key) is not None else parsed[0]
+        if reference and reference not in identities:
+            identities.append(reference)
+        if _temperature_token(reference) is not None:
+            record_reference, marker, _temperature = reference.rpartition(":T=")
+            if marker and record_reference and record_reference not in identities:
+                identities.append(record_reference)
+                _compilation_id, separator, bare_record_id = record_reference.partition(
+                    "::"
+                )
+                if separator and bare_record_id and bare_record_id not in identities:
+                    identities.append(bare_record_id)
+    return tuple(identities)
 
 
 def load_pins(path: Path | None = None) -> dict[str, Any]:
@@ -375,18 +393,17 @@ def _pin_live_comparison(row: Mapping[str, object]) -> _PinLiveComparison | None
 
 
 def _pin_comparison_key(key: str) -> str | None:
-    from simulator.battery.score import _residual_key_parts
+    from simulator.battery.score import _residual_key_parts, _temperature_token
 
     parts = _residual_key_parts(key)
     if parts is None:
         return None
     compilation_id, point, channel, quantity = parts
-    record_id, separator, temperature = point.rpartition(":T=")
-    if not separator or not record_id:
+    temperature_K = _temperature_token(point)
+    if temperature_K is None:
         return None
-    try:
-        temperature_K = float(temperature)
-    except ValueError:
+    record_id, separator, _temperature = point.rpartition(":T=")
+    if not separator or not record_id:
         return None
     from simulator.diagnostic_helpers.species_rail_differential import (
         _compilation_comparison_key,
@@ -395,7 +412,7 @@ def _pin_comparison_key(key: str) -> str | None:
     return _compilation_comparison_key(
         compilation_id,
         record_id,
-        temperature_K,
+        float(temperature_K),
         channel,
         quantity,
     )

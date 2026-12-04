@@ -2117,10 +2117,11 @@ def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) 
     )
     monkeypatch.setattr(
         checker,
-        "_load_reality_panel_observation_catalog",
-        lambda _root, **_kwargs: {
-            key: {"observation_id": key, "source_id": "janaf"},
-        },
+        "_load_reality_panel_observation_index",
+        lambda _root: (
+            {key: {"observation_id": key, "source_id": "janaf"}},
+            {key: ("janaf",)},
+        ),
     )
     residuals = tmp_path / "residuals.jsonl"
     residuals.write_text("", encoding="utf-8")
