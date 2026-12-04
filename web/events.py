@@ -2864,7 +2864,11 @@ def _full_runner_payload(
     config = session._config
     if config is None:
         raise RuntimeError('web session has no runner configuration')
-    execution = RunExecutor().execute_session(session, hours=0)
+    execution = RunExecutor().execute_session(
+        session,
+        hours=0,
+        project_only=True,
+    )
     execution = replace(
         execution,
         snapshots=tuple(getattr(sim.record, 'snapshots', ()) or ()),

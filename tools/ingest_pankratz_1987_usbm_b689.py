@@ -183,6 +183,10 @@ def _advance_access_status_date(access, date):
     access["updated"] = max(access.get("updated", ""), date)
 
 
+def _serialize_access_status(access):
+    return yaml.safe_dump(access, sort_keys=False, allow_unicode=True, width=120)
+
+
 def _b689_source_inputs(
     corpus: Path,
 ) -> tuple[Path, Path, tuple[tuple[int, int, str, Path], ...]]:
@@ -233,6 +237,29 @@ def build(corpus):
               "retrieved_url": sidecar["retrieved_url"], "licence": sidecar["licence"], "access_date": "2026-09-12"}
     pages_by_pdf = {page["pdf_page"]: page for page in pages}
     records = _records_from_audits(audits, pages_by_pdf, fixture)
+    corrections = [c for r in records for c in r["corrections"]]
+    recorded_numeric_corrections = {
+        (c["record_id"], c["source_row_index"], c["column"])
+        for c in corrections if "source_row_index" in c
+    }
+    # The image-verified fixture accumulates corrections for controller-added page
+    # ranges too, while this rebuild's formula audit is intentionally page-bounded.
+    # Keep the manifest correction ledger complete from the fixture even when the
+    # corresponding record itself is outside this build's audit range.
+    unbuilt_verified_corrections = 0
+    for correction in fixture["numeric_corrections"]:
+        key = (correction["record_id"], correction["source_row_index"], correction["column"])
+        if key not in recorded_numeric_corrections:
+            unbuilt_verified_corrections += 1
+            corrections.append({
+                **correction,
+                "image_evidence": {
+                    "source_pdf_sha256": fixture["source_pdf_sha256"],
+                    "pdf_page": correction["pdf_page"],
+                    "render_dpi": correction["render_dpi"],
+                },
+            })
+            recorded_numeric_corrections.add(key)
     entries = _manifest_entries(records, source, sidecar["sha256"])
     coverage = {"status": "partial", "pdf_page_count": 432, "decoded_pdf_pages": [1, 432],
                 "ingested_printed_pages": [3, last_page - 4], "ingested_pdf_pages": [7, last_page],
@@ -242,7 +269,11 @@ def build(corpus):
                 **{status: sum(a["status"] == status for a in audits) for status in ("matched", "corrected", "unverified")},
                 "complete_numeric_image_audit_pdf_pages": [7],
                 "numeric_cell_count": sum(len(r["rows"]) * 8 for r in records),
-                "numeric_cells_image_verified": sum(not c["ocr_suspect"] for r in records for row in r["rows"] for c in row["cells"].values()),
+                "numeric_cells_image_verified": (
+                    sum(not cell["ocr_suspect"] for record in records
+                        for row in record["rows"] for cell in row["cells"].values())
+                    + unbuilt_verified_corrections
+                ),
                 "per_page": [{"pdf_page": a["pdf_page"], "printed_page": a["printed_page"],
                               "record_id": a["record_id"], "identity_status": a["status"],
                               "numeric_status": "image_verified" if a["pdf_page"] == 7 else "unverified"} for a in audits]}
@@ -256,7 +287,7 @@ def build(corpus):
                                                                  if r["record_kind"] == "substance"]),
                 "source_files": [{"path": str(p.relative_to(corpus)), "sha256": sha256(p)} for p in source_paths]
                                 + [{"path": str(pdf.relative_to(corpus)), "sha256": sidecar["sha256"]}],
-                "corrections": [c for r in records for c in r["corrections"]], "entries": entries}
+                "corrections": corrections, "entries": entries}
     access_path = ROOT / "data/literature/compilations/access-status.yaml"
     access = yaml.safe_load(access_path.read_text())
     _advance_access_status_date(access, "2026-09-12")
@@ -267,7 +298,7 @@ def build(corpus):
         "note": "Non-oxide reference compilation; no battery scoring. All eleven decode chunks available; ingestion bounded by image-audited pages."}
     artifacts = {DEST / "manifest.yaml": yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
                  DEST / "source/sidecar.yaml": yaml.safe_dump(sidecar, sort_keys=False, allow_unicode=True),
-                 access_path: yaml.safe_dump(access, sort_keys=False, allow_unicode=True, width=120),
+                 access_path: _serialize_access_status(access),
                  DEST / "source/mineru-pages.jsonl": "".join(json.dumps(p, ensure_ascii=False) + "\n" for p in pages),
                  DEST / "census.json": json.dumps(coverage, indent=2) + "\n"}
     artifacts.update({DEST / f"records/{r['record_id']}.json": json.dumps(r, ensure_ascii=False, indent=2) + "\n" for r in records})
@@ -408,7 +439,7 @@ def build_b696(corpus):
         B696_DEST / "manifest.yaml": yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
         B696_DEST / "source/sidecar.yaml": sidecar_text,
         B696_DEST / "source/mineru-pages.jsonl": pages_text,
-        access_path: yaml.safe_dump(access, sort_keys=False, allow_unicode=True, width=120),
+        access_path: _serialize_access_status(access),
         B696_DEST / "census.json": json.dumps(coverage, indent=2) + "\n",
     }
     artifacts.update({B696_DEST / f"records/{record['record_id']}.json":

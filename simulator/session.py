@@ -997,6 +997,7 @@ def drive_session(
     operator_decisions: list[dict[str, Any]] | None = None,
     stop_at_stage0_exit: bool = False,
     until_campaign_complete: bool = False,
+    project_only: bool = False,
 ) -> Iterable[StepResult]:
     """Drive a session under a policy outside ``advance()``.
 
@@ -1004,10 +1005,15 @@ def drive_session(
     ends by ``campaigns.py`` ``check_endpoint`` and the caps that module
     already reads from setpoints. C4 and C6 are end-criterion phases:
     this loop does not give them an hour budget.
+
+    ``project_only`` returns before a transition, even when the configured
+    run normally follows the campaign to completion.
     """
 
     if not is_declared_real_scalar(hours, allow_numeric_str=True):
         raise TypeError(f"hours must be numeric, not {type(hours).__name__}")
+    if project_only:
+        return DRIVER_STOP_HOUR_LIMIT
     step_index = 0
     while True:
         if not until_campaign_complete and step_index >= int(hours):

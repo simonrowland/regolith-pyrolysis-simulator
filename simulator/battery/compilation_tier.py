@@ -4309,8 +4309,7 @@ def compilation_tier_lines(
     from simulator.battery.score import (
         Residual,
         _engine_from_residual_key,
-        _is_flagged_stratum_notice,
-        _is_fusion_conversion_notice,
+        _has_flagged_decision_notice,
     )
 
     def cells() -> Iterable[_TierCell]:
@@ -4334,11 +4333,7 @@ def compilation_tier_lines(
                 observation=observation,
                 origin=compilation_origin(residual.reference, origins),
                 decision_band=None if residual.numeric is None else residual.numeric.decision_band,
-                derive_eligible=not any(
-                    _is_flagged_stratum_notice(notice)
-                    or _is_fusion_conversion_notice(notice)
-                    for notice in residual.notices
-                ),
+                derive_eligible=not _has_flagged_decision_notice(residual),
             )
 
     return _tier_markdown(cells())
@@ -5193,10 +5188,9 @@ def compilation_tier_census(
         SCORE_ENGINE_SET,
         EnginePrediction,
         Execution,
+        _has_flagged_decision_notice,
         _score_store_with_decisions,
         _validated_score_engines,
-        _is_flagged_stratum_notice,
-        _is_fusion_conversion_notice,
         comparison_candidates,
         is_compilation_source,
         is_internal_consistency,
@@ -5423,11 +5417,7 @@ def compilation_tier_census(
                 row["refused"][key] += 1
             continue
         row["numeric"] += 1
-        if not any(
-            _is_flagged_stratum_notice(notice)
-            or _is_fusion_conversion_notice(notice)
-            for notice in residual.notices
-        ):
+        if not _has_flagged_decision_notice(residual):
             row["residuals"].append(residual.numeric.value)
         # An unbanded decision is the more specific bucket and owns same-source rows.
         if residual.status is ResidualStatus.NO_BAND:

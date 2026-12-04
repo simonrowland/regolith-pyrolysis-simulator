@@ -1,4 +1,5 @@
 import copy
+import hashlib
 import json
 import re
 import subprocess
@@ -3898,6 +3899,187 @@ def test_zero_step_web_projection_omits_hour_budget_flag(
 
     assert payload["status"] == status
     assert "run_flags" not in payload["run_metadata"]
+
+
+def test_web_projection_does_not_advance_until_campaign_complete_session():
+    def started_session(*, until_campaign_complete):
+        projector = PyrolysisRun(
+            feedstock_id="lunar_mare_low_ti",
+            campaign="C0",
+            hours=0,
+            until_campaign_complete=until_campaign_complete,
+            run_metadata_overrides={
+                "started_at_utc": "2026-11-01T00:00:00Z",
+                "kernel_commit_sha": "web-zero-step-truncated",
+            },
+        )
+        backend = InternalAnalyticalBackend()
+        backend.initialize({})
+        session = SimSession()
+        session.start(projector._session_config(), backend=backend)
+        session.advance()
+        return projector, session
+
+    projector, session = started_session(until_campaign_complete=True)
+
+    sim = session.simulator
+    before_steps = len(session._step_results)
+    before_campaign = sim.melt.campaign
+    before_record = copy.deepcopy(sim.record)
+    assert not session.is_complete()
+
+    payload = web_events._full_runner_payload(
+        session,
+        projector=projector,
+        status="partial",
+        reason="cancelled",
+        error_message="",
+    )
+
+    assert len(session._step_results) == before_steps
+    assert sim.melt.campaign is before_campaign
+    # Captured from the accepted b-1310 base e26c173b0 with the same ordinary
+    # zero-hour projection scenario. This pins green's cost_rollup rewrite
+    # independently of the candidate projection under test.
+    expected_cost_rollup_sha256 = (
+        "5265f73631d3db5a4bc3f63dd787ef5270336b34d0e664366fb791a93561ee51"
+    )
+    actual_cost_rollup_sha256 = hashlib.sha256(
+        json.dumps(
+            sim.record.cost_rollup,
+            sort_keys=True,
+            allow_nan=False,
+        ).encode()
+    ).hexdigest()
+    assert actual_cost_rollup_sha256 == expected_cost_rollup_sha256
+
+    before_record_without_rollup = copy.deepcopy(before_record.__dict__)
+    before_record_without_rollup.pop("cost_rollup")
+    actual_record_without_rollup = copy.deepcopy(sim.record.__dict__)
+    actual_record_without_rollup.pop("cost_rollup")
+    assert json.dumps(
+        actual_record_without_rollup,
+        sort_keys=True,
+        allow_nan=True,
+        default=str,
+    ) == json.dumps(
+        before_record_without_rollup,
+        sort_keys=True,
+        allow_nan=True,
+        default=str,
+    )
+    assert "run_flags" not in payload["run_metadata"]
+    assert not session.is_complete()
+
+
+def test_recorded_document_on_unstarted_session_passes_through_flags():
+    recorded = {
+        "schema_version": "runner-v1",
+        "status": "ok",
+        "reason": "",
+        "error_message": "",
+        "run_metadata": {
+            "run_flags": [{"code": "legacy_notice"}],
+            "campaign_stops": [{"campaign": "C4", "flags": ["recorded"]}],
+        },
+        "extra": {"preserved": True},
+    }
+    session = SimSession()
+    session._set_result_document(recorded)
+
+    payload = web_events._full_runner_payload(
+        session,
+        status="ok",
+        reason="",
+        error_message="",
+    )
+
+    assert json.dumps(payload, allow_nan=False).encode() == json.dumps(
+        recorded,
+        allow_nan=False,
+    ).encode()
+
+
+def test_ordinary_zero_hour_web_projection_matches_green_payload_bytes():
+    refusal_by_species = {
+        "Mg": {
+            "hot_wall": {
+                "status": "refused",
+                "reason": "wall_saturation_pressure_out_of_domain",
+                "output_status": "status_bearing",
+                "wall_temperature_K": 1800.0,
+                "wall_saturation_pressure_pa": None,
+            },
+        },
+    }
+    sticking_notice = {
+        "wall_saturation_pressure_refusals_by_species": refusal_by_species,
+        "wall_saturation_pressure_extrapolations_by_species": {
+            "Na": {"hot_wall": {"status": "extrapolated"}},
+        },
+        "evaporation_transport_notices_by_species": {
+            "Fe": {"status": "notice", "reason": "parity fixture"},
+        },
+    }
+    operator_decision = {
+        "event": "operator_decision",
+        "decision_type": "C0_PROCEED",
+        "choice": "yes",
+        "recommendation": "yes",
+        "context": "web projection parity fixture",
+    }
+
+    def make_session():
+        projector = PyrolysisRun(
+            feedstock_id="lunar_mare_low_ti",
+            campaign="C0",
+            hours=1,
+            run_metadata_overrides={
+                "started_at_utc": "2026-11-01T00:00:00Z",
+                "kernel_commit_sha": "web-green-path-parity",
+            },
+        )
+        backend = InternalAnalyticalBackend()
+        backend.initialize({})
+        session = SimSession()
+        session.start(projector._session_config(), backend=backend)
+        session.advance()
+
+        model = session.simulator.condensation_model
+        model.last_sticking_alpha_provenance_notice = copy.deepcopy(
+            sticking_notice
+        )
+        model.last_condensation_refusals_by_species = copy.deepcopy(
+            refusal_by_species
+        )
+        model.last_condensation_authority_by_species = {
+            "Mg": {"status": "refused", "reason": "parity fixture"},
+        }
+        session._record_operator_decision(copy.deepcopy(operator_decision))
+        return projector, session
+
+    def project(payload_projector, session):
+        return web_events._full_runner_payload(
+            session,
+            projector=payload_projector,
+            status="partial",
+            reason="cancelled",
+            error_message="",
+        )
+
+    projector, session = make_session()
+    actual = project(projector, session)
+
+    assert session.operator_decisions() == [operator_decision]
+    # Captured from the accepted b-1310 base e26c173b0 with this exact fixture.
+    # Hashing the full canonical payload catches any sticking or shadow-trace
+    # drift without comparing two calls to the candidate implementation.
+    actual_sha256 = hashlib.sha256(
+        json.dumps(actual, sort_keys=True, allow_nan=False).encode()
+    ).hexdigest()
+    assert actual_sha256 == (
+        "19ed3592faecc18cd5fa0b471a327cc7ca1a541ac4a88243c6121301b43565e1"
+    )
 
 
 def test_run_loop_captures_detached_mol_ledger_at_hour_boundary(monkeypatch):
