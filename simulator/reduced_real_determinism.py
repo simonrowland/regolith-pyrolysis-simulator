@@ -3011,8 +3011,17 @@ class PT1PersistentEquilibriumStore:
                             else (row_key,)
                         ),
                     )
-                    if decoded is None:
+                    if decoded is None and artifact != "equilibrium_post_record":
                         continue
+                    if artifact == "equilibrium_post_record":
+                        try:
+                            validate_reduced_real_equilibrium_record_key(
+                                artifact,
+                                row_key,
+                                entry["payload"],
+                            )
+                        except RuntimeError:
+                            continue
                     candidates.append(
                         {
                             "artifact": artifact,

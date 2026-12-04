@@ -8367,6 +8367,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 iteration_overlay,
                 getattr(iteration_controls, 'transport_sidecar', {}),
             )
+            if not iteration_flux_pressures:
+                capacity_flux_overlay = copy.deepcopy(iteration_overlay)
+                rates_cache[cache_key] = {}
+                return {}
             request = IntentRequest(
                 intent=ChemistryIntent.EVAPORATION_FLUX,
                 account_view=account_view,

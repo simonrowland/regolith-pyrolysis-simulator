@@ -717,7 +717,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/reduced_real_determinism.py:_source_module_digest': {
         "path": 'simulator/reduced_real_determinism.py',
-        "line": 6633,
+        "line": 6642,
         "kind": 'lru',
         "name": '_source_module_digest',
         "carries_disclosure": False,

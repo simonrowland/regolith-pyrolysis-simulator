@@ -9700,7 +9700,7 @@ class _MemoryInterpolationCandidates:
     def _get_by_physics_ladder_bucket(self, **_kwargs: Any) -> None:
         return None
 
-    def _list_interpolation_candidates(
+    def list_interpolation_candidates(
         self,
         *,
         artifact: str,
@@ -9759,16 +9759,17 @@ def test_real_interpolated_payload_recursive_mutations_use_admission_and_replay(
     assert capture._equilibrium_key(query_sim) == query_key
     if persistent:
         assert capture.persistent_store is not None
-        candidates = capture.persistent_store._list_interpolation_candidates(
+        candidates = capture.persistent_store.list_interpolation_candidates(
             artifact="equilibrium_post_record",
             replay_scope_sha256=interpolation.replay_scope_for_interpolation(
                 query_key
             ),
             exclude_key_hash=_key_hash(query_key),
-            query_key=query_key,
         )
     else:
-        candidates = _MemoryInterpolationCandidates(capture)._list_interpolation_candidates(
+        candidates = _MemoryInterpolationCandidates(
+            capture
+        ).list_interpolation_candidates(
             artifact="equilibrium_post_record",
             replay_scope_sha256=interpolation.replay_scope_for_interpolation(
                 query_key
