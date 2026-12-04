@@ -13,9 +13,9 @@ extraction:
     2; no figure digitization of Fig. 4. Japanese captions/headers retained alongside translation. 2026-08-27:
     Table 2 A,B evaluated at the experimental 1100/1200/1300 °C isotherms into per-point activity rows
     with composition_mol, C-CO pO2, system_class, and condensed_form so the reproduction battery can score
-    them. Arithmetic is log10(a)=A/T+B only.'
-  date: '2026-08-27'
-  worker: transcribe-activity
+    them. Arithmetic is log10(a)=A/T+B only. The Na2O-SiO2 activity rows are implementation checks, not blind: they were fitted by Wu, Eriksson & Pelton (1993, JACerS 76:2059) and Eriksson, Wu & Pelton (1993, CALPHAD 17:189).'
+  date: '2026-12-04'
+  worker: w1204alkali
 review_status: draft
 benches:
 - id: ts-graphite-co-equilibration
