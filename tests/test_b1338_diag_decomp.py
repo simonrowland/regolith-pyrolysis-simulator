@@ -14,6 +14,14 @@ because the hour counter increments after evaporation.
 The 950 C C0 inlet pin is not one of these cases. The functions
 e61286f45f changes are not on that test's call path before the inlet
 assert, so this file does not rerun it and does not repin it.
+
+When the capture holds ``closed_form_terms``, K, C, p_sink, P_eq and
+the oxygen partial are the nested solve's own values. The identity
+then compares that product with the committed q. ``q_inner`` is the
+flow the closed form committed. A miss against q_inner is
+``identity_open_on_solve_terms``. A miss only against the committed q
+is ``committed_q_not_inner_closed_form``. Without those terms the
+line still rebuilds K and C from the partial map.
 """
 
 from __future__ import annotations
@@ -94,6 +102,36 @@ def _float_map(value):
         number = _num(item)
         if number is not None:
             mapped[str(key)] = number
+    return mapped
+
+
+def _term_number(value):
+    """Like ``_num``, but keeps infinity. Closed-form C or K can be inf."""
+
+    if isinstance(value, bool) or value is None:
+        return None
+    try:
+        number = float(value)
+    except (TypeError, ValueError):
+        return None
+    if math.isnan(number):
+        return None
+    return number
+
+
+def _term_map(value):
+    if not isinstance(value, dict):
+        return {}
+    mapped = {}
+    for species, term in value.items():
+        if not isinstance(term, dict):
+            continue
+        fields = {}
+        for key, item in term.items():
+            number = _term_number(item)
+            if number is not None:
+                fields[str(key)] = number
+        mapped[str(species)] = fields
     return mapped
 
 
@@ -229,6 +267,7 @@ def _freeze(sim, flux):
         "iterations": diagnostic.get("iterations"),
         "residual_Pa": _num(diagnostic.get("residual_Pa")),
         "status": diagnostic.get("status"),
+        "closed_form_terms": _term_map(diagnostic.get("closed_form_terms")),
     }
 
 
@@ -310,11 +349,53 @@ def _carrier_partial(capture):
     return candidates[key], key
 
 
-def _decompose(capture, species, snap_kg_hr):
-    """Return the species line, an identity status, and q/q0.
+def _transport_factor(k_value, conductance):
+    if k_value is None or conductance is None:
+        return None
+    if math.isinf(conductance) and math.isfinite(k_value):
+        return 1.0
+    if math.isinf(k_value) and math.isfinite(conductance):
+        return 0.0
+    if (
+        not math.isfinite(k_value)
+        or not math.isfinite(conductance)
+        or (k_value + conductance) == 0.0
+    ):
+        return None
+    return conductance / (k_value + conductance)
 
-    The status is ok, FAIL, or unmeasured. q/q0 is None when it cannot
-    be formed. The relative check uses the unrounded product and ratio.
+
+def _flow_ratio(flow, q0):
+    if flow is None or q0 is None:
+        return None
+    if math.isinf(q0):
+        return 0.0 if math.isfinite(flow) else None
+    if not math.isfinite(flow) or not math.isfinite(q0) or q0 == 0.0:
+        return None
+    return flow / q0
+
+
+def _identity_rel(product, ratio):
+    if (
+        product is None
+        or ratio is None
+        or not math.isfinite(product)
+        or not math.isfinite(ratio)
+    ):
+        return "unmeasured", None
+    scale = max(abs(product), abs(ratio))
+    rel = 0.0 if scale == 0.0 else abs(product - ratio) / scale
+    return ("ok" if rel <= 1.0e-9 else "FAIL"), rel
+
+
+def _decompose(capture, species, snap_kg_hr):
+    """Return the species line, identity status, committed q/q0, and product.
+
+    The status is ok, FAIL, or unmeasured. q/q0 is the committed flow
+    over q0. The fourth value is the factor product, for the
+    flux-weighted campaign trace. The relative check uses the unrounded
+    product and ratio. With solve terms, the status fails when either
+    the inner flow or the committed flow misses 1e-9.
     """
 
     if capture is None:
@@ -323,11 +404,13 @@ def _decompose(capture, species, snap_kg_hr):
             f" snap_kg_hr={_g(snap_kg_hr)}",
             "unmeasured",
             None,
+            None,
         )
     if capture.get("capture_error"):
         return (
             f"  {species} unmeasured: {capture['capture_error']}",
             "unmeasured",
+            None,
             None,
         )
     record = _record(capture, species)
@@ -336,6 +419,7 @@ def _decompose(capture, species, snap_kg_hr):
             f"  {species} unmeasured: no species record"
             f" snap_kg_hr={_g(snap_kg_hr)}",
             "unmeasured",
+            None,
             None,
         )
     partials = capture.get("partials") or {}
@@ -374,6 +458,22 @@ def _decompose(capture, species, snap_kg_hr):
     p_eq_ref = record.get("p_eq_ref_Pa")
     p_eq = _p_eq(record, p_o2)
     exponent = record.get("p_o2_exponent")
+    term = (capture.get("closed_form_terms") or {}).get(species)
+    use_terms = isinstance(term, dict) and "q_mol_s" in term
+    q_inner = None
+    if use_terms:
+        # The solve's own operands. Do not mix these with a C rebuilt
+        # from the later partial map.
+        k_value = term.get("K_mol_s_Pa")
+        conductance = term.get("C_mol_s_Pa")
+        p_sink = term.get("p_sink_Pa")
+        p_eq_ref = term.get("P_eq_ref_Pa")
+        p_eq = term.get("P_eq_Pa")
+        exponent = term.get("p_o2_exponent")
+        if "oxygen_partial_Pa" in term:
+            p_o2 = term.get("oxygen_partial_Pa")
+            p_o2_key = True
+        q_inner = term.get("q_mol_s")
     molar = record.get("molar_mass_kg_mol")
     solved_kg_hr = (capture.get("rates_kg_hr") or {}).get(species)
     if solved_kg_hr is None or molar is None or molar <= 0.0:
@@ -386,40 +486,37 @@ def _decompose(capture, species, snap_kg_hr):
         q0 = math.inf
     else:
         q0 = k_value * max(0.0, p_eq_ref)
-    transport = None
-    if (
-        k_value is not None
-        and conductance is not None
-        and math.isfinite(k_value)
-        and math.isfinite(conductance)
-        and (k_value + conductance) != 0.0
-    ):
-        transport = conductance / (k_value + conductance)
+    transport = _transport_factor(k_value, conductance)
     oxygen = None
     if p_eq is not None and p_eq_ref not in (None, 0.0):
         oxygen = p_eq / p_eq_ref
     drive = None
-    if p_eq not in (None, 0.0) and p_sink is not None:
-        drive = (p_eq - p_sink) / p_eq
+    if p_eq is not None and p_sink is not None:
+        # The law clips q to 0 when P_eq <= p_sink. A negative drive
+        # would miss that closed form.
+        if p_eq <= p_sink:
+            drive = 0.0
+        else:
+            drive = (p_eq - p_sink) / p_eq
     product = None
     if None not in (transport, oxygen, drive):
         product = transport * oxygen * drive
-    ratio = None
-    if (
-        q_mol_s is not None
-        and q0 is not None
-        and math.isfinite(q_mol_s)
-        and math.isfinite(q0)
-        and q0 != 0.0
-    ):
-        ratio = q_mol_s / q0
-    if product is None or ratio is None:
-        identity = "unmeasured"
-        rel = None
-    else:
-        scale = max(abs(product), abs(ratio))
-        rel = 0.0 if scale == 0.0 else abs(product - ratio) / scale
-        identity = "ok" if rel <= 1.0e-9 else "FAIL"
+        if not math.isfinite(product):
+            product = None
+    ratio = _flow_ratio(q_mol_s, q0)
+    identity, rel = _identity_rel(product, ratio)
+    inner_ratio = _flow_ratio(q_inner, q0) if use_terms else None
+    inner_status, inner_rel = (
+        _identity_rel(product, inner_ratio) if use_terms else ("unmeasured", None)
+    )
+    if use_terms and inner_status == "FAIL":
+        identity = "FAIL"
+    finding = ""
+    if use_terms:
+        if inner_status == "FAIL":
+            finding = " identity_open_on_solve_terms"
+        elif identity == "FAIL":
+            finding = " committed_q_not_inner_closed_form"
     balance_kg_hr = (capture.get("balance_kg_hr") or {}).get(species)
     balance_note = ""
     if (
@@ -440,6 +537,12 @@ def _decompose(capture, species, snap_kg_hr):
         sink_note = f" sink_rec={_g(record_sink)}"
     o2_note = "" if p_o2_key else " pO2_key=absent"
     carrier_note = f" carrier_key={carrier_key}" if carrier and carrier_key else ""
+    solve_note = ""
+    if use_terms:
+        solve_note = (
+            f" src=solve q_inner={_g(q_inner)}"
+            f" id_inner={inner_status} rel_inner={_g(inner_rel)}{finding}"
+        )
     line = (
         f"  {species} K={_g(k_value)} C={_g(conductance)} psink={_g(p_sink)}"
         f"{sink_note} Peq_ref={_g(p_eq_ref)} pO2={_g(p_o2)}{o2_note}"
@@ -447,9 +550,9 @@ def _decompose(capture, species, snap_kg_hr):
         f" q_kg_hr={_g(solved_kg_hr)}{snap_note}{balance_note}{carrier_note}"
         f" | C/(K+C)={_g(transport)} Peq/Peq_ref={_g(oxygen)}"
         f" (Peq-psink)/Peq={_g(drive)} prod={_g(product)} q/q0={_g(ratio)}"
-        f" id={identity} rel={_g(rel)}"
+        f" id={identity} rel={_g(rel)}{solve_note}"
     )
-    return line, identity, ratio
+    return line, identity, ratio, product
 
 
 def _header(label, capture, step):
@@ -571,6 +674,48 @@ def _run_sio(feedstock_id):
     return report
 
 
+def _weighted_campaign_line(captures, steps, species, obtained, old):
+    """Flux-share-weighted sum of per-step factors versus the campaign ratio.
+
+    Each hour's weight is that hour's species flux over the campaign
+    sum. The factor is the closed-form product, or q/q0 when the
+    product was not formed. Hours with neither are left out of the sum
+    and out of ``weight``.
+    """
+
+    rows = []
+    flux_sum = 0.0
+    for step in steps:
+        rate = _num((step.get("rates_kg_hr") or {}).get(species))
+        if rate is None:
+            continue
+        flux_sum += rate
+        rows.append((step, rate))
+    weighted = 0.0
+    weight = 0.0
+    n = 0
+    if flux_sum > 0.0:
+        for step, rate in rows:
+            capture, _match = _match_capture(captures, step.get("hour"))
+            _line, _status, ratio, product = _decompose(capture, species, rate)
+            factor = product if product is not None else ratio
+            if factor is None or not math.isfinite(factor):
+                continue
+            share = rate / flux_sum
+            weighted += share * factor
+            weight += share
+            n += 1
+    camp = _ratio(obtained, old)
+    compared = None
+    if n and camp not in (None, 0.0):
+        compared = weighted / camp
+    shown = weighted if n else None
+    return (
+        f"  weighted_factors={_g(shown)} weight={_g(weight)} n={n}"
+        f" weighted/camp={_g(compared)}"
+    )
+
+
 def _campaign_clause(obtained, old, step_ratio, extra):
     camp = _ratio(obtained, old)
     compared = None
@@ -632,7 +777,7 @@ def test_b1338_diag_surface_decomposition(monkeypatch):
     na_ratio = None
     na_share = None
     for species in _HEAD_SPECIES:
-        line, status, ratio = _decompose(
+        line, status, ratio, _product = _decompose(
             head_capture, species, head_rates.get(species)
         )
         _take(line, status)
@@ -708,7 +853,7 @@ def test_b1338_diag_surface_decomposition(monkeypatch):
                 chosen,
             )
         )
-        line, status, ratio = _decompose(capture, "SiO", snap_sio)
+        line, status, ratio, _product = _decompose(capture, "SiO", snap_sio)
         _take(line, status)
         lines.append(
             _campaign_clause(
@@ -717,6 +862,11 @@ def test_b1338_diag_surface_decomposition(monkeypatch):
                 ratio,
                 f"hour_SiO_kg_hr={_g(snap_sio)} flux_sum_kg={_g(flux_sum)}"
                 f" hour_flux_share={_g(hour_share)}",
+            )
+        )
+        lines.append(
+            _weighted_campaign_line(
+                case_surfaces, case_steps, "SiO", obtained, old_kg
             )
         )
         lead.append(

@@ -1837,6 +1837,35 @@ class OverheadGasModel:
             )
         return scaled
 
+    @staticmethod
+    def _surface_balance_term(
+        *,
+        conductance_mol_s_Pa: float,
+        escape_mol_s_Pa: float,
+        sink_Pa: float,
+        equilibrium_Pa: float,
+        equilibrium_ref_Pa: float,
+        exponent: float,
+        oxygen_partial_Pa: float,
+        flow_mol_s: float,
+    ) -> dict[str, float]:
+        """Pack the closed-form operands from the evaluation that set ``q``.
+
+        Duct and carrier both store these keys. The diagnostic identity
+        reads them instead of rebuilding K and C from a later partial map.
+        """
+
+        return {
+            'K_mol_s_Pa': conductance_mol_s_Pa,
+            'C_mol_s_Pa': escape_mol_s_Pa,
+            'p_sink_Pa': sink_Pa,
+            'P_eq_Pa': equilibrium_Pa,
+            'P_eq_ref_Pa': equilibrium_ref_Pa,
+            'p_o2_exponent': exponent,
+            'oxygen_partial_Pa': oxygen_partial_Pa,
+            'q_mol_s': flow_mol_s,
+        }
+
     def _surface_inner_flux_mol_s(
         self,
         record: Mapping[str, Any],
@@ -1846,7 +1875,7 @@ class OverheadGasModel:
         escape_conductance_mol_s_Pa: float,
         area_m2: float,
         reference_film_pressure_Pa: float,
-    ) -> tuple[float, float]:
+    ) -> tuple[float, float, dict[str, float]]:
         """Solve one species at fixed total pressure and oxygen partial.
 
         Premise: ``q=K(P)(P_eq(pO2)-p)`` and ``p=p_sink+q/C``. Algebra:
@@ -1859,6 +1888,27 @@ class OverheadGasModel:
         """
 
         sink_Pa = max(0.0, float(record['sink_Pa']))
+        equilibrium_ref_Pa = max(0.0, float(record['p_eq_ref_Pa']))
+        exponent = float(record.get('p_o2_exponent') or 0.0)
+
+        def _term(
+            conductance: float,
+            escape: float,
+            law_sink_Pa: float,
+            equilibrium_Pa: float,
+            flow: float,
+        ) -> dict[str, float]:
+            return self._surface_balance_term(
+                conductance_mol_s_Pa=conductance,
+                escape_mol_s_Pa=escape,
+                sink_Pa=law_sink_Pa,
+                equilibrium_Pa=equilibrium_Pa,
+                equilibrium_ref_Pa=equilibrium_ref_Pa,
+                exponent=exponent,
+                oxygen_partial_Pa=float(oxygen_partial_Pa),
+                flow_mol_s=flow,
+            )
+
         # Elemental Ti's liquid-oxide exponent is already inside the batch
         # pressure (intrinsic-melt fugacity). The duct coproduct partial is
         # a different coordinate; re-applying (p_duct/p_melt)^-1 drives the
@@ -1883,11 +1933,16 @@ class OverheadGasModel:
             if equilibrium_Pa <= 0.0 or (
                 not math.isinf(conductance) and conductance <= 0.0
             ):
-                return 0.0, sink_Pa
+                return 0.0, sink_Pa, _term(conductance, escape, 0.0, equilibrium_Pa, 0.0)
             if math.isinf(conductance):
-                return escape * equilibrium_Pa, equilibrium_Pa
+                flow = escape * equilibrium_Pa
+                return flow, equilibrium_Pa, _term(conductance, escape, 0.0, equilibrium_Pa, flow)
             flow = conductance * equilibrium_Pa
-            return flow, sink_Pa + flow / escape
+            return (
+                flow,
+                sink_Pa + flow / escape,
+                _term(conductance, math.inf, 0.0, equilibrium_Pa, flow),
+            )
         equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
             record, oxygen_partial_Pa
         )
@@ -1904,8 +1959,9 @@ class OverheadGasModel:
             )
         if math.isinf(conductance):
             if equilibrium_Pa <= sink_Pa:
-                return 0.0, sink_Pa
-            return escape * (equilibrium_Pa - sink_Pa), equilibrium_Pa
+                return 0.0, sink_Pa, _term(conductance, escape, sink_Pa, equilibrium_Pa, 0.0)
+            flow = escape * (equilibrium_Pa - sink_Pa)
+            return flow, equilibrium_Pa, _term(conductance, escape, sink_Pa, equilibrium_Pa, flow)
         partial_Pa = self.surface_balance_closed_form_partial_Pa(
             surface_conductance_mol_s_Pa=conductance,
             escape_conductance_mol_s_Pa=escape,
@@ -1913,8 +1969,9 @@ class OverheadGasModel:
             sink_pressure_Pa=sink_Pa,
         )
         if partial_Pa <= sink_Pa:
-            return 0.0, sink_Pa
-        return escape * (partial_Pa - sink_Pa), partial_Pa
+            return 0.0, sink_Pa, _term(conductance, escape, sink_Pa, equilibrium_Pa, 0.0)
+        flow = escape * (partial_Pa - sink_Pa)
+        return flow, partial_Pa, _term(conductance, escape, sink_Pa, equilibrium_Pa, flow)
 
     def solve_nested_monotone_surface_balance(
         self,
@@ -2062,13 +2119,14 @@ class OverheadGasModel:
         conductances = dict(state.get('conductance_mol_s_Pa') or {})
         flows: dict[str, float] = {}
         partials: dict[str, float] = {}
+        terms: dict[str, dict[str, float]] = {}
         for record in records:
             species = str(record['species'])
             if species not in conductances:
                 raise OverheadConfigurationError(
                     f'surface balance is missing escape conductance for {species}'
                 )
-            flow_mol_s, partial_Pa = self._surface_inner_flux_mol_s(
+            flow_mol_s, partial_Pa, term = self._surface_inner_flux_mol_s(
                 record,
                 total_pressure_Pa=total_pressure_Pa,
                 oxygen_partial_Pa=oxygen_partial_Pa,
@@ -2078,6 +2136,7 @@ class OverheadGasModel:
             )
             flows[species] = flow_mol_s
             partials[species] = partial_Pa
+            terms[species] = term
         oxygen_flow = sum(
             float(record['nu_o2']) * flows[str(record['species'])]
             for record in records
@@ -2106,6 +2165,7 @@ class OverheadGasModel:
             'oxygen_flow_mol_s': oxygen_flow,
             'oxygen_partial_Pa': oxygen_partial,
             'state': dict(state),
+            'closed_form_terms': terms,
         }
 
     def _solve_duct_total_pressure(
@@ -2585,8 +2645,9 @@ class OverheadGasModel:
         oxygen_partial_Pa: float,
         area_m2: float,
         reference_film_pressure_Pa: float,
-    ) -> tuple[dict[str, float], float]:
+    ) -> tuple[dict[str, float], float, dict[str, dict[str, float]]]:
         flows: dict[str, float] = {}
+        terms: dict[str, dict[str, float]] = {}
         for record in records:
             species = str(record['species'])
             conductance = self._surface_species_conductance_mol_s_Pa(
@@ -2598,28 +2659,48 @@ class OverheadGasModel:
             equilibrium_Pa = self._surface_equilibrium_pressure_Pa(
                 record, oxygen_partial_Pa
             )
+            equilibrium_ref_Pa = max(0.0, float(record['p_eq_ref_Pa']))
+            exponent = float(record.get('p_o2_exponent') or 0.0)
+            # q = K (P_eq - P q/S) rearranges to q = K P_eq S / (S + K P),
+            # which is the closed form at p_sink=0 with C = S/P. As S→∞,
+            # q→K P_eq. As K→0 or P_eq→0, q→0. A non-positive denominator
+            # has no mole fraction, so q and C are both zero.
             if (
                 conductance <= 0.0
                 or equilibrium_Pa <= 0.0
                 or denominator_mol_s <= 0.0
             ):
-                flows[species] = 0.0
-                continue
-            if math.isinf(conductance):
+                flow = 0.0
+                escape = (
+                    denominator_mol_s / total_pressure_Pa
+                    if total_pressure_Pa > 0.0 and denominator_mol_s > 0.0
+                    else 0.0
+                )
+            elif math.isinf(conductance):
                 raise OverheadConfigurationError(
                     'carrier balance has no finite flow at zero surface resistance'
                 )
-            if total_pressure_Pa <= 0.0:
-                flows[species] = conductance * equilibrium_Pa
-                continue
-            # q = K (P_eq - P q/S) rearranges to q = K P_eq S / (S + K P).
-            # p = P q/S is then <= min(P, P_eq). As S→∞, q→K P_eq (no
-            # backpressure). As K→0, q→0.
-            flows[species] = (
-                conductance
-                * equilibrium_Pa
-                * denominator_mol_s
-                / (denominator_mol_s + conductance * total_pressure_Pa)
+            elif total_pressure_Pa <= 0.0:
+                flow = conductance * equilibrium_Pa
+                escape = math.inf
+            else:
+                flow = (
+                    conductance
+                    * equilibrium_Pa
+                    * denominator_mol_s
+                    / (denominator_mol_s + conductance * total_pressure_Pa)
+                )
+                escape = denominator_mol_s / total_pressure_Pa
+            flows[species] = flow
+            terms[species] = self._surface_balance_term(
+                conductance_mol_s_Pa=conductance,
+                escape_mol_s_Pa=escape,
+                sink_Pa=0.0,
+                equilibrium_Pa=equilibrium_Pa,
+                equilibrium_ref_Pa=equilibrium_ref_Pa,
+                exponent=exponent,
+                oxygen_partial_Pa=float(oxygen_partial_Pa),
+                flow_mol_s=flow,
             )
         oxygen_flow = max(
             0.0,
@@ -2628,7 +2709,7 @@ class OverheadGasModel:
                 for record in records
             ),
         )
-        return flows, oxygen_flow
+        return flows, oxygen_flow, terms
 
     def _solve_carrier_denominator(
         self,
@@ -2641,7 +2722,9 @@ class OverheadGasModel:
         reference_film_pressure_Pa: float,
         iteration_count: list[int],
     ) -> dict[str, Any]:
-        def _flows(denominator_mol_s: float) -> tuple[dict[str, float], float]:
+        def _flows(
+            denominator_mol_s: float,
+        ) -> tuple[dict[str, float], float, dict[str, dict[str, float]]]:
             return self._carrier_flows_at_denominator(
                 records,
                 denominator_mol_s=denominator_mol_s,
@@ -2672,9 +2755,10 @@ class OverheadGasModel:
         holder: dict[str, Any] = {}
 
         def _residual(denominator_mol_s: float) -> float:
-            flows, oxygen_flow = _flows(float(denominator_mol_s))
+            flows, oxygen_flow, terms = _flows(float(denominator_mol_s))
             holder['flows'] = flows
             holder['oxygen_flow'] = oxygen_flow
+            holder['closed_form_terms'] = terms
             return (
                 float(denominator_mol_s)
                 - carrier_flow
@@ -2697,16 +2781,18 @@ class OverheadGasModel:
             level='carrier_denominator',
         )
         if 'flows' not in holder:
-            flows, oxygen_flow = _flows(carrier_flow)
+            flows, oxygen_flow, terms = _flows(carrier_flow)
         else:
             flows = holder['flows']
             oxygen_flow = holder['oxygen_flow']
+            terms = holder['closed_form_terms']
         denominator = float(root['partial_pressure_Pa'])
         return {
             'flows_mol_s': flows,
             'oxygen_flow_mol_s': oxygen_flow,
             'denominator_mol_s': denominator,
             'root': root,
+            'closed_form_terms': terms,
         }
 
     def _solve_carrier_nested_surface_balance(
@@ -2754,6 +2840,13 @@ class OverheadGasModel:
                     'flags': [],
                 },
                 'root': solved.get('root'),
+                'closed_form_terms': {
+                    str(species): dict(term)
+                    for species, term in dict(
+                        solved.get('closed_form_terms') or {}
+                    ).items()
+                    if isinstance(term, Mapping)
+                },
             }
             return self._nested_balance_result(
                 solution,
@@ -2833,7 +2926,7 @@ class OverheadGasModel:
         else:
             residual_Pa = 0.0
             tolerance_Pa = 0.0
-        return {
+        result = {
             'partial_pressures_Pa': dict(solution['partial_pressures_Pa']),
             'flows_mol_s': dict(solution['flows_mol_s']),
             'residual_Pa': residual_Pa,
@@ -2846,6 +2939,14 @@ class OverheadGasModel:
             'total_pressure_Pa': float(total_pressure_Pa),
             'oxygen_partial_Pa': float(solution.get('oxygen_partial_Pa', 0.0) or 0.0),
         }
+        terms = solution.get('closed_form_terms')
+        if isinstance(terms, Mapping):
+            result['closed_form_terms'] = {
+                str(species): dict(term)
+                for species, term in terms.items()
+                if isinstance(term, Mapping)
+            }
+        return result
 
     def solve_fixed_flux_total_pressure(
         self,

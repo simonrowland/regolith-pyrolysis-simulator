@@ -1328,9 +1328,7 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     )
     setpoints_data = yaml.safe_load((data_dir / "setpoints.yaml").read_text())
 
-    def _evolved_sio_kg_one_tick(
-        *, pO2_mbar: float
-    ) -> tuple[float, float, float, float]:
+    def _evolved_sio_kg_one_tick(*, pO2_mbar: float):
         sim = _build_sim(
             "lunar_mare_low_ti",
             vapor_pressure_data,
@@ -1361,27 +1359,53 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
             )
 
         initial_si_mol = _si_product_mol_total()
-        sim.step()
+        snapshot = sim.step()
         si_mol = max(0.0, _si_product_mol_total() - initial_si_mol)
         from simulator.state import MOLAR_MASS
         si_molar_mass_kg_mol = MOLAR_MASS["Si"] / 1000.0
         series = sim._last_evaporation_flux_diagnostic[
             "evaporation_series_resistance"
         ]["SiO"]
+        diagnostic = getattr(sim, "_surface_backpressure_diagnostic", {}) or {}
+        terms = diagnostic.get("closed_form_terms") or {}
+        sio_record = {}
+        for record in getattr(sim, "_surface_equilibrium_species_records", ()) or ():
+            if isinstance(record, dict) and record.get("species") == "SiO":
+                sio_record = record
+                break
+        committed_kg_hr = float(
+            getattr(getattr(snapshot, "evap_flux", None), "species_kg_hr", {}).get(
+                "SiO", 0.0
+            )
+            or 0.0
+        )
         return (
             si_mol * si_molar_mass_kg_mol,
             float(sim._surface_backpressure_partials_Pa["O2"]) / 1.0e5,
             float(series["P_eq_Pa"]),
+            committed_kg_hr,
+            dict(terms.get("SiO") or {}),
+            sio_record,
         )
 
     # pO2 ~vacuum: tiny floor, near hard-vacuum suppression.
-    no_suppress, low_surface_pO2_bar, low_P_eq_Pa = (
-        _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
-    )
+    (
+        no_suppress,
+        low_surface_pO2_bar,
+        low_P_eq_Pa,
+        low_committed_kg_hr,
+        low_term,
+        low_record,
+    ) = _evolved_sio_kg_one_tick(pO2_mbar=1.0e-6)
     # pO2 = 1 mbar: the lever asserts the 1/sqrt(pO2) Ellingham suppression.
-    o2_mode, high_surface_pO2_bar, high_P_eq_Pa = (
-        _evolved_sio_kg_one_tick(pO2_mbar=1.0)
-    )
+    (
+        o2_mode,
+        high_surface_pO2_bar,
+        high_P_eq_Pa,
+        high_committed_kg_hr,
+        high_term,
+        high_record,
+    ) = _evolved_sio_kg_one_tick(pO2_mbar=1.0)
 
     # Premise: the SiO source row declares pO2_exponent=-1/2, so at equal
     # temperature and activity P_eq=K*pO2**(-1/2). Dividing the two runs gives
@@ -1399,6 +1423,37 @@ def test_po2_wall_sweep_mode_suppresses_first_tick_sio_release():
     ) ** exponent
     assert high_P_eq_Pa / low_P_eq_Pa == pytest.approx(
         expected_pressure_ratio, rel=1.0e-8
+    )
+
+    def _assert_solve_used_exponent(term, record):
+        # The nested solve and the published row read one record. The
+        # stored P_eq is the pressure that entered q, at the oxygen the
+        # solve used, not a stamp applied after the fact.
+        assert float(term["p_o2_exponent"]) == exponent
+        assert float(record["p_o2_exponent"]) == exponent
+        p_eq = float(term["P_eq_Pa"])
+        p_eq_ref = float(term["P_eq_ref_Pa"])
+        oxygen_Pa = float(term["oxygen_partial_Pa"])
+        p_ref_Pa = float(record["p_o2_ref_Pa"])
+        assert p_eq_ref > 0.0
+        assert oxygen_Pa > 0.0
+        assert p_ref_Pa > 0.0
+        assert p_eq / p_eq_ref == pytest.approx(
+            (oxygen_Pa / p_ref_Pa) ** exponent,
+            rel=1.0e-8,
+        )
+        assert float(term["q_mol_s"]) > 0.0
+
+    _assert_solve_used_exponent(low_term, low_record)
+    _assert_solve_used_exponent(high_term, high_record)
+    assert low_committed_kg_hr > 0.0
+    assert high_committed_kg_hr > 0.0
+    # Committed SiO mass-flow ratio, not the published P_eq ratio. Same
+    # species, so kg/h and mol/s ratios match when the commit is the
+    # inner flow.
+    assert high_committed_kg_hr / low_committed_kg_hr == pytest.approx(
+        float(high_term["q_mol_s"]) / float(low_term["q_mol_s"]),
+        rel=1.0e-8,
     )
     assert o2_mode < no_suppress, (
         f"o2_mode={o2_mode}, no_suppress={no_suppress}, "
