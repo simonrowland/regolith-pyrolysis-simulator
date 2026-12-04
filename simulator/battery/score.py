@@ -6289,7 +6289,11 @@ def _decision_band_kind(
     } else "other"
 
 
-_UNCERTAINTY_NUMBER = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+# Atomic so the fraction and the exponent stay with the number. A trailing
+# ".0" or the "e-6" in "0.04e-6" must not be given back to a "$" suffix.
+_UNCERTAINTY_NUMBER = (
+    r"[+-]?(?>(?:\d+\.\d*|\.\d+|\d+)(?:[eE][+-]?\d+)?)"
+)
 # "Row-specific uncertainties are not printed" is a denial, not a width.
 # Up to six words may sit between the noun and "not printed".
 _UNCERTAINTY_NOT_PRINTED_RE = re.compile(
@@ -6716,8 +6720,44 @@ def _explicit_uncertainty_unit(raw_unit: str | None) -> str | None:
     )
     unit = re.sub(r"\\(?:mathrm|text)\s*\{([^{}]+)\}", r"\1", unit)
     unit = re.sub(r"\(\s*\)|\[\s*\]|\{\s*\}", " ", unit)
-    unit = unit.strip(" ,;:()[]{} $")
+    # Strip wrapping punctuation, not the parentheses inside J/(mol K).
+    unit = unit.strip(" ,;:[]{}$")
+    while (
+        len(unit) >= 2
+        and unit[0] == "("
+        and unit[-1] == ")"
+        and unit.count("(") == 1
+    ):
+        unit = unit[1:-1].strip(" ,;:[]{}$")
     return re.sub(r"\s+", " ", unit) or None
+
+
+def _suffix_is_printed_unit(unit: str | None) -> bool:
+    """True when the text after a complete width number is a unit token.
+
+    ``furlong`` and ``kPa`` are tokens. A leftover number (``.0``) or prose
+    that still contains a number (``on 1.37e-6``) is not a printed unit.
+    """
+
+    if not isinstance(unit, str):
+        return False
+    text = unit.strip()
+    if not text or re.fullmatch(_UNCERTAINTY_NUMBER, text):
+        return False
+    if re.search(r"(?:^|\s)" + _UNCERTAINTY_NUMBER + r"(?!\w)", text):
+        return False
+    return True
+
+
+def _column_header_unit(header: str) -> str | None:
+    """Unit after the last comma of a column header, latex included."""
+
+    if "," not in header:
+        return None
+    text = re.sub(r"\\(?:mathrm|text)\s*\{([^{}]+)\}", r"\1", header)
+    unit = text.rsplit(",", 1)[-1].strip(" $")
+    unit = re.sub(r"\s+", " ", unit).strip()
+    return unit or None
 
 
 def _located_uncertainty_units(
@@ -6727,9 +6767,9 @@ def _located_uncertainty_units(
         return ()
     locator = getattr(observation, "locator", None)
     note = getattr(locator, "note", None)
-    if not isinstance(note, str):
-        return ()
     units: list[str] = []
+    if not isinstance(note, str):
+        note = ""
     for match in re.finditer(r"\bunit=['\"]([^'\"]+)['\"]", note):
         units.append(match.group(1).strip())
     printed_units = re.search(
@@ -6750,9 +6790,17 @@ def _located_uncertainty_units(
     )
     if printed_enthalpy_unit is not None:
         units.append(re.sub(r"\s+", "", printed_enthalpy_unit.group(1)))
+    # A structured column_header and the migrated column_header= note are
+    # the same fact. The unit is the text after the last comma.
+    header_texts: list[str] = []
+    structured_header = getattr(locator, "column_header", None)
+    if isinstance(structured_header, str) and structured_header.strip():
+        header_texts.append(structured_header)
     header_match = re.search(r"\bcolumn_header=([^;]+)", note)
-    if header_match is not None and "," in header_match.group(1):
-        header_unit = header_match.group(1).rsplit(",", 1)[-1].strip()
+    if header_match is not None:
+        header_texts.append(header_match.group(1))
+    for header_text in header_texts:
+        header_unit = _column_header_unit(header_text)
         if header_unit:
             units.append(header_unit)
     return tuple(unit for unit in units if unit)
@@ -7060,10 +7108,11 @@ def _uncertainty_unit(
             if raw_range != source_value:
                 continue
             unit = _explicit_uncertainty_unit(text[range_match.end() :])
-            if unit is not None and has_supported_conversion(unit):
+            if not _suffix_is_printed_unit(unit):
+                continue
+            if has_supported_conversion(unit):
                 return unit
-            if unit is not None:
-                unsupported_explicit_unit = unit
+            unsupported_explicit_unit = unit
             continue
 
         for match in reversed(tuple(suffix_re.finditer(text))):
@@ -7073,10 +7122,11 @@ def _uncertainty_unit(
                 continue
             if value == source_value:
                 unit = _explicit_uncertainty_unit(match.group(2))
-                if unit is not None and has_supported_conversion(unit):
+                if not _suffix_is_printed_unit(unit):
+                    continue
+                if has_supported_conversion(unit):
                     return unit
-                if unit is not None:
-                    unsupported_explicit_unit = unit
+                unsupported_explicit_unit = unit
 
     located_units = _located_uncertainty_units(observation)
     if observation is not None and observation.derivation is not None:

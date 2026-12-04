@@ -490,7 +490,11 @@ def test_mutation_using_output_unit_instead_of_conversion_trail_is_caught(monkey
             "zaitsev_2000_table6_reference_34_partial_molar_enthalpy::T=1473:row=0.45:h=21bb18fe2871",
             Quantity.PARTIAL_MOLAR_ENTHALPY,
             "kJ/mol",
-            Decimal("5.8") * score_module.NORMAL_95_TICKET_MULTIPLIER,
+            # Zaitsev 2000 Table 6 (published p. 537) prints the width.
+            # The paper gives 95% confidence intervals for Table 1 only
+            # (p. 532). This sigma's coverage is not stated, so d-460 keeps
+            # the printed width and flags it. The 95% multiply does not apply.
+            Decimal("5.8"),
             "kJ_per_declared_mol_basis",
             None,
         ),
@@ -581,6 +585,10 @@ def test_reviewed_stored_output_units_do_not_supply_width_units(
     assert result.band is not None
     assert result.band.value == expected_band
     assert result.band.unit == expected_band_unit
+    if "zaitsev_2000_table6_reference_34" in id_part:
+        assert result.band.rule.startswith("printed_unstated:")
+        assert result.notice is not None
+        assert result.notice.reason == "confidence_level_not_stated"
 
 
 def test_composition_nonconversion_output_units_are_not_width_evidence() -> None:
