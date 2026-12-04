@@ -86,6 +86,14 @@ def test_dai_1984_table_ii_inconsistency_flags_are_pinned_and_mutations_fail():
         )
         assert errors, f"{observation_id} mutation escaped its source pin"
 
+    note = _raw_row(
+        extract, "Na2FeO2", "dai_1984_table2_na2feo2_heat_evolution_average"
+    )["values"]["source_consistency_note"]
+    assert "dai_1984_table2_na2feo2_heat_evolution_2" in note
+    assert "Table II row 8" in note
+    assert "All four printed readings are retained" in note
+    assert "fourth heat-evolution cell" not in note
+
 
 def test_dai_1984_printed_tables_survive_the_real_migrator_and_render_pins():
     result = _migrated()

@@ -2184,12 +2184,14 @@ species:
         reaction_as_printed: Na2FeO2(s) + 4HCl(6M,aq) = 2NaCl(aq) + FeCl2(aq) + 2H2O(l)
         T_C: '40'
         source_consistency_note: >-
-          The 600 dpi render reads the fourth heat-evolution cell as 345600. The four
-          printed observations average 317689 J/mol, not 307691. Replacing 345600
+          The 600 dpi render reads the second of the four Na2FeO2 heat-evolution
+          cells (Table II row 8, dai_1984_table2_na2feo2_heat_evolution_2) as 345600.
+          The four printed observations average 317689 J/mol, not 307691. Replacing 345600
           with 305600 would give 307689, 2 J/mol below the reported average; Eq.
           (21) would then give -119108 J/mol, 2 J/mol from its printed -119106.
           Eqs. (21) and (27) carry the reported 307691 into -119106 J/mol exactly.
-          Both readings are retained as printed and the row inconsistency is flagged.
+          All four printed readings are retained as printed, and the row 8 inconsistency
+          is flagged on dai_1984_table2_na2feo2_heat_evolution_2.
       uncertainty: ±2850 J/mol; confidence level not stated
       derived_from:
       - dai_1984_table2_na2feo2_heat_evolution_1
