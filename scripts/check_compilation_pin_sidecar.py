@@ -79,7 +79,7 @@ def main(argv: list[str] | None = None) -> int:
         and record.pin_band_value is not None
         and (
             record.key.rsplit("::", 1)[-1] in compilation_channels
-            or not resolver.source_ids(record)
+            or resolver.source_class(record) != "public"
         )
     )
     comparisons: list[dict[str, str]] = []
@@ -90,8 +90,16 @@ def main(argv: list[str] | None = None) -> int:
         resolver=resolver,
         comparisons=comparisons,
     )
-    in_band = [row for row in comparisons if row["within_pin_band"] == "true"]
-    out_of_band = [row for row in comparisons if row["within_pin_band"] == "false"]
+    in_band = [row for row in comparisons if row.get("within_pin_band") == "true"]
+    out_of_band = [
+        row for row in comparisons if row.get("within_pin_band") == "false"
+    ]
+    unbanded = [
+        row
+        for row in comparisons
+        if row.get("within_pin_band") not in {"true", "false"}
+    ]
+    held_out = [row for row in failures if row["reason"] == "held_out_panel_pin"]
     unmapped = [row for row in failures if row["reason"] == "unmapped_pin_channel"]
     absent = [
         row
@@ -102,15 +110,22 @@ def main(argv: list[str] | None = None) -> int:
         row for row in failures if row["reason"] == "outside_pin_band"
     ]
     unmatched = [
-        row for row in failures if row["reason"] != "outside_pin_band"
+        row
+        for row in failures
+        if row["reason"] not in {"outside_pin_band", "held_out_panel_pin"}
     ]
     unmatched_by_reason: Counter[str] = Counter()
     for row in unmatched:
         unmatched_by_reason[str(row["reason"])] += int(
             row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1
         )
+    if unbanded:
+        unmatched_by_reason["unbanded_comparison"] += len(unbanded)
     unmatched_count = sum(
         int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1) for row in unmatched
+    ) + len(unbanded)
+    held_out_count = sum(
+        int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1) for row in held_out
     )
     unmapped_count = sum(
         int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1) for row in unmapped
@@ -126,15 +141,18 @@ def main(argv: list[str] | None = None) -> int:
     print(f"residuals={args.residuals}")
     print(f"sidecar={sidecar}")
     print(
-        f"pins_total={len(comparisons) + unmatched_count} matched={len(comparisons)} "
+        f"pins_total={len(in_band) + len(out_of_band) + unmatched_count + held_out_count} "
+        f"matched={len(in_band) + len(out_of_band)} "
         f"in_band={len(in_band)} outside_band={len(out_of_band)} "
-        f"unmatched={unmatched_count} unmapped={unmapped_count} "
+        f"unmatched={unmatched_count} unbanded={len(unbanded)} "
+        f"held_out={held_out_count} unmapped={unmapped_count} "
         f"absent={absent_count}"
     )
     print(
         "unmatched_by_reason: "
         + json.dumps(dict(sorted(unmatched_by_reason.items())), sort_keys=True)
     )
+    print(f"held_out_by_reason: {{\"held_out_panel_pin\": {held_out_count}}}")
     print("outside_band_worst_20:")
     for row in outside_failures[:20]:
         print(json.dumps(row, sort_keys=True, ensure_ascii=False))

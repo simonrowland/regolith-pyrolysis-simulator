@@ -20018,6 +20018,7 @@ def write_residuals_jsonl(
 ) -> None:
     from simulator.battery.reality_panel import (
         _build_identity_resolver,
+        _load_reality_panel_observation_catalog,
         partition_panel_rows,
     )
 
@@ -20029,7 +20030,8 @@ def write_residuals_jsonl(
         )
         for residual in residuals
     ]
-    resolver = _build_identity_resolver(candidates)
+    observations = _load_reality_panel_observation_catalog(root or REPO_ROOT)
+    resolver = _build_identity_resolver(observations)
     public_rows, _held_out_rows = partition_panel_rows(rows, resolver=resolver)
     public_ids = {id(row) for row in public_rows}
     path.parent.mkdir(parents=True, exist_ok=True)

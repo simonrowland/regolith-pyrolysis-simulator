@@ -47,18 +47,8 @@ from simulator.battery.reality_panel import (
 TEMPERATURE_MARGIN_K = 100.0
 
 
-def _default_panel_identity_resolver(
-    rows: Iterable[Mapping[str, Any]] = (),
-) -> _RealityPanelIdentityResolver:
-    source_tokens: list[str] = []
-    for row in rows:
-        candidate = _mapping(row.get("candidate_observation"))
-        source_id = candidate.get("source_id") or row.get("source_id")
-        if isinstance(source_id, str) and source_id:
-            source_tokens.append(source_id)
-    observations = _load_reality_panel_observation_catalog(
-        ROOT, additional_sources=source_tokens
-    )
+def _default_panel_identity_resolver() -> _RealityPanelIdentityResolver:
+    observations = _load_reality_panel_observation_catalog(ROOT)
     return _build_identity_resolver(observations)
 
 
@@ -985,7 +975,7 @@ def _leaderboard_with_panel_report(
     else:
         source_rows = tuple(rows)
         if resolver is None:
-            resolver = _default_panel_identity_resolver(source_rows)
+            resolver = _default_panel_identity_resolver()
         public_rows, _held_out_rows = partition_panel_rows(
             source_rows, resolver=resolver
         )
@@ -1041,10 +1031,13 @@ def _leaderboard_with_panel_report(
         if not isinstance(payload, Mapping) or is_store_stamp_payload(payload):
             continue
         row = payload
-        source = resolver.source_id(row)
-        if not source:
-            candidate = _mapping(row.get("candidate_observation"))
-            source = candidate.get("source_id") or row.get("source_id") or "unknown"
+        candidate = _mapping(row.get("candidate_observation"))
+        source = (
+            candidate.get("source_id")
+            or row.get("source_id")
+            or resolver.source_id(row)
+            or "unknown"
+        )
         source = str(source)
         if _is_refused_row(row):
             refused_count += 1
@@ -1194,7 +1187,7 @@ def leaderboard(
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
     ranked_input_rows = tuple(rows)
-    resolver = _default_panel_identity_resolver(ranked_input_rows)
+    resolver = _default_panel_identity_resolver()
     reality_panel = (
         load_reality_panel_report_for_rows(
             reality_panel_path, ranked_input_rows, resolver=resolver
@@ -1574,7 +1567,7 @@ def main(argv: Sequence[str] | None = None) -> int:
         source_rows = tuple(
             _iter_residual_jsonl_rows(io.BytesIO(ledger_bytes), args.archive)
         )
-        resolver = _default_panel_identity_resolver(source_rows)
+        resolver = _default_panel_identity_resolver()
         public_rows, _held_out_rows = partition_panel_rows(
             source_rows, resolver=resolver
         )

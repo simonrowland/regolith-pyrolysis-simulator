@@ -364,12 +364,34 @@ def _observation_source_index(
             continue
         observation_id = field("observation_id")
         experiment_id = field("experiment_id")
+        locator = field("locator")
+        locator_record = (
+            locator.get("record")
+            if isinstance(locator, Mapping)
+            else getattr(locator, "record", None)
+        )
         identities: list[object] = [
             key,
             observation_id,
             experiment_id,
             field("id"),
+            locator_record,
         ]
+        # The migrated id stores its original observation id in this catalog record.
+        catalog_id_prefix = f"{source_id}::"
+        if (
+            isinstance(observation_id, str)
+            and observation_id.startswith(catalog_id_prefix)
+        ):
+            legacy_observation_id = observation_id[len(catalog_id_prefix) :]
+            for generated_suffix in ("::T=", "::field:", "::row=", "::h="):
+                legacy_observation_id = legacy_observation_id.split(
+                    generated_suffix, 1
+                )[0]
+            if legacy_observation_id:
+                identities.append(legacy_observation_id)
+        if isinstance(experiment_id, str) and "::experiment::" in experiment_id:
+            identities.append(experiment_id.rsplit("::experiment::", 1)[1])
         provenance = field("provenance")
         if isinstance(provenance, Mapping):
             identities.append(provenance.get("duplicate_of_observation_id"))
@@ -400,6 +422,9 @@ class _RealityPanelIdentityResolver:
         }
         self.observation_sources = _observation_source_index(observations)
         self.comparison_sources: dict[str, tuple[str, ...]] = {}
+        self._source_ids_cache: dict[
+            tuple[tuple[tuple[str, str], ...], ...], tuple[str, ...]
+        ] = {}
         from simulator.battery.compilation_tier import reference_observation
         from simulator.battery.score import _residual_key_parts, _temperature_token
 
@@ -442,13 +467,22 @@ class _RealityPanelIdentityResolver:
     ) -> tuple[str, ...]:
         sources: list[str] = []
         rows = (row,) if matched_row is None else (row, matched_row)
-        for candidate in rows:
-            for form, value in _row_identifier_values(candidate):
+        row_values = tuple(_row_identifier_values(candidate) for candidate in rows)
+        cached = self._source_ids_cache.get(row_values)
+        if cached is not None:
+            return cached
+        for candidate_values in row_values:
+            for form, value in candidate_values:
                 identifiers = [value]
+                parsed_key = (
+                    self._residual_key_parts(value)
+                    if form
+                    in {"key", "old_key", "new_key", "alias", "comparison_key"}
+                    else None
+                )
                 if form in {"key", "old_key", "new_key", "alias"}:
-                    parsed = self._residual_key_parts(value)
-                    if parsed is not None:
-                        reference = parsed[0]
+                    if parsed_key is not None:
+                        reference = parsed_key[0]
                         head, marker, _temperature = reference.rpartition(":T=")
                         if marker and self._temperature_token(reference) is not None:
                             reference = head
@@ -460,13 +494,19 @@ class _RealityPanelIdentityResolver:
                             is not None
                         ):
                             identifiers.append(reference)
+                if parsed_key is not None:
+                    _compilation_id, point, _channel, _quantity = parsed_key
+                    record_id, separator, _temperature = point.rpartition(":T=")
+                    if separator and record_id and record_id not in identifiers:
+                        identifiers.append(record_id)
                 for identifier in identifiers:
-                    if (
-                        form in {"source_id", "candidate_observation.source_id"}
-                        and identifier in self.exposures
-                        and identifier not in sources
-                    ):
-                        sources.append(identifier)
+                    if form in {"source_id", "candidate_observation.source_id"}:
+                        if (
+                            self.exposures.get(identifier) == "independent"
+                            and identifier not in sources
+                        ):
+                            sources.append(identifier)
+                        continue
                     for source_id in self._sources_for_identifier(identifier):
                         if source_id not in sources:
                             sources.append(source_id)
@@ -474,7 +514,9 @@ class _RealityPanelIdentityResolver:
                     for source_id in self.comparison_sources.get(value, ()):
                         if source_id not in sources:
                             sources.append(source_id)
-        return tuple(sources)
+        result = tuple(sources)
+        self._source_ids_cache[row_values] = result
+        return result
 
     def is_held_out(self, row: Any, *, matched_row: Any | None = None) -> bool:
         return any(

@@ -257,6 +257,14 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
         "carries_disclosure": True,
         "how": 'Scorer cache access path over the mapping owned by score_run. Hashimoto, Knudsen, and Sossi cache readers call accept_stored_memo before returning rows.',
     },
+    'store:simulator/battery/reality_panel.py:_source_ids_cache': {
+        "path": 'simulator/battery/reality_panel.py',
+        "line": 425,
+        "kind": 'store',
+        "name": '_source_ids_cache',
+        "carries_disclosure": False,
+        "how": 'Per-resolver memo of catalog-backed source identifiers reused by checker selection and pin validation. It stores no evaluated vapour-law values.',
+    },
     'store:simulator/engine_cache.py:_MEMORY_CACHE': {
         "path": 'simulator/engine_cache.py',
         "line": 741,
@@ -475,7 +483,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 20702,
+        "line": 20704,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -875,7 +883,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 25376,
+        "line": 25378,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,

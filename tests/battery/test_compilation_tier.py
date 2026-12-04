@@ -2027,12 +2027,9 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
     legacy_failure = pin_failures(
         [], (target_pin,), observations=context.observations
     )
-    assert legacy_failure == [
-        {
-            "reason": "no_live_residual_for_reference",
-            "unattributed_unmatched_count": 1,
-        }
-    ]
+    assert len(legacy_failure) == 1
+    assert legacy_failure[0]["reason"] == "no_live_residual_for_reference"
+    assert legacy_failure[0]["key"] == target_pin.key
     legacy_report = render_score_report(
         [],
         context=context,
@@ -2040,11 +2037,7 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         pin_failures=legacy_failure,
         root=root,
     )
-    assert (
-        "| — | no_live_residual_for_reference: 1 unattributed | — | — | — |"
-        in legacy_report
-    )
-    assert f"| `{target_pin.key}` |" not in legacy_report
+    assert f"| `{target_pin.key}` | no_live_residual_for_reference |" in legacy_report
     comparison_report = render_score_report(
         [],
         context=context,
@@ -2061,9 +2054,24 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
 def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
     from pathlib import Path
 
+    from simulator.battery.migrate import load_yaml, observation_from_plain
     from simulator.battery.pins import load_pins, pin_failures
 
     root = Path(__file__).resolve().parents[2]
+    document = load_yaml(
+        root
+        / "data"
+        / "literature"
+        / "observations-v2"
+        / "compilations-janaf"
+        / "janaf-Al.yaml"
+    )
+    raw_observation = next(
+        row
+        for row in document["observations"]
+        if row.get("locator", {}).get("record") == "Al-096"
+    )
+    context = _context(observation_from_plain(raw_observation))
     target_alias = "janaf::Al-096:T=1100::nasa_cea_9::delta_fG_kJ_mol"
     pin = next(
         record
@@ -2072,26 +2080,19 @@ def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
         ]
         if target_alias in record.aliases
     )
-    failures = pin_failures([], (pin,), observations={})
-    assert failures == [
-        {
-            "reason": "no_live_residual_for_reference",
-            "unattributed_unmatched_count": 1,
-        }
-    ]
+    failures = pin_failures([], (pin,), observations=context.observations)
+    assert len(failures) == 1
+    assert failures[0]["reason"] == "no_live_residual_for_reference"
+    assert failures[0]["key"] == pin.key
     report = render_score_report(
         [],
-        context=_context(),
+        context=context,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         pin_failures=failures,
         root=root,
     )
 
-    assert (
-        "| — | no_live_residual_for_reference: 1 unattributed | — | — | — |"
-        in report
-    )
-    assert f"| `{pin.key}` |" not in report
+    assert f"| `{pin.key}` | no_live_residual_for_reference |" in report
 
 
 def test_compilation_pin_checker_exit_and_counts(tmp_path, monkeypatch, capsys) -> None:

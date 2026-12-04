@@ -544,7 +544,16 @@ def _pin_failures_from_live(
                 return True
         return False
 
-    records = tuple(record for record in records if not pin_is_held_out(record))
+    held_out_pin_count = 0
+    visible_records: list[PinBandRecord] = []
+    for record in records:
+        if record.tombstone:
+            continue
+        if pin_is_held_out(record):
+            held_out_pin_count += 1
+        else:
+            visible_records.append(record)
+    records = tuple(visible_records)
     pins: list[
         tuple[
             PinBandRecord,
@@ -858,6 +867,9 @@ def _pin_failures_from_live(
             counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
             continue
         visible_failures.append(failure)
+
+    if held_out_pin_count:
+        counts_by_reason["held_out_panel_pin"] = held_out_pin_count
 
     if comparisons is not None:
         comparisons.extend(

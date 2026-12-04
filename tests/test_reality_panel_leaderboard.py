@@ -38,6 +38,7 @@ from simulator.battery.leaderboard import (
 from simulator.battery.reality_panel import (
     _build_identity_resolver,
     _load_reality_panel_observation_catalog,
+    _row_identifier_values,
     load_reality_panel_report,
     PANEL_IDENTITY_FORMS,
     decide_reality_panel,
@@ -53,6 +54,7 @@ from simulator.battery.records import (
 )
 from simulator.battery.pins import (
     PinBandRecord,
+    PinChannel,
     load_pins,
     pin_failures,
     pin_to_plain,
@@ -356,6 +358,12 @@ def _heldout_row_for_identity_form(
         )
     elif form == "comparison_key":
         row["comparison_key"] = _REAL_PANEL_OBSERVATION_ID
+    elif form == "legacy-observation-id":
+        row["observation_id"] = _REAL_PANEL_RECORD_ID
+    elif form == "legacy-experiment-id":
+        row["experiment_id"] = "demaria-1973-this-work-kems"
+    elif form == "standalone-comparison-key":
+        row["comparison_key"] = legacy_key
     elif form == "alias":
         row["aliases"] = [
             f"{_REAL_PANEL_OBSERVATION_ID}:T=1800::delta_fG::"
@@ -368,13 +376,14 @@ def _heldout_row_for_identity_form(
         )
     else:
         raise AssertionError(f"unlisted reality-panel identity form: {form}")
-    if "key" not in row:
-        row["key"] = (
-            f"{row.get('reference', _MATRIX_REFERENCE)}::delta_fG::"
-            "thermochemistry::internal-analytical"
-        )
-    if "reference" not in row:
-        row["reference"] = _MATRIX_REFERENCE
+    if form != "standalone-comparison-key":
+        if "key" not in row:
+            row["key"] = (
+                f"{row.get('reference', _MATRIX_REFERENCE)}::delta_fG::"
+                "thermochemistry::internal-analytical"
+            )
+        if "reference" not in row:
+            row["reference"] = _MATRIX_REFERENCE
     return row, comparisons, typed_residual
 
 
@@ -511,7 +520,7 @@ def _matrix_output(
         encoding="utf-8",
     )
     legacy_key, _canonical_key = _matrix_legacy_comparison_key()
-    reference = pin_reference or str(row["reference"])
+    reference = pin_reference or str(row.get("reference") or _MATRIX_REFERENCE)
     normal_pin = _matrix_pin_record(reference, compilation=False, legacy_key=legacy_key)
     compilation_pin = _matrix_pin_record(
         reference, compilation=True, legacy_key=legacy_key, opaque=True
@@ -684,7 +693,7 @@ def _matrix_output(
         else:
             residual_input = (typed_residual,)
         score_module.write_residuals_jsonl(
-            residual_input, context.observations, path, root=root
+            residual_input, {}, path, root=leaderboard_module.ROOT
         )
         data_rows = tuple(
             line
@@ -697,7 +706,7 @@ def _matrix_output(
             json.dumps({"pin_band_records": [pin_to_plain(compilation_pin)]}),
             encoding="utf-8",
         )
-        fresh_score_files()
+        fresh_markdown, fresh_summary, fresh_console = fresh_score_files()
         (battery / "residuals.jsonl").write_bytes(residuals.read_bytes())
         (battery / "compilation-comparisons.jsonl").write_bytes(
             comparison_path.read_bytes()
@@ -716,14 +725,36 @@ def _matrix_output(
         summary = json.loads(
             (battery / "score-summary.json").read_text(encoding="utf-8")
         )
+        opaque_pin_outputs = (
+            fresh_markdown,
+            json.dumps(fresh_summary),
+            fresh_console,
+            markdown,
+            json.dumps(summary),
+            report_only_console.out + report_only_console.err,
+        )
+        pin_identity_values = (
+            compilation_pin.key,
+            *compilation_pin.aliases,
+            str(compilation_pin.centre),
+            str(compilation_pin.pin_band_value),
+        )
+        assert all(
+            value not in output
+            for output in opaque_pin_outputs
+            for value in pin_identity_values
+        )
+        assert "held_out_panel_pin" in fresh_markdown
+        assert "pin_failures=1" in fresh_console
         return (
-            (
-                markdown
-                + json.dumps(summary)
-                + report_only_console.out
-                + report_only_console.err
-            ),
+            "".join(opaque_pin_outputs),
             max(
+                _headline_numeric_event_count(fresh_markdown),
+                sum(
+                    int(record.get("n_scored") or record.get("n") or 0)
+                    for record in fresh_summary.get("records", ())
+                    if isinstance(record, dict)
+                ),
                 _headline_numeric_event_count(markdown),
                 sum(
                     int(record.get("n_scored") or record.get("n") or 0)
@@ -754,7 +785,7 @@ def _matrix_output(
             )
             assert failures == [
                 {
-                    "reason": "no_compilation_comparison_for_reference",
+                    "reason": "held_out_panel_pin",
                     "unattributed_unmatched_count": 1,
                 }
             ]
@@ -775,16 +806,14 @@ def _matrix_output(
                 str(pins_path),
             ]
         )
-        _, held_out_comparisons = partition_panel_rows(
-            comparisons, resolver=resolver
-        )
-        assert checker_status == (0 if held_out_comparisons else 1)
+        assert checker_status == 0
         output = capsys.readouterr().out
         pins_total = re.search(r"\bpins_total=(\d+)\b", output)
         assert pins_total is not None, output
-        assert int(pins_total.group(1)) == (0 if held_out_comparisons else 1)
-        if not held_out_comparisons:
-            assert "unmatched=1" in output
+        assert int(pins_total.group(1)) == 1
+        assert "held_out=1" in output
+        assert '"held_out_panel_pin": 1' in output
+        assert "unmatched=0" in output
         assert "janaf::" not in output
         return output, 0
     if output_path == "archive":
@@ -861,8 +890,21 @@ def test_reality_panel_identity_output_matrix(
     ) != (tyurnina_source,):
         matrix_failures.append("Tyurnina legacy observation id did not resolve")
 
-    for form in (*PANEL_IDENTITY_FORMS, "canonical-conversion"):
+    matrix_cells = (
+        *PANEL_IDENTITY_FORMS,
+        "canonical-conversion",
+        "legacy-observation-id",
+        "legacy-experiment-id",
+        "standalone-comparison-key",
+    )
+    for form in matrix_cells:
         row, comparisons, typed_residual = _heldout_row_for_identity_form(form)
+        if form == "standalone-comparison-key":
+            legacy_key, _canonical_key = _matrix_legacy_comparison_key()
+            assert comparisons == ()
+            assert dict(_row_identifier_values(row)) == {
+                "comparison_key": legacy_key
+            }
         resolver = _build_identity_resolver(
             catalog, comparison_rows=comparisons
         )
@@ -908,6 +950,14 @@ def test_reality_panel_identity_output_matrix(
                 matrix_failures.append(
                     f"{form}/{output_path}: legacy experiment id leaked"
                 )
+            if _REAL_PANEL_RECORD_ID in rendered:
+                matrix_failures.append(
+                    f"{form}/{output_path}: bare legacy observation id leaked"
+                )
+            if "demaria-1973-this-work-kems" in rendered:
+                matrix_failures.append(
+                    f"{form}/{output_path}: bare legacy experiment id leaked"
+                )
             if _REAL_PANEL_SOURCE in rendered:
                 matrix_failures.append(
                     f"{form}/{output_path}: held-out source id leaked"
@@ -931,7 +981,7 @@ def test_reality_panel_identity_output_matrix(
     control["candidate_request"]["quantity"] = "delta_fG"
     control["numeric"]["decision_band"] = {
         "unit": "dimensionless",
-        "value": _MATRIX_BAND,
+        "value": "0.271829",
     }
     control["numeric"]["unit"] = "dimensionless"
     control_resolver = _build_identity_resolver(catalog)
@@ -999,31 +1049,9 @@ def test_committed_pin_catalog_resolves_every_source_identity(
 ) -> None:
     from scripts import check_compilation_pin_sidecar as checker
     from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD
-    from simulator.battery.score import _residual_key_parts
 
     loaded = load_pins()
     records = loaded["pin_band_records"]
-    source_tokens = {
-        Path(source).stem for source in loaded["raw"]["legacy_pin_sources"]
-    }
-    for record in records:
-        for identity in (record.key, *record.aliases, record.old_key):
-            if not identity:
-                continue
-            parsed = _residual_key_parts(identity)
-            reference = identity if parsed is None else parsed[0]
-            source_token = reference.partition("::")[0].partition(":")[0]
-            if source_token:
-                source_tokens.add(source_token)
-    observations = _load_reality_panel_observation_catalog(
-        leaderboard_module.ROOT,
-        # Pin sources and their declared input files narrow catalog file and row
-        # loading. Identity still requires a concrete catalog record.
-        additional_sources=tuple(sorted(source_tokens)),
-    )
-    resolver = _build_identity_resolver(observations)
-
-    unresolved = tuple(record for record in records if not resolver.source_ids(record))
     # These 14 pins have no catalog record and stay count-only pending the
     # follow-up catalog ticket. This exact set catches both new unresolved pins
     # and pins that gain a record.
@@ -1045,6 +1073,48 @@ def test_committed_pin_catalog_resolves_every_source_identity(
             "vapour_rail_validation_pins::Ti::vaporock::p_sat::vapour::vaporock",
         }
     )
+    unresolved_records = tuple(
+        record for record in records if record.key in expected_unresolved
+    )
+    assert {record.key for record in unresolved_records} == expected_unresolved
+
+    residuals = tmp_path / "residuals.jsonl"
+    residuals.write_text("", encoding="utf-8")
+    sidecar = tmp_path / "compilation-comparisons.jsonl"
+    sidecar.write_text("", encoding="utf-8")
+    pins_path = tmp_path / "pins.yaml"
+    pins_path.write_text(
+        json.dumps(
+            {"pin_band_records": [pin_to_plain(row) for row in unresolved_records]}
+        ),
+        encoding="utf-8",
+    )
+
+    resolvers = []
+    build_resolver = checker._build_identity_resolver
+
+    def capture_resolver(observations, *, comparison_rows=None):
+        resolver = build_resolver(
+            observations, comparison_rows=comparison_rows
+        )
+        resolvers.append(resolver)
+        return resolver
+
+    monkeypatch.setattr(checker, "_build_identity_resolver", capture_resolver)
+    assert checker.main(
+        [
+            "--residuals",
+            str(residuals),
+            "--sidecar",
+            str(sidecar),
+            "--pins",
+            str(pins_path),
+        ]
+    ) == 1
+    assert len(resolvers) == 1
+    resolver = resolvers[0]
+    observations = resolver.observations
+    unresolved = tuple(record for record in records if not resolver.source_ids(record))
     assert len(unresolved) == len(expected_unresolved)
     assert {record.key for record in unresolved} == expected_unresolved
 
@@ -1078,35 +1148,6 @@ def test_committed_pin_catalog_resolves_every_source_identity(
         if record.pin_band_value is not None:
             assert str(record.pin_band_value) not in direct_output
 
-    monkeypatch.setattr(
-        checker,
-        "_load_reality_panel_observation_catalog",
-        lambda _root, **_kwargs: observations,
-    )
-    monkeypatch.setattr(
-        checker,
-        "_build_identity_resolver",
-        lambda _observations, **_kwargs: resolver,
-    )
-    residuals = tmp_path / "residuals.jsonl"
-    residuals.write_text("", encoding="utf-8")
-    sidecar = tmp_path / "compilation-comparisons.jsonl"
-    sidecar.write_text("", encoding="utf-8")
-    pins_path = tmp_path / "pins.yaml"
-    pins_path.write_text(
-        json.dumps({"pin_band_records": [pin_to_plain(row) for row in unresolved]}),
-        encoding="utf-8",
-    )
-    assert checker.main(
-        [
-            "--residuals",
-            str(residuals),
-            "--sidecar",
-            str(sidecar),
-            "--pins",
-            str(pins_path),
-        ]
-    ) == 1
     checker_output = capsys.readouterr().out
     assert (
         f"pins_total={len(expected_unresolved)} matched=0 in_band=0 "
@@ -1122,6 +1163,58 @@ def test_committed_pin_catalog_resolves_every_source_identity(
     assert not any(
         str(record.pin_band_value) in checker_output for record in unresolved
     )
+
+
+def test_checker_counts_unbanded_public_pin_comparison_by_reason(
+    tmp_path: Path, capsys
+) -> None:
+    from scripts import check_compilation_pin_sidecar as checker
+
+    pin_key = (
+        "opaque-public-residual::delta_fG::thermochemistry::"
+        f"{PinChannel.INTERNAL_ANALYTICAL.value}"
+    )
+    pin = PinBandRecord(
+        key=pin_key,
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="unbanded public residual fixture",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    residual = {
+        "key": pin_key,
+        "reference": "Al-096",
+        "status": ResidualStatus.MATCH.value,
+        "numeric": {"value": "0.25"},
+        "candidate_request": {
+            "quantity": "delta_fG",
+            "engine": "internal-analytical",
+        },
+    }
+    residuals = tmp_path / "residuals.jsonl"
+    residuals.write_text(json.dumps(residual) + "\n", encoding="utf-8")
+    sidecar = tmp_path / "compilation-comparisons.jsonl"
+    sidecar.write_text("", encoding="utf-8")
+    pins_path = tmp_path / "pins.yaml"
+    pins_path.write_text(
+        json.dumps({"pin_band_records": [pin_to_plain(pin)]}),
+        encoding="utf-8",
+    )
+
+    assert checker.main(
+        [
+            "--residuals",
+            str(residuals),
+            "--sidecar",
+            str(sidecar),
+            "--pins",
+            str(pins_path),
+        ]
+    ) == 1
+    output = capsys.readouterr().out
+    assert "pins_total=1" in output
+    assert "unmatched=1 unbanded=1" in output
+    assert '"unbanded_comparison": 1' in output
 
 
 def test_row_json_mismatch_without_heldout_rows_emits_no_panel(
@@ -1203,6 +1296,34 @@ def test_leaderboard_source_uses_candidate_attribution_not_panel_identity() -> N
     # not source attribution.
     assert result["rows"][0]["source"] == "unknown"
     assert "reality_panels" not in result
+
+
+def test_leaderboard_source_prefers_explicit_candidate_attribution() -> None:
+    row = _row("row-supplied-source", "reference-source::stored-observation")
+    row["candidate_observation"]["source_id"] = "candidate-explicit-source"
+
+    result = leaderboard([row], feedstock="all", level="row", limit=10)
+
+    assert result["rows"][0]["source"] == "candidate-explicit-source"
+
+
+def test_manifest_source_label_alone_is_not_catalog_identity() -> None:
+    diagnosis_source = "diagnosis-exposed-manifest-source"
+    independent_source = "kems-023-demaria-1973"
+    resolver = _build_identity_resolver(
+        _load_reality_panel_observation_catalog(leaderboard_module.ROOT)
+    )
+    resolver.exposures[diagnosis_source] = "diagnosis-exposed"
+
+    diagnosis_label = {"source_id": diagnosis_source}
+    assert resolver.source_ids(diagnosis_label) == ()
+    assert resolver.source_class(diagnosis_label) == "unresolvable"
+    assert resolver.source_id(diagnosis_label) == ""
+    candidate_diagnosis_label = {
+        "candidate_observation": {"source_id": diagnosis_source}
+    }
+    assert resolver.source_class(candidate_diagnosis_label) == "unresolvable"
+    assert resolver.source_class({"source_id": independent_source}) == "held-out"
 
 
 def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
@@ -1511,7 +1632,10 @@ def test_typed_score_store_slices_cannot_reuse_full_ledger_panel(
     )
     ledger_path = battery / "residuals.jsonl"
     score_module.write_residuals_jsonl(
-        full_residuals, full_candidates, ledger_path, root=tmp_path
+        full_residuals,
+        full_candidates,
+        ledger_path,
+        root=score_module.REPO_ROOT,
     )
     full_payloads = tuple(
         score_module._ResidualRowsPayloadView(full_residuals, context)
@@ -2916,7 +3040,12 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
         comparisons=comparisons,
     )
     direct_output = json.dumps({"failures": failures, "comparisons": comparisons})
-    assert failures == []
+    assert failures == [
+        {
+            "reason": "held_out_panel_pin",
+            "unattributed_unmatched_count": 1,
+        }
+    ]
     assert comparisons == []
     for sentinel in (pin_key, centre, band, live):
         assert sentinel not in direct_output
@@ -2941,15 +3070,111 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
         ]
     ) == 0
     script_output = capsys.readouterr().out
+    assert "pins_total=1" in script_output
+    assert "held_out=1" in script_output
+    assert '"held_out_panel_pin": 1' in script_output
+    assert "unmatched=0" in script_output
     for sentinel in (pin_key, centre, band, live):
         assert sentinel not in script_output
+
+
+def test_most_restrictive_pin_identity_hides_heldout_key_everywhere(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    from scripts import check_compilation_pin_sidecar as checker
+
+    tyurnina_id = (
+        "tyurnina-2023-sro-al2o3-sio2-vaporization::"
+        "tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample1_tmelt"
+    )
+    public_alias = (
+        f"{tyurnina_id}::delta_fG::thermochemistry::internal-analytical"
+    )
+    heldout_key = (
+        f"janaf::{_REAL_PANEL_RECORD_ID}:T=1800::"
+        "nasa_cea_9::delta_fG_kJ_mol"
+    )
+    pin = PinBandRecord(
+        key=heldout_key,
+        aliases=(public_alias,),
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="held-out identity conflict fixture",
+        centre=Decimal("12345.678"),
+        pin_band_value=Decimal("0.012345"),
+    )
+
+    residuals = tmp_path / "residuals.jsonl"
+    residuals.write_text("", encoding="utf-8")
+    sidecar = tmp_path / "compilation-comparisons.jsonl"
+    sidecar.write_text("", encoding="utf-8")
+    pins_path = tmp_path / "pins.yaml"
+    pins_path.write_text(
+        json.dumps({"pin_band_records": [pin_to_plain(pin)]}),
+        encoding="utf-8",
+    )
+    resolvers = []
+    build_resolver = checker._build_identity_resolver
+
+    def capture_resolver(observations, *, comparison_rows=None):
+        resolver = build_resolver(
+            observations, comparison_rows=comparison_rows
+        )
+        resolvers.append(resolver)
+        return resolver
+
+    monkeypatch.setattr(checker, "_build_identity_resolver", capture_resolver)
+    assert checker.main(
+        [
+            "--residuals",
+            str(residuals),
+            "--sidecar",
+            str(sidecar),
+            "--pins",
+            str(pins_path),
+        ]
+    ) == 0
+    assert len(resolvers) == 1
+    resolver = resolvers[0]
+    observations = resolver.observations
+    assert resolver.source_class(pin) == "held-out"
+    direct_failures = pin_failures(
+        (), (pin,), observations=observations, resolver=resolver
+    )
+    assert direct_failures == [
+        {
+            "reason": "held_out_panel_pin",
+            "unattributed_unmatched_count": 1,
+        }
+    ]
+    report = render_score_report_from_payloads(
+        (),
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        hostname="held-out-identity-conflict",
+        pin_failures=direct_failures,
+        observations=observations,
+        output_directory=tmp_path,
+    )
+    assert "held_out_panel_pin: 1 unattributed" in report
+    for sentinel in (heldout_key, str(pin.centre), str(pin.pin_band_value)):
+        assert sentinel not in json.dumps(direct_failures)
+        assert sentinel not in report
+
+    checker_output = capsys.readouterr().out
+    assert "pins_total=1" in checker_output
+    assert "held_out=1" in checker_output
+    assert '"held_out_panel_pin": 1' in checker_output
+    for sentinel in (heldout_key, str(pin.centre), str(pin.pin_band_value)):
+        assert sentinel not in checker_output
 
 
 def test_reality_panel_sentinel_is_absent_from_every_report_path(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
     source = "kems-023-demaria-1973"
-    sentinel_key = f"{source}::SENTINELHELDOUT"
+    sentinel_key = (
+        f"{_REAL_PANEL_OBSERVATION_ID}::delta_fG::vapour::"
+        "internal-analytical"
+    )
     live_sentinel = "987654.321"
     pin_sentinel = "PIN_SENTINEL_OUTSIDE_BAND"
     invalid_sentinels = ("INVALID_HELDOUT_A", "INVALID_HELDOUT_B")
@@ -2998,7 +3223,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     work = F.work(source)
     experiment = F.tabulation_experiment(work_id=work.work_id)
     observation = F.observation(
-        sentinel_key,
+        _REAL_PANEL_OBSERVATION_ID,
         experiment.experiment_id,
         F.psat_identity("Na", T_K=Decimal("1800")),
         Decimal(live_sentinel),
@@ -3007,7 +3232,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     context = ScoreContext(
         {work.work_id: work},
         {experiment.experiment_id: experiment},
-        {sentinel_key: observation},
+        {_REAL_PANEL_OBSERVATION_ID: observation},
     )
     heldout_pin = PinBandRecord(
         key=sentinel_key,
@@ -3031,7 +3256,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
 
     def status_diffs(*, old_rows, new_rows, key_map):
         all_rows = (*tuple(old_rows), *tuple(new_rows))
-        if any("SENTINELHELDOUT" in str(row.get("key") or "") for row in all_rows):
+        if any(row.get("key") == sentinel_key for row in all_rows):
             return ([{"key": sentinel_key, "status": "STATUS_SENTINEL"}], [])
         return ([], [])
 
@@ -3090,7 +3315,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     typed_holdout = replace(
         F.residual(
             key=sentinel_key,
-            reference=f"{source}::typed-sentinel",
+            reference=_REAL_PANEL_OBSERVATION_ID,
             status=ResidualStatus.MATCH,
             rail=Rail.VAPOUR,
             score_eligible=True,
@@ -3135,7 +3360,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             root=tmp_path,
         )
         write_residuals_jsonl(
-            residuals, context.observations, ledger_path, root=tmp_path
+            residuals, context.observations, ledger_path, root=score_module.REPO_ROOT
         )
         typed_summaries.append(summary_path.read_text(encoding="utf-8"))
         typed_ledgers.append(ledger_path.read_text(encoding="utf-8"))
@@ -3196,7 +3421,29 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         ),
     )
     for full_report, public_report in zip(report_variants, public_report_variants):
-        assert _panel_free_markdown(full_report) == _panel_free_markdown(public_report)
+        assert "held_out_panel_pin: 1 unattributed" in full_report
+        assert "held_out_panel_pin: 1 unattributed" not in public_report
+        pin_heading = full_report.find("## Pin failures")
+        assert pin_heading >= 0
+        next_heading = full_report.find("\n## ", pin_heading + 1)
+        without_pin_counts = (
+            full_report[:pin_heading] + full_report[next_heading:]
+            if next_heading >= 0
+            else full_report[:pin_heading]
+        )
+        assert _panel_free_markdown(without_pin_counts) == _panel_free_markdown(
+            public_report
+        )
+        for sentinel in (
+            sentinel_key,
+            live_sentinel,
+            pin_sentinel,
+            *invalid_sentinels,
+            str(heldout_pin.centre),
+            str(heldout_pin.pin_band_value),
+            "STATUS_SENTINEL",
+        ):
+            assert sentinel not in full_report
 
     stream_rows = full_rows
     compact_refusal = F.residual(
