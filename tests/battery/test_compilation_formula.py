@@ -45,3 +45,22 @@ def test_formatting_marks_are_not_a_formula_change() -> None:
     assert compilation_formula_text(r"$\alpha$-Ca2SiO4") == r"\alpha-Ca2SiO4"
     # Equal after flattening, so there is no raster correction to record.
     assert aligned_raster_formula("SiO_2", "SiO2") is None
+
+
+def test_formula_composition_expands_groups_charges_and_math_wrappers() -> None:
+    from simulator.battery.composition import parse_species_formula
+
+    assert parse_species_formula("(AlCl3)2") == (("Al", 2.0), ("Cl", 6.0))
+    assert parse_species_formula("BClF2") == (
+        ("B", 1.0),
+        ("Cl", 1.0),
+        ("F", 2.0),
+    )
+    assert parse_species_formula("HS") == (("H", 1.0), ("S", 1.0))
+    assert parse_species_formula("AlF4−") == (("Al", 1.0), ("F", 4.0))
+    assert parse_species_formula(r"$\mathrm{BClF_{2}}$") == (
+        ("B", 1.0),
+        ("Cl", 1.0),
+        ("F", 2.0),
+    )
+    assert parse_species_formula("$As(g)$") is None

@@ -339,6 +339,7 @@ class NoticeKind(StrEnum):
     REFERENCE_PHASE_BY_CONVENTION = "reference_phase_by_convention"
     # d-460: phase inferred from a melting point when the source leaves it unstated.
     STATED_DEFAULT_CONDENSED_PHASE = "stated_default_condensed_phase"
+    SPECIES_IDENTIFIED_BY_COMPOSITION = "species-identified-by-composition"
     # Extract omitted admission or said pending/pending_validation; d-056 admits by default, not a reviewer decision.
     ADMISSION_DEFAULTED = "admission_defaulted"
     # admission_status carried an evidence label. The reason names the legacy token.
