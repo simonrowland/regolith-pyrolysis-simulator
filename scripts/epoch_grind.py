@@ -79,6 +79,7 @@ from simulator.reduced_real_determinism import (
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
+    _pt1_missing_columns,
     _pt1_sql_projection,
 )
 from simulator.interpolation_uncertainty import (
@@ -1077,6 +1078,12 @@ def _seed_cache_rows_from_base(
             conn,
             f"{_SEED_BASE_ALIAS}.{PT1_EQUILIBRIUM_TABLE}",
         )
+        missing = _pt1_missing_columns(source_columns, ("key_hash",))
+        if missing:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 seed source table is missing query columns: "
+                f"fields={','.join(missing)}"
+            )
         selected_columns = tuple(
             column
             for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]

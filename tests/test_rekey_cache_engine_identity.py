@@ -236,6 +236,69 @@ def test_rekey_current_layout_admits_full_row_for_count_and_write(
         assert kwargs["validate_interpolation_domain"] is True
 
 
+def test_rekey_chooses_projection_from_each_row_codec_stamp(
+    tmp_path: Path,
+    target_corpus_version: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "mixed-codec-stamps-rekey.db"
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "two",
+        },
+        engine_version="two",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = NULL WHERE engine_version = 'two'"
+        )
+
+    projections: dict[str, list[set[str]]] = {"one": [], "two": []}
+    original_key_from_stored_row = rekey._key_from_stored_row
+
+    def record_projection(
+        row: sqlite3.Row,
+        *,
+        current_layout: bool = False,
+    ) -> dict[str, object]:
+        projections[str(row["engine_version"])].append(set(row.keys()))
+        return original_key_from_stored_row(
+            row,
+            current_layout=current_layout,
+        )
+
+    monkeypatch.setattr(
+        rekey,
+        "_key_from_stored_row",
+        record_projection,
+    )
+    result = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
+
+    assert result.rows_updated == 2
+    assert len(projections["one"]) == len(projections["two"]) == 2
+    assert all("created_at" in row for row in projections["one"])
+    assert all("created_at" not in row for row in projections["two"])
+    assert all(
+        {"payload_bytes", "payload_sha256", "repair_notices_json"} <= row
+        for rows in projections.values()
+        for row in rows
+    )
+
+
 @pytest.mark.parametrize("dry_run", (True, False), ids=("preview", "update"))
 def test_rekey_current_codec_row_refuses_incomplete_full_projection(
     tmp_path: Path,
@@ -846,18 +909,32 @@ def test_rekey_compact_pre_codec_rows_validate_carried_integrity(
                 (carried_notices,),
             )
 
-    result = rekey.rekey_cache(
-        db_path,
-        target_corpus_version=target_corpus_version,
-    )
+    if corruption == "repair-notices":
+        with pytest.raises(
+            rrd.PT1PersistentStoreCorrupt,
+            match="repair_notices_json is invalid JSON",
+        ):
+            rekey.rekey_cache(
+                db_path,
+                target_corpus_version=target_corpus_version,
+            )
+        result = None
+    else:
+        result = rekey.rekey_cache(
+            db_path,
+            target_corpus_version=target_corpus_version,
+        )
 
     with sqlite3.connect(db_path) as conn:
         stored_key_hash, stored_payload, stored_checksum, stored_notices = conn.execute(
             f"SELECT key_hash, payload_bytes, payload_sha256, repair_notices_json "
             f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
         ).fetchone()
-    assert result.rows_updated == 1
-    assert stored_key_hash != old_key_hash
+    if corruption == "repair-notices":
+        assert stored_key_hash == old_key_hash
+    else:
+        assert result is not None and result.rows_updated == 1
+        assert stored_key_hash != old_key_hash
     assert bytes(stored_payload) == opaque_payload
     assert stored_checksum == carried_checksum
     assert stored_notices == carried_notices

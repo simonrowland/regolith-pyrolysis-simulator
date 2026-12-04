@@ -29,6 +29,8 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _derive_pt1_key_indexes,
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
+    _pt1_missing_columns,
+    _pt1_payload_codec_stamp_is_current,
     _pt1_sql_projection,
     _validate_pt1_key_indexes,
     _sha256,
@@ -100,17 +102,15 @@ def _key_from_stored_row(
 def _rekey_row_projection(
     table_columns: set[str],
     *,
-    current_layout: bool,
+    current_codec: bool,
 ) -> str:
     projection = (
         _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
-        if current_layout
+        if current_codec
         else _PT1_STORED_ROW_ADMISSION_COLUMNS["rekey"]
     )
     return _pt1_sql_projection(
-        column
-        for column in projection
-        if column in table_columns
+        column for column in projection if column in table_columns
     )
 
 
@@ -136,6 +136,58 @@ def _has_current_layout(columns: set[str]) -> bool:
     ) <= columns
 
 
+def _iter_rekey_rows(
+    conn: sqlite3.Connection,
+    *,
+    table_columns: set[str],
+):
+    missing = _pt1_missing_columns(table_columns, ("key_hash",))
+    if missing:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 rekey source table is missing query columns: "
+            f"fields={','.join(missing)}"
+        )
+    stamp_columns = (
+        "key_hash",
+        "artifact",
+        "payload_codec_version",
+    )
+    stamp_projection = _pt1_sql_projection(
+        stamp_columns,
+        available_columns=table_columns,
+    )
+    stamps = conn.execute(
+        f"SELECT {stamp_projection} FROM {PT1_EQUILIBRIUM_TABLE}"
+    )
+    while stamp_batch := stamps.fetchmany(900):
+        grouped_hashes: dict[bool, list[str]] = {True: [], False: []}
+        for stamp in stamp_batch:
+            key_hash = stamp["key_hash"]
+            if not isinstance(key_hash, str):
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 rekey source row has invalid key_hash storage type"
+                )
+            current_codec = _pt1_payload_codec_stamp_is_current(
+                stamp["artifact"],
+                stamp["payload_codec_version"],
+            )
+            grouped_hashes[current_codec].append(key_hash)
+        for current_codec, key_hashes in grouped_hashes.items():
+            if not key_hashes:
+                continue
+            selection = _rekey_row_projection(
+                table_columns,
+                current_codec=current_codec,
+            )
+            placeholders = ",".join("?" for _ in key_hashes)
+            rows = conn.execute(
+                f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE} "
+                f"WHERE key_hash IN ({placeholders})",
+                tuple(key_hashes),
+            )
+            yield from ((row, current_codec) for row in rows)
+
+
 def _count_rows_needing_rekey(
     conn: sqlite3.Connection,
     *,
@@ -145,12 +197,9 @@ def _count_rows_needing_rekey(
     count = 0
     table_columns = _table_columns(conn)
     current_layout = _has_current_layout(table_columns)
-    selection = _rekey_row_projection(
-        table_columns,
-        current_layout=current_layout,
-    )
-    for row in conn.execute(
-        f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
+    for row, _current_codec in _iter_rekey_rows(
+        conn,
+        table_columns=table_columns,
     ):
         key = _key_from_stored_row(
             row,
@@ -247,12 +296,9 @@ def rekey_cache(
         current_layout = _has_current_layout(table_columns)
         physics_index_columns = set(_pt1_physics_index_column_names())
         physics_columns_present = physics_index_columns & table_columns
-        selection = _rekey_row_projection(
-            table_columns,
-            current_layout=current_layout,
-        )
-        for row in conn.execute(
-            f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
+        for row, _current_codec in _iter_rekey_rows(
+            conn,
+            table_columns=table_columns,
         ):
             row_values = dict(row)
             key = _key_from_stored_row(

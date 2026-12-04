@@ -1107,15 +1107,11 @@ def _prefer_law_disclosures(
     Unknown (None) yields to a measured incoming value. It never becomes [].
     """
 
-    from simulator.vapour_rail.run_disclosure import parse_stored_disclosure_field
-
     if existing is not None:
-        measured = parse_stored_disclosure_field(existing, present=True)
+        measured = _law_disclosures_from_json(existing)
         if measured is not None:
             return measured
-    if incoming is None:
-        return None
-    return parse_stored_disclosure_field(incoming, present=True)
+    return _law_disclosures_from_json(incoming)
 
 
 def _law_disclosures_json(items: Any) -> str | None:
@@ -1138,7 +1134,7 @@ def _decode_sidecar_json(
     try:
         return json.loads(raw)
     except (RecursionError, OverflowError, TypeError, ValueError) as exc:
-        if not invalid_json_is_corrupt and isinstance(exc, (TypeError, ValueError)):
+        if not invalid_json_is_corrupt:
             return None
         raise PT1PersistentStoreCorrupt(
             f"PT-1 {field} is invalid JSON"
@@ -3433,6 +3429,16 @@ def _pt1_table_columns(conn: sqlite3.Connection, table: str) -> tuple[str, ...]:
     return tuple(str(info["name"]) for info in table_info)
 
 
+def _pt1_missing_columns(
+    available_columns: Iterable[str],
+    required_columns: Iterable[str],
+) -> tuple[str, ...]:
+    available = set(available_columns)
+    return tuple(
+        column for column in required_columns if column not in available
+    )
+
+
 def _pt1_sql_projection(
     columns: Iterable[str],
     *,
@@ -3487,6 +3493,8 @@ def _validate_pt1_structural_integrity(
     *,
     scope: Literal["key", "full"],
     key_only: bool,
+    validate_store_schema_version: bool,
+    allow_legacy_seed_store_schema_stamp: bool,
 ) -> _PT1StructuralIntegrity:
     """Validate row structure before any reader can classify or skip it.
 
@@ -3535,28 +3543,29 @@ def _validate_pt1_structural_integrity(
         )
 
     row_artifact = row_artifact if isinstance(row_artifact, str) else "unknown"
-    if store_schema_version is not None and store_schema_version not in (
-        *PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
-        "pt1",
-    ):
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 row store schema version drift: "
-            f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
-        )
-    current_layout = store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+    schema_is_current = (
+        store_schema_version in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+    )
     payload_codec_is_current = _pt1_payload_codec_stamp_is_current(
         row_artifact,
         payload_codec_version,
     )
     opaque_payloads = scope == "key" and not payload_codec_is_current
+    current_layout = schema_is_current
+    current_payload_layout = payload_codec_is_current or (
+        schema_is_current and not opaque_payloads
+    )
     if payload_codec_is_current and columns is not None:
         optional_columns = set(_pt1_physics_index_column_names())
         if store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION:
             optional_columns.add("repair_notices_json")
-        missing_full_columns = tuple(
-            column
-            for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
-            if column not in columns and column not in optional_columns
+        missing_full_columns = _pt1_missing_columns(
+            columns,
+            (
+                column
+                for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
+                if column not in optional_columns
+            ),
         )
         if missing_full_columns:
             raise PT1PersistentStoreCorrupt(
@@ -3570,7 +3579,7 @@ def _validate_pt1_structural_integrity(
         if not (opaque_payloads and field == "payload_sha256")
     )
     for field in expected_text_fields:
-        if current_layout and not isinstance(row.get(field), str):
+        if current_payload_layout and not isinstance(row.get(field), str):
             invalid_types.append(field)
         elif (
             not current_layout
@@ -3579,7 +3588,7 @@ def _validate_pt1_structural_integrity(
             and not isinstance(row[field], str)
         ):
             invalid_types.append(field)
-    if current_layout and type(row.get("git_dirty")) is not int:
+    if current_payload_layout and type(row.get("git_dirty")) is not int:
         invalid_types.append("git_dirty")
     if invalid_types:
         raise PT1PersistentStoreCorrupt(
@@ -3608,13 +3617,47 @@ def _validate_pt1_structural_integrity(
             "fields=artifact"
         )
 
+    if store_schema_version is not None and store_schema_version not in (
+        *PT1_SUPPORTED_STORE_SCHEMA_VERSIONS,
+        "pt1",
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row store schema version drift: "
+            f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
+        )
+    legacy_seed_stamp = (
+        allow_legacy_seed_store_schema_stamp
+        and store_schema_version == "pt1"
+    )
+    if (
+        validate_store_schema_version
+        and not schema_is_current
+        and not legacy_seed_stamp
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row store schema version drift: "
+            f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
+        )
+
     repair_notices_json = _row_repair_notices(row)
-    if scope == "full" or payload_codec_is_current:
-        decode_repair_notices_json(repair_notices_json)
+    decode_repair_notices_json(repair_notices_json)
     law_disclosures = _law_disclosures_from_json(
         row.get("law_disclosures_json"),
-        invalid_json_is_corrupt=True,
     )
+    expected_codec_version = _payload_codec_version(row_artifact)
+    if payload_codec_version is not None and type(payload_codec_version) is not int:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row invalid storage types: "
+            "fields=payload_codec_version"
+        )
+    if payload_codec_version is not None and (
+        expected_codec_version is None
+        or not 0 <= payload_codec_version <= expected_codec_version
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 row payload codec stamp is unknown: "
+            f"{payload_codec_version!r}: {row_hash}"
+        )
     return _PT1StructuralIntegrity(
         row=row,
         row_hash=row_hash,
@@ -3854,12 +3897,15 @@ def _admit_stored_row(
             stored_table_columns,
             scope=scope,
             key_only=key_only,
+            validate_store_schema_version=validate_store_schema_version,
+            allow_legacy_seed_store_schema_stamp=(
+                allow_legacy_seed_store_schema_stamp
+            ),
         )
         row = structural.row
         physical_row_columns = set(row)
         row_hash = structural.row_hash
         row_artifact = structural.artifact
-        expected_codec_version = _payload_codec_version(row_artifact)
         store_schema_version = structural.store_schema_version
         current_layout = structural.current_layout
         payload_codec_version = structural.payload_codec_version
@@ -3867,35 +3913,6 @@ def _admit_stored_row(
         key_scope = scope == "key" and not payload_codec_is_current
         byte_integrity = structural.byte_integrity
         row_key = structural.key
-        legacy_seed_store_schema_stamp = (
-            allow_legacy_seed_store_schema_stamp
-            and store_schema_version == "pt1"
-        )
-        if (
-            validate_store_schema_version
-            and not current_layout
-            and not legacy_seed_store_schema_stamp
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 row store schema version drift: "
-                f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
-            )
-        if (
-            payload_codec_version is not None
-            and type(payload_codec_version) is not int
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 cache source row invalid storage types: "
-                "fields=payload_codec_version"
-            )
-        if payload_codec_version is not None and (
-            expected_codec_version is None
-            or not 0 <= payload_codec_version <= expected_codec_version
-        ):
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 row payload codec stamp is unknown: "
-                f"{payload_codec_version!r}: {row_hash}"
-            )
         if key_scope:
             return _AdmittedStoredRow(
                 {
@@ -4835,6 +4852,62 @@ class PT1PersistentEquilibriumStore:
             if read_only_table is not None:
                 tables.append(read_only_table)
             for table in tables:
+                table_columns = set(_pt1_table_columns(conn, table))
+                missing_identity = _pt1_missing_columns(
+                    table_columns,
+                    ("artifact", "key_hash"),
+                )
+                if missing_identity:
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 bucket reader table is missing query columns: "
+                        f"fields={','.join(missing_identity)}: {table}"
+                    )
+                missing_indexes = _pt1_missing_columns(
+                    table_columns,
+                    (
+                        "physics_bucket_schema_version",
+                        "physics_bucket_sha256",
+                        "replay_scope_sha256",
+                        "physics_key_bytes",
+                    ),
+                )
+                if missing_indexes:
+                    rows = conn.execute(
+                        f"SELECT {_pt1_reader_projection(conn, table)} "
+                        f"FROM {table} WHERE artifact = ? ORDER BY key_hash",
+                        (artifact,),
+                    )
+                    for row in rows:
+                        admitted = _admit_stored_row(
+                            row,
+                            store_kind="pt1",
+                            artifact=artifact,
+                            admission_keys=(query_key,) if query_key is not None else (),
+                            validate_store_schema_version=True,
+                            validate_interpolation_domain=True,
+                            validate_physics_bucket_index=True,
+                            validate_unselected_ladder_indexes=False,
+                            strict_vapor_gate=self.strict_vapor_gate,
+                            scope="full",
+                        )
+                        assert admitted is not None
+                        if admitted.stale_payload_codec:
+                            continue
+                        entry = admitted.entry
+                        decoded = admitted.decoded_payload
+                        if (
+                            decoded is None
+                            or entry["physics_bucket_hash"] != physics_bucket_hash
+                            or entry["physics_bucket_key"]
+                            != _json_ready(physics_bucket_key)
+                            or _replay_scope_hash(entry["physics_bucket_key"])
+                            != _replay_scope_hash(physics_bucket_key)
+                        ):
+                            continue
+                        return (
+                            (entry, decoded) if return_decoded else entry
+                        )
+                    continue
                 rows = conn.execute(
                     query.format(
                         table=table,
@@ -4896,6 +4969,16 @@ class PT1PersistentEquilibriumStore:
             if read_only_table is not None:
                 tables.append(read_only_table)
             for table in tables:
+                table_columns = set(_pt1_table_columns(conn, table))
+                missing = _pt1_missing_columns(
+                    table_columns,
+                    ("artifact", "replay_scope_sha256", "key_hash"),
+                )
+                if missing:
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 interpolation reader table is missing query columns: "
+                        f"fields={','.join(missing)}: {table}"
+                    )
                 rows = conn.execute(
                     query.format(
                         table=table,
@@ -4904,12 +4987,6 @@ class PT1PersistentEquilibriumStore:
                     params,
                 )
                 for row in rows:
-                    row_hash = str(row["key_hash"])
-                    if exclude_key_hash is not None and row_hash == exclude_key_hash:
-                        continue
-                    if row_hash in seen_hashes:
-                        continue
-                    seen_hashes.add(row_hash)
                     admitted = _admit_stored_row(
                         row,
                         store_kind="pt1",
@@ -4924,6 +5001,12 @@ class PT1PersistentEquilibriumStore:
                         scope="full",
                     )
                     assert admitted is not None
+                    row_hash = str(row["key_hash"])
+                    if exclude_key_hash is not None and row_hash == exclude_key_hash:
+                        continue
+                    if row_hash in seen_hashes:
+                        continue
+                    seen_hashes.add(row_hash)
                     if admitted.stale_payload_codec:
                         continue
                     entry = admitted.entry
@@ -5012,6 +5095,22 @@ class PT1PersistentEquilibriumStore:
             best_decoded: Any = None
             best_sort: tuple[float, str] | None = None
             for table in tables:
+                table_columns = set(_pt1_table_columns(conn, table))
+                missing = _pt1_missing_columns(
+                    table_columns,
+                    (
+                        "artifact",
+                        "replay_scope_sha256",
+                        hash_column,
+                        distance_column,
+                        "key_hash",
+                    ),
+                )
+                if missing:
+                    raise PT1PersistentStoreCorrupt(
+                        "PT-1 ladder reader table is missing query columns: "
+                        f"fields={','.join(missing)}: {table}"
+                    )
                 rows = conn.execute(
                     query.format(
                         table=table,
@@ -5175,32 +5274,48 @@ class PT1PersistentEquilibriumStore:
             """
         )
         self._ensure_physics_bucket_columns(conn)
-        conn.execute(
-            f"""
-            CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_artifact
-            ON {PT1_EQUILIBRIUM_TABLE}(artifact)
-            """
-        )
-        conn.execute(
-            f"""
-            CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_engine_version
-            ON {PT1_EQUILIBRIUM_TABLE}(engine_version)
-            """
-        )
-        conn.execute(
-            f"""
-            CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_physics
-            ON {PT1_EQUILIBRIUM_TABLE}(
-                artifact,
-                physics_bucket_schema_version,
-                physics_bucket_sha256,
-                replay_scope_sha256
+        table_columns = set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
+        if "artifact" in table_columns:
+            conn.execute(
+                f"""
+                CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_artifact
+                ON {PT1_EQUILIBRIUM_TABLE}(artifact)
+                """
             )
-            """
-        )
+        if "engine_version" in table_columns:
+            conn.execute(
+                f"""
+                CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_engine_version
+                ON {PT1_EQUILIBRIUM_TABLE}(engine_version)
+                """
+            )
+        if {
+            "artifact",
+            "physics_bucket_schema_version",
+            "physics_bucket_sha256",
+            "replay_scope_sha256",
+        } <= table_columns:
+            conn.execute(
+                f"""
+                CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_physics
+                ON {PT1_EQUILIBRIUM_TABLE}(
+                    artifact,
+                    physics_bucket_schema_version,
+                    physics_bucket_sha256,
+                    replay_scope_sha256
+                )
+                """
+            )
         for rung_tag, _sig_figs in PHYSICS_BUCKET_ALL_LADDER_RUNGS:
             hash_column = _physics_ladder_hash_column(rung_tag)
             distance_column = _physics_ladder_distance_column(rung_tag)
+            if not {
+                "artifact",
+                "replay_scope_sha256",
+                hash_column,
+                distance_column,
+            } <= table_columns:
+                continue
             conn.execute(
                 f"""
                 CREATE INDEX IF NOT EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_{rung_tag}
@@ -5351,6 +5466,12 @@ class PT1PersistentEquilibriumStore:
             tables.append(read_only_table)
         for table in tables:
             table_columns = set(_pt1_table_columns(conn, table))
+            missing = _pt1_missing_columns(table_columns, ("key_hash",))
+            if missing:
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 exact reader table is missing query columns: "
+                    f"fields={','.join(missing)}: {table}"
+                )
             optional_index_columns = set(_pt1_physics_index_column_names())
             columns = tuple(
                 column
