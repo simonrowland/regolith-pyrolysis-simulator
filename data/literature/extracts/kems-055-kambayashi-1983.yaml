@@ -736,6 +736,13 @@ species:
         note: The composition and assemblage identify the condensed sample system; the measured ions are SiO+ and
           Mg+.
     - observation_id: kambayashi_1983_table2_sio2_activity_01
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.625 is outside the printed liquid-phase range x=0.448 to 0.565 at 1873 K (PDF page 2, published page 702, PDF index 1).'
+        origin: kambayashi_1983_table2_sio2_activity_01
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       experiment: kambayashi_1983_kems_mgo_sio2
       locator: &id001
@@ -759,12 +766,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -837,6 +844,13 @@ species:
         reference_state_as_printed: pure SiO2(s)
       regime: knudsen_effusion
     - observation_id: kambayashi_1983_table2_sio2_activity_02
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.569 is outside the printed liquid-phase range x=0.448 to 0.565 at 1873 K (PDF page 2, published page 702, PDF index 1).'
+        origin: kambayashi_1983_table2_sio2_activity_02
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       experiment: kambayashi_1983_kems_mgo_sio2
       locator: &id003
@@ -860,12 +874,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -961,12 +975,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -1062,12 +1076,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -1163,12 +1177,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -1264,12 +1278,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -1365,12 +1379,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -1466,12 +1480,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -1544,6 +1558,13 @@ species:
         reference_state_as_printed: pure SiO2(s)
       regime: knudsen_effusion
     - observation_id: kambayashi_1983_table2_sio2_activity_09
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.400 is outside the printed liquid-phase range x=0.448 to 0.565 at 1873 K (PDF page 2, published page 702, PDF index 1).'
+        origin: kambayashi_1983_table2_sio2_activity_09
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       experiment: kambayashi_1983_kems_mgo_sio2
       locator: &id017
@@ -1567,12 +1588,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -1645,6 +1666,13 @@ species:
         reference_state_as_printed: pure SiO2(s)
       regime: knudsen_effusion
     - observation_id: kambayashi_1983_table2_sio2_activity_10
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.448 to 0.565 at 1873 K (PDF page 2, published page 702, PDF index 1).'
+        origin: kambayashi_1983_table2_sio2_activity_10
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       experiment: kambayashi_1983_kems_mgo_sio2
       locator: &id019
@@ -1668,12 +1696,12 @@ species:
                 tag: value
                 value: cr
               polymorph:
-                tag: value
-                value: cristobalite_high
+                tag: unknown
+                reason: source does not state polymorph
             component_basis: SiO2
-        inferred: true
-        note: Pure SiO2 is cristobalite at 1873 K, above the cristobalite transition (~1743 K; JANAF phase transition
-          basis).
+        inferred: false
+        note: The paper states a pure SiO2(s) reference at 1873 K without naming its polymorph; high cristobalite is the JANAF
+          stable-crystal inference used at scoring time.
         locator:
           page: 4
           published_page: 704
@@ -1986,6 +2014,13 @@ species:
   MgO:
     observations:
     - observation_id: kambayashi_1983_table2_mgo_activity_01
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.625 is outside the printed liquid-phase range x=0.448 to 0.565 at 1873 K (PDF page 2, published page 702, PDF index 1).'
+        origin: kambayashi_1983_table2_mgo_activity_01
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       experiment: kambayashi_1983_kems_mgo_sio2
       locator: &id021
@@ -2076,6 +2111,13 @@ species:
         reference_state_as_printed: pure MgO(s)
       regime: knudsen_effusion
     - observation_id: kambayashi_1983_table2_mgo_activity_02
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.569 is outside the printed liquid-phase range x=0.448 to 0.565 at 1873 K (PDF page 2, published page 702, PDF index 1).'
+        origin: kambayashi_1983_table2_mgo_activity_02
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       experiment: kambayashi_1983_kems_mgo_sio2
       locator: &id022
@@ -2706,6 +2748,13 @@ species:
         reference_state_as_printed: pure MgO(s)
       regime: knudsen_effusion
     - observation_id: kambayashi_1983_table2_mgo_activity_09
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.400 is outside the printed liquid-phase range x=0.448 to 0.565 at 1873 K (PDF page 2, published page 702, PDF index 1).'
+        origin: kambayashi_1983_table2_mgo_activity_09
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       experiment: kambayashi_1983_kems_mgo_sio2
       locator: &id029
@@ -2796,6 +2845,13 @@ species:
         reference_state_as_printed: pure MgO(s)
       regime: knudsen_effusion
     - observation_id: kambayashi_1983_table2_mgo_activity_10
+      notices:
+      - kind: out_of_certified_band
+        affected_quantities:
+        - activity
+        reason: 'outside_published_liquid_phase_window: x(SiO2)=0.220 is outside the printed liquid-phase range x=0.448 to 0.565 at 1873 K (PDF page 2, published page 702, PDF index 1).'
+        origin: kambayashi_1983_table2_mgo_activity_10
+        band: outside_published_liquid_phase_window
       type: activity_coefficient
       experiment: kambayashi_1983_kems_mgo_sio2
       locator: &id030

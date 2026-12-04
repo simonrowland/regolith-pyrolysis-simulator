@@ -41,6 +41,8 @@ observations:
     page: 3
     figure: '1'
     section: Experimental methods
+    note: 'Holder quote: "with a Re wire (0.5 mm in diameter) inserted halfway through the charge" and "backed up by a graphite
+      disk with a 0.5-1 mm space between them"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   provenance:
     printed_phase: boiling_silicate_melt
@@ -704,7 +706,7 @@ observations:
     references: []
   provenance:
     printed_phase: boiling_chondritic_silicate_melt
-- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=92edb7792e6c
+- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=21827f8ef0b1
   experiment_id: 10.1186/s40645-020-00354-0::experiment::laser-boiling-series
   identity:
     quantity:
@@ -747,8 +749,33 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - NaO0.5
+          - '0.0084'
+        - - MgO
+          - '0.3519'
+        - - AlO1.5
+          - '0.034'
+        - - SiO2
+          - '0.3282'
+        - - KO0.5
+          - '0.0004'
+        - - CaO
+          - '0.0247'
+        - - TiO2
+          - '0.001'
+        - - CrO1.5
+          - '0.0039'
+        - - MnO
+          - '0.0015'
+        - - FeO
+          - '0.246'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -781,11 +808,19 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=21827f8ef0b1
   source_id: nakano-hashimoto-2020-bubbles-to-chondrites-i
   locator:
-    page: 6
+    page: 7
     table: '2'
+    note: 'Quote: Tmax cell "2177" and Heating Duration cell "34"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+    record: Run 103
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   point_conditions:
     temperature_K:
@@ -793,8 +828,10 @@ observations:
         tag: value
         value: '2450.15'
       locator:
-        page: 6
+        page: 7
         table: '2'
+        note: 'Quote: Tmax cell "2177" and Heating Duration cell "34"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+        record: Run 103
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -806,24 +843,74 @@ observations:
               tag: value
               value: '2177'
             locator:
-              page: 6
+              page: 7
               table: '2'
+              note: 'Quote: Tmax cell "2177" and Heating Duration cell "34"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+              record: Run 103
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
-              page: 6
+              page: 7
               table: '2'
+              note: 'Quote: Tmax cell "2177" and Heating Duration cell "34"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+              record: Run 103
         output_unit: K
         references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - NaO0.5
+            - '0.0084'
+          - - MgO
+            - '0.3519'
+          - - AlO1.5
+            - '0.034'
+          - - SiO2
+            - '0.3282'
+          - - KO0.5
+            - '0.0004'
+          - - CaO
+            - '0.0247'
+          - - TiO2
+            - '0.001'
+          - - CrO1.5
+            - '0.0039'
+          - - MnO
+            - '0.0015'
+          - - FeO
+            - '0.246'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 2
+        pdf_page_index: 1
+        table: '1'
+        note: 'Allende row; mol% of MOx as printed (NaO0.5 0.84, MgO 35.19, AlO1.5 3.40, SiO2 32.82, KO0.5 0.04, CaO 2.47,
+          TiO2 0.10, CrO1.5 0.39, MnO 0.15, FeO 24.60, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+    atmosphere:
+      state:
+        tag: value
+        value: 0.3Ar + 0.01H2 bar
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     heating_duration_s:
       state:
         tag: value
         value: '34'
       locator:
-        page: 6
+        page: 7
         table: '2'
+        note: 'Quote: Tmax cell "2177" and Heating Duration cell "34"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+        record: Run 103
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -834,15 +921,19 @@ observations:
           tag: value
           value: '23.1'
         locator:
-          page: 6
+          page: 7
           table: '2'
+          note: 'Quote: Tmax cell "2177" and Heating Duration cell "34"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+          record: Run 103
     - - factor
       - state:
           tag: value
           value: '100'
         locator:
-          page: 6
+          page: 7
           table: '2'
+          note: 'Quote: Tmax cell "2177" and Heating Duration cell "34"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+          record: Run 103
     output_unit: dimensionless
     references: []
   provenance:
@@ -852,7 +943,7 @@ observations:
       temperature_basis: Tmax
       heating_duration_s: 34
       mass_loss_basis: Mass loss includes sample, Re wire, and graphite disk; ? and >100 are retained as printed.
-- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2456.15:row=132:h=2055d939eaaa
+- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2456.15:row=132:h=41e3bd82b47f
   experiment_id: 10.1186/s40645-020-00354-0::experiment::laser-boiling-series
   identity:
     quantity:
@@ -895,8 +986,33 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - NaO0.5
+          - '0.0182'
+        - - MgO
+          - '0.3729'
+        - - AlO1.5
+          - '0.0288'
+        - - SiO2
+          - '0.4098'
+        - - KO0.5
+          - '0.0068'
+        - - CaO
+          - '0.0222'
+        - - TiO2
+          - '0.0078'
+        - - CrO1.5
+          - '0.0041'
+        - - MnO
+          - '0.0046'
+        - - FeO
+          - '0.1248'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -929,11 +1045,19 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2456.15:row=132:h=41e3bd82b47f
   source_id: nakano-hashimoto-2020-bubbles-to-chondrites-i
   locator:
     page: 6
     table: '2'
+    note: 'Quote: Tmax cell "2183" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+    record: Run 132
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   point_conditions:
     temperature_K:
@@ -943,6 +1067,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2183" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 132
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -956,6 +1082,8 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2183" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 132
         - - factor
           - state:
               tag: value
@@ -963,8 +1091,54 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2183" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 132
         output_unit: K
         references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - NaO0.5
+            - '0.0182'
+          - - MgO
+            - '0.3729'
+          - - AlO1.5
+            - '0.0288'
+          - - SiO2
+            - '0.4098'
+          - - KO0.5
+            - '0.0068'
+          - - CaO
+            - '0.0222'
+          - - TiO2
+            - '0.0078'
+          - - CrO1.5
+            - '0.0041'
+          - - MnO
+            - '0.0046'
+          - - FeO
+            - '0.1248'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 2
+        pdf_page_index: 1
+        table: '1'
+        note: 'Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2
+          0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+    atmosphere:
+      state:
+        tag: value
+        value: 0.3Ar + 0.01H2 bar
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     heating_duration_s:
       state:
         tag: value
@@ -972,6 +1146,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2183" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 132
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -984,6 +1160,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2183" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 132
     - - factor
       - state:
           tag: value
@@ -991,6 +1169,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2183" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 132
     output_unit: dimensionless
     references: []
   provenance:
@@ -1000,7 +1180,7 @@ observations:
       temperature_basis: Tmax
       heating_duration_s: 8
       mass_loss_basis: Mass loss includes sample, Re wire, and graphite disk; ? and >100 are retained as printed.
-- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2832.15:row=109:h=0b8744b8f21f
+- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2832.15:row=109:h=8cd6906ea395
   experiment_id: 10.1186/s40645-020-00354-0::experiment::laser-boiling-series
   identity:
     quantity:
@@ -1043,8 +1223,33 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - NaO0.5
+          - '0.0084'
+        - - MgO
+          - '0.3519'
+        - - AlO1.5
+          - '0.034'
+        - - SiO2
+          - '0.3282'
+        - - KO0.5
+          - '0.0004'
+        - - CaO
+          - '0.0247'
+        - - TiO2
+          - '0.001'
+        - - CrO1.5
+          - '0.0039'
+        - - MnO
+          - '0.0015'
+        - - FeO
+          - '0.246'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1077,11 +1282,19 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2832.15:row=109:h=8cd6906ea395
   source_id: nakano-hashimoto-2020-bubbles-to-chondrites-i
   locator:
-    page: 6
+    page: 7
     table: '2'
+    note: 'Quote: Tmax cell "2559" and Heating Duration cell "417"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+    record: Run 109
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   point_conditions:
     temperature_K:
@@ -1089,8 +1302,10 @@ observations:
         tag: value
         value: '2832.15'
       locator:
-        page: 6
+        page: 7
         table: '2'
+        note: 'Quote: Tmax cell "2559" and Heating Duration cell "417"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+        record: Run 109
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1102,24 +1317,74 @@ observations:
               tag: value
               value: '2559'
             locator:
-              page: 6
+              page: 7
               table: '2'
+              note: 'Quote: Tmax cell "2559" and Heating Duration cell "417"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+              record: Run 109
         - - factor
           - state:
               tag: value
               value: '273.15'
             locator:
-              page: 6
+              page: 7
               table: '2'
+              note: 'Quote: Tmax cell "2559" and Heating Duration cell "417"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+              record: Run 109
         output_unit: K
         references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - NaO0.5
+            - '0.0084'
+          - - MgO
+            - '0.3519'
+          - - AlO1.5
+            - '0.034'
+          - - SiO2
+            - '0.3282'
+          - - KO0.5
+            - '0.0004'
+          - - CaO
+            - '0.0247'
+          - - TiO2
+            - '0.001'
+          - - CrO1.5
+            - '0.0039'
+          - - MnO
+            - '0.0015'
+          - - FeO
+            - '0.246'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 2
+        pdf_page_index: 1
+        table: '1'
+        note: 'Allende row; mol% of MOx as printed (NaO0.5 0.84, MgO 35.19, AlO1.5 3.40, SiO2 32.82, KO0.5 0.04, CaO 2.47,
+          TiO2 0.10, CrO1.5 0.39, MnO 0.15, FeO 24.60, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+    atmosphere:
+      state:
+        tag: value
+        value: 0.3Ar + 0.01H2 bar
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     heating_duration_s:
       state:
         tag: value
         value: '417'
       locator:
-        page: 6
+        page: 7
         table: '2'
+        note: 'Quote: Tmax cell "2559" and Heating Duration cell "417"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+        record: Run 109
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1130,15 +1395,19 @@ observations:
           tag: value
           value: '53.1'
         locator:
-          page: 6
+          page: 7
           table: '2'
+          note: 'Quote: Tmax cell "2559" and Heating Duration cell "417"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+          record: Run 109
     - - factor
       - state:
           tag: value
           value: '100'
         locator:
-          page: 6
+          page: 7
           table: '2'
+          note: 'Quote: Tmax cell "2559" and Heating Duration cell "417"; crop SHA-256: 9208751eed492e680b4c33ebab2646b1760d24487d77131d1c246336152526c3'
+          record: Run 109
     output_unit: dimensionless
     references: []
   provenance:
@@ -1148,7 +1417,7 @@ observations:
       temperature_basis: Tmax
       heating_duration_s: 417
       mass_loss_basis: Mass loss includes sample, Re wire, and graphite disk; ? and >100 are retained as printed.
-- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2876.15:row=114:h=a5977a169539
+- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2876.15:row=114:h=e22593ecc1cf
   experiment_id: 10.1186/s40645-020-00354-0::experiment::laser-boiling-series
   identity:
     quantity:
@@ -1191,8 +1460,33 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - NaO0.5
+          - '0.0182'
+        - - MgO
+          - '0.3729'
+        - - AlO1.5
+          - '0.0288'
+        - - SiO2
+          - '0.4098'
+        - - KO0.5
+          - '0.0068'
+        - - CaO
+          - '0.0222'
+        - - TiO2
+          - '0.0078'
+        - - CrO1.5
+          - '0.0041'
+        - - MnO
+          - '0.0046'
+        - - FeO
+          - '0.1248'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1225,11 +1519,19 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2876.15:row=114:h=e22593ecc1cf
   source_id: nakano-hashimoto-2020-bubbles-to-chondrites-i
   locator:
     page: 6
     table: '2'
+    note: 'Quote: Tmax cell "2603" and Heating Duration cell "14"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+    record: Run 114
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   point_conditions:
     temperature_K:
@@ -1239,6 +1541,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2603" and Heating Duration cell "14"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 114
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1252,6 +1556,8 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2603" and Heating Duration cell "14"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 114
         - - factor
           - state:
               tag: value
@@ -1259,8 +1565,54 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2603" and Heating Duration cell "14"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 114
         output_unit: K
         references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - NaO0.5
+            - '0.0182'
+          - - MgO
+            - '0.3729'
+          - - AlO1.5
+            - '0.0288'
+          - - SiO2
+            - '0.4098'
+          - - KO0.5
+            - '0.0068'
+          - - CaO
+            - '0.0222'
+          - - TiO2
+            - '0.0078'
+          - - CrO1.5
+            - '0.0041'
+          - - MnO
+            - '0.0046'
+          - - FeO
+            - '0.1248'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 2
+        pdf_page_index: 1
+        table: '1'
+        note: 'Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2
+          0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+    atmosphere:
+      state:
+        tag: value
+        value: 0.3Ar + 0.01H2 bar
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     heating_duration_s:
       state:
         tag: value
@@ -1268,6 +1620,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2603" and Heating Duration cell "14"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 114
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1280,6 +1634,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2603" and Heating Duration cell "14"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 114
     - - factor
       - state:
           tag: value
@@ -1287,6 +1643,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2603" and Heating Duration cell "14"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 114
     output_unit: dimensionless
     references: []
   provenance:
@@ -1296,7 +1654,7 @@ observations:
       temperature_basis: Tmax
       heating_duration_s: 14
       mass_loss_basis: Mass loss includes sample, Re wire, and graphite disk; ? and >100 are retained as printed.
-- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2881.15:row=91:h=dd08badc9b5f
+- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2881.15:row=91:h=16bc3d7a6c32
   experiment_id: 10.1186/s40645-020-00354-0::experiment::laser-boiling-series
   identity:
     quantity:
@@ -1339,8 +1697,33 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - NaO0.5
+          - '0.0084'
+        - - MgO
+          - '0.3519'
+        - - AlO1.5
+          - '0.034'
+        - - SiO2
+          - '0.3282'
+        - - KO0.5
+          - '0.0004'
+        - - CaO
+          - '0.0247'
+        - - TiO2
+          - '0.001'
+        - - CrO1.5
+          - '0.0039'
+        - - MnO
+          - '0.0015'
+        - - FeO
+          - '0.246'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1373,11 +1756,19 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2881.15:row=91:h=16bc3d7a6c32
   source_id: nakano-hashimoto-2020-bubbles-to-chondrites-i
   locator:
     page: 6
     table: '2'
+    note: 'Quote: Tmax cell "2608" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+    record: Run 91
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   point_conditions:
     temperature_K:
@@ -1387,6 +1778,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2608" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 91
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1400,6 +1793,8 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2608" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 91
         - - factor
           - state:
               tag: value
@@ -1407,8 +1802,54 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2608" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 91
         output_unit: K
         references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - NaO0.5
+            - '0.0084'
+          - - MgO
+            - '0.3519'
+          - - AlO1.5
+            - '0.034'
+          - - SiO2
+            - '0.3282'
+          - - KO0.5
+            - '0.0004'
+          - - CaO
+            - '0.0247'
+          - - TiO2
+            - '0.001'
+          - - CrO1.5
+            - '0.0039'
+          - - MnO
+            - '0.0015'
+          - - FeO
+            - '0.246'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 2
+        pdf_page_index: 1
+        table: '1'
+        note: 'Allende row; mol% of MOx as printed (NaO0.5 0.84, MgO 35.19, AlO1.5 3.40, SiO2 32.82, KO0.5 0.04, CaO 2.47,
+          TiO2 0.10, CrO1.5 0.39, MnO 0.15, FeO 24.60, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+    atmosphere:
+      state:
+        tag: value
+        value: 0.3Ar + 0.01H2 bar
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     heating_duration_s:
       state:
         tag: value
@@ -1416,6 +1857,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2608" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 91
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1428,6 +1871,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2608" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 91
     - - factor
       - state:
           tag: value
@@ -1435,6 +1880,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2608" and Heating Duration cell "8"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 91
     output_unit: dimensionless
     references: []
   provenance:
@@ -1444,7 +1891,7 @@ observations:
       temperature_basis: Tmax
       heating_duration_s: 8
       mass_loss_basis: Mass loss includes sample, Re wire, and graphite disk; ? and >100 are retained as printed.
-- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2886.15:row=117:h=41f42b843679
+- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2886.15:row=117:h=3d7b0366959a
   experiment_id: 10.1186/s40645-020-00354-0::experiment::laser-boiling-series
   identity:
     quantity:
@@ -1487,8 +1934,33 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - NaO0.5
+          - '0.0182'
+        - - MgO
+          - '0.3729'
+        - - AlO1.5
+          - '0.0288'
+        - - SiO2
+          - '0.4098'
+        - - KO0.5
+          - '0.0068'
+        - - CaO
+          - '0.0222'
+        - - TiO2
+          - '0.0078'
+        - - CrO1.5
+          - '0.0041'
+        - - MnO
+          - '0.0046'
+        - - FeO
+          - '0.1248'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1521,11 +1993,19 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2886.15:row=117:h=3d7b0366959a
   source_id: nakano-hashimoto-2020-bubbles-to-chondrites-i
   locator:
     page: 6
     table: '2'
+    note: 'Quote: Tmax cell "2613" and Heating Duration cell "31"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+    record: Run 117
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   point_conditions:
     temperature_K:
@@ -1535,6 +2015,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2613" and Heating Duration cell "31"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 117
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1548,6 +2030,8 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2613" and Heating Duration cell "31"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 117
         - - factor
           - state:
               tag: value
@@ -1555,8 +2039,54 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2613" and Heating Duration cell "31"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 117
         output_unit: K
         references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - NaO0.5
+            - '0.0182'
+          - - MgO
+            - '0.3729'
+          - - AlO1.5
+            - '0.0288'
+          - - SiO2
+            - '0.4098'
+          - - KO0.5
+            - '0.0068'
+          - - CaO
+            - '0.0222'
+          - - TiO2
+            - '0.0078'
+          - - CrO1.5
+            - '0.0041'
+          - - MnO
+            - '0.0046'
+          - - FeO
+            - '0.1248'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 2
+        pdf_page_index: 1
+        table: '1'
+        note: 'Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2
+          0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+    atmosphere:
+      state:
+        tag: value
+        value: 0.3Ar + 0.01H2 bar
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     heating_duration_s:
       state:
         tag: value
@@ -1564,6 +2094,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2613" and Heating Duration cell "31"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 117
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1576,6 +2108,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2613" and Heating Duration cell "31"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 117
     - - factor
       - state:
           tag: value
@@ -1583,6 +2117,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2613" and Heating Duration cell "31"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 117
     output_unit: dimensionless
     references: []
   provenance:
@@ -1592,7 +2128,7 @@ observations:
       temperature_basis: Tmax
       heating_duration_s: 31
       mass_loss_basis: Mass loss includes sample, Re wire, and graphite disk; ? and >100 are retained as printed.
-- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2968.15:row=123:h=a8d34fea191f
+- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2968.15:row=123:h=7084d808c84d
   experiment_id: 10.1186/s40645-020-00354-0::experiment::laser-boiling-series
   identity:
     quantity:
@@ -1635,8 +2171,33 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - NaO0.5
+          - '0.0182'
+        - - MgO
+          - '0.3729'
+        - - AlO1.5
+          - '0.0288'
+        - - SiO2
+          - '0.4098'
+        - - KO0.5
+          - '0.0068'
+        - - CaO
+          - '0.0222'
+        - - TiO2
+          - '0.0078'
+        - - CrO1.5
+          - '0.0041'
+        - - MnO
+          - '0.0046'
+        - - FeO
+          - '0.1248'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1669,11 +2230,19 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2968.15:row=123:h=7084d808c84d
   source_id: nakano-hashimoto-2020-bubbles-to-chondrites-i
   locator:
     page: 6
     table: '2'
+    note: 'Quote: Tmax cell "2695" and Heating Duration cell "140"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+    record: Run 123
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   point_conditions:
     temperature_K:
@@ -1683,6 +2252,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2695" and Heating Duration cell "140"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 123
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1696,6 +2267,8 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2695" and Heating Duration cell "140"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 123
         - - factor
           - state:
               tag: value
@@ -1703,8 +2276,54 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2695" and Heating Duration cell "140"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 123
         output_unit: K
         references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - NaO0.5
+            - '0.0182'
+          - - MgO
+            - '0.3729'
+          - - AlO1.5
+            - '0.0288'
+          - - SiO2
+            - '0.4098'
+          - - KO0.5
+            - '0.0068'
+          - - CaO
+            - '0.0222'
+          - - TiO2
+            - '0.0078'
+          - - CrO1.5
+            - '0.0041'
+          - - MnO
+            - '0.0046'
+          - - FeO
+            - '0.1248'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 2
+        pdf_page_index: 1
+        table: '1'
+        note: 'Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2
+          0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+    atmosphere:
+      state:
+        tag: value
+        value: 0.3Ar + 0.01H2 bar
+      locator:
+        page: 3
+        section: Apparatus
+        note: 'Quote: "total pressure of 0.3 bar (Ar 0.3 bar; H2 0.01 bar)"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
     heating_duration_s:
       state:
         tag: value
@@ -1712,6 +2331,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2695" and Heating Duration cell "140"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 123
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1724,6 +2345,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2695" and Heating Duration cell "140"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 123
     - - factor
       - state:
           tag: value
@@ -1731,6 +2354,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2695" and Heating Duration cell "140"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 123
     output_unit: dimensionless
     references: []
   provenance:
@@ -1740,7 +2365,7 @@ observations:
       temperature_basis: Tmax
       heating_duration_s: 140
       mass_loss_basis: Mass loss includes sample, Re wire, and graphite disk; ? and >100 are retained as printed.
-- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=3072.15:row=138:h=f4536906b450
+- observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=3072.15:row=138:h=7ad0b0c84e52
   experiment_id: 10.1186/s40645-020-00354-0::experiment::laser-boiling-series
   identity:
     quantity:
@@ -1783,8 +2408,33 @@ observations:
       tag: unknown
       reason: no reservoir mapped from source
     composition:
-      tag: unknown
-      reason: no composition mapped from source
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - NaO0.5
+          - '0.0182'
+        - - MgO
+          - '0.3729'
+        - - AlO1.5
+          - '0.0288'
+        - - SiO2
+          - '0.4098'
+        - - KO0.5
+          - '0.0068'
+        - - CaO
+          - '0.0222'
+        - - TiO2
+          - '0.0078'
+        - - CrO1.5
+          - '0.0041'
+        - - MnO
+          - '0.0046'
+        - - FeO
+          - '0.1248'
+        amount_basis: mole_fraction
+        proxy_flag: initial_charge_only
+        input_provenance: printed_starting_bulk
     fO2_Pa:
       tag: unknown
       reason: no fO2_Pa mapped from source
@@ -1817,11 +2467,19 @@ observations:
   admission:
     status: pending
     reason: no observation admission_status mapped from source
-  notices: []
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - mass_loss_fraction
+    reason: 'source_internally_inconsistent: composition_role=initial_charge_only: composition = printed initial charge; run
+      composition evolves during vaporization'
+    origin: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=3072.15:row=138:h=7ad0b0c84e52
   source_id: nakano-hashimoto-2020-bubbles-to-chondrites-i
   locator:
     page: 6
     table: '2'
+    note: 'Quote: Tmax cell "2799"; Heating Duration cell "24"; Ambient Gas cell "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+    record: Run 138
   read_from: pdf:nakano-hashimoto-2020-bubbles-to-chondrites-i
   point_conditions:
     temperature_K:
@@ -1831,6 +2489,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2799"; Heating Duration cell "24"; Ambient Gas cell "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 138
       inference:
         relation: celsius_to_kelvin
         inputs:
@@ -1844,6 +2504,8 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2799"; Heating Duration cell "24"; Ambient Gas cell "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 138
         - - factor
           - state:
               tag: value
@@ -1851,8 +2513,55 @@ observations:
             locator:
               page: 6
               table: '2'
+              note: 'Quote: Tmax cell "2799"; Heating Duration cell "24"; Ambient Gas cell "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+              record: Run 138
         output_unit: K
         references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - NaO0.5
+            - '0.0182'
+          - - MgO
+            - '0.3729'
+          - - AlO1.5
+            - '0.0288'
+          - - SiO2
+            - '0.4098'
+          - - KO0.5
+            - '0.0068'
+          - - CaO
+            - '0.0222'
+          - - TiO2
+            - '0.0078'
+          - - CrO1.5
+            - '0.0041'
+          - - MnO
+            - '0.0046'
+          - - FeO
+            - '0.1248'
+          amount_basis: mole_fraction
+          proxy_flag: initial_charge_only
+          input_provenance: printed_starting_bulk
+      locator:
+        page: 2
+        pdf_page_index: 1
+        table: '1'
+        note: 'Lsil row; mol% of MOx as printed (NaO0.5 1.82, MgO 37.29, AlO1.5 2.88, SiO2 40.98, KO0.5 0.68, CaO 2.22, TiO2
+          0.78, CrO1.5 0.41, MnO 0.46, FeO 12.48, Total 100); quote: "The bulk chemical compositions of starting materials
+          (mol%)"; stored as mole_fraction by /100 unit conversion only; not renormalised; rendered page crop SHA-256: 6f6b06a94147a531629176b4b0fa48b03ce2bc78d6ccb81b98c9c854451423cd'
+    atmosphere:
+      state:
+        tag: value
+        value: 0.3Ar bar
+      locator:
+        page: 6
+        table: '2'
+        note: 'Ambient Gas (bar) cell reads "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 138
     heating_duration_s:
       state:
         tag: value
@@ -1860,6 +2569,8 @@ observations:
       locator:
         page: 6
         table: '2'
+        note: 'Quote: Tmax cell "2799"; Heating Duration cell "24"; Ambient Gas cell "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+        record: Run 138
   derivation:
     relation: percent_to_fraction
     inputs:
@@ -1872,6 +2583,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2799"; Heating Duration cell "24"; Ambient Gas cell "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 138
     - - factor
       - state:
           tag: value
@@ -1879,6 +2592,8 @@ observations:
         locator:
           page: 6
           table: '2'
+          note: 'Quote: Tmax cell "2799"; Heating Duration cell "24"; Ambient Gas cell "0.3Ar"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+          record: Run 138
     output_unit: dimensionless
     references: []
   provenance:

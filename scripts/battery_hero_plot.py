@@ -115,6 +115,7 @@ from simulator.battery.score import (  # noqa: E402
     _battery_hero_fingerprint_band,
     _battery_hero_minor_foulant_facets,
     _flagged_payload_strata,
+    _has_band_preserved_unverified_apparatus_flag,
     _battery_hero_sio2_mole_fraction,
     _battery_hero_create_fingerprint_values,
     _battery_hero_sweet_spot_bin_indices,
@@ -991,6 +992,10 @@ def read_scores(
                     if row.get("kind") != "battery_store_stamp":
                         raise ValueError(f"{path}: line 1 is not a battery_store_stamp")
                     stamp = row
+                    continue
+                if _has_band_preserved_unverified_apparatus_flag(
+                    row.get("notices") or ()
+                ):
                     continue
 
                 engine = _engine_name(row)

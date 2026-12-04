@@ -1378,8 +1378,14 @@ def test_uncalibrated_kems_residual_matches_between_oxygen_balance_engines() -> 
     )
 
     experiment = F.kems_experiment(kn=None, calibrated=False)
-    reference = _uncalibrated_kems_partial_row(
-        experiment, "uncalibrated-kems-engine-parity", Decimal("10")
+    reference = replace(
+        _uncalibrated_kems_partial_row(
+            experiment, "uncalibrated-kems-engine-parity", Decimal("10")
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="± 0.01 Pa",
+        ),
     )
     context = _context(F.work(), experiment, reference, review="reviewed")
     residuals = {
@@ -1401,13 +1407,23 @@ def test_uncalibrated_kems_residual_matches_between_oxygen_balance_engines() -> 
     ) == internal_analytical
     assert openimcc.notices == internal_analytical.notices
     assert openimcc.numeric == internal_analytical.numeric
-    assert openimcc.status is internal_analytical.status is ResidualStatus.NO_BAND
+    assert openimcc.status is internal_analytical.status is ResidualStatus.MISMATCH
     assert openimcc.score_eligible is internal_analytical.score_eligible is False
     assert openimcc.numeric is not None
-    assert openimcc.numeric.decision_band is None
+    assert openimcc.numeric.decision_band is not None
     assert internal_analytical.numeric is not None
-    assert internal_analytical.numeric.decision_band is None
-    # d-274 preserves both the calibration and in-cell apparatus flags per engine.
+    assert internal_analytical.numeric.decision_band is not None
+    assert any(
+        notice.kind is NoticeKind.INPUT_OMITTED
+        and notice.reason == "uncertainty_confidence_level_assumed_1sigma"
+        for notice in openimcc.notices
+    )
+    assert any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith("apparatus_unverified:")
+        for notice in openimcc.notices
+    )
+    # d-055/d-488 preserve both apparatus reasons and their printed band.
     assert flagged_strata(openimcc.notices) == (
         FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
@@ -2843,8 +2859,9 @@ def test_malformed_candidate_composition_shapes_have_typed_gate_details(
 
 
 def test_kems_inter_source_catalog_excludes_uncalibrated_pressures(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
 ) -> None:
+    import simulator.battery.score as score_module
     from simulator.battery.score import _source_band_catalog
 
     experiment = F.kems_experiment("calibrated-kems")
@@ -2943,6 +2960,79 @@ def test_kems_inter_source_catalog_excludes_uncalibrated_pressures(
         for notice in bad_residual.notices
     )
 
+    def assert_no_borrowed_band(residual) -> None:
+        assert residual.status is ResidualStatus.NO_BAND
+        assert residual.numeric is not None
+        assert residual.numeric.decision_band is None
+
+    original_compile = score_module._compile_residual_with_lineage
+
+    def let_derived_band_through(reference, *args, **kwargs):
+        residual, candidate = original_compile(reference, *args, **kwargs)
+        if (
+            reference.observation_id == uncalibrated_row.observation_id
+            and residual.numeric is not None
+        ):
+            numeric = replace(residual.numeric, decision_band=calibrated_band)
+            residual = replace(
+                residual,
+                numeric=numeric,
+                status=score_module.match_status(numeric),
+            )
+        return residual, candidate
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_module,
+            "_compile_residual_with_lineage",
+            let_derived_band_through,
+        )
+        mutated_residuals, _ = score_store(
+            mixed_context,
+            engines=(Engine.INTERNAL_ANALYTICAL,),
+            rail=Rail.VAPOUR,
+            predict=_partial_prediction,
+        )
+    mutated_bad_residual = next(
+        row
+        for row in mutated_residuals
+        if row.reference == uncalibrated_row.observation_id
+    )
+    assert mutated_bad_residual.numeric is not None
+    assert mutated_bad_residual.numeric.decision_band == calibrated_band
+    with pytest.raises(AssertionError):
+        assert_no_borrowed_band(mutated_bad_residual)
+
+    printed_row = replace(
+        uncalibrated_row,
+        observation_id="uncalibrated-kems-pressure-printed",
+        source_id="uncalibrated-source-printed",
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="± 0.01 Pa",
+        ),
+    )
+    printed_context = context_for(
+        (*rows, printed_row),
+        {
+            experiment.experiment_id: experiment,
+            uncalibrated_experiment.experiment_id: uncalibrated_experiment,
+        },
+    )
+    printed_residuals, _ = score_store(
+        printed_context,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        rail=Rail.VAPOUR,
+        predict=_partial_prediction,
+    )
+    printed_residual = next(
+        row for row in printed_residuals if row.reference == printed_row.observation_id
+    )
+    assert printed_residual.numeric is not None
+    assert printed_residual.numeric.decision_band is not None
+    assert printed_residual.numeric.decision_band.band_basis == "row_printed"
+    assert printed_residual.score_eligible is False
+
     assert mixed_bands == calibrated_bands
     assert next(iter(mixed_bands.values())).value == Decimal(
         "1.452923475835081740375596191"
@@ -2968,6 +3058,65 @@ def test_kems_inter_source_catalog_excludes_uncalibrated_pressures(
         uncalibrated_context, {}
     )
     assert uncalibrated_bands == {}
+
+
+def test_ungrounded_knudsen_nonpressure_rows_still_donate_source_band(
+    tmp_path: Path,
+) -> None:
+    from simulator.battery.score import _source_band_catalog
+
+    tabulation = F.tabulation_experiment("tabulated-delta-g")
+    ungrounded_kems = F.kems_experiment(
+        "ungrounded-kems-delta-g", kn=None, calibrated=False
+    )
+    identity = F.oxide_identity("CaO", Phase.L, T_K=Decimal("1200"))
+    rows = (
+        F.observation(
+            "tabulated-delta-g-a",
+            tabulation.experiment_id,
+            identity,
+            Decimal("10"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="delta-g-source-a",
+        ),
+        F.observation(
+            "tabulated-delta-g-b",
+            tabulation.experiment_id,
+            identity,
+            Decimal("20"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="delta-g-source-b",
+        ),
+        F.observation(
+            "ungrounded-kems-delta-g",
+            ungrounded_kems.experiment_id,
+            identity,
+            Decimal("15"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="ungrounded-kems-source",
+        ),
+    )
+    work = F.work()
+    context = ScoreContext(
+        works={work.work_id: work},
+        experiments={
+            tabulation.experiment_id: tabulation,
+            ungrounded_kems.experiment_id: ungrounded_kems,
+        },
+        observations={row.observation_id: row for row in rows},
+        extract_review={row.source_id: "reviewed" for row in rows},
+        hostname="test",
+        root=tmp_path,
+    )
+
+    bands, records, _no_band_reasons = _source_band_catalog(context, {})
+
+    assert len(bands) == 1
+    assert records[0]["source_ids"] == [
+        "delta-g-source-a",
+        "delta-g-source-b",
+        "ungrounded-kems-source",
+    ]
 
 
 @pytest.mark.parametrize(
@@ -3092,6 +3241,89 @@ def test_kems_band_populations_exclude_all_ungrounded_calibrations(
         mixed_pressure_band == calibrated_pressure_band,
         mixed_catalog == calibrated_catalog,
     ) == (True, True), calibration_path
+
+
+@pytest.mark.parametrize(
+    "reason",
+    (
+        "calibration_not_grounded: no calibration is recorded",
+        "method_unknown: published pressure series has no stated method",
+        "apparatus_unverified: geometry is not verified",
+    ),
+)
+def test_preserved_uapp_partial_pressure_does_not_donate_to_store_band(
+    reason: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.score as score_module
+    from simulator.battery.score import derive_kems_partial_pressure_band
+
+    experiment = F.kems_experiment("ruled-uapp-kems")
+    identity = replace(
+        _partial_identity(),
+        total_pressure_Pa=State.of(Decimal("1e-6")),
+    )
+    printed_error = Uncertainty(
+        kind=UncertaintyKind.PRINTED,
+        verbatim="10% pressure error",
+    )
+    clean_rows = tuple(
+        replace(
+            F.observation(
+                f"clean-kems-{index}",
+                experiment.experiment_id,
+                identity,
+                Decimal(value),
+                evidence=EvidenceClass.MEASURED_DIRECT,
+                source_id=f"clean-kems-{index}",
+            ),
+            uncertainty=printed_error,
+        )
+        for index, value in enumerate(("10", "100"))
+    )
+    preserved = replace(
+        F.observation(
+            "ruled-uapp-kems-row",
+            experiment.experiment_id,
+            identity,
+            Decimal("1000"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
+            source_id="ruled-uapp-kems-source",
+            notices=(
+                Notice(
+                    kind=NoticeKind.UNVERIFIED_APPARATUS,
+                    affected_quantities=(Quantity.P_PARTIAL,),
+                    reason=reason,
+                    origin="ruled-uapp-kems-row",
+                ),
+            ),
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="100% pressure error",
+        ),
+    )
+    experiments = {experiment.experiment_id: experiment}
+    clean_band = derive_kems_partial_pressure_band(
+        {row.observation_id: row for row in clean_rows}, experiments
+    )
+    with_preserved = {
+        row.observation_id: row for row in (*clean_rows, preserved)
+    }
+    assert clean_band is not None
+    assert derive_kems_partial_pressure_band(with_preserved, experiments) == clean_band
+
+    # Mutation probe: removing the shared apparatus-stratum result admits this
+    # wider printed envelope and changes the store-wide band.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_module,
+            "_observation_flagged_strata",
+            lambda *_args, **_kwargs: (),
+        )
+        mutated = derive_kems_partial_pressure_band(with_preserved, experiments)
+        with pytest.raises(AssertionError):
+            assert mutated == clean_band
 
 
 def test_uncalibrated_kems_partial_pressure_is_excluded_from_band_population() -> None:
@@ -6185,6 +6417,240 @@ def test_uncalibrated_kems_activity_uses_calibration_not_grounded_stratum(
 
 
 @pytest.mark.parametrize(
+    ("reason", "calibrated", "stratum"),
+    (
+        (
+            "calibration_not_grounded: test has no calibration",
+            False,
+            "calibration-not-grounded",
+        ),
+        ("method_unknown: test method is missing", True, "unverified-apparatus"),
+        (
+            "apparatus_unverified: geometry is missing",
+            True,
+            "unverified-apparatus",
+        ),
+    ),
+)
+def test_ruled_unverified_apparatus_band_is_flagged_and_out_of_all_headlines(
+    monkeypatch: pytest.MonkeyPatch,
+    reason: str,
+    calibrated: bool,
+    stratum: str,
+) -> None:
+    import simulator.battery.score as score_module
+    from simulator.battery.score import flagged_strata, flagged_stratum_rows, headline_rows
+
+    experiment = F.kems_experiment(calibrated=calibrated)
+    flagged_notice = Notice(
+        kind=NoticeKind.UNVERIFIED_APPARATUS,
+        affected_quantities=(Quantity.P_PARTIAL,),
+        reason=reason,
+        origin="ruled-uapp-band",
+    )
+    reference = replace(
+        _uncalibrated_kems_partial_row(
+            experiment, "ruled-uapp-band", Decimal("1")
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="± 0.01 Pa",
+        ),
+    )
+    context = _context(F.work(), experiment, reference, review="reviewed")
+    prediction = replace(
+        _partial_prediction(Engine.INTERNAL_ANALYTICAL, reference),
+        value=Decimal("1.015"),
+    )
+    if not reason.startswith("calibration_not_grounded:"):
+        monkeypatch.setattr(
+            score_module,
+            "_flagged_stratum_notices",
+            lambda *_args, **_kwargs: (flagged_notice,),
+        )
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+        comparison_ids={reference.observation_id},
+        prediction=prediction,
+    )
+
+    def assert_preserved_row(row):
+        assert row.status is ResidualStatus.MATCH
+        assert row.numeric is not None
+        assert row.numeric.decision_band is not None
+        assert flagged_strata(row.notices) == (stratum,)
+
+    assert_preserved_row(residual)
+    assert residual not in score_module._measured_residuals([residual], context)
+    assert {
+        row["stratum"]: row["n"]
+        for row in flagged_stratum_rows(
+            (residual,), engines=(Engine.INTERNAL_ANALYTICAL,)
+        )
+    } == {stratum: 1}
+
+    def headline_n(tier, headline_context):
+        return next(
+            row["n"]
+            for row in headline_rows(
+                (residual,),
+                context=headline_context,
+                tier=tier,
+                engines=(Engine.INTERNAL_ANALYTICAL,),
+            )
+            if row["rail"] == residual.rail.value
+        )
+
+    compilation_context = replace(
+        context,
+        origins={reference.observation_id: "compilations-test/ruled-uapp.yaml"},
+    )
+    assert headline_n("measured", context) == 0
+    assert headline_n("compilation", compilation_context) == 0
+    assert headline_n("all_numeric", context) == 0
+
+    # Mutation probe: deleting d-055/d-488 preservation voids the printed band.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_module,
+            "_is_band_preserved_unverified_apparatus_notice",
+            lambda _notice: False,
+        )
+        mutated, _candidate = compile_residual(
+            reference,
+            Engine.INTERNAL_ANALYTICAL,
+            context=context,
+            comparison_ids={reference.observation_id},
+            prediction=prediction,
+        )
+        with pytest.raises(AssertionError):
+            assert_preserved_row(mutated)
+
+    # Mutation probe: losing the flagged class admits a preserved row to the
+    # measured and compilation headlines.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_module,
+            "_classify_flagged_notice_facts",
+            lambda _notices: (),
+        )
+        with pytest.raises(AssertionError):
+            assert headline_n("measured", context) == 0
+        with pytest.raises(AssertionError):
+            assert headline_n("compilation", compilation_context) == 0
+
+    # Mutation probe: the all-numeric headline has the same flagged holdout.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_module,
+            "_has_band_preserved_unverified_apparatus_flag",
+            lambda _notices: False,
+        )
+        with pytest.raises(AssertionError):
+            assert headline_n("all_numeric", context) == 0
+
+
+@pytest.mark.parametrize(
+    ("kind", "reason"),
+    (
+        (
+            NoticeKind.SOURCE_DISAGREEMENT,
+            "sources disagree on the partial pressure",
+        ),
+        (
+            NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
+            "composition_from_sample_catalog: test source",
+        ),
+    ),
+)
+def test_unruled_band_gating_notice_still_voids_preserved_apparatus_band(
+    monkeypatch: pytest.MonkeyPatch,
+    kind: NoticeKind,
+    reason: str,
+) -> None:
+    import simulator.battery.score as score_module
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_CATALOGUE_COMPOSITION,
+        FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        flagged_strata,
+    )
+
+    experiment = F.kems_experiment(kn=Decimal("20"), calibrated=True)
+    reference = replace(
+        _uncalibrated_kems_partial_row(
+            experiment, "unruled-kems-apparatus", Decimal("1")
+        ),
+        uncertainty=Uncertainty(
+            kind=UncertaintyKind.PRINTED,
+            verbatim="± 0.01 Pa",
+        ),
+    )
+    preserved_notice = Notice(
+        kind=NoticeKind.UNVERIFIED_APPARATUS,
+        affected_quantities=(Quantity.P_PARTIAL,),
+        reason="apparatus_unverified:geometry is not verified",
+        origin="unruled-kems-apparatus",
+    )
+    voiding_notice = Notice(
+        kind=kind,
+        affected_quantities=(Quantity.P_PARTIAL,),
+        reason=reason,
+        origin="unruled-kems-apparatus",
+    )
+    monkeypatch.setattr(
+        score_module,
+        "_flagged_stratum_notices",
+        lambda *_args, **_kwargs: (preserved_notice, voiding_notice),
+    )
+    residual, _candidate = _compile(
+        reference,
+        experiment,
+        replace(
+            _partial_prediction(Engine.INTERNAL_ANALYTICAL, reference),
+            value=Decimal("1.015"),
+        ),
+        review="reviewed",
+    )
+
+    assert residual.status is ResidualStatus.NO_BAND
+    assert residual.refusal is None
+    assert residual.numeric is not None
+    assert residual.numeric.decision_band is None
+    expected_strata = (FLAGGED_STRATUM_UNVERIFIED_APPARATUS,)
+    if kind is NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG:
+        expected_strata += (FLAGGED_STRATUM_CATALOGUE_COMPOSITION,)
+    assert flagged_strata(residual.notices) == expected_strata
+    assert any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith("apparatus_unverified:")
+        for notice in residual.notices
+    )
+
+    # Mutation probe: removing the unruled kind restores the d-488 verdict.
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_module,
+            "_flagged_stratum_notices",
+            lambda *_args, **_kwargs: (preserved_notice,),
+        )
+        preserved, _candidate = _compile(
+            reference,
+            experiment,
+            replace(
+                _partial_prediction(Engine.INTERNAL_ANALYTICAL, reference),
+                value=Decimal("1.015"),
+            ),
+            review="reviewed",
+        )
+        assert preserved.status is ResidualStatus.MATCH
+        assert preserved.numeric is not None
+        assert preserved.numeric.decision_band is not None
+
+
+@pytest.mark.parametrize(
     "quantity", (Quantity.ACTIVITY, Quantity.ACTIVITY_COEFFICIENT)
 )
 def test_kems_activity_pressure_sum_over_limit_still_refuses(
@@ -7842,6 +8308,8 @@ def test_e15_report_rows_cover_three_stolyarova_sources() -> None:
         "series",
         "x_axis",
         "expected_n",
+        "expected_excluded_n",
+        "expected_excluded_ids",
         "expected_slope",
         "expected_population",
     ),
@@ -7851,9 +8319,25 @@ def test_e15_report_rows_cover_three_stolyarova_sources() -> None:
             "kems-053-stolyarova-1991",
             "stolyarova_1991_ca_partial_pressure_1993k_complete_evaporation",
             "x(SiO2)",
-            6,
-            Decimal("-7.33"),
-            "contested",
+            0,
+            11,
+            frozenset(
+                {
+                    "h=152b6c6f5a56",
+                    "h=1bfd4b1639bf",
+                    "h=282ee65d0821",
+                    "h=768e0d005467",
+                    "h=85597494691b",
+                    "h=8d2f4121b757",
+                    "h=94e8ffc1182a",
+                    "h=a6caa72e31a2",
+                    "h=d12cc8ef719b",
+                    "h=dabddbc4ea29",
+                    "h=f9affe9e9d30",
+                }
+            ),
+            None,
+            None,
         ),
         # Table 2 oxygen is measured_reduced (author reduction of KEMS
         # currents, Eq. (5), p. 688). The printed-cell-pO slope is 2.33;
@@ -7865,10 +8349,13 @@ def test_e15_report_rows_cover_three_stolyarova_sources() -> None:
             "stolyarova_1995_ca_partial_pressure_table2",
             "x(CaO)",
             8,
+            0,
+            frozenset(),
             Decimal("2.33"),
             "liquid",
         ),
     ),
+    ids=("stolyarova-1991", "stolyarova-1995"),
 )
 def test_e15_production_accumulator_pins_stolyarova_pca(
     tmp_path: Path,
@@ -7877,8 +8364,10 @@ def test_e15_production_accumulator_pins_stolyarova_pca(
     series: str,
     x_axis: str,
     expected_n: int,
-    expected_slope: Decimal,
-    expected_population: str,
+    expected_excluded_n: int,
+    expected_excluded_ids: frozenset[str],
+    expected_slope: Decimal | None,
+    expected_population: str | None,
 ) -> None:
     from simulator.battery import score as score_mod
     from simulator.battery.score import _ScorePayloadAccumulator
@@ -7890,6 +8379,41 @@ def test_e15_production_accumulator_pins_stolyarova_pca(
         payloads, context=context, engines=(Engine.OPENIMCC,)
     )
     _assert_no_model_derived_e15_points(residuals, context)
+    if expected_n == 0:
+        source_rows = [
+            row
+            for row in residuals
+            if (observation := context.observations.get(row.reference)) is not None
+            and observation.source_id == source
+            and series in observation.observation_id
+            and row.numeric is not None
+        ]
+        # Table Ia (PDF p. 2 / published p. 3711) prints 11 complete-evaporation
+        # Ca pressure points, each with a row uncertainty. The five rows
+        # h=152b6c6f5a56, h=768e0d005467, h=94e8ffc1182a,
+        # h=a6caa72e31a2 and h=d12cc8ef719b were previously liquid E15 points;
+        # d-488 holds them out because the unprinted in-cell total-pressure sum
+        # gives every point the ruled apparatus flag. The other six remain
+        # independently flagged for the contested liquidus position.
+        assert len(source_rows) == expected_excluded_n
+        assert {
+            row.reference.rsplit(":", 1)[-1] for row in source_rows
+        } == expected_excluded_ids
+        assert all(
+            score_mod._has_band_preserved_unverified_apparatus_flag(row.notices)
+            for row in source_rows
+        )
+        assert all(
+            row.numeric is not None
+            and row.numeric.decision_band is not None
+            and row.numeric.decision_band.band_basis == "row_printed"
+            for row in source_rows
+        )
+        assert not any(
+            point.source == source and point.series == series
+            for point in aggregate.e15_points
+        )
+        return
     shape = next(
         row
         for row in score_mod._e15_level_shape_rows(aggregate.e15_points)
@@ -8039,7 +8563,18 @@ def _assert_no_model_derived_e15_points(
             assert not quoted_oxygen
 
 
-def test_e15_production_accumulator_uses_exact_residual_predicate() -> None:
+@pytest.mark.parametrize(
+    "preserved_apparatus_reason",
+    (
+        "calibration_not_grounded: no calibration is recorded",
+        "method_unknown: method is not stated",
+        "apparatus_unverified: geometry is not verified",
+    ),
+)
+def test_e15_production_accumulator_uses_exact_residual_predicate(
+    monkeypatch: pytest.MonkeyPatch,
+    preserved_apparatus_reason: str,
+) -> None:
     from simulator.battery import score as score_mod
     from simulator.battery.enums import MEASURED_EVIDENCE
     from simulator.battery.score import _ScorePayloadAccumulator
@@ -8054,6 +8589,7 @@ def test_e15_production_accumulator_uses_exact_residual_predicate() -> None:
         status: ResidualStatus = ResidualStatus.NO_BAND,
         numeric: bool = True,
         notice: NoticeKind | None = None,
+        preserved_apparatus_reason: str | None = None,
     ) -> dict[str, object]:
         reference = observation.observation_id
         notices = []
@@ -8062,6 +8598,13 @@ def test_e15_production_accumulator_uses_exact_residual_predicate() -> None:
                 {
                     "kind": notice.value,
                     "reason": f"{notice.value}:test",
+                }
+            )
+        if preserved_apparatus_reason is not None:
+            notices.append(
+                {
+                    "kind": NoticeKind.UNVERIFIED_APPARATUS.value,
+                    "reason": preserved_apparatus_reason,
                 }
             )
         return {
@@ -8093,6 +8636,28 @@ def test_e15_production_accumulator_uses_exact_residual_predicate() -> None:
         and score_mod._e15_residual_point(payload(observation), observation)
         is not None
     )
+    preserved_apparatus_payload = payload(
+        measured_reference,
+        preserved_apparatus_reason=preserved_apparatus_reason,
+    )
+    assert (
+        score_mod._e15_residual_point(
+            preserved_apparatus_payload, measured_reference
+        )
+        is None
+    )
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            score_mod,
+            "_has_band_preserved_unverified_apparatus_flag",
+            lambda _notices: False,
+        )
+        assert (
+            score_mod._e15_residual_point(
+                preserved_apparatus_payload, measured_reference
+            )
+            is not None
+        )
     model_derived_oxygen = [
         observation
         for observation in context.observations.values()
@@ -8193,6 +8758,7 @@ def test_e15_production_accumulator_uses_exact_residual_predicate() -> None:
         (
             payload(measured_reference, status=ResidualStatus.REFUSED),
             payload(measured_reference, numeric=False),
+            preserved_apparatus_payload,
             payload(two_phase_reference),
             payload(outside_single_liquid_reference),
             payload(
@@ -8293,9 +8859,9 @@ def test_e15_stolyarova_1996_real_axis_slope_and_report_path(tmp_path: Path) -> 
         ) is not None
         and point.series == "stolyarova_1996_table2_pCa_1933k"
     ]
-    assert len(selected) == 29
-    # c2-effusion's d-274 printed-pressure fallback makes these seven
-    # existing Table 2 pCa points scoreable with an apparatus notice.
+    assert len(selected) == 22
+    # d-488 removes the seven printed-pressure fallback rows from E15 while
+    # preserving their numeric match/mismatch results in the flagged stratum.
     unverified_keys = {
         residual.reference.rsplit(":", 1)[-1]
         for residual, _point in selected
@@ -8304,9 +8870,17 @@ def test_e15_stolyarova_1996_real_axis_slope_and_report_path(tmp_path: Path) -> 
             for notice in residual.notices
         )
     }
-    # The :h= suffixes moved when the Table 2 run conditions were recorded.
-    # len(selected) is 29 and the slope below is still 5.19.
-    assert unverified_keys == {
+    excluded_uapp_keys = {
+        residual.reference.rsplit(":", 1)[-1]
+        for residual in residuals
+        if residual.numeric is not None
+        and residual.reference.startswith(f"{source_id}::stolyarova_1996_table2_pCa_1933k::")
+        and score_mod._has_band_preserved_unverified_apparatus_flag(
+            residual.notices
+        )
+    }
+    assert unverified_keys == set()
+    assert excluded_uapp_keys == {
         "h=15e3aebeca85",
         "h=1b65d2b9485a",
         "h=29181d3aa8bb",
@@ -8333,12 +8907,10 @@ def test_e15_stolyarova_1996_real_axis_slope_and_report_path(tmp_path: Path) -> 
     shape = score_mod._e15_level_shape_rows(points)[1]
     assert shape["x_axis"] == "x(CaO)"
     # t-1534 (742704443) labels Table 2's 55 calculated oxygen columns
-    # quoted_attributed (eqs 7–9; d-110). The 29 measured pCa rows are
-    # unchanged. resolve_source_oxygen then commands that printed cell pO
-    # as fO2, so this residual slope is 5.19 dex per x(CaO). 6.76 was the
-    # engine oxygen-balance slope while those columns were model_derived
-    # (e54df70c40). The paper prints the pressures, not this slope.
-    assert shape["slope_dex_per_x"].quantize(Decimal("0.01")) == Decimal("5.19")
+    # quoted_attributed (eqs 7–9; d-110). resolve_source_oxygen commands that
+    # printed cell pO as fO2. d-488 excludes the seven apparatus-flagged pCa
+    # rows from this E15 population; the paper prints pressures, not slope.
+    assert shape["slope_dex_per_x"].quantize(Decimal("0.01")) == Decimal("4.18")
 
     from simulator.battery.score import (
         _ScorePayloadAccumulator,
@@ -8357,12 +8929,12 @@ def test_e15_stolyarova_1996_real_axis_slope_and_report_path(tmp_path: Path) -> 
         and row["series"] == "stolyarova_1996_table2_pCa_1933k"
         and row["statistic"] == "shape"
     )
-    assert production_shape["n"] == 29
+    assert production_shape["n"] == 22
     assert production_shape["population"] == "liquid"
     assert production_shape["x_axis"] == "x(CaO)"
     assert production_shape["slope_dex_per_x"].quantize(
         Decimal("0.01")
-    ) == Decimal("5.19")
+    ) == Decimal("4.18")
     assert (
         score_mod.FLAGGED_STRATUM_CELL_MATERIAL_INFERRED
         in production_shape["flags"]
@@ -8380,11 +8952,10 @@ def test_e15_stolyarova_1996_real_axis_slope_and_report_path(tmp_path: Path) -> 
         for residual, point in selected
     )
     wrong_axis_shape = score_mod._e15_level_shape_rows(si_axis_points)[1]
-    # Same residuals on x(SiO2). -4.34 replaces -5.58 for the same
-    # oxygen-condition change.
+    # d-488's eligible cohort on x(SiO2) yields -3.67 dex per unit fraction.
     assert wrong_axis_shape["slope_dex_per_x"].quantize(
         Decimal("0.01")
-    ) == Decimal("-4.34")
+    ) == Decimal("-3.67")
 
     contested_payload = next(
         payload
@@ -11099,6 +11670,148 @@ def test_unknown_sample_phase_vapour_has_no_subsolidus_domain_notice() -> None:
     assert calls == [reference.observation_id]
     assert not any(
         notice.reason == _LIQUID_MODEL_SUBSOLIDUS_SAMPLE
+        for notice in residual.notices
+    )
+
+
+@pytest.mark.parametrize(
+    "phase_reason",
+    (
+        "phase_not_stated_in_source",
+        "phase_not_stated_for_high_temperature_residuals",
+    ),
+)
+def test_recorded_unknown_phase_is_visible_on_numeric_vapour_score(
+    phase_reason: str,
+) -> None:
+    experiment, reference = _vapour_over_sample_form("condensed_liquid")
+    reference = replace(
+        reference,
+        provenance={
+            "measured_condensed_form": {
+                "state": {
+                    "tag": "unknown",
+                    "reason": phase_reason,
+                },
+                "locator": {"published_page": 176},
+            }
+        },
+    )
+    baseline_reference = replace(reference, provenance=None)
+
+    residual, calls = _score_sample_phase_vapour(
+        reference, experiment, Engine.INTERNAL_ANALYTICAL
+    )
+    baseline, baseline_calls = _score_sample_phase_vapour(
+        baseline_reference, experiment, Engine.INTERNAL_ANALYTICAL
+    )
+
+    assert calls == baseline_calls == [reference.observation_id]
+    assert residual.numeric is not None
+    assert residual.numeric == baseline.numeric
+    assert residual.status is baseline.status
+    assert residual.score_eligible is baseline.score_eligible
+    (notice,) = tuple(
+        notice
+        for notice in residual.notices
+        if notice.reason == score_mod.SAMPLE_PHASE_NOT_STATED
+    )
+    assert notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+    assert notice.affected_quantities == (Quantity.P_PARTIAL,)
+    assert notice.origin == reference.observation_id
+    assert score_mod.flagged_strata(residual.notices) == score_mod.flagged_strata(
+        baseline.notices
+    )
+
+
+def test_yakovlev_located_unknown_phase_is_flagged_for_all_real_rows(
+    tmp_path: Path,
+) -> None:
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    migrated = _migrate_real_extract(tmp_path, "kems-028-yakovlev-1984.yaml")
+    phase_rows = []
+    for observation in migrated.observations.values():
+        phase_record = (observation.provenance or {}).get(
+            "measured_condensed_form"
+        )
+        if (
+            observation.source_id == "kems-028-yakovlev-1984"
+            and observation.identity.species is not None
+            and observation.identity.species.formula == "O2"
+            and isinstance(phase_record, dict)
+            and isinstance(phase_record.get("state"), dict)
+            and phase_record["state"].get("reason")
+            == "phase_not_stated_for_high_temperature_residuals"
+        ):
+            phase_rows.append(observation)
+
+    assert len(phase_rows) == 11
+    for observation in phase_rows:
+        phase_record = (observation.provenance or {})["measured_condensed_form"]
+        assert phase_record["locator"]["published_page"] == 946
+        experiment = migrated.experiments[observation.experiment_id]
+        notice = score_mod.liquid_model_subsolidus_sample_notice(
+            observation.identity,
+            engine=Engine.INTERNAL_ANALYTICAL,
+            experiment=experiment,
+            measured_condensed_form=phase_record,
+            origin=observation.observation_id,
+        )
+        assert notice is not None
+        assert notice.kind is NoticeKind.ENGINE_MODEL_CAVEAT
+        assert notice.reason == score_mod.SAMPLE_PHASE_NOT_STATED
+        assert notice.origin == observation.observation_id
+
+
+@pytest.mark.parametrize(
+    "phase_record",
+    (
+        None,
+        {
+            "state": {
+                "tag": "unknown",
+                "reason": "phase_not_stated_in_source",
+            }
+        },
+        {
+            "state": {
+                "tag": "unknown",
+                "reason": "phase_not_stated_in_source",
+            },
+            "locator": {},
+        },
+        {
+            "state": {
+                "tag": "unknown",
+                "reason": "phase_not_printed_in_source",
+            },
+            "locator": {"published_page": 176},
+        },
+    ),
+)
+def test_phase_not_stated_caveat_requires_a_located_tagged_unknown(
+    phase_record: dict[str, object] | None,
+) -> None:
+    experiment, reference = _vapour_over_sample_form("oxide melt samples")
+    reference = replace(
+        reference,
+        provenance=(
+            None
+            if phase_record is None
+            else {"measured_condensed_form": phase_record}
+        ),
+    )
+
+    residual, calls = _score_sample_phase_vapour(
+        reference, experiment, Engine.INTERNAL_ANALYTICAL
+    )
+
+    assert calls == [reference.observation_id]
+    assert residual.numeric is not None
+    assert residual.score_eligible is True
+    assert not any(
+        notice.reason == score_mod.SAMPLE_PHASE_NOT_STATED
         for notice in residual.notices
     )
 

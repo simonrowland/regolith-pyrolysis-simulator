@@ -93,6 +93,12 @@ UNCERTAINTY_RENDER_PINS = {
     "sugawara_2013_t4_partial_enthalpy_fit_48_30_22": "± 15",
     "sugawara_2013_t4_partial_entropy_fit_48_30_22": "± 10.4",
 }
+THIS_STUDY_ACTIVITY_UNCERTAINTY = {
+    "value": 0.1,
+    "unit": "dex",
+    "confidence_level": "not_stated",
+    "note": 'Printed quote: “The average of the errors for all runs is ±2.7 kJ/mol. This corresponds to errors of ±0.1 in log a_Na2O.” (PDF p. 3; published p. 60); applies to the five This study Table 3 activities.',
+}
 T1_RENDER_PINS = {
     ("24", "sample_before_measurement_mol_percent", "SiO2"): "70.4",
     ("44", "sample_after_measurement_mol_percent", "CaO"): "16.3",
@@ -136,6 +142,15 @@ def _assert_activity_render_pins(document: dict, migrated) -> None:
             "component_basis": "Na2O",
         }
         assert source["values"]["log10_activity_as_published"] == printed
+        migrated_id = f"{SOURCE_ID}::{observation_id}"
+        assert migrated_id in migrated.observations, (
+            f"Missing migrated observation {migrated_id}"
+        )
+        row = migrated.observations[migrated_id]
+        if "this_study" in observation_id:
+            assert source["uncertainty"] == THIS_STUDY_ACTIVITY_UNCERTAINTY
+            assert row.uncertainty.kind is UncertaintyKind.PRINTED
+            assert row.uncertainty.verbatim == THIS_STUDY_ACTIVITY_UNCERTAINTY
         standard_state_as_printed = source["values"]["standard_state_as_printed"]
         assert "Eq. (3), PDF p. 2 (published p. 59)" in standard_state_as_printed
         assert "Eq. (4), PDF p. 3 (published p. 60)" in standard_state_as_printed
@@ -148,7 +163,6 @@ def _assert_activity_render_pins(document: dict, migrated) -> None:
         assert source["values"]["sample_composition_as_printed"] == (
             f"{sio2}SiO2–{na2o}Na2O"
         )
-        row = migrated.observations[f"{SOURCE_ID}::{observation_id}"]
         assert row.identity.quantity.value is Quantity.ACTIVITY
         assert row.identity.species.formula == "Na2O"
         assert row.identity.species.phase.value is Phase.L
@@ -281,6 +295,12 @@ def test_tables_are_complete_and_render_pins_reach_migrated_fields(migrated) -> 
     ]
     assert sum(cell["state"] == "value" for cell in activity_cells) == 8
     assert sum(cell["state"] == "absent" for cell in activity_cells) == 2
+    this_study_ids = {
+        observation_id
+        for observation_id in T3_RENDER_PINS
+        if "this_study" in observation_id
+    }
+    assert len(this_study_ids) == 5
     _assert_activity_render_pins(document, migrated)
     _assert_uncertainty_render_pins(document, migrated)
 

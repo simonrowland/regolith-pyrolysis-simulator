@@ -90,6 +90,44 @@ benches:
       pdf_page_index: 1
       section: body
       note: Cell material is not stated; method is said to be similar to De Maria et al. 1971, whose Re cell is not inferred here.
+- id: demaria-1973-cited-demaria-1971-kems
+  identity:
+    basis: cited_by_author
+    ref:
+      work_id: ff4cdbe68d33f2e3b985b508079df745394cb7f951a58d8eb2770081e1df6978
+      cited_as: De Maria, Balducci, Guido and Piacente (1971), Proc. Second Lunar Science Conf. 2, 1367-1380 (ref. 4)
+      for_parameters: [apparatus_family, cell_materials]
+      locator:
+        published_page: 176
+        pdf_page_index: 2
+        table: '1'
+        note: De Maria and Piacente cite this prior-work comparison in Table I.
+  apparatus_family:
+    state: {tag: value, value: Knudsen-cell mass spectrometry}
+    locator: {published_page: 1368, pdf_page_index: 2, paragraph: rhenium containers}
+  cell_materials:
+  - state: {tag: value, value: Re}
+    locator:
+      published_page: 1368
+      pdf_page_index: 2
+      paragraph: rhenium containers having a knife-edge effusion hole 2.3 mm in diameter
+experiments:
+- experiment_id: demaria-1973-this-work-kems
+  bench_id: demaria-1973-kems
+  method: knudsen_effusion
+  locator:
+    published_page: 175
+    pdf_page_index: 1
+    section: body
+    note: This-work Table I measurements; the 1973 cell material remains unstated.
+- experiment_id: demaria-1973-quoted-demaria-1971-kems
+  bench_id: demaria-1973-cited-demaria-1971-kems
+  method: knudsen_effusion
+  locator:
+    published_page: 176
+    pdf_page_index: 2
+    table: '1'
+    note: Prior-work pressure rows quoted from De Maria et al. 1971 (ref. 4).
 species:
   Na:
     observations:
@@ -106,11 +144,12 @@ species:
       - 2200.0
       phase: lunar_samples_10017_12073
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          section: 'body'
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: silver-calibrated KEMS absolute partial pressures referred to previous paper; units
         atm in Table I
       regime: kems_effusion
@@ -120,6 +159,7 @@ species:
           restated; authors say a method similar to ref 4.
       values:
         quantity: kems_method_geometry_reference
+        admission_status: admitted
         method_class: method_only
         semantics: method_geometry_reference_not_measured_species_observation
         samples_this_work:
@@ -174,6 +214,7 @@ species:
           Authors state the method is similar to the one described previously (4).
     - observation_id: demaria_1973_na_psat_table1_this_work
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -184,11 +225,12 @@ species:
       - 1500.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Na(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -202,29 +244,6 @@ species:
         admission_status: admitted
         sample: '10017'
         p_Pa_arithmetic: p_Pa = p_atm x 101325
-        composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
-        composition_from_sample_catalog: true
-        composition_source_kind: published_same_sample_bulk_analysis
-        composition_source: >-
-          Lunar Sample Compendium entry lpi-compendium-10017, Table 1a, Maxwell70 GSC complete bulk
-          analysis. Selection rule: use the first complete named whole-sample bulk-analysis column after
-          the reference summary, excluding component and clast analyses; do not average analyses. This
-          composition is a cross-source same-sample proxy, not a composition printed by DeMaria 1973.
-        composition_source_locator:
-          source_id: lpi-compendium-10017
-          published_pages: 'PDF p. 7, Table 1a'
-          quote: Maxwell70 GSC complete bulk analysis for Apollo 10017
-        sample_oxide_composition_wt_pct:
-          SiO2: 40.78
-          TiO2: 11.71
-          Al2O3: 8.12
-          FeO: 19.82
-          MnO: 0.22
-          MgO: 7.65
-          CaO: 10.55
-          Na2O: 0.51
-          K2O: 0.30
-          P2O5: 0.13
         fO2_pairing:
           status: unavailable_no_printed_oxygen_column
           measured_at_same_T: false
@@ -247,12 +266,62 @@ species:
           p_atm: 1.30e-07
           p_Pa: 0.01317225
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: &comp_source_10017 >-
+            Lunar Sample Compendium entry lpi-compendium-10017, Table 1a, Maxwell70 GSC whole-sample
+            assay. The source also prints elemental S = 0.22 wt% (0.0022 mass fraction); it is excluded
+            from the engine input because no sulfur-bearing species are in the engine feed. Selection rule:
+            use the first complete named whole-sample bulk-analysis column after the reference summary,
+            excluding component and clast analyses; do not average analyses. This composition is a
+            cross-source same-sample proxy, not a composition printed by DeMaria 1973.
+          composition_source_locator: &comp_locator_10017
+            source_id: lpi-compendium-10017
+            published_pages: 'PDF p. 7, Table 1a, S% row, Maxwell70 GSC column'
+            quote: 'Maxwell70 GSC Apollo 10017: S = 0.22 wt% (0.0022 mass fraction); image checked'
+          sample_oxide_composition_wt_pct: &comp_oxides_10017
+            SiO2: 40.78
+            TiO2: 11.71
+            Al2O3: 8.12
+            FeO: 19.82
+            MnO: 0.22
+            MgO: 7.65
+            CaO: 10.55
+            Na2O: 0.51
+            K2O: 0.3
+            P2O5: 0.13
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1400'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1500.0
           p_atm: 1.60e-06
           p_Pa: 0.16212
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1500'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_na_psat_table1_this_work_12073
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -263,11 +332,12 @@ species:
       - 1500.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar sample 12073; this-work Knudsen-cell mass spectrometry. Heating mainly
-          progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Na(g) over lunar sample 12073; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -281,29 +351,6 @@ species:
         admission_status: admitted
         sample: '12073'
         p_Pa_arithmetic: p_Pa = p_atm x 101325
-        composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
-        composition_from_sample_catalog: true
-        composition_source_kind: published_same_sample_bulk_analysis
-        composition_source: >-
-          Lunar Sample Compendium entry lpi-compendium-12073, Table 1, LSPET70 complete whole-sample
-          bulk analysis. Selection rule: use the first complete named whole-sample bulk-analysis column
-          after partial/component columns, excluding basalt-clast analyses; do not average analyses. Sample
-          12073 is a heterogeneous regolith breccia, so this is a cross-source same-sample bulk proxy,
-          not a composition printed by DeMaria 1973.
-        composition_source_locator:
-          source_id: lpi-compendium-12073
-          published_pages: 'PDF p. 5, Table 1'
-          quote: LSPET70 complete whole-sample bulk analysis for Apollo 12073
-        sample_oxide_composition_wt_pct:
-          SiO2: 41.0
-          TiO2: 3.1
-          Al2O3: 15.0
-          FeO: 17.0
-          MnO: 0.13
-          MgO: 11.0
-          CaO: 11.5
-          Na2O: 0.5
-          K2O: 0.25
         fO2_pairing:
           status: unavailable_no_printed_oxygen_column
           measured_at_same_T: false
@@ -319,12 +366,59 @@ species:
           p_atm: 7.40e-08
           p_Pa: 0.00749805
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: &comp_source_12073 >-
+            Lunar Sample Compendium entry lpi-compendium-12073, Table 1, LSPET70 whole-sample bulk analysis.
+            Selection rule: use the first complete named whole-sample bulk-analysis column; do not average
+            analyses. This composition is a cross-source same-sample proxy, not a composition printed by
+            DeMaria 1973.
+          composition_source_locator: &comp_locator_12073
+            source_id: lpi-compendium-12073
+            published_pages: 'PDF p. 5, Table 1'
+            quote: LSPET70 whole-sample bulk analysis for Apollo 12073
+          sample_oxide_composition_wt_pct: &comp_oxides_12073
+            SiO2: 41.0
+            TiO2: 3.1
+            Al2O3: 15.0
+            FeO: 17.0
+            MnO: 0.13
+            MgO: 11.0
+            CaO: 11.5
+            Na2O: 0.5
+            K2O: 0.25
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1400'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1500.0
           p_atm: 1.10e-06
           p_Pa: 0.1114575
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1500'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_na_psat_table1_quoted_demaria_1971
       type: psat_series
+      experiment: demaria-1973-quoted-demaria-1971-kems
       locator:
         table: '1'
         published_page: 176
@@ -336,11 +430,12 @@ species:
       - 1500.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo 12 samples 12022 and 12065 printed in Table I for comparison with previous vaporization
-          studies (ref 4, De Maria et al. 1971). Not this-work measurements.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Na(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -348,6 +443,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Na(g)
         method_class: quoted_prior_work
         evidence_class: not_this_work
@@ -373,58 +469,217 @@ species:
           p_Pa: 8.61e-04
           run: '12022'
           sample: '12022'
-          printed_composition:
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: &demaria_12022_alkali_assay_wt_pct
             Na2O: 0.36
             K2O: 0.068
-          printed_composition_source: DeMaria 1971, p. 1369, alkaline-components paragraph; printed alkalis take precedence for those named fields.
-          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
-          composition_from_sample_catalog: true
-          composition_source: Smales et al. 1971, Proc. Second Lunar Science Conf. 2, Tables 1–3, pp. 1254–1255
-          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
-          sample_oxide_composition_wt_pct: {SiO2: 42.3, Al2O3: 8.2, FeO: 21.6, MgO: 11.9, CaO: 9.0, Na2O: 0.23, K2O: 0.061, TiO2: 4.9, MnO: 0.31}
+          printed_composition_source: &printed_source_12022 >-
+            DeMaria 1971, p. 1369, alkaline-components paragraph; printed alkalis take precedence for those named fields.
+          printed_composition_source_locator: &printed_locator_12022
+            source_id: kems-022-demaria-1971
+            published_page: 1369
+            pdf_page_index: 3
+            section: 'Alkaline components'
+          composition_source: &comp_source_12022 >-
+            Smales et al. 1971, Proc. Second Lunar Science Conf. 2, Tables 1–3, pp. 1254–1255
+          composition_source_locator: &comp_locator_12022
+            source_id: smales-1971-lpsc-12022
+            published_pages: 'PDF p. 2 (published p. 1254), Table 2'
+            quote: XRF major-oxide analysis for Apollo 12 sample 12022
+          sample_oxide_composition_wt_pct: &comp_oxides_12022
+            <<: &smales_12022_alternate_alkali_assay_wt_pct
+              Na2O: 0.23
+              K2O: 0.061
+            SiO2: 42.3
+            Al2O3: 8.2
+            FeO: 21.6
+            MgO: 11.9
+            CaO: 9.0
+            TiO2: 4.9
+            MnO: 0.31
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: &smales_methods_12022
+            SiO2: XRF
+            Al2O3: XRF
+            FeO: XRF
+            MgO: XRF
+            CaO: XRF
+            Na2O: INAA
+            K2O: MSID
+            TiO2: XRF
+            MnO: INAA
+          point_conditions:
+            composition_interlab_spread:
+              state:
+                tag: value
+                value:
+                  primary_source: De Maria et al. 1971, p. 1369
+                  primary_wt_pct: *demaria_12022_alkali_assay_wt_pct
+                  alternate_source: Smales et al. 1971, Table 2, p. 1254
+                  alternate_wt_pct: *smales_12022_alternate_alkali_assay_wt_pct
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'The quoted 12022 Na pressure row uses the De Maria 1971 charge values; Smales 1971 is the alternate same-sample analysis.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1300'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: &phase_evidence_12022
+              state:
+                tag: value
+                value:
+                  source_id: green-1971-apollo12-basalt-petrology
+                  observation_id: green1971_12022_liquidus_figure_read
+              locator: {page: 4, published_page: 604, figure: '2', note: 'Green et al. 1971 Figure 2, visual reading of the 12022 liquidus.'}
         - T_K: 1400.0
           p_atm: 4.00e-07
           p_Pa: 0.04053
           run: '12022'
           sample: '12022'
-          printed_composition:
-            Na2O: 0.36
-            K2O: 0.068
-          printed_composition_source: DeMaria 1971, p. 1369, alkaline-components paragraph; printed alkalis take precedence for those named fields.
-          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          admission_status: admitted
           composition_from_sample_catalog: true
-          composition_source: Smales et al. 1971, Proc. Second Lunar Science Conf. 2, Tables 1–3, pp. 1254–1255
+          composition_source_kind: published_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
-          sample_oxide_composition_wt_pct: {SiO2: 42.3, Al2O3: 8.2, FeO: 21.6, MgO: 11.9, CaO: 9.0, Na2O: 0.23, K2O: 0.061, TiO2: 4.9, MnO: 0.31}
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            composition_interlab_spread:
+              state:
+                tag: value
+                value:
+                  primary_source: De Maria et al. 1971, p. 1369
+                  primary_wt_pct: *demaria_12022_alkali_assay_wt_pct
+                  alternate_source: Smales et al. 1971, Table 2, p. 1254
+                  alternate_wt_pct: *smales_12022_alternate_alkali_assay_wt_pct
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'The quoted 12022 Na pressure row uses the De Maria 1971 charge values; Smales 1971 is the alternate same-sample analysis.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1400'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1300.0
           p_atm: 4.00e-09
           p_Pa: 4.05e-04
           run: '12065'
-          sample: '12065'
           qualifier: approximate
           as_printed: ~4e-09
+          sample: '12065'
+          admission_status: admitted
           composition_from_sample_catalog: true
-          composition_source: Smales et al. 1971, Proc. Second Lunar Science Conf. 2, Tables 1–3, pp. 1254–1255
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
-          sample_oxide_composition_wt_pct: {SiO2: 47.1, Al2O3: 9.8, FeO: 20.0, MgO: 9.2, CaO: 10.1, Na2O: 0.24, K2O: 0.063, TiO2: 3.1, MnO: 0.26}
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: &comp_source_12065 >-
+            Smales et al. 1971, Proc. Second Lunar Science Conf. 2, Tables 1–3, pp. 1254–1255
+          composition_source_locator: &comp_locator_12065
+            source_id: smales-1971-lpsc-12022
+            published_pages: 'PDF p. 2 (published p. 1254), Table 2'
+            quote: XRF major-oxide analysis for Apollo 12 sample 12065
+          sample_oxide_composition_wt_pct: &comp_oxides_12065
+            SiO2: 47.1
+            Al2O3: 9.8
+            FeO: 20.0
+            MgO: 9.2
+            CaO: 10.1
+            Na2O: 0.24
+            K2O: 0.063
+            TiO2: 3.1
+            MnO: 0.26
+          composition_overlay_wt_pct: &comp_overlay_12065
+            Cr2O3: 0.50
+          smales_method_by_oxide: &smales_methods_12065
+            SiO2: XRF
+            Al2O3: XRF
+            FeO: XRF
+            MgO: XRF
+            CaO: XRF
+            Na2O: INAA
+            K2O: MSID
+            TiO2: XRF
+            MnO: INAA
+            Cr2O3: INAA
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1300'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: &phase_evidence_12065
+              state:
+                tag: value
+                value:
+                  source_id: green-1971-apollo12-basalt-petrology
+                  observation_id: green1971_12065_liquidus
+              locator: {page: 5, published_page: 605, section: Results, note: 'Green et al. 1971 Results for 12065, measured liquidus.'}
         - T_K: 1400.0
           p_atm: 8.30e-09
           p_Pa: 8.41e-04
           run: '12065'
           sample: '12065'
+          admission_status: admitted
           composition_from_sample_catalog: true
-          composition_source: Smales et al. 1971, Proc. Second Lunar Science Conf. 2, Tables 1–3, pp. 1254–1255
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
-          sample_oxide_composition_wt_pct: {SiO2: 47.1, Al2O3: 9.8, FeO: 20.0, MgO: 9.2, CaO: 10.1, Na2O: 0.24, K2O: 0.063, TiO2: 3.1, MnO: 0.26}
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1400'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
         - T_K: 1500.0
           p_atm: 1.30e-07
           p_Pa: 0.01317225
           run: '12065'
           sample: '12065'
+          admission_status: admitted
           composition_from_sample_catalog: true
-          composition_source: Smales et al. 1971, Proc. Second Lunar Science Conf. 2, Tables 1–3, pp. 1254–1255
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
           composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
-          sample_oxide_composition_wt_pct: {SiO2: 47.1, Al2O3: 9.8, FeO: 20.0, MgO: 9.2, CaO: 10.1, Na2O: 0.24, K2O: 0.063, TiO2: 3.1, MnO: 0.26}
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1500'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
     - observation_id: demaria_1973_na_psat_fig1_figure_only
       type: psat_series
       locator:
@@ -437,11 +692,12 @@ species:
       - 1538.5
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Lunar samples 10017, 12022, 12065, 12073 as plotted. 10017 and 12073 are this work; 12022
-          and 12065 are comparison overlays from prior work.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          figure: '1'
+          published_page: 177
+          pdf_page_index: 3
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: lg P_Na (Atm.) as printed on Fig. 1; not digitised
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -476,6 +732,7 @@ species:
     observations:
     - observation_id: demaria_1973_fe_psat_table1_this_work
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -486,11 +743,12 @@ species:
       - 1600.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Fe(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -498,6 +756,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Fe(g)
         method_class: measured_direct
         evidence_class: authors_this_work
@@ -510,28 +769,119 @@ species:
           p_atm: 1.50e-08
           p_Pa: 0.001519875
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1400'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1500.0
           p_atm: 1.20e-07
           p_Pa: 0.012159
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1500'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1600.0
           p_atm: 7.80e-07
           p_Pa: 0.0790335
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1600'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1400.0
           p_atm: 7.90e-09
           p_Pa: 8.00e-04
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1400'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1500.0
           p_atm: 6.20e-08
           p_Pa: 0.00628215
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1500'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1600.0
           p_atm: 3.80e-07
           p_Pa: 0.0385035
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1600'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_fe_psat_table1_quoted_demaria_1971
       type: psat_series
+      experiment: demaria-1973-quoted-demaria-1971-kems
       locator:
         table: '1'
         published_page: 176
@@ -542,11 +892,12 @@ species:
       - 1600.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo 12 samples 12022 and 12065 printed in Table I for comparison with previous vaporization
-          studies (ref 4, De Maria et al. 1971). Not this-work measurements.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Fe(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -554,6 +905,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Fe(g)
         method_class: quoted_prior_work
         evidence_class: not_this_work
@@ -564,26 +916,158 @@ species:
           p_atm: 1.30e-08
           p_Pa: 0.001317225
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1400'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1500.0
           p_atm: 6.40e-07
           p_Pa: 0.064848
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1500'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1600.0
           p_atm: 6.40e-07
           p_Pa: 0.064848
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1600'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1400.0
           p_atm: 3.20e-09
           p_Pa: 3.24e-04
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1400'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
         - T_K: 1500.0
           p_atm: 2.60e-08
           p_Pa: 0.00263445
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1500'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
         - T_K: 1600.0
           p_atm: 1.60e-07
           p_Pa: 0.016212
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1600'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
     - observation_id: demaria_1973_fe_psat_fig3_figure_only
       type: psat_series
       locator:
@@ -597,11 +1081,12 @@ species:
       - 1818.2
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Lunar samples 10017, 12022, 12065, 12073 as plotted. 10017 and 12073 are this work; 12022
-          and 12065 are comparison overlays from prior work.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          figure: '3'
+          published_page: 177
+          pdf_page_index: 3
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: lg P_Fe (Atm.) as printed on Fig. 3; not digitised
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -639,6 +1124,7 @@ species:
     observations:
     - observation_id: demaria_1973_mg_psat_table1_this_work
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -649,11 +1135,12 @@ species:
       - 1900.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Mg(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -661,6 +1148,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Mg(g)
         method_class: measured_direct
         evidence_class: authors_this_work
@@ -674,24 +1162,100 @@ species:
           p_atm: 5.60e-08
           p_Pa: 0.0056742
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1700'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1800.0
           p_atm: 2.70e-07
           p_Pa: 0.02735775
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1800'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1900.0
           p_atm: 1.30e-06
           p_Pa: 0.1317225
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1800.0
           p_atm: 1.10e-07
           p_Pa: 0.011145750000000001
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1800'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1900.0
           p_atm: 5.00e-07
           p_Pa: 0.0506625
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_mg_psat_table1_quoted_demaria_1971
       type: psat_series
+      experiment: demaria-1973-quoted-demaria-1971-kems
       locator:
         table: '1'
         published_page: 176
@@ -702,11 +1266,12 @@ species:
       - 1900.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo 12 samples 12022 and 12065 printed in Table I for comparison with previous vaporization
-          studies (ref 4, De Maria et al. 1971). Not this-work measurements.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Mg(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -714,6 +1279,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Mg(g)
         method_class: quoted_prior_work
         evidence_class: not_this_work
@@ -728,26 +1294,137 @@ species:
           p_atm: 6.70e-08
           p_Pa: 0.006788775
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1700'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1800.0
           p_atm: 3.20e-07
           p_Pa: 0.032424
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1800'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1900.0
           p_atm: 1.40e-06
           p_Pa: 0.14185499999999998
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1800.0
           p_atm: 3.60e-09
           p_Pa: 3.65e-04
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1800'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
         - T_K: 1900.0
           p_atm: 1.70e-08
           p_Pa: 0.001722525
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
   SiO:
     observations:
     - observation_id: demaria_1973_sio_psat_table1_this_work
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -758,11 +1435,12 @@ species:
       - 2000.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of SiO(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -770,6 +1448,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: SiO(g)
         method_class: measured_direct
         evidence_class: authors_this_work
@@ -782,28 +1461,119 @@ species:
           p_atm: 3.50e-06
           p_Pa: 0.3546375
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1800'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1900.0
           p_atm: 1.20e-06
           p_Pa: 0.12158999999999999
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 2000.0
           p_atm: 3.70e-05
           p_Pa: 3.7490249999999996
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T2000'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1800.0
           p_atm: 7.60e-06
           p_Pa: 0.77007
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1800'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1900.0
           p_atm: 2.70e-06
           p_Pa: 0.2735775
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 2000.0
           p_atm: 7.90e-06
           p_Pa: 0.8004675000000001
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T2000'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_sio_psat_table1_quoted_demaria_1971
       type: psat_series
+      experiment: demaria-1973-quoted-demaria-1971-kems
       locator:
         table: '1'
         published_page: 176
@@ -814,11 +1584,12 @@ species:
       - 2000.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo 12 samples 12022 and 12065 printed in Table I for comparison with previous vaporization
-          studies (ref 4, De Maria et al. 1971). Not this-work measurements.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of SiO(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -826,6 +1597,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: SiO(g)
         method_class: quoted_prior_work
         evidence_class: not_this_work
@@ -836,26 +1608,158 @@ species:
           p_atm: 7.40e-07
           p_Pa: 0.0749805
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1800'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1900.0
           p_atm: 2.60e-06
           p_Pa: 0.263445
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 2000.0
           p_atm: 7.70e-06
           p_Pa: 0.7802025000000001
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T2000'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1800.0
           p_atm: 3.10e-07
           p_Pa: 0.03141075
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1800'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
         - T_K: 1900.0
           p_atm: 1.20e-07
           p_Pa: 0.012159
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
         - T_K: 2000.0
           p_atm: 3.50e-06
           p_Pa: 0.3546375
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T2000'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
     - observation_id: demaria_1973_sio_psat_fig2_figure_only
       type: psat_series
       locator:
@@ -869,11 +1773,12 @@ species:
       - 2105.3
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Lunar samples 10017, 12022, 12065, 12073 as plotted. 10017 and 12073 are this work; 12022
-          and 12065 are comparison overlays from prior work.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          figure: '2'
+          published_page: 177
+          pdf_page_index: 3
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: lg P_SiO (Atm.) as printed on Fig. 2; not digitised
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -907,6 +1812,7 @@ species:
     observations:
     - observation_id: demaria_1973_ca_psat_table1_this_work
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -917,11 +1823,12 @@ species:
       - 2000.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Ca(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -929,6 +1836,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Ca(g)
         method_class: measured_direct
         evidence_class: authors_this_work
@@ -938,20 +1846,81 @@ species:
           p_atm: 6.20e-08
           p_Pa: 0.00628215
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 2000.0
           p_atm: 2.30e-07
           p_Pa: 0.02330475
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T2000'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 1900.0
           p_atm: 4.00e-08
           p_Pa: 0.004053
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 2000.0
           p_atm: 1.50e-07
           p_Pa: 0.015198749999999999
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T2000'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_ca_psat_table1_quoted_demaria_1971
       type: psat_series
+      experiment: demaria-1973-quoted-demaria-1971-kems
       locator:
         table: '1'
         published_page: 176
@@ -962,11 +1931,12 @@ species:
       - 2000.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo 12 samples 12022 and 12065 printed in Table I for comparison with previous vaporization
-          studies (ref 4, De Maria et al. 1971). Not this-work measurements.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Ca(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -974,6 +1944,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Ca(g)
         method_class: quoted_prior_work
         evidence_class: not_this_work
@@ -984,22 +1955,111 @@ species:
           p_atm: 1.40e-07
           p_Pa: 0.0141855
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 2000.0
           p_atm: 5.20e-07
           p_Pa: 0.052689
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T2000'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 1900.0
           p_atm: 3.30e-08
           p_Pa: 0.0033437249999999996
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T1900'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
         - T_K: 2000.0
           p_atm: 1.20e-07
           p_Pa: 0.012159
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T2000'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
   TiO:
     observations:
     - observation_id: demaria_1973_tio_psat_table1_this_work
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -1010,11 +2070,12 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of TiO(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1028,29 +2089,6 @@ species:
         admission_status: admitted
         sample: '10017'
         p_Pa_arithmetic: p_Pa = p_atm x 101325
-        composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
-        composition_from_sample_catalog: true
-        composition_source_kind: published_same_sample_bulk_analysis
-        composition_source: >-
-          Lunar Sample Compendium entry lpi-compendium-10017, Table 1a, Maxwell70 GSC complete bulk
-          analysis. Selection rule: use the first complete named whole-sample bulk-analysis column after
-          the reference summary, excluding component and clast analyses; do not average analyses. This
-          composition is a cross-source same-sample proxy, not a composition printed by DeMaria 1973.
-        composition_source_locator:
-          source_id: lpi-compendium-10017
-          published_pages: 'PDF p. 7, Table 1a'
-          quote: Maxwell70 GSC complete bulk analysis for Apollo 10017
-        sample_oxide_composition_wt_pct:
-          SiO2: 40.78
-          TiO2: 11.71
-          Al2O3: 8.12
-          FeO: 19.82
-          MnO: 0.22
-          MgO: 7.65
-          CaO: 10.55
-          Na2O: 0.51
-          K2O: 0.30
-          P2O5: 0.13
         fO2_pairing:
           status: unavailable_no_printed_oxygen_column
           measured_at_same_T: false
@@ -1066,12 +2104,43 @@ species:
           p_atm: 1.10e-07
           p_Pa: 0.011145750000000001
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T2100'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 2200.0
           p_atm: 5.20e-07
           p_Pa: 0.052689
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T2200'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_tio_psat_table1_this_work_12073
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -1082,11 +2151,12 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar sample 12073; this-work Knudsen-cell mass spectrometry. Heating mainly
-          progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of TiO(g) over lunar sample 12073; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1100,29 +2170,6 @@ species:
         admission_status: admitted
         sample: '12073'
         p_Pa_arithmetic: p_Pa = p_atm x 101325
-        composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
-        composition_from_sample_catalog: true
-        composition_source_kind: published_same_sample_bulk_analysis
-        composition_source: >-
-          Lunar Sample Compendium entry lpi-compendium-12073, Table 1, LSPET70 complete whole-sample
-          bulk analysis. Selection rule: use the first complete named whole-sample bulk-analysis column
-          after partial/component columns, excluding basalt-clast analyses; do not average analyses. Sample
-          12073 is a heterogeneous regolith breccia, so this is a cross-source same-sample bulk proxy,
-          not a composition printed by DeMaria 1973.
-        composition_source_locator:
-          source_id: lpi-compendium-12073
-          published_pages: 'PDF p. 5, Table 1'
-          quote: LSPET70 complete whole-sample bulk analysis for Apollo 12073
-        sample_oxide_composition_wt_pct:
-          SiO2: 41.0
-          TiO2: 3.1
-          Al2O3: 15.0
-          FeO: 17.0
-          MnO: 0.13
-          MgO: 11.0
-          CaO: 11.5
-          Na2O: 0.5
-          K2O: 0.25
         fO2_pairing:
           status: unavailable_no_printed_oxygen_column
           measured_at_same_T: false
@@ -1138,12 +2185,43 @@ species:
           p_atm: 7.10e-08
           p_Pa: 0.007194075
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T2100'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
         - T_K: 2200.0
           p_atm: 3.20e-07
           p_Pa: 0.032424
           run: '12073'
+          sample: '12073'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_12073
+          composition_source_locator: *comp_locator_12073
+          sample_oxide_composition_wt_pct: *comp_oxides_12073
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12073:T2200'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_tio_psat_table1_quoted_demaria_1971
       type: psat_series
+      experiment: demaria-1973-quoted-demaria-1971-kems
       locator:
         table: '1'
         published_page: 176
@@ -1154,11 +2232,12 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo 12 samples 12022 and 12065 printed in Table I for comparison with previous vaporization
-          studies (ref 4, De Maria et al. 1971). Not this-work measurements.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of TiO(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1166,6 +2245,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: TiO(g)
         method_class: quoted_prior_work
         evidence_class: not_this_work
@@ -1180,20 +2260,87 @@ species:
           p_atm: 2.00e-07
           p_Pa: 0.020265
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T2100'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 2200.0
           p_atm: 2.00e-07
           p_Pa: 0.020265
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T2200'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 2100.0
           p_atm: 9.00e-08
           p_Pa: 0.00911925
           run: '12065'
           qualifier: approximate
           as_printed: ~9e-08
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T2100'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
   Al:
     observations:
     - observation_id: demaria_1973_al_psat_table1_this_work
       type: psat_series
+      experiment: demaria-1973-this-work-kems
       locator:
         table: '1'
         published_page: 176
@@ -1204,11 +2351,12 @@ species:
       - 2100.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Al(g) over lunar samples; atm as printed
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1216,6 +2364,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Al(g)
         method_class: measured_direct
         evidence_class: authors_this_work
@@ -1229,8 +2378,24 @@ species:
           p_atm: 2.30e-07
           p_Pa: 0.02330475
           run: '10017'
+          sample: '10017'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_basis: same_sample_catalog_first_complete_whole_sample_bulk_analysis
+          composition_source: *comp_source_10017
+          composition_source_locator: *comp_locator_10017
+          sample_oxide_composition_wt_pct: *comp_oxides_10017
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:10017:T2100'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
     - observation_id: demaria_1973_al_psat_table1_quoted_demaria_1971
       type: psat_series
+      experiment: demaria-1973-quoted-demaria-1971-kems
       locator:
         table: '1'
         published_page: 176
@@ -1241,11 +2406,12 @@ species:
       - 2100.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo 12 samples 12022 and 12065 printed in Table I for comparison with previous vaporization
-          studies (ref 4, De Maria et al. 1971). Not this-work measurements.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          table: '1'
+          published_page: 176
+          pdf_page_index: 2
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: quoted partial pressure of Al(g); atm as printed; not this-work KEMS
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1253,6 +2419,7 @@ species:
         note: No numeric uncertainty printed on Table I cells. Approximate cells are marked ~ as printed.
       values:
         quantity: partial_pressure
+        admission_status: admitted
         gas_species: Al(g)
         method_class: quoted_prior_work
         evidence_class: not_this_work
@@ -1263,10 +2430,54 @@ species:
           p_atm: 2.50e-07
           p_Pa: 0.02533125
           run: '12022'
+          sample: '12022'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12022_bulk_composition_tables1_2_3
+          composition_basis: printed_alkali_fields_plus_same_sample_catalog_major_oxides
+          printed_composition: *demaria_12022_alkali_assay_wt_pct
+          printed_composition_source: *printed_source_12022
+          printed_composition_source_locator: *printed_locator_12022
+          composition_source: *comp_source_12022
+          composition_source_locator: *comp_locator_12022
+          sample_oxide_composition_wt_pct: *comp_oxides_12022
+          composition_overlay_wt_pct: *demaria_12022_alkali_assay_wt_pct
+          smales_method_by_oxide: *smales_methods_12022
+          point_conditions:
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12022:T2100'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12022
         - T_K: 2100.0
           p_atm: 2.60e-07
           p_Pa: 0.0263445
           run: '12065'
+          sample: '12065'
+          admission_status: admitted
+          composition_from_sample_catalog: true
+          composition_source_kind: published_other_laboratory_same_sample_bulk_analysis
+          composition_source_observation_id: smales_1971_apollo_12065_bulk_composition_tables1_2_3
+          composition_basis: same_sample_catalog_whole_sample_xrf_major_oxides
+          composition_source: *comp_source_12065
+          composition_source_locator: *comp_locator_12065
+          sample_oxide_composition_wt_pct: *comp_oxides_12065
+          composition_overlay_wt_pct: *comp_overlay_12065
+          smales_method_by_oxide: *smales_methods_12065
+          point_conditions:
+            cell_material:
+              state: {tag: value, value: passivated rhenium}
+              locator: {published_page: 1369, pdf_page_index: 3, section: 'Alkaline components', note: 'De Maria et al. 1971 state passivated Re cells were used for sample 12065.'}
+            run_id:
+              state: {tag: value, value: 'demaria-1973:12065:T2100'}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'Derived join key from the printed sample and temperature; not a printed run id.'}
+            fO2_log:
+              state: {tag: unknown, reason: oxygen_condition_not_stated_for_table1_point}
+              locator: {table: '1', published_page: 176, pdf_page_index: 2, note: 'No oxygen atmosphere or fO2 is reported for this Table I point; O and O2 are listed only as detected species on p. 175.'}
+            phase_evidence: *phase_evidence_12065
   K:
     observations:
     - observation_id: demaria_1973_k_detected_not_tabulated
@@ -1283,11 +2494,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of K(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1297,7 +2508,8 @@ species:
         quantity: partial_pressure
         gas_species: K(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1319,11 +2531,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of O(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1333,7 +2545,8 @@ species:
         quantity: partial_pressure
         gas_species: O(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1355,11 +2568,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Cr(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1369,7 +2582,8 @@ species:
         quantity: partial_pressure
         gas_species: Cr(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1391,11 +2605,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Mn(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1405,7 +2619,8 @@ species:
         quantity: partial_pressure
         gas_species: Mn(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1427,11 +2642,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of SiO2(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1441,7 +2656,8 @@ species:
         quantity: partial_pressure
         gas_species: SiO2(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1463,11 +2679,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of O2(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1477,7 +2693,8 @@ species:
         quantity: partial_pressure
         gas_species: O2(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1499,11 +2716,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of FeO(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1513,7 +2730,8 @@ species:
         quantity: partial_pressure
         gas_species: FeO(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1535,11 +2753,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of AlO(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1549,7 +2767,8 @@ species:
         quantity: partial_pressure
         gas_species: AlO(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1571,11 +2790,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of Al2O(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1585,7 +2804,8 @@ species:
         quantity: partial_pressure
         gas_species: Al2O(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only
@@ -1607,11 +2827,11 @@ species:
       - 2200.0
       phase: gas
       condensed_form:
-        state: condensed_lunar_sample
-        metastable: false
-        basis: explicit_author
-        note: Apollo lunar samples 10017 and 12073; this-work Knudsen-cell mass spectrometry. Heating
-          mainly progressive depletion, a few runs fixed temperature.
+        state: {tag: unknown, reason: phase_not_stated_in_source}
+        locator:
+          published_page: 175
+          pdf_page_index: 1
+          note: 'Page image checked: published p. 175 and Table I, p. 176; no condensed-sample phase is stated in this work.'
       standard_state: partial pressure of TiO2(g); not printed as a number in this abstract
       regime: kems_effusion
       units: atm as published (p_Pa = p_atm x 101325)
@@ -1621,7 +2841,8 @@ species:
         quantity: partial_pressure
         gas_species: TiO2(g)
         method_class: measured_direct
-        admission_status: measured_not_tabulated
+        admission_status: admitted
+        evidence_class: authors_this_work
         semantics: bound_not_point_ordering
         status: detected_pressures_measured_values_not_printed
         reason: Authors state partial pressures were measured at different temperatures. Table I is only

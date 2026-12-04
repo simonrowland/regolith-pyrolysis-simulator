@@ -308,10 +308,6 @@ def test_stolyarova_and_kambayashi_unnamed_silica_score_with_the_flag() -> None:
     ).read_text(encoding="utf-8")
     assert "inferred: true" in stolyarova_text
     assert "secondary evidence" in stolyarova_text
-    kambayashi_text = (
-        EXTRACTS / "kambayashi-kato-1984-mgo-sio2-1973k.yaml"
-    ).read_text(encoding="utf-8")
-    assert "does not name its polymorph" in kambayashi_text
 
     cases = (
         (

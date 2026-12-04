@@ -202,6 +202,7 @@ from simulator.battery.migrate import (
 from simulator.battery.redox_fields import FERRIC_FRACTION_FIELDS
 from simulator.battery.method_class_bands import select_method_class_band
 from simulator.battery.records import (
+    composition_proxy_notice,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
     SOURCE_INTERNALLY_INCONSISTENT_REASON_PREFIX,
@@ -1612,6 +1613,7 @@ SAMPLE_PHASE_CRYSTALLINE_VS_LIQUID_ENGINE = (
     "sample_phase_crystalline_vs_liquid_engine"
 )
 SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN = "liquid_model_vs_subsolidus_sample"
+SAMPLE_PHASE_NOT_STATED = "sample_phase_not_stated"
 
 
 def crystalline_sample_detail(
@@ -1747,11 +1749,11 @@ def liquid_model_subsolidus_sample_notice(
     measured_sample_phase: object = None,
     origin: str,
 ) -> Notice | None:
-    """Nonblocking notice for a liquid model scored against a solid sample.
+    """Nonblocking phase caveat for a single-liquid vapour score.
 
-    ``ENGINE_MODEL_CAVEAT`` carries this reason because the existing domain
-    kinds add flagged strata, which would change headline membership. The
-    notice preserves the current prediction, status, and eligibility.
+    A crystalline sample gets the out-of-domain reason; an unknown phase gets
+    the not-stated reason. ``ENGINE_MODEL_CAVEAT`` preserves the prediction,
+    status, eligibility, and existing headline membership.
     """
 
     if engine not in SINGLE_LIQUID_ENGINES:
@@ -1780,6 +1782,28 @@ def liquid_model_subsolidus_sample_notice(
         reason=SAMPLE_PHASE_LIQUID_MODEL_OUT_OF_DOMAIN,
     )
     if sample_phase_detail is None:
+        if sample_phase is None:
+            source_phase_unknown = any(
+                isinstance(record, Mapping)
+                and isinstance(record.get("state"), Mapping)
+                and record["state"].get("tag") == "unknown"
+                and record["state"].get("reason")
+                in {
+                    "phase_not_stated_in_source",
+                    "phase_not_stated_for_high_temperature_residuals",
+                }
+                and isinstance(record.get("locator"), Mapping)
+                and bool(record["locator"])
+                for record in (measured_condensed_form, measured_sample_phase)
+            )
+            if not source_phase_unknown:
+                return None
+            return Notice(
+                kind=NoticeKind.ENGINE_MODEL_CAVEAT,
+                affected_quantities=(quantity,),
+                reason=SAMPLE_PHASE_NOT_STATED,
+                origin=origin,
+            )
         return None
     return Notice(
         kind=NoticeKind.ENGINE_MODEL_CAVEAT,
@@ -2013,28 +2037,57 @@ def point_magnitude(value: Value) -> Decimal | None:
     return None
 
 
-def _catalogue_composition_notice(reference: Observation) -> Notice | None:
+def _proxy_composition_notice(reference: Observation) -> Notice | None:
     identity = reference.identity
     if not isinstance(identity, Identity) or identity.composition is None:
         return None
     if not identity.composition.is_value or identity.composition.value is None:
         return None
     composition = identity.composition.value
-    if composition.proxy_flag != "composition_from_sample_catalog":
-        return None
     quantity = quantity_token(identity)
     if quantity is None:
         return None
+    return composition_proxy_notice(
+        composition,
+        quantity=quantity,
+        origin=reference.observation_id,
+    )
+
+
+def _composition_interlab_spread_notice(reference: Observation) -> Notice | None:
+    point = (reference.point_conditions or {}).get("composition_interlab_spread")
+    if (
+        not isinstance(point, Located)
+        or not point.state.is_value
+        or not isinstance(point.state.value, Mapping)
+    ):
+        return None
+    primary = point.state.value.get("primary_wt_pct")
+    alternate = point.state.value.get("alternate_wt_pct")
+    if not isinstance(primary, Mapping) or not isinstance(alternate, Mapping):
+        return None
+    identity = reference.identity
+    quantity = quantity_token(identity) if isinstance(identity, Identity) else None
+    if quantity is None:
+        return None
+    primary_source = str(
+        point.state.value.get("primary_source") or "primary source"
+    )
+    alternate_source = str(
+        point.state.value.get("alternate_source") or "alternate source"
+    )
     return Notice(
-        kind=NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG,
+        kind=NoticeKind.SOURCE_DISAGREEMENT,
         affected_quantities=(quantity,),
         reason=(
-            "composition_from_sample_catalog: "
-            f"source={composition.proxy_source}; "
-            f"analysis_selection_rule={composition.analysis_selection_rule}"
+            "composition_interlab_spread: "
+            f"primary_source={primary_source}; primary_wt_pct="
+            f"{json.dumps(dict(primary), sort_keys=True, separators=(',', ':'))}; "
+            f"alternate_source={alternate_source}; alternate_wt_pct="
+            f"{json.dumps(dict(alternate), sort_keys=True, separators=(',', ':'))}"
         ),
         origin=reference.observation_id,
-        source=composition.proxy_source,
+        source=f"{primary_source}; {alternate_source}",
     )
 
 
@@ -2395,7 +2448,12 @@ def _flagged_stratum_notices(
     return union_notices(
         _unverified_apparatus_notices(reference, experiment, gates),
         _cell_apparatus_inference_notices(reference, experiment, bench),
-        (() if (notice := _catalogue_composition_notice(reference)) is None else (notice,)),
+        (() if (notice := _proxy_composition_notice(reference)) is None else (notice,)),
+        (
+            ()
+            if (notice := _composition_interlab_spread_notice(reference)) is None
+            else (notice,)
+        ),
         (
             ()
             if (notice := _initial_charge_composition_notice(reference)) is None
@@ -2552,6 +2610,30 @@ def _classify_flagged_notice_facts(
 
 def _is_calibration_not_grounded_reason(reason: object) -> bool:
     return isinstance(reason, str) and reason.startswith("calibration_not_grounded:")
+
+
+def _is_band_preserved_unverified_apparatus_notice(
+    notice: Notice | Mapping[str, object],
+) -> bool:
+    if isinstance(notice, Notice):
+        kind = notice.kind.value
+        reason = notice.reason
+    else:
+        kind = notice.get("kind")
+        reason = notice.get("reason")
+    return kind == NoticeKind.UNVERIFIED_APPARATUS.value and (
+        _is_calibration_not_grounded_reason(reason)
+        or (
+            isinstance(reason, str)
+            and reason.startswith(("method_unknown:", "apparatus_unverified:"))
+        )
+    )
+
+
+def _has_band_preserved_unverified_apparatus_flag(
+    notices: Iterable[Notice | Mapping[str, object]],
+) -> bool:
+    return any(_is_band_preserved_unverified_apparatus_notice(item) for item in notices)
 
 
 def _is_fusion_conversion_notice(notice: Notice) -> bool:
@@ -5952,11 +6034,12 @@ def _has_ungrounded_kems_partial_pressure_calibration(
     observation: Observation,
     experiment: Experiment | None,
 ) -> bool:
-    identity = observation.identity
+    """Detect partial-pressure rows that cannot donate calibration evidence."""
+
     if (
-        experiment is None
-        or not isinstance(identity, Identity)
-        or quantity_token(identity) is not Quantity.P_PARTIAL
+        not isinstance(observation.identity, Identity)
+        or quantity_token(observation.identity) is not Quantity.P_PARTIAL
+        or experiment is None
         or not experiment.method.is_value
         or experiment.method.value is not MethodToken.KNUDSEN_EFFUSION
     ):
@@ -7459,6 +7542,9 @@ def _source_band_catalog(
     )
 
     comparison_ids = {row.observation_id for row in comparison_candidates(context)}
+    point_observations_by_experiment = _partial_pressure_observations_by_experiment(
+        context.observations.values()
+    )
     sources: dict[str, dict[str, dict[str, object]]] = defaultdict(dict)
     identities: dict[str, Identity] = {}
     group_keys: dict[str, dict[str, object]] = {}
@@ -7477,13 +7563,23 @@ def _source_band_catalog(
             continue
         identity = parent.identity
         experiment = context.experiments.get(parent.experiment_id)
-        if (
-            not compilation
-            and parent.observation_id in comparison_ids
-            and _has_ungrounded_kems_partial_pressure_calibration(
+        if not compilation and parent.observation_id in comparison_ids:
+            if _has_ungrounded_kems_partial_pressure_calibration(
                 parent, experiment
+            ):
+                continue
+            strata = _observation_flagged_strata(
+                parent,
+                context.experiments,
+                point_observations_by_experiment,
+                context.benches,
             )
-        ):
+        else:
+            strata = flagged_strata(parent.notices)
+        if {
+            FLAGGED_STRATUM_CALIBRATION_NOT_GROUNDED,
+            FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        }.intersection(strata):
             continue
         alignment_template: dict[str, object] | None = None
         alignment_profile: object | None = None
@@ -19385,8 +19481,15 @@ def _compile_residual_with_lineage(
         and evidence_class.value is EvidenceClass.FIGURE_ONLY
     ):
         band_preserving_kinds.add(NoticeKind.COMPOSITION_FROM_SAMPLE_CATALOG)
+    # d-055 and d-488 preserve the printed band for the ruled apparatus facts.
     has_no_band_flag = any(
-        notice.kind not in band_preserving_kinds for notice in flagged_notices
+        notice.kind not in band_preserving_kinds
+        and not (
+            _is_band_preserved_unverified_apparatus_notice(notice)
+            and numeric.decision_band is not None
+            and numeric.decision_band.band_basis == "row_printed"
+        )
+        for notice in flagged_notices
     ) or fusion_band_refusal is not None
     if has_no_band_flag:
         numeric = replace(numeric, decision_band=None)
@@ -20625,6 +20728,9 @@ def _e15_axis_component(observation: Observation, series: str) -> str | None:
 def _e15_residual_point(
     row: Residual | Mapping[str, object], observation: Observation | None
 ) -> _E15ResidualPoint | None:
+    notices = row.notices if isinstance(row, Residual) else row.get("notices") or ()
+    if _has_band_preserved_unverified_apparatus_flag(notices):
+        return None
     if (
         observation is None
         or observation.source_id not in _E15_LEVEL_BASIS
@@ -23366,7 +23472,11 @@ def _all_numeric_fact(
 
     numeric = row.get("numeric")
     rail = str(row.get("rail") or "")
-    if not rail or not isinstance(numeric, Mapping):
+    if (
+        not rail
+        or not isinstance(numeric, Mapping)
+        or _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
+    ):
         return None
     if value is None:
         raw = numeric.get("value")

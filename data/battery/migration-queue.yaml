@@ -38880,6 +38880,9 @@ entries:
       published_page: 535
       pdf_page_index: 6
       table: '4'
+      note: 'Printed error-magnitude quote: “coincided within the experimental error (1-3%)” (PDF p. 3; published p. 531);
+        covers Table 4 experimental Na2O (29 points) and Table 5 this-work Na2O (19 points). Kept as source context pending
+        a decision-band ruling.'
   - observation_id: zaitsev-2000-sodium-silicate-thermodynamics::zaitsev_2000_table4_sio2_experimental_activity::T=1173:row=12:h=2d7162c6b9ef
     locator:
       page: 7
@@ -107104,19 +107107,33 @@ entries:
       page: 3
       pdf_page_index: 2
       section: Results
-      note: The text gives this corresponding mass-loss value after the about-six-hour oxygen result.
+      note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+        6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+        The source does not separately state an event time for this corresponding value. Phase quote: "The evaporation studies
+        were conducted in homogeneous liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 °C)."
+        Rendered page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352. 2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
   - observation_id: yang-teng-seetharaman-2012-vanadium-evaporation::yang_2012_results_co2_mass_loss_fraction
     locator:
       page: 3
       pdf_page_index: 2
       section: Results
-      note: The text gives this corresponding mass-loss value after the about-six-hour oxygen result.
+      note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+        6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+        The source does not separately state an event time for this corresponding value. Phase quote: "The evaporation studies
+        were conducted in homogeneous liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 °C)."
+        Rendered page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352. 2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
   - observation_id: yang-teng-seetharaman-2012-vanadium-evaporation::yang_2012_results_oxygen_mass_loss_fraction
     locator:
       page: 3
       pdf_page_index: 2
       section: Results
-      note: The text reports total evaporation at 1873 K in about 6 hours; the figure-based time series is deferred.
+      note: 'Quote: "Further, it can be noticed that a total evaporation (σ = 1) is attained at 1873 K (1600 °C) in about
+        6 hours when oxygen is used as the carrier gas. The corresponding values obtained in air and CO2 are 0.9 and 0.35."
+        The paper reports a 7-hour isothermal hold; this quote gives the approximate time to total evaporation. The corresponding
+        air/CO2 summary values do not repeat an event time. Phase quote: "The evaporation studies were conducted in homogeneous
+        liquid phase" and "V2O5 (liq.) transforms to VO2 (liq.) at about 1673 K (1400 C)." The experimental range covers both
+        oxide melts. Rendered page crop SHA-256 values: fbbd0fe8f3637823e974e9b345a3a6cd6746bccd63e832b19b97328db790e352 and
+        2d848b813348f14ad803700f7ff52cf2e4e33a3da29d6b0dbd6de0b83f59ce6d.'
 - work_id: 10.1007/s11663-013-9904-y
   source: data/literature/extracts/seetharaman-2013-cr-thin-film-volatilization.yaml
   why: printed field component_amount is null; absence is not a measured zero
@@ -155843,7 +155860,7 @@ entries:
   observations:
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_shared_starting_and_standard
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-5
 - work_id: 10.1016/j.gca.2016.08.034
@@ -155857,7 +155874,7 @@ entries:
   observations:
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_shared_starting_and_standard
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-5
 - work_id: 10.1016/j.gca.2016.08.034
@@ -155868,64 +155885,73 @@ entries:
   observations:
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_al_non_loss
     locator:
-      pdf_page_index: 13
+      pdf_page_index: 11
       paragraph: Because aluminum is very refractory and does not evaporate during the experiments
       section: '4.1'
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_ca_non_loss
     locator:
-      pdf_page_index: 13
+      pdf_page_index: 12
       paragraph: Because CaO and Al2O3 do not evaporate from the melt at the conditions of the experiments
       section: '4.1'
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_shared_starting_and_standard
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-5
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-10::T=2173.15:row=func-10:h=78e3f117200d
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-10::T=2173.15:row=func-10:h=0d336030f0f1
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-10
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-1::T=2173.15:row=func-1:h=b601263fde78
+      note: quote=FUNC-10 | 5; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-1::T=2173.15:row=func-1:h=f435049be2df
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-1
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-3::T=2173.15:row=func-3:h=d27706270fe3
+      note: quote=FUNC-1 | 15; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-3::T=2173.15:row=func-3:h=674e74968ff2
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-3
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-4::T=2173.15:row=func-4:h=54f6bc9adb29
+      note: quote=FUNC-3 | 30; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-4::T=2173.15:row=func-4:h=c3847e38f8be
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-4
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-5::T=2173.15:row=func-5:h=3619cecf18f8
+      note: quote=FUNC-4 | 45; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-5::T=2173.15:row=func-5:h=64f958297319
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-5
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-6::T=2173.15:row=func-6:h=56123df7e2ac
+      note: quote=FUNC-5 | 0; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-6::T=2173.15:row=func-6:h=8376b84f1a4e
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-6
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-7::T=2173.15:row=func-7:h=6bcf77e226d5
+      note: quote=FUNC-6 | 55; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-7::T=2173.15:row=func-7:h=bfc6f1102c7f
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-7
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-8::T=2173.15:row=func-8:h=0999ff87981d
+      note: quote=FUNC-7 | 35; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-8::T=2173.15:row=func-8:h=736d15212916
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-8
-  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-9::T=2173.15:row=func-9:h=95629dd65226
+      note: quote=FUNC-8 | 40; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
+  - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_table1_mass_loss::func-9::T=2173.15:row=func-9:h=cd77f23290e6
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-9
+      note: quote=FUNC-9 | 20; image_crop_sha256=a7bd76c6c476da0c562bb96e7fc97667c454c5303159bad4e13354edc2c472eb
 - work_id: 10.1016/j.gca.2016.08.034
   source: data/literature/extracts/mendybaev-2017-fun-cai-lab-evaporation.yaml
   why: row type is a curation label, not a statement of the observable
@@ -155934,7 +155960,7 @@ entries:
   observations:
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_shared_starting_and_standard
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-5
 - work_id: 10.1016/j.gca.2016.08.034
@@ -155945,7 +155971,7 @@ entries:
   observations:
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_func_shared_starting_and_standard
     locator:
-      pdf_page_index: 39
+      pdf_page_index: 38
       table: '1'
       paragraph: FUNC-5
 - work_id: 10.1016/j.gca.2016.08.034
@@ -155956,12 +155982,12 @@ entries:
   observations:
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_al_non_loss
     locator:
-      pdf_page_index: 13
+      pdf_page_index: 11
       paragraph: Because aluminum is very refractory and does not evaporate during the experiments
       section: '4.1'
   - observation_id: mendybaev-2017-fun-cai-lab-evaporation::mendybaev_2017_ca_non_loss
     locator:
-      pdf_page_index: 13
+      pdf_page_index: 12
       paragraph: Because CaO and Al2O3 do not evaporate from the melt at the conditions of the experiments
       section: '4.1'
 - work_id: 10.1016/j.gca.2019.06.016
@@ -232098,7 +232124,10 @@ entries:
       page: 6
       pdf_page_index: 5
       table: '3'
-      note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 10; column_header=$p_i$
+      note: Table 3 row bound to sample number and printed oxide mole percentages. Eq. (10) evaluated from printed inputs
+        gives 2.078380 Pa from the printed SiO term alone, with a printed-input rounding interval starting at 2.075368 Pa,
+        above the printed p(O)=2.07 Pa upper edge of 2.075000 Pa. The Sr cell is blank and contributes no printed term. The
+        equation does not reproduce the printed value from the published rounded inputs.; row_label=sample 10; column_header=$p_i$
         , Pa O
   - observation_id: tyurnina-2023-sro-al2o3-sio2-vaporization::tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r03_c09
     locator:
@@ -232131,8 +232160,9 @@ entries:
       page: 6
       pdf_page_index: 5
       table: '3'
-      note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 1; column_header=$p_i$
-        , Pa O
+      note: Table 3 row bound to sample 1 and printed oxide mole percentages. Eq. (10) evaluated from printed inputs gives
+        p(O) approximately 1.785 Pa versus printed p(O)=1.77 Pa. The equation does not reproduce the printed value from the
+        published rounded inputs.; row_label=sample 1; column_header=$p_i$ , Pa O
   - observation_id: tyurnina-2023-sro-al2o3-sio2-vaporization::tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r04_c08
     locator:
       page: 6
@@ -232170,8 +232200,9 @@ entries:
       page: 6
       pdf_page_index: 5
       table: '3'
-      note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 2; column_header=$p_i$
-        , Pa O
+      note: Table 3 row bound to sample 2 and printed oxide mole percentages. Eq. (10) evaluated from printed inputs gives
+        p(O) approximately 1.305 Pa versus printed p(O)=1.29 Pa. The equation does not reproduce the printed value from the
+        published rounded inputs.; row_label=sample 2; column_header=$p_i$ , Pa O
   - observation_id: tyurnina-2023-sro-al2o3-sio2-vaporization::tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r05_c08
     locator:
       page: 6
@@ -232209,8 +232240,9 @@ entries:
       page: 6
       pdf_page_index: 5
       table: '3'
-      note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 3; column_header=$p_i$
-        , Pa O
+      note: Table 3 row bound to sample 3 and printed oxide mole percentages. Eq. (10) evaluated from printed inputs gives
+        p(O) approximately 1.157 Pa versus printed p(O)=1.14 Pa. The equation does not reproduce the printed value from the
+        published rounded inputs.; row_label=sample 3; column_header=$p_i$ , Pa O
   - observation_id: tyurnina-2023-sro-al2o3-sio2-vaporization::tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r06_c08
     locator:
       page: 6
@@ -232248,8 +232280,9 @@ entries:
       page: 6
       pdf_page_index: 5
       table: '3'
-      note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 4; column_header=$p_i$
-        , Pa O
+      note: Table 3 row bound to sample 4 and printed oxide mole percentages. Eq. (10) evaluated from printed inputs gives
+        p(O) approximately 0.869 Pa versus printed p(O)=0.84 Pa. The equation does not reproduce the printed value from the
+        published rounded inputs.; row_label=sample 4; column_header=$p_i$ , Pa O
   - observation_id: tyurnina-2023-sro-al2o3-sio2-vaporization::tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r07_c08
     locator:
       page: 6
@@ -232326,8 +232359,9 @@ entries:
       page: 6
       pdf_page_index: 5
       table: '3'
-      note: Table 3 row bound to sample number and printed oxide mole percentages.; row_label=sample 6; column_header=$p_i$
-        , Pa O
+      note: Table 3 row bound to sample 6 and printed oxide mole percentages. Eq. (10) evaluated from printed inputs gives
+        p(O) approximately 0.352 Pa versus printed p(O)=0.31 Pa. The equation does not reproduce the printed value from the
+        published rounded inputs.; row_label=sample 6; column_header=$p_i$ , Pa O
   - observation_id: tyurnina-2023-sro-al2o3-sio2-vaporization::tyurnina_2023_sro_al2o3_sio2_vaporization_p006_t02_r09_c08
     locator:
       page: 6
@@ -233921,6 +233955,8 @@ entries:
       page: 3
       figure: '1'
       section: Experimental methods
+      note: 'Holder quote: "with a Re wire (0.5 mm in diameter) inserted halfway through the charge" and "backed up by a graphite
+        disk with a 0.5-1 mm space between them"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_droplet_and_condensate_characterization
     locator:
       page: 10
@@ -234020,14 +234056,18 @@ entries:
       page: 3
       figure: '1'
       section: Experimental methods
+      note: 'Holder quote: "with a Re wire (0.5 mm in diameter) inserted halfway through the charge" and "backed up by a graphite
+        disk with a 0.5-1 mm space between them"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_corrected_temperature_groups::T=2849.15:h=dec031884b50
     locator:
       page: 8
       table: '3'
-  - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=92edb7792e6c
+  - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=21827f8ef0b1
     locator:
       page: 6
       table: '2'
+      note: 'Table 2 experimental rows; the printed phase is supported by the page 4 quote "After melting, the sample charge
+        keeps its single rounded liquid body"; rendered p. 4 crop SHA-256: e8f02310730e5d4ec70556491d9139f213ba789dfd15890c3c8dca309361165e'
 - work_id: 10.1186/s40645-020-00354-0
   source: data/literature/extracts/nakano-hashimoto-2020-bubbles-to-chondrites-i.yaml
   why: phase string 'pulverized_sintered_silicate_then_boiling_melt' is not in the closed automatic map
@@ -234049,15 +234089,19 @@ entries:
       page: 3
       figure: '1'
       section: Experimental methods
+      note: 'Holder quote: "with a Re wire (0.5 mm in diameter) inserted halfway through the charge" and "backed up by a graphite
+        disk with a 0.5-1 mm space between them"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_droplet_and_condensate_characterization
     locator:
       page: 10
       section: Characteristics of the droplets and the condensed particles
       note: figures=2-3
-  - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=92edb7792e6c
+  - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=21827f8ef0b1
     locator:
       page: 6
       table: '2'
+      note: 'Table 2 experimental rows; the printed phase is supported by the page 4 quote "After melting, the sample charge
+        keeps its single rounded liquid body"; rendered p. 4 crop SHA-256: e8f02310730e5d4ec70556491d9139f213ba789dfd15890c3c8dca309361165e'
   - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_starting_compositions
     locator:
       page: 2
@@ -234107,6 +234151,8 @@ entries:
       page: 3
       figure: '1'
       section: Experimental methods
+      note: 'Holder quote: "with a Re wire (0.5 mm in diameter) inserted halfway through the charge" and "backed up by a graphite
+        disk with a 0.5-1 mm space between them"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_droplet_and_condensate_characterization
     locator:
       page: 10
@@ -234123,15 +234169,19 @@ entries:
       page: 3
       figure: '1'
       section: Experimental methods
+      note: 'Holder quote: "with a Re wire (0.5 mm in diameter) inserted halfway through the charge" and "backed up by a graphite
+        disk with a 0.5-1 mm space between them"; rendered page crop SHA-256: 93b02e9f9abde7f62d75aeb7bbd068b4b058424fb6c4e70b0760b2027ee88bdc'
   - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_droplet_and_condensate_characterization
     locator:
       page: 10
       section: Characteristics of the droplets and the condensed particles
       note: figures=2-3
-  - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=92edb7792e6c
+  - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_mass_loss_selected_runs::T=2450.15:row=103:h=21827f8ef0b1
     locator:
       page: 6
       table: '2'
+      note: 'Table 2 experimental rows; the printed phase is supported by the page 4 quote "After melting, the sample charge
+        keeps its single rounded liquid body"; rendered p. 4 crop SHA-256: e8f02310730e5d4ec70556491d9139f213ba789dfd15890c3c8dca309361165e'
   - observation_id: nakano-hashimoto-2020-bubbles-to-chondrites-i::nakano_2020_starting_compositions
     locator:
       page: 2
@@ -234238,6 +234288,8 @@ entries:
     locator:
       page: 6
       table: '2'
+      note: 'Quote: Tmax cell "2928" and Heating Duration cell "20"; crop SHA-256: ba12e62a381a7dc68626274e0f620ec402752df493f26b8de5a28a66bf6bc7b6'
+      record: Run 115
 - work_id: 10.1186/s40645-020-00382-8
   source: data/literature/extracts/hashimoto-nakano-2021-bubbles-to-chondrites-ii.yaml
   why: declared quantity is unknown; unsupported quantity 'bulk_and_chondrule_silicate_compositions'; refusing to pick a number
@@ -263851,6 +263903,111 @@ entries:
     locator:
       note: extract-level typed absence
       source_path: data/literature/extracts/asai-yokokawa-1982-nasoborosilicate-activity.yaml
+- work_id: 10.2320/matertrans1960.25.187
+  source: data/literature/extracts/yokokawa-1984-alumina-carbon-volatilization.yaml
+  why: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+    starting mixture.''}" is not in the closed automatic map'
+  axes:
+  - phase
+  observations:
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r05_c06
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=2-a; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r06_c06
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=b; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r07_c06
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=c; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r08_c06
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=d; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r09_c06
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=e; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r10_c06
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=f; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r11_c06
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=3-a; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r12_c06
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=b; column_header=ratio $(W_1 - W_f)/W_1$  ratio $(W_1 - W_f)/W_1$
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_a_event_mass_loss_fraction
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=4-a; column_header=ratio (W1-Wf)/W1; parenthetical event value
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_b_event_mass_loss_fraction
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=4-b; column_header=ratio (W1-Wf)/W1; parenthetical event value
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_c_event_mass_loss_fraction
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=4-c; column_header=ratio (W1-Wf)/W1; parenthetical event value
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_d_event_mass_loss_fraction
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=4-d; column_header=ratio (W1-Wf)/W1; parenthetical event value
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_e_event_mass_loss_fraction
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=4-e; column_header=ratio (W1-Wf)/W1; parenthetical event value
+  - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_f_event_mass_loss_fraction
+    locator:
+      page: 5
+      published_page: 191
+      pdf_page_index: 4
+      table: '1'
+      note: row_label=4-f; column_header=ratio (W1-Wf)/W1; parenthetical event value
 - work_id: 10.2320/matertrans1960.25.187
   source: data/literature/extracts/yokokawa-1984-alumina-carbon-volatilization.yaml
   why: source does not state method

@@ -3,7 +3,7 @@ sources:
 - data/literature/extracts/yokokawa-1984-alumina-carbon-volatilization.yaml
 observations:
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r03_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-1a
   identity:
     quantity:
       tag: value
@@ -106,7 +106,7 @@ observations:
   provenance:
     printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r04_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-1b
   identity:
     quantity:
       tag: value
@@ -209,7 +209,7 @@ observations:
   provenance:
     printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r05_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2a
   identity:
     quantity:
       tag: value
@@ -217,11 +217,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -309,10 +310,8 @@ observations:
         published_page: 191
         pdf_page_index: 4
         table: '1'
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r06_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2b
   identity:
     quantity:
       tag: value
@@ -320,11 +319,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -412,10 +412,8 @@ observations:
         published_page: 191
         pdf_page_index: 4
         table: '1'
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r07_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2c
   identity:
     quantity:
       tag: value
@@ -423,11 +421,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -515,10 +514,8 @@ observations:
         published_page: 191
         pdf_page_index: 4
         table: '1'
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r08_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2d
   identity:
     quantity:
       tag: value
@@ -526,11 +523,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -618,10 +616,8 @@ observations:
         published_page: 191
         pdf_page_index: 4
         table: '1'
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r09_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2e
   identity:
     quantity:
       tag: value
@@ -629,11 +625,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -721,10 +718,8 @@ observations:
         published_page: 191
         pdf_page_index: 4
         table: '1'
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r10_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-2f
   identity:
     quantity:
       tag: value
@@ -732,11 +727,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -824,10 +820,8 @@ observations:
         published_page: 191
         pdf_page_index: 4
         table: '1'
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r11_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-3a
   identity:
     quantity:
       tag: value
@@ -835,11 +829,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -927,10 +922,8 @@ observations:
         published_page: 191
         pdf_page_index: 4
         table: '1'
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_alumina_carbon_volatilization_p005_t01_r12_c06
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-3b
   identity:
     quantity:
       tag: value
@@ -938,11 +931,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -1030,10 +1024,8 @@ observations:
         published_page: 191
         pdf_page_index: 4
         table: '1'
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_a_event_mass_loss_fraction
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4a
   identity:
     quantity:
       tag: value
@@ -1041,11 +1033,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -1134,10 +1127,8 @@ observations:
         pdf_page_index: 4
         table: '1'
         note: row_label=4-a; column_header=ratio (W1-Wf)/W1; parenthetical event value
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_b_event_mass_loss_fraction
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4b
   identity:
     quantity:
       tag: value
@@ -1145,11 +1136,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -1238,10 +1230,8 @@ observations:
         pdf_page_index: 4
         table: '1'
         note: row_label=4-b; column_header=ratio (W1-Wf)/W1; parenthetical event value
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_c_event_mass_loss_fraction
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4c
   identity:
     quantity:
       tag: value
@@ -1249,11 +1239,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -1342,10 +1333,8 @@ observations:
         pdf_page_index: 4
         table: '1'
         note: row_label=4-c; column_header=ratio (W1-Wf)/W1; parenthetical event value
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_d_event_mass_loss_fraction
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4d
   identity:
     quantity:
       tag: value
@@ -1353,11 +1342,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -1446,10 +1436,8 @@ observations:
         pdf_page_index: 4
         table: '1'
         note: row_label=4-d; column_header=ratio (W1-Wf)/W1; parenthetical event value
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_e_event_mass_loss_fraction
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4e
   identity:
     quantity:
       tag: value
@@ -1457,11 +1445,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -1550,10 +1539,8 @@ observations:
         pdf_page_index: 4
         table: '1'
         note: row_label=4-e; column_header=ratio (W1-Wf)/W1; parenthetical event value
-  provenance:
-    printed_phase: cr
 - observation_id: yokokawa-1984-alumina-carbon-volatilization::yokokawa_1984_table1_series_f_event_mass_loss_fraction
-  experiment_id: 10.2320/matertrans1960.25.187::yokokawa-1984-alumina-carbon-volatilization
+  experiment_id: 10.2320/matertrans1960.25.187::experiment::yokokawa-1984-t1-4f
   identity:
     quantity:
       tag: value
@@ -1561,11 +1548,12 @@ observations:
     species:
       formula: unknown
       phase:
-        tag: value
-        value: cr
+        tag: unknown
+        reason: 'phase string "{''tag'': ''unknown'', ''reason'': ''The source does not identify one phase for this multi-component
+          starting mixture.''}" is not in the closed automatic map'
       polymorph:
         tag: unknown
-        reason: source does not state polymorph
+        reason: phase unknown; polymorph unresolved
         rejection_kind: omitted
       charge:
         tag: value
@@ -1654,5 +1642,3 @@ observations:
         pdf_page_index: 4
         table: '1'
         note: row_label=4-f; column_header=ratio (W1-Wf)/W1; parenthetical event value
-  provenance:
-    printed_phase: cr
