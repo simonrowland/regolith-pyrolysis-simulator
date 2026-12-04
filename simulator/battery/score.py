@@ -622,6 +622,11 @@ FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION = "reference_converted_via_fusion
 FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED = (
     "reference_polymorph_inferred_stable_phase"
 )
+# d-491. Proximity of an unprinted solid/liquid choice to the melting
+# crossing. A flag, not a refusal: dG_fus/(RT ln 10) goes to 0 at Tm, so
+# the mis-pick has no size there. Distinct from the polymorph near-transition
+# refusal, which stays a refusal and does not include melting.
+FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING = "reference_phase_near_melting"
 FLAGGED_STRATUM_FIGURE_ONLY = "figure_only"
 FLAGGED_STRATUM_APPROXIMATE_VALUE = "approximate-printed-value"
 FLAGGED_STRATUM_APPROXIMATE_PRESSURE = "approximate-pressure"
@@ -2615,6 +2620,12 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED)
     if any(
         isinstance(reason, str)
+        and reason.startswith(f"{FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING}:")
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING)
+    if any(
+        isinstance(reason, str)
         and reason.startswith(
             f"{FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE}:"
         )
@@ -2834,8 +2845,12 @@ def _source_polymorph_is_rejected(source_polymorph: State | None) -> bool:
 # below it is still that solid. SiO2 at 1973 K is about 21 K under the JANAF
 # cristobalite/liquid crossing and is still beta-cristobalite; putting melting
 # inside this window would refuse that printed solid.
+# One margin. Polymorph inference refuses inside it (solid-solid only).
+# An unprinted solid/liquid choice reuses it as reference_phase_near_melting
+# and still infers. Do not copy a second 25 K constant.
 REFERENCE_POLYMORPH_INFERENCE_MARGIN_K = Decimal(25)
 REFERENCE_POLYMORPH_INFERRED_REASON = FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED
+REFERENCE_PHASE_NEAR_MELTING_REASON = FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING
 REFERENCE_SOLID_INFERRED_REASON = "reference_solid_inferred"
 REFERENCE_POLYMORPH_NEAR_TRANSITION_REASON = (
     "reference_polymorph_near_phase_transition"
@@ -4912,6 +4927,628 @@ def _iron_saturated_feo_comparison(
     )
 
 
+# NASA/TP-2002-211556 nondimensionalizes H/R with this gas constant.
+# Dex sizing below still divides by the scorer's JANAF R (8.31441 J/mol/K).
+_NASA_CEA_R_J_MOL_K = Decimal("8.314510")
+
+
+def _nasa7_enthalpy_over_r(
+    coefficients: tuple[Decimal, ...], temperature_K: Decimal
+) -> Decimal:
+    """NASA-7 H/R. H/R = a1 T + a2 T^2/2 + a3 T^3/3 + a4 T^4/4 + a5 T^5/5 + a6."""
+
+    a1, a2, a3, a4, a5, a6, _a7 = coefficients
+    temperature = temperature_K
+    return (
+        a1 * temperature
+        + a2 * temperature**2 / 2
+        + a3 * temperature**3 / 3
+        + a4 * temperature**4 / 4
+        + a5 * temperature**5 / 5
+        + a6
+    )
+
+
+def _cited_fusion_enthalpy_J_per_mol(
+    solid: tuple[Decimal, ...],
+    liquid: tuple[Decimal, ...],
+    melting_K: Decimal,
+) -> Decimal:
+    """dH_fus = R * (H_liquid/R - H_solid/R) at Tm, with the NASA CEA R."""
+
+    return (
+        _nasa7_enthalpy_over_r(liquid, melting_K)
+        - _nasa7_enthalpy_over_r(solid, melting_K)
+    ) * _NASA_CEA_R_J_MOL_K
+
+
+# K2O(a) and K2O(L) in NASA Glenn thermo.inp share every Cp coefficient
+# (a3 = 12.02716696, the rest zero), so dCp_fus is 0 in that fit and
+# dH_fus/R is b1(L) - b1(a). The bridge still records dCp_fus as neglected.
+_K2O_FUSION_ENTHALPY_J_PER_MOL = (
+    Decimal("-4.389860860E+04") - Decimal("-4.714594370E+04")
+) * _NASA_CEA_R_J_MOL_K
+# Burcat BU-2745 MnO(S) high interval (1000 K to 2115 K) and BU-2746 MnO(L)
+# high interval (2115 K to 2500 K). Barin 1989. Evaluated at the shared bound.
+_MNO_SOLID_NASA7 = (
+    Decimal("1.35627103E+01"),
+    Decimal("-2.23122322E-02"),
+    Decimal("2.45011706E-05"),
+    Decimal("-1.09793320E-08"),
+    Decimal("1.74986515E-12"),
+    Decimal("-5.02522690E+04"),
+    Decimal("-6.60188273E+01"),
+)
+_MNO_LIQUID_NASA7 = (
+    Decimal("-2.63748329E+01"),
+    Decimal("5.81346781E-02"),
+    Decimal("-3.75984688E-05"),
+    Decimal("1.07961809E-08"),
+    Decimal("-1.16134596E-12"),
+    Decimal("-2.88800210E+04"),
+    Decimal("1.56912584E+02"),
+)
+_MNO_MELTING_K = Decimal("2115")
+_MNO_FUSION_ENTHALPY_J_PER_MOL = _cited_fusion_enthalpy_J_per_mol(
+    _MNO_SOLID_NASA7, _MNO_LIQUID_NASA7, _MNO_MELTING_K
+)
+
+
+@dataclass(frozen=True)
+class _FusionEnthalpyEstimate:
+    """dH_fus(Tm) for an oxide JANAF 4th does not tabulate as both phases."""
+
+    melting_K: Decimal
+    delta_h_fus_J_per_mol: Decimal
+    solid_id: str
+    liquid_id: str
+    citation: str
+
+
+# Not a second fusion table. _FUSION_TABLES remains the only JANAF pair map.
+# These two oxides have no liquid JANAF table (K2O) or no JANAF table (MnO).
+_FUSION_ENTHALPY_ESTIMATES: Mapping[str, _FusionEnthalpyEstimate] = {
+    "K2O": _FusionEnthalpyEstimate(
+        melting_K=Decimal("1013"),
+        delta_h_fus_J_per_mol=_K2O_FUSION_ENTHALPY_J_PER_MOL,
+        solid_id="K2O(a)",
+        liquid_id="K2O(L)",
+        citation=(
+            "Gurvich 1982 pt1 p377 pt2 p406, carried by McBride, Zehe and "
+            "Gordon, NASA/TP-2002-211556 thermo.inp K2O(a)/K2O(L); "
+            "Tm=1013 K; dH_fus/R = b1(L)-b1(a)"
+        ),
+    ),
+    "MnO": _FusionEnthalpyEstimate(
+        melting_K=_MNO_MELTING_K,
+        delta_h_fus_J_per_mol=_MNO_FUSION_ENTHALPY_J_PER_MOL,
+        solid_id="BU-2745",
+        liquid_id="BU-2746",
+        citation=(
+            "Burcat BU-2745 MnO(S) and BU-2746 MnO(L), Barin 1989; "
+            "Tm=2115 K; NASA-7 H/R at Tm with R=8.314510 J/(mol K)"
+        ),
+    ),
+}
+
+
+def _unprinted_pure_condensed_reference(endmember: Species) -> bool:
+    """Pure-component reference whose phase the source left unprinted.
+
+    The gate is the typed reference, not a source id. A Raoultian pure
+    endmember whose phase is unknown is the d-460 stated default: the pure
+    component at the experiment T in the state stable at T. A printed phase
+    is not this record. Quench, metastable, and a source that names both
+    condensed phases as alternatives stay unresolved.
+    """
+
+    phase = endmember.phase
+    if not isinstance(phase, State) or not phase.is_unknown:
+        return False
+    reason = phase.reason or ""
+    if _polymorph_reason_states_quench_or_metastable(reason):
+        return False
+    folded = reason.casefold()
+    if "more than one phase" in folded:
+        return False
+    if "both a solid and a liquid" in folded or "both solid and liquid" in folded:
+        return False
+    return True
+
+
+def _condensed_phase_payload(
+    *,
+    phase: str,
+    table_id: str,
+    comparison_phase: str,
+    comparison_table_id: str,
+    sizing_dex: str,
+    melting_K: Decimal,
+    temperature_K: Decimal,
+    extra: Mapping[str, object] | None = None,
+) -> dict[str, object]:
+    payload: dict[str, object] = {
+        "axis": "condensed_phase",
+        "comparison_phase": comparison_phase,
+        "comparison_table_id": comparison_table_id,
+        "melting_temperature_K": str(melting_K),
+        "phase": phase,
+        "sizing_dex": sizing_dex,
+        "table_id": table_id,
+        "temperature_K": str(temperature_K),
+    }
+    if extra:
+        payload.update(extra)
+    return payload
+
+
+def _condensed_phase_inference_notice(
+    reference: Observation,
+    payload: Mapping[str, object],
+    *,
+    band: str,
+    authority: Authority,
+    certification: str,
+) -> Notice:
+    # Same reason prefix as the polymorph inference, so one flagged stratum
+    # covers both. ``axis`` separates this solid/liquid choice from a
+    # polymorph choice. A renamed kind would split that stratum and would
+    # change the polymorph payload the existing pins require to be exact.
+    return _reference_polymorph_notice(
+        reference,
+        kind=NoticeKind.DERIVATION_USES_COMPILATION,
+        reason=(
+            f"{REFERENCE_POLYMORPH_INFERRED_REASON}:"
+            + json.dumps(payload, sort_keys=True)
+        ),
+        band=band,
+        authority=authority,
+        certification=certification,
+    )
+
+
+def _near_melting_notice(
+    reference: Observation,
+    *,
+    temperature_K: Decimal,
+    melting_K: Decimal,
+    phase: str,
+) -> Notice:
+    distance_K = abs(temperature_K - melting_K)
+    payload = {
+        "distance_K": str(distance_K),
+        "margin_K": str(REFERENCE_POLYMORPH_INFERENCE_MARGIN_K),
+        "melting_temperature_K": str(melting_K),
+        "phase": phase,
+        "temperature_K": str(temperature_K),
+    }
+    return _reference_polymorph_notice(
+        reference,
+        kind=NoticeKind.DERIVATION_USES_COMPILATION,
+        reason=(
+            f"{REFERENCE_PHASE_NEAR_MELTING_REASON}:"
+            + json.dumps(payload, sort_keys=True)
+        ),
+        band=(
+            f"T={temperature_K} K is within "
+            f"{REFERENCE_POLYMORPH_INFERENCE_MARGIN_K} K of the melting "
+            f"crossing at {melting_K} K; inferred {phase}"
+        ),
+        authority=Authority.CERTIFIED,
+        certification="melting crossing of the scorer thermo table at T",
+    )
+
+
+def _dex_from_delta_g_J(delta_g_J: Decimal, temperature_K: Decimal) -> str:
+    return str(
+        abs(delta_g_J) / janaf_owner._janaf_rt_ln_10_j_per_mol_K(temperature_K)
+    )
+
+
+@dataclass(frozen=True)
+class _UnprintedCondensedDecision:
+    """Working reference after an unprinted solid/liquid inference.
+
+    ``continue_fusion`` means the stable phase is a solid with a JANAF pair,
+    so the existing fusion bridge still has to shift the value. The pending
+    notice is attached only after that bridge accepts the row. A polymorph
+    refusal must not claim the condensed inference succeeded.
+    """
+
+    reference: Observation
+    pending_notice: Notice | None = None
+    continue_fusion: bool = False
+
+
+def _retag_reference_phase(
+    reference: Observation,
+    identity: Identity,
+    standard_state: StandardState,
+    *,
+    phase: Phase,
+    polymorph: State | None,
+) -> tuple[Observation, Identity, StandardState]:
+    endmember = replace(standard_state.endmember, phase=phase, polymorph=polymorph)
+    updated_state = replace(standard_state, endmember=endmember)
+    updated_identity = replace(identity, reference_state=State.of(updated_state))
+    updated = replace(reference, identity=updated_identity)
+    return updated, updated_identity, updated_state
+
+
+def _fusion_table_covers(table_id: str, temperature_K: Decimal) -> bool:
+    from simulator.reference_data.janaf import _fusion_table_points
+
+    points, _digest = _fusion_table_points(table_id)
+    return points[0][0] <= temperature_K <= points[-1][0]
+
+
+def _decide_unprinted_condensed_phase(
+    reference: Observation,
+    identity: Identity,
+    standard_state: StandardState,
+    formula: str,
+    temperature_K: Decimal,
+) -> _UnprintedCondensedDecision | None:
+    """Infer solid versus liquid for an unprinted pure-component reference.
+
+    Stability is the minimum formation G at T in the thermo table this scorer
+    already uses. On a JANAF pair that is one crystal/liquid Gibbs crossing:
+    liquid when G_liquid <= G_crystal, which is T >= crossing, and solid
+    below it. Sizing is |G_liquid - G_solid| / (R T ln 10) in dex. Units:
+    kJ/mol * 1000 J/kJ / ((J/(mol·K)) * K) = dimensionless dex. A liquid
+    match shifts nothing, so its size is 0. "not sized" is not used here:
+    the other condensed phase is the comparison.
+
+    Where JANAF 4th has no liquid table, dG_fus(T) = dH_fus * (1 - T/Tm)
+    from the cited compilation (dCp_fus = 0). a_liquid = a_solid *
+    exp(-dG_fus/RT). Below Tm, dG_fus > 0, so the liquid-referenced activity
+    is smaller. The notice says dCp_fus is neglected. Dex size is
+    dG_fus / (R T ln 10) with the scorer's JANAF R.
+
+    Sanity: Al2O3 at 2000 K is solid (accepted melting point 2327 K, table
+    crossing about 2326.5 K), and |2000 - 2327| is outside 25 K. SiO2 at
+    2000 K is liquid (accepted melting point 1996 K, high-cristobalite
+    crossing about 1994.5 K). |2000 K - crossing| is inside 25 K, so the
+    row is flagged reference_phase_near_melting and still inferred. That
+    flag is not a refusal. The polymorph 25 K refusal is a different fact
+    and is unchanged.
+
+    Returns None when this owner has neither a JANAF pair nor a cited
+    estimate. The row stays as printed.
+    """
+
+    from simulator.reference_data.janaf import (
+        _ACCEPTED_MELTING_K,
+        janaf_fusion_energy,
+    )
+    from simulator.battery.generators.janaf import (
+        JANAFFusionPolymorphUnavailable,
+        _janaf_stable_crystal_set,
+    )
+
+    def with_notices(row: Observation, notices: tuple[Notice, ...]) -> Observation:
+        return replace(row, notices=union_notices(row.notices, notices))
+
+    if formula in _FUSION_ENTHALPY_ESTIMATES and formula not in _ACCEPTED_MELTING_K:
+        return _estimate_unprinted_condensed_phase(
+            reference, identity, standard_state, formula, temperature_K
+        )
+    if formula not in _ACCEPTED_MELTING_K:
+        return None
+
+    accepted_K = _ACCEPTED_MELTING_K[formula]
+    try:
+        probe = janaf_fusion_energy(formula, accepted_K)
+    except ValueError as exc:
+        notice = Notice(
+            kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+            affected_quantities=(Quantity.ACTIVITY,),
+            reason=f"fusion conversion missing input for {formula}: {exc}",
+            origin=reference.observation_id,
+            band=f"JANAF fusion data for {formula}: {exc}",
+        )
+        return _UnprintedCondensedDecision(with_notices(reference, (notice,)))
+
+    crossing_K = probe.melting_temperature_K
+    phase = "liquid" if temperature_K >= crossing_K else "solid"
+    near = (
+        abs(temperature_K - crossing_K) <= REFERENCE_POLYMORPH_INFERENCE_MARGIN_K
+    )
+    extra: dict[str, object] = {
+        "accepted_melting_temperature_K": str(probe.accepted_melting_temperature_K),
+    }
+    if formula == "FeO":
+        # Di Donato's pure FeO is wüstite. Name the JANAF pair in the flag.
+        extra["phase_name"] = "wüstite"
+    notices: list[Notice] = []
+    if near:
+        notices.append(
+            _near_melting_notice(
+                reference,
+                temperature_K=temperature_K,
+                melting_K=crossing_K,
+                phase=phase,
+            )
+        )
+
+    if phase == "liquid":
+        if not _fusion_table_covers(probe.liquid_table, temperature_K):
+            notice = Notice(
+                kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=(
+                    f"fusion conversion missing input for {formula}: "
+                    f"{temperature_K} K is outside JANAF liquid table "
+                    f"{probe.liquid_table}"
+                ),
+                origin=reference.observation_id,
+                band=(
+                    f"JANAF {probe.liquid_table} does not cover {temperature_K} K"
+                ),
+            )
+            return _UnprintedCondensedDecision(
+                with_notices(reference, tuple(notices) + (notice,))
+            )
+        payload = _condensed_phase_payload(
+            phase="liquid",
+            table_id=probe.liquid_table,
+            comparison_phase="solid",
+            comparison_table_id=probe.crystal_table,
+            sizing_dex="0",
+            melting_K=crossing_K,
+            temperature_K=temperature_K,
+            extra=extra,
+        )
+        notices.append(
+            _condensed_phase_inference_notice(
+                reference,
+                payload,
+                band=(
+                    f"stable liquid at T={temperature_K} K; "
+                    f"JANAF {probe.crystal_table}/{probe.liquid_table}; "
+                    f"crossing {crossing_K} K"
+                ),
+                authority=Authority.CERTIFIED,
+                certification=(
+                    "NIST-JANAF crystal and liquid formation Gibbs energies "
+                    "compared at T"
+                ),
+            )
+        )
+        retagged, _identity, _state = _retag_reference_phase(
+            reference,
+            identity,
+            standard_state,
+            phase=Phase.L,
+            polymorph=None,
+        )
+        return _UnprintedCondensedDecision(with_notices(retagged, tuple(notices)))
+
+    if not (
+        _fusion_table_covers(probe.crystal_table, temperature_K)
+        and _fusion_table_covers(probe.liquid_table, temperature_K)
+    ):
+        notice = Notice(
+            kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+            affected_quantities=(Quantity.ACTIVITY,),
+            reason=(
+                f"fusion conversion missing input for {formula}: "
+                f"{temperature_K} K is outside the JANAF solid/liquid overlap"
+            ),
+            origin=reference.observation_id,
+            band=f"JANAF fusion overlap for {formula} does not cover {temperature_K} K",
+        )
+        return _UnprintedCondensedDecision(
+            with_notices(reference, tuple(notices) + (notice,))
+        )
+    try:
+        stability = _janaf_stable_crystal_set(formula, temperature_K)
+    except JANAFFusionPolymorphUnavailable:
+        polymorph = None
+        try:
+            fusion = janaf_fusion_energy(formula, temperature_K)
+        except ValueError as exc:
+            notice = Notice(
+                kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=f"fusion conversion missing input for {formula}: {exc}",
+                origin=reference.observation_id,
+                band=f"JANAF fusion data for {formula}: {exc}",
+            )
+            return _UnprintedCondensedDecision(
+                with_notices(reference, tuple(notices) + (notice,))
+            )
+    else:
+        existing = standard_state.endmember.polymorph
+        if existing is not None and _source_polymorph_is_unspecified(existing):
+            polymorph = existing
+        else:
+            polymorph = State.unknown(
+                "source does not state polymorph",
+                rejection_kind=PolymorphRejectionKind.OMITTED,
+            )
+        # Size the gap on the crystal the polymorph owner will actually fuse,
+        # which is the lowest-G crystal, not always the default pair.
+        from simulator.reference_data.janaf import (
+            _FUSION_TABLES,
+            _janaf_fusion_energy_for_pair,
+        )
+
+        try:
+            _default_solid, liquid_table = _FUSION_TABLES[formula]
+            fusion = _janaf_fusion_energy_for_pair(
+                formula,
+                stability.selected.table_id,
+                liquid_table,
+                temperature_K,
+            )
+        except (KeyError, ValueError) as exc:
+            notice = Notice(
+                kind=NoticeKind.OUT_OF_GAMMA_DOMAIN,
+                affected_quantities=(Quantity.ACTIVITY,),
+                reason=f"fusion conversion missing input for {formula}: {exc}",
+                origin=reference.observation_id,
+                band=f"JANAF fusion data for {formula}: {exc}",
+            )
+            return _UnprintedCondensedDecision(
+                with_notices(reference, tuple(notices) + (notice,))
+            )
+    sizing_dex = _dex_from_delta_g_J(
+        fusion.delta_g_fus_kJ_per_mol * Decimal(1000), temperature_K
+    )
+    payload = _condensed_phase_payload(
+        phase="solid",
+        table_id=fusion.crystal_table,
+        comparison_phase="liquid",
+        comparison_table_id=fusion.liquid_table,
+        sizing_dex=sizing_dex,
+        melting_K=crossing_K,
+        temperature_K=temperature_K,
+        extra=extra,
+    )
+    pending = _condensed_phase_inference_notice(
+        reference,
+        payload,
+        band=(
+            f"stable solid at T={temperature_K} K; "
+            f"JANAF {fusion.crystal_table}/{fusion.liquid_table}; "
+            f"crossing {crossing_K} K"
+        ),
+        authority=Authority.CERTIFIED,
+        certification=(
+            "NIST-JANAF crystal and liquid formation Gibbs energies compared at T"
+        ),
+    )
+    retagged, _identity, _state = _retag_reference_phase(
+        reference,
+        identity,
+        standard_state,
+        phase=Phase.CR,
+        polymorph=polymorph,
+    )
+    return _UnprintedCondensedDecision(
+        with_notices(retagged, tuple(notices)),
+        pending_notice=pending,
+        continue_fusion=True,
+    )
+
+
+def _estimate_unprinted_condensed_phase(
+    reference: Observation,
+    identity: Identity,
+    standard_state: StandardState,
+    formula: str,
+    temperature_K: Decimal,
+) -> _UnprintedCondensedDecision:
+    """Solid/liquid choice from a cited dH_fus when JANAF has no pair."""
+
+    estimate = _FUSION_ENTHALPY_ESTIMATES[formula]
+    melting_K = estimate.melting_K
+    phase = "liquid" if temperature_K >= melting_K else "solid"
+    near = abs(temperature_K - melting_K) <= REFERENCE_POLYMORPH_INFERENCE_MARGIN_K
+    extra = {
+        "citation": estimate.citation,
+        "dCp_fus": "neglected",
+        "fusion_estimate": "dH_fus*(1-T/Tm)",
+        "source": "cited_fusion_enthalpy",
+    }
+    notices: list[Notice] = []
+    if near:
+        notices.append(
+            _near_melting_notice(
+                reference,
+                temperature_K=temperature_K,
+                melting_K=melting_K,
+                phase=phase,
+            )
+        )
+    if phase == "liquid":
+        payload = _condensed_phase_payload(
+            phase="liquid",
+            table_id=estimate.liquid_id,
+            comparison_phase="solid",
+            comparison_table_id=estimate.solid_id,
+            sizing_dex="0",
+            melting_K=melting_K,
+            temperature_K=temperature_K,
+            extra=extra,
+        )
+        notices.append(
+            _condensed_phase_inference_notice(
+                reference,
+                payload,
+                band=(
+                    f"stable liquid at T={temperature_K} K; "
+                    f"{estimate.citation}; dCp_fus neglected"
+                ),
+                authority=Authority.BRIDGE,
+                certification=estimate.citation,
+            )
+        )
+        retagged, _identity, _state = _retag_reference_phase(
+            reference, identity, standard_state, phase=Phase.L, polymorph=None
+        )
+        return _UnprintedCondensedDecision(
+            replace(retagged, notices=union_notices(retagged.notices, tuple(notices)))
+        )
+
+    # dG_fus = dH_fus*(1-T/Tm). a_l = a_s*exp(-dG/RT). J/mol over
+    # J/(mol·K)*K is dimensionless. At T=Tm the factor is 0.
+    delta_g_J = estimate.delta_h_fus_J_per_mol * (
+        Decimal(1) - temperature_K / melting_K
+    )
+    assert reference.value.point is not None
+    converted = reference.value.point * (
+        -delta_g_J / janaf_owner._janaf_rt_j_per_mol_K(temperature_K)
+    ).exp()
+    sizing_dex = _dex_from_delta_g_J(delta_g_J, temperature_K)
+    extra = {
+        **extra,
+        "DeltaG_fus_J_per_mol": str(delta_g_J),
+        "converted_activity_liquid": str(converted),
+        "delta_h_fus_J_per_mol": str(estimate.delta_h_fus_J_per_mol),
+        "source_activity_solid": str(reference.value.point),
+    }
+    payload = _condensed_phase_payload(
+        phase="solid",
+        table_id=estimate.solid_id,
+        comparison_phase="liquid",
+        comparison_table_id=estimate.liquid_id,
+        sizing_dex=sizing_dex,
+        melting_K=melting_K,
+        temperature_K=temperature_K,
+        extra=extra,
+    )
+    notices.append(
+        _condensed_phase_inference_notice(
+            reference,
+            payload,
+            band=(
+                f"stable solid at T={temperature_K} K; "
+                f"{estimate.citation}; dCp_fus neglected"
+            ),
+            authority=Authority.BRIDGE,
+            certification=estimate.citation,
+        )
+    )
+    retagged, _identity, _state = _retag_reference_phase(
+        reference, identity, standard_state, phase=Phase.L, polymorph=None
+    )
+    return _UnprintedCondensedDecision(
+        replace(
+            retagged,
+            value=replace(reference.value, point=converted),
+            evidence=replace(
+                reference.evidence,
+                class_=State.unknown(
+                    "activity converted from a solid to liquid reference "
+                    "with dH_fus*(1-T/Tm); dCp_fus neglected"
+                ),
+            ),
+            notices=union_notices(retagged.notices, tuple(notices)),
+        )
+    )
+
 def _fusion_comparison_bridge_block(
     reference: Observation, *, engine: Engine | None = None
 ) -> str | None:
@@ -4962,8 +5599,13 @@ def _fusion_comparison_bridge_block(
         from engines.magemin.domain import MAGEMIN_NATIVE_MELT_ACTIVITIES
 
         magemin_native_formula = formula in MAGEMIN_NATIVE_MELT_ACTIVITIES
+    # An unprinted pure-component phase is not this gate. The owner infers
+    # the condensed phase stable at T. A printed phase other than crystal,
+    # and an unknown phase the source left quench, metastable, or ambiguous,
+    # still blocks.
     if not (
         observed_reference_phase is Phase.CR
+        or _unprinted_pure_condensed_reference(standard_state.endmember)
         or (
             engine is Engine.MAGEMIN
             and magemin_native_formula
@@ -5141,6 +5783,33 @@ def _fusion_comparison_reference_with_verdict(
         _janaf_stable_crystal_set,
     )
 
+    # d-460 / d-491: an unprinted pure-component reference takes the condensed
+    # phase stable at T. The record stays as printed. A stable liquid matches
+    # the liquid endmember with no value shift. A stable solid continues into
+    # the fusion bridge below. Within 25 K of the melting crossing the row is
+    # flagged and still inferred.
+    pending_condensed_notice: Notice | None = None
+    if _unprinted_pure_condensed_reference(standard_state.endmember):
+        decided = _decide_unprinted_condensed_phase(
+            reference, identity, standard_state, formula, temperature_K
+        )
+        if decided is None:
+            return reference, None
+        if not decided.continue_fusion:
+            return decided.reference, None
+        reference = decided.reference
+        pending_condensed_notice = decided.pending_notice
+        identity = reference.identity
+        assert (
+            isinstance(identity, Identity)
+            and identity.reference_state is not None
+            and identity.reference_state.is_value
+            and isinstance(identity.reference_state.value, StandardState)
+        )
+        standard_state = identity.reference_state.value
+        formula = standard_state.endmember.formula
+        observed_reference_phase = phase_token(standard_state.endmember)
+
     # d-338: a printed pure solid that names no polymorph takes the JANAF
     # crystal stable at T. polymorph is None is not that record — the
     # melt-activity benchmark's pure-solid identity never set the axis, and
@@ -5169,6 +5838,16 @@ def _fusion_comparison_reference_with_verdict(
         )
         standard_state = identity.reference_state.value
         formula = standard_state.endmember.formula
+
+    if pending_condensed_notice is not None:
+        # The polymorph refusal above returned without this notice. Reaching
+        # here means the solid inference stands and the fusion bridge may run.
+        reference = replace(
+            reference,
+            notices=union_notices(
+                reference.notices, (pending_condensed_notice,)
+            ),
+        )
 
     magemin_target_polymorph: Polymorph | None = None
     magemin_source_polymorph: Polymorph | None = None

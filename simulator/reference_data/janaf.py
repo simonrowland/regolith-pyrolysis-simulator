@@ -2195,6 +2195,16 @@ _FUSION_TABLES = {
     # High cristobalite is the high-temperature solid branch immediately
     # below the accepted SiO2 melting point; the quartz table is metastable.
     "SiO2": ("O-035", "O-038"),
+    # Chase 1998 JANAF Na-012 (crystal) and Na-013 (liquid). Na-012 prints
+    # ALPHA <--> LIQUID at 1405.200 K. The Gibbs difference has one sign
+    # change, at 1405.192 K. Na-014 is the combined cr,l table and is not
+    # this pair.
+    "Na2O": ("Na-012", "Na-013"),
+    # Chase 1998 JANAF O-013 (crystal) and O-014 (liquid). O-013 prints
+    # CRYSTAL <--> LIQUID at 2938.000 K. O-014 also prints GLASS <--> LIQUID
+    # at 2000.010 K; G_liquid - G_crystal still changes sign once, at
+    # 2938.056 K.
+    "SrO": ("O-013", "O-014"),
 }
 
 # The source hashes identify the JANAF text; pin the extracted temperature-node
@@ -2218,6 +2228,10 @@ _FUSION_NODE_SET_SHA256 = {
     "Mg-009": "e7c4becbfe7033b2b739a3b12f1404808d4fa05c33c4ee04d15cc1e5c114d8d4",
     "O-035": "86986e6bc3d75c0fec4c3a034a1deab91e966c42d5e0f1cb4080a33d10aa6bed",
     "O-038": "4a9048a895bd8b3e499110d27edbbbe984c8c130881687ee8654a2f750afb765",
+    "Na-012": "26bd2778c67db2938646629673d132f619c12e1ee9e9f32a1e90923e1bf80522",
+    "Na-013": "86986e6bc3d75c0fec4c3a034a1deab91e966c42d5e0f1cb4080a33d10aa6bed",
+    "O-013": "d53e5993158eb4f22e3289299e21729953646127f0dd67579b9f758fb01064dc",
+    "O-014": "e7c4becbfe7033b2b739a3b12f1404808d4fa05c33c4ee04d15cc1e5c114d8d4",
 }
 
 _ACCEPTED_MELTING_K = {
@@ -2234,6 +2248,10 @@ _ACCEPTED_MELTING_K = {
     # Chase 1998, JANAF O-038 fusion data prints 1996 +/- 5 K for
     # high cristobalite -> liquid; this value is read from the page, not computed.
     "SiO2": Decimal("1996"),
+    # Chase 1998 JANAF Na-012 prints ALPHA <--> LIQUID at 1405.200 K.
+    "Na2O": Decimal("1405.200"),
+    # Chase 1998 JANAF O-013 prints CRYSTAL <--> LIQUID at 2938.000 K.
+    "SrO": Decimal("2938"),
 }
 _ACCEPTED_MELTING_K_BY_TABLE_PAIR = {
     _FUSION_TABLES[oxide]: temperature_K

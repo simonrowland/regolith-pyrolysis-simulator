@@ -442,6 +442,16 @@ def _unconverted_reference_clause(
     if state.convention is ReferenceStateConvention.CONDENSED_ELEMENT_REFERENCE:
         return "no owned condensed-element reference conversion"
     if phase is None:
+        # The fusion owner infers an unprinted pure-component phase. Name
+        # that owner when its gate would convert the row. Every other
+        # unknown phase keeps the missing-phase clause.
+        if observation is not None:
+            block = _fusion_bridge_block(observation, engine)
+            if block is None:
+                return (
+                    "JANAF fusion comparison owns this unprinted reference "
+                    "and was not applied"
+                )
         return "missing source reference phase"
     owned_fusion = (
         state.convention is ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER
