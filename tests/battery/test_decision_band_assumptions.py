@@ -559,7 +559,17 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
                 == "method_class_applicability_unknown"
             )
             assert residual.assumed_band is None
-            assert reason == "conversion_uncertainty_unprinted"
+            assert isinstance(identity, Identity) and identity.species is not None
+            formula = identity.species.formula
+            counts[("kambayashi_formula", formula)] += 1
+            expected_reason = (
+                "fusion_measurement_uncertainty_unprinted_or_not_1sigma"
+                if formula == "MgO"
+                else "conversion_uncertainty_unprinted"
+            )
+            assert reason == expected_reason, (
+                f"{observation.observation_id}: {reason}"
+            )
             continue
         if (
             observation.source_id == "kems-012-sossi-2019"
@@ -626,6 +636,8 @@ def test_real_source_rows_assert_scorer_owned_assumption_outcomes():
             counts[(observation.source_id, reason, cohort)] += 1
             assert residual.assumed_band_details is None
     assert counts["kambayashi"] == 20
+    assert counts[("kambayashi_formula", "MgO")] == 10
+    assert counts[("kambayashi_formula", "SiO2")] == 10
     assert counts["sossi_residue_none"] == 516
     assert counts[("kems-012-sossi-2019", "printed_uncertainty_unit_unmapped")] == 0
     assert counts[("kems-012-sossi-2019", "unparseable_printed_uncertainty")] == 0
