@@ -1008,6 +1008,7 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         _coating_authority_flags,
         _compact_coating_status_payload,
         _expand_coating_records,
+        _unique_coating_records,
     )
     from simulator.optimize.results_store import (
         _serialize_margins,
@@ -1086,6 +1087,20 @@ def test_coating_status_payload_compacts_and_reconstructs_211_hour_records() -> 
         compact_payload,
         "coating_violation_reasons",
     ) == violation_records
+    duplicate_reason = {
+        "reason": "positive_upstream_wall_deposit",
+        "species": "Fe",
+        "authority": authority,
+        "flags": flags,
+    }
+    copied_duplicate_reason = {
+        **duplicate_reason,
+        "authority": json.loads(json.dumps(authority)),
+        "flags": json.loads(json.dumps(flags)),
+    }
+    assert len(
+        _unique_coating_records([duplicate_reason, copied_duplicate_reason])
+    ) == 1
 
     threshold = ThresholdSpec(
         id="coating-test",

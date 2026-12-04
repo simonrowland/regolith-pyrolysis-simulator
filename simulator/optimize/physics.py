@@ -4697,22 +4697,45 @@ def _coating_record_identity(record: Mapping[str, Any]) -> str:
         "authority",
         "flags",
     }
-    internal_authority = record.get(
-        _COATING_RECORD_AUTHORITY_KEY,
-        record.get("authority"),
-    )
-    internal_flags = record.get(
-        _COATING_RECORD_FLAGS_AUTHORITY_KEY,
-        record.get("flags"),
-    )
     visible = {
         key: value for key, value in record.items() if key not in internal_keys
     }
-    return repr((
-        _plain_value(visible),
-        id(internal_authority) if internal_authority is not None else None,
-        id(internal_flags) if internal_flags is not None else None,
-    ))
+    return repr(_plain_value(visible))
+
+
+def _coating_record_maps_equal(
+    left: Mapping[str, Any],
+    right: Mapping[str, Any],
+) -> bool:
+    left_authority = left.get(
+        _COATING_RECORD_AUTHORITY_KEY,
+        left.get("authority"),
+    )
+    right_authority = right.get(
+        _COATING_RECORD_AUTHORITY_KEY,
+        right.get("authority"),
+    )
+    if left_authority is not right_authority and left_authority != right_authority:
+        return False
+
+    left_flags_authority = left.get(_COATING_RECORD_FLAGS_AUTHORITY_KEY)
+    right_flags_authority = right.get(_COATING_RECORD_FLAGS_AUTHORITY_KEY)
+    if left_flags_authority is not None and right_flags_authority is not None:
+        return (
+            left_flags_authority is right_flags_authority
+            or left_flags_authority == right_flags_authority
+        )
+    left_flags = (
+        _coating_authority_flags(left_flags_authority)
+        if left_flags_authority is not None
+        else left.get("flags")
+    )
+    right_flags = (
+        _coating_authority_flags(right_flags_authority)
+        if right_flags_authority is not None
+        else right.get("flags")
+    )
+    return left_flags is right_flags or left_flags == right_flags
 
 
 def _priced_upstream_deposit_kg(
@@ -5375,12 +5398,16 @@ def _unique_coating_records(
     records: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     unique: list[dict[str, Any]] = []
-    seen: set[str] = set()
+    by_visible_identity: dict[str, list[dict[str, Any]]] = {}
     for record in records:
         key = _coating_record_identity(record)
-        if key in seen:
+        candidates = by_visible_identity.setdefault(key, [])
+        if any(
+            _coating_record_maps_equal(record, candidate)
+            for candidate in candidates
+        ):
             continue
-        seen.add(key)
+        candidates.append(record)
         unique.append(record)
     return unique
 
