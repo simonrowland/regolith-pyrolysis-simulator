@@ -229,11 +229,14 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
         registry = request.account_view.species_formula_registry
         if delta_fe2o3_mol > 0.0:
             required_o2_mol = 0.5 * delta_fe2o3_mol
+            non_o2_limited_extent_mol = min(
+                delta_fe2o3_mol,
+                0.5 * feo_mol,
+            )
             if oxygen_source in BUFFER_BACKED_OXYGEN_SOURCES:
                 available_o2_mol = internal_o2_capacity_mol
                 applied_delta_fe2o3_mol = min(
-                    delta_fe2o3_mol,
-                    0.5 * feo_mol,
+                    non_o2_limited_extent_mol,
                     2.0 * available_o2_mol,
                 )
             else:
@@ -247,13 +250,27 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         or 0.0
                     ),
                 )
-                applied_delta_fe2o3_mol = delta_fe2o3_mol
+                # Premise: 2 FeO + 0.5 O2 -> Fe2O3, so each mol O2 can
+                # fund 2 mol of the Fe2O3 extent. Algebra: extent is bounded
+                # by min(target change, FeO/2, 2*available O2); units are mol
+                # Fe2O3 throughout. At zero O2 the extent is zero, and at
+                # ample O2 the target/FeO bound remains unchanged.
+                applied_delta_fe2o3_mol = min(
+                    non_o2_limited_extent_mol,
+                    2.0 * available_o2_mol,
+                )
             feo_debit_mol = 2.0 * applied_delta_fe2o3_mol
             o2_debit_mol = 0.5 * applied_delta_fe2o3_mol
+            while o2_debit_mol > available_o2_mol:
+                applied_delta_fe2o3_mol = math.nextafter(
+                    applied_delta_fe2o3_mol, 0.0,
+                )
+                feo_debit_mol = 2.0 * applied_delta_fe2o3_mol
+                o2_debit_mol = 0.5 * applied_delta_fe2o3_mol
             if (
                 applied_delta_fe2o3_mol <= NOOP_MOL
                 or feo_debit_mol > feo_mol + NOOP_MOL
-                or o2_debit_mol > available_o2_mol + NOOP_MOL
+                or o2_debit_mol > available_o2_mol
             ):
                 return IntentResult(
                     intent=ChemistryIntent.FE_REDOX_RESPECIATION,
@@ -277,7 +294,7 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                             )
                             if (
                                 applied_delta_fe2o3_mol <= NOOP_MOL
-                                or o2_debit_mol > available_o2_mol + NOOP_MOL
+                                or o2_debit_mol > available_o2_mol
                             )
                             else "fe_redox_respeciation_feo_unavailable"
                         ),
@@ -287,7 +304,14 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         "unfunded_o2_mol": required_o2_mol,
                     },
                 )
-            partial = applied_delta_fe2o3_mol < delta_fe2o3_mol - NOOP_MOL
+            o2_limited = (
+                oxygen_source == OXYGEN_SOURCE_OVERHEAD
+                and 0.5 * non_o2_limited_extent_mol > available_o2_mol
+            )
+            partial = (
+                o2_limited
+                or applied_delta_fe2o3_mol < delta_fe2o3_mol - NOOP_MOL
+            )
             debits = {
                 CLEANED_MELT_ACCOUNT: {"FeO": feo_debit_mol},
                 o2_account: {OXYGEN_SPECIES: o2_debit_mol},
@@ -306,6 +330,18 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 "available_o2_mol": available_o2_mol,
                 "unfunded_o2_mol": max(0.0, required_o2_mol - o2_debit_mol),
             })
+            if o2_limited:
+                flags = list(diagnostic.get("flags") or ())
+                flags.append({
+                    "code": "overhead_o2_supply_limited",
+                    "demanded_mol": required_o2_mol,
+                    "available_mol": available_o2_mol,
+                    "f": (
+                        o2_debit_mol / required_o2_mol
+                        if required_o2_mol > 0.0 else 0.0
+                    ),
+                })
+                diagnostic["flags"] = flags
         else:
             fe2o3_debit_mol = -delta_fe2o3_mol
             if fe2o3_debit_mol > fe2o3_mol + NOOP_MOL:

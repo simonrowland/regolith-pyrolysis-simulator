@@ -9236,18 +9236,16 @@ def test_fe_residual_cap_applies_to_supply_without_changing_the_record() -> None
 class _DepletionParent:
     """Stoich stand-in. The depletion method only reads these two hooks."""
 
-    def __init__(self, *, o2_per_product_kg: float = 0.0) -> None:
+    def __init__(self) -> None:
         self.vapor_pressures = {
             "metals": {"SiO": {"present": True}},
             "oxide_vapors": {},
         }
-        self._o2_per_product_kg = o2_per_product_kg
 
     def _evaporation_stoich(self, species: str, sp_data: Mapping[str, object]) -> dict:
         return {
             "parent_oxide": "SiO2",
             "oxide_per_product_kg": 1.0,
-            "O2_per_product_kg": self._o2_per_product_kg,
         }
 
 
@@ -9259,7 +9257,6 @@ def test_depletion_keeps_a_rate_the_debit_floor_never_enters() -> None:
         dt_hr=1.0,
         phase_scalar=1.0,
         cleaned_melt_kg={"SiO2": 1.0},
-        available_o2_kg=1.0,
         supply_out=supply_out,
     )
     assert debit == {}
@@ -9284,7 +9281,6 @@ def test_depletion_keeps_a_positive_product_below_the_debit_floor() -> None:
         dt_hr=1.0,
         phase_scalar=1.0,
         cleaned_melt_kg={"SiO2": available_kg},
-        available_o2_kg=1.0,
         supply_out=supply_out,
     )
     assert "SiO" not in debit
@@ -9301,7 +9297,6 @@ def test_depletion_inventory_exhaustion_is_an_explicit_supply_zero() -> None:
         dt_hr=1.0,
         phase_scalar=1.0,
         cleaned_melt_kg={"SiO2": 0.0},
-        available_o2_kg=1.0,
         supply_out=supply_out,
     )
     assert debit == {}
@@ -9313,8 +9308,6 @@ def _independent_depletion(
     available_parent_kg: float,
     *,
     phase: float,
-    available_o2_kg: float,
-    o2_per_product_kg: float,
     dt_hr: float = 1.0,
 ) -> tuple[float | None, float]:
     """Debit rate, or None, and the supply rate.
@@ -9324,7 +9317,8 @@ def _independent_depletion(
     enter that draw, so its supply is the computed rate. Empty parent
     inventory is an explicit zero. The debit keeps a product only when
     the parent mass, the draw, and the product each exceed 1e-12 kg.
-    Oxygen limiting applies only to that debit.
+    O2 availability is reserved later with the same tick-wide owner used by
+    condensation, so it does not change this parent-limited extent.
     """
 
     rate = float(raw_kg_hr) * float(phase)
@@ -9346,35 +9340,15 @@ def _independent_depletion(
         and product_kg > _DEBIT_FLOOR_KG_HR
     ):
         return None, supply
-    if o2_per_product_kg >= -1.0e-12:
-        return supply, supply
-    required = supply * abs(o2_per_product_kg)
-    if required <= _DEBIT_FLOOR_KG_HR:
-        return supply, supply
-    if available_o2_kg <= _DEBIT_FLOOR_KG_HR:
-        return None, 0.0
-    o2_fraction = -math.expm1(-required / available_o2_kg * dt_hr)
-    o2_fraction = max(0.0, min(cap, o2_fraction))
-    allowed_rate = supply * ((available_o2_kg * o2_fraction) / required)
-    if allowed_rate <= _DEBIT_FLOOR_KG_HR:
-        kept = allowed_rate if allowed_rate > 0.0 else 0.0
-        return None, kept
-    applied = min(supply, allowed_rate)
-    return applied, applied
+    return supply, supply
 
 
 @pytest.mark.parametrize("phase", (1.0, 0.5))
-@pytest.mark.parametrize(
-    ("o2_per_product_kg", "available_o2_kg"),
-    ((0.0, 0.0), (-1.0, 0.0), (-1.0, 100.0)),
-)
 @pytest.mark.parametrize("available_parent_kg", (0.0, 5.0e-13, 100.0))
 @pytest.mark.parametrize("raw_kg_hr", _COMPUTED_RATE_GRID)
 def test_depletion_supply_keeps_every_computed_draw(
     raw_kg_hr: float,
     available_parent_kg: float,
-    o2_per_product_kg: float,
-    available_o2_kg: float,
     phase: float,
 ) -> None:
     """Supply follows the draw. The shadow debit does not see supply_out."""
@@ -9383,15 +9357,12 @@ def test_depletion_supply_keeps_every_computed_draw(
         raw_kg_hr,
         available_parent_kg,
         phase=phase,
-        available_o2_kg=available_o2_kg,
-        o2_per_product_kg=o2_per_product_kg,
     )
-    parent = _DepletionParent(o2_per_product_kg=o2_per_product_kg)
+    parent = _DepletionParent()
     kwargs = {
         "dt_hr": 1.0,
         "phase_scalar": phase,
         "cleaned_melt_kg": {"SiO2": available_parent_kg},
-        "available_o2_kg": available_o2_kg,
     }
     shadow = EvaporationMixin._analytic_evaporation_depletion_rates(
         parent,
@@ -9420,7 +9391,6 @@ def test_subthreshold_sibling_does_not_change_the_parent_debit() -> None:
         "dt_hr": 1.0,
         "phase_scalar": 1.0,
         "cleaned_melt_kg": {"SiO2": 100.0},
-        "available_o2_kg": 1.0,
     }
     shadow = EvaporationMixin._analytic_evaporation_depletion_rates(
         parent,
@@ -9471,19 +9441,18 @@ def test_republish_does_not_scale_the_supply_map_again() -> None:
     assert flux.published_species_kg_hr == first
 
 
-def test_depletion_without_oxygen_zeros_the_supply_and_the_debit() -> None:
+def test_depletion_is_limited_by_parent_inventory_only() -> None:
     supply_out: dict[str, float] = {}
     debit = EvaporationMixin._analytic_evaporation_depletion_rates(
-        _DepletionParent(o2_per_product_kg=-1.0),
+        _DepletionParent(),
         {"SiO": 1.0},
         dt_hr=1.0,
         phase_scalar=1.0,
         cleaned_melt_kg={"SiO2": 100.0},
-        available_o2_kg=0.0,
         supply_out=supply_out,
     )
-    assert debit == {}
-    assert supply_out["SiO"] == 0.0
+    assert debit["SiO"] > 0.0
+    assert supply_out["SiO"] == pytest.approx(debit["SiO"])
 
 
 def test_wall_supply_map_has_one_writer() -> None:
@@ -11402,7 +11371,49 @@ def _sso2_sim_alpha_fallback_disabled(*, hours: int = 3):
     return sim, missing_alpha_by_hour
 
 
-def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path() -> None:
+def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path(
+    monkeypatch,
+) -> None:
+    from simulator.condensation import CondensationModel
+
+    batch_route_results = []
+    batch_flux_records = []
+    batch_flux_by_species = {}
+    in_batch_route = False
+    current_batch_simulator = None
+    current_batch_hour = None
+    original_route = CondensationModel.route
+    original_batch_route = PyrolysisSimulator._route_to_condensation
+
+    def capture_route(self, *args, **kwargs):
+        result = original_route(self, *args, **kwargs)
+        if in_batch_route:
+            batch_route_results.append((
+                current_batch_simulator, current_batch_hour, result,
+            ))
+        return result
+
+    def capture_batch_route(self, evap_flux, *args, **kwargs):
+        nonlocal in_batch_route, current_batch_simulator, current_batch_hour
+        if not batch_flux_by_species:
+            batch_flux_by_species.update(evap_flux.species_kg_hr)
+        current_batch_hour = len(self.record.snapshots) + 1
+        batch_flux_records.append((
+            self, current_batch_hour, dict(evap_flux.species_kg_hr),
+        ))
+        in_batch_route = True
+        current_batch_simulator = self
+        try:
+            return original_batch_route(self, evap_flux, *args, **kwargs)
+        finally:
+            in_batch_route = False
+            current_batch_simulator = None
+            current_batch_hour = None
+
+    monkeypatch.setattr(CondensationModel, "route", capture_route)
+    monkeypatch.setattr(
+        PyrolysisSimulator, "_route_to_condensation", capture_batch_route,
+    )
     execution = build_sso2_owner_recipe_execution(hours=9)
     evidence = sso2_owner_recipe_evidence(execution)
     calibration = validation_map.calibrate_dose()
@@ -11446,14 +11457,43 @@ def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path() -> Non
     assert evidence["metal_product_path"]["Fe_kg"] == pytest.approx(0.0)
     assert evidence["metal_product_path"]["product_ledger_Fe_kg"] > 0.0
     fallback = evidence["prototype_alpha_fallback_provenance"]
-    # CrO2 is predicted using the Cr proxy, but 0.5 Cr2O3 + 0.25 O2 -> CrO2
-    # consumes overhead O2. With no O2 inventory, depletion commits no CrO2;
-    # provider fallback warnings and committed-run authority have distinct scopes.
-    assert "CrO2" not in execution.simulator._alpha_authority_status_by_species_engaged
-    assert not any(
-        transition.reason == "evaporate_CrO2"
-        for transition in execution.simulator.atom_ledger.transitions
+    # The 2026-12-04 Cr-oxide ruling treats same-tick SiO/CrO oxygen credits
+    # as available to CrO2 evaporation; the committed rate follows the shared
+    # tick reservation and retains its predict-and-flag alpha authority.
+    reservations = [
+        result.overhead_o2_reservation
+        for owner, _hour, result in batch_route_results
+        if owner is execution.simulator
+        if isinstance(result.overhead_o2_reservation, dict)
+    ]
+    assert reservations
+    reservation = reservations[0]
+    cr_o2_draws = [
+        row for row in reservation["consumers"]
+        if row.get("consumer") == "oxidative_evaporation"
+        and row.get("species") == "CrO2"
+        and float(row.get("demanded_mol") or 0.0) > 0.0
+    ]
+    assert len(cr_o2_draws) == 1
+    factor = float(reservation["f"])
+    assert factor > 0.0
+    snapshots = tuple(getattr(execution.trace, "snapshots", ()) or ())
+    assert snapshots
+    first_snapshot = snapshots[0]
+    assert first_snapshot.hour == 1
+    assert float(first_snapshot.evap_flux.species_kg_hr["CrO2"]) == pytest.approx(
+        float(batch_flux_by_species["CrO2"]) * factor,
+        rel=1e-12,
+        abs=1e-18,
     )
+    alpha_status = first_snapshot.evap_flux.alpha_authority_status_by_species
+    assert "CrO2" in alpha_status
+    assert execution.simulator._alpha_authority_status_by_species_engaged[
+        "CrO2"
+    ] == alpha_status["CrO2"]
+    assert (
+        "CrO2" in execution.simulator._alpha_authority_status_by_species_engaged
+    ) is bool(cr_o2_draws and factor > 0.0)
     assert fallback["total_engagement_count"] > 0
     assert fallback == {
         "severity": "warning",
@@ -11477,11 +11517,44 @@ def test_sso2_owner_execution_uses_certified_na_dose_and_partition_path() -> Non
     # Legacy opt-in controls cannot remove a flagged CrO2 prediction.
     default_sim, missing_by_hour = _sso2_sim_alpha_fallback_disabled(hours=3)
     assert all("CrO2" not in hourly for hourly in missing_by_hour)
-    assert not any(
+    default_results = [
+        (hour, result) for owner, hour, result in batch_route_results
+        if owner is default_sim
+    ]
+    default_hour, default_result = next(
+        (hour, result) for hour, result in default_results
+        if isinstance(result.overhead_o2_reservation, dict)
+        and any(
+            row.get("consumer") == "oxidative_evaporation"
+            and row.get("species") == "CrO2"
+            and float(row.get("demanded_mol") or 0.0) > 0.0
+            for row in result.overhead_o2_reservation.get("consumers", ())
+        )
+    )
+    default_reservation = default_result.overhead_o2_reservation
+    default_flux = next(
+        flux for owner, hour, flux in batch_flux_records
+        if owner is default_sim and hour == default_hour
+    )
+    default_factor = float(default_reservation["f"])
+    assert default_factor > 0.0
+    default_snapshot = next(
+        snapshot for snapshot in default_sim.record.snapshots
+        if snapshot.hour == default_hour
+    )
+    assert default_snapshot.evap_flux.species_kg_hr["CrO2"] == pytest.approx(
+        default_flux["CrO2"] * default_factor,
+        rel=1e-12,
+        abs=1e-18,
+    )
+    assert "CrO2" in default_snapshot.evap_flux.alpha_authority_status_by_species
+    assert default_sim._alpha_authority_status_by_species_engaged["CrO2"] == (
+        default_snapshot.evap_flux.alpha_authority_status_by_species["CrO2"]
+    )
+    assert any(
         transition.reason == "evaporate_CrO2"
         for transition in default_sim.atom_ledger.transitions
     )
-    assert "CrO2" not in default_sim._alpha_authority_status_by_species_engaged
 
 
 def test_sso2_owner_gate_timeout_uses_flagged_floor_and_completes(monkeypatch):
