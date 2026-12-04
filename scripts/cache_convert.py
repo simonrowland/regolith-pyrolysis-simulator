@@ -3234,7 +3234,21 @@ def _source_rows(
     row_limit: int | None,
     row_ids: Sequence[int] | None = None,
 ) -> list[sqlite3.Row]:
-    sql = "SELECT rowid AS legacy_rowid, * FROM reduced_real_equilibrium_payloads ORDER BY rowid"
+    table = "reduced_real_equilibrium_payloads"
+    # This converter does not consume the sidecar; selecting invalid UTF-8
+    # TEXT makes sqlite fail while decoding the result rows.
+    columns = tuple(
+        str(info[1])
+        for info in connection.execute(f'PRAGMA table_info("{table}")')
+        if str(info[1]) != "law_disclosures_json"
+    )
+    projection = ", ".join(
+        '"' + column.replace('"', '""') + '"' for column in columns
+    )
+    sql = (
+        f"SELECT rowid AS legacy_rowid, {projection} "
+        f"FROM {table} ORDER BY rowid"
+    )
     params: tuple[Any, ...] = ()
     if row_limit is not None and row_ids is not None:
         raise ValueError("row_limit and row_ids are mutually exclusive")
@@ -3244,8 +3258,8 @@ def _source_rows(
             raise ValueError("row_ids must be unique positive integers")
         placeholders = ",".join("?" for _ in selected)
         sql = (
-            "SELECT rowid AS legacy_rowid, * "
-            "FROM reduced_real_equilibrium_payloads "
+            f"SELECT rowid AS legacy_rowid, {projection} "
+            f"FROM {table} "
             f"WHERE rowid IN ({placeholders}) ORDER BY rowid"
         )
         params = selected

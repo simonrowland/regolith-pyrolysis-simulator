@@ -326,6 +326,67 @@ def test_path_gate_rejects_source_and_destination_sidecars(tmp_path):
     assert source_wal.read_bytes() == b"live-wal"
 
 
+@pytest.mark.parametrize("row_ids", [None, [1]])
+def test_converter_ignores_invalid_text_disclosure_and_keeps_unknown(
+    tmp_path, row_ids
+):
+    from simulator.vapour_rail.run_disclosure import stored_disclosures_known
+
+    source_row = cache_convert._load_cache_conversion_fixture_row()
+    source_row.pop("legacy_rowid")
+    columns = tuple(source_row)
+    quoted_columns = tuple(f'"{column}"' for column in columns)
+    source = tmp_path / "source-with-invalid-disclosure.db"
+    with sqlite3.connect(source) as connection:
+        connection.execute(
+            "CREATE TABLE reduced_real_metadata(key TEXT PRIMARY KEY, value TEXT)"
+        )
+        connection.execute(
+            "INSERT INTO reduced_real_metadata VALUES ('store_schema_version', ?)",
+            (source_row["store_schema_version"],),
+        )
+        column_definitions = ", ".join(quoted_columns)
+        connection.execute(
+            "CREATE TABLE reduced_real_equilibrium_payloads ("
+            f"{column_definitions}, law_disclosures_json TEXT)"
+        )
+        placeholders = ", ".join("?" for _ in columns)
+        connection.execute(
+            "INSERT INTO reduced_real_equilibrium_payloads ("
+            f"{', '.join(quoted_columns)}, law_disclosures_json) VALUES ("
+            f"{placeholders}, CAST(X'FF' AS TEXT))",
+            tuple(source_row[column] for column in columns),
+        )
+        assert connection.execute(
+            "SELECT typeof(law_disclosures_json), "
+            "CAST(law_disclosures_json AS BLOB) "
+            "FROM reduced_real_equilibrium_payloads"
+        ).fetchone() == ("text", b"\xff")
+
+    destination = tmp_path / "converted.db"
+    report = cache_convert.convert_database(
+        source,
+        destination,
+        tmp_path / "conversion-report.json",
+        row_ids=row_ids,
+        enforce_expected_counts=False,
+        require_sibling=False,
+    )
+
+    assert report["status"] == "complete", report["failures"]
+    with sqlite3.connect(destination) as connection:
+        row = connection.execute(
+            "SELECT capture_provenance_json FROM rr_alphamelts_outputs"
+        ).fetchone()
+        assert connection.execute(
+            "SELECT COUNT(*) FROM rr_alphamelts_outputs"
+        ).fetchone()[0] == 1
+    assert row is not None
+    converted_provenance = json.loads(row[0])
+    assert "law_disclosures" not in converted_provenance
+    assert not stored_disclosures_known(converted_provenance)
+
+
 def test_source_snapshot_identity_includes_committed_wal_state(tmp_path):
     source = tmp_path / "source.db"
     writer = sqlite3.connect(source)

@@ -17218,9 +17218,13 @@ def test_pt1_sidecar_write_decision_table(
         assert bytes_value(row[0]) == bytes_value(expected_raw)
 
     replay = PT0DeterminismStore("replay", db_path=output_db)
-    if row[2] is None:
-        assert operation == "merge"
-        assert target_codec == source_codec == "null"
+    both_null_codec_merge = (
+        operation == "merge"
+        and target_codec == "null"
+        and source_codec == "null"
+    )
+    if both_null_codec_merge:
+        assert row[2] is None
         with pytest.raises(PT0CacheMiss):
             replay._lookup("equilibrium_post_record", key)
         assert replay.hits == 0
@@ -17265,6 +17269,7 @@ def test_pt1_sidecar_write_decision_table(
             assert admitted_disclosures is None
         return
 
+    assert row[2] is not None
     if expected_class == "measured":
         with disclosure_scope(inherit=False) as reported:
             assert replay._lookup("equilibrium_post_record", key) is not None
