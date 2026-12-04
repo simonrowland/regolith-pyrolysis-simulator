@@ -7686,6 +7686,94 @@ def test_epoch_seed_rejects_current_layout_source_with_invalid_store_stamp(
 
 
 @pytest.mark.parametrize(
+    "strict_vapor_gate",
+    (False, True),
+    ids=("non-strict", "strict"),
+)
+def test_epoch_seed_rejects_invalid_notices_before_stale_epoch(
+    tmp_path: Path,
+    strict_vapor_gate: bool,
+) -> None:
+    from scripts import epoch_grind
+
+    key = _c3a_ladder_key(
+        "invalid-notices-before-stale-seed",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["allowlist_version"] = "stale-allowlist"
+    base_db = tmp_path / f"invalid-notices-{strict_vapor_gate}-base.sqlite"
+    _put_c3a_payload(base_db, key, "invalid-notices-before-stale-seed")
+    key_hash = _key_hash(key)
+    with sqlite3.connect(base_db) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET repair_notices_json = ? WHERE key_hash = ?",
+            ("[", key_hash),
+        )
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="repair_notices_json is invalid JSON",
+    ):
+        epoch_grind.seed_job_cache(
+            tmp_path / f"invalid-notices-{strict_vapor_gate}-shard.sqlite",
+            base_db,
+            point_sources=[{"point_id": key_hash, "source": "ladder_polish"}],
+            job_id="invalid-notices-before-stale-seed",
+            expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+            strict_vapor_gate=strict_vapor_gate,
+        )
+
+
+@pytest.mark.parametrize(
+    "strict_vapor_gate",
+    (False, True),
+    ids=("non-strict", "strict"),
+)
+def test_epoch_seed_rejects_noncanonical_key_before_stale_epoch(
+    tmp_path: Path,
+    strict_vapor_gate: bool,
+) -> None:
+    from scripts import epoch_grind
+
+    key = _c3a_ladder_key(
+        "noncanonical-key-before-stale-seed",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    key["allowlist_version"] = "stale-allowlist"
+    base_db = tmp_path / f"noncanonical-key-{strict_vapor_gate}-base.sqlite"
+    _put_c3a_payload(base_db, key, "noncanonical-key-before-stale-seed")
+    canonical_key_bytes = canonical_json_bytes(key)
+    noncanonical_key_bytes = b" " + canonical_key_bytes
+    key_hash = rrd._sha256(noncanonical_key_bytes)
+    with sqlite3.connect(base_db) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ?",
+            (
+                key_hash,
+                key_hash,
+                sqlite3.Binary(noncanonical_key_bytes),
+            ),
+        )
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="non-canonical request bytes",
+    ):
+        epoch_grind.seed_job_cache(
+            tmp_path / f"noncanonical-key-{strict_vapor_gate}-shard.sqlite",
+            base_db,
+            point_sources=[{"point_id": key_hash, "source": "ladder_polish"}],
+            job_id="noncanonical-key-before-stale-seed",
+            expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+            strict_vapor_gate=strict_vapor_gate,
+        )
+
+
+@pytest.mark.parametrize(
     ("existing", "incoming", "expected"),
     [
         (None, "[]", "[]"),
@@ -12287,11 +12375,7 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
     rekey_key["allowlist_version"] = "allowlist-old"
     rekey_db = tmp_path / "admission-projection-rekey.sqlite"
     _put_c3a_payload(rekey_db, rekey_key, "admission-projection-rekey")
-    with sqlite3.connect(rekey_db) as conn:
-        conn.execute(
-            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
-        )
-    rekey_rows: list[set[str]] = []
+    rekey_rows: list[tuple[set[str], bool]] = []
     original_key_from_stored_row = (
         rekey_cache_engine_identity._key_from_stored_row
     )
@@ -12301,7 +12385,7 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
         *,
         current_layout: bool = False,
     ) -> dict[str, Any]:
-        rekey_rows.append(set(row.keys()))
+        rekey_rows.append((set(row.keys()), current_layout))
         return original_key_from_stored_row(
             row,
             current_layout=current_layout,
@@ -12318,7 +12402,58 @@ def test_rekey_and_epoch_seed_select_shared_admission_columns(
     )
     assert rekey_result.rows_updated == 1
     assert rekey_rows
-    assert all(columns == required_rekey_columns for columns in rekey_rows)
+    assert all(
+        columns == required_full_columns and current_layout
+        for columns, current_layout in rekey_rows
+    )
+
+    legacy_rekey_key = _c3a_ladder_key(
+        "admission-projection-legacy-rekey",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    legacy_rekey_db = tmp_path / "admission-projection-legacy-rekey.sqlite"
+    _put_c3a_payload(
+        legacy_rekey_db,
+        legacy_rekey_key,
+        "admission-projection-legacy-rekey",
+    )
+    with sqlite3.connect(legacy_rekey_db) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = 'pt1', payload_codec_version = NULL"
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN git_dirty"
+        )
+    legacy_rekey_rows: list[tuple[set[str], bool]] = []
+
+    def record_legacy_rekey_projection(
+        row: sqlite3.Row,
+        *,
+        current_layout: bool = False,
+    ) -> dict[str, Any]:
+        legacy_rekey_rows.append((set(row.keys()), current_layout))
+        return original_key_from_stored_row(
+            row,
+            current_layout=current_layout,
+        )
+
+    monkeypatch.setattr(
+        rekey_cache_engine_identity,
+        "_key_from_stored_row",
+        record_legacy_rekey_projection,
+    )
+    legacy_rekey_result = rekey_cache_engine_identity.rekey_cache(
+        legacy_rekey_db,
+        target_corpus_version=current_corpus_version(),
+    )
+    assert legacy_rekey_result.rows_updated == 1
+    assert legacy_rekey_rows
+    assert all(
+        columns == required_rekey_columns and not current_layout
+        for columns, current_layout in legacy_rekey_rows
+    )
 
     epoch_key = _c3a_ladder_key(
         "admission-projection-epoch",

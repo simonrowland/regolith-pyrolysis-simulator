@@ -2863,6 +2863,17 @@ def _pt1_row_byte_integrity(
     )
 
 
+def _pt1_precodec_payload_is_opaque(
+    store_schema_version: Any,
+    payload_codec_version: Any,
+) -> bool:
+    """KEY admission may leave only unstamped, pre-codec payloads opaque."""
+    return (
+        store_schema_version not in PT1_SUPPORTED_STORE_SCHEMA_VERSIONS
+        and payload_codec_version is None
+    )
+
+
 def _pt1_row_key(raw: bytes, *, key_hash: str) -> Mapping[str, Any]:
     value = _pt1_row_json(raw, field="key", key_hash=key_hash)
     return _validate_pt1_row_key_shape(value, key_hash=key_hash)
@@ -3442,6 +3453,7 @@ def _admit_stored_row(
     rung_hash: str | None = None,
     output_columns: Sequence[str] | None = None,
     validate_store_schema_version: bool = False,
+    allow_legacy_seed_store_schema_stamp: bool = False,
     strict_source_validation: bool = False,
     validate_source_provenance: bool = False,
     approved_sources: frozenset[str] = APPROVED_LIVE_VAPOR_SOURCES,
@@ -3460,7 +3472,8 @@ def _admit_stored_row(
     codec stamp and current-layout rows retain their stored-byte checks. Full
     scope verifies carried payload bytes for every layout. Source imports then
     enforce policy/provenance before codec admission and preserve stale rows
-    opaquely.
+    opaquely. Epoch seed migration may explicitly accept the legacy ``pt1``
+    schema stamp while still rejecting unknown stamps.
     Ordinary readers check the codec, decode payload shape, and only then
     evaluate strict-vapor policy on a replayable current-codec row.
     Attached recapture may validate source provenance independently of the
@@ -3663,10 +3676,9 @@ def _admit_stored_row(
                 payload_codec_version,
             )
         )
-        key_scope = (
-            scope == "key"
-            and not current_layout
-            and payload_codec_version is None
+        key_scope = scope == "key" and _pt1_precodec_payload_is_opaque(
+            store_schema_version,
+            payload_codec_version,
         )
         byte_integrity = _pt1_row_byte_integrity(
             row,
@@ -3683,7 +3695,15 @@ def _admit_stored_row(
                 "PT-1 cache source row canonical/provenance mismatch: "
                 "fields=artifact"
             )
-        if validate_store_schema_version and not current_layout:
+        legacy_seed_store_schema_stamp = (
+            allow_legacy_seed_store_schema_stamp
+            and store_schema_version == "pt1"
+        )
+        if (
+            validate_store_schema_version
+            and not current_layout
+            and not legacy_seed_store_schema_stamp
+        ):
             raise PT1PersistentStoreCorrupt(
                 "PT-1 row store schema version drift: "
                 f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"

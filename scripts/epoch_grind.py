@@ -1196,9 +1196,11 @@ def _seed_row_key_payload(row: sqlite3.Row) -> dict[str, Any]:
     admitted = _admit_stored_row(
         row,
         store_kind="pt1",
-        key_only=True,
+        validate_source_provenance=True,
+        validate_interpolation_domain=True,
         scope="full",
         validate_store_schema_version=True,
+        allow_legacy_seed_store_schema_stamp=True,
     )
     assert admitted is not None
     return dict(admitted.entry["key"])

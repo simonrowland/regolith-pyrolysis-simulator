@@ -26,6 +26,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     PT1PersistentStoreCorrupt,
     UncacheableKey,
     _admit_stored_row,
+    _pt1_precodec_payload_is_opaque,
     _derive_pt1_key_indexes,
     _pt1_physics_index_column_names,
     _pt1_physics_index_columns,
@@ -58,6 +59,7 @@ _REKEY_PRESERVED_PAYLOAD_COLUMNS = (
     "repair_notices_json",
     "law_disclosures_json",
 )
+_REKEY_OPAQUE_SCOPE_SQL_FUNCTION = "pt1_precodec_payload_is_opaque"
 
 
 def _physics_columns(key: dict[str, Any]) -> dict[str, Any]:
@@ -92,7 +94,8 @@ def _key_from_stored_row(
         store_kind="pt1",
         scope="key",
         validate_store_schema_version=current_layout,
-        key_only=True,
+        validate_interpolation_domain=True,
+        key_only=False,
         validate_canonical_key_bytes=not current_layout,
     )
     if admitted is None:
@@ -114,24 +117,52 @@ def _rekey_column_selection(
     columns: tuple[str, ...],
     table_columns: set[str],
 ) -> str:
+    schema_stamp = (
+        '"store_schema_version"'
+        if "store_schema_version" in table_columns
+        else "NULL"
+    )
+    codec_stamp = (
+        '"payload_codec_version"'
+        if "payload_codec_version" in table_columns
+        else "NULL"
+    )
+    opaque_pre_codec = (
+        f"{_REKEY_OPAQUE_SCOPE_SQL_FUNCTION}({schema_stamp}, {codec_stamp})"
+    )
+
     selections = []
     for column in columns:
         if column not in table_columns:
             continue
         quoted = f'"{column}"'
         if column in _REKEY_PRESERVED_PAYLOAD_COLUMNS:
-            selections.append(f"CAST({quoted} AS BLOB) AS {quoted}")
+            selections.append(
+                f"CASE WHEN {opaque_pre_codec} THEN CAST({quoted} AS BLOB) "
+                f"ELSE {quoted} END AS {quoted}"
+            )
         else:
             selections.append(quoted)
     return ", ".join(selections)
 
 
-def _rekey_row_projection(table_columns: set[str]) -> str:
+def _rekey_row_projection(
+    table_columns: set[str],
+    *,
+    current_layout: bool,
+) -> str:
+    scope = "full" if current_layout else "key"
+    admission_columns = _PT1_STORED_ROW_ADMISSION_COLUMNS[scope]
+    columns = tuple(
+        dict.fromkeys(
+            (
+                *admission_columns,
+                *_rekey_preserved_payload_columns(table_columns),
+            )
+        )
+    )
     return _rekey_column_selection(
-        (
-            *_PT1_STORED_ROW_ADMISSION_COLUMNS["key"],
-            *_rekey_preserved_payload_columns(table_columns),
-        ),
+        columns,
         table_columns,
     )
 
@@ -165,9 +196,19 @@ def _count_rows_needing_rekey(
     target_corpus_version: str,
 ) -> int:
     count = 0
+    conn.create_function(
+        _REKEY_OPAQUE_SCOPE_SQL_FUNCTION,
+        2,
+        lambda schema_stamp, codec_stamp: int(
+            _pt1_precodec_payload_is_opaque(schema_stamp, codec_stamp)
+        ),
+    )
     table_columns = _table_columns(conn)
     current_layout = _has_current_layout(table_columns)
-    selection = _rekey_row_projection(table_columns)
+    selection = _rekey_row_projection(
+        table_columns,
+        current_layout=current_layout,
+    )
     for row in conn.execute(
         f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
     ):
@@ -264,7 +305,10 @@ def rekey_cache(
         physics_index_columns = set(_pt1_physics_index_column_names())
         physics_columns_present = physics_index_columns & table_columns
         preserved_payload_columns = _rekey_preserved_payload_columns(table_columns)
-        selection = _rekey_row_projection(table_columns)
+        selection = _rekey_row_projection(
+            table_columns,
+            current_layout=current_layout,
+        )
         for row in conn.execute(
             f"SELECT {selection} FROM {PT1_EQUILIBRIUM_TABLE}"
         ):

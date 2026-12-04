@@ -232,6 +232,8 @@ def test_rekey_current_layout_admits_full_row_for_count_and_write(
     for columns, kwargs in admission_rows:
         assert {"payload_bytes", "payload_sha256"} <= columns
         assert kwargs["store_kind"] == "pt1"
+        assert kwargs["scope"] == "key"
+        assert kwargs["key_only"] is False
         assert kwargs["validate_store_schema_version"] is True
         assert kwargs["validate_interpolation_domain"] is True
 
@@ -284,10 +286,12 @@ def test_rekey_current_layout_ignores_unused_invalid_utf8_text(
 
 
 @pytest.mark.parametrize("corruption", ("payload-checksum", "repair-notices"))
+@pytest.mark.parametrize("dry_run", (True, False), ids=("preview", "update"))
 def test_rekey_current_layout_still_validates_carried_integrity(
     tmp_path: Path,
     target_corpus_version: str,
     corruption: str,
+    dry_run: bool,
 ) -> None:
     db_path = tmp_path / f"current-layout-corrupt-{corruption}.db"
     key_hash, _payload_bytes = put_rekey_gate_row(
@@ -312,10 +316,53 @@ def test_rekey_current_layout_still_validates_carried_integrity(
                 ("[", key_hash),
             )
 
-    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+    expected_error = (
+        "payload hash mismatch"
+        if corruption == "payload-checksum"
+        else "repair_notices_json is invalid JSON"
+    )
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt, match=expected_error):
         rekey.rekey_cache(
             db_path,
             target_corpus_version=target_corpus_version,
+            dry_run=dry_run,
+        )
+
+
+def test_rekey_current_layout_refuses_text_stored_payload_bytes(
+    tmp_path: Path,
+    target_corpus_version: str,
+) -> None:
+    db_path = tmp_path / "current-layout-text-payload-bytes.db"
+    key_hash, payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = CAST(? AS TEXT) WHERE key_hash = ?",
+            (sqlite3.Binary(payload_bytes), key_hash),
+        )
+        stored_type, stored_bytes = conn.execute(
+            f"SELECT typeof(payload_bytes), CAST(payload_bytes AS BLOB) "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (key_hash,),
+        ).fetchone()
+    assert (stored_type, stored_bytes) == ("text", payload_bytes)
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="invalid payload bytes",
+    ):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=target_corpus_version,
+            dry_run=True,
         )
 
 
