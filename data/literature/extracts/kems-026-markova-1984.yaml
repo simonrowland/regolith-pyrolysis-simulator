@@ -109,7 +109,7 @@ fidelity_samples:
   locator:
     published_page: 509
     pdf_page_index: 0
-    paragraph: The temperature step was 70, duration of the temperature step 15 min
+    paragraph: "The temperature step was 70°, duration of the temperature step 15 min."
 - path: species.SiO2.observations[markova_1984_table2_residual_melt_VI_lherzolite].values.series[1].MgO_wt_pct
   value: 36.92
   locator:
@@ -953,6 +953,7 @@ species:
           heating_regime: step-wise to complete vaporization
           temperature_step_C: 70.0
           step_duration_min: 15.0
+          duration_quote_as_printed: "The temperature step was 70°, duration of the temperature step 15 min."
           determined_as_printed:
           - forms of the components in vapor
           - partial pressures of the main components over the residuals (see /2/ for compositions I-IV)

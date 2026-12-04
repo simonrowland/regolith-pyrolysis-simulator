@@ -317,13 +317,6 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
         engine="openimcc",
     )
     predictions = copy.deepcopy(cohort)
-    # 8b8665343 removed provenance.code_revision and both integration CPU-time
-    # fields; this digest strips those timing fields, so only code_revision
-    # changes the digest. The primary numeric outputs remain pinned below as
-    # float.hex.
-    assert _hashimoto_prediction_tuple_digest(predictions) == (
-        "3b1878ecf87665fde693e50342c568cfa276ab166eb936671ab6addc3e634642"
-    )
     primary = next(
         row for row in predictions if row.alpha_arm == _HASHIMOTO_PRIMARY_ALPHA_ARM
     )
@@ -340,6 +333,13 @@ def test_hashimoto_openimcc_primary_numeric_output_is_pinned() -> None:
         "MgO": "0x1.f179bb173dc7fp+4",
         "CaO": "0x1.c5893f4ff0809p+1",
     }
+    # The receipt's full tuple fingerprint includes provenance bytes such as
+    # alpha_by_channel, whose species identity key is `channel`. The numeric
+    # vector is pinned independently above; the digest is the Studio-reported
+    # full-output fingerprint after the provenance change.
+    assert _hashimoto_prediction_tuple_digest(predictions) == (
+        "39dbae46857781ccb897002b186aac7241fa99672b9a6583a7b327590073c17e"
+    )
 
 
 def test_hashimoto_residue_requires_24_distinct_physical_runs(
@@ -623,6 +623,16 @@ def test_hashimoto_cohort_has_complete_vectors_bands_and_value_provenance(
         ]
         for run_id in common_by_run
     )
+    common_fe_alpha = next(
+        record
+        for record in common_by_run[next(iter(common_by_run))].provenance[
+            "alpha_by_channel"
+        ]
+        if record["channel"] == "Fe"
+    )
+    assert common_fe_alpha["alpha_value"] == 1.0
+    assert common_fe_alpha["alpha_assumed"] is True
+    assert "declared alpha=1 sensitivity" in common_fe_alpha["alpha_source"]
     assert all(
         not runtime_by_run[run_id].provenance["assumption_flags"][
             "alpha_assumed_unity_ratio_not_measured_alpha"

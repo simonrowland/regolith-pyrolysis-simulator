@@ -2,10 +2,12 @@ from __future__ import annotations
 
 import subprocess
 import sys
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 
 import yaml
+import pytest
 
 from simulator.battery.enums import PerBasis
 from simulator.battery.migrate import (
@@ -13,9 +15,40 @@ from simulator.battery.migrate import (
     wt_pct_to_mole_fraction,
 )
 
+TACHIBANA_TABLE3_INITIAL_MASS_G_AND_AREA_CM2 = (
+    ("0.00693", "0.0821"),
+    ("0.00837", "0.0969"),
+    ("0.00453", "0.0655"),
+    ("0.00498", "0.0713"),
+    ("0.00362", "0.0560"),
+    ("0.00206", "0.0449"),
+    ("0.00403", "0.0605"),
+    ("0.01333", "0.1357"),
+    ("0.00546", "0.0738"),
+    ("0.00528", "0.0850"),
+    ("0.00384", "0.0703"),
+    ("0.00845", "0.1133"),
+    ("0.00331", "0.0637"),
+    ("0.00373", "0.0603"),
+    ("0.00516", "0.0757"),
+    ("0.00387", "0.0667"),
+    ("0.00472", "0.0767"),
+    ("0.00498", "0.0752"),
+    ("0.00162", "0.0336"),
+    ("0.00174", "0.0343"),
+    ("0.00128", "0.0302"),
+    ("0.00280", "0.0521"),
+    ("0.00351", "0.0544"),
+    ("0.00351", "0.0507"),
+    ("0.00906", "0.1089"),
+    ("0.00371", "0.0621"),
+    ("0.00185", "0.0338"),
+)
+
 
 ROOT = Path(__file__).resolve().parents[1]
 EXTRACT = ROOT / "data/literature/extracts/tachibana-2002-enstatite-evaporation-kinetics.yaml"
+V2_EXTRACT = ROOT / "data/literature/extracts-v2/tachibana-2002-enstatite-evaporation-kinetics.yaml"
 BASE_SHA = "0ef47e3c09508b4b7a04e2fa09ac8098f77fafca"
 RELATIVE_EXTRACT = EXTRACT.relative_to(ROOT).as_posix()
 TOOLS = ROOT / "tools"
@@ -54,9 +87,13 @@ def test_tachibana_2002_table3_values_match_600_dpi_render_pins() -> None:
     for observation in species["observations"]:
         assert len(observation["values"]["points"]) == 9
         assert all("T_C" in point for point in observation["values"]["points"])
+        expected_conditions = {
+            "temperature_K", "duration_h", "hydrogen_partial_pressure_bar"
+        }
+        if observation["values"].get("quantity") == "mass_loss_fraction":
+            expected_conditions.update({"sample_mass_g", "exposed_area_cm2"})
         assert all(
-            set(point["point_conditions"])
-            == {"temperature_K", "duration_h", "hydrogen_partial_pressure_bar"}
+            set(point["point_conditions"]) == expected_conditions
             for point in observation["values"]["points"]
         )
 
@@ -296,7 +333,18 @@ def test_tachibana_hydrogen_run_facts_are_located_and_measurements_match_green()
         )
     green_observations = green["species"]["enstatite"]["observations"]
     current_points = {
-        row["observation_id"]: row["values"]["points"] for row in observations
+        row["observation_id"]: [
+            {
+                **point,
+                "point_conditions": {
+                    key: value
+                    for key, value in point["point_conditions"].items()
+                    if key not in {"sample_mass_g", "exposed_area_cm2"}
+                },
+            }
+            for point in row["values"]["points"]
+        ]
+        for row in observations
     }
     green_points = {
         row["observation_id"]: row["values"]["points"]
@@ -366,7 +414,9 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
             and observation.identity.quantity.value.value == "mass_loss_fraction"
         )
         if is_mass_loss_fraction:
-            expected_condition_keys.add("composition")
+            expected_condition_keys.update(
+                {"composition", "sample_mass_g", "exposed_area_cm2"}
+            )
         assert set(conditions) == expected_condition_keys
         expected_row = observation.locator.note.removeprefix("row=")
         assert observation.locator.note == f"row={expected_row}"
@@ -386,6 +436,87 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         assert conditions["hydrogen_partial_pressure_bar"].state.value == pressures[
             pressure_index
         ]
+        if is_mass_loss_fraction:
+            mass_g, area_cm2 = TACHIBANA_TABLE3_INITIAL_MASS_G_AND_AREA_CM2[
+                int(expected_row) - 1
+            ]
+            for key, value, printed_header in (
+                ("sample_mass_g", mass_g, "W0 (g)"),
+                ("exposed_area_cm2", area_cm2, "S (cm2)"),
+            ):
+                condition = conditions[key]
+                assert condition.state.value == Decimal(value)
+                assert condition.locator is not None
+                assert condition.locator.published_page == 721
+                assert condition.locator.pdf_page_index == 8
+                assert condition.locator.table == "3"
+                assert condition.locator.note == (
+                    f"row={expected_row}; {printed_header}"
+                )
+    from simulator.battery.residue import (
+        ResidueInventoryRefusal,
+        _mass_loss_area_inputs,
+        _duration_seconds_with_source,
+        predict_mass_loss_fraction,
+    )
+
+    tachibana_row = next(
+        observation
+        for observation in result.observations.values()
+        if observation.observation_id.startswith(
+            "tachibana-2002-enstatite-evaporation-kinetics::"
+            "tachibana_2002_table3_h2_6p1e6_mass_loss_fraction"
+        )
+        and observation.locator is not None
+        and observation.locator.note == "row=1"
+    )
+    # Mass and area are measured point conditions in the stable row identity;
+    # adding them changes the hash rather than preserving an incomplete ID.
+    assert tachibana_row.observation_id == (
+        "tachibana-2002-enstatite-evaporation-kinetics::"
+        "tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::"
+        "T=1573.15:row=1:h=ea833cfbc1a1"
+    )
+    duration_s, duration_source = _duration_seconds_with_source(
+        result.experiments[tachibana_row.experiment_id], tachibana_row
+    )
+    assert duration_s == 28800.0
+    assert duration_source == (
+        "point_conditions.duration_h (published_page=721, "
+        "pdf_page_index=8, table=3)"
+    )
+    with pytest.raises(ResidueInventoryRefusal) as area_refusal:
+        _mass_loss_area_inputs(
+            result.experiments[tachibana_row.experiment_id],
+            tachibana_row,
+            {},
+        )
+    assert area_refusal.value.reason == "sample_area_endpoints_not_stated"
+    with pytest.raises(ResidueInventoryRefusal) as row_refusal:
+        predict_mass_loss_fraction(
+            "internal-analytical",
+            result.experiments[tachibana_row.experiment_id],
+            temperature_K=float(tachibana_row.identity.temperature_K.value),
+            observation=tachibana_row,
+        )
+    assert row_refusal.value.reason == "residue_method_unsupported"
+    with pytest.raises(ResidueInventoryRefusal) as other_h2_refusal:
+        predict_mass_loss_fraction(
+            "internal-analytical",
+            result.experiments[tachibana_row.experiment_id],
+            temperature_K=float(tachibana_row.identity.temperature_K.value),
+            observation=replace(tachibana_row, source_id="other-h2-work"),
+        )
+    assert other_h2_refusal.value.reason == "residue_method_unsupported"
+    assert row_refusal.value.provenance == {
+        "duration_s": 28800.0,
+        "duration_source": duration_source,
+        "duration_locator": {
+            "published_page": 721,
+            "pdf_page_index": 8,
+            "table": "3",
+        },
+    }
 
     fraction_rows = {
         observation.locator.note.removeprefix("row="): observation
@@ -396,6 +527,25 @@ def test_tachibana_2002_migration_preserves_conditions_for_every_row() -> None:
         and observation.identity.quantity.value.value == "mass_loss_fraction"
     }
     assert set(fraction_rows) == {str(row) for row in range(1, 28)}
+    v2 = yaml.safe_load(V2_EXTRACT.read_text(encoding="utf-8"))
+    v2_ids = {
+        row["observation_id"]
+        for row in v2["observations"]
+        if row["identity"]["quantity"].get("value") == "mass_loss_fraction"
+    }
+    assert {row.observation_id for row in fraction_rows.values()} == v2_ids
+
+    for observation in fraction_rows.values():
+        temperature = observation.identity.temperature_K
+        assert temperature is not None and temperature.is_value
+        with pytest.raises(ResidueInventoryRefusal) as refusal:
+            predict_mass_loss_fraction(
+                "internal-analytical",
+                result.experiments[observation.experiment_id],
+                temperature_K=float(temperature.value),
+                observation=observation,
+            )
+        assert refusal.value.reason == "residue_method_unsupported"
 
     expected_composition = wt_pct_to_mole_fraction(
         {
@@ -442,3 +592,35 @@ def test_tachibana_2002_fidelity_pin_rejects_a_mutated_table3_value() -> None:
     assert vle.check_all_fidelity_samples_match(
         document, label="tachibana-2002-mutated"
     )
+
+
+def test_tachibana_v2_twin_pins_initial_mass_and_exposed_area() -> None:
+    document = yaml.safe_load(V2_EXTRACT.read_text(encoding="utf-8"))
+    rows = {
+        int(row["locator"]["note"].removeprefix("row=")): row
+        for row in document["observations"]
+        if row["identity"]["quantity"].get("value") == "mass_loss_fraction"
+    }
+    assert set(rows) == set(range(1, 28))
+    assert rows[1]["observation_id"] == (
+        "tachibana-2002-enstatite-evaporation-kinetics::"
+        "tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::"
+        "T=1573.15:row=1:h=ea833cfbc1a1"
+    )
+    for row_number, (mass_g, area_cm2) in enumerate(
+        TACHIBANA_TABLE3_INITIAL_MASS_G_AND_AREA_CM2, start=1
+    ):
+        row = rows[row_number]
+        for key, value, printed_header in (
+            ("sample_mass_g", mass_g, "W0 (g)"),
+            ("exposed_area_cm2", area_cm2, "S (cm2)"),
+        ):
+            condition = row["point_conditions"][key]
+            assert condition["state"]["value"] == value
+            assert condition["locator"]["published_page"] == 721
+            assert condition["locator"]["pdf_page_index"] == 8
+            assert condition["locator"]["table"] == "3"
+            assert condition["locator"]["row"] == str(row_number)
+            assert condition["locator"]["note"] == (
+                f"row={row_number}; {printed_header}"
+            )
