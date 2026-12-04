@@ -17245,15 +17245,25 @@ def test_gas_entropy_migration_carries_the_published_standard_pressure() -> None
         ),
         "nbs-1981-tn270-8-alkali-thermochemistry": Decimal("101325"),
     }
+    extract_pressure_reason_by_source = {
+        "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry": (
+            "pdftotext-layout.txt:10137-10139"
+        ),
+        "nbs-1981-tn270-8-alkali-thermochemistry": (
+            "pdftotext-layout.txt:335-336,387"
+        ),
+    }
     for source_id, expected_pressure in extract_pressure_by_source.items():
         pressure = _printed_gas_entropy_pressure(
             source_id, phase, Quantity.S
         )
         assert pressure is not None and pressure.is_value
         assert pressure.value == expected_pressure
+        assert pressure.reason is not None
+        assert extract_pressure_reason_by_source[source_id] in pressure.reason
 
 
-def test_gas_entropy_extract_migration_preserves_cited_pressure_reasons(
+def test_gas_entropy_extract_migration_uses_cited_pressure_values(
     tmp_path: Path,
 ) -> None:
     cases = (
@@ -17261,16 +17271,14 @@ def test_gas_entropy_extract_migration_preserves_cited_pressure_reasons(
             "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry",
             "hastie_bonnell_synthetic_Na2O_g_S",
             "Hastie and Bonnell, NBSIR 80-2169",
-            "pdftotext-layout.txt:10137-10139",
         ),
         (
             "nbs-1981-tn270-8-alkali-thermochemistry",
             "nbs81_table99_Na2O_g_S",
             "NBS Technical Note 270-8, alkali thermochemistry",
-            "pdftotext-layout.txt:335-336,387",
         ),
     )
-    for source_id, observation_id, citation, expected_reason in cases:
+    for source_id, observation_id, citation in cases:
         extract = deepcopy(FIXTURE_EXTRACT)
         extract["source_id"] = source_id
         extract["source"] = {"citation": citation}
@@ -17303,8 +17311,9 @@ def test_gas_entropy_extract_migration_preserves_cited_pressure_reasons(
         pressure = observation.identity.standard_pressure_Pa
         assert pressure is not None and pressure.is_value
         assert pressure.value == Decimal("101325")
-        assert pressure.reason is not None
-        assert expected_reason in pressure.reason
+        # Identity.__post_init__ normalizes numeric pressure States with
+        # State.of. The source citation remains on the owner tested above.
+        assert pressure.reason is None
 
 
 def test_b2131_gas_entropy_generator_migration_carries_one_bar(tmp_path: Path) -> None:

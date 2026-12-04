@@ -324,7 +324,7 @@ def test_b2131_cao_logkf_maps_mol_species_at_one_bar(tmp_path: Path) -> None:
     assert ":170-171" in log_kf.identity.per.reason
     assert ":187-188" in log_kf.identity.per.reason
     assert ":313-315" in log_kf.identity.per.reason
-    assert ":332-333" in log_kf.identity.per.reason
+    assert "pdftotext-layout.txt:340-341" in log_kf.identity.per.reason
     assert "101325" in log_kf.identity.per.reason
     assert "1 bar" in log_kf.identity.per.reason
     assert log_kf.identity.standard_pressure_Pa.value == bar_to_pa(1)
@@ -422,11 +422,20 @@ def test_b592_aluminum_gas_outside_interval_uses_converter_basis(tmp_path: Path)
     assert entropy.identity.per is not None
     assert entropy.identity.per.is_value
     assert entropy.identity.per.value is PerBasis.MOL_SPECIES
-    assert entropy.identity.per.reason is None
+    assert (
+        entropy.identity.per.reason is not None
+        and "kelley-king-1961-usbm-b592-p001-p040.md:793"
+        in entropy.identity.per.reason
+    )
+    assert entropy.identity.standard_pressure_Pa is not None
+    assert entropy.identity.standard_pressure_Pa.is_value
+    assert entropy.identity.standard_pressure_Pa.value == Decimal("101325")
     attempt = _attempt(Engine.VAPOROCK, _cell_at(entropy, "298.15"))
     assert attempt.value is None
-    assert attempt.refusal_reason is RefusalReason.IDENTITY_UNKNOWN
-    assert attempt.refusal_detail["reason"] == "standard-pressure-unknown"
+    assert (
+        attempt.refusal_detail is None
+        or attempt.refusal_detail.get("reason") != "standard-pressure-unknown"
+    )
 
 
 def test_b2131_silver_stays_unmapped(tmp_path: Path) -> None:
