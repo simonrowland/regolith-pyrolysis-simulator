@@ -307,6 +307,28 @@ def test_every_yaml_parses():
         assert isinstance(yaml.safe_load(path.read_text()), dict), path
 
 
+def test_access_status_serialization_matches_stored_bytes_and_rejects_legacy_quote():
+    path = ROOT.parent / "access-status.yaml"
+    stored = path.read_bytes()
+    access = yaml.safe_load(stored)
+    emitted = harvest._serialize_access_status(access).encode("utf-8")
+    assert emitted == stored
+
+    emitted_text = emitted.decode("utf-8")
+    start = emitted_text.index("    citation: ", emitted_text.index("  fastchem_v3_1_3:"))
+    end = emitted_text.index("\n    access:", start)
+    citation = emitted_text[start:end]
+    mutated_citation = citation.replace("    citation: ", "    citation: '", 1).rstrip() + "'"
+    mutated = emitted_text[:start] + mutated_citation + emitted_text[end:]
+    mutated_access = yaml.safe_load(mutated)
+    assert (
+        mutated_access["sources"]["fastchem_v3_1_3"]["citation"]
+        == access["sources"]["fastchem_v3_1_3"]["citation"]
+    )
+    with pytest.raises(AssertionError):
+        assert mutated.encode("utf-8") == stored
+
+
 def test_exact_grid_duplicate_rows_and_clean_lookup():
     rows = loader.lookup_temperature("page-0003", 368.3)
     assert len(rows) == 2

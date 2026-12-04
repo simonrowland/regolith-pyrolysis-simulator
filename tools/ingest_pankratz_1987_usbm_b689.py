@@ -183,6 +183,10 @@ def _advance_access_status_date(access, date):
     access["updated"] = max(access.get("updated", ""), date)
 
 
+def _serialize_access_status(access):
+    return yaml.safe_dump(access, sort_keys=False, allow_unicode=True, width=120)
+
+
 def _b689_source_inputs(
     corpus: Path,
 ) -> tuple[Path, Path, tuple[tuple[int, int, str, Path], ...]]:
@@ -267,7 +271,7 @@ def build(corpus):
         "note": "Non-oxide reference compilation; no battery scoring. All eleven decode chunks available; ingestion bounded by image-audited pages."}
     artifacts = {DEST / "manifest.yaml": yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
                  DEST / "source/sidecar.yaml": yaml.safe_dump(sidecar, sort_keys=False, allow_unicode=True),
-                 access_path: yaml.safe_dump(access, sort_keys=False, allow_unicode=True, width=120),
+                 access_path: _serialize_access_status(access),
                  DEST / "source/mineru-pages.jsonl": "".join(json.dumps(p, ensure_ascii=False) + "\n" for p in pages),
                  DEST / "census.json": json.dumps(coverage, indent=2) + "\n"}
     artifacts.update({DEST / f"records/{r['record_id']}.json": json.dumps(r, ensure_ascii=False, indent=2) + "\n" for r in records})
@@ -408,7 +412,7 @@ def build_b696(corpus):
         B696_DEST / "manifest.yaml": yaml.safe_dump(manifest, sort_keys=False, allow_unicode=True),
         B696_DEST / "source/sidecar.yaml": sidecar_text,
         B696_DEST / "source/mineru-pages.jsonl": pages_text,
-        access_path: yaml.safe_dump(access, sort_keys=False, allow_unicode=True, width=120),
+        access_path: _serialize_access_status(access),
         B696_DEST / "census.json": json.dumps(coverage, indent=2) + "\n",
     }
     artifacts.update({B696_DEST / f"records/{record['record_id']}.json":
