@@ -683,6 +683,11 @@ def test_canonical_allotrope_and_source_schedule_are_definitional():
     assert canonical_element_allotrope("P", "red_iv") == "red_iv"
     assert canonical_element_allotrope("P", "red_v") == "red_v"
     assert canonical_element_allotrope("P", "black") == "black"
+    assert canonical_element_allotrope("C", "graphite") == "graphite"
+    assert canonical_element_allotrope("C", "diamond") == "diamond"
+    assert canonical_element_allotrope("C", "graphite") != canonical_element_allotrope(
+        "C", "diamond"
+    )
 
     def assert_definitional(observation, fragment):
         exclusion = _exclusion(observation)
@@ -839,21 +844,71 @@ def test_unresolved_or_other_allotrope_stays_scored():
     )
     assert diamond.value.point == Decimal("2.899512")
     assert "as_published='693'" in diamond.locator.note
-    assert polymorph_token(diamond.identity.species) is None
-    # C-002 now resolves. Chase 1998 names graphite and prints no polymorph,
-    # so the omitted diamond product matches that crystal reference.
+    assert polymorph_token(diamond.identity.species) is Polymorph.DIAMOND
     carbon, _count, _locator, _note, _convention = _element_reference_state(
         "C", Decimal("298.15")
     )[:5]
     assert carbon.is_value
     assert phase_token(carbon.value) is Phase.CR
-    assert polymorph_token(carbon.value) is None
-    exclusion = _exclusion(diamond)
-    assert exclusion is not None
-    assert "C(cr)" in exclusion.reason
-    assert _point_is_definitional(
-        diamond.identity, source_id=diamond.source_id
+    assert polymorph_token(carbon.value) is Polymorph.GRAPHITE
+    assert_scored(diamond)
+
+    graphite_product = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0016-graphite.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="C",
+        point="0",
     )
+    assert polymorph_token(graphite_product.identity.species) is None
+    graphite_exclusion = _exclusion(graphite_product)
+    assert graphite_exclusion is not None
+    assert "C(cr,graphite)" in graphite_exclusion.reason
+    assert _point_is_definitional(
+        graphite_product.identity, source_id=graphite_product.source_id
+    )
+
+    carbon_reference = _stored_point(
+        "compilations-robie-waldbaum-1968-usgs-b1259/b1259-ht-0010-carbon-reference-state.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="C",
+        point="0",
+    )
+    assert polymorph_token(carbon_reference.identity.species) is Polymorph.REFERENCE
+    reference_exclusion = _exclusion(carbon_reference)
+    assert reference_exclusion is not None
+    assert "C(cr,graphite)" in reference_exclusion.reason
+    assert _point_is_definitional(
+        carbon_reference.identity, source_id=carbon_reference.source_id
+    )
+
+    bulletin_diamond = _stored_point(
+        "compilations-robie-hemingway-fisher-1978-usgs-b1452/robie-hemingway-fisher-1978-usgs-b1452-0015.yaml",
+        quantity="delta_fG",
+        temperature="298.15",
+        formula="C",
+        point="2.9",
+    )
+    assert bulletin_diamond.value.point == Decimal("2.9")
+    assert polymorph_token(bulletin_diamond.identity.species) is Polymorph.DIAMOND
+    assert_scored(bulletin_diamond)
+
+    from simulator.battery.migrate import _b677_element_reactant
+
+    bulletin = _b677_element_reactant("C", Decimal("298.15"))
+    assert bulletin is not None and bulletin.species is not None
+    assert polymorph_token(bulletin.species) is Polymorph.GRAPHITE
+    monoxide = _formation_basis_at_temperature(
+        "CO", Species("CO", Phase.G), Decimal("298.15")
+    )
+    assert monoxide.reaction.is_value
+    monoxide_carbon = next(
+        term.species
+        for term in monoxide.reaction.value.terms
+        if term.species.formula == "C"
+    )
+    assert polymorph_token(monoxide_carbon) is Polymorph.GRAPHITE
 
     monoclinic = _stored_point(
         "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0067-monoclinic-sulfur.yaml",

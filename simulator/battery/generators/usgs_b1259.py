@@ -69,7 +69,7 @@ from simulator.battery.migrate import (
     to_plain,
 )
 from simulator.battery.polymorph_dictionary import (
-    resolve_printed_name_polymorph,
+    resolve_printed_label_polymorph,
     unrecognised_polymorph_state,
 )
 from simulator.battery.stable_ids import tabulated_cell_suffix
@@ -1186,26 +1186,9 @@ def _phase_from_text(text: str) -> tuple[State[Phase], State[Polymorph]]:
 
 
 def _polymorph_from_text(text: str) -> State[Polymorph]:
-    stripped = re.sub(r"\s+", " ", text).strip()
-    parenthetical = re.findall(r"\(([^)]+)\)", stripped)
-    candidates = [stripped]
-    if stripped:
-        candidates.append(stripped.split()[0])
-    candidates.extend(parenthetical)
-    for candidate in candidates:
-        label = candidate.strip().lower()
-        if not label or label in {"reference state", "ideal gas"}:
-            continue
-        token = resolve_printed_name_polymorph(label)
-        if token is not None:
-            return State.of(token)
-        token = resolve_printed_name_polymorph(label.replace("-", " "))
-        if token is not None:
-            return State.of(token)
-    if "reference state" in stripped.lower():
-        token = resolve_printed_name_polymorph("reference")
-        if token is not None:
-            return State.of(token)
+    token = resolve_printed_label_polymorph(text)
+    if token is not None:
+        return State.of(token)
     return State.unknown(
         f"name_as_published/phase {text!r} is not a closed Polymorph token"
     )

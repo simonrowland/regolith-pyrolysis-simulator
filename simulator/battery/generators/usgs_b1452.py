@@ -58,7 +58,10 @@ from simulator.battery.generators._usgs_common import (
 )
 from simulator.battery.identity import log10K_from_delta_fG_kJ_mol
 from simulator.battery.migrate import dump_yaml, fill_identity, make_species, to_plain
-from simulator.battery.polymorph_dictionary import resolve_printed_name_polymorph
+from simulator.battery.polymorph_dictionary import (
+    resolve_printed_label_polymorph,
+    resolve_printed_name_polymorph,
+)
 from simulator.battery.stable_ids import tabulated_cell_suffix
 from simulator.battery.records import (
     Admission,
@@ -1157,26 +1160,9 @@ def _phase_from_text(text: str) -> tuple[State[Phase], State[Polymorph]]:
 
 def _polymorph_from_text(text: str) -> State[Polymorph]:
     stripped = _LATEX_MATH_RE.sub("", text)
-    stripped = re.sub(r"\s+", " ", stripped).strip()
-    parenthetical = re.findall(r"\(([^)]+)\)", stripped)
-    candidates = [stripped]
-    if stripped:
-        candidates.append(stripped.split()[0])
-    candidates.extend(parenthetical)
-    for candidate in candidates:
-        label = candidate.strip().lower()
-        if not label or label in {"reference state", "ideal gas"}:
-            continue
-        token = resolve_printed_name_polymorph(label)
-        if token is not None:
-            return State.of(token)
-        token = resolve_printed_name_polymorph(label.replace("-", " "))
-        if token is not None:
-            return State.of(token)
-    if "reference state" in stripped.lower():
-        token = resolve_printed_name_polymorph("reference")
-        if token is not None:
-            return State.of(token)
+    token = resolve_printed_label_polymorph(stripped)
+    if token is not None:
+        return State.of(token)
     return State.unknown(
         f"name_as_published {text!r} is not a closed Polymorph token"
     )

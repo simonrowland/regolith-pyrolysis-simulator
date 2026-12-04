@@ -18,6 +18,7 @@ import yaml
 from simulator.battery.enums import (
     QUANTITY_UNITS,
     Phase,
+    Polymorph,
     Quantity,
     ReferenceStateConvention,
 )
@@ -347,8 +348,18 @@ def test_formation_identity_uses_each_printed_element_reference_schedule() -> No
     )
     assert carbon.formula == "C"
     assert carbon.phase.value is Phase.CR
-    assert "graphite" in (carbon.polymorph.reason or "")
+    assert carbon.polymorph.value is Polymorph.GRAPHITE
     assert graphite.convention_tables == ()
+    monoxide = generator._formation_basis_at_temperature(
+        "CO", Species("CO", Phase.G), Decimal("298.15")
+    )
+    assert monoxide.reaction.is_value
+    monoxide_carbon = next(
+        term.species
+        for term in monoxide.reaction.value.terms
+        if term.species.formula == "C"
+    )
+    assert monoxide_carbon.polymorph.value is Polymorph.GRAPHITE
 
     outside_printed_range = generator._formation_basis_at_temperature(
         "Al", Species("Al", Phase.G), Decimal("7000")
@@ -367,8 +378,8 @@ def test_carbon_reference_state_is_graphite() -> None:
     species = reference.species.value
     assert species.formula == "C"
     assert species.phase.value is Phase.CR
-    assert species.polymorph.is_unknown
-    assert "graphite" in (species.polymorph.reason or "")
+    assert species.polymorph.is_value
+    assert species.polymorph.value is Polymorph.GRAPHITE
     assert "C-002" in reference.note
 
 
