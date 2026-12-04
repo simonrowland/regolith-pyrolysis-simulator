@@ -5811,7 +5811,63 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # to 88, and the sample ceiling rises from 3794 to 3879.
 _UNCOVERED_OBSERVATIONS_CEILING = 52292
 _UNCOVERED_EXTRACTS_CEILING = 645
+# The seven reviewed pureres reservoir pins add no unattested samples to b280's
+# 3879 census.
 _UNATTESTED_SAMPLES_CEILING = 3879
+# These seven reservoir pins reference corpus text that is external to this
+# repository. They are source-blind with no corpus mount and must match when
+# the corpus is mounted. Each entry names the extract and observation/field.
+_MOUNT_DEPENDENT_RESERVOIR_PINS = (
+    (
+        "kems-138-bischof-2023",
+        "path",
+        "species.Ga.observations[bischof_2023_psat_ga_1752k].values.points[0].point_conditions.composition.state.reason",
+        "pure (>99.9%) Ga2O3",
+    ),
+    (
+        "kems-057-kambayashi-1985",
+        "path",
+        "species.P4O10.observations[kambayashi_1985_p4o10_sat_janaf_extrapolated].values.reservoir_as_printed",
+        "P4O10(s)",
+    ),
+    (
+        "kems-058-ohara-1987",
+        "path",
+        "species.P4O10.observations[ohara_1987_p4o10_sat_janaf_1643k].values.reservoir_as_printed",
+        "P4O10(s)",
+    ),
+    (
+        "kems-214-hastie-1980-nbsir-80-2178",
+        "path",
+        "species.MgOH.observations[hastie_1980_table3_MgOH_partial_pressure].values.reservoir_as_printed",
+        "MgO(s)",
+    ),
+    (
+        "matousek-1998-silicate-vaporization-reactions",
+        "path",
+        "species.KOH.observations[matousek_1998_koh_quoted_vapor_pressure].values.reservoir_as_printed",
+        "pure hydroxides",
+    ),
+    (
+        "matousek-1998-silicate-vaporization-reactions",
+        "path",
+        "species.NaOH.observations[matousek_1998_naoh_quoted_vapor_pressure].values.reservoir_as_printed",
+        "pure hydroxides",
+    ),
+    (
+        "shornikov-2025-perovskite-condensation",
+        "structured",
+        (
+            "O",
+            "shornikov_2025_perovskite_condensation_p003_t01_r03_c02",
+            "reservoir_as_printed",
+        ),
+        "[CaTiO3]",
+    ),
+)
+# b280 has 124 existing mount-dependent pins; adding the seven named reservoir
+# pins above gives 131 on the rebased tree.
+_UNMOUNTED_SOURCE_BLIND_PINS_CEILING = 131
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
@@ -5864,6 +5920,35 @@ def _fidelity_warning_totals(documents, corpus_mount=None, artifact_root=None):
                 )
                 details.append(warning.render())
     return totals, extract_counts, mount_dependent_pins, details
+
+
+def _assert_mounted_reservoir_pins_match_source(documents, corpus_root):
+    by_source = dict(documents)
+    for source_id, shape, selector, expected_quote in (
+        _MOUNT_DEPENDENT_RESERVOIR_PINS
+    ):
+        document = by_source[source_id]
+        if shape == "path":
+            sample = next(
+                sample
+                for sample in document["fidelity_samples"]
+                if sample.get("path") == selector
+            )
+        else:
+            species_id, observation_id, field = selector
+            sample = next(
+                sample
+                for sample in document["fidelity_samples"]
+                if sample.get("species") == species_id
+                and sample.get("observation_id") == observation_id
+                and sample.get("field") == field
+            )
+        assert sample["value"] == expected_quote, source_id
+        locator = sample["locator"]
+        source_path = locator["source_path"]
+        source_bytes = (corpus_root / source_path).read_bytes()
+        assert hashlib.sha256(source_bytes).hexdigest() == locator["source_sha256"]
+        assert expected_quote in source_bytes.decode("utf-8"), source_id
 
 
 def _require_fidelity_corpus_root(root: str | None, mount_dependent_pins: int) -> Path:
@@ -5970,6 +6055,7 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
         assert (
             corpus_mounted["source_blind_pin"] <= _SOURCE_BLIND_PINS_CEILING
         ), corpus_mounted["source_blind_pin"]
+        _assert_mounted_reservoir_pins_match_source(documents, corpus_root)
 
     uncovered_obs = unmounted["uncovered_observation"]
     uncovered_extracts = unmounted_extract_counts["uncovered_observation"]
@@ -5993,7 +6079,8 @@ def test_fidelity_source_warning_ratchet(monkeypatch, tmp_path, record_property)
     ambiguous_ids = unmounted["ambiguous_observation_id"]
     missing_ids = unmounted["missing_observation_id"]
     non_finite = unmounted["non_finite_evidence"]
-    assert source_blind_pins == 124
+    assert source_blind_pins == _UNMOUNTED_SOURCE_BLIND_PINS_CEILING
+    assert mount_dependent_pins == source_blind_pins
     record_property("mount_dependent_pins", mount_dependent_pins)
     assert mount_dependent_pins <= source_blind_pins
     assert uncovered_obs <= _UNCOVERED_OBSERVATIONS_CEILING, uncovered_obs
