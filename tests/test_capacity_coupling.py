@@ -1488,7 +1488,11 @@ def test_random_optimizer_candidate_reserves_c2a_h17_oxygen(
     )
     record = capture["h17"]
     assert record is not None, f"optimizer did not reach C2A_STAGED h17: {scored}"
-    assert record["reservations"], "h17 batch bypassed the shared reservation"
+    assert record["reservations"], (
+        "h17 batch bypassed the shared reservation; "
+        f"error={record.get('error')!r}; "
+        f"stack={(record.get('stack') or '').splitlines()[-18:]}"
+    )
     reservation = record["reservations"][-1]["reservation"]
     sim = record["sim"]
     transitions = record.get("transitions", ())
