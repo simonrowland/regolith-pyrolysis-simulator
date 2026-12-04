@@ -1186,6 +1186,8 @@ def test_nasa9_composition_match_routes_and_survives_in_residual(
     assert f"CEA record='{cea_name}' ({cea_formula};" in composition_notice.reason
     assert "candidates=[" in composition_notice.reason
     assert "size=" in composition_notice.reason
+    if formula == "AlF4−":
+        assert "printed_string='AlF4−'" in composition_notice.reason
 
     context = _context(
         observation,
@@ -1290,15 +1292,15 @@ def test_nasa9_isomer_resolution_is_flagged_and_excluded_from_clean_compilation(
 
 
 @pytest.mark.parametrize(
-    ("formula", "charge_unknown", "record_id"),
+    ("formula", "known_charge", "record_id", "expected_size"),
     (
-        ("HOOH", False, "NG-0679"),
-        ("ClSSCl", False, "NG-1078"),
-        ("HNNH", False, "NG-0873"),
-        ("C2H2", True, "NG-0347"),
-        ("C2H4O", True, "NG-0365"),
-        ("C2N", True, "NG-0376"),
-        ("FO2", True, "NG-0565"),
+        ("HOOH", None, "NG-0679", None),
+        ("ClSSCl", None, "NG-1078", None),
+        ("HNNH", None, "NG-0873", None),
+        ("C2H2", 0, "NG-0347", "186588.368 J/mol"),
+        ("C2H4O", 0, "NG-0365", "113555.28 J/mol"),
+        ("C2N", 0, "NG-0376", "119681.913 J/mol"),
+        ("FO2", 0, "NG-0565", "353200.0 J/mol"),
     ),
     ids=(
         "HOOH",
@@ -1312,20 +1314,21 @@ def test_nasa9_isomer_resolution_is_flagged_and_excluded_from_clean_compilation(
 )
 def test_nasa9_ground_state_default_is_flagged(
     formula: str,
-    charge_unknown: bool,
+    known_charge: int | None,
     record_id: str,
+    expected_size: str | None,
 ) -> None:
     from simulator.battery.score import score_store
 
     experiment = F.tabulation_experiment()
     identity = _gas_thermo(formula, Quantity.CP, Decimal("298.15"))
-    if charge_unknown:
+    if known_charge is not None:
         identity = replace(
             identity,
             species=Species(
                 formula,
                 Phase.G,
-                charge=State.unknown("source charge absent"),
+                charge=State.of(known_charge),
             ),
         )
     observation = F.observation(
@@ -1350,7 +1353,10 @@ def test_nasa9_ground_state_default_is_flagged(
         for notice in residual.notices
         if notice.kind is NoticeKind.ISOMER_DEFAULT_GROUND_STATE
     )
-    assert "size=unsized" in notice.reason
+    if expected_size is None:
+        assert "size=unsized" in notice.reason
+    else:
+        assert f"size={expected_size}" in notice.reason
     assert "CEA record=" in notice.reason
     assert "candidates=[" in notice.reason
     assert record_id in notice.reason

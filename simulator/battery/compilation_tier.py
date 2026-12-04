@@ -1636,7 +1636,7 @@ def _nasa_cea_9_record_for_species(
         if structural_prefix
         else None
     )
-    source_printed_label = formula
+    source_printed_label = _nasa_cea_printed_formula(species)
     janaf_variants: tuple[tuple[str, str, str, Decimal], ...] = ()
     source_variant_label = (
         _nasa_cea_janaf_source_isomer(source_table_id, target_formula)
