@@ -17211,8 +17211,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         # --- 4. Thermodynamic equilibrium ---
         # Query the melt backend for phase assemblage, activities,
         # and vapor pressures at the post-source, post-native composition.
-        equilibrium = self._get_equilibrium(
-            flux_consumer=evaporation_campaign,
+        equilibrium = (
+            self._get_equilibrium()
+            if evaporation_campaign
+            else self._get_equilibrium(flux_consumer=False)
         )
         if evaporation_campaign:
             from simulator.evaporation import (

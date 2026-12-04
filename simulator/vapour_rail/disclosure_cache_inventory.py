@@ -1459,6 +1459,14 @@ def _extra_cache_line(
         return _classification_of(
             "attr:simulator/evaporation.py:_freeze_gate_shared_curve_cache"
         )
+    if path == "simulator/evaporation.py" and stripped.startswith(
+        "transport_cache = _current_vapour_batch_hour_availability("
+    ):
+        return (
+            "inert",
+            "Alias for the current hour's transport metadata. It does not store or reuse a vapour-law result.",
+            None,
+        )
     if path == "simulator/accounting/queries.py" and stripped == "cache = {}":
         return (
             "inert",
@@ -1580,10 +1588,14 @@ def _extra_cache_line(
             "Optional ancestry memo for source-lineage resolution. It stores no vapour-law result or disclosure.",
             None,
         )
-    if "reduced_real_cache" in stripped or "REDUCED_REAL_CACHE" in stripped:
+    if (
+        "reduced_real_cache" in stripped
+        or "REDUCED_REAL_CACHE" in stripped
+        or "_PT1_CACHE_MERGE_IDENTITY_FIELDS" in stripped
+    ):
         return (
             "inert",
-            "Configuration handle or cache-tier label for the determinism store. The physics rows live on _entries.",
+            "PT1 merge-identity field configuration or cache-tier label. The physics rows live on _entries.",
             None,
         )
     if any(
