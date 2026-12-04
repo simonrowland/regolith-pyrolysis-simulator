@@ -225,10 +225,12 @@ def test_o2_limited_sio_condensation_commits_a_mass_balanced_transition(
     model = sim.condensation_model
     model.train.collection_route["stage3_route"] = "through"
     model.retained_vapor_mol["O2"] = 0.01
-    route = model.route(
-        EvaporationFlux(species_kg_hr={"SiO": 1.0}),
-        sim.melt,
-    )
+    # _build_sim has already configured this model for its initial state;
+    # this direct route adds SiO and needs transport partial pressures for it.
+    model._knudsen_policy_configured = False
+    flux = EvaporationFlux(species_kg_hr={"SiO": 1.0})
+    flux.update_totals()
+    route = model.route(flux, sim.melt)
     kept_kg = (
         route.condensed_for_species("SiO")
         + float(route.wall_deposit_by_species.get("SiO", 0.0) or 0.0)
@@ -295,7 +297,12 @@ def test_condensation_only_o2_limit_keeps_sio_source_and_sibling_extent(
     model.train.collection_route["stage3_route"] = "through"
     model.retained_vapor_mol["O2"] = 0.01
     rates = {"SiO": 1.0, "CrO2": 1.0}
-    route = model.route(EvaporationFlux(species_kg_hr=rates), sim.melt)
+    # Recompute the direct test route's carrier partial pressures from this
+    # mixture instead of retaining _build_sim's earlier configuration.
+    model._knudsen_policy_configured = False
+    flux = EvaporationFlux(species_kg_hr=rates)
+    flux.update_totals()
+    route = model.route(flux, sim.melt)
     sio_booking = route.wall_reaction_booking_by_species["SiO"]
     raw_sio_legs = [dict(leg) for leg in sio_booking["reaction_legs"]]
     assert any(float(leg.get("oxygen_debit_mol") or 0.0) > 0.0
@@ -339,6 +346,7 @@ def test_condensation_only_o2_limit_keeps_sio_source_and_sibling_extent(
             source="mixed SiO/CrO2 oxygen reservation regression",
             material_origin="reagent",
         )
+    sim.atom_ledger.mark_amalgamated_pool(OVERHEAD, ("O",))
     object.__setattr__(route, "overhead_o2_reservation", None)
     monkeypatch.setattr(model, "route", lambda _flux, _melt: route)
 

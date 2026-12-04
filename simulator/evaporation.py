@@ -6795,9 +6795,11 @@ class EvaporationMixin:
             control_inputs=control_inputs,
             transition_meta=transition_meta,
         )
-        route_result.mark_overhead_o2_consumer_committed(
-            species, consumer="condensation",
+        mark_o2_committed = getattr(
+            route_result, "mark_overhead_o2_consumer_committed", None,
         )
+        if callable(mark_o2_committed):
+            mark_o2_committed(species, consumer="condensation")
         self._record_wall_deposit_delta(species, diagnostic)
         self._record_wall_alkali_binding_diagnostic_state(diagnostic)
         self._last_condensation_baffle_product_kg_by_account = (

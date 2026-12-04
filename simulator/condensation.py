@@ -2693,9 +2693,17 @@ class CondensationRouteResult:
                             planned_for_dispatch += float(
                                 planned_evaporation.get(carrier, 0.0) or 0.0
                             )
+                        # After a batch consumer commits, the smaller live
+                        # balance is expected. A per-carrier replan would drop
+                        # the other consumers, so the full remaining batch is
+                        # rescaled below with one common extent when needed.
                         if (
                             requires_reservation and not listed
-                        ) or planned_for_dispatch > available:
+                        ) or (
+                            planned_for_dispatch > available
+                            and not committed_evaporation
+                            and not committed_condensation
+                        ):
                             allocation_fits = False
                             refresh_transition = f"condense_{carrier}"
                             break
@@ -2704,6 +2712,83 @@ class CondensationRouteResult:
                     if carriers:
                         refresh_transition = f"condense_{carriers[0]}"
                 if allocation_fits:
+                    remaining_rows: list[dict[str, Any]] = []
+                    existing_rows: list[dict[str, Any]] = []
+                    for raw_row in existing_consumers:
+                        if not isinstance(raw_row, Mapping):
+                            continue
+                        row = dict(raw_row)
+                        species = str(row.get("species") or "")
+                        committed = (
+                            species in committed_evaporation
+                            if row.get("consumer") == "oxidative_evaporation"
+                            else species in committed_condensation
+                        )
+                        if not committed:
+                            remaining_rows.append(row)
+                        existing_rows.append(row)
+                    remaining_reserved = math.fsum(
+                        float(row.get("reserved_mol") or 0.0)
+                        for row in remaining_rows
+                    )
+                    if remaining_reserved > available and remaining_reserved > 0.0:
+                        # The live balance is after prior commits in this
+                        # batch. For the uncommitted rows, R is their reserved
+                        # mol O2 and A is the exact live mol O2. The common
+                        # extent update f'=f*min(1,A/R) is dimensionless and
+                        # preserves each row's share; at A=0 every remaining
+                        # draw becomes zero. Already committed rows stay intact.
+                        remaining_factor = available / remaining_reserved
+                        for row in remaining_rows:
+                            row["reserved_mol"] = (
+                                float(row.get("reserved_mol") or 0.0)
+                                * remaining_factor
+                            )
+                        route_debits = dict(planned)
+                        route_species = set(route_debits) | {
+                            str(row.get("species") or "")
+                            for row in remaining_rows
+                            if row.get("consumer") != "oxidative_evaporation"
+                        }
+                        for species in route_species:
+                            if species in committed_condensation:
+                                continue
+                            route_debits[species] = math.fsum(
+                                float(row.get("reserved_mol") or 0.0)
+                                for row in existing_rows
+                                if row.get("species") == species
+                                and row.get("consumer") != "oxidative_evaporation"
+                            )
+                        evaporation_debits = dict(planned_evaporation)
+                        evaporation_species = set(evaporation_debits) | {
+                            str(row.get("species") or "")
+                            for row in remaining_rows
+                            if row.get("consumer") == "oxidative_evaporation"
+                        }
+                        for species in evaporation_species:
+                            if species in committed_evaporation:
+                                continue
+                            evaporation_debits[species] = math.fsum(
+                                float(row.get("reserved_mol") or 0.0)
+                                for row in existing_rows
+                                if row.get("species") == species
+                                and row.get("consumer") == "oxidative_evaporation"
+                            )
+                        existing["consumers"] = existing_rows
+                        existing["submitted_o2_debit_mol_by_species"] = route_debits
+                        existing[
+                            "submitted_evaporation_o2_debit_mol_by_species"
+                        ] = evaporation_debits
+                        existing["f"] = float(existing.get("f", 1.0)) * remaining_factor
+                        supply_flag = dict(existing.get("o2_supply_flag") or {})
+                        supply_flag.update({
+                            "code": "overhead_o2_supply_limited",
+                            "demanded_mol": remaining_reserved,
+                            "available_mol": available,
+                            "f": existing["f"],
+                            "consumers": [dict(row) for row in existing_rows],
+                        })
+                        existing["o2_supply_flag"] = supply_flag
                     return existing
             else:
                 refresh_transition = (
@@ -2772,23 +2857,32 @@ class CondensationRouteResult:
             for species, terms in gross_demand_terms_by_species.items()
         }
 
-        # Credits on carriers with no O2 draw are unscaled sources that
-        # increase the batch's available balance. An evaporation coproduct is
-        # committed with its evaporation transition and can net within that
-        # chain. A same-carrier condensation credit commits after its O2 debit,
-        # so it cannot fund that debit without an atomic, per-leg commit.
-        net_demanded_by_species = {
-            species: max(
-                0.0,
-                gross_demand
-                - evaporation_credits.get(species, 0.0),
-            )
-            for species, gross_demand in gross_demanded_by_species.items()
+        # An evaporation credit shares the scaled extent when its source draw
+        # also consumes O2. A no-draw credit raises A only when that carrier
+        # has no planned condensation draw: otherwise it has not been selected
+        # for precommit and cannot fund its own later condensation debit.
+        # Condensation credits still commit after their O2 debit and cannot
+        # fund it without an atomic, per-leg commit.
+        scaled_evaporation_credits = {
+            species: credit
+            for species, credit in evaporation_credits.items()
+            if evaporation_demands.get(species, 0.0) > 0.0
         }
         unscaled_evaporation_credits = {
             species: credit
             for species, credit in evaporation_credits.items()
-            if gross_demanded_by_species.get(species, 0.0) == 0.0
+            if (
+                evaporation_demands.get(species, 0.0) == 0.0
+                and gross_demanded_by_species.get(species, 0.0) == 0.0
+            )
+        }
+        net_demanded_by_species = {
+            species: max(
+                0.0,
+                gross_demand
+                - scaled_evaporation_credits.get(species, 0.0),
+            )
+            for species, gross_demand in gross_demanded_by_species.items()
         }
         unscaled_condensation_credits = {
             species: credit
@@ -2889,20 +2983,37 @@ class CondensationRouteResult:
         # Premise: overhead O2 is one shared limiting reagent for this batch.
         # Algebra: each draw contributes its debit minus only an O2 credit
         # committed with that draw; independent source lots are added to A.
-        # With batch demand D and available A, the common extent is
-        # f=min(1,A/D). A and D are mol O2, so f is dimensionless. The writer
-        # aggregates legs in a different order, so check its submitted vector
-        # too and step f down only when that vector exceeds the live supply.
+        # The first extent is f=min(1,A/D), with A and D in mol O2. Compare
+        # the writer's exact debit vector after credits committed before those
+        # draws; credits with no O2-consuming transition were already added
+        # to A. If exact net draw S exceeds A, each entry is linear in f, so
+        # f'=f*(A/S) makes the same vector fit. A/S is dimensionless; at A=0
+        # the extent is zero, and when S<=A the original extent is retained.
         planned = submitted_by_species(factor)
         planned_evaporation = submitted_evaporation_by_species(factor)
 
         def submitted_total() -> float:
-            return math.fsum((
-                *planned.values(),
-                *planned_evaporation.values(),
-            ))
+            net_draws = []
+            for carrier in carriers:
+                submitted = math.fsum((
+                    float(planned.get(carrier, 0.0) or 0.0),
+                    float(planned_evaporation.get(carrier, 0.0) or 0.0),
+                ))
+                if carrier in scaled_evaporation_species:
+                    submitted -= float(
+                        evaporation_credits.get(carrier, 0.0) or 0.0
+                    ) * factor
+                net_draws.append(max(0.0, submitted))
+            return math.fsum(net_draws)
 
-        while submitted_total() > available and factor > 0.0:
+        total_submitted = submitted_total()
+        if total_submitted > available and total_submitted > 0.0:
+            factor = min(factor, factor * (available / total_submitted))
+            planned = submitted_by_species(factor)
+            planned_evaporation = submitted_evaporation_by_species(factor)
+        for _ in range(4):
+            if submitted_total() <= available or factor <= 0.0:
+                break
             factor = math.nextafter(factor, 0.0)
             planned = submitted_by_species(factor)
             planned_evaporation = submitted_evaporation_by_species(factor)

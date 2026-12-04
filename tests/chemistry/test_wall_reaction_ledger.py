@@ -1357,7 +1357,7 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
         },
         wall_deposit_fraction_by_species={"CrO3": 1.0},
         wall_deposit_account_fractions_by_species={
-            "CrO3": {_CHROMIA: 1.0},
+            "CrO3": {WALL_DEPOSIT_ACCOUNT: 1.0},
         },
         wall_reaction_booking_by_species={"CrO3": cr3_booking},
     )
