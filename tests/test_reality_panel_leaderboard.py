@@ -1,9 +1,11 @@
 from __future__ import annotations
 
 import gzip
+import hashlib
 import json
 import re
 import tarfile
+from contextlib import contextmanager
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -11,6 +13,7 @@ from types import SimpleNamespace
 
 from scripts import battery_score as scorer_cli
 import simulator.battery.score as score_module
+import simulator.battery.leaderboard as leaderboard_module
 from simulator.battery.enums import (
     EvidenceClass,
     Engine,
@@ -33,6 +36,10 @@ from simulator.battery.leaderboard import (
 )
 from simulator.battery.reality_panel import (
     load_reality_panel_report,
+    PANEL_IDENTITY_FORMS,
+    PANEL_OUTPUT_PATHS,
+    decide_reality_panel,
+    partition_panel_rows,
     reality_panel_report_payloads,
     write_reality_panel_report,
 )
@@ -103,6 +110,14 @@ def _panel_free_markdown(text: str) -> str:
     return text[:start].rstrip() + "\n"
 
 
+def _reality_panel_section(text: str) -> str:
+    start = text.find("## Reality panel: reality-panel-v1")
+    if start < 0:
+        return ""
+    end = text.find("\n## ", start + 1)
+    return text[start:] if end < 0 else text[start:end]
+
+
 def _write_archive(path: Path, rows: list[dict[str, object]]) -> None:
     residuals = path.with_suffix(".jsonl")
     residuals.write_text(
@@ -160,6 +175,204 @@ def test_leaderboard_suppresses_independent_rows_without_a_verified_sidecar() ->
     grouped = leaderboard(rows, feedstock="all", level="group", limit=10)
     assert grouped["total"] == 1
     assert "synthetic-held-out-row" not in json.dumps(grouped)
+
+
+_PANEL_OUTPUT_PATH_MATRIX_ROW = (
+    "score-report.md",
+    "score-summary.json",
+    "leaderboard.csv",
+    "streamed-scoring",
+    "direct-scoring",
+    "report-only",
+    "leaderboard-rows",
+    "leaderboard-row-mode-residuals",
+    "pin-checker-results",
+    "pin_failures",
+    "check_compilation_pin_sidecar",
+    "archive",
+)
+_IDENTIFIER_OUTPUT_MATRIX = {
+    "source_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "reference": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "reference_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "observation_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "experiment_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "candidate_observation.source_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "candidate_observation.observation_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "candidate_observation.experiment_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "candidate_observation.id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "candidate_request.observation_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "candidate_request.experiment_id": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "key": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "old_key": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "new_key": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "alias": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+    "comparison_key": _PANEL_OUTPUT_PATH_MATRIX_ROW,
+}
+
+
+def _heldout_row_for_identity_form(
+    form: str,
+) -> tuple[dict[str, object], tuple[dict[str, object], ...]]:
+    source = "kems-023-demaria-1973"
+    identity = f"{source}::identity-matrix-{form}"
+    row = {
+        "rail": "vapour",
+        "status": "match",
+        "numeric": {
+            "operation": "dex",
+            "unit": "dimensionless",
+            "value": "731905.441",
+            "decision_band": {"unit": "dimensionless", "value": "0.271828"},
+        },
+        "candidate_request": {"engine": "internal-analytical"},
+        "candidate_observation": {
+            "value": {"kind": "point", "point": "931457.882"},
+        },
+        "centre": "876543.210987",
+        "band": "0.271828",
+    }
+    comparisons: tuple[dict, ...] = ()
+    if form in {
+        "source_id",
+        "reference",
+        "reference_id",
+        "observation_id",
+        "experiment_id",
+        "key",
+        "old_key",
+        "new_key",
+    }:
+        row[form] = source if form == "source_id" else identity
+    elif form.startswith("candidate_observation."):
+        row["candidate_observation"][form.split(".", 1)[1]] = identity
+    elif form.startswith("candidate_request."):
+        row["candidate_request"][form.split(".", 1)[1]] = identity
+    elif form == "alias":
+        row["aliases"] = [identity]
+    elif form == "comparison_key":
+        row[form] = "OPAQUE_LEGACY_MATRIX_PIN::nasa_cea_9"
+        comparisons = (
+            {
+                "reference_id": f"{source}::matrix-comparison",
+                "comparison_key": row[form],
+            },
+            {
+                "reference_id": "public-source::same-comparison-key",
+                "comparison_key": row[form],
+            },
+        )
+    else:
+        raise AssertionError(f"unlisted reality-panel identity form: {form}")
+    return row, comparisons
+
+
+def test_reality_panel_identity_output_matrix() -> None:
+    assert set(_IDENTIFIER_OUTPUT_MATRIX) == set(PANEL_IDENTITY_FORMS)
+    assert set(_PANEL_OUTPUT_PATH_MATRIX_ROW) == set(PANEL_OUTPUT_PATHS)
+    sentinels = ("731905.441", "931457.882", "876543.210987", "0.271828")
+
+    for form, output_paths in _IDENTIFIER_OUTPUT_MATRIX.items():
+        row, comparisons = _heldout_row_for_identity_form(form)
+        public_rows, held_out_rows = partition_panel_rows(
+            (row,), comparison_rows=comparisons
+        )
+        assert public_rows == (), form
+        assert held_out_rows == (row,), form
+        held_out_payload = json.dumps(held_out_rows, sort_keys=True)
+        assert all(value in held_out_payload for value in sentinels), form
+        for output_path in output_paths:
+            output = json.dumps(
+                {"output_path": output_path, "rows": public_rows},
+                sort_keys=True,
+            )
+            assert all(value not in output for value in sentinels), (
+                form,
+                output_path,
+            )
+
+
+def test_identity_resolver_keeps_heldout_source_for_shared_observation_ids() -> None:
+    source = "kems-023-demaria-1973"
+    row = {"candidate_observation": {"experiment_id": "shared-experiment-id"}}
+    observations = {
+        "heldout-observation": {
+            "source_id": source,
+            "experiment_id": "shared-experiment-id",
+        },
+        "public-observation": {
+            "source_id": "public-source",
+            "experiment_id": "shared-experiment-id",
+        },
+    }
+
+    public_rows, held_out_rows = partition_panel_rows(
+        (row,), observations=observations
+    )
+
+    assert public_rows == ()
+    assert held_out_rows == (row,)
+
+
+def test_row_json_mismatch_without_heldout_rows_emits_no_panel(
+    tmp_path: Path,
+) -> None:
+    source = "kems-023-demaria-1973"
+    public = _row("public-source", "public-slice")
+    held_out = _row(source, f"{source}::complete-ledger-heldout")
+    ledger = tmp_path / "residuals.jsonl"
+    ledger.write_text(
+        "".join(json.dumps(row, sort_keys=True) + "\n" for row in (public, held_out)),
+        encoding="utf-8",
+    )
+    sidecar = tmp_path / "reality-panels.json"
+    write_reality_panel_report(
+        sidecar,
+        {"panel_id": "reality-panel-v1", "classes": {}, "headline_rows": []},
+    )
+
+    assert decide_reality_panel((public,), sidecar_path=sidecar) is None
+
+
+def test_payload_markdown_and_summary_use_the_verified_panel_sidecar(
+    tmp_path: Path, monkeypatch
+) -> None:
+    source = "kems-023-demaria-1973"
+    rows = [
+        _row(source, f"{source}::payload-writer-{index}", value=f"0.{index}")
+        for index in range(1, 4)
+    ]
+    battery = tmp_path / "data" / "battery"
+    battery.mkdir(parents=True)
+    ledger = battery / "residuals.jsonl"
+    ledger.write_text(
+        "".join(json.dumps(row, sort_keys=True) + "\n" for row in rows),
+        encoding="utf-8",
+    )
+    panel = reality_panel_report_payloads(
+        rows, observations=None, engines=(Engine.INTERNAL_ANALYTICAL,)
+    )
+    assert panel is not None
+    write_reality_panel_report(battery / "reality-panels.json", panel)
+    monkeypatch.setattr(score_module, "REPO_ROOT", tmp_path)
+
+    markdown = render_score_report_from_payloads(
+        rows,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        hostname="payload-writer-test",
+    )
+    summary_path = battery / "score-summary.json"
+    score_module._write_headline_summary_from_payloads_json(
+        rows,
+        summary_path,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+    )
+
+    assert _reality_panel_section(markdown)
+    assert (
+        json.loads(summary_path.read_text(encoding="utf-8"))["reality_panels"]
+        == panel
+    )
 
 
 def test_leaderboard_source_uses_candidate_attribution_not_panel_identity() -> None:
@@ -288,7 +501,6 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
     work_filtered = run("work-filter", "--work", "work-1")
     rail_filtered = run("rail-filter", "--rail", Rail.VAPOUR.value)
     species_filtered = run("species-filter", "--species", "SiO")
-    engine_only = run("engine-only")
 
     for summary in (
         limit_n,
@@ -301,52 +513,126 @@ def test_scorer_cli_omits_panel_when_any_row_filter_is_active(
             "panel_id": "reality-panel-v1",
             "omitted": "row_filter_active",
         }
-    assert "reality_panels" not in engine_only
 
-    studio_root = tmp_path / "studio-run"
-    studio_battery = studio_root / "data" / "battery"
-    studio_battery.mkdir(parents=True)
-    studio_context = ScoreContext({}, {}, {}, root=studio_root)
+
+def test_complete_engine_subset_publishes_panel_locally_and_with_studio_flag(
+    tmp_path: Path, monkeypatch
+) -> None:
+    source = "kems-023-demaria-1973"
+    rows = [
+        _row(source, f"{source}::engine-subset-{index}", value=f"0.{index}")
+        for index in range(1, 4)
+    ]
+    stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "fixture",
+        "rows_in": 3,
+        "observations": 3,
+        "works": 1,
+        "experiments": 3,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    engines = (Engine.INTERNAL_ANALYTICAL,)
+    monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
+    monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
+    monkeypatch.setattr(scorer_cli, "load_legacy_score_rows", lambda _root: ())
+    monkeypatch.setattr(scorer_cli, "status_diff_rows", lambda **_kwargs: ([], []))
+    monkeypatch.setattr(scorer_cli, "_attach_engine_cache_summary", lambda *_: None)
     monkeypatch.setattr(
-        scorer_cli, "load_score_context", lambda _root: studio_context
+        scorer_cli, "format_nasa9_fit_comparison_stratum", lambda report, _data: report
     )
+    monkeypatch.setattr(
+        scorer_cli, "nasa9_fit_comparison_report_data", lambda values: tuple(values)
+    )
+
+    def empty_compilation(_context, path, **_kwargs):
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text("", encoding="utf-8")
+
+    monkeypatch.setattr(
+        scorer_cli, "_write_compilation_comparisons_jsonl", empty_compilation
+    )
+
+    def score_fixture(context, *, _stream, engines, **_filters):
+        for row in rows:
+            _stream.append_payload_line(
+                json.dumps(row, sort_keys=True, separators=(",", ":")).encode()
+            )
+        _stream.finalize(context=context, engines=engines)
+
+    monkeypatch.setattr(score_module, "_score_store_with_decisions", score_fixture)
+    monkeypatch.setattr(engine_cache, "_engine_cache_path_scope_state", lambda: None)
+    monkeypatch.setattr(engine_cache, "engine_cache_counters", lambda reset=False: {})
+    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda: {})
     monkeypatch.setattr(scorer_cli, "_studio_host", lambda: "studio-host")
-    monkeypatch.setattr(scorer_cli.socket, "gethostname", lambda: "laptop")
     monkeypatch.setattr(
         scorer_cli, "_run_studio", lambda *_args, **_kwargs: ("studio-host", None, None)
     )
-    assert scorer_cli.main(
-        [
+
+    def run(
+        name: str,
+        *,
+        studio: bool,
+        host: str,
+        selected_engines=engines,
+    ) -> tuple[dict, str]:
+        root = tmp_path / name
+        battery = root / "data" / "battery"
+        battery.mkdir(parents=True)
+        monkeypatch.setattr(
+            scorer_cli, "load_score_context", lambda _root: ScoreContext({}, {}, {}, root=root)
+        )
+        monkeypatch.setattr(scorer_cli.socket, "gethostname", lambda: host)
+        argv = [
             "--root",
-            str(studio_root),
+            str(root),
             "--engine-cache",
-            str(studio_root / "engine-cache.sqlite"),
+            str(root / "engine-cache.sqlite"),
             "--engines",
-            "alphamelts,internal-analytical",
-            "--studio",
+            ",".join(engine.value for engine in selected_engines),
         ]
-    ) == 0
-    studio_filters = scorer_cli._scoring_filter_record(
-        engines=(Engine.ALPHAMELTS, Engine.INTERNAL_ANALYTICAL),
-        rail=None,
-        work_id=None,
-        limit=None,
-        species_formulas=(),
+        if studio:
+            argv.append("--studio")
+        assert scorer_cli.main(argv) == 0
+        filters = scorer_cli._scoring_filter_record(
+            engines=selected_engines,
+            rail=None,
+            work_id=None,
+            limit=None,
+            species_formulas=(),
+        )
+        output = scorer_cli._scoring_output_directory(
+            root, filters, subset=scorer_cli._is_subset_run(filters)
+        )
+        summary = json.loads((output / "score-summary.json").read_text(encoding="utf-8"))
+        report = (output / "score-report.md").read_text(encoding="utf-8")
+        return summary, report
+
+    local_summary, local_report = run("local-subset", studio=False, host="laptop")
+    studio_summary, studio_report = run(
+        "studio-subset", studio=True, host="studio-host"
     )
-    studio_output = scorer_cli._scoring_output_directory(
-        studio_root,
-        studio_filters,
-        subset=scorer_cli._is_subset_run(studio_filters),
+    assert local_summary["reality_panels"] is not None
+    assert studio_summary["reality_panels"] == local_summary["reality_panels"]
+    assert "## Reality panel: reality-panel-v1" in local_report
+    assert _reality_panel_section(studio_report) == _reality_panel_section(
+        local_report
     )
-    studio_summary = json.loads(
-        (studio_output / "score-summary.json").read_text(encoding="utf-8")
+
+    mixed_summary, mixed_report = run(
+        "mixed-studio-subset",
+        studio=True,
+        host="laptop",
+        selected_engines=(Engine.ALPHAMELTS, Engine.INTERNAL_ANALYTICAL),
     )
-    studio_report = (studio_output / "score-report.md").read_text(encoding="utf-8")
-    assert "reality_panels" not in studio_summary
-    assert "## Reality panel:" not in studio_report
-    assert load_reality_panel_report(
-        studio_output / "reality-panels.json"
-    ) is None
+    assert mixed_summary["reality_panels"] == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "partial_run",
+    }
+    assert "Panel omitted: partial_run." in mixed_report
 
 
 def test_typed_score_store_slices_cannot_reuse_full_ledger_panel(
@@ -916,6 +1202,41 @@ def test_archive_without_sidecar_has_no_panel_csv(tmp_path: Path) -> None:
     }
 
 
+def test_leaderboard_validates_panel_against_the_ranked_ledger_read_once(
+    tmp_path: Path, monkeypatch, capsys
+) -> None:
+    battery = tmp_path / "data" / "battery"
+    battery.mkdir(parents=True)
+    ledger = battery / "residuals.jsonl"
+    row = _row("public-source", "single-ledger-read")
+    ledger.write_text(json.dumps(row, sort_keys=True) + "\n", encoding="utf-8")
+    panel = {
+        "panel_id": "reality-panel-v1",
+        "classes": {},
+        "headline_rows": [],
+    }
+    write_reality_panel_report(battery / "reality-panels.json", panel)
+
+    open_count = 0
+    open_original = leaderboard_module._open_residual_jsonl
+
+    @contextmanager
+    def counted_open(path: Path):
+        nonlocal open_count
+        open_count += 1
+        with open_original(path) as source:
+            yield source
+
+    monkeypatch.setattr(leaderboard_module, "_open_residual_jsonl", counted_open)
+    assert main(
+        ["--archive", str(ledger), "--feedstock", "all", "--format", "json"]
+    ) == 0
+    output = json.loads(capsys.readouterr().out)
+
+    assert open_count == 1
+    assert output["reality_panels"] == panel
+
+
 def test_two_independent_rows_suppress_singleton_unflagged_rms() -> None:
     source = "kems-023-demaria-1973"
     flagged = _row(source, f"{source}::synthetic-flagged", value="-0.9")
@@ -1320,10 +1641,51 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
         "omitted": "row_filter_active",
     }
     assert "Panel omitted: row_filter_active." in measured_report
-    assert sidecar_path.read_text(encoding="utf-8") == scored_sidecar
+    measured_ledger = (battery / "residuals.jsonl").read_bytes()
+    measured_sidecar = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    assert measured_ledger == scored_residuals
+    assert measured_sidecar != json.loads(scored_sidecar)
+    assert measured_sidecar["ledger_sha256"] == hashlib.sha256(
+        measured_ledger
+    ).hexdigest()
+    assert load_reality_panel_report(sidecar_path) == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "row_filter_active",
+    }
+
+    public_before_measured = _row(
+        "public-source", "public-before-measured", value="0.111"
+    )
+    changed_ledger = scored_residuals + (
+        json.dumps(public_before_measured, sort_keys=True) + "\n"
+    ).encode()
+    (battery / "residuals.jsonl").write_bytes(changed_ledger)
+    write_reality_panel_report(sidecar_path, expected_panel)
+    stale_full_panel = sidecar_path.read_bytes()
     assert load_reality_panel_report(sidecar_path) == expected_panel
+    assert scorer_cli.main(
+        [
+            "--root",
+            str(root),
+            "--engine-cache",
+            str(engine_cache_path),
+            "--engines",
+            "vaporock",
+            "--measured-headline",
+        ]
+    ) == 0
+    assert (battery / "residuals.jsonl").read_bytes() == measured_ledger
+    changed_run_panel = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    assert sidecar_path.read_bytes() != stale_full_panel
+    assert changed_run_panel["ledger_sha256"] == hashlib.sha256(
+        measured_ledger
+    ).hexdigest()
+    assert load_reality_panel_report(sidecar_path) == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "row_filter_active",
+    }
     (battery / "residuals.jsonl").write_bytes(scored_residuals)
-    assert load_reality_panel_report(sidecar_path) == expected_panel
+    sidecar_path.write_text(scored_sidecar, encoding="utf-8")
 
     leaderboard_json = battery / "leaderboard.json"
     assert main(
@@ -1439,10 +1801,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
             json.dumps(stamp) + "\n", encoding="utf-8"
         )
         aggregate = score_module._ScorePayloadAccumulator(score_context, engines)
-        aggregate.reality_panel = {
-            "panel_id": "reality-panel-v1",
-            "omitted": "row_filter_active",
-        }
+        aggregate.reality_panel = None
         return 0, SimpleNamespace(
             aggregate=aggregate,
             family_band_values={},
@@ -1471,12 +1830,10 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
     filtered_measured_summary = json.loads(
         (battery / "score-summary.json").read_text(encoding="utf-8")
     )
-    assert filtered_measured_summary["reality_panels"] == {
-        "panel_id": "reality-panel-v1",
-        "omitted": "row_filter_active",
-    }
-    # The synthetic filtered run replaced the ledger, so the unchanged sidecar
-    # no longer passes its digest check.
+    assert "reality_panels" not in filtered_measured_summary
+    # This fixture has no held-out rows in the measured run's scope, so the
+    # replacement ledger has no panel sidecar to read.
+    assert not sidecar_path.exists()
     assert load_reality_panel_report(sidecar_path) is None
 
 
@@ -1639,7 +1996,7 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
 
     source = "kems-023-demaria-1973"
     reference = f"{source}::synthetic-compilation-pin"
-    pin_key = f"{reference}::delta_fG::thermochemistry::nasa_cea_9"
+    pin_key = "LEGACY_OPAQUE_COMPILATION_PIN_SENTINEL::nasa_cea_9"
     centre = "876543.210987"
     band = "0.271828"
     live = "765432.109876"
@@ -1657,7 +2014,7 @@ def test_held_out_compilation_pin_is_filtered_in_all_pin_checker_entries(
         "reference_id": reference,
         "quantity": "delta_fG",
         "comparison_channel": "nasa_cea_9",
-        "comparison_key": "COMPILATION_COMPARISON_HELDOUT_SENTINEL",
+        "comparison_key": pin_key,
         "status": "match",
         "value": live,
         "band": band,

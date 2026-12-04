@@ -67,8 +67,9 @@ from simulator.battery.score import (  # noqa: E402
     measured_engine_rail_records,
 )
 from simulator.battery.reality_panel import (  # noqa: E402
+    _write_reality_panel_report_for_ledger,
+    decide_reality_panel,
     load_reality_panel_report,
-    omitted_reality_panel,
     partition_panel_rows,
     public_observations,
     reality_panel_markdown_lines,
@@ -311,7 +312,26 @@ def _run_measured_headline(
             if metadata.aggregate is None
             else getattr(metadata.aggregate, "reality_panel", None)
         )
-        os.replace(residuals_partial, residuals_path)
+        panel_path = battery / "reality-panels.json"
+        staged_panel_path = panel_path.with_name(panel_path.name + ".next")
+        if reality_panel is None:
+            panel_path.unlink(missing_ok=True)
+            panel_path.with_name(panel_path.name + ".partial").unlink(missing_ok=True)
+            os.replace(residuals_partial, residuals_path)
+        else:
+            try:
+                _write_reality_panel_report_for_ledger(
+                    staged_panel_path,
+                    reality_panel,
+                    ledger_path=residuals_partial,
+                )
+                os.replace(staged_panel_path, panel_path)
+                os.replace(residuals_partial, residuals_path)
+            finally:
+                staged_panel_path.unlink(missing_ok=True)
+                staged_panel_path.with_name(
+                    staged_panel_path.name + ".partial"
+                ).unlink(missing_ok=True)
         residuals = _ResidualJsonlRows(
             residuals_path,
             metadata=metadata,
@@ -752,9 +772,13 @@ def main(argv: list[str] | None = None) -> int:
         )
         report_observations = public_observations(context.observations)
         panel_path = args.root / "data" / "battery" / "reality-panels.json"
-        reality_panel = load_reality_panel_report(panel_path)
-        if reality_panel is None and _held_out_inputs:
-            reality_panel = omitted_reality_panel("partial_run")
+        reality_panel = decide_reality_panel(
+            payloads,
+            observations=context.observations,
+            comparison_rows=comparison_rows,
+            scope_rows=(*payloads, *old_rows, *comparison_rows),
+            sidecar_path=panel_path,
+        )
         recorded = load_residuals_stamp(residuals_path)
         live = derive_store_stamp(args.root)
         mismatch = emit_store_stamp_mismatch_warning(recorded, live)

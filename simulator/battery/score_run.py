@@ -1234,9 +1234,7 @@ def _score_store_to_jsonl(
         supervised_process_map,
     )
     from simulator.battery.reality_panel import (
-        omitted_reality_panel,
-        partition_panel_rows,
-        reality_panel_report_payloads,
+        decide_reality_panel,
     )
 
     if workers < 1:
@@ -1458,36 +1456,15 @@ def _score_store_to_jsonl(
             or measured_only
             or _test_experiment_ids is not None
         )
-        engine_subset_active = (
-            engines is not None and set(engines) != set(SCORE_ENGINE_SET)
-        )
         if stream.report_aggregate is not None:
-            _public_scope, held_out_scope = partition_panel_rows(
+            stream.report_aggregate.reality_panel = decide_reality_panel(
                 stream.panel_rows,
                 observations=None if context is None else context.observations,
+                complete_run=True,
+                row_filter_active=row_filter_active,
+                partial_run=bool(shard_failures) or not _build_reality_panel or context is None,
+                engines=stream.report_aggregate.engines,
             )
-            if not held_out_scope:
-                stream.report_aggregate.reality_panel = None
-            elif shard_failures:
-                stream.report_aggregate.reality_panel = (
-                    omitted_reality_panel("partial_run")
-                )
-            elif row_filter_active:
-                stream.report_aggregate.reality_panel = omitted_reality_panel(
-                    "row_filter_active"
-                )
-            elif engine_subset_active:
-                stream.report_aggregate.reality_panel = None
-            elif not _build_reality_panel or context is None:
-                stream.report_aggregate.reality_panel = (
-                    omitted_reality_panel("partial_run")
-                )
-            else:
-                stream.report_aggregate.reality_panel = reality_panel_report_payloads(
-                    stream.panel_rows,
-                    observations=context.observations,
-                    engines=stream.report_aggregate.engines,
-                ) or omitted_reality_panel("partial_run")
         if shard_failures:
             print(
                 "score run notice: failed score shards were written as "

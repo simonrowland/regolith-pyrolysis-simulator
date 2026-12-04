@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import hashlib
+import io
 import json
 import os
 from collections.abc import Iterable, Mapping, Sequence
@@ -26,6 +27,41 @@ EXPOSURE_CLASS_ORDER = ("diagnosis-exposed", "independent")
 
 # Groups smaller than this can expose an individual independent-source result.
 MIN_INDEPENDENT_AGGREGATE_N = 3
+
+# A new supported row identity or report surface must be added to the invariant
+# matrix in tests/test_reality_panel_leaderboard.py.
+PANEL_IDENTITY_FORMS = (
+    "source_id",
+    "reference",
+    "reference_id",
+    "observation_id",
+    "experiment_id",
+    "candidate_observation.source_id",
+    "candidate_observation.observation_id",
+    "candidate_observation.experiment_id",
+    "candidate_observation.id",
+    "candidate_request.observation_id",
+    "candidate_request.experiment_id",
+    "key",
+    "old_key",
+    "new_key",
+    "alias",
+    "comparison_key",
+)
+PANEL_OUTPUT_PATHS = (
+    "score-report.md",
+    "score-summary.json",
+    "leaderboard.csv",
+    "streamed-scoring",
+    "direct-scoring",
+    "report-only",
+    "leaderboard-rows",
+    "leaderboard-row-mode-residuals",
+    "pin-checker-results",
+    "pin_failures",
+    "check_compilation_pin_sidecar",
+    "archive",
+)
 
 
 @dataclass(frozen=True)
@@ -90,36 +126,9 @@ def load_reality_panel_report_for_rows(
     path: Path,
     rows: Iterable[Mapping[str, object]],
 ) -> dict[str, object] | None:
-    """Read a panel only when the supplied rows are the complete ledger rows."""
+    """Read the single panel decision for these rows and their ledger."""
 
-    rows = tuple(rows)
-    _public_rows, held_out_rows = partition_panel_rows(rows)
-    omitted = omitted_reality_panel("partial_run")
-    ledger_path = path.with_name("residuals.jsonl")
-    if not path.is_file() or not ledger_path.is_file():
-        return omitted if held_out_rows else None
-    payload = json.loads(path.read_text(encoding="utf-8"))
-    with ledger_path.open("rb") as ledger:
-        panel = _parse_reality_panel_report_payload(payload, str(path), ledger=ledger)
-        if panel is None:
-            return omitted if held_out_rows else None
-        ledger.seek(0)
-
-        from simulator.battery.score import is_store_stamp_payload
-
-        ledger_row_counts: dict[str, int] = {}
-        for line in ledger:
-            if not line.strip():
-                continue
-            row = json.loads(line)
-            if isinstance(row, dict) and not is_store_stamp_payload(row):
-                key = json.dumps(
-                    row, sort_keys=True, separators=(",", ":"), ensure_ascii=False
-                )
-                ledger_row_counts[key] = ledger_row_counts.get(key, 0) + 1
-    if _row_payload_counts(rows) != ledger_row_counts:
-        return omitted_reality_panel("row_filter_active")
-    return panel
+    return decide_reality_panel(rows, sidecar_path=path)
 
 
 def _row_payload_counts(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
@@ -130,10 +139,81 @@ def _row_payload_counts(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
     return counts
 
 
-def omitted_reality_panel(reason: str) -> dict[str, object]:
+def _omitted_reality_panel(reason: str) -> dict[str, object]:
     if reason not in {"row_filter_active", "partial_run"}:
         raise ValueError(f"unknown reality panel omission reason: {reason!r}")
     return {"panel_id": REALITY_PANEL_ID, "omitted": reason}
+
+
+def _ledger_row_payload_counts(ledger_bytes: bytes) -> dict[str, int]:
+    from simulator.battery.score import is_store_stamp_payload
+
+    rows = []
+    for line in ledger_bytes.splitlines():
+        if not line.strip():
+            continue
+        row = json.loads(line)
+        if isinstance(row, dict) and not is_store_stamp_payload(row):
+            rows.append(row)
+    return _row_payload_counts(rows)
+
+
+def decide_reality_panel(
+    rows: Iterable[Mapping[str, object]],
+    *,
+    observations: Mapping[str, Any] | None = None,
+    comparison_rows: Iterable[Mapping[str, object]] | None = None,
+    scope_rows: Iterable[Any] | None = None,
+    sidecar_path: Path | None = None,
+    sidecar_payload: object | None = None,
+    ledger_bytes: bytes | None = None,
+    complete_run: bool = False,
+    row_filter_active: bool = False,
+    partial_run: bool = False,
+    engines: Sequence[Any] = (),
+) -> dict[str, object] | None:
+    """Choose the panel, omission marker, or nothing for one output boundary."""
+
+    rows = tuple(rows)
+    scope = rows if scope_rows is None else tuple(scope_rows)
+    _public_scope, held_out_scope = partition_panel_rows(
+        scope,
+        observations=observations,
+        comparison_rows=comparison_rows,
+    )
+    if complete_run:
+        if not held_out_scope:
+            return None
+        if partial_run:
+            return _omitted_reality_panel("partial_run")
+        if row_filter_active:
+            return _omitted_reality_panel("row_filter_active")
+        panel = reality_panel_report_payloads(
+            rows, observations=observations, engines=engines
+        )
+        return panel or _omitted_reality_panel("partial_run")
+
+    if sidecar_payload is None and sidecar_path is not None and sidecar_path.is_file():
+        sidecar_payload = json.loads(sidecar_path.read_text(encoding="utf-8"))
+    if ledger_bytes is None and sidecar_path is not None:
+        ledger_path = sidecar_path.with_name("residuals.jsonl")
+        if ledger_path.is_file():
+            ledger_bytes = ledger_path.read_bytes()
+
+    if sidecar_payload is not None and ledger_bytes is not None:
+        panel = _parse_reality_panel_report_payload(
+            sidecar_payload,
+            str(sidecar_path or "reality panel sidecar"),
+            ledger=io.BytesIO(ledger_bytes),
+        )
+        if panel is not None:
+            if _row_payload_counts(rows) == _ledger_row_payload_counts(ledger_bytes):
+                return panel
+            if held_out_scope:
+                return _omitted_reality_panel("row_filter_active")
+            return None
+
+    return _omitted_reality_panel("partial_run") if held_out_scope else None
 
 
 def _parse_reality_panel_report_payload(
@@ -177,13 +257,25 @@ def write_reality_panel_report(
 ) -> None:
     """Atomically persist the aggregate panel payload beside its score ledger."""
 
+    _write_reality_panel_report_for_ledger(
+        path, report, ledger_path=path.with_name("residuals.jsonl")
+    )
+
+
+def _write_reality_panel_report_for_ledger(
+    path: Path,
+    report: Mapping[str, object] | None,
+    *,
+    ledger_path: Path,
+) -> None:
+    """Stage a report bound to the ledger that will be installed with it."""
+
     if report is None:
         path.unlink(missing_ok=True)
         path.with_name(path.name + ".partial").unlink(missing_ok=True)
         return
     if report.get("panel_id") != REALITY_PANEL_ID:
         raise ValueError(f"invalid persisted {REALITY_PANEL_ID} report: {path}")
-    ledger_path = path.with_name("residuals.jsonl")
     with ledger_path.open("rb") as ledger:
         bound_report = {**report, "ledger_sha256": _sha256_stream(ledger)}
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -199,17 +291,167 @@ def exposure_by_source() -> dict[str, str]:
     return {source.source_id: source.exposure_class for source in load_reality_panel()}
 
 
-def exposure_for_source(
-    source_id: str | None, *, exposures: Mapping[str, str] | None = None
-) -> str | None:
-    panel_exposures = exposure_by_source() if exposures is None else exposures
-    return None if not source_id else panel_exposures.get(str(source_id))
+def _row_identifier_values(row: Any) -> tuple[tuple[str, str], ...]:
+    values: list[tuple[str, str]] = []
+
+    def add(form: str, value: Any) -> None:
+        if isinstance(value, str) and value:
+            values.append((form, value))
+
+    if isinstance(row, Mapping):
+        for form in (
+            "source_id",
+            "reference",
+            "reference_id",
+            "observation_id",
+            "experiment_id",
+        ):
+            add(form, row.get(form))
+        candidate = row.get("candidate_observation")
+        candidate = candidate if isinstance(candidate, Mapping) else {}
+        for form in ("source_id", "observation_id", "experiment_id", "id"):
+            add(f"candidate_observation.{form}", candidate.get(form))
+        request = row.get("candidate_request")
+        request = request if isinstance(request, Mapping) else {}
+        for form in ("observation_id", "experiment_id"):
+            add(f"candidate_request.{form}", request.get(form))
+        for form in ("key", "old_key", "new_key"):
+            add(form, row.get(form))
+        aliases = row.get("aliases")
+        if isinstance(aliases, (list, tuple)):
+            for alias in aliases:
+                add("alias", alias)
+        add("comparison_key", row.get("comparison_key"))
+    else:
+        for form in (
+            "source_id",
+            "reference",
+            "reference_id",
+            "observation_id",
+            "experiment_id",
+        ):
+            add(form, getattr(row, form, None))
+        candidate = getattr(row, "candidate_observation", None)
+        if candidate is not None:
+            for form in ("source_id", "observation_id", "experiment_id", "id"):
+                add(
+                    f"candidate_observation.{form}",
+                    getattr(candidate, form, None),
+                )
+        request = getattr(row, "candidate_request", None)
+        if request is not None:
+            for form in ("observation_id", "experiment_id"):
+                add(f"candidate_request.{form}", getattr(request, form, None))
+        for form in ("key", "old_key", "new_key"):
+            add(form, getattr(row, form, None))
+        for alias in getattr(row, "aliases", ()) or ():
+            add("alias", alias)
+        add("comparison_key", getattr(row, "comparison_key", None))
+    return tuple(dict.fromkeys(values))
 
 
-def is_independent_source(
-    source_id: str | None, *, exposures: Mapping[str, str] | None = None
-) -> bool:
-    return exposure_for_source(source_id, exposures=exposures) == "independent"
+def _observation_source_index(
+    observations: Mapping[str, Any] | None,
+) -> dict[str, tuple[str, ...]]:
+    sources_by_identity: dict[str, list[str]] = {}
+    if observations is None:
+        return {}
+    for key, observation in observations.items():
+        source_id = (
+            observation.get("source_id")
+            if isinstance(observation, Mapping)
+            else getattr(observation, "source_id", None)
+        )
+        if not source_id:
+            continue
+        for identity in (
+            key,
+            observation.get("observation_id")
+            if isinstance(observation, Mapping)
+            else getattr(observation, "observation_id", None),
+            observation.get("experiment_id")
+            if isinstance(observation, Mapping)
+            else getattr(observation, "experiment_id", None),
+            observation.get("id")
+            if isinstance(observation, Mapping)
+            else getattr(observation, "id", None),
+        ):
+            if identity:
+                sources = sources_by_identity.setdefault(str(identity), [])
+                if str(source_id) not in sources:
+                    sources.append(str(source_id))
+    return {
+        identity: tuple(sources)
+        for identity, sources in sources_by_identity.items()
+    }
+
+
+class _RealityPanelIdentityResolver:
+    def __init__(
+        self,
+        *,
+        observations: Mapping[str, Any] | None = None,
+        comparison_rows: Iterable[Mapping[str, object]] | None = None,
+        exposures: Mapping[str, str] | None = None,
+    ) -> None:
+        self.exposures = exposure_by_source() if exposures is None else exposures
+        self.observation_sources = _observation_source_index(observations)
+        self.comparison_sources: dict[str, tuple[str, ...]] = {}
+        for comparison in comparison_rows or ():
+            source_ids = self.source_ids(comparison, resolve_comparison_keys=False)
+            for form, key in _row_identifier_values(comparison):
+                if form == "comparison_key":
+                    self.comparison_sources[key] = tuple(
+                        dict.fromkeys(
+                            (*self.comparison_sources.get(key, ()), *source_ids)
+                        )
+                    )
+
+    def _sources_for_identifier(self, value: str) -> tuple[str, ...]:
+        source_ids = list(self.observation_sources.get(value, ()))
+        if value in self.exposures and value not in source_ids:
+            source_ids.append(value)
+        if "::" in value:
+            prefix = value.split("::", 1)[0]
+            if prefix in self.exposures and prefix not in source_ids:
+                source_ids.append(prefix)
+        return tuple(
+            source_id for source_id in source_ids if source_id in self.exposures
+        )
+
+    def source_ids(
+        self, row: Any, *, resolve_comparison_keys: bool = True
+    ) -> tuple[str, ...]:
+        sources: list[str] = []
+        for form, value in _row_identifier_values(row):
+            for source_id in self._sources_for_identifier(value):
+                if source_id not in sources:
+                    sources.append(source_id)
+            if (
+                resolve_comparison_keys
+                and form in {"key", "old_key", "new_key", "alias", "comparison_key"}
+            ):
+                for related_source in self.comparison_sources.get(value, ()):
+                    if related_source not in sources:
+                        sources.append(related_source)
+        return tuple(sources)
+
+    def is_held_out(self, row: Any) -> bool:
+        return any(
+            self.exposures.get(source_id) == "independent"
+            for source_id in self.source_ids(row)
+        )
+
+    def source_id(self, row: Any) -> str:
+        source_ids = self.source_ids(row)
+        return next(
+            (
+                source_id
+                for source_id in source_ids
+                if self.exposures.get(source_id) == "independent"
+            ),
+            source_ids[0] if source_ids else "",
+        )
 
 
 def source_id_for_row(
@@ -217,73 +459,30 @@ def source_id_for_row(
     *,
     observations: Mapping[str, Any] | None = None,
 ) -> str:
-    if isinstance(row, Mapping):
-        candidate = row.get("candidate_observation")
-        candidate = candidate if isinstance(candidate, Mapping) else {}
-        source_id = candidate.get("source_id") or row.get("source_id")
-        reference = str(
-            row.get("reference")
-            or row.get("observation_id")
-            or row.get("reference_id")
-            or candidate.get("observation_id")
-            or ""
-        )
-        request = row.get("candidate_request")
-        request = request if isinstance(request, Mapping) else {}
-        if not reference:
-            reference = str(
-                request.get("observation_id") or request.get("experiment_id") or ""
-            )
-        key = str(
-            row.get("key") or row.get("old_key") or row.get("new_key") or ""
-        )
-    else:
-        source_id = getattr(row, "source_id", None)
-        reference = str(getattr(row, "reference", "") or "")
-        key = str(getattr(row, "key", "") or "")
-    if not source_id and observations is not None:
-        observation = observations.get(reference)
-        source_id = None if observation is None else observation.source_id
-    if not source_id and "::" in reference:
-        source_id = reference.split("::", 1)[0]
-    if not source_id and "::" in key:
-        source_id = key.split("::", 1)[0]
-    return str(source_id or "")
+    return _RealityPanelIdentityResolver(
+        observations=observations,
+    ).source_id(row)
 
 
 def partition_panel_rows(
     rows: Iterable[Any],
     *,
     observations: Mapping[str, Any] | None = None,
+    comparison_rows: Iterable[Mapping[str, object]] | None = None,
     exposures: Mapping[str, str] | None = None,
 ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
     """Split rows once at an output boundary into public and independent rows."""
 
     panel_exposures = exposure_by_source() if exposures is None else exposures
+    resolver = _RealityPanelIdentityResolver(
+        observations=observations,
+        comparison_rows=comparison_rows,
+        exposures=panel_exposures,
+    )
     public_rows: list[Any] = []
     held_out_rows: list[Any] = []
-    pin_reference_identities = None
     for row in rows:
-        if hasattr(row, "aliases") and hasattr(row, "old_key"):
-            if pin_reference_identities is None:
-                from simulator.battery.pins import _pin_reference_identities
-
-                pin_reference_identities = _pin_reference_identities
-            held_out = any(
-                is_independent_source(identity, exposures=panel_exposures)
-                or is_independent_source(
-                    source_id_for_row(
-                        {"reference": identity}, observations=observations
-                    ),
-                    exposures=panel_exposures,
-                )
-                for identity in pin_reference_identities(row)
-            )
-        else:
-            held_out = is_independent_source(
-                source_id_for_row(row, observations=observations),
-                exposures=panel_exposures,
-            )
+        held_out = resolver.is_held_out(row)
         if held_out:
             held_out_rows.append(row)
         else:
@@ -341,11 +540,14 @@ def reality_panel_report_payloads(
     class_sources: dict[str, set[str]] = {
         exposure_class: set() for exposure_class in manifest_counts
     }
+    identity_resolver = _RealityPanelIdentityResolver(
+        observations=observations, exposures=exposures
+    )
 
     for row in rows:
         if not isinstance(row, Mapping) or is_store_stamp_payload(row):
             continue
-        source_id = source_id_for_row(row, observations=observations)
+        source_id = identity_resolver.source_id(row)
         exposure_class = exposures.get(source_id)
         if exposure_class is None:
             continue

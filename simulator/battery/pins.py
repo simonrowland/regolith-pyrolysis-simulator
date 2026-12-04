@@ -438,7 +438,14 @@ def _pin_failures_from_live(
     from simulator.battery.reality_panel import partition_panel_rows
     from simulator.battery.score import _residual_key_parts
 
-    records, _held_out_records = partition_panel_rows(records)
+    comparison_rows = (
+        None
+        if compilation_comparisons is None
+        else tuple(compilation_comparisons)
+    )
+    records, _held_out_records = partition_panel_rows(
+        records, comparison_rows=comparison_rows
+    )
     pins: list[
         tuple[
             PinBandRecord,
@@ -500,8 +507,11 @@ def _pin_failures_from_live(
             continue
         by_identity.setdefault((live.reference, live.quantity, live.engine), []).append(live)
 
-    if compilation_comparisons is not None:
-        for row in compilation_comparisons:
+    if comparison_rows is not None:
+        public_comparisons, _held_out_comparisons = partition_panel_rows(
+            comparison_rows, comparison_rows=comparison_rows
+        )
+        for row in public_comparisons:
             live = _pin_live_comparison(row)
             if live is None:
                 continue
