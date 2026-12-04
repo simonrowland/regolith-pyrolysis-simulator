@@ -18018,7 +18018,9 @@ def _compile_residual_with_lineage(
         experiment is not None
         and experiment.method.is_value
         and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
-        and rail is not Rail.VAPOUR
+        # Static equilibrium also describes gas/slag/metal activity runs;
+        # keep their melt-activity rail out of the vapour-only refusal.
+        and rail not in {Rail.VAPOUR, Rail.MELT_ACTIVITY}
     ):
         return _refused(
             RefusalReason.UNSUPPORTED,

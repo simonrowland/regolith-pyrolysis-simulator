@@ -5536,7 +5536,7 @@ def test_static_equilibrium_pressure_sums_valid_reported_components() -> None:
     assert prediction.unit == "Pa"
 
 
-def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:
+def test_static_equilibrium_melt_activity_reaches_predictor() -> None:
     experiment = F.tabulation_experiment(method=MethodToken.STATIC_EQUILIBRIUM)
     reference = F.observation(
         "static-method-activity",
@@ -5545,23 +5545,25 @@ def test_static_equilibrium_method_is_scoped_to_the_vapour_rail() -> None:
         Decimal("0.5"),
         source_id="static-source",
     )
+    calls: list[Engine] = []
+
+    def predict(engine, observation, **_kwargs):
+        calls.append(engine)
+        return _predict(Decimal("0.5"), observation.identity)
+
     residual, _candidate = compile_residual(
         reference,
-        Engine.OPENIMCC,
+        Engine.INTERNAL_ANALYTICAL,
         context=ScoreContext(
             works={},
             experiments={experiment.experiment_id: experiment},
             observations={reference.observation_id: reference},
         ),
+        predict=predict,
     )
     assert residual.rail is Rail.MELT_ACTIVITY
-    assert residual.status is ResidualStatus.REFUSED
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.UNSUPPORTED
-    assert (
-        residual.refusal.detail["reason"]
-        == "static_equilibrium_method_is_vapour_rail_only"
-    )
+    # Reinstating the former non-vapour refusal leaves this list empty.
+    assert calls == [Engine.INTERNAL_ANALYTICAL]
 
 
 @pytest.mark.parametrize(
