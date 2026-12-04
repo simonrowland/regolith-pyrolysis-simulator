@@ -6016,9 +6016,25 @@ class EvaporationMixin:
                     )
 
                     actual_debit = projected_debit(exact_rate)
-                    while actual_debit > live_balance and exact_rate > 0.0:
+                    # Four rate ULPs cover equivalent arithmetic orderings;
+                    # a larger projection mismatch is not roundoff we can
+                    # safely reconcile against this reservation.
+                    for _ in range(4):
+                        if actual_debit <= live_balance or exact_rate <= 0.0:
+                            break
                         exact_rate = math.nextafter(exact_rate, 0.0)
                         actual_debit = projected_debit(exact_rate)
+                    if actual_debit > live_balance:
+                        raise EvaporationFluxRefusal(
+                            "overhead_o2_projection_roundoff_exceeded",
+                            {
+                                **reservation,
+                                "species": species,
+                                "available_mol": live_balance,
+                                "projected_debit_mol": actual_debit,
+                                "rate_ulps_adjusted": 4,
+                            },
+                        )
                     if actual_debit < live_balance:
                         next_rate = math.nextafter(exact_rate, math.inf)
                         next_debit = projected_debit(next_rate)
