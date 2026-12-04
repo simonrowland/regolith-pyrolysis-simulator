@@ -69,7 +69,9 @@ from simulator.battery.score import (  # noqa: E402
 from simulator.battery.reality_panel import (  # noqa: E402
     _build_identity_resolver,
     _write_reality_panel_report_for_ledger,
+    _reality_panel_sidecar_path,
     decide_reality_panel,
+    partition_pin_failures,
     partition_panel_rows,
     public_observations,
     reality_panel_markdown_lines,
@@ -311,26 +313,24 @@ def _run_measured_headline(
             if metadata.aggregate is None
             else getattr(metadata.aggregate, "reality_panel", None)
         )
-        panel_path = battery / "reality-panels.json"
+        panel_path = _reality_panel_sidecar_path(battery)
         staged_panel_path = panel_path.with_name(panel_path.name + ".next")
-        if reality_panel is None:
-            panel_path.unlink(missing_ok=True)
-            panel_path.with_name(panel_path.name + ".partial").unlink(missing_ok=True)
-            os.replace(residuals_partial, residuals_path)
-        else:
-            try:
+        try:
+            if reality_panel is not None:
                 _write_reality_panel_report_for_ledger(
                     staged_panel_path,
                     reality_panel,
                     ledger_path=residuals_partial,
                 )
+            panel_path.unlink(missing_ok=True)
+            os.replace(residuals_partial, residuals_path)
+            if reality_panel is not None:
                 os.replace(staged_panel_path, panel_path)
-                os.replace(residuals_partial, residuals_path)
-            finally:
-                staged_panel_path.unlink(missing_ok=True)
-                staged_panel_path.with_name(
-                    staged_panel_path.name + ".partial"
-                ).unlink(missing_ok=True)
+        finally:
+            staged_panel_path.unlink(missing_ok=True)
+            staged_panel_path.with_name(
+                staged_panel_path.name + ".partial"
+            ).unlink(missing_ok=True)
         residuals = _ResidualJsonlRows(
             residuals_path,
             metadata=metadata,
@@ -775,7 +775,9 @@ def main(argv: list[str] | None = None) -> int:
         report_observations = public_observations(
             context.observations, resolver=resolver
         )
-        panel_path = args.root / "data" / "battery" / "reality-panels.json"
+        panel_path = _reality_panel_sidecar_path(
+            args.root / "data" / "battery"
+        )
         reality_panel = decide_reality_panel(
             payloads,
             resolver=resolver,
@@ -799,9 +801,7 @@ def main(argv: list[str] | None = None) -> int:
                 compilation_comparisons=comparison_rows,
                 resolver=resolver,
             )
-            failures, _held_out_failures = partition_panel_rows(
-                failures, resolver=resolver
-            )
+            failures = list(partition_pin_failures(failures, resolver=resolver))
         diffs, unmapped = status_diff_rows(
             old_rows=public_old_rows,
             new_rows=public_payloads,
@@ -938,7 +938,7 @@ def main(argv: list[str] | None = None) -> int:
     partial_path = residuals_path.with_name(residuals_path.name + ".partial")
     report_aggregate = metadata.aggregate
     assert report_aggregate is not None
-    panel_path = output_directory / "reality-panels.json"
+    panel_path = _reality_panel_sidecar_path(output_directory)
     panel_stage_path = panel_path.with_name(panel_path.name + ".staged")
     payloads = _ResidualJsonlRows(
         partial_path,
@@ -1095,11 +1095,10 @@ def main(argv: list[str] | None = None) -> int:
         os.replace(summary_partial_path, summary_path)
         os.replace(report_partial_path, report_path)
         os.replace(compilation_comparisons_partial_path, compilation_comparisons_path)
+        panel_path.unlink(missing_ok=True)
         os.replace(partial_path, residuals_path)
         if panel_stage_path.is_file():
             os.replace(panel_stage_path, panel_path)
-        else:
-            panel_path.unlink(missing_ok=True)
     finally:
         for staged_path in (
             compilation_comparisons_partial_path,

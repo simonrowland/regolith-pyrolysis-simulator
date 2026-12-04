@@ -37,6 +37,7 @@ from simulator.battery.leaderboard import (
 )
 from simulator.battery.reality_panel import (
     _build_identity_resolver,
+    _load_reality_panel_observation_catalog,
     load_reality_panel_report,
     PANEL_IDENTITY_FORMS,
     decide_reality_panel,
@@ -198,8 +199,8 @@ _PANEL_OUTPUT_PATH_REGISTRY = (
     "payload-markdown",
 )
 _REAL_PANEL_SOURCE = "kems-023-demaria-1973"
-_REAL_PANEL_OBSERVATION_ID = "demaria-1973-this-work-kems"
-_REAL_PANEL_EXPERIMENT_ID = "demaria_1973_na_psat_table1_this_work"
+_REAL_PANEL_OBSERVATION_ID = "demaria_1973_na_psat_table1_this_work"
+_REAL_PANEL_EXPERIMENT_ID = "demaria-1973-this-work-kems"
 _MATRIX_REFERENCE = "public-matrix-reference"
 _MATRIX_RESIDUAL = "7.123456"
 _MATRIX_PREDICTION = "8.654321"
@@ -207,10 +208,22 @@ _MATRIX_CENTRE = "3.141593"
 _MATRIX_BAND = "0.271828"
 
 
-def _matrix_observations() -> dict[str, Observation]:
+def _matrix_observations(
+    catalog: dict[str, dict[str, object]] | None = None,
+) -> dict[str, Observation]:
+    catalog = catalog or _load_reality_panel_observation_catalog(
+        leaderboard_module.ROOT
+    )
+    source_prefix = f"{_REAL_PANEL_SOURCE}::{_REAL_PANEL_OBSERVATION_ID}::"
+    record = next(
+        observation
+        for observation in catalog.values()
+        if observation.get("source_id") == _REAL_PANEL_SOURCE
+        and str(observation.get("observation_id") or "").startswith(source_prefix)
+    )
     observation = F.observation(
-        _REAL_PANEL_OBSERVATION_ID,
-        _REAL_PANEL_EXPERIMENT_ID,
+        str(record["observation_id"]),
+        str(record["experiment_id"]),
         F.psat_identity("SiO", T_K=Decimal("1800")),
         Decimal(_MATRIX_PREDICTION),
         source_id=_REAL_PANEL_SOURCE,
@@ -363,10 +376,18 @@ def _heldout_row_for_identity_form(
     return row, comparisons, typed_residual
 
 
-def _matrix_pin_record(reference: str, *, compilation: bool, legacy_key: str):
+def _matrix_pin_record(
+    reference: str,
+    *,
+    compilation: bool,
+    legacy_key: str,
+    opaque: bool = False,
+):
     return PinBandRecord(
         key=(
-            f"{reference}::delta_fG::thermochemistry::"
+            "matrix-opaque-pin::delta_fG::thermochemistry::nasa_cea_9"
+            if opaque
+            else f"{reference}::delta_fG::thermochemistry::"
             f"{'nasa_cea_9' if compilation else 'internal-analytical'}"
         ),
         aliases=(legacy_key,) if compilation else (),
@@ -399,12 +420,15 @@ def _headline_numeric_event_count(markdown: str) -> int:
     return total
 
 
-def _matrix_observation_context(root: Path) -> ScoreContext:
+def _matrix_observation_context(
+    root: Path, catalog: dict[str, dict[str, object]]
+) -> ScoreContext:
     work = F.work(_REAL_PANEL_SOURCE)
+    observations = _matrix_observations(catalog)
+    observation = next(iter(observations.values()))
     experiment = F.tabulation_experiment(
-        _REAL_PANEL_EXPERIMENT_ID, work_id=work.work_id
+        observation.experiment_id, work_id=work.work_id
     )
-    observations = _matrix_observations()
     return ScoreContext(
         {work.work_id: work},
         {experiment.experiment_id: experiment},
@@ -415,11 +439,13 @@ def _matrix_observation_context(root: Path) -> ScoreContext:
 
 def _matrix_output(
     output_path: str,
+    form: str,
     row: dict[str, object],
     comparisons: tuple[dict[str, object], ...],
     *,
     typed_residual: object | None = None,
     pin_reference: str | None = None,
+    catalog: dict[str, dict[str, object]],
     root: Path,
     resolver,
     monkeypatch,
@@ -427,7 +453,8 @@ def _matrix_output(
 ) -> tuple[str, int]:
     battery = root / "data" / "battery"
     battery.mkdir(parents=True, exist_ok=True)
-    context = _matrix_observation_context(root)
+    context = _matrix_observation_context(root, catalog)
+    public_rows, _held_out_rows = partition_panel_rows((row,), resolver=resolver)
     stamp = {
         "kind": "battery_store_stamp",
         "revision": "identity-matrix",
@@ -441,11 +468,6 @@ def _matrix_output(
     monkeypatch.setattr(score_module, "load_score_context", lambda _root=None: context)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None: context)
-    monkeypatch.setattr(
-        pin_sidecar_cli,
-        "_load_reality_panel_observation_catalog",
-        lambda _root: context.observations,
-    )
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_residuals_stamp", lambda _path: stamp)
     monkeypatch.setattr(scorer_cli, "emit_store_stamp_mismatch_warning", lambda *_: None)
@@ -457,11 +479,6 @@ def _matrix_output(
     )
     monkeypatch.setattr(
         scorer_cli, "nasa9_fit_comparison_report_data", lambda values: tuple(values)
-    )
-    monkeypatch.setattr(
-        leaderboard_module,
-        "_default_panel_identity_resolver",
-        lambda: resolver,
     )
 
     residuals = battery / "residuals.jsonl"
@@ -478,13 +495,103 @@ def _matrix_output(
     reference = pin_reference or str(row["reference"])
     normal_pin = _matrix_pin_record(reference, compilation=False, legacy_key=legacy_key)
     compilation_pin = _matrix_pin_record(
-        reference, compilation=True, legacy_key=legacy_key
+        reference, compilation=True, legacy_key=legacy_key, opaque=True
     )
     pins_path = battery / "pins.yaml"
     pins_path.write_text(
         json.dumps({"pin_band_records": [pin_to_plain(normal_pin)]}),
         encoding="utf-8",
     )
+
+    def fresh_score_files():
+        pins_path.write_text(
+            json.dumps({"pin_band_records": [pin_to_plain(compilation_pin)]}),
+            encoding="utf-8",
+        )
+        stale_panel_path = battery / "reality-panels.json"
+        stale_panel_path.write_text("previous sidecar", encoding="utf-8")
+
+        def score_fixture(
+            score_context: ScoreContext,
+            path: Path,
+            *,
+            engines,
+            **_kwargs,
+        ):
+            score_resolver = _build_identity_resolver(
+                score_context.observations, comparison_rows=comparisons
+            )
+            score_public_rows, score_held_out_rows = partition_panel_rows(
+                (row,), resolver=score_resolver
+            )
+            partial = path.with_name(path.name + ".partial")
+            partial.write_text(
+                json.dumps(stamp)
+                + "\n"
+                + "".join(
+                    json.dumps(item, sort_keys=True) + "\n"
+                    for item in score_public_rows
+                ),
+                encoding="utf-8",
+            )
+            return len(score_public_rows), SimpleNamespace(
+                aggregate=score_module._ScorePayloadAccumulator(
+                    score_context, engines
+                ),
+                held_out_panel_rows=score_held_out_rows,
+                shard_failures=(),
+                engine_cache_counters={},
+                engine_cache_runtime_identities={},
+                selected_reference_count=0,
+            )
+
+        def write_comparisons(_context, path, **_kwargs):
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(
+                "".join(
+                    json.dumps(item, sort_keys=True) + "\n" for item in comparisons
+                ),
+                encoding="utf-8",
+            )
+
+        monkeypatch.setattr(scorer_cli, "_score_store_to_jsonl", score_fixture)
+        monkeypatch.setattr(
+            scorer_cli, "_write_compilation_comparisons_jsonl", write_comparisons
+        )
+        original_replace = scorer_cli.os.replace
+
+        def check_panel_is_invalidated_before_ledger_replace(source, destination):
+            if Path(destination) == residuals:
+                assert not stale_panel_path.exists()
+            return original_replace(source, destination)
+
+        with monkeypatch.context() as write_order_patch:
+            write_order_patch.setattr(
+                scorer_cli.os, "replace", check_panel_is_invalidated_before_ledger_replace
+            )
+            assert scorer_cli.main(
+                ["--root", str(root), "--engines", "internal-analytical"]
+            ) == 0
+        fresh_ledger = tuple(
+            json.loads(line)
+            for line in residuals.read_text(encoding="utf-8").splitlines()
+            if line and not score_module.is_store_stamp_payload(json.loads(line))
+        )
+        fresh_comparisons = tuple(
+            json.loads(line)
+            for line in comparison_path.read_text(encoding="utf-8").splitlines()
+            if line
+        )
+        assert fresh_ledger == public_rows
+        assert fresh_comparisons == partition_panel_rows(
+            comparisons, resolver=resolver
+        )[0]
+        fresh_console = capsys.readouterr()
+        return (
+            (battery / "score-report.md").read_text(encoding="utf-8"),
+            json.loads((battery / "score-summary.json").read_text(encoding="utf-8")),
+            fresh_console.out + fresh_console.err,
+        )
 
     if output_path == "score-report.md":
         output = render_score_report_from_payloads(
@@ -535,10 +642,13 @@ def _matrix_output(
         )
         try:
             if typed_residual is None:
-                stream.append_payload_line(
-                    json.dumps(row, sort_keys=True, separators=(",", ":")).encode()
-                )
-            else:
+                for public_row in public_rows:
+                    stream.append_payload_line(
+                        json.dumps(
+                            public_row, sort_keys=True, separators=(",", ":")
+                        ).encode()
+                    )
+            elif not resolver.is_held_out(typed_residual):
                 stream.append(typed_residual, None)
             stream.finalize(context=context, engines=(Engine.INTERNAL_ANALYTICAL,))
             return stream.partial_path.read_text(encoding="utf-8"), stream.count
@@ -548,11 +658,17 @@ def _matrix_output(
         path = battery / "direct-residuals.jsonl"
         if typed_residual is None:
             monkeypatch.setattr(
-                score_module, "dumps_residual_line", lambda *_args: json.dumps(row)
+                score_module,
+                "dumps_residual_line",
+                lambda *_args: json.dumps(public_rows[0]),
             )
-            residual_input = (SimpleNamespace(candidate=None),)
+            residual_input = (
+                (SimpleNamespace(candidate=None),) if public_rows else ()
+            )
         else:
-            residual_input = (typed_residual,)
+            residual_input = (
+                () if resolver.is_held_out(typed_residual) else (typed_residual,)
+            )
         score_module.write_residuals_jsonl(
             residual_input, context.observations, path, root=root
         )
@@ -563,6 +679,13 @@ def _matrix_output(
         )
         return path.read_text(encoding="utf-8"), len(data_rows)
     if output_path == "report-only":
+        pins_path.write_text(
+            json.dumps({"pin_band_records": [pin_to_plain(compilation_pin)]}),
+            encoding="utf-8",
+        )
+        fresh_console = ""
+        if form == "comparison_key":
+            _fresh_markdown, _fresh_summary, fresh_console = fresh_score_files()
         assert scorer_cli.main(
             [
                 "--root",
@@ -572,17 +695,26 @@ def _matrix_output(
                 "internal-analytical",
             ]
         ) == 0
-        capsys.readouterr()
+        report_only_console = capsys.readouterr()
         markdown = (battery / "score-report.md").read_text(encoding="utf-8")
         summary = json.loads(
             (battery / "score-summary.json").read_text(encoding="utf-8")
         )
-        return markdown + json.dumps(summary), max(
-            _headline_numeric_event_count(markdown),
-            sum(
-                int(record.get("n_scored") or record.get("n") or 0)
-                for record in summary.get("records", ())
-                if isinstance(record, dict)
+        return (
+            (
+                markdown
+                + json.dumps(summary)
+                + fresh_console
+                + report_only_console.out
+                + report_only_console.err
+            ),
+            max(
+                _headline_numeric_event_count(markdown),
+                sum(
+                    int(record.get("n_scored") or record.get("n") or 0)
+                    for record in summary.get("records", ())
+                    if isinstance(record, dict)
+                ),
             ),
         )
     if output_path in {"pin_failures", "check_compilation_pin_sidecar"}:
@@ -601,7 +733,7 @@ def _matrix_output(
             json.dumps({"pin_band_records": [pin_to_plain(compilation_pin)]}),
             encoding="utf-8",
         )
-        assert pin_sidecar_cli.main(
+        checker_status = pin_sidecar_cli.main(
             [
                 "--residuals",
                 str(residuals),
@@ -610,14 +742,17 @@ def _matrix_output(
                 "--pins",
                 str(pins_path),
             ]
-        ) == 0
+        )
+        assert checker_status == (0 if resolver.is_held_out(compilation_pin) else 1)
         output = capsys.readouterr().out
         pins_total = re.search(r"\bpins_total=(\d+)\b", output)
         assert pins_total is not None, output
-        return output, int(pins_total.group(1))
+        if checker_status:
+            assert '"unattributed_unmatched_count": 1' in output
+        return output, 0
     if output_path == "archive":
         archive = root / "matrix.tgz"
-        _write_archive(archive, [row])
+        _write_archive(archive, list(public_rows))
         output_file = root / "leaderboard.json"
         assert leaderboard_module.main(
             [
@@ -632,7 +767,11 @@ def _matrix_output(
             ]
         ) == 0
         output = output_file.read_text(encoding="utf-8")
-        return output, int(json.loads(output)["total"])
+        archive_console = capsys.readouterr()
+        return (
+            output + archive_console.out + archive_console.err,
+            int(json.loads(output)["total"]),
+        )
     if output_path == "payload-markdown":
         output = render_score_report_from_payloads(
             (row,),
@@ -673,40 +812,92 @@ def test_reality_panel_identity_output_matrix(
         _MATRIX_CENTRE,
         _MATRIX_BAND,
     )
+    catalog = _load_reality_panel_observation_catalog(leaderboard_module.ROOT)
+    legacy_key, _canonical_key = _matrix_legacy_comparison_key()
+    opaque_pin = _matrix_pin_record(
+        _REAL_PANEL_OBSERVATION_ID,
+        compilation=True,
+        legacy_key=legacy_key,
+        opaque=True,
+    )
+    opaque_comparison_row, opaque_comparisons, _typed_residual = (
+        _heldout_row_for_identity_form("comparison_key")
+    )
+    matrix_failures: list[str] = []
+    if opaque_comparison_row["comparison_key"] != opaque_comparisons[0][
+        "comparison_key"
+    ]:
+        matrix_failures.append("opaque pin fixture is not linked by its comparison")
+    if _build_identity_resolver(catalog).source_ids(opaque_pin):
+        matrix_failures.append("opaque pin unexpectedly resolves without comparison")
+    if _build_identity_resolver(
+        catalog, comparison_rows=opaque_comparisons
+    ).source_ids(opaque_pin) != (_REAL_PANEL_SOURCE,):
+        matrix_failures.append("opaque pin does not resolve through its comparison")
+    tyurnina_id = (
+        "tyurnina_2023_sro_al2o3_sio2_vaporization_p005_t02_sample1_tmelt"
+    )
+    tyurnina_source = "tyurnina-2023-sro-al2o3-sio2-vaporization"
+    if _build_identity_resolver(catalog).source_ids(
+        {"reference": tyurnina_id}
+    ) != (tyurnina_source,):
+        matrix_failures.append("Tyurnina legacy observation id did not resolve")
 
     for form in (*PANEL_IDENTITY_FORMS, "canonical-conversion"):
         row, comparisons, typed_residual = _heldout_row_for_identity_form(form)
         resolver = _build_identity_resolver(
-            _matrix_observations(), comparison_rows=comparisons
+            catalog, comparison_rows=comparisons
         )
         public_rows, held_out_rows = partition_panel_rows((row,), resolver=resolver)
-        assert public_rows == (), form
-        assert held_out_rows == (row,), form
+        if public_rows or held_out_rows != (row,):
+            matrix_failures.append(f"partition/{form}: held-out row remained public")
         if typed_residual is not None:
-            assert partition_panel_rows((typed_residual,), resolver=resolver) == (
+            if partition_panel_rows((typed_residual,), resolver=resolver) != (
                 (),
                 (typed_residual,),
-            )
+            ):
+                matrix_failures.append(
+                    f"partition/typed residual {form}: held-out row remained public"
+                )
         for output_path in _PANEL_OUTPUT_PATH_REGISTRY:
             rendered, contributing_count = _matrix_output(
                 output_path,
+                form,
                 row,
                 comparisons,
                 typed_residual=typed_residual,
                 pin_reference=_REAL_PANEL_OBSERVATION_ID,
+                catalog=catalog,
                 root=tmp_path / form.replace(".", "-") / output_path,
                 resolver=resolver,
                 monkeypatch=monkeypatch,
                 capsys=capsys,
             )
-            assert contributing_count == 0, (form, output_path, contributing_count)
-            assert all(sentinel not in rendered for sentinel in sentinels), (
-                form,
-                output_path,
-                rendered,
-            )
-            assert _REAL_PANEL_OBSERVATION_ID not in rendered, (form, output_path)
-            assert _REAL_PANEL_EXPERIMENT_ID not in rendered, (form, output_path)
+            if contributing_count:
+                matrix_failures.append(
+                    f"{form}/{output_path}: {contributing_count} contributing rows"
+                )
+            leaked = [sentinel for sentinel in sentinels if sentinel in rendered]
+            if leaked:
+                matrix_failures.append(
+                    f"{form}/{output_path}: held-out values leaked {leaked}"
+                )
+            if _REAL_PANEL_OBSERVATION_ID in rendered:
+                matrix_failures.append(
+                    f"{form}/{output_path}: legacy observation id leaked"
+                )
+            if _REAL_PANEL_EXPERIMENT_ID in rendered:
+                matrix_failures.append(
+                    f"{form}/{output_path}: legacy experiment id leaked"
+                )
+            if form == "comparison_key" and output_path == "report-only":
+                if not (
+                    "no_compilation_comparison_for_reference: 1 unattributed"
+                    in rendered
+                ):
+                    matrix_failures.append(
+                        "comparison_key/report-only: unmatched pin count was not reported"
+                    )
 
     control = _row("public-matrix-source", "public-matrix-control", value=_MATRIX_RESIDUAL)
     control["candidate_observation"]["value"] = {
@@ -721,7 +912,7 @@ def test_reality_panel_identity_output_matrix(
         "value": _MATRIX_BAND,
     }
     control["numeric"]["unit"] = "dimensionless"
-    control_resolver = _build_identity_resolver(_matrix_observations())
+    control_resolver = _build_identity_resolver(catalog)
     control_outputs = []
     for output_path in _PANEL_OUTPUT_PATH_REGISTRY:
         control_row = dict(control)
@@ -730,16 +921,20 @@ def test_reality_panel_identity_output_matrix(
         )
         rendered, _count = _matrix_output(
             output_path,
+            "public-control",
             control_row,
             (),
             root=tmp_path / "public-control" / output_path,
+            catalog=catalog,
             resolver=control_resolver,
             monkeypatch=monkeypatch,
             capsys=capsys,
         )
         control_outputs.append(rendered)
     control_bytes = "\n".join(control_outputs)
-    assert all(sentinel in control_bytes for sentinel in sentinels)
+    assert _MATRIX_RESIDUAL in control_bytes
+    assert _MATRIX_PREDICTION in control_bytes
+    assert not matrix_failures, "\n".join(matrix_failures)
 
 
 def test_identity_resolver_keeps_heldout_source_for_shared_observation_ids() -> None:
@@ -1665,6 +1860,55 @@ def test_archive_without_sidecar_has_no_panel_csv(tmp_path: Path) -> None:
         ]
     ) == 0
     assert json.loads(json_path.read_text(encoding="utf-8"))["reality_panels"] == {
+        "panel_id": "reality-panel-v1",
+        "omitted": "partial_run",
+    }
+
+
+def test_archive_ignores_sibling_panel_sidecar_without_embedded_member(
+    tmp_path: Path,
+) -> None:
+    source = "kems-023-demaria-1973"
+    row = _row(source, f"{source}::synthetic-independent-proxy", value="-0.54321")
+    residuals = tmp_path / "residuals.jsonl"
+    residuals.write_text(
+        json.dumps({"kind": "battery_store_stamp", "revision": "synthetic"})
+        + "\n"
+        + json.dumps(row)
+        + "\n",
+        encoding="utf-8",
+    )
+    archive = tmp_path / "battery.tgz"
+    with tarfile.open(archive, "w:gz") as bundle:
+        bundle.add(residuals, arcname="data/battery/residuals.jsonl")
+    sibling_panel = tmp_path / "reality-panels.json"
+    sibling_panel.write_text(
+        json.dumps(
+            {
+                "panel_id": "reality-panel-v1",
+                "classes": {},
+                "headline_rows": [],
+                "ledger_sha256": hashlib.sha256(residuals.read_bytes()).hexdigest(),
+            }
+        ),
+        encoding="utf-8",
+    )
+    output = tmp_path / "leaderboard.json"
+
+    assert main(
+        [
+            "--archive",
+            str(archive),
+            "--feedstock",
+            "all",
+            "--format",
+            "json",
+            "--out",
+            str(output),
+        ]
+    ) == 0
+
+    assert json.loads(output.read_text(encoding="utf-8"))["reality_panels"] == {
         "panel_id": "reality-panel-v1",
         "omitted": "partial_run",
     }

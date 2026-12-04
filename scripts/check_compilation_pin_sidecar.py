@@ -21,8 +21,10 @@ from simulator.battery.pins import (
     pin_failures,
 )
 from simulator.battery.reality_panel import (
+    _UNATTRIBUTED_PIN_COUNT_FIELD,
     _build_identity_resolver,
     _load_reality_panel_observation_catalog,
+    partition_pin_failures,
 )
 from simulator.battery.score import load_residuals_jsonl
 
@@ -82,6 +84,7 @@ def main(argv: list[str] | None = None) -> int:
         resolver=resolver,
         comparisons=comparisons,
     )
+    failures = list(partition_pin_failures(failures, resolver=resolver))
     in_band = [row for row in comparisons if row["within_pin_band"] == "true"]
     out_of_band = [row for row in comparisons if row["within_pin_band"] == "false"]
     unmapped = [row for row in failures if row["reason"] == "unmapped_pin_channel"]
@@ -96,7 +99,20 @@ def main(argv: list[str] | None = None) -> int:
     unmatched = [
         row for row in failures if row["reason"] != "outside_pin_band"
     ]
-    unmatched_by_reason = Counter(str(row["reason"]) for row in unmatched)
+    unmatched_by_reason: Counter[str] = Counter()
+    for row in unmatched:
+        unmatched_by_reason[str(row["reason"])] += int(
+            row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1
+        )
+    unmatched_count = sum(
+        int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1) for row in unmatched
+    )
+    unmapped_count = sum(
+        int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1) for row in unmapped
+    )
+    absent_count = sum(
+        int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1) for row in absent
+    )
     outside_failures.sort(
         key=lambda row: Decimal(str(row.get("delta") or "0")),
         reverse=True,
@@ -105,9 +121,10 @@ def main(argv: list[str] | None = None) -> int:
     print(f"residuals={args.residuals}")
     print(f"sidecar={sidecar}")
     print(
-        f"pins_total={len(comparisons) + len(unmatched)} matched={len(comparisons)} "
+        f"pins_total={len(comparisons) + unmatched_count} matched={len(comparisons)} "
         f"in_band={len(in_band)} outside_band={len(out_of_band)} "
-        f"unmatched={len(unmatched)} unmapped={len(unmapped)} absent={len(absent)}"
+        f"unmatched={unmatched_count} unmapped={unmapped_count} "
+        f"absent={absent_count}"
     )
     print(
         "unmatched_by_reason: "
@@ -122,7 +139,7 @@ def main(argv: list[str] | None = None) -> int:
     print("absent:")
     for row in absent:
         print(json.dumps(row, sort_keys=True, ensure_ascii=False))
-    return int(bool(unmatched or outside_failures))
+    return int(bool(unmatched_count or outside_failures))
 
 
 if __name__ == "__main__":

@@ -23591,7 +23591,6 @@ def write_headline_summary_json(
     """Write the tier-separated accuracy ratchet input."""
 
     from simulator.battery.reality_panel import (
-        _build_identity_resolver,
         _reality_panel_sidecar_path,
         load_reality_panel_report_for_rows,
         partition_panel_rows,
@@ -23599,7 +23598,10 @@ def write_headline_summary_json(
     )
 
     residuals = tuple(residuals)
-    resolver = _build_identity_resolver(context.observations)
+    report_directory = (root or context.root) / "data" / "battery"
+    resolver = _score_report_identity_resolver(
+        context.observations, output_directory=report_directory
+    )
     public_residuals, _held_out_residuals = partition_panel_rows(
         residuals, resolver=resolver
     )
@@ -23614,7 +23616,7 @@ def write_headline_summary_json(
         _ResidualRowsPayloadView(public_residuals, public_context)
     )
     panel_path = _reality_panel_sidecar_path(
-        (root or context.root) / "data" / "battery"
+        report_directory
     )
     reality_panel = load_reality_panel_report_for_rows(
         panel_path, all_payloads, resolver=resolver
@@ -23975,6 +23977,23 @@ def _report_engine_set(rows: Iterable[Mapping[str, object]]) -> tuple[Engine, ..
     return tuple(Engine(name) for name in sorted(names))
 
 
+def _score_report_identity_resolver(
+    observations: Mapping[str, Observation] | None,
+    *,
+    output_directory: Path,
+):
+    from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
+    from simulator.battery.reality_panel import _build_identity_resolver
+
+    comparison_path = output_directory / "compilation-comparisons.jsonl"
+    comparisons = (
+        tuple(iter_compilation_comparisons_jsonl(comparison_path))
+        if comparison_path.is_file()
+        else ()
+    )
+    return _build_identity_resolver(observations, comparison_rows=comparisons)
+
+
 def render_score_report(
     residuals: Sequence[Residual],
     *,
@@ -23988,8 +24007,8 @@ def render_score_report(
 ) -> str:
     from simulator.battery.reality_panel import (
         _reality_panel_sidecar_path,
-        _build_identity_resolver,
         load_reality_panel_report_for_rows,
+        partition_pin_failures,
         partition_panel_rows,
         public_observations,
     )
@@ -23998,9 +24017,13 @@ def render_score_report(
     residuals = tuple(residuals)
     pin_failures = tuple(pin_failures)
     status_diff = tuple(status_diff)
+    report_directory = (root or context.root) / "data" / "battery"
+    resolver = _score_report_identity_resolver(
+        context.observations, output_directory=report_directory
+    )
+    pin_failures = partition_pin_failures(pin_failures, resolver=resolver)
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
-    resolver = _build_identity_resolver(context.observations)
     public_inputs, _held_out_inputs = partition_panel_rows(
         combined, resolver=resolver
     )
@@ -24078,8 +24101,8 @@ def _render_score_report_from_payloads_legacy(
     resolver=None,
 ) -> str:
     from simulator.battery.reality_panel import (
-        _build_identity_resolver,
         decide_reality_panel,
+        partition_pin_failures,
         partition_panel_rows,
         public_observations,
         _reality_panel_sidecar_path,
@@ -24088,7 +24111,11 @@ def _render_score_report_from_payloads_legacy(
     if iter(rows) is rows:
         rows = tuple(rows)
     input_rows = rows
-    resolver = resolver or _build_identity_resolver(context.observations)
+    resolver = resolver or _score_report_identity_resolver(
+        context.observations,
+        output_directory=context.root / "data" / "battery",
+    )
+    pin_failures = partition_pin_failures(pin_failures, resolver=resolver)
     if _rows_are_public:
         reality_panel = _reality_panel
         if reality_panel is None and _aggregate is not None:
@@ -25979,7 +26006,6 @@ def write_headline_summary_from_payloads_json(
     store_stamp: Mapping[str, object] | None = None,
 ) -> None:
     from simulator.battery.reality_panel import (
-        _build_identity_resolver,
         _reality_panel_sidecar_path,
         load_reality_panel_report_for_rows,
         partition_panel_rows,
@@ -25987,7 +26013,9 @@ def write_headline_summary_from_payloads_json(
     )
 
     rows = tuple(rows)
-    resolver = _build_identity_resolver(observations)
+    resolver = _score_report_identity_resolver(
+        observations, output_directory=path.parent
+    )
     public_rows, _held_out_rows = partition_panel_rows(
         rows, resolver=resolver
     )
@@ -26118,9 +26146,9 @@ def render_score_report_from_payloads(
     output_directory: Path | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
-        _build_identity_resolver,
         _reality_panel_sidecar_path,
         decide_reality_panel,
+        partition_pin_failures,
         partition_panel_rows,
         public_observations,
     )
@@ -26131,9 +26159,13 @@ def render_score_report_from_payloads(
     source_rows = tuple(rows)
     pin_failures = tuple(pin_failures)
     status_diff = tuple(status_diff)
+    report_directory = output_directory or (REPO_ROOT / "data" / "battery")
+    resolver = _score_report_identity_resolver(
+        observations, output_directory=report_directory
+    )
+    pin_failures = partition_pin_failures(pin_failures, resolver=resolver)
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
-    resolver = _build_identity_resolver(observations)
     public_inputs, held_out_inputs = partition_panel_rows(
         combined, resolver=resolver
     )
@@ -26151,7 +26183,7 @@ def render_score_report_from_payloads(
         resolver=resolver,
         scope_rows=combined,
         sidecar_path=_reality_panel_sidecar_path(
-            output_directory or (REPO_ROOT / "data" / "battery")
+            report_directory
         ),
     )
     return _render_score_report_from_public_payloads(

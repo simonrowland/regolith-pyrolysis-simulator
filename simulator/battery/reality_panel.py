@@ -152,6 +152,8 @@ def _load_reality_panel_observation_catalog(
                 }
                 if isinstance(observation.get("id"), str):
                     identity["id"] = observation["id"]
+                if isinstance(observation.get("provenance"), Mapping):
+                    identity["provenance"] = observation["provenance"]
                 catalog[observation_id] = identity
                 found_sources.add(source_id)
     missing_sources = panel_source_set - found_sources
@@ -383,25 +385,39 @@ def _observation_source_index(
     if observations is None:
         return {}
     for key, observation in observations.items():
-        source_id = (
-            observation.get("source_id")
+        field = (
+            observation.get
             if isinstance(observation, Mapping)
-            else getattr(observation, "source_id", None)
+            else lambda name: getattr(observation, name, None)
         )
+        source_id = field("source_id")
         if not source_id:
             continue
-        for identity in (
+        observation_id = field("observation_id")
+        experiment_id = field("experiment_id")
+        identities: list[object] = [
             key,
-            observation.get("observation_id")
-            if isinstance(observation, Mapping)
-            else getattr(observation, "observation_id", None),
-            observation.get("experiment_id")
-            if isinstance(observation, Mapping)
-            else getattr(observation, "experiment_id", None),
-            observation.get("id")
-            if isinstance(observation, Mapping)
-            else getattr(observation, "id", None),
-        ):
+            observation_id,
+            experiment_id,
+            field("id"),
+        ]
+        # Migrations preserve the original ids inside these catalog fields;
+        # index the exact originals here instead of parsing output identifiers.
+        source_prefix = f"{source_id}::"
+        if isinstance(observation_id, str) and observation_id.startswith(source_prefix):
+            legacy_observation_id = observation_id[len(source_prefix) :]
+            for generated_suffix in ("::T=", "::field:", "::row=", "::h="):
+                legacy_observation_id = legacy_observation_id.split(
+                    generated_suffix, 1
+                )[0]
+            if legacy_observation_id:
+                identities.append(legacy_observation_id)
+        if isinstance(experiment_id, str) and "::experiment::" in experiment_id:
+            identities.append(experiment_id.rsplit("::experiment::", 1)[1])
+        provenance = field("provenance")
+        if isinstance(provenance, Mapping):
+            identities.append(provenance.get("duplicate_of_observation_id"))
+        for identity in identities:
             if identity:
                 sources = sources_by_identity.setdefault(str(identity), [])
                 if str(source_id) not in sources:
@@ -453,13 +469,6 @@ class _RealityPanelIdentityResolver:
         source_ids = list(self.observation_sources.get(value, ()))
         if value in self.exposures and value not in source_ids:
             source_ids.append(value)
-        if "::" in value:
-            prefix = value.split("::", 1)[0]
-            for source_id in self.observation_sources.get(prefix, ()):
-                if source_id not in source_ids:
-                    source_ids.append(source_id)
-            if prefix in self.exposures and prefix not in source_ids:
-                source_ids.append(prefix)
         return tuple(
             source_id for source_id in source_ids if source_id in self.exposures
         )
@@ -544,6 +553,42 @@ def partition_panel_rows(
         else:
             public_rows.append(row)
     return tuple(public_rows), tuple(held_out_rows)
+
+
+_UNATTRIBUTED_PIN_COUNT_FIELD = "unattributed_unmatched_count"
+
+
+def partition_pin_failures(
+    failures: Iterable[Mapping[str, object]],
+    *,
+    resolver: _RealityPanelIdentityResolver,
+) -> tuple[dict[str, object], ...]:
+    """Keep attributable public pin details; count unknown unmatched pins."""
+
+    public_rows, _held_out_rows = partition_panel_rows(failures, resolver=resolver)
+    detailed: list[dict[str, object]] = []
+    counts_by_reason: dict[str, int] = {}
+    for failure in public_rows:
+        row = dict(failure)
+        preaggregated = row.pop(_UNATTRIBUTED_PIN_COUNT_FIELD, None)
+        if preaggregated is not None:
+            reason = str(row.get("reason") or "unmatched")
+            counts_by_reason[reason] = counts_by_reason.get(reason, 0) + int(
+                preaggregated
+            )
+            continue
+        reason = str(row.get("reason") or "unmatched")
+        if reason != "outside_pin_band" and not resolver.source_ids(row):
+            counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
+            continue
+        detailed.append(row)
+    return tuple(detailed) + tuple(
+        {
+            "reason": reason,
+            _UNATTRIBUTED_PIN_COUNT_FIELD: count,
+        }
+        for reason, count in sorted(counts_by_reason.items())
+    )
 
 
 def public_observations(

@@ -37,6 +37,7 @@ from simulator.battery.reality_panel import (
     _RealityPanelIdentityResolver,
     _build_identity_resolver,
     _load_reality_panel_observation_catalog,
+    _reality_panel_sidecar_path,
     decide_reality_panel,
     load_reality_panel_report_for_rows,
     partition_panel_rows,
@@ -112,15 +113,9 @@ def _reality_panel_from_archive(
         with _open_battery_archive_member(path, member_name) as source:
             sidecar_payload = None if source is None else json.load(source)
         if sidecar_payload is None:
-            sidecar_path = path.parent / "reality-panels.json"
-            if sidecar_path.is_file():
-                sidecar_payload = json.loads(
-                    sidecar_path.read_text(encoding="utf-8")
-                )
-            else:
-                sidecar_path = None
+            sidecar_path = None
     else:
-        sidecar_path = path.parent / "reality-panels.json"
+        sidecar_path = _reality_panel_sidecar_path(path.parent)
         if sidecar_path.is_file():
             sidecar_payload = json.loads(sidecar_path.read_text(encoding="utf-8"))
         else:
