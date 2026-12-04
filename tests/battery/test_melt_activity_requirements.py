@@ -25,6 +25,7 @@ from simulator.battery.enums import (
     ValueKind,
 )
 from simulator.battery.generators import melt_activity_requests
+from simulator.battery.generators.bench import _engine_reports_formula
 from simulator.battery.identity import Identity, profile_for
 from simulator.battery.migrate import fill_identity
 from simulator.battery.records import (
@@ -532,11 +533,12 @@ def test_missing_composition_is_refused_and_not_defaulted(quantity):
         else ReadinessStatus.NOT_APPLICABLE
     )
     assert status_by_engine["magemin"] is ReadinessStatus.NOT_APPLICABLE
-    # OpenIMCC applicability depends on its available reported-oxide mapping.
-    assert status_by_engine["openimcc"] in {
-        ReadinessStatus.GAP,
-        ReadinessStatus.NOT_APPLICABLE,
-    }
+    openimcc_matches, _reason = _engine_reports_formula("openimcc", "SiO2")
+    assert status_by_engine["openimcc"] is (
+        ReadinessStatus.GAP
+        if openimcc_matches
+        else ReadinessStatus.NOT_APPLICABLE
+    )
     assert results[0].readiness.gaps[0].waypoint == "normalized_composition"
     assert results[0].readiness.gaps[0].reason is GapReason.MISSING_EVIDENCE
     assert not any(gap.waypoint == "oxygen_condition" for gap in results[0].readiness.gaps)

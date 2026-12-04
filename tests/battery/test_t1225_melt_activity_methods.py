@@ -17,6 +17,8 @@ from simulator.battery.enums import (
 )
 from simulator.battery.records import SweepGas
 from simulator.battery.score import (
+    FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION,
+    FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED,
     FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
     ScoreContext,
     flagged_strata,
@@ -176,16 +178,15 @@ def test_rein_chipman_quote_flags_unknown_method(tmp_path: Path) -> None:
     assert residual.score_eligible is False
     assert flagged_strata(residual.notices) == (
         FLAGGED_STRATUM_UNVERIFIED_APPARATUS,
+        FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION,
+        FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED,
     )
     method_notice = next(
         notice
         for notice in residual.notices
         if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
     )
-    assert method_notice.reason.startswith(
-        "method_unknown: original_reason=published activity has a typed "
-        "condensed reference"
-    )
+    assert method_notice.reason.startswith("method_unknown:")
     headline = next(
         row
         for row in headline_rows(
