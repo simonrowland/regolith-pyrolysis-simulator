@@ -34,6 +34,8 @@ from simulator.battery.score import (
 )
 from simulator.battery.reality_panel import (
     EXPOSURE_CLASS_ORDER,
+    _RealityPanelIdentityResolver,
+    _build_identity_resolver,
     decide_reality_panel,
     load_reality_panel_report_for_rows,
     partition_panel_rows,
@@ -41,6 +43,13 @@ from simulator.battery.reality_panel import (
 )
 
 TEMPERATURE_MARGIN_K = 100.0
+
+
+def _default_panel_identity_resolver() -> _RealityPanelIdentityResolver:
+    from simulator.battery.migrate import load_migrated_store
+
+    _works, _experiments, observations = load_migrated_store(ROOT)
+    return _build_identity_resolver(observations)
 
 
 def _state_value(value: object) -> object | None:
@@ -94,6 +103,8 @@ def _reality_panel_from_archive(
     path: Path,
     rows: Sequence[Mapping[str, Any]],
     ledger_bytes: bytes,
+    *,
+    resolver: _RealityPanelIdentityResolver,
 ) -> dict[str, object] | None:
     sidecar_path: Path | None = None
     sidecar_payload: object | None = None
@@ -117,6 +128,7 @@ def _reality_panel_from_archive(
             sidecar_path = None
     return decide_reality_panel(
         rows,
+        resolver=resolver,
         sidecar_path=sidecar_path,
         sidecar_payload=sidecar_payload,
         ledger_bytes=ledger_bytes,
@@ -947,6 +959,7 @@ def _leaderboard_with_panel_report(
     tmax_K: float | None = None,
     _rows_are_public: bool = False,
     _reality_panel: dict[str, Any] | None = None,
+    resolver: _RealityPanelIdentityResolver | None = None,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
@@ -961,15 +974,23 @@ def _leaderboard_with_panel_report(
     if iter(rows) is rows:
         rows = tuple(rows)
     if _rows_are_public:
+        if resolver is None:
+            raise TypeError("public leaderboard rows require a reality-panel resolver")
         public_rows = tuple(rows)
         reality_panel = _reality_panel
     else:
+        if resolver is None:
+            resolver = _default_panel_identity_resolver()
         source_rows = tuple(rows)
-        public_rows, _held_out_rows = partition_panel_rows(source_rows)
+        public_rows, _held_out_rows = partition_panel_rows(
+            source_rows, resolver=resolver
+        )
         reality_panel = (
             _reality_panel
             if _reality_panel is not None
-            else decide_reality_panel(source_rows, scope_rows=source_rows)
+            else decide_reality_panel(
+                source_rows, resolver=resolver, scope_rows=source_rows
+            )
         )
     rows = public_rows
 
@@ -1171,8 +1192,11 @@ def leaderboard(
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
     ranked_input_rows = tuple(rows)
+    resolver = _default_panel_identity_resolver()
     reality_panel = (
-        load_reality_panel_report_for_rows(reality_panel_path, ranked_input_rows)
+        load_reality_panel_report_for_rows(
+            reality_panel_path, ranked_input_rows, resolver=resolver
+        )
         if reality_panel_path is not None
         else None
     )
@@ -1191,6 +1215,7 @@ def leaderboard(
         tmin_K=tmin_K,
         tmax_K=tmax_K,
         _reality_panel=reality_panel,
+        resolver=resolver,
     )
     return result
 
@@ -1544,12 +1569,18 @@ def main(argv: Sequence[str] | None = None) -> int:
         unattributed_refusals: dict[tuple[str, str], int] = defaultdict(int)
         with _open_residual_jsonl(args.archive) as ledger:
             ledger_bytes = ledger.read()
+        from simulator.battery.migrate import load_migrated_store
+
+        _works, _experiments, observations = load_migrated_store(ROOT)
+        resolver = _build_identity_resolver(observations)
         source_rows = tuple(
             _iter_residual_jsonl_rows(io.BytesIO(ledger_bytes), args.archive)
         )
-        public_rows, _held_out_rows = partition_panel_rows(source_rows)
+        public_rows, _held_out_rows = partition_panel_rows(
+            source_rows, resolver=resolver
+        )
         reality_panel = _reality_panel_from_archive(
-            args.archive, source_rows, ledger_bytes
+            args.archive, source_rows, ledger_bytes, resolver=resolver
         )
         result, reality_panel = _leaderboard_with_panel_report(
             _with_refusal_attribution(
@@ -1573,6 +1604,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             tmax_K=args.tmax_K,
             _rows_are_public=True,
             _reality_panel=reality_panel,
+            resolver=resolver,
         )
         if args.format == "md":
             rendered = _markdown(

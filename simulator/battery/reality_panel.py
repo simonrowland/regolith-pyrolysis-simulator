@@ -22,14 +22,20 @@ _MANIFEST_PATH = (
     / "panels"
     / "reality-panel-v1.yaml"
 )
+
+
+def _reality_panel_sidecar_path(output_directory: Path) -> Path:
+    return output_directory / "reality-panels.json"
+
+
 _EXPOSURE_CLASSES = frozenset({"diagnosis-exposed", "independent"})
 EXPOSURE_CLASS_ORDER = ("diagnosis-exposed", "independent")
 
 # Groups smaller than this can expose an individual independent-source result.
 MIN_INDEPENDENT_AGGREGATE_N = 3
 
-# A new supported row identity or report surface must be added to the invariant
-# matrix in tests/test_reality_panel_leaderboard.py.
+# A new supported row identity must be added to the invariant matrix in
+# tests/test_reality_panel_leaderboard.py.
 PANEL_IDENTITY_FORMS = (
     "source_id",
     "reference",
@@ -42,28 +48,13 @@ PANEL_IDENTITY_FORMS = (
     "candidate_observation.id",
     "candidate_request.observation_id",
     "candidate_request.experiment_id",
+    "typed_residual.reference",
     "key",
     "old_key",
     "new_key",
     "alias",
     "comparison_key",
 )
-PANEL_OUTPUT_PATHS = (
-    "score-report.md",
-    "score-summary.json",
-    "leaderboard.csv",
-    "streamed-scoring",
-    "direct-scoring",
-    "report-only",
-    "leaderboard-rows",
-    "leaderboard-row-mode-residuals",
-    "pin-checker-results",
-    "pin_failures",
-    "check_compilation_pin_sidecar",
-    "archive",
-)
-
-
 @dataclass(frozen=True)
 class RealityPanelSource:
     source_id: str
@@ -125,10 +116,15 @@ def load_reality_panel_report(path: Path) -> dict[str, object] | None:
 def load_reality_panel_report_for_rows(
     path: Path,
     rows: Iterable[Mapping[str, object]],
+    *,
+    observations: Mapping[str, Any] | None = None,
+    resolver: _RealityPanelIdentityResolver | None = None,
 ) -> dict[str, object] | None:
     """Read the single panel decision for these rows and their ledger."""
 
-    return decide_reality_panel(rows, sidecar_path=path)
+    return decide_reality_panel(
+        rows, observations=observations, resolver=resolver, sidecar_path=path
+    )
 
 
 def _row_payload_counts(rows: Iterable[Mapping[str, object]]) -> dict[str, int]:
@@ -162,6 +158,7 @@ def decide_reality_panel(
     rows: Iterable[Mapping[str, object]],
     *,
     observations: Mapping[str, Any] | None = None,
+    resolver: _RealityPanelIdentityResolver | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
     scope_rows: Iterable[Any] | None = None,
     sidecar_path: Path | None = None,
@@ -175,11 +172,12 @@ def decide_reality_panel(
     """Choose the panel, omission marker, or nothing for one output boundary."""
 
     rows = tuple(rows)
+    identity_resolver = resolver or _build_identity_resolver(
+        observations, comparison_rows=comparison_rows
+    )
     scope = rows if scope_rows is None else tuple(scope_rows)
     _public_scope, held_out_scope = partition_panel_rows(
-        scope,
-        observations=observations,
-        comparison_rows=comparison_rows,
+        scope, resolver=identity_resolver,
     )
     if complete_run:
         if not held_out_scope:
@@ -189,7 +187,7 @@ def decide_reality_panel(
         if row_filter_active:
             return _omitted_reality_panel("row_filter_active")
         panel = reality_panel_report_payloads(
-            rows, observations=observations, engines=engines
+            rows, resolver=identity_resolver, engines=engines
         )
         return panel or _omitted_reality_panel("partial_run")
 
@@ -287,10 +285,6 @@ def _write_reality_panel_report_for_ledger(
     os.replace(partial, path)
 
 
-def exposure_by_source() -> dict[str, str]:
-    return {source.source_id: source.exposure_class for source in load_reality_panel()}
-
-
 def _row_identifier_values(row: Any) -> tuple[tuple[str, str], ...]:
     values: list[tuple[str, str]] = []
 
@@ -298,55 +292,26 @@ def _row_identifier_values(row: Any) -> tuple[tuple[str, str], ...]:
         if isinstance(value, str) and value:
             values.append((form, value))
 
-    if isinstance(row, Mapping):
-        for form in (
-            "source_id",
-            "reference",
-            "reference_id",
-            "observation_id",
-            "experiment_id",
-        ):
-            add(form, row.get(form))
-        candidate = row.get("candidate_observation")
-        candidate = candidate if isinstance(candidate, Mapping) else {}
-        for form in ("source_id", "observation_id", "experiment_id", "id"):
-            add(f"candidate_observation.{form}", candidate.get(form))
-        request = row.get("candidate_request")
-        request = request if isinstance(request, Mapping) else {}
-        for form in ("observation_id", "experiment_id"):
-            add(f"candidate_request.{form}", request.get(form))
-        for form in ("key", "old_key", "new_key"):
-            add(form, row.get(form))
-        aliases = row.get("aliases")
-        if isinstance(aliases, (list, tuple)):
-            for alias in aliases:
-                add("alias", alias)
-        add("comparison_key", row.get("comparison_key"))
-    else:
-        for form in (
-            "source_id",
-            "reference",
-            "reference_id",
-            "observation_id",
-            "experiment_id",
-        ):
-            add(form, getattr(row, form, None))
-        candidate = getattr(row, "candidate_observation", None)
-        if candidate is not None:
-            for form in ("source_id", "observation_id", "experiment_id", "id"):
-                add(
-                    f"candidate_observation.{form}",
-                    getattr(candidate, form, None),
-                )
-        request = getattr(row, "candidate_request", None)
-        if request is not None:
-            for form in ("observation_id", "experiment_id"):
-                add(f"candidate_request.{form}", getattr(request, form, None))
-        for form in ("key", "old_key", "new_key"):
-            add(form, getattr(row, form, None))
-        for alias in getattr(row, "aliases", ()) or ():
-            add("alias", alias)
-        add("comparison_key", getattr(row, "comparison_key", None))
+    def field(value: Any, name: str) -> Any:
+        return value.get(name) if isinstance(value, Mapping) else getattr(value, name, None)
+
+    for form in PANEL_IDENTITY_FORMS:
+        if form == "alias":
+            aliases = field(row, "aliases") or ()
+            if isinstance(aliases, (list, tuple)):
+                for alias in aliases:
+                    add(form, alias)
+            continue
+        if form == "typed_residual.reference":
+            if type(row).__name__ == "Residual":
+                add(form, field(row, "reference"))
+            continue
+        value = row
+        for component in form.split("."):
+            value = field(value, component)
+            if value is None:
+                break
+        add(form, value)
     return tuple(dict.fromkeys(values))
 
 
@@ -390,22 +355,38 @@ class _RealityPanelIdentityResolver:
     def __init__(
         self,
         *,
-        observations: Mapping[str, Any] | None = None,
+        observations: Mapping[str, Any],
         comparison_rows: Iterable[Mapping[str, object]] | None = None,
-        exposures: Mapping[str, str] | None = None,
     ) -> None:
-        self.exposures = exposure_by_source() if exposures is None else exposures
+        if observations is None:
+            raise TypeError("reality-panel identity resolution requires observations")
+        self.observations = observations
+        self.manifest = load_reality_panel()
+        self.exposures = {
+            source.source_id: source.exposure_class for source in self.manifest
+        }
         self.observation_sources = _observation_source_index(observations)
         self.comparison_sources: dict[str, tuple[str, ...]] = {}
+        from simulator.battery.pins import _pin_comparison_key
+
+        self._pin_comparison_key = _pin_comparison_key
         for comparison in comparison_rows or ():
             source_ids = self.source_ids(comparison, resolve_comparison_keys=False)
             for form, key in _row_identifier_values(comparison):
                 if form == "comparison_key":
-                    self.comparison_sources[key] = tuple(
-                        dict.fromkeys(
-                            (*self.comparison_sources.get(key, ()), *source_ids)
-                        )
-                    )
+                    keys = (key, self._pin_comparison_key(key))
+                    for comparison_key in keys:
+                        if comparison_key:
+                            self.comparison_sources[comparison_key] = tuple(
+                                dict.fromkeys(
+                                    (
+                                        *self.comparison_sources.get(
+                                            comparison_key, ()
+                                        ),
+                                        *source_ids,
+                                    )
+                                )
+                            )
 
     def _sources_for_identifier(self, value: str) -> tuple[str, ...]:
         source_ids = list(self.observation_sources.get(value, ()))
@@ -429,11 +410,23 @@ class _RealityPanelIdentityResolver:
                     sources.append(source_id)
             if (
                 resolve_comparison_keys
-                and form in {"key", "old_key", "new_key", "alias", "comparison_key"}
+                and form
+                in {
+                    "key",
+                    "old_key",
+                    "new_key",
+                    "alias",
+                    "comparison_key",
+                }
             ):
-                for related_source in self.comparison_sources.get(value, ()):
-                    if related_source not in sources:
-                        sources.append(related_source)
+                comparison_keys = (value, self._pin_comparison_key(value))
+                for comparison_key in comparison_keys:
+                    if comparison_key:
+                        for related_source in self.comparison_sources.get(
+                            comparison_key, ()
+                        ):
+                            if related_source not in sources:
+                                sources.append(related_source)
         return tuple(sources)
 
     def is_held_out(self, row: Any) -> bool:
@@ -454,35 +447,34 @@ class _RealityPanelIdentityResolver:
         )
 
 
-def source_id_for_row(
-    row: Any,
+def _build_identity_resolver(
+    observations: Mapping[str, Any] | None,
     *,
-    observations: Mapping[str, Any] | None = None,
-) -> str:
+    comparison_rows: Iterable[Mapping[str, object]] | None = None,
+) -> _RealityPanelIdentityResolver:
+    if observations is None:
+        raise TypeError("reality-panel identity resolution requires observations")
     return _RealityPanelIdentityResolver(
-        observations=observations,
-    ).source_id(row)
+        observations=observations, comparison_rows=comparison_rows
+    )
 
 
 def partition_panel_rows(
     rows: Iterable[Any],
     *,
     observations: Mapping[str, Any] | None = None,
+    resolver: _RealityPanelIdentityResolver | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
-    exposures: Mapping[str, str] | None = None,
 ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
     """Split rows once at an output boundary into public and independent rows."""
 
-    panel_exposures = exposure_by_source() if exposures is None else exposures
-    resolver = _RealityPanelIdentityResolver(
-        observations=observations,
-        comparison_rows=comparison_rows,
-        exposures=panel_exposures,
+    identity_resolver = resolver or _build_identity_resolver(
+        observations, comparison_rows=comparison_rows
     )
     public_rows: list[Any] = []
     held_out_rows: list[Any] = []
     for row in rows:
-        held_out = resolver.is_held_out(row)
+        held_out = identity_resolver.is_held_out(row)
         if held_out:
             held_out_rows.append(row)
         else:
@@ -493,13 +485,13 @@ def partition_panel_rows(
 def public_observations(
     observations: Mapping[str, Any] | None,
     *,
-    exposures: Mapping[str, str] | None = None,
+    resolver: _RealityPanelIdentityResolver | None = None,
 ) -> Mapping[str, Any] | None:
     if observations is None:
-        return None
-    panel_exposures = exposure_by_source() if exposures is None else exposures
+        raise TypeError("reality-panel identity resolution requires observations")
+    identity_resolver = resolver or _build_identity_resolver(observations)
     public_rows, _held_out_rows = partition_panel_rows(
-        observations.values(), exposures=panel_exposures
+        observations.values(), resolver=identity_resolver
     )
     public_ids = {id(observation) for observation in public_rows}
     return {
@@ -512,7 +504,8 @@ def public_observations(
 def reality_panel_report_payloads(
     rows: Iterable[Mapping[str, object]],
     *,
-    observations: Mapping[str, Any] | None,
+    observations: Mapping[str, Any] | None = None,
+    resolver: _RealityPanelIdentityResolver | None = None,
     engines: Sequence[Any],
 ) -> dict[str, object] | None:
     """Build exposure-split aggregates and suppress independent groups below K."""
@@ -526,8 +519,10 @@ def reality_panel_report_payloads(
         refusal_census_payloads,
     )
 
-    manifest = load_reality_panel()
-    exposures = {source.source_id: source.exposure_class for source in manifest}
+    identity_resolver = resolver or _build_identity_resolver(observations)
+    catalog = identity_resolver.observations if observations is None else observations
+    manifest = identity_resolver.manifest
+    exposures = identity_resolver.exposures
     manifest_counts = {
         exposure_class: sum(
             source.exposure_class == exposure_class for source in manifest
@@ -540,10 +535,6 @@ def reality_panel_report_payloads(
     class_sources: dict[str, set[str]] = {
         exposure_class: set() for exposure_class in manifest_counts
     }
-    identity_resolver = _RealityPanelIdentityResolver(
-        observations=observations, exposures=exposures
-    )
-
     for row in rows:
         if not isinstance(row, Mapping) or is_store_stamp_payload(row):
             continue
@@ -581,7 +572,7 @@ def reality_panel_report_payloads(
         for headline in _headline_payloads(
             selected,
             engines,
-            observations=observations,
+            observations=catalog,
             include_contributor_counts=True,
         ):
             if not headline.get("n_candidates"):

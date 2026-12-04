@@ -15,11 +15,14 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
+from simulator.battery.migrate import load_migrated_store
 from simulator.battery.pins import (
     PIN_COMPILATION_CHANNEL_ENGINES,
     load_pins,
     pin_failures,
 )
+from simulator.battery.reality_panel import _build_identity_resolver
+from simulator.battery.score import load_residuals_jsonl
 
 
 def main(argv: list[str] | None = None) -> int:
@@ -65,10 +68,16 @@ def main(argv: list[str] | None = None) -> int:
         and record.key.rsplit("::", 1)[-1] in compilation_channels
     )
     comparisons: list[dict[str, str]] = []
+    comparison_rows = tuple(iter_compilation_comparisons_jsonl(sidecar))
+    _works, _experiments, observations = load_migrated_store(ROOT)
+    resolver = _build_identity_resolver(
+        observations, comparison_rows=comparison_rows
+    )
     failures = pin_failures(
-        [],
+        load_residuals_jsonl(args.residuals),
         pins,
-        compilation_comparisons=iter_compilation_comparisons_jsonl(sidecar),
+        compilation_comparisons=comparison_rows,
+        resolver=resolver,
         comparisons=comparisons,
     )
     in_band = [row for row in comparisons if row["within_pin_band"] == "true"]
@@ -94,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     print(f"residuals={args.residuals}")
     print(f"sidecar={sidecar}")
     print(
-        f"pins_total={len(pins)} matched={len(comparisons)} "
+        f"pins_total={len(comparisons) + len(unmatched)} matched={len(comparisons)} "
         f"in_band={len(in_band)} outside_band={len(out_of_band)} "
         f"unmatched={len(unmatched)} unmapped={len(unmapped)} absent={len(absent)}"
     )

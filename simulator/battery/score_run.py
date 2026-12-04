@@ -91,7 +91,9 @@ def _report_selected_species_count(
 ) -> None:
     from simulator.battery.reality_panel import partition_panel_rows
 
-    public_refs, _held_out_refs = partition_panel_rows(prepared.refs)
+    public_refs, _held_out_refs = partition_panel_rows(
+        prepared.refs, resolver=stream.panel_identity_resolver
+    )
     stream.selected_reference_ids.update(obs.observation_id for obs in public_refs)
     if species_formulas:
         print(
@@ -1245,7 +1247,7 @@ def _score_store_to_jsonl(
         path,
         root=root,
         compact_static_refusals=compact_static_refusals,
-        observations=None if context is None else context.observations,
+        observations=context.observations,
     )
     from simulator.engine_cache import (
         _engine_cache_path_scope_state,
@@ -1459,7 +1461,7 @@ def _score_store_to_jsonl(
         if stream.report_aggregate is not None:
             stream.report_aggregate.reality_panel = decide_reality_panel(
                 stream.panel_rows,
-                observations=None if context is None else context.observations,
+                resolver=stream.panel_identity_resolver,
                 complete_run=True,
                 row_filter_active=row_filter_active,
                 partial_run=bool(shard_failures) or not _build_reality_panel or context is None,
@@ -1488,6 +1490,7 @@ def _score_store_to_jsonl(
             static_refusals=stream.static_refusals,
             selected_reference_count=len(stream.selected_reference_ids),
             selected_reference_ids=frozenset(stream.selected_reference_ids),
+            held_out_panel_rows=tuple(stream.panel_rows),
         )
     finally:
         stream.close()

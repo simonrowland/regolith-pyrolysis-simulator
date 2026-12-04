@@ -1830,7 +1830,9 @@ def test_compilation_comparison_sidecar_is_additive_and_streamed(tmp_path) -> No
         centre=Decimal("-481.399"),
         pin_band_value=Decimal("0.05"),
     )
-    legacy_pin_failures = pin_failures(residuals, (legacy_pin,))
+    legacy_pin_failures = pin_failures(
+        residuals, (legacy_pin,), observations=context.observations
+    )
     report_path.write_text(
         render_score_report(
             residuals,
@@ -1908,7 +1910,11 @@ def test_compilation_comparison_sidecar_is_additive_and_streamed(tmp_path) -> No
     )
     compared: list[dict[str, str]] = []
     failures = pin_failures(
-        [], pins, compilation_comparisons=rows, comparisons=compared
+        [],
+        pins,
+        compilation_comparisons=rows,
+        observations=context.observations,
+        comparisons=compared,
     )
     assert len(compared) == 2
     assert [row["within_pin_band"] for row in compared] == ["true", "false"]
@@ -2002,6 +2008,7 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
         [],
         pins,
         compilation_comparisons=iter_compilation_comparisons_jsonl(sidecar),
+        observations=context.observations,
         comparisons=comparisons,
     )
 
@@ -2017,7 +2024,9 @@ def test_real_janaf_rows_join_real_compilation_pins(tmp_path) -> None:
     )
     target_alias = "janaf::Al-096:T=1100::nasa_cea_9::delta_fG_kJ_mol"
     target_pin = next(pin for pin in pins if target_alias in pin.aliases)
-    legacy_failure = pin_failures([], (target_pin,))
+    legacy_failure = pin_failures(
+        [], (target_pin,), observations=context.observations
+    )
     legacy_report = render_score_report(
         [],
         context=context,
@@ -2058,7 +2067,7 @@ def test_real_compilation_pin_score_report_reason_before_sidecar() -> None:
         ]
         if target_alias in record.aliases
     )
-    failures = pin_failures([], (pin,))
+    failures = pin_failures([], (pin,), observations={})
     report = render_score_report(
         [],
         context=_context(),

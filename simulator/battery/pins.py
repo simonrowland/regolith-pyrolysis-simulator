@@ -221,6 +221,8 @@ def pin_failures(
     records: Sequence[PinBandRecord],
     *,
     compilation_comparisons: Iterable[Mapping[str, object]] | None = None,
+    observations: Mapping[str, object] | None = None,
+    resolver=None,
     comparisons: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Check residual pins and optional compilation-comparison sidecar pins.
@@ -232,6 +234,8 @@ def pin_failures(
         records,
         residuals,
         compilation_comparisons=compilation_comparisons,
+        observations=observations,
+        resolver=resolver,
         comparisons=comparisons,
     )
 
@@ -414,6 +418,8 @@ def _pin_failures_from_payloads(
     records: Sequence[PinBandRecord],
     *,
     compilation_comparisons: Iterable[Mapping[str, object]] | None = None,
+    observations: Mapping[str, object] | None = None,
+    resolver=None,
     comparisons: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Check streamed residual payloads without requiring a score rerun."""
@@ -422,6 +428,8 @@ def _pin_failures_from_payloads(
         records,
         rows,
         compilation_comparisons=compilation_comparisons,
+        observations=observations,
+        resolver=resolver,
         comparisons=comparisons,
     )
 
@@ -431,11 +439,16 @@ def _pin_failures_from_live(
     rows: Iterable[Residual | Mapping[str, object]],
     *,
     compilation_comparisons: Iterable[Mapping[str, object]] | None = None,
+    observations: Mapping[str, object] | None = None,
+    resolver=None,
     comparisons: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
     """Join pins by reference, quantity, and their typed comparison channel."""
 
-    from simulator.battery.reality_panel import partition_panel_rows
+    from simulator.battery.reality_panel import (
+        _build_identity_resolver,
+        partition_panel_rows,
+    )
     from simulator.battery.score import _residual_key_parts
 
     comparison_rows = (
@@ -443,9 +456,87 @@ def _pin_failures_from_live(
         if compilation_comparisons is None
         else tuple(compilation_comparisons)
     )
-    records, _held_out_records = partition_panel_rows(
-        records, comparison_rows=comparison_rows
+    identity_resolver = resolver or _build_identity_resolver(
+        observations, comparison_rows=comparison_rows
     )
+    residual_rows = tuple(rows)
+    if comparison_rows is None:
+        public_comparisons = ()
+        held_out_comparisons = ()
+    else:
+        public_comparisons, held_out_comparisons = partition_panel_rows(
+            comparison_rows, resolver=identity_resolver
+        )
+    public_residuals, held_out_residuals = partition_panel_rows(
+        residual_rows, resolver=identity_resolver
+    )
+
+    def pin_keys(record: PinBandRecord) -> frozenset[str]:
+        keys = {key for key in (record.key, *record.aliases, record.old_key) if key}
+        keys.update(
+            canonical
+            for key in tuple(keys)
+            if (canonical := _pin_comparison_key(key)) is not None
+        )
+        return frozenset(keys)
+
+    def pin_details(
+        record: PinBandRecord,
+    ) -> tuple[frozenset[str], Quantity | None, str | None, Engine | None]:
+        parsed = _residual_key_parts(record.key)
+        if parsed is not None:
+            _reference, quantity_token, _rail, channel = parsed
+            try:
+                quantity = Quantity(quantity_token)
+            except ValueError:
+                quantity = None
+        else:
+            quantity = None
+            channel = record.key.rsplit("::", 1)[-1] if "::" in record.key else None
+        return (
+            frozenset(_pin_reference_identities(record)),
+            quantity,
+            channel,
+            _pin_channel_engine(channel),
+        )
+
+    def pin_is_held_out(record: PinBandRecord) -> bool:
+        references, quantity, channel, engine = pin_details(record)
+        if identity_resolver.is_held_out(record) or any(
+            identity_resolver.is_held_out({"reference": reference})
+            for reference in references
+        ):
+            return True
+        keys = pin_keys(record)
+        comparison_engine = _pin_compilation_engine(channel)
+        for comparison in held_out_comparisons:
+            live = _pin_live_comparison(comparison)
+            if live is None:
+                continue
+            live_keys = {live.key}
+            canonical = _pin_comparison_key(live.key)
+            if canonical:
+                live_keys.add(canonical)
+            if live_keys.intersection(keys) or (
+                comparison_engine is not None
+                and quantity is live.quantity
+                and comparison_engine is live.engine
+                and live.reference in references
+            ):
+                return True
+        for row in held_out_residuals:
+            live = _pin_live_residual(row)
+            if live is None:
+                continue
+            if live.key in keys or (
+                live.reference in references
+                and (quantity is None or live.quantity is quantity)
+                and (engine is None or live.engine is engine)
+            ):
+                return True
+        return False
+
+    records = tuple(record for record in records if not pin_is_held_out(record))
     pins: list[
         tuple[
             PinBandRecord,
@@ -494,7 +585,7 @@ def _pin_failures_from_live(
     ] = {}
     by_comparison_key: dict[str, list[_PinLiveComparison]] = {}
     by_comparison_reference: dict[str, int] = {}
-    for row in rows:
+    for row in public_residuals:
         live = _pin_live_residual(row)
         if live is None:
             continue
@@ -508,9 +599,6 @@ def _pin_failures_from_live(
         by_identity.setdefault((live.reference, live.quantity, live.engine), []).append(live)
 
     if comparison_rows is not None:
-        public_comparisons, _held_out_comparisons = partition_panel_rows(
-            comparison_rows, comparison_rows=comparison_rows
-        )
         for row in public_comparisons:
             live = _pin_live_comparison(row)
             if live is None:

@@ -1252,7 +1252,10 @@ def test_uncalibrated_kems_partial_pressure_scores_with_calibration_notice(
     assert all(row["median_dex"] is not None for row in summary_rows)
     assert all(row["rms_dex"] is not None for row in summary_rows)
     report = render_score_report_from_payloads(
-        (payload,), engines=(Engine.INTERNAL_ANALYTICAL,), hostname="test"
+        (payload,),
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        hostname="test",
+        observations={},
     )
     assert "calibration-not-grounded | vapour | internal-analytical | 1" in report
 
@@ -14635,7 +14638,7 @@ def test_missing_live_result_is_coverage_failure() -> None:
         pin_band_value=Decimal("0.01"),
         pin_band_unit="dimensionless",
     )
-    failures = pin_failures([], [record])
+    failures = pin_failures([], [record], observations={})
     assert failures
     assert failures[0]["reason"] == "no_live_residual_for_reference"
 
@@ -14672,6 +14675,7 @@ def test_pin_failures_matches_legacy_channel_by_identity() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1.05"))],
         [_pin_test_record("ellingham")],
+        observations={},
     )
 
     assert failures == []
@@ -14716,6 +14720,7 @@ def test_pin_payloads_match_legacy_channel_by_identity() -> None:
             }
         ],
         [_pin_test_record("ellingham")],
+        observations={},
         comparisons=comparisons,
     )
 
@@ -14737,7 +14742,9 @@ def test_pin_failures_deduplicate_identical_pin_keys() -> None:
     pin = _pin_test_record("internal-analytical")
     pin = replace(pin, aliases=(pin.key,), old_key=pin.key)
 
-    failures = pin_failures([_pin_test_residual(Decimal("1.01"))], [pin])
+    failures = pin_failures(
+        [_pin_test_residual(Decimal("1.01"))], [pin], observations={}
+    )
 
     assert failures == []
 
@@ -14754,6 +14761,7 @@ def test_compilation_pin_join_uses_sidecar_not_engine_residuals() -> None:
             }
         ],
         [_pin_test_record("nasa_cea_9")],
+        observations={},
         compilation_comparisons=[
             {
                 "reference_id": "pin-ref#t1100v1.03",
@@ -14780,13 +14788,14 @@ def test_pin_failures_reports_unmapped_channel() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1"))],
         [_pin_test_record("nasa_cea_vs_ellingham")],
+        observations={},
     )
 
     assert failures[0]["reason"] == "unmapped_pin_channel"
     assert failures[0]["channel"] == "nasa_cea_vs_ellingham"
 
     absent_unmapped_failures = pin_failures(
-        [], [_pin_test_record("nasa_cea_vs_ellingham")]
+        [], [_pin_test_record("nasa_cea_vs_ellingham")], observations={}
     )
     assert absent_unmapped_failures[0]["reason"] == "unmapped_pin_channel"
 
@@ -14800,6 +14809,7 @@ def test_pin_failures_reports_unmapped_channel() -> None:
             }
         ],
         [_pin_test_record("nasa_cea_vs_ellingham")],
+        observations={},
     )
     assert exact_key_failures[0]["reason"] == "unmapped_pin_channel"
 
@@ -14820,6 +14830,7 @@ def test_pin_failures_reports_ambiguous_matches() -> None:
     failures = pin_failures(
         [],
         [_pin_test_record("ellingham")],
+        observations={},
         compilation_comparisons=sidecar_rows,
     )
 
@@ -14831,6 +14842,7 @@ def test_pin_failures_rejects_outside_band_live_value() -> None:
     failures = pin_failures(
         [_pin_test_residual(Decimal("1.051"))],
         [_pin_test_record("ellingham")],
+        observations={},
     )
 
     assert failures[0]["reason"] == "outside_pin_band"
@@ -15212,9 +15224,16 @@ def test_streamed_scoring_is_byte_identical_to_legacy_fixture(
         centre=Decimal("0"),
         pin_band_value=Decimal("0.1"),
     )
-    old_pin_failures = pin_failures(legacy_residuals, (pin,))
+    old_pin_failures = pin_failures(
+        legacy_residuals, (pin,), observations=context.observations
+    )
     assert old_pin_failures[0]["reason"] == "outside_pin_band"
-    assert _pin_failures_from_payloads(payloads, (pin,)) == old_pin_failures
+    assert (
+        _pin_failures_from_payloads(
+            payloads, (pin,), observations=context.observations
+        )
+        == old_pin_failures
+    )
 
     legacy_summary = tmp_path / "legacy-summary.json"
     streamed_summary = tmp_path / "streamed-summary.json"
@@ -16177,6 +16196,7 @@ def test_score_report_from_payloads_surfaces_mismatch_warning() -> None:
         hostname="test",
         store_stamp=recorded,
         mismatch_warning=warning,
+        observations={},
     )
     assert "This report measured store `bbb222ddd`" in report
     assert "Warning:" in report
@@ -16188,6 +16208,7 @@ def test_score_report_from_payloads_surfaces_mismatch_warning() -> None:
         hostname="test",
         store_stamp=live,
         mismatch_warning=None,
+        observations={},
     )
     assert "This report measured store `aaa111ccc`" in silent
     assert "Warning:" not in silent
@@ -16218,6 +16239,7 @@ def test_unstamped_ledger_report_is_unknown_provenance() -> None:
         hostname="test",
         store_stamp=None,
         mismatch_warning=warning,
+        observations={},
     )
     assert "The measuring store for this ledger is unknown" in report
     assert "This report measured store" not in report
@@ -16230,6 +16252,7 @@ def test_unstamped_ledger_report_is_unknown_provenance() -> None:
         hostname="test",
         store_stamp=None,
         mismatch_warning=None,
+        observations={},
     )
     assert "The measuring store for this ledger is unknown" in quiet
     assert "This report measured store" not in quiet
@@ -21010,7 +21033,10 @@ def test_allibert_solid_activity_fusion_conversion_is_diagnostic_only(
         )
     ] == [(FLAGGED_STRATUM_REFERENCE_CONVERTED_VIA_FUSION, 1)]
     report = render_score_report_from_payloads(
-        (payload,), engines=(Engine.OPENIMCC,), hostname="test"
+        (payload,),
+        engines=(Engine.OPENIMCC,),
+        hostname="test",
+        observations={},
     )
     assert (
         f"| {residual.rail.value} | {Engine.OPENIMCC.value} | "

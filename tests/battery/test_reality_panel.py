@@ -114,6 +114,7 @@ def test_score_report_shows_panel_aggregates_and_refusal_counts_only() -> None:
         rows,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         hostname="test",
+        observations={},
     )
     panel_section = report.split("## Reality panel: reality-panel-v1", 1)[1].split(
         "## Flagged strata", 1
@@ -157,6 +158,7 @@ def test_score_report_never_repeats_an_independent_proxy_value() -> None:
         rows,
         engines=(Engine.INTERNAL_ANALYTICAL,),
         hostname="test",
+        observations={},
     )
     legacy = _render_score_report_from_payloads_legacy(
         rows,

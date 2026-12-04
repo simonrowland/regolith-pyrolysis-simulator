@@ -1048,7 +1048,10 @@ def test_jsonl_sort_preserves_append_order_for_tied_rows(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setattr("simulator.battery.score._ScorePayloadAccumulator", _SortAggregate)
-    stream = _ResidualJsonlStream(tmp_path / "tied.jsonl")
+    context = _worker_fixture()
+    stream = _ResidualJsonlStream(
+        tmp_path / "tied.jsonl", observations=context.observations
+    )
     stream.selected_reference_ids.update({"observation-1", "selected-without-row"})
     try:
         payloads = [
@@ -1072,7 +1075,7 @@ def test_jsonl_sort_preserves_append_order_for_tied_rows(
                 json.dumps(payload, sort_keys=True, separators=(",", ":")).encode()
             )
         stream.finalize(
-            context=_worker_fixture(),
+            context=context,
             engines=(Engine.INTERNAL_ANALYTICAL, Engine.VAPOROCK),
         )
         assert stream.report_aggregate.tier_accumulator.selected == {
@@ -1101,7 +1104,10 @@ def test_jsonl_sort_restores_serial_order_after_engine_shard_merge(
     tmp_path: Path, monkeypatch
 ) -> None:
     monkeypatch.setattr("simulator.battery.score._ScorePayloadAccumulator", _SortAggregate)
-    stream = _ResidualJsonlStream(tmp_path / "sharded-ties.jsonl")
+    context = _worker_fixture()
+    stream = _ResidualJsonlStream(
+        tmp_path / "sharded-ties.jsonl", observations=context.observations
+    )
     stream.selected_reference_ids.update({"observation-1", "selected-without-row"})
     try:
         merged_shard_rows = (
@@ -1123,7 +1129,7 @@ def test_jsonl_sort_restores_serial_order_after_engine_shard_merge(
                 sort_order=serial_order,
             )
         stream.finalize(
-            context=_worker_fixture(),
+            context=context,
             engines=(Engine.INTERNAL_ANALYTICAL, Engine.VAPOROCK),
         )
         assert stream.report_aggregate.tier_accumulator.selected == {

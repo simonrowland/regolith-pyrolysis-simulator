@@ -67,6 +67,7 @@ from simulator.battery.score import (  # noqa: E402
     measured_engine_rail_records,
 )
 from simulator.battery.reality_panel import (  # noqa: E402
+    _build_identity_resolver,
     _write_reality_panel_report_for_ledger,
     decide_reality_panel,
     load_reality_panel_report,
@@ -760,9 +761,12 @@ def main(argv: list[str] | None = None) -> int:
             if compilation_comparisons_path.is_file()
             else ()
         )
+        resolver = _build_identity_resolver(
+            context.observations, comparison_rows=comparison_rows
+        )
         public_inputs, _held_out_inputs = partition_panel_rows(
             (*payloads, *old_rows, *comparison_rows),
-            observations=context.observations,
+            resolver=resolver,
         )
         public_ids = {id(row) for row in public_inputs}
         public_payloads = tuple(row for row in payloads if id(row) in public_ids)
@@ -770,12 +774,13 @@ def main(argv: list[str] | None = None) -> int:
         public_comparison_rows = tuple(
             row for row in comparison_rows if id(row) in public_ids
         )
-        report_observations = public_observations(context.observations)
+        report_observations = public_observations(
+            context.observations, resolver=resolver
+        )
         panel_path = args.root / "data" / "battery" / "reality-panels.json"
         reality_panel = decide_reality_panel(
             payloads,
-            observations=context.observations,
-            comparison_rows=comparison_rows,
+            resolver=resolver,
             scope_rows=(*payloads, *old_rows, *comparison_rows),
             sidecar_path=panel_path,
         )
@@ -790,13 +795,11 @@ def main(argv: list[str] | None = None) -> int:
         if pins_file.is_file():
             loaded = load_pins(pins_file)
             key_map = loaded["key_map"]
-            public_pins, _held_out_pins = partition_panel_rows(
-                loaded["pin_band_records"], observations=context.observations
-            )
             failures = _pin_failures_from_payloads(
-                public_payloads,
-                public_pins,
-                compilation_comparisons=iter(public_comparison_rows),
+                payloads,
+                loaded["pin_band_records"],
+                compilation_comparisons=comparison_rows,
+                resolver=resolver,
             )
         diffs, unmapped = status_diff_rows(
             old_rows=public_old_rows,
@@ -966,66 +969,71 @@ def main(argv: list[str] | None = None) -> int:
     key_map: dict[str, str] = {}
     scored = report_aggregate.scored_count
     try:
-        compilation_context = replace(
-            context,
-            observations=public_observations(context.observations) or {},
-        )
-        _write_compilation_comparisons_jsonl(
-            compilation_context,
-            compilation_comparisons_partial_path,
-            engines=engines,
-            invoke_pure_phase=not studio_routed,
-            work_id=args.work,
-            rail=rail,
-            **(
-                {"observation_filter": compilation_filter}
-                if compilation_filter is not None
-                else {}
-            ),
-        )
-        if studio_comparisons_path is not None:
-            try:
-                with compilation_comparisons_partial_path.open(
-                    "a", encoding="utf-8"
-                ) as stream:
-                    studio_rows = tuple(
-                        iter_compilation_comparisons_jsonl(studio_comparisons_path)
-                    )
-                    public_studio_rows, _held_out_studio_rows = partition_panel_rows(
-                        studio_rows, observations=context.observations
-                    )
-                    for row in public_studio_rows:
-                        channel = row.get("comparison_channel")
-                        if not isinstance(channel, str) or not channel.startswith(
-                            "nasa9_fit:"
-                        ):
-                            continue
-                        stream.write(
-                            json.dumps(
-                                row,
-                                sort_keys=True,
-                                ensure_ascii=False,
-                                separators=(",", ":"),
-                            )
-                            + "\n"
-                        )
-            finally:
-                studio_comparisons_path.unlink(missing_ok=True)
-        if pins_file.is_file():
-            loaded = load_pins(pins_file)
-            key_map = loaded["key_map"]
-            public_pins, _held_out_pins = partition_panel_rows(
-                loaded["pin_band_records"], observations=context.observations
-            )
-            failures = _pin_failures_from_payloads(
-                payloads,
-                public_pins,
-                compilation_comparisons=iter_compilation_comparisons_jsonl(
-                    compilation_comparisons_partial_path
+        with tempfile.TemporaryDirectory(prefix="battery-pin-evidence-") as evidence_dir:
+            full_comparisons_path = Path(evidence_dir) / "compilation-comparisons.jsonl"
+            _write_compilation_comparisons_jsonl(
+                context,
+                full_comparisons_path,
+                engines=engines,
+                invoke_pure_phase=not studio_routed,
+                work_id=args.work,
+                rail=rail,
+                **(
+                    {"observation_filter": compilation_filter}
+                    if compilation_filter is not None
+                    else {}
                 ),
             )
+            full_comparison_rows = tuple(
+                iter_compilation_comparisons_jsonl(full_comparisons_path)
+            )
+            if studio_comparisons_path is not None:
+                try:
+                    full_comparison_rows += tuple(
+                        row
+                        for row in iter_compilation_comparisons_jsonl(
+                            studio_comparisons_path
+                        )
+                        if str(row.get("comparison_channel") or "").startswith(
+                            "nasa9_fit:"
+                        )
+                    )
+                finally:
+                    studio_comparisons_path.unlink(missing_ok=True)
+            resolver = _build_identity_resolver(
+                context.observations, comparison_rows=full_comparison_rows
+            )
+            full_residual_rows = (
+                *tuple(payloads),
+                *metadata.held_out_panel_rows,
+            )
+            if pins_file.is_file():
+                loaded = load_pins(pins_file)
+                key_map = loaded["key_map"]
+                failures = _pin_failures_from_payloads(
+                    full_residual_rows,
+                    loaded["pin_band_records"],
+                    compilation_comparisons=full_comparison_rows,
+                    resolver=resolver,
+                )
+            public_comparisons, _held_out_comparisons = partition_panel_rows(
+                full_comparison_rows, resolver=resolver
+            )
+            compilation_comparisons_partial_path.write_text(
+                "".join(
+                    json.dumps(
+                        row,
+                        sort_keys=True,
+                        ensure_ascii=False,
+                        separators=(",", ":"),
+                    )
+                    + "\n"
+                    for row in public_comparisons
+                ),
+                encoding="utf-8",
+            )
         old_rows, _held_out_legacy_rows = partition_panel_rows(
-            load_legacy_score_rows(args.root), observations=context.observations
+            load_legacy_score_rows(args.root), resolver=resolver
         )
         diffs, unmapped = status_diff_rows(
             old_rows=old_rows,
@@ -1044,6 +1052,7 @@ def main(argv: list[str] | None = None) -> int:
             _aggregate=report_aggregate,
             shard_failures=metadata.shard_failures,
             _rows_are_public=True,
+            resolver=resolver,
         )
         report = format_nasa9_fit_comparison_stratum(
             report,
