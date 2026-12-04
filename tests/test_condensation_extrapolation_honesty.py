@@ -528,12 +528,23 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     if hours == 24:
         assert not any(record.get("refusal_type") == "DepositionInputRefusal"
                        for records in refused.values() for record in records.values())
-        transport = wall["evaporation_transport_notices_by_species"]
-        assert transport["SiO"]["evaporation"]["authority_level"] == "extrapolated"
-        assert "Kn < 0.01" in transport["SiO"]["evaporation"]["model_domain"]
-        # b-858 restores the sourced Svehla Si Lennard-Jones row (t-1369), so
-        # this channel is a flagged prediction rather than a missing-input refusal.
-        assert transport["Si"]["evaporation"]["authority_level"] == "extrapolated"
+        # b-1338 fold19. Green 13c95d7bb0 hour 24 published SiO and Si
+        # evaporation-transport notices: Kn 0.03196915747572041, regime
+        # transitional, overhead 100 Pa, carrier O2, pipe 0.02 m. SiO had
+        # no series row. This tip publishes the hour in the viscous band:
+        # condenser Kn 0.0020518342846288008 at 14.927926160987814 mbar,
+        # carrier Ar. That total is max(transport pressure, the
+        # surface-partial sum) since 90a557886e. SiO's series row is in
+        # the same certified band (Kn 0.002356125438117076 < 0.01,
+        # P_eq 180.645 Pa, P_bulk 0). Si's series Kn is that same
+        # value. The film floor is the 13 mbar schedule. A viscous
+        # hour publishes no extrapolation notice.
+        hour = document["per_hour_summary"][-1]
+        assert hour["regime"] == "viscous"
+        assert hour["Kn"] < 0.01
+        transport = wall.get("evaporation_transport_notices_by_species", {})
+        assert "SiO" not in transport
+        assert "Si" not in transport
     pareto = document["run_metadata"]["pressure_coating_pareto_diagnostic"]["by_species"]
     assert pareto["Mg"]["authority_level"] == "extrapolated"
     # Na is in the latest series (P_eq 187.1518650743654 Pa, P_bulk 0)
@@ -554,8 +565,8 @@ def test_predict_flag_rh03_recipe_completes_with_public_flags(hours):
     assert pareto["Al2"]["status"] == "unavailable"
     assert pareto["SiO"]["vapour_pressure_extrapolation_notice"]["authority_level"] == "extrapolated"
     if hours == 24:
-        assert pareto["SiO"]["evaporation_transport_notices"] == transport["SiO"]
-        assert pareto["Si"]["evaporation_transport_notices"] == transport["Si"]
+        assert "evaporation_transport_notices" not in pareto["SiO"]
+        assert "evaporation_transport_notices" not in pareto["Si"]
 
 
 @pytest.mark.parametrize("all_missing", [False, True], ids=["partial", "all"])

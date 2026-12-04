@@ -1032,15 +1032,17 @@ def _wall_deposit_authority_payload(
         payload["authority_level"] = "extrapolated"
         payload["message"] += " Wall saturation includes EXTRAPOLATED quantities; source bands and reasons remain attached."
     # None: transport was not published. {} : transport ran and no species
-    # needed a notice (b-1338 fold18). Only a non-empty map is an
-    # extrapolation; an empty map must not change authority.
-    if evaporation_transport_notices_by_species is not None:
+    # needed a notice. The in-memory notice still carries that empty map
+    # (b-1338 fold18). Only a non-empty map is an extrapolation. An empty
+    # map is not part of the coating diagnostic's default output
+    # (b-1338 fold19): writing the key changed those bytes with no new
+    # species notice. A non-empty map stays on this payload.
+    if evaporation_transport_notices_by_species:
         payload["evaporation_transport_notices_by_species"] = _plain_mapping(
             evaporation_transport_notices_by_species
         )
-        if evaporation_transport_notices_by_species:
-            payload["authority_level"] = "extrapolated"
-            payload["message"] += " Evaporation transport includes EXTRAPOLATED or unavailable channels; source domains and reasons remain attached."
+        payload["authority_level"] = "extrapolated"
+        payload["message"] += " Evaporation transport includes EXTRAPOLATED or unavailable channels; source domains and reasons remain attached."
     if surface_geometry_provenance:
         payload["surface_geometry_provenance"] = _plain_mapping(
             surface_geometry_provenance)
