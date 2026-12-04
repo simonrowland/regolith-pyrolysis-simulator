@@ -114,10 +114,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000625'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000625'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -234,10 +282,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000838'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000838'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -354,10 +450,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000598'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000598'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=O; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=O; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -846,10 +990,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000000264'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000000264'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -966,10 +1158,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000584'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000584'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -1086,10 +1326,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000487'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000487'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$O_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -1578,10 +1866,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000061'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000061'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -1698,10 +2034,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000557'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000557'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -1818,10 +2202,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000305'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000305'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ca; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -2310,10 +2742,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000000247'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000000247'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -2430,10 +2910,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000183'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000183'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -2550,10 +3078,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000018'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000018'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=CaO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3042,10 +3618,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000000000225'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000000000225'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3162,10 +3786,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000167'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000167'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3282,10 +3954,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000212'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000212'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=Ti; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3774,10 +4494,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000000373'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000000373'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -3894,10 +4662,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000475'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000475'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -4014,10 +4830,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000038'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000038'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=TiO; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -4506,10 +5370,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000805'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000805'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -4626,10 +5538,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000358'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000358'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -4746,10 +5706,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000022'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000022'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$TiO_2$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -5238,10 +6246,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000000000487'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000000000487'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -5358,10 +6414,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000358'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000358'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -5478,10 +6582,58 @@ observations:
         pdf_page_index: 2
         table: '1'
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000774'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000774'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 3
+                published_page: 33
+                pdf_page_index: 2
+                table: '1'
+                note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 3
+          published_page: 33
+          pdf_page_index: 2
+          table: '1'
+          note: row_label=$CaTiO_3$; column_header=Partial pressure  $p_i$ , atm
     output_unit: Pa
     references: []
   provenance:
@@ -6078,10 +7230,62 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000318'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000318'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
@@ -6202,10 +7406,62 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000128'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000128'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
@@ -6326,10 +7582,62 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000505'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000505'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
@@ -6450,10 +7758,62 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000217'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000217'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:
@@ -6574,10 +7934,62 @@ observations:
         section: Conclusions
         note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.
   derivation:
-    relation: species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
+    relation: atm_to_Pa; species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - pdf:shornikov-2025-perovskite-condensation
-    parameters: []
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000255'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000255'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 4
+                published_page: 34
+                pdf_page_index: 3
+                figure: '1'
+                section: Conclusions
+                note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 4
+          published_page: 34
+          pdf_page_index: 3
+          figure: '1'
+          section: Conclusions
+          note: Explicit prose pressure at 2200 K accompanying Fig. 1A; not read from the plotted curve.; panel=A
     output_unit: Pa
     references: []
   provenance:

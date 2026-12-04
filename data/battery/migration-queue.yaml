@@ -180271,7 +180271,7 @@ entries:
       published_page: 721
       pdf_page_index: 8
       table: '3'
-  - observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=10:h=e90a73d3cf60
+  - observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_2p0e6_mass_loss_fraction::T=1573.15:row=10:h=f7cf62dd3250
     locator:
       published_page: 721
       pdf_page_index: 8
@@ -180281,7 +180281,7 @@ entries:
       published_page: 721
       pdf_page_index: 8
       table: '3'
-  - observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=1:h=6e30d452dba2
+  - observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_6p1e6_mass_loss_fraction::T=1573.15:row=1:h=ea833cfbc1a1
     locator:
       published_page: 721
       pdf_page_index: 8
@@ -180291,7 +180291,7 @@ entries:
       published_page: 721
       pdf_page_index: 8
       table: '3'
-  - observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=19:h=ea634b177ac7
+  - observation_id: tachibana-2002-enstatite-evaporation-kinetics::tachibana_2002_table3_h2_7p2e7_mass_loss_fraction::T=1573.15:row=19:h=0ef69d3e8d4e
     locator:
       published_page: 721
       pdf_page_index: 8
@@ -296088,6 +296088,339 @@ entries:
     locator:
       note: extract-level typed absence
       source_path: data/literature/extracts/tsukihashi-1988-na2o-v-nb-mn-ti-partition.yaml
+- work_id: 10.2355/tetsutohagane1955.48.1_8
+  source: data/literature/extracts/sawamura-1962-cao-activity-cao-sio2-mgo-mno.yaml
+  why: declared quantity is unknown; unsupported quantity 'observed_emf'; refusing to pick a number
+  axes:
+  - value
+  observations:
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_reference_bath_483mV
+    locator:
+      page: 1
+      published_page: 8
+      pdf_page_index: 0
+      section: III
+      note: Reference bath against the a_CaO = 1 standard slag.
+- work_id: 10.2355/tetsutohagane1955.48.1_8
+  source: data/literature/extracts/sawamura-1962-cao-activity-cao-sio2-mgo-mno.yaml
+  why: source does not state method
+  axes:
+  - method
+  observations:
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r0p6
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 11 in Table 1.; row=0.6; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r0p7
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 12 in Table 1.; row=0.7; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r0p8
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 13 in Table 1.; row=0.8; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r0p9
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 14 in Table 1.; row=0.9; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r1p0
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 15 in Table 1.; row=1.0; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r1p1
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 16 in Table 1.; row=1.1; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r1p2
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 17 in Table 1.; row=1.2; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r1p3
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 18 in Table 1.; row=1.3; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_10_r1p4
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 19 in Table 1.; row=1.4; column=Al2O3 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r0p6
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 21 in Table 1.; row=0.6; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r0p7
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 22 in Table 1.; row=0.7; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r0p8
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 23 in Table 1.; row=0.8; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r0p9
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 24 in Table 1.; row=0.9; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r1p0
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 25 in Table 1.; row=1.0; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r1p1
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 26 in Table 1.; row=1.1; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r1p2
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 27 in Table 1.; row=1.2; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r1p3
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 28 in Table 1.; row=1.3; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_al2o3_20_r1p4
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 29 in Table 1.; row=1.4; column=Al2O3 20%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_10_r0p6
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 41 in Table 2.; row=0.6; column=MgO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_10_r0p7
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 42 in Table 2.; row=0.7; column=MgO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_10_r0p8
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 43 in Table 2.; row=0.8; column=MgO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_10_r0p9
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 44 in Table 2.; row=0.9; column=MgO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_10_r1p0
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 45 in Table 2.; row=1.0; column=MgO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_10_r1p1
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 46 in Table 2.; row=1.1; column=MgO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_10_r1p2
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 47 in Table 2.; row=1.2; column=MgO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_5_r0p6
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 31 in Table 2.; row=0.6; column=MgO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_5_r0p7
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 32 in Table 2.; row=0.7; column=MgO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_5_r0p8
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 33 in Table 2.; row=0.8; column=MgO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_5_r0p9
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 34 in Table 2.; row=0.9; column=MgO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_5_r1p0
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 35 in Table 2.; row=1.0; column=MgO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_5_r1p1
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 36 in Table 2.; row=1.1; column=MgO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mgo_5_r1p2
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 37 in Table 2.; row=1.2; column=MgO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_10_r0p6
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 61 in Table 3.; row=0.6; column=MnO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_10_r0p8
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 63 in Table 3.; row=0.8; column=MnO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_10_r0p9
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 64 in Table 3.; row=0.9; column=MnO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_10_r1p0
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 65 in Table 3.; row=1.0; column=MnO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_10_r1p2
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 67 in Table 3.; row=1.2; column=MnO 10%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_5_r0p6
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 51 in Table 3.; row=0.6; column=MnO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_5_r0p8
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 53 in Table 3.; row=0.8; column=MnO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_5_r1p0
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 55 in Table 3.; row=1.0; column=MnO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_5_r1p1
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 56 in Table 3.; row=1.1; column=MnO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_a_mno_5_r1p2
+    locator:
+      page: 2
+      published_page: 9
+      pdf_page_index: 1
+      table: '4'
+      note: Joined to analysis sample 57 in Table 3.; row=1.2; column=MnO 5%
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_reference_bath_483mV
+    locator:
+      page: 1
+      published_page: 8
+      pdf_page_index: 0
+      section: III
+      note: Reference bath against the a_CaO = 1 standard slag.
+- work_id: 10.2355/tetsutohagane1955.48.1_8
+  source: data/literature/extracts/sawamura-1962-cao-activity-cao-sio2-mgo-mno.yaml
+  why: unsupported quantity 'observed_emf'
+  axes:
+  - quantity
+  observations:
+  - observation_id: sawamura-1962-cao-activity-cao-sio2-mgo-mno::sawamura_1962_reference_bath_483mV
+    locator:
+      page: 1
+      published_page: 8
+      pdf_page_index: 0
+      section: III
+      note: Reference bath against the a_CaO = 1 standard slag.
 - work_id: 10.2355/tetsutohagane1955.61.15_3050
   source: data/literature/extracts/kems-119-furukawa-1975.yaml
   why: declared quantity is unknown; refusing to pick a number
@@ -615206,6 +615539,180 @@ entries:
     locator:
       note: extract-level typed absence
       source_path: data/literature/extracts/sesko-2022-tum-thesis.yaml
+- work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source: data/literature/extracts/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml
+  why: source does not state method
+  axes:
+  - method
+  observations:
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1500
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0040; column=1500 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1525
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0040; column=1525 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1550
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0040; column=1550 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1575
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0040; column=1575 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1600
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0040; column=1600 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1500
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=00425; column=1500 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1525
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=00425; column=1525 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1550
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=00425; column=1550 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1575
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=00425; column=1575 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1600
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=00425; column=1600 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1525
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0045; column=1525 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1550
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0045; column=1550 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1575
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0045; column=1575 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1600
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0045; column=1600 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00475_1550
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=00475; column=1550 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00475_1575
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=00475; column=1575 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00475_1600
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=00475; column=1600 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0050_1550
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0050; column=1550 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0050_1575
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0050; column=1575 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0050_1600
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=0050; column=1600 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1500
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=Pure beta-cristobalite; column=1500 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1525
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=Pure beta-cristobalite; column=1525 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=Pure beta-cristobalite; column=1550 C
+  - observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+    locator:
+      page: 25
+      published_page: 114
+      pdf_page_index: 24
+      table: '14'
+      note: row=Pure beta-cristobalite; column=1575 C
 - work_id: c83dcf6a1866c9194b324c5559667242c71d5fc45f71200b934e05f0c24a4b3d
   source: data/literature/extracts/kawashima-1984-soda-flux-chemical-sensors.yaml
   why: source T_range_K [1558, 1588]; no midpoint invented
@@ -625193,6 +625700,985 @@ entries:
         100 K of that melting point. The recommended cell is not the arithmetic mean of columns (10), (15), (17), and (19):
         SiO mean 2.2125 against printed 2.23; SiO2 mean 1.78 against printed 1.80; Si2O2 mean 1.58 against printed 1.62. Those
         columns are not linked as parents.; row_label=(Si2O2) 1850–1950; column_header=recommended value'
+- work_id: dbd8f540a8a51d3df59510df46c1cc8630bf360ebdf2ddec531d3bd4b31e0603
+  source: data/literature/extracts/kay-1960-silica-slag-systems-thesis.yaml
+  why: source does not state method
+  axes:
+  - method
+  observations:
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p83_r62_t1449
+    locator:
+      page: 83
+      pdf_page_index: 82
+      table: '10'
+      note: row=62; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p83_r63_t1449
+    locator:
+      page: 83
+      pdf_page_index: 82
+      table: '10'
+      note: row=63; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p83_r64_t1448
+    locator:
+      page: 83
+      pdf_page_index: 82
+      table: '10'
+      note: row=64; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p83_r65_t1448
+    locator:
+      page: 83
+      pdf_page_index: 82
+      table: '10'
+      note: row=65; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p83_r67_t1451
+    locator:
+      page: 83
+      pdf_page_index: 82
+      table: '10'
+      note: row=67; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p83_r68_t1449
+    locator:
+      page: 83
+      pdf_page_index: 82
+      table: '10'
+      note: row=68; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p83_r69_t1449
+    locator:
+      page: 83
+      pdf_page_index: 82
+      table: '10'
+      note: row=69; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p83_r70_t1450
+    locator:
+      page: 83
+      pdf_page_index: 82
+      table: '10'
+      note: row=70; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r62_t1497
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=62; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r63_t1499
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=63; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r64_t1499
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=64; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r65_t1497
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=65; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r66_t1499
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=66; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r67_t1500
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=67; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r68_t1500
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=68; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r69_t1499
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=69; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r70_t1499
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=70; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p84_r71_t1498
+    locator:
+      page: 84
+      pdf_page_index: 83
+      table: '10'
+      note: row=71; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r62_t1547
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=62; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r63_t1549
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=63; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r64_t1548
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=64; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r65_t1548
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=65; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r66_t1548
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=66; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r67_t1549
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=67; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r68_t1549
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=68; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r69_t1548
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=69; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r70_t1549
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=70; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t10_p85_r71_t1549
+    locator:
+      page: 85
+      pdf_page_index: 84
+      table: '10'
+      note: row=71; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r39_t1450
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=39; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r39_t1498
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=39; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r39_t1547
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=39; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r40_t1448
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=40; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r40_t1497
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=40; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r40_t1546
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=40; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r41_t1448
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=41; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r41_t1498
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=41; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r41_t1547
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=41; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r42_t1446
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=42; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r42_t1501
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=42; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r42_t1552
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=42; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r43_t1500
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=43; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r43_t1551
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=43; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r44_t1449
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=44; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r44_t1499
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=44; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r44_t1548
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=44; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r45_t1449
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=45; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r45_t1498
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=45; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r45_t1548
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=45; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r46_t1449
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=46; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r46_t1499
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=46; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r46_t1548
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=46; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r47_t1449
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=47; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r47_t1501
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=47; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t11_p91_r47_t1549
+    locator:
+      page: 91
+      pdf_page_index: 90
+      table: '11'
+      note: row=47; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r13_t1451
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=13; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r13r_t1447
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=13R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r14_t1455
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=14; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r14r_t1452
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=14R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r15_t1455
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=15; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r19_t1449
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=19; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r20_t1451
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=20; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r21_t1448
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=21; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r23_t1447
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=23; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r24_t1452
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: 'Printed as read: pCO 0.436 atm is greater than pSiO+pCO 0.356 atm.; row=24; column=aSiO2'
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r25_t1448
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=25; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r26_t1449
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=26; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r27_t1450
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=27; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r28_t1451
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=28; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r29_t1454
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=29; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r30_t1453
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=30; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r31_t1448
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=31; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r32_t1449
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=32; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r34_t1451
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=34; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r34r_t1451
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=34R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r35_t1448
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=35; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r36_t1450
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=36; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r37_t1449
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=37; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p44_r38_t1450
+    locator:
+      page: 44
+      pdf_page_index: 43
+      table: '3'
+      note: row=38; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r13_t1505
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=13; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r13r_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=13R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r14_t1501
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=14; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r14r_t1498
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=14R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r15_t1503
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: 'Printed as read: CaO 31.6, Al2O3 11.0 and SiO2 48.4 sum to 91.0 wt%. The 1450 C and 1550 C rows of this run print
+        SiO2 58.4.; row=15; column=aSiO2'
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r19_t1506
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=19; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r20_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=20; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r21_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=21; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r22_t1503
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=22; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r23_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=23; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r24_t1498
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=24; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r25_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=25; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r26_t1497
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=26; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r27_t1500
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=27; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r28_t1498
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=28; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r29_t1498
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=29; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r30_t1497
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=30; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r31_t1498
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=31; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r32_t1497
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=32; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r34_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=34; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r34r_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=34R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r35_t1496
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=35; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r36_t1497
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=36; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r37_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=37; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p45_r38_t1499
+    locator:
+      page: 45
+      pdf_page_index: 44
+      table: '3'
+      note: row=38; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r13_t1556
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=13; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r13r_t1558
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=13R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r14_t1555
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=14; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r14r_t1548
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=14R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r15_t1554
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=15; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r19_t1554
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=19; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r20_t1548
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=20; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r21_t1547
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=21; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r23_t1549
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=23; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r24_t1550
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=24; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r25_t1548
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=25; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r26_t1547
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=26; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r27_t1549
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=27; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r28_t1549
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=28; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r29_t1549
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=29; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r30_t1549
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=30; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r31_t1546
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=31; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r32_t1548
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=32; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r34_t1548
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=34; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r34r_t1548
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=34R; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r35_t1547
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=35; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r36_t1548
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=36; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r37_t1549
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=37; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t3_p46_r38_t1549
+    locator:
+      page: 46
+      pdf_page_index: 45
+      table: '3'
+      note: row=38; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r48_t1450
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=48; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r49_t1453
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=49; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r50_t1449
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=50; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r51_t1450
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=51; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r52_t1448
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=52; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r53_t1449
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=53; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r54_t1449
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=54; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r55_t1448
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=55; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p72_r56_t1449
+    locator:
+      page: 72
+      pdf_page_index: 71
+      table: '8'
+      note: row=56; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r48_t1500
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=48; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r49_t1499
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=49; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r50_t1499
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=50; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r51_t1499
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=51; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r52_t1498
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=52; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r53_t1499
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=53; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r54_t1498
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=54; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r55_t1498
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=55; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r56_t1499
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=56; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r57_t1501
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=57; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r58_t1498
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=58; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r59_t1499
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=59; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p73_r60_t1497
+    locator:
+      page: 73
+      pdf_page_index: 72
+      table: '8'
+      note: row=60; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r48_t1547
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=48; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r49_t1549
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=49; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r50_t1549
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=50; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r51_t1548
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=51; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r52_t1548
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=52; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r53_t1548
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=53; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r54_t1548
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=54; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r55_t1548
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=55; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r56_t1550
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=56; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r57_t1549
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=57; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r58_t1548
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=58; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r59_t1549
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=59; column=aSiO2
+  - observation_id: kay-1960-silica-slag-systems-thesis::kay_1960_t8_p74_r60_t1547
+    locator:
+      page: 74
+      pdf_page_index: 73
+      table: '8'
+      note: row=60; column=aSiO2
 - work_id: dbf547080a781f80f8c4a2f51eb58297c98a72debf5c49f210abe603eb4745b7
   source: data/literature/extracts/senior-1992-vacuum-pyrolysis.yaml
   why: extract yielded no observations
@@ -681065,66 +682551,6 @@ entries:
     locator:
       page: 71
       table: '1'
-      note: row=Bas1400C90m
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c0h1_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1200C0h1
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c0h2_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1200C0h2
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c10h_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1200C10h
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c1h_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1200C1h
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c40h_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1200C40h
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1200c4h_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1200C4h
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c0m1_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1400C0m1
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c0m2_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1400C0m2
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c15m_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1400C15m
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c30m_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1400C30m
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c60m_mass_loss
-    locator:
-      page: 9
-      table: S1
-      note: row=Bas1400C60m
-  - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_bas1400c90m_mass_loss
-    locator:
-      page: 9
-      table: S1
       note: row=Bas1400C90m
   - observation_id: zhang-2021-acsesc-si::zhang_si_table_s1_published_weights
     locator:

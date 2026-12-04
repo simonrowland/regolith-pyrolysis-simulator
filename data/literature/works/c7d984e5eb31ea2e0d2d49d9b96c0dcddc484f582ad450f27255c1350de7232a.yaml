@@ -1,0 +1,275 @@
+schema_version: battery_work.v2.1
+work:
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  citation: Chang, Lo Ching & Derge, G. (1947). An electrochemical study of the properties of molten slags of the systems
+    CaO-SiO2 and CaO-Al2O3-SiO2. Transactions of the AIME 172, 90-120.
+  source_ids:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  source_files:
+    corpus_repo: regolith-corpus
+    corpus_commit:
+      tag: value
+      value: 59af9349a1da171d1dee222f54faec43ca457dab
+    files:
+    - asset_id: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+      role: pdf
+      path: raw/chang-derge-1947-trans-aime-172-90-cao-sio2-emf/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.pdf
+      sha256:
+        tag: value
+        value: f3e3a22d51bebea0b28dbb601e532354e692b877cd93cd718b3473c983237196
+    - asset_id: pdftotext:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+      role: pdftotext
+      path: text/chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+      sha256:
+        tag: unknown
+        reason: INDEX does not give text sha256
+    - asset_id: unknown:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+      role: pdftotext
+      path: unknown
+      sha256:
+        tag: unknown
+        reason: INDEX does not give an unmatched-layer asset
+experiments:
+- experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  kind: literature
+  method:
+    tag: value
+    value: emf_cell
+  sample: {}
+  conditions:
+    temperature_K:
+      state:
+        tag: unknown
+        reason: experiment temperature not published
+  pressure_environment:
+    total_pressure_Pa:
+      state:
+        tag: unknown
+        reason: no pressure field under keys chamber_pressure / total_pressure_Pa / total_pressure_atm / P_GPa / pressure_Pa
+          / pressure_pa / pressure_mbar / vacuum_mbar / vacuum_bar / vacuum_during_run_Torr / max_vacuum_Torr / chamber_pressure_bar
+          / chamber_pressure_Pa_about / chamber_pressure_start_mbar / chamber_pressure_run_mbar_about / chamber_pressure_fill_mbar_about
+          / P_test_Torr in this extract
+    sweep_gas:
+      state:
+        tag: unknown
+        reason: no sweep-gas field under keys sweep_gas / carrier_gas / buffer_gas in this extract
+    regime:
+      regime_class:
+        tag: unknown
+        reason: no flow-regime field under keys regime_class / knudsen_number_orifice / knudsen_number_chamber in this extract
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    equation: '14'
+context:
+- observation_id: chang_derge_1947_apparent_key_100mv
+  type: table_context
+  locator:
+    page: 23
+    pdf_page_index: 22
+    published_page: 112
+    table: apparent activity key
+    column: 100 mV
+  units: dimensionless
+  values:
+    emf_mV_as_printed: '100'
+    apparent_activity_as_printed: '0.93'
+    relation_as_printed: Actual cell electromotive force at 1600 C, mV, and the corresponding apparent activity of SiO2 at
+      1600 C, referred to a hypothetical always-pure beta-cristobalite standard.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_apparent_key_100mv
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_apparent_key_125mv
+  type: table_context
+  locator:
+    page: 23
+    pdf_page_index: 22
+    published_page: 112
+    table: apparent activity key
+    column: 125 mV
+  units: dimensionless
+  values:
+    emf_mV_as_printed: '125'
+    apparent_activity_as_printed: '1.27'
+    relation_as_printed: Actual cell electromotive force at 1600 C, mV, and the corresponding apparent activity of SiO2 at
+      1600 C, referred to a hypothetical always-pure beta-cristobalite standard.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_apparent_key_125mv
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_apparent_key_25mv
+  type: table_context
+  locator:
+    page: 23
+    pdf_page_index: 22
+    published_page: 112
+    table: apparent activity key
+    column: 25 mV
+  units: dimensionless
+  values:
+    emf_mV_as_printed: '25'
+    apparent_activity_as_printed: '0.37'
+    relation_as_printed: Actual cell electromotive force at 1600 C, mV, and the corresponding apparent activity of SiO2 at
+      1600 C, referred to a hypothetical always-pure beta-cristobalite standard.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_apparent_key_25mv
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_apparent_key_50mv
+  type: table_context
+  locator:
+    page: 23
+    pdf_page_index: 22
+    published_page: 112
+    table: apparent activity key
+    column: 50 mV
+  units: dimensionless
+  values:
+    emf_mV_as_printed: '50'
+    apparent_activity_as_printed: '0.50'
+    relation_as_printed: Actual cell electromotive force at 1600 C, mV, and the corresponding apparent activity of SiO2 at
+      1600 C, referred to a hypothetical always-pure beta-cristobalite standard.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_apparent_key_50mv
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_apparent_key_75mv
+  type: table_context
+  locator:
+    page: 23
+    pdf_page_index: 22
+    published_page: 112
+    table: apparent activity key
+    column: 75 mV
+  units: dimensionless
+  values:
+    emf_mV_as_printed: '75'
+    apparent_activity_as_printed: '0.67'
+    relation_as_printed: Actual cell electromotive force at 1600 C, mV, and the corresponding apparent activity of SiO2 at
+      1600 C, referred to a hypothetical always-pure beta-cristobalite standard.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_apparent_key_75mv
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_fig28_excluded
+  type: figure_context
+  units: dimensionless
+  locator:
+    page: 22
+    pdf_page_index: 21
+    published_page: 111
+    figure: '28'
+    note: '400 dpi render. Axis calibration: left edge Al2O3 = 0, CaO 20 at the top to 70 at the bottom-left; right edge CaO
+      = 20, SiO2 80 at the top to 30 at the bottom-right; base SiO2 = 30, Al2O3 0 to 50. Contour labels 125, 100, 75, 50 and
+      25 mV sit on that triangle. Station position along each contour was not read to plus or minus 2 wt%, so the five digitized
+      compositions are not stored.'
+  values:
+    digitisation: excluded
+    reason: Independent render check did not place the five stations within plus or minus 2 wt%.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_fig28_excluded
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_t14_beta_cristobalite_1500
+  type: table_context
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1500 C
+  phase: cr
+  units: dimensionless
+  values:
+    quantity: reference_row_not_a_slag
+    activity_as_printed: '0.702'
+    T_C: '1500'
+    exclusion: Printed standard row. Not a molten slag, so it is not an activity observation.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_t14_beta_cristobalite_1500
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_t14_beta_cristobalite_1525
+  type: table_context
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1525 C
+  phase: cr
+  units: dimensionless
+  values:
+    quantity: reference_row_not_a_slag
+    activity_as_printed: '0.770'
+    T_C: '1525'
+    exclusion: Printed standard row. Not a molten slag, so it is not an activity observation.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_t14_beta_cristobalite_1525
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_t14_beta_cristobalite_1550
+  type: table_context
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1550 C
+  phase: cr
+  units: dimensionless
+  values:
+    quantity: reference_row_not_a_slag
+    activity_as_printed: '0.844'
+    T_C: '1550'
+    exclusion: Printed standard row. Not a molten slag, so it is not an activity observation.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_t14_beta_cristobalite_1550
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_t14_beta_cristobalite_1575
+  type: table_context
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1575 C
+  phase: cr
+  units: dimensionless
+  values:
+    quantity: reference_row_not_a_slag
+    activity_as_printed: '0.920'
+    T_C: '1575'
+    exclusion: Printed standard row. Not a molten slag, so it is not an activity observation.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_t14_beta_cristobalite_1575
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2
+- observation_id: chang_derge_1947_t14_beta_cristobalite_1600
+  type: table_context
+  locator:
+    page: 25
+    pdf_page_index: 24
+    published_page: 114
+    table: '14'
+    row: Pure beta-cristobalite
+    column: 1600 C
+  phase: cr
+  units: dimensionless
+  values:
+    quantity: reference_row_not_a_slag
+    activity_as_printed: '1.000'
+    T_C: '1600'
+    exclusion: Printed standard row. Not a molten slag, so it is not an activity observation.
+  context_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::context::chang_derge_1947_t14_beta_cristobalite_1600
+  work_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  species: SiO2

@@ -1,0 +1,5762 @@
+schema_version: battery_observations.v2.1
+sources:
+- data/literature/extracts/chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml
+observations:
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1500
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4166686893414286339662675405'
+        - - SiO2
+          - '0.5833313106585713660337324595'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.8874643874643874643874643875'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1500 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1500
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0040; column=1500 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1500'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1500 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1500 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1500 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4166686893414286339662675405'
+          - - SiO2
+            - '0.5833313106585713660337324595'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1500 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1500 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1500 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1500 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1500 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '40'
+          SiO2: '60'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1500 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1500
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1500
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1525
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1798.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4166686893414286339662675405'
+        - - SiO2
+          - '0.5833313106585713660337324595'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.8376623376623376623376623377'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1525 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1525
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0040; column=1525 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1525'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1798.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1525 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1525'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1525 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1525 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4166686893414286339662675405'
+          - - SiO2
+            - '0.5833313106585713660337324595'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1525 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1525 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1525 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1525 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1525 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '40'
+          SiO2: '60'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1525 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1525
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1525
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1550
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1823.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4166686893414286339662675405'
+        - - SiO2
+          - '0.5833313106585713660337324595'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.7902843601895734597156398104'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1550 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1550
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0040; column=1550 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1823.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1550 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1550'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1550 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1550 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4166686893414286339662675405'
+          - - SiO2
+            - '0.5833313106585713660337324595'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1550 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1550 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1550 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1550 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1550 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '40'
+          SiO2: '60'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1550 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1575
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1848.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4166686893414286339662675405'
+        - - SiO2
+          - '0.5833313106585713660337324595'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.7478260869565217391304347826'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1575 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1575
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0040; column=1575 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1848.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1575 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1575'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1575 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1575 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4166686893414286339662675405'
+          - - SiO2
+            - '0.5833313106585713660337324595'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1575 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1575 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1575 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1575 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1575 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '40'
+          SiO2: '60'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1575 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0040_1600
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4166686893414286339662675405'
+        - - SiO2
+          - '0.5833313106585713660337324595'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.71'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1600 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0040; column=1600 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1873.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1600 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1600'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1600 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1600 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4166686893414286339662675405'
+          - - SiO2
+            - '0.5833313106585713660337324595'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1600 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '40'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1600 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1600 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '60'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1600 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0040; column=1600 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '40'
+          SiO2: '60'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0040; column=1600 C
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1500
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4419431269367795133297768856'
+        - - SiO2
+          - '0.5580568730632204866702231142'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.7763532763532763532763532764'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1500 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1500
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=00425; column=1500 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1500'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1500 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1500 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1500 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4419431269367795133297768856'
+          - - SiO2
+            - '0.5580568730632204866702231142'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1500 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '42.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1500 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1500 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '57.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1500 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1500 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '42.5'
+          SiO2: '57.5'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1500 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1500
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1500
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1525
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1798.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4419431269367795133297768856'
+        - - SiO2
+          - '0.5580568730632204866702231142'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.7285714285714285714285714286'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1525 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1525
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=00425; column=1525 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1525'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1798.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1525 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1525'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1525 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1525 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4419431269367795133297768856'
+          - - SiO2
+            - '0.5580568730632204866702231142'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1525 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '42.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1525 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1525 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '57.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1525 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1525 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '42.5'
+          SiO2: '57.5'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1525 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1525
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1525
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1550
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1823.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4419431269367795133297768856'
+        - - SiO2
+          - '0.5580568730632204866702231142'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.6848341232227488151658767773'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1550 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1550
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=00425; column=1550 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1823.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1550 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1550'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1550 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1550 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4419431269367795133297768856'
+          - - SiO2
+            - '0.5580568730632204866702231142'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1550 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '42.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1550 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1550 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '57.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1550 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1550 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '42.5'
+          SiO2: '57.5'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1550 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1575
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1848.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4419431269367795133297768856'
+        - - SiO2
+          - '0.5580568730632204866702231142'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.6413043478260869565217391304'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1575 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1575
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=00425; column=1575 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1848.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1575 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1575'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1575 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1575 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4419431269367795133297768856'
+          - - SiO2
+            - '0.5580568730632204866702231142'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1575 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '42.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1575 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1575 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '57.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1575 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1575 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '42.5'
+          SiO2: '57.5'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1575 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00425_1600
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4419431269367795133297768856'
+        - - SiO2
+          - '0.5580568730632204866702231142'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.603'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1600 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=00425; column=1600 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1873.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1600 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1600'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1600 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1600 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4419431269367795133297768856'
+          - - SiO2
+            - '0.5580568730632204866702231142'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1600 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '42.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1600 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1600 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '57.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1600 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00425; column=1600 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '42.5'
+          SiO2: '57.5'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00425; column=1600 C
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1525
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1798.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.467130099153934777052960318'
+        - - SiO2
+          - '0.5328699008460652229470396817'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.6571428571428571428571428571'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1525 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1525
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0045; column=1525 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1525'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1798.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1525 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1525'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1525 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1525 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.467130099153934777052960318'
+          - - SiO2
+            - '0.5328699008460652229470396817'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1525 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '45'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1525 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1525 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '55'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1525 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1525 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '45'
+          SiO2: '55'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1525 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1525
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1525
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1550
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1823.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.467130099153934777052960318'
+        - - SiO2
+          - '0.5328699008460652229470396817'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.6078199052132701421800947867'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1550 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1550
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0045; column=1550 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1823.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1550 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1550'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1550 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1550 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.467130099153934777052960318'
+          - - SiO2
+            - '0.5328699008460652229470396817'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1550 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '45'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1550 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1550 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '55'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1550 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1550 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '45'
+          SiO2: '55'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1550 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1575
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1848.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.467130099153934777052960318'
+        - - SiO2
+          - '0.5328699008460652229470396817'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.5630434782608695652173913043'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1575 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1575
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0045; column=1575 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1848.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1575 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1575'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1575 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1575 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.467130099153934777052960318'
+          - - SiO2
+            - '0.5328699008460652229470396817'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1575 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '45'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1575 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1575 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '55'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1575 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1575 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '45'
+          SiO2: '55'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1575 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0045_1600
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.467130099153934777052960318'
+        - - SiO2
+          - '0.5328699008460652229470396817'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.527'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1600 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0045; column=1600 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1873.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1600 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1600'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1600 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1600 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.467130099153934777052960318'
+          - - SiO2
+            - '0.5328699008460652229470396817'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1600 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '45'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1600 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1600 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '55'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1600 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0045; column=1600 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '45'
+          SiO2: '55'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0045; column=1600 C
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00475_1550
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1823.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4922300592360966561296052768'
+        - - SiO2
+          - '0.5077699407639033438703947234'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.595971563981042654028436019'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1550 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00475_1550
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=00475; column=1550 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1823.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1550 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1550'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1550 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1550 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4922300592360966561296052768'
+          - - SiO2
+            - '0.5077699407639033438703947234'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1550 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '47.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1550 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1550 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '52.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1550 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1550 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '47.5'
+          SiO2: '52.5'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1550 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00475_1575
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1848.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4922300592360966561296052768'
+        - - SiO2
+          - '0.5077699407639033438703947234'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.55'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1575 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00475_1575
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=00475; column=1575 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1848.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1575 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1575'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1575 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1575 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4922300592360966561296052768'
+          - - SiO2
+            - '0.5077699407639033438703947234'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1575 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '47.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1575 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1575 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '52.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1575 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1575 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '47.5'
+          SiO2: '52.5'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1575 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_00475_1600
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.4922300592360966561296052768'
+        - - SiO2
+          - '0.5077699407639033438703947234'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.509'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1600 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=00475; column=1600 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1873.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1600 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1600'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1600 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1600 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.4922300592360966561296052768'
+          - - SiO2
+            - '0.5077699407639033438703947234'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1600 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '47.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1600 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1600 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '52.5'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1600 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=00475; column=1600 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '47.5'
+          SiO2: '52.5'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=00475; column=1600 C
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0050_1550
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1823.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5172434573002754598293966383'
+        - - SiO2
+          - '0.4827565426997245401706033618'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.4028436018957345971563981043'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1550 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0050_1550
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0050; column=1550 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1550'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1823.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1550 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1550'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1550 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1550 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5172434573002754598293966383'
+          - - SiO2
+            - '0.4827565426997245401706033618'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1550 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '50'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1550 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1550 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1550 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1550 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '50'
+          SiO2: '50'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1550 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0050_1575
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1848.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5172434573002754598293966383'
+        - - SiO2
+          - '0.4827565426997245401706033618'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.3663043478260869565217391304'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_reduced
+    original_method_class: measured_reduced
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1575 C
+  notices:
+  - kind: source_disagreement
+    affected_quantities:
+    - activity
+    reason: 'source_flagged_less_reliable: flag=activity_reference_temperature_assumed'
+    origin: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0050_1575
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0050; column=1575 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1575'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1848.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1575 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1575'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1575 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1575 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5172434573002754598293966383'
+          - - SiO2
+            - '0.4827565426997245401706033618'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1575 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '50'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1575 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1575 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1575 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1575 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '50'
+          SiO2: '50'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1575 C
+  derived_from:
+  - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+  derivation:
+    relation: a(T) = a_printed / a_pure_beta_cristobalite(T)
+    inputs:
+    - chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+    parameters: []
+    output_unit: dimensionless
+    references: []
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_0050_1600
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: l
+      polymorph:
+        tag: not_applicable
+        reason: not crystal
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1873.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: value
+      value:
+        convention: raoultian_pure_endmember
+        endmember:
+          formula: SiO2
+          phase:
+            tag: value
+            value: cr
+          polymorph:
+            tag: value
+            value: cristobalite_high
+          charge:
+            tag: value
+            value: 0
+        component_basis: SiO2
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: value
+      value:
+        basis: printed_oxides
+        components:
+        - - CaO
+          - '0.5172434573002754598293966383'
+        - - SiO2
+          - '0.4827565426997245401706033618'
+        amount_basis: mole_fraction
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: No explicit total pressure for this point.
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.334'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: admitted
+    reason: source admission_status=admitted
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1600 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=0050; column=1600 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    T_C:
+      state:
+        tag: value
+        value: '1600'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    fO2_Pa:
+      state:
+        tag: unknown
+        reason: No numerical oxygen fugacity for this point.
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+    temperature_K:
+      state:
+        tag: value
+        value: '1873.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1600 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1600'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1600 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1600 C
+        output_unit: K
+        references: []
+    composition:
+      state:
+        tag: value
+        value:
+          basis: printed_oxides
+          components:
+          - - CaO
+            - '0.5172434573002754598293966383'
+          - - SiO2
+            - '0.4827565426997245401706033618'
+          amount_basis: mole_fraction
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1600 C
+      inference:
+        relation: wt_pct_to_mole_fraction
+        inputs:
+        - x_i = (w_i / M_i) / Σ_j (w_j / M_j)
+        - original_unit=wt_pct
+        parameters:
+        - - original_CaO_wt_pct
+          - state:
+              tag: value
+              value: '50'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1600 C
+        - - M_CaO_g_mol
+          - state:
+              tag: value
+              value: '56.077000000000005'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1600 C
+        - - original_SiO2_wt_pct
+          - state:
+              tag: value
+              value: '50'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1600 C
+        - - M_SiO2_g_mol
+          - state:
+              tag: value
+              value: '60.083'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=0050; column=1600 C
+        output_unit: mole_fraction
+        references: []
+    printed_composition:
+      state:
+        tag: value
+        value:
+          CaO: '50'
+          SiO2: '50'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=0050; column=1600 C
+  provenance:
+    printed_phase: l
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1500
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: source does not state polymorph
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1773.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: unknown
+      reason: no reference_state mapped from source
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.702'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: rejected
+    reason: Printed pure beta-cristobalite Table 14 cell at this temperature, relative to pure beta-cristobalite at 1600 C.
+      Divisor for slag a(T), not a slag activity.
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=Pure beta-cristobalite; column=1500 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=Pure beta-cristobalite; column=1500 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1773.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=Pure beta-cristobalite; column=1500 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1500'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=Pure beta-cristobalite; column=1500 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=Pure beta-cristobalite; column=1500 C
+        output_unit: K
+        references: []
+  provenance:
+    printed_phase: cr
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1525
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: source does not state polymorph
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1798.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: unknown
+      reason: no reference_state mapped from source
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.77'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: rejected
+    reason: Printed pure beta-cristobalite Table 14 cell at this temperature, relative to pure beta-cristobalite at 1600 C.
+      Divisor for slag a(T), not a slag activity.
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=Pure beta-cristobalite; column=1525 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=Pure beta-cristobalite; column=1525 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1798.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=Pure beta-cristobalite; column=1525 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1525'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=Pure beta-cristobalite; column=1525 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=Pure beta-cristobalite; column=1525 C
+        output_unit: K
+        references: []
+  provenance:
+    printed_phase: cr
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1550
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: source does not state polymorph
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1823.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: unknown
+      reason: no reference_state mapped from source
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.844'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: rejected
+    reason: Printed pure beta-cristobalite Table 14 cell at this temperature, relative to pure beta-cristobalite at 1600 C.
+      Divisor for slag a(T), not a slag activity.
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=Pure beta-cristobalite; column=1550 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=Pure beta-cristobalite; column=1550 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1823.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=Pure beta-cristobalite; column=1550 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1550'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=Pure beta-cristobalite; column=1550 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=Pure beta-cristobalite; column=1550 C
+        output_unit: K
+        references: []
+  provenance:
+    printed_phase: cr
+- observation_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf::chang_derge_1947_t14_pure_divisor_1575
+  experiment_id: c7d984e5eb31ea2e0d2d49d9b96c0dcddc484f582ad450f27255c1350de7232a::experiment::chang_derge_1947_cao_sio2_cell
+  identity:
+    quantity:
+      tag: value
+      value: activity
+    species:
+      formula: SiO2
+      phase:
+        tag: value
+        value: cr
+      polymorph:
+        tag: unknown
+        reason: source does not state polymorph
+        rejection_kind: omitted
+      charge:
+        tag: value
+        value: 0
+    subtype:
+      tag: not_applicable
+      reason: profile activity does not use subtype
+    per:
+      tag: value
+      value: dimensionless
+    temperature_K:
+      tag: value
+      value: '1848.15'
+    standard_pressure_Pa:
+      tag: not_applicable
+      reason: profile activity does not use standard_pressure_Pa
+    reaction:
+      tag: not_applicable
+      reason: profile activity does not use reaction
+    formation_elements:
+      tag: not_applicable
+      reason: profile activity does not use formation_elements
+    reference_state:
+      tag: unknown
+      reason: no reference_state mapped from source
+    reservoir:
+      tag: not_applicable
+      reason: profile activity does not use reservoir
+    composition:
+      tag: unknown
+      reason: no composition mapped from source
+    fO2_Pa:
+      tag: unknown
+      reason: no fO2_Pa mapped from source
+    total_pressure_Pa:
+      tag: unknown
+      reason: no total_pressure_Pa mapped from source
+    sweep_gas:
+      tag: not_applicable
+      reason: profile activity does not use sweep_gas
+    exposure:
+      tag: not_applicable
+      reason: profile activity does not use exposure
+    sample_mass_kg:
+      tag: not_applicable
+      reason: profile activity does not use sample_mass_kg
+    wall:
+      tag: not_applicable
+      reason: profile activity does not use wall
+  value:
+    kind: point
+    point: '0.92'
+    approximate: false
+  uncertainty:
+    kind: none
+  evidence:
+    class:
+      tag: value
+      value: measured_direct
+    original_method_class: measured_direct
+  admission:
+    status: rejected
+    reason: Printed pure beta-cristobalite Table 14 cell at this temperature, relative to pure beta-cristobalite at 1600 C.
+      Divisor for slag a(T), not a slag activity.
+    decided_by:
+      worker: w1204t2019
+      date: '2026-12-04'
+      evidence:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=Pure beta-cristobalite; column=1575 C
+  notices: []
+  source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  locator:
+    page: 25
+    published_page: 114
+    pdf_page_index: 24
+    table: '14'
+    note: row=Pure beta-cristobalite; column=1575 C
+  read_from: pdf:chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+  point_conditions:
+    temperature_K:
+      state:
+        tag: value
+        value: '1848.15'
+      locator:
+        page: 25
+        published_page: 114
+        pdf_page_index: 24
+        table: '14'
+        note: row=Pure beta-cristobalite; column=1575 C
+      inference:
+        relation: celsius_to_kelvin
+        inputs:
+        - T_K = T_C + 273.15
+        - original_unit=C
+        parameters:
+        - - original
+          - state:
+              tag: value
+              value: '1575'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=Pure beta-cristobalite; column=1575 C
+        - - factor
+          - state:
+              tag: value
+              value: '273.15'
+            locator:
+              page: 25
+              published_page: 114
+              pdf_page_index: 24
+              table: '14'
+              note: row=Pure beta-cristobalite; column=1575 C
+        output_unit: K
+        references: []
+  provenance:
+    printed_phase: cr

@@ -133,6 +133,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_Al2O row at 1933 K; scale p_Al2O × 10^9 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000021'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al2O row at 1933 K; scale p_Al2O × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000021'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al2O row at 1933 K; scale p_Al2O × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al2O row at 1933 K; scale p_Al2O × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al2O row at 1933 K; scale p_Al2O × 10^9 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_al2o_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -264,6 +319,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_Al2O row at 1983 K; scale p_Al2O × 10^9 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000447'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al2O row at 1983 K; scale p_Al2O × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000447'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al2O row at 1983 K; scale p_Al2O × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al2O row at 1983 K; scale p_Al2O × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al2O row at 1983 K; scale p_Al2O × 10^9 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_al2o_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -395,6 +505,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_Al2O row at 2033 K; scale p_Al2O × 10^9 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000145'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al2O row at 2033 K; scale p_Al2O × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000145'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al2O row at 2033 K; scale p_Al2O × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al2O row at 2033 K; scale p_Al2O × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al2O row at 2033 K; scale p_Al2O × 10^9 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_al_partial_pressure_1833k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -526,6 +691,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_Al row at 1833 K; scale p_Al × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000036'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al row at 1833 K; scale p_Al × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000036'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al row at 1833 K; scale p_Al × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al row at 1833 K; scale p_Al × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al row at 1833 K; scale p_Al × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_al_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -657,6 +877,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_Al row at 1933 K; scale p_Al × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000032900000000000003'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al row at 1933 K; scale p_Al × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000032900000000000003'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al row at 1933 K; scale p_Al × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al row at 1933 K; scale p_Al × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al row at 1933 K; scale p_Al × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_al_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -788,6 +1063,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_Al row at 1983 K; scale p_Al × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000075'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al row at 1983 K; scale p_Al × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000075'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al row at 1983 K; scale p_Al × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al row at 1983 K; scale p_Al × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al row at 1983 K; scale p_Al × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_al_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -919,6 +1249,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_Al row at 2033 K; scale p_Al × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000021100000000000002'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al row at 2033 K; scale p_Al × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000021100000000000002'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al row at 2033 K; scale p_Al × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_Al row at 2033 K; scale p_Al × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_Al row at 2033 K; scale p_Al × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_alo_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -1050,6 +1435,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_AlO row at 1933 K; scale p_AlO × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000055300000000000005'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlO row at 1933 K; scale p_AlO × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000055300000000000005'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlO row at 1933 K; scale p_AlO × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlO row at 1933 K; scale p_AlO × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlO row at 1933 K; scale p_AlO × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_alo_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -1181,6 +1621,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_AlO row at 1983 K; scale p_AlO × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000015800000000000003'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlO row at 1983 K; scale p_AlO × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000015800000000000003'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlO row at 1983 K; scale p_AlO × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlO row at 1983 K; scale p_AlO × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlO row at 1983 K; scale p_AlO × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_alo_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -1312,6 +1807,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_AlO row at 2033 K; scale p_AlO × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000421'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlO row at 2033 K; scale p_AlO × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000421'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlO row at 2033 K; scale p_AlO × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlO row at 2033 K; scale p_AlO × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlO row at 2033 K; scale p_AlO × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_alsio_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -1443,6 +1993,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_AlSiO row at 1933 K; scale p_AlSiO × 10^10 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000034100000000000004'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlSiO row at 1933 K; scale p_AlSiO × 10^10 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000034100000000000004'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlSiO row at 1933 K; scale p_AlSiO × 10^10 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlSiO row at 1933 K; scale p_AlSiO × 10^10 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlSiO row at 1933 K; scale p_AlSiO × 10^10 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_alsio_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -1574,6 +2179,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_AlSiO row at 1983 K; scale p_AlSiO × 10^10 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000141'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlSiO row at 1983 K; scale p_AlSiO × 10^10 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000141'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlSiO row at 1983 K; scale p_AlSiO × 10^10 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlSiO row at 1983 K; scale p_AlSiO × 10^10 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlSiO row at 1983 K; scale p_AlSiO × 10^10 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_alsio_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -1705,6 +2365,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_AlSiO row at 2033 K; scale p_AlSiO × 10^10 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000534'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlSiO row at 2033 K; scale p_AlSiO × 10^10 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000534'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlSiO row at 2033 K; scale p_AlSiO × 10^10 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_AlSiO row at 2033 K; scale p_AlSiO × 10^10 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_AlSiO row at 2033 K; scale p_AlSiO × 10^10 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_moo2_partial_pressure_1833k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -1836,6 +2551,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_MoO2 row at 1833 K; scale p_MoO2 × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000053'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO2 row at 1833 K; scale p_MoO2 × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000053'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO2 row at 1833 K; scale p_MoO2 × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO2 row at 1833 K; scale p_MoO2 × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO2 row at 1833 K; scale p_MoO2 × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_moo2_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -1967,6 +2737,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_MoO2 row at 1933 K; scale p_MoO2 × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000191'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO2 row at 1933 K; scale p_MoO2 × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000191'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO2 row at 1933 K; scale p_MoO2 × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO2 row at 1933 K; scale p_MoO2 × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO2 row at 1933 K; scale p_MoO2 × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_moo2_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -2098,6 +2923,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_MoO2 row at 1983 K; scale p_MoO2 × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000034'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO2 row at 1983 K; scale p_MoO2 × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000034'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO2 row at 1983 K; scale p_MoO2 × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO2 row at 1983 K; scale p_MoO2 × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO2 row at 1983 K; scale p_MoO2 × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_moo2_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -2229,6 +3109,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_MoO2 row at 2033 K; scale p_MoO2 × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000578'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO2 row at 2033 K; scale p_MoO2 × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000578'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO2 row at 2033 K; scale p_MoO2 × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO2 row at 2033 K; scale p_MoO2 × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO2 row at 2033 K; scale p_MoO2 × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_moo3_partial_pressure_1833k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -2360,6 +3295,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_MoO3 row at 1833 K; scale p_MoO3 × 10^9 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000124'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO3 row at 1833 K; scale p_MoO3 × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000124'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO3 row at 1833 K; scale p_MoO3 × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO3 row at 1833 K; scale p_MoO3 × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO3 row at 1833 K; scale p_MoO3 × 10^9 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_moo3_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -2491,6 +3481,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_MoO3 row at 1933 K; scale p_MoO3 × 10^9 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000422'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO3 row at 1933 K; scale p_MoO3 × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000422'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO3 row at 1933 K; scale p_MoO3 × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO3 row at 1933 K; scale p_MoO3 × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO3 row at 1933 K; scale p_MoO3 × 10^9 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_moo3_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -2622,6 +3667,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_MoO3 row at 1983 K; scale p_MoO3 × 10^9 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000007640000000000001'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO3 row at 1983 K; scale p_MoO3 × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000007640000000000001'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO3 row at 1983 K; scale p_MoO3 × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO3 row at 1983 K; scale p_MoO3 × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO3 row at 1983 K; scale p_MoO3 × 10^9 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_moo3_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -2753,6 +3853,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_MoO3 row at 2033 K; scale p_MoO3 × 10^9 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000012400000000000002'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO3 row at 2033 K; scale p_MoO3 × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000012400000000000002'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO3 row at 2033 K; scale p_MoO3 × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_MoO3 row at 2033 K; scale p_MoO3 × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_MoO3 row at 2033 K; scale p_MoO3 × 10^9 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_o2_partial_pressure_1833k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -2892,8 +4047,56 @@ observations:
       from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - shults-1994-mullite-evaporation::shults_1994_t2_o_partial_pressure_1833k
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000000052'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O2 row at 1833 K; scale p_O2 × 10^11 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000000052'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O2 row at 1833 K; scale p_O2 × 10^11 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O2 row at 1833 K; scale p_O2 × 10^11 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O2 row at 1833 K; scale p_O2 × 10^11 atm.
+    output_unit: Pa
     references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_o2_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
@@ -3034,8 +4237,56 @@ observations:
       from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - shults-1994-mullite-evaporation::shults_1994_t2_o_partial_pressure_1933k
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000000459'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O2 row at 1933 K; scale p_O2 × 10^11 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000000459'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O2 row at 1933 K; scale p_O2 × 10^11 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O2 row at 1933 K; scale p_O2 × 10^11 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O2 row at 1933 K; scale p_O2 × 10^11 atm.
+    output_unit: Pa
     references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_o2_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
@@ -3176,8 +4427,56 @@ observations:
       from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - shults-1994-mullite-evaporation::shults_1994_t2_o_partial_pressure_1983k
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000000137'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O2 row at 1983 K; scale p_O2 × 10^11 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000000137'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O2 row at 1983 K; scale p_O2 × 10^11 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O2 row at 1983 K; scale p_O2 × 10^11 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O2 row at 1983 K; scale p_O2 × 10^11 atm.
+    output_unit: Pa
     references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_o2_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
@@ -3318,8 +4617,56 @@ observations:
       from quantity=partial_pressure (partial pressure is a gas-phase quantity)
     inputs:
     - shults-1994-mullite-evaporation::shults_1994_t2_o_partial_pressure_2033k
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000034299999999999995'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O2 row at 2033 K; scale p_O2 × 10^11 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000034299999999999995'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O2 row at 2033 K; scale p_O2 × 10^11 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O2 row at 2033 K; scale p_O2 × 10^11 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O2 row at 2033 K; scale p_O2 × 10^11 atm.
+    output_unit: Pa
     references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_o_partial_pressure_1833k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
@@ -3462,8 +4809,56 @@ observations:
     inputs:
     - shults-1994-mullite-evaporation::shults_1994_t2_moo3_partial_pressure_1833k
     - shults-1994-mullite-evaporation::shults_1994_t2_moo2_partial_pressure_1833k
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000038000000000000003'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O row at 1833 K; scale p_O × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000038000000000000003'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O row at 1833 K; scale p_O × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O row at 1833 K; scale p_O × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O row at 1833 K; scale p_O × 10^9 atm.
+    output_unit: Pa
     references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_o_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
@@ -3606,8 +5001,56 @@ observations:
     inputs:
     - shults-1994-mullite-evaporation::shults_1994_t2_moo3_partial_pressure_1933k
     - shults-1994-mullite-evaporation::shults_1994_t2_moo2_partial_pressure_1933k
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00000000265'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O row at 1933 K; scale p_O × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00000000265'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O row at 1933 K; scale p_O × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O row at 1933 K; scale p_O × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O row at 1933 K; scale p_O × 10^9 atm.
+    output_unit: Pa
     references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_o_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
@@ -3750,8 +5193,56 @@ observations:
     inputs:
     - shults-1994-mullite-evaporation::shults_1994_t2_moo3_partial_pressure_1983k
     - shults-1994-mullite-evaporation::shults_1994_t2_moo2_partial_pressure_1983k
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000006830000000000001'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O row at 1983 K; scale p_O × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000006830000000000001'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O row at 1983 K; scale p_O × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O row at 1983 K; scale p_O × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O row at 1983 K; scale p_O × 10^9 atm.
+    output_unit: Pa
     references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_o_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
@@ -3894,8 +5385,56 @@ observations:
     inputs:
     - shults-1994-mullite-evaporation::shults_1994_t2_moo3_partial_pressure_2033k
     - shults-1994-mullite-evaporation::shults_1994_t2_moo2_partial_pressure_2033k
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000015800000000000003'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O row at 2033 K; scale p_O × 10^9 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000015800000000000003'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O row at 2033 K; scale p_O × 10^9 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_O row at 2033 K; scale p_O × 10^9 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_O row at 2033 K; scale p_O × 10^9 atm.
+    output_unit: Pa
     references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_sio2_partial_pressure_1833k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
@@ -4028,6 +5567,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_SiO2 row at 1833 K; scale p_SiO2 × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000002'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO2 row at 1833 K; scale p_SiO2 × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000002'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO2 row at 1833 K; scale p_SiO2 × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO2 row at 1833 K; scale p_SiO2 × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO2 row at 1833 K; scale p_SiO2 × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_sio2_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -4159,6 +5753,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_SiO2 row at 1933 K; scale p_SiO2 × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000063200000000000005'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO2 row at 1933 K; scale p_SiO2 × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000063200000000000005'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO2 row at 1933 K; scale p_SiO2 × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO2 row at 1933 K; scale p_SiO2 × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO2 row at 1933 K; scale p_SiO2 × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_sio2_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -4290,6 +5939,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_SiO2 row at 1983 K; scale p_SiO2 × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000000191'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO2 row at 1983 K; scale p_SiO2 × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000000191'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO2 row at 1983 K; scale p_SiO2 × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO2 row at 1983 K; scale p_SiO2 × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO2 row at 1983 K; scale p_SiO2 × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_sio2_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -4421,6 +6125,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_SiO2 row at 2033 K; scale p_SiO2 × 10^8 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000000046500000000000006'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO2 row at 2033 K; scale p_SiO2 × 10^8 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000000046500000000000006'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO2 row at 2033 K; scale p_SiO2 × 10^8 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO2 row at 2033 K; scale p_SiO2 × 10^8 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO2 row at 2033 K; scale p_SiO2 × 10^8 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_sio_partial_pressure_1833k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -4552,6 +6311,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_SiO row at 1833 K; scale p_SiO × 10^5 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000039500000000000005'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO row at 1833 K; scale p_SiO × 10^5 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000039500000000000005'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO row at 1833 K; scale p_SiO × 10^5 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO row at 1833 K; scale p_SiO × 10^5 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO row at 1833 K; scale p_SiO × 10^5 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_sio_partial_pressure_1933k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -4683,6 +6497,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_SiO row at 1933 K; scale p_SiO × 10^5 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.0000408'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO row at 1933 K; scale p_SiO × 10^5 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.0000408'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO row at 1933 K; scale p_SiO × 10^5 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO row at 1933 K; scale p_SiO × 10^5 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO row at 1933 K; scale p_SiO × 10^5 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_sio_partial_pressure_1983k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -4814,6 +6683,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_SiO row at 1983 K; scale p_SiO × 10^5 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00008580000000000001'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO row at 1983 K; scale p_SiO × 10^5 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00008580000000000001'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO row at 1983 K; scale p_SiO × 10^5 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO row at 1983 K; scale p_SiO × 10^5 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO row at 1983 K; scale p_SiO × 10^5 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t2_sio_partial_pressure_2033k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:
@@ -4945,6 +6869,61 @@ observations:
         pdf_page_index: 1
         table: '2'
         note: Table 2, p_SiO row at 2033 K; scale p_SiO × 10^5 atm.
+  derivation:
+    relation: atm_to_Pa
+    inputs:
+    - pdf:shults-1994-mullite-evaporation
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.000232'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO row at 2033 K; scale p_SiO × 10^5 atm.
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.000232'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO row at 2033 K; scale p_SiO × 10^5 atm.
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 2
+                published_page: 96
+                pdf_page_index: 1
+                table: '2'
+                note: Table 2, p_SiO row at 2033 K; scale p_SiO × 10^5 atm.
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 2
+          published_page: 96
+          pdf_page_index: 1
+          table: '2'
+          note: Table 2, p_SiO row at 2033 K; scale p_SiO × 10^5 atm.
+    output_unit: Pa
+    references: []
 - observation_id: shults-1994-mullite-evaporation::shults_1994_t6_al2o3_activity_1833k
   experiment_id: 531269b85bf4cd799cf25149a3f52fc460ef0c6475514d426e4803e836210625::experiment::shults-1994-mullite-knudsen-series
   identity:

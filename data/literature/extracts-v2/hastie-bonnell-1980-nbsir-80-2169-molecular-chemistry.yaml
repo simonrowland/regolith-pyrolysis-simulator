@@ -3576,8 +3576,56 @@ observations:
       species.phase=gas derived from quantity=partial_pressure (partial pressure is a gas-phase quantity); identity.reference_state=ideal-gas
       P2(g) at 1 bar from source-declared partial pressure
     inputs: []
-    parameters: []
-    output_unit: as_published
+    parameters:
+    - - original
+      - state:
+          tag: value
+          value: '0.00012'
+        locator:
+          page: 22
+          published_page: '16'
+          pdf_page_index: 21
+          table: '2'
+          note: row=P2
+        inference:
+          relation: atm_to_Pa
+          inputs:
+          - P_Pa = P_atm × 101325
+          - original_unit=atm
+          parameters:
+          - - original
+            - state:
+                tag: value
+                value: '0.00012'
+              locator:
+                page: 22
+                published_page: '16'
+                pdf_page_index: 21
+                table: '2'
+                note: row=P2
+          - - factor
+            - state:
+                tag: value
+                value: '101325'
+              locator:
+                page: 22
+                published_page: '16'
+                pdf_page_index: 21
+                table: '2'
+                note: row=P2
+          output_unit: Pa
+          references: []
+    - - factor
+      - state:
+          tag: value
+          value: '101325'
+        locator:
+          page: 22
+          published_page: '16'
+          pdf_page_index: 21
+          table: '2'
+          note: row=P2
+    output_unit: Pa
     raw_inputs:
       state:
         tag: value
