@@ -565,7 +565,7 @@ def test_nonreference_crystal_allotrope_is_not_definitional():
 
     temperature = Decimal("298.15")
     reference_state, _count, _locator, _note, _convention = (
-        _element_reference_state("Ca", temperature)
+        _element_reference_state("Ca", temperature)[:5]
     )
     assert reference_state.is_value
     reference = reference_state.value
@@ -742,7 +742,7 @@ def test_canonical_allotrope_and_source_schedule_are_definitional():
 
     reference_state, _count, _locator, _note, _convention = _element_reference_state(
         "B", Decimal("298.15")
-    )
+    )[:5]
     assert reference_state.is_value
     beta = reference_state.value
     assert polymorph_token(beta) is Polymorph.BETA
@@ -814,7 +814,7 @@ def test_canonical_allotrope_and_source_schedule_are_definitional():
 
 
 def test_unresolved_or_other_allotrope_stays_scored():
-    """A different allotrope, or an unknown reference, is not definitional."""
+    """A different allotrope stays scored. An unresolved lookup is not an exclusion."""
 
     from simulator.battery.compilation_tier import _point_is_definitional
     from simulator.battery.generators.janaf import (
@@ -840,11 +840,20 @@ def test_unresolved_or_other_allotrope_stays_scored():
     assert diamond.value.point == Decimal("2.899512")
     assert "as_published='693'" in diamond.locator.note
     assert polymorph_token(diamond.identity.species) is None
+    # C-002 now resolves. Chase 1998 names graphite and prints no polymorph,
+    # so the omitted diamond product matches that crystal reference.
     carbon, _count, _locator, _note, _convention = _element_reference_state(
         "C", Decimal("298.15")
+    )[:5]
+    assert carbon.is_value
+    assert phase_token(carbon.value) is Phase.CR
+    assert polymorph_token(carbon.value) is None
+    exclusion = _exclusion(diamond)
+    assert exclusion is not None
+    assert "C(cr)" in exclusion.reason
+    assert _point_is_definitional(
+        diamond.identity, source_id=diamond.source_id
     )
-    assert not carbon.is_value
-    assert_scored(diamond)
 
     monoclinic = _stored_point(
         "compilations-robie-waldbaum-1968-usgs-b1259/b1259-298k-0067-monoclinic-sulfur.yaml",

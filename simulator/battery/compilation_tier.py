@@ -1275,14 +1275,21 @@ def _reaction_label(reaction) -> str:
 
 
 def _definitional_reference_species(
-    element: str, temperature_K: Decimal, source_id: str | None
+    element: str,
+    temperature_K: Decimal,
+    source_id: str | None,
+    product_formula: str | None = None,
 ) -> Species | None:
     """The source's elemental reference species at this temperature.
 
     B1259 names its own species per temperature. B1452 stamps ``reference``
     on the crystal (or returns the diatomic gas); the caller resolves that
-    stamp. Every other source uses the JANAF (ref) table. ``None`` means
-    that owner does not name one species.
+    stamp. Bulletin 677 calls ``_b677_formation_reactant``, the owner that
+    reads its printed element tables (and the diatomic gas for S, Se, and Te
+    compounds). When that owner names no species, and for every other source,
+    the species is the JANAF (ref) table. Compilation formation rows ask for
+    it at the source's cited pressure. ``None`` means the owner does not name
+    one species. A ``stated_default_janaf`` notice is not an input.
     """
 
     if source_id == B1259_SOURCE_ID:
@@ -1298,11 +1305,30 @@ def _definitional_reference_species(
         )
 
         return b1452_reference_species(element)
-    from simulator.battery.generators.janaf import _element_reference_state
+    if source_id == B677_SOURCE_ID:
+        from simulator.battery.migrate import _b677_formation_reactant
 
-    reference_state, _count, _locator, _note, _convention = _element_reference_state(
-        element, temperature_K
+        reactant = _b677_formation_reactant(
+            element, product_formula or element, temperature_K
+        )
+        if reactant is not None and (reactant.unresolved or reactant.species is None):
+            return None
+        if reactant is not None and reactant.species is not None:
+            return reactant.species
+    from simulator.battery.generators.janaf import _element_reference_state
+    from simulator.battery.migrate import (
+        _COMPILATION_FORMATION_SOURCES,
+        _compilation_cited_pressure_Pa,
     )
+
+    pressure_Pa = (
+        _compilation_cited_pressure_Pa(source_id)
+        if source_id in _COMPILATION_FORMATION_SOURCES
+        else None
+    )
+    reference_state, _count, _locator, _note, _convention = _element_reference_state(
+        element, temperature_K, pressure_Pa
+    )[:5]
     if not reference_state.is_value:
         return None
     return reference_state.value
@@ -1345,7 +1371,7 @@ def _definitional_identity_exclusion(
 
     element = composition[0][0]
     reference_species = _definitional_reference_species(
-        element, temperature_K, source_id
+        element, temperature_K, source_id, target.formula
     )
     if reference_species is None:
         return None
