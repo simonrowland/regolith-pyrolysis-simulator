@@ -3900,6 +3900,12 @@ def _charged_formula_miss(
         if leaf.formula_label and isinstance(leaf.value, str)
     ]
     if not formula_miss:
+        if (
+            cells is not None
+            and len(cells) == 1
+            and _composite_cell_components(cells[0]) is not None
+        ):
+            return False
         # A number on one charged cell stays charged. Spans belong to
         # that cell. A second cell does not type the number.
         if (
