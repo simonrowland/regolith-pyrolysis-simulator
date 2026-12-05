@@ -525,6 +525,76 @@ def test_commit_batch_uses_exact_remainder_for_final_o2_consumer():
     assert "o2_roundoff_flag" not in zero_demand
 
 
+def test_commit_batch_ratio_first_scaling_hits_live_o2_remainder():
+    net_o2_debit_mol = 1.3642420526593924e-12
+    available_mol = 1.3642420526593926e-12
+    assert (
+        net_o2_debit_mol * (available_mol / net_o2_debit_mol)
+        == 1.3642420526593928e-12
+    )
+
+    ledger = AtomLedger()
+    ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": available_mol},
+        material_origin="reagent",
+    )
+    registry = ProviderRegistry()
+    registry.register(
+        _OverheadO2TransferProvider(),
+        [ChemistryIntent.EVAPORATION_TRANSITION],
+    )
+    kernel = ChemistryKernel(ledger, registry, species_formula_registry={})
+    boundary_o_before = ledger.element_atom_drift_report()[
+        "whole_run_boundary_residual_mol_atoms"
+    ].get("O", 0.0)
+    result = kernel.dispatch(
+        ChemistryIntent.EVAPORATION_TRANSITION,
+        temperature_C=1500.0,
+        pressure_bar=1e-6,
+        control_inputs={
+            "species": "CrO3",
+            "o2_debit_mol": net_o2_debit_mol,
+        },
+    )
+    assert result.transition is not None
+    supply_flag = {
+        "code": "overhead_o2_supply_limited",
+        "f": 0.5,
+        "available_mol": available_mol,
+        "consumers": [{
+            "consumer": "oxidative_evaporation",
+            "species": "CrO3",
+            "reserved_mol": net_o2_debit_mol,
+        }],
+    }
+
+    precommit_balance = ledger.mol_by_account("process.overhead_gas")["O2"]
+    assert precommit_balance == available_mol
+    committed = kernel.commit_batch(
+        ChemistryIntent.EVAPORATION_TRANSITION,
+        result.transition,
+        transition_meta={"flags": (supply_flag,)},
+    )
+    committed_debit_mol = math.fsum(
+        lot.species_moles_for(ledger.registry).get("O2", 0.0)
+        for lot in committed.debits
+        if lot.account == "process.overhead_gas"
+    )
+    balance = ledger.mol_by_account("process.overhead_gas").get("O2", 0.0)
+    assert committed_debit_mol == precommit_balance
+    assert balance == 0.0
+
+    boundary_o_after = ledger.element_atom_drift_report()[
+        "whole_run_boundary_residual_mol_atoms"
+    ].get("O", 0.0)
+    assert boundary_o_after == boundary_o_before
+    ledger.assert_balanced()
+
+    zero_demand = CondensationRouteResult().reserve_overhead_oxygen(balance)
+    assert zero_demand["status"] == "ok"
+
+
 def test_fresh_zero_overhead_o2_reservation_uses_factor_one():
     zero_demand = CondensationRouteResult().reserve_overhead_oxygen(0.0)
     assert zero_demand["status"] == "ok"

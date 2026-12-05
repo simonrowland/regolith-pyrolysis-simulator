@@ -158,28 +158,27 @@ def _exact_overhead_o2_remainder_proposal(
     ):
         return proposal
 
-    scale = available_mol / net_o2_debit_mol
-    if not math.isfinite(scale) or scale <= 0.0:
-        return proposal
-
     def scaled_side(side: Mapping[str, Mapping[str, float]]):
         return {
             account: {
-                species_name: float(amount) * scale
+                species_name: (
+                    float(amount) / net_o2_debit_mol
+                ) * available_mol
                 for species_name, amount in amounts.items()
             }
             for account, amounts in side.items()
         }
 
-    # Scale both sides of the one balanced transition together: this sets the
-    # O2 debit and its matching product credit to the exact remainder without
-    # changing the transition's stoichiometry or its atom balance.
+    # Divide each leg by the net O2 debit before multiplying by the live
+    # remainder. With no overhead O2 credit, the O2 leg is (net/net)*remainder
+    # and lands on that balance exactly; exact dyadic product/debit ratios also
+    # preserve atom closure. Multiplying by (remainder/net) can miss by 1 ulp.
     return LedgerTransitionProposal(
         debits=scaled_side(proposal.debits),
         credits=scaled_side(proposal.credits),
         reason=proposal.reason,
         atom_balance_proof={
-            element: float(amount) * scale
+            element: (float(amount) / net_o2_debit_mol) * available_mol
             for element, amount in proposal.atom_balance_proof.items()
         },
     )
