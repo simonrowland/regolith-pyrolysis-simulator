@@ -5961,6 +5961,204 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
     )
 
 
+def _w1_method_unknown_rail_case(
+    rail: Rail,
+) -> tuple[Experiment, Observation, EnginePrediction]:
+    experiment = _unknown_method_experiment()
+    if rail is Rail.VAPOUR:
+        identity, value = F.psat_identity("Na"), Decimal("0.1")
+    elif rail is Rail.MELT_ACTIVITY:
+        identity, value = F.activity_identity(formula="CaO"), Decimal("0.4")
+    elif rail is Rail.THERMOCHEMISTRY:
+        identity = replace(F.o2_identity(), quantity=Quantity.LOG10_KF)
+        value = Decimal("1")
+    elif rail in {Rail.SIO_EVOLUTION, Rail.ALKALI_SHUTTLE}:
+        formula = "SiO" if rail is Rail.SIO_EVOLUTION else "Na"
+        apparatus_input = F.activity_identity()
+        identity = replace(
+            apparatus_input,
+            quantity=Quantity.EVAPORATION_COEFFICIENT_ALPHA,
+            species=Species(formula, Phase.L),
+            subtype=State.of("langmuir_alpha"),
+            per=State.of(PerBasis.DIMENSIONLESS),
+            reference_state=State.not_applicable(
+                "alpha row does not carry activity standard state"
+            ),
+            reservoir=State.of(Species(formula, Phase.G)),
+            sweep_gas=State.of(
+                SweepIdentity(
+                    species="N2",
+                    flow_sccm=State.of(Decimal("1")),
+                    partial_pressure_Pa=State.of(Decimal("1")),
+                )
+            ),
+            exposure=State.of(
+                Exposure(
+                    area_m2=State.of(Decimal("1")),
+                    duration_s=State.of(Decimal("1")),
+                )
+            ),
+        )
+        value = Decimal("0.2")
+    elif rail is Rail.PYROLYSIS_YIELD:
+        identity = replace(
+            F.activity_identity(formula="CaO", component_basis="CaO"),
+            quantity=Quantity.YIELD_FRACTION,
+            per=State.of(PerBasis.INITIAL_MASS),
+            reference_state=State.not_applicable("yield has no reference state"),
+            reservoir=State.of(Species("CaO", Phase.L)),
+            sweep_gas=State.of(
+                SweepIdentity(
+                    species="N2",
+                    flow_sccm=State.of(Decimal("1")),
+                    partial_pressure_Pa=State.of(Decimal("1")),
+                )
+            ),
+            exposure=State.of(
+                Exposure(
+                    area_m2=State.of(Decimal("1")),
+                    duration_s=State.of(Decimal("1")),
+                )
+            ),
+            sample_mass_kg=State.of(Decimal("0.001")),
+        )
+        value = Decimal("0.5")
+    elif rail is Rail.WALL_DEPOSITION:
+        identity, value = F.wall_deposit_identity(), Decimal("0.01")
+    else:  # pragma: no cover - closed test matrix
+        raise AssertionError(f"no W1 method-gate fixture for {rail}")
+
+    reference = F.observation(
+        f"w1-unknown-method-{rail.value}",
+        experiment.experiment_id,
+        identity,
+        value,
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id=f"w1-unknown-method-{rail.value}",
+    )
+    return experiment, reference, _predict(value / Decimal("2"), identity)
+
+
+_W1_METHOD_GATED_RAILS = (
+    Rail.VAPOUR,
+    Rail.MELT_ACTIVITY,
+    Rail.THERMOCHEMISTRY,
+    Rail.SIO_EVOLUTION,
+    Rail.PYROLYSIS_YIELD,
+    Rail.WALL_DEPOSITION,
+    Rail.ALKALI_SHUTTLE,
+)
+
+
+@pytest.mark.parametrize("rail", _W1_METHOD_GATED_RAILS)
+def test_unknown_method_prices_residual_with_w1_notice_on_each_gated_rail(
+    rail: Rail,
+) -> None:
+    experiment, reference, prediction = _w1_method_unknown_rail_case(rail)
+    gates = run_validity_gates(experiment, reference)
+    assert gates.passed is False
+    assert gates.reason in {
+        RefusalReason.METHOD_UNKNOWN,
+        RefusalReason.UNDERDETERMINED_APPARATUS,
+    }
+
+    residual, _candidate = _compile(
+        reference, experiment, prediction, review="reviewed"
+    )
+
+    assert residual.rail is rail
+    assert residual.refusal is None
+    assert residual.numeric is not None
+    notices = tuple(
+        item
+        for item in residual.notices
+        if item.kind is NoticeKind.UNVERIFIED_APPARATUS
+    )
+    notice = next(item for item in notices if item.reason.startswith("method_unknown:"))
+    assert "source does not state method" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
+    assert notice.band is None
+
+    expected, reason, _detail = score_mod.populate_numeric(
+        quantity=reference.identity.quantity,
+        candidate=prediction.value,
+        reference=reference.value.point,
+        source_relation=residual.source_relation,
+        operation_override=score_mod._residual_metric_operation(
+            reference.identity.quantity, reference
+        ),
+    )
+    assert reason is None
+    assert expected is not None
+    assert residual.numeric.value == expected.value
+    assert residual.numeric.operation is expected.operation
+
+
+@pytest.mark.parametrize("rail", _W1_METHOD_GATED_RAILS)
+def test_unknown_method_does_not_price_true_missing_input_on_each_gated_rail(
+    rail: Rail,
+) -> None:
+    experiment, reference, _prediction = _w1_method_unknown_rail_case(rail)
+    reference = replace(
+        reference,
+        observation_id=f"{reference.observation_id}-value-unavailable",
+        value=Value(
+            ValueKind.UNAVAILABLE,
+            unavailable_reason="source has no numeric value",
+        ),
+    )
+    calls: list[Engine] = []
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=_context(F.work(), experiment, reference, review="reviewed"),
+        predict=lambda engine, _observation, **_kwargs: calls.append(engine),
+    )
+
+    assert residual.rail is rail
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.numeric is None
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.METRIC_DOMAIN
+    assert calls == []
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in residual.notices
+    )
+
+
+def test_uncalibrated_kems_pressure_without_knudsen_calibration_still_refuses() -> None:
+    experiment = F.kems_experiment(kn=Decimal("10"), calibrated=False)
+    identity = F.psat_identity("Na")
+    reference = F.observation(
+        "w1-uncalibrated-kems-pressure",
+        experiment.experiment_id,
+        identity,
+        Decimal("0.1"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+    )
+
+    def must_not_predict(*_args, **_kwargs):
+        pytest.fail("KEMS pressure cannot be recovered without a recorded calibration")
+
+    residual, _candidate = compile_residual(
+        reference,
+        Engine.INTERNAL_ANALYTICAL,
+        context=_context(F.work(), experiment, reference, review="reviewed"),
+        predict=must_not_predict,
+    )
+
+    assert residual.status is ResidualStatus.REFUSED
+    assert residual.numeric is None
+    assert residual.refusal is not None
+    assert residual.refusal.reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    assert residual.refusal.detail["primary_check"] == "kems_calibration"
+    assert not any(
+        notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        for notice in residual.notices
+    )
+
+
 def test_crystalline_unknown_method_coefficient_keeps_numberless_refusal() -> None:
     experiment = _unknown_method_experiment()
     identity = F.activity_identity(
