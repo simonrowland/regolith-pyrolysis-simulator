@@ -113,10 +113,10 @@ def test_attached_unit_tokens_include_degree_c_and_kelvin(
     assert _composite_cell_matches(leaf, cell)
 
 
-def test_field_unit_precedes_unrelated_unit_in_observation_description() -> None:
+def test_compound_observation_unit_description_is_not_a_temperature_unit() -> None:
     _, _, leaf = _inline_path_pin("T_C", 1500, "degrees Celsius, K/minute")
 
-    assert _composite_cell_matches(leaf, "1500℃")
+    assert not _composite_cell_matches(leaf, "1500℃")
 
 
 def test_as_printed_string_requires_the_whole_cell() -> None:
@@ -164,7 +164,7 @@ def _html_source_document(
     field_path: str,
     value: object,
     cell: str,
-    units: str,
+    units: str | None,
 ) -> dict:
     doc, sample, _leaf = _inline_path_pin(field_path, value, units)
     table_path = tmp_path / "tables" / "inline.md"
@@ -192,6 +192,58 @@ def test_addressed_html_cell_certifies_composite_through_source_gate(
     tmp_path: Path,
 ) -> None:
     doc = _html_source_document(tmp_path, "T_C", 1235, "1235 (± 10)", "°C")
+
+    assert validator.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+
+@pytest.mark.parametrize(
+    ("field_path", "value", "units", "cell"),
+    (
+        ("temperature", 1500, None, "1500℃"),
+        ("temperature", 1500, None, "1500K"),
+        ("delta_fS_J_mol_K", 9.496, "J mol^-1 K^-1", "9.496K"),
+        ("N_over_C", 0.04, "wt%", "0.04℃"),
+        (
+            "temperature",
+            1500,
+            "degrees Celsius, K/minute",
+            "1500K",
+        ),
+    ),
+    ids=(
+        "unitless-temperature-celsius-cell",
+        "unitless-temperature-kelvin-cell",
+        "heat-capacity-k-is-not-temperature-unit",
+        "composition-c-is-not-temperature-unit",
+        "compound-unit-description-is-not-exact-temperature-unit",
+    ),
+)
+def test_unit_bearing_cells_refuse_absent_or_unrelated_units(
+    tmp_path: Path,
+    field_path: str,
+    value: object,
+    units: str | None,
+    cell: str,
+) -> None:
+    doc = _html_source_document(tmp_path, field_path, value, cell, units)
+
+    warnings = validator.fidelity_source_warnings(doc, artifact_root=tmp_path)
+    source_blind = next(
+        warning for warning in warnings if warning.kind == "source_blind_pin"
+    )
+    assert source_blind.count == 1
+    assert source_blind.reason_codes_by_pin == (frozenset({"cited_token_absent"}),)
+
+
+@pytest.mark.parametrize(
+    ("value", "cell"),
+    ((1500, "1500℃"), (1235, "1235 (± 10)")),
+    ids=("temperature-with-attached-unit", "parenthetical-uncertainty"),
+)
+def test_temperature_cells_with_declared_units_still_certify(
+    tmp_path: Path, value: int, cell: str
+) -> None:
+    doc = _html_source_document(tmp_path, "T_C", value, cell, "°C")
 
     assert validator.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
 
