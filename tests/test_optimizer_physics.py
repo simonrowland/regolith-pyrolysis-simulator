@@ -1106,6 +1106,44 @@ def test_coating_record_dedup_preserves_type_distinct_authority_maps() -> None:
     assert [type(record["authority"]["k"]) for record in unique] == [int, float]
 
 
+def test_coating_mapping_equality_is_linear_and_type_strict(monkeypatch) -> None:
+    from collections import UserDict
+
+    import simulator.optimize.physics as physics
+
+    entry_count = 20_000
+    left = UserDict({
+        f"key-{index:05d}": {"nested": [index, {"leaf": index % 2}]}
+        for index in range(entry_count)
+    })
+    right = UserDict({
+        f"key-{index:05d}": {"nested": [index, {"leaf": index % 2}]}
+        for index in reversed(range(entry_count))
+    })
+    assert left is not right
+    assert left == right
+
+    original_equal = physics._coating_values_equal
+    call_count = 0
+
+    def counted_equal(left_value, right_value):
+        nonlocal call_count
+        call_count += 1
+        return original_equal(left_value, right_value)
+
+    monkeypatch.setattr(physics, "_coating_values_equal", counted_equal)
+
+    assert physics._coating_values_equal(left, right)
+    assert call_count <= 10 * entry_count
+
+    call_count = 0
+    different = UserDict(dict(right))
+    different["key-10001"] = {"nested": [10_001, {"leaf": 1.0}]}
+
+    assert not physics._coating_values_equal(left, different)
+    assert call_count <= 10 * entry_count
+
+
 def test_d045_refused_species_bound_above_threshold_is_unavailable() -> None:
     report = _d045_report(
         sticking_alpha_authority={

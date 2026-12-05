@@ -4373,6 +4373,12 @@ def _coating_values_equal(left: Any, right: Any) -> bool:
 
     Python's ``==`` considers values such as ``1``, ``1.0``, and ``True``
     equal, including when they appear inside nested mappings or sequences.
+
+    Mapping keys are indexed once so value comparisons stay O(n). Python dicts
+    cannot contain keys that compare equal but have different types (such as
+    ``1`` and ``True``), so the indexed key type detects those collisions.
+    Recursively comparing the stored key also catches type differences inside
+    composite keys.
     """
 
     if left is right:
@@ -4382,16 +4388,23 @@ def _coating_values_equal(left: Any, right: Any) -> bool:
     if isinstance(left, Mapping):
         if len(left) != len(right):
             return False
-        unmatched_items = list(right.items())
-        for left_key, left_value in left.items():
-            for index, (right_key, right_value) in enumerate(unmatched_items):
-                if not _coating_values_equal(left_key, right_key):
-                    continue
-                if not _coating_values_equal(left_value, right_value):
-                    return False
-                unmatched_items.pop(index)
-                break
-            else:
+        right_key_type: dict[Any, type] = {}
+        right_keys: dict[Any, Any] = {}
+        for right_key, _ in right.items():
+            right_key_type[right_key] = type(right_key)
+            right_keys[right_key] = right_key
+        if len(right_key_type) != len(right):
+            return False
+        for left_key in left:
+            if (
+                left_key not in right_key_type
+                or right_key_type[left_key] is not type(left_key)
+            ):
+                return False
+            right_key = right_keys[left_key]
+            if not _coating_values_equal(left_key, right_key):
+                return False
+            if not _coating_values_equal(left[left_key], right[left_key]):
                 return False
         return True
     if isinstance(left, (list, tuple)):
