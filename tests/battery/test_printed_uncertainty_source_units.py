@@ -19,6 +19,11 @@ from simulator.battery.score import (
 from simulator.battery.identity import Identity
 from simulator.battery.records import Derivation, Located, State, Uncertainty
 
+# CPU budget for the legacy raw-YAML uncertainty-unit scan. It is a time budget,
+# not a corpus count, so it is a named float: the M15 census lint
+# (test_property_no_count.py) rejects bare census integers such as 60 in any Compare.
+_LEGACY_SCAN_CPU_BUDGET_S = 60.0
+
 
 def _stored_row(source_id: str, id_part: str):
     return next(
@@ -891,7 +896,9 @@ def test_converted_uncertainty_basis_units_do_not_conflict_with_point_input(
         f"legacy uncertainty unit guard compared {compared_rows} rows; "
         "expected at least 17"
     )
-    assert cpu_seconds < 60, f"legacy raw-YAML scan took {cpu_seconds:.3f} CPU s"
+    assert cpu_seconds < _LEGACY_SCAN_CPU_BUDGET_S, (
+        f"legacy raw-YAML scan took {cpu_seconds:.3f} CPU s"
+    )
     assert offenders == [], "converted uncertainty units are missing:\n" + "\n".join(
         offenders
     )
