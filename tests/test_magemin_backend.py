@@ -183,14 +183,21 @@ def _make_available_magemin(monkeypatch, fake_module):
         def native_solve(**kwargs):
             raw = original(**kwargs)
             if isinstance(raw, dict):
+                # A supplied CPU sample models a completed subprocess call;
+                # a deliberate process marker with no sample exercises the
+                # typed measurement-unavailable path.
+                process_ran = raw.get(
+                    '_gate_engine_process_ran',
+                    '_gate_engine_cpu_seconds' in raw,
+                )
                 raw = {
                     **raw,
-                    '_gate_engine_cpu_seconds': raw.get(
-                        '_gate_engine_cpu_seconds', 0.0,
-                    ),
+                    '_gate_engine_process_ran': process_ran,
                     'fO2': kwargs['log_fO2'],
                     'ph': ['qfm'],
                 }
+                if not process_ran:
+                    raw.setdefault('_gate_engine_cpu_seconds', 0.0)
             return raw
         fake_module = types.SimpleNamespace(minimize=native_solve)
     _disable_configured_magemin_path(monkeypatch)
@@ -1527,6 +1534,7 @@ def test_magemin_liquidus_preserves_the_backend_refusal_token(
 
     def fake_equilibrate(temperature_C, **_kwargs):
         backend._last_gate_engine_cpu_seconds = 0.0
+        backend._last_gate_engine_process_ran = True
         sampled_at.append(float(temperature_C))
         healthy = len(sampled_at) <= ok_samples_first
         span = _B299_MAX_T_C - _B299_MIN_T_C
@@ -2267,6 +2275,7 @@ def test_magemin_liquidus_flags_flat_renormalised_bracket(monkeypatch):
     def fake_equilibrate(temperature_C, **_kwargs):
         temperature_C = float(temperature_C)
         backend._last_gate_engine_cpu_seconds = 0.0
+        backend._last_gate_engine_process_ran = True
         diagnostics = {}
         if temperature_C == 1350.0:
             diagnostics['magemin_mode_token_notices'] = [{
@@ -2694,6 +2703,87 @@ def test_magemin_liquidus_cpu_aggregate_overrun_is_environment_stop(monkeypatch)
     assert caught.value.disposition == 'environment'
     assert caught.value.attempt_count == 1
     assert caught.value.cpu_seconds_consumed == pytest.approx(0.06)
+
+
+def test_liquidus_finder_memo_hit_adds_no_stale_cpu():
+    from simulator.melt_backend.base import EquilibriumResult
+
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._config = {'liquidus_finder_budget_s': 1800.0}
+    backend._last_gate_engine_process_ran = True
+    backend._last_gate_engine_cpu_seconds = 1800.5
+    calls = []
+
+    def cached_equilibrate(temperature_C, **_kwargs):
+        calls.append(float(temperature_C))
+        fraction = max(0.0, min(1.0, (float(temperature_C) - 1000.0) / 300.0))
+        return EquilibriumResult(
+            temperature_C=float(temperature_C),
+            pressure_bar=1e-6,
+            fO2_log=-8.0,
+            status='ok',
+            liquid_fraction=fraction,
+        )
+
+    # A memo hit returns a result without a subprocess call, while the backend
+    # still holds an earlier call's sample.
+    backend.equilibrate = cached_equilibrate
+    result = backend.find_liquidus_solidus(
+        composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+        fO2_log=-8.0,
+        pressure_bar=1e-6,
+        min_T_C=800.0,
+        max_T_C=1500.0,
+        scan_step_C=100.0,
+        tolerance_C=1.0,
+    )
+
+    assert result.status == 'ok'
+    assert calls
+    assert backend._last_gate_engine_process_ran is False
+    assert backend._last_gate_engine_cpu_seconds is None
+
+
+def test_liquidus_finder_requires_sample_after_engine_process_ran(monkeypatch):
+    def minimize(**kwargs):
+        temperature_C = float(kwargs['T_C'])
+        fraction = max(0.0, min(1.0, (temperature_C - 1000.0) / 300.0))
+        phases = {}
+        if fraction > 0.0:
+            phases['liq'] = {'mass_kg': fraction}
+        if fraction < 1.0:
+            phases['ol'] = {'mass_kg': 1.0 - fraction}
+        return {
+            'phases': phases,
+            '_gate_engine_process_ran': True,
+        }
+
+    _make_available_magemin(
+        monkeypatch, types.SimpleNamespace(minimize=minimize),
+    )
+    backend = MAGEMinBackend()
+    with warnings.catch_warnings():
+        warnings.simplefilter('ignore', UserWarning)
+        assert backend.initialize({'liquidus_finder_budget_s': 1800.0}) is True
+
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+            fO2_log=-8.0,
+            pressure_bar=1e-6,
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+            tolerance_C=1.0,
+        )
+
+    assert caught.value.reason == 'gate_engine_cpu_measurement_unavailable'
+    assert backend._last_gate_engine_process_ran is True
+    assert backend._last_gate_engine_cpu_seconds is None
 
 
 @pytest.mark.engine_cache_off
@@ -3290,6 +3380,7 @@ def test_magemin_liquidus_of_projected_bulk_stays_composition_projected():
             "converged": True,
             "fO2": _kwargs["fO2_log"],
             "ph": ["qfm"],
+            "_gate_engine_process_ran": True,
             "_gate_engine_cpu_seconds": 0.0,
         }
 
@@ -3624,6 +3715,7 @@ def test_liquidus_trace_fe2o3_keeps_feo_total_buffer_oxygen():
     def fake_equilibrate(temperature_C, composition_kg=None, fO2_log=-9.0,
                          pressure_bar=1.0e-6, **kwargs):
         backend._last_gate_engine_cpu_seconds = 0.0
+        backend._last_gate_engine_process_ran = True
         captured.append({
             'composition_kg': composition_kg,
             'composition_mol': kwargs.get('composition_mol'),

@@ -1687,6 +1687,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         self._subprocess_pool: Optional[EngineWorkerPool] = None
         self._gate_cpu_time_budget = False
         self._last_gate_engine_cpu_seconds: float | None = None
+        self._last_gate_engine_process_ran = False
 
     # ------------------------------------------------------------------
     # MeltBackend interface
@@ -1911,6 +1912,8 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
         On library error returns an empty result with a warning rather
         than raising.
         """
+        self._last_gate_engine_cpu_seconds = None
+        self._last_gate_engine_process_ran = False
         # The subprocess bridge has no Python module (the binary is the
         # bridge); the other bridges do.  Either way the backend must be
         # available with a resolved bridge.
@@ -2075,7 +2078,6 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 diagnostics=diagnostics,
             )
 
-        self._last_gate_engine_cpu_seconds = None
         signal_failure = None
         try:
             raw = self._call_magemin(
@@ -2090,6 +2092,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
             if isinstance(raw, Mapping):
                 raw = dict(raw)
                 cpu_sample = raw.pop('_gate_engine_cpu_seconds', None)
+                self._last_gate_engine_process_ran = bool(
+                    raw.pop('_gate_engine_process_ran', False)
+                )
                 signal_failure = raw.pop('_gate_engine_signal_failure', None)
                 if cpu_sample is not None:
                     try:
@@ -2482,6 +2487,11 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 if redox_state is None
                 else redox_state.log_fO2_at(float(temperature_C) + CELSIUS_TO_KELVIN_OFFSET)
             )
+            # The finder may receive a memoized or pre-launch refusal result.
+            # Only the subprocess/pool response marks that engine work ran;
+            # a result status alone cannot tell us whether CPU must be charged.
+            self._last_gate_engine_cpu_seconds = None
+            self._last_gate_engine_process_ran = False
             result = self.equilibrate(
                 float(temperature_C),
                 composition_kg=composition_kg,
@@ -2492,31 +2502,17 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 species_formula_registry=species_formula_registry,
                 projected_oxide_wt_pct=projected_oxide_wt_pct,
             )
-            projected_input_refusal = (
-                result.status == 'out_of_domain'
-                and (result.diagnostics or {}).get('backend_status_reason')
-                == COMPOSITION_PROJECTED
-            )
-            failure_disposition = (result.diagnostics or {}).get(
-                'backend_failure_disposition'
-            )
-            # A launch failure is already a typed environment result. No
-            # engine ran, so it has no CPU sample to require. Every other
-            # non-projected result must carry a sample before its status can
-            # be used as solver evidence.
-            if not projected_input_refusal:
+            # A CPU sample is required exactly when the call path says a
+            # MAGEMin subprocess ran. Input/domain refusals and cache hits
+            # before launch consume no engine CPU, whatever their status.
+            if self._last_gate_engine_process_ran:
                 if self._last_gate_engine_cpu_seconds is None:
-                    if not (
-                        result.status != 'ok'
-                        and failure_disposition == 'environment'
-                    ):
-                        raise _GateEngineCpuMeasurementUnavailable('magemin')
-                else:
-                    aggregate_cpu_seconds += self._last_gate_engine_cpu_seconds
-                    if aggregate_cpu_seconds > budget_s:
-                        raise _GateEngineCpuBudgetExceeded(
-                            'magemin', budget_s, aggregate_cpu_seconds,
-                        )
+                    raise _GateEngineCpuMeasurementUnavailable('magemin')
+                aggregate_cpu_seconds += self._last_gate_engine_cpu_seconds
+                if aggregate_cpu_seconds > budget_s:
+                    raise _GateEngineCpuBudgetExceeded(
+                        'magemin', budget_s, aggregate_cpu_seconds,
+                    )
             if result.status != 'ok':
                 warning = '; '.join(result.warnings) or result.status
                 # Raise the TYPED sample error so the finder preserves which
@@ -3973,7 +3969,10 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     cpu_seconds_consumed=None,
                     reason='gate_engine_worker_exited',
                 )
-            result = {'_gate_engine_signal_failure': signal_failure}
+            result = {
+                '_gate_engine_signal_failure': signal_failure,
+                '_gate_engine_process_ran': True,
+            }
             if cpu_budget_s is not None:
                 result['_gate_engine_cpu_seconds'] = engine_cpu_seconds
             return result
@@ -4012,6 +4011,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     *stdout_metadata.get('mode_token_diagnostics', ()),
                 ),
                 'operating_point_diagnostics': operating_point_diagnostics,
+                '_gate_engine_process_ran': True,
                 '_gate_engine_cpu_seconds': engine_cpu_seconds,
             }
         if not phases:
@@ -4028,6 +4028,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 *stdout_metadata.get('mode_token_diagnostics', ()),
             ),
             'operating_point_diagnostics': operating_point_diagnostics,
+            '_gate_engine_process_ran': True,
             '_gate_engine_cpu_seconds': engine_cpu_seconds,
         }
         if capture_native_activities:

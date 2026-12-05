@@ -606,6 +606,7 @@ def test_projected_solve_status_survives_actual_adapter_wrapping(
         if kwargs.get('projected_oxide_wt_pct') is not None:
             injected.append(temperature_C)
             backend._last_gate_engine_cpu_seconds = 0.0
+            backend._last_gate_engine_process_ran = True
             return EquilibriumResult(
                 temperature_C=temperature_C, status=status,
                 warnings=['injected projected-bulk solve refusal'],

@@ -350,8 +350,11 @@ def deterministic_gate_payload(value):
     A held curve or terminal watchdog refusal stops before that compare.
     """
 
-    _refuse_environment_gate_hold(value)
-    return _without_environment_attempts(value)
+    # Recovered worker attempts are intentionally removed before the guard;
+    # otherwise their historical timeout is mistaken for a terminal stop.
+    payload = _without_environment_attempts(value)
+    _refuse_environment_gate_hold(payload)
+    return payload
 
 
 def test_terminal_gate_environment_stop_refuses_before_pin_comparison():
