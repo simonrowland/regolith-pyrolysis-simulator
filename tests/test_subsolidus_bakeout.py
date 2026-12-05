@@ -669,13 +669,16 @@ def test_joint_release_stays_within_pipe_capacity():
     sim.overhead_model.estimate_transport_state = _estimate
     real_route = sim._route_to_condensation
 
-    def _route(flux):
+    def _route(flux, *, available_overhead_o2_mol=None):
         seen["species"] = set(flux.species_kg_hr)
         seen["fe_kg_hr"] = flux.species_kg_hr.get("Fe")
         seen["salt_mol"] = sim.atom_ledger.mol_by_account(
             SALT_FEED_ACCOUNT
         ).get("CaSO4")
-        return real_route(flux)
+        return real_route(
+            flux,
+            available_overhead_o2_mol=available_overhead_o2_mol,
+        )
 
     sim._route_to_condensation = _route
     original = sim._apply_c0_bakeout

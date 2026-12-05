@@ -409,7 +409,7 @@ def test_step_orders_passive_exchange_sources_native_split_and_evaporation(
         order.append("evaporative_redox_source_terms")
         return None
 
-    def fake_route(_evap_flux):
+    def fake_route(_evap_flux, *, available_overhead_o2_mol=None):
         order.append("condensation_route")
         sim._apply_evaporative_redox_source_terms(
             object(),

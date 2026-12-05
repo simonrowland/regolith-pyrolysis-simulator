@@ -229,11 +229,14 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
         registry = request.account_view.species_formula_registry
         if delta_fe2o3_mol > 0.0:
             required_o2_mol = 0.5 * delta_fe2o3_mol
+            non_o2_limited_extent_mol = min(
+                delta_fe2o3_mol,
+                0.5 * feo_mol,
+            )
             if oxygen_source in BUFFER_BACKED_OXYGEN_SOURCES:
                 available_o2_mol = internal_o2_capacity_mol
                 applied_delta_fe2o3_mol = min(
-                    delta_fe2o3_mol,
-                    0.5 * feo_mol,
+                    non_o2_limited_extent_mol,
                     2.0 * available_o2_mol,
                 )
             else:
@@ -247,13 +250,74 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         or 0.0
                     ),
                 )
-                applied_delta_fe2o3_mol = delta_fe2o3_mol
+                # Premise: 2 FeO + 0.5 O2 -> Fe2O3, so a non-O2-limited
+                # extent E requires D=0.5*E mol O2. The shared draw owner
+                # selects f=min(1, A/D) and reconstructs D(f)=0.5*(E*f);
+                # units are mol Fe2O3 and mol O2, respectively. At A>=D,
+                # f=1 preserves the target/FeO bound; at A=0, f=0 is flagged.
+                # Its finite ULP correction checks the same reconstructed
+                # debit the ledger will submit, without an open-ended loop.
+                from simulator.condensation import draw_overhead_oxygen
+
+                fe2o3_extent = non_o2_limited_extent_mol
+                requested_o2_mol = 0.5 * fe2o3_extent
+
+                def reconstruct_o2_debit(factor: float) -> dict[str, float]:
+                    return {
+                        "fe_redox_respeciation": (
+                            0.5 * (fe2o3_extent * factor)
+                        ),
+                    }
+
+                overhead_draw = draw_overhead_oxygen(
+                    {"fe_redox_respeciation": requested_o2_mol},
+                    available_o2_mol,
+                    reconstruct=reconstruct_o2_debit,
+                    reconstruct_submitted=reconstruct_o2_debit,
+                )
+                if overhead_draw.status != "ok":
+                    refusal = {
+                        **diagnostic,
+                        "respeciation_status": "refused",
+                        "direction": "oxidizing",
+                        "reason": str(
+                            overhead_draw.reason
+                            or "fe_redox_respeciation_o2_draw_refused"
+                        ),
+                        "required_o2_mol": required_o2_mol,
+                        "available_o2_mol": available_o2_mol,
+                        "applied_o2_mol": 0.0,
+                        "unfunded_o2_mol": required_o2_mol,
+                        "o2_draw_status": overhead_draw.status,
+                        "o2_draw_factor": overhead_draw.factor,
+                        "o2_draw_residual_mol": (
+                            overhead_draw.residual_mol
+                        ),
+                    }
+                    if overhead_draw.flag is not None:
+                        refusal["flags"] = [dict(overhead_draw.flag)]
+                    return IntentResult(
+                        intent=ChemistryIntent.FE_REDOX_RESPECIATION,
+                        status="refused",
+                        transition=None,
+                        control_audit=control_audit,
+                        diagnostic=refusal,
+                    )
+                applied_delta_fe2o3_mol = (
+                    fe2o3_extent * overhead_draw.factor
+                )
+                o2_debit_mol = overhead_draw.committed_mol_by_key[
+                    "fe_redox_respeciation"
+                ]
+                o2_limited = overhead_draw.flag is not None
             feo_debit_mol = 2.0 * applied_delta_fe2o3_mol
-            o2_debit_mol = 0.5 * applied_delta_fe2o3_mol
+            if oxygen_source in BUFFER_BACKED_OXYGEN_SOURCES:
+                o2_debit_mol = 0.5 * applied_delta_fe2o3_mol
+                o2_limited = False
             if (
                 applied_delta_fe2o3_mol <= NOOP_MOL
                 or feo_debit_mol > feo_mol + NOOP_MOL
-                or o2_debit_mol > available_o2_mol + NOOP_MOL
+                or o2_debit_mol > available_o2_mol
             ):
                 return IntentResult(
                     intent=ChemistryIntent.FE_REDOX_RESPECIATION,
@@ -277,7 +341,7 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                             )
                             if (
                                 applied_delta_fe2o3_mol <= NOOP_MOL
-                                or o2_debit_mol > available_o2_mol + NOOP_MOL
+                                or o2_debit_mol > available_o2_mol
                             )
                             else "fe_redox_respeciation_feo_unavailable"
                         ),
@@ -285,9 +349,18 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                         "available_o2_mol": available_o2_mol,
                         "applied_o2_mol": 0.0,
                         "unfunded_o2_mol": required_o2_mol,
+                        **({
+                            "flags": [dict(overhead_draw.flag)],
+                        } if (
+                            oxygen_source == OXYGEN_SOURCE_OVERHEAD
+                            and overhead_draw.flag is not None
+                        ) else {}),
                     },
                 )
-            partial = applied_delta_fe2o3_mol < delta_fe2o3_mol - NOOP_MOL
+            partial = (
+                o2_limited
+                or applied_delta_fe2o3_mol < delta_fe2o3_mol - NOOP_MOL
+            )
             debits = {
                 CLEANED_MELT_ACCOUNT: {"FeO": feo_debit_mol},
                 o2_account: {OXYGEN_SPECIES: o2_debit_mol},
@@ -306,6 +379,13 @@ class BuiltinFeRedoxRespeciationProvider(ChemistryProvider):
                 "available_o2_mol": available_o2_mol,
                 "unfunded_o2_mol": max(0.0, required_o2_mol - o2_debit_mol),
             })
+            if (
+                oxygen_source == OXYGEN_SOURCE_OVERHEAD
+                and overhead_draw.flag is not None
+            ):
+                flags = list(diagnostic.get("flags") or ())
+                flags.append(dict(overhead_draw.flag))
+                diagnostic["flags"] = flags
         else:
             fe2o3_debit_mol = -delta_fe2o3_mol
             if fe2o3_debit_mol > fe2o3_mol + NOOP_MOL:

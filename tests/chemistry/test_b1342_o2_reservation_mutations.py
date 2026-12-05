@@ -1,0 +1,235 @@
+"""Mutation checks for b-1342 reservation regressions."""
+
+from dataclasses import replace
+import math
+
+import pytest
+
+from engines.builtin import condensation_route as route_module
+from simulator.condensation import (
+    CondensationRouteResult,
+    _wall_reaction_booking_aggregates,
+)
+from tests.chemistry.test_b1342_live_ledger_probe import (
+    _commit_competing_carriers,
+    _competing_carrier_case,
+)
+from tests.chemistry.test_b1342_review_probe import (
+    OVERHEAD,
+    PROVIDER,
+    _rounded_o2_request,
+    _two_wall_result,
+    request_for,
+)
+from tests.chemistry.test_wall_reaction_ledger import formula_registry
+
+
+def test_per_carrier_mutation_breaks_the_common_extent(
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim, demands, vapor_mol, route = _competing_carrier_case(
+        vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    transitions = _commit_competing_carriers(
+        sim, demands, vapor_mol, route, per_carrier=True,
+    )
+
+    def overhead_o2(transition):
+        return next(
+            lot for lot in transition.debits if lot.account == OVERHEAD
+        ).species_moles_for()["O2"]
+
+    with pytest.raises(AssertionError):
+        assert overhead_o2(transitions["condense_Na"]) == 0.05
+    with pytest.raises(AssertionError):
+        assert overhead_o2(transitions["condense_K"]) == 0.15
+
+
+def test_flat_fsum_vector_reaches_provider_o2_reservation_guard(
+    monkeypatch, formula_registry,
+):
+    original_reserve = CondensationRouteResult.reserve_overhead_oxygen
+    original_route_refusal = PROVIDER._route_refusal
+    request, available, _demand = _rounded_o2_request(formula_registry)
+    observed_refusals = []
+    flat_vectors = []
+
+    def build_flat_fsum_vector(self, available_mol, *, species_order=()):
+        reservation = original_reserve(
+            self, available_mol, species_order=species_order,
+        )
+        if (
+            reservation.get("status") != "ok"
+            or reservation["demanded_mol"] <= 0.0
+        ):
+            return reservation
+        factor = min(
+            1.0,
+            float(available_mol) / float(reservation["demanded_mol"]),
+        )
+        consumers = [dict(row) for row in reservation["consumers"]]
+        scaled_demands_by_species = {}
+        for row in consumers:
+            scaled = float(row["demanded_mol"]) * factor
+            row["reserved_mol"] = scaled
+            scaled_demands_by_species.setdefault(str(row["species"]), []).append(
+                scaled,
+            )
+        flat_vector = {
+            species: math.fsum(terms)
+            for species, terms in scaled_demands_by_species.items()
+        }
+        flat_vectors.append(flat_vector)
+        mutated = {
+            **reservation,
+            "f": factor,
+            "consumers": consumers,
+            "submitted_o2_debit_mol_by_species": flat_vector,
+        }
+        object.__setattr__(self, "overhead_o2_reservation", mutated)
+        return mutated
+
+    monkeypatch.setattr(
+        CondensationRouteResult,
+        "reserve_overhead_oxygen",
+        build_flat_fsum_vector,
+    )
+    # The captured reason makes this test fail if the provider guard is removed.
+    monkeypatch.setattr(PROVIDER, "_route_refusal", staticmethod(
+        lambda reason, audit, **diagnostic: (
+            observed_refusals.append(reason),
+            original_route_refusal(reason, audit, **diagnostic),
+        )[1]
+    ))
+    result = PROVIDER().dispatch(request)
+
+    assert flat_vectors[0]["Na"] <= available
+    assert observed_refusals == ["submitted_overhead_o2_exceeds_reservation"]
+    assert result.status == "refused"
+    assert result.diagnostic["reason"] == (
+        "submitted_overhead_o2_exceeds_reservation"
+    )
+    assert result.diagnostic["submitted_mol"] > result.diagnostic["reserved_mol"]
+    assert result.diagnostic["submitted_mol"] > available
+    assert result.transition is None
+
+
+def test_unscaled_stage3_plan_lot_mutation_is_killed_by_committed_debit_check(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from tests.chemistry.conftest import _build_sim
+    from simulator.accounting.formulas import resolve_species_formula
+
+    sim = _build_sim(
+        "lunar_mare_low_ti", vapor_pressure_data, feedstocks_data, setpoints_data,
+    )
+    available = 0.25
+    sim.atom_ledger.load_external_mol(
+        OVERHEAD, {"Na": 2.0, "O2": available}, material_origin="reagent",
+    )
+    na_molar_mass = resolve_species_formula(
+        "Na", sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
+    unscaled_plan = {
+        "uptake_mol": 2.0,
+        "oxygen_debit_mol": 0.5,
+        "oxide_product_mol": 1.0,
+        "oxide_species": "Na2O",
+    }
+    route = CondensationRouteResult(
+        stage3_reactive_alkali_by_species={"Na": dict(unscaled_plan)},
+    )
+    original_dispatch = PROVIDER.dispatch
+
+    def restore_unscaled_plan_on_diagnostic(self, request):
+        result = original_dispatch(self, request)
+        if request.control_inputs.get("species") == "Na" and result.transition is not None:
+            diagnostic = dict(result.diagnostic)
+            diagnostic["stage3_reactive_alkali"] = dict(unscaled_plan)
+            return replace(result, diagnostic=diagnostic)
+        return result
+
+    monkeypatch.setattr(PROVIDER, "dispatch", restore_unscaled_plan_on_diagnostic)
+    sim._dispatch_condensation_route("Na", 2.0 * na_molar_mass, {}, route)
+
+    transition = sim.atom_ledger.transitions[-1]
+    overhead_lot = next(
+        lot for lot in transition.debits if lot.account == OVERHEAD
+    )
+    committed_o2_debit = overhead_lot.species_moles_for()["O2"]
+    committed_plan = overhead_lot.meta["stage3_reactive_alkali"]
+    assert 0.0 < committed_o2_debit < unscaled_plan["oxygen_debit_mol"]
+    assert committed_plan["uptake_mol"] == unscaled_plan["uptake_mol"]
+    assert committed_plan["oxygen_debit_mol"] == unscaled_plan["oxygen_debit_mol"]
+    with pytest.raises(AssertionError):
+        assert committed_plan["oxygen_debit_mol"] == pytest.approx(
+            committed_o2_debit, rel=1e-12, abs=1e-30,
+        )
+
+
+def test_rollback_o2_only_mutation_leaves_an_unbalanced_survivor(
+    monkeypatch, formula_registry,
+):
+    original_remove = PROVIDER._remove_rolled_back_wall_reactions
+
+    def rollback_drops_all_wall_oxygen_only(booking, rolled_back_accounts):
+        actual = original_remove(booking, rolled_back_accounts)
+        legs = [dict(leg) for leg in actual.get("reaction_legs") or ()]
+        for leg in legs:
+            if str(leg.get("surface") or "") == "wall":
+                leg["oxygen_debit_mol"] = 0.0
+        actual["reaction_legs"] = legs
+        actual.update(_wall_reaction_booking_aggregates(legs))
+        return actual
+
+    monkeypatch.setattr(
+        PROVIDER,
+        "_remove_rolled_back_wall_reactions",
+        staticmethod(rollback_drops_all_wall_oxygen_only),
+    )
+    result, large, _other_wall = _two_wall_result(formula_registry)
+    assert result.status == "ok", result.diagnostic
+    with pytest.raises(AssertionError):
+        assert result.transition.debits[OVERHEAD].get("O2", 0.0) == large / 4.0
+    with pytest.raises(AssertionError):
+        assert result.transition.atom_balance_proof["O"] == 0.0
+
+
+def test_zero_supply_refusal_mutation_breaks_predict_and_flag(
+    monkeypatch, formula_registry,
+):
+    original_reserve = CondensationRouteResult.reserve_overhead_oxygen
+
+    def refuse_zero_supply(self, available_mol, *, species_order=()):
+        reservation = original_reserve(
+            self, available_mol, species_order=species_order,
+        )
+        if available_mol == 0.0 and reservation["demanded_mol"] > 0.0:
+            reservation = {
+                **reservation,
+                "status": "invalid",
+                "reason": "insufficient_overhead_o2_supply",
+            }
+            object.__setattr__(self, "overhead_o2_reservation", reservation)
+        return reservation
+
+    monkeypatch.setattr(
+        CondensationRouteResult,
+        "reserve_overhead_oxygen",
+        refuse_zero_supply,
+    )
+    request = request_for(
+        formula_registry,
+        "Na",
+        2.0,
+        0.0,
+        stage3_reactive_alkali={
+            "uptake_mol": 2.0,
+            "oxygen_debit_mol": 0.5,
+            "oxide_product_mol": 1.0,
+            "oxide_species": "Na2O",
+        },
+    )
+    result = route_module.BuiltinCondensationRouteProvider().dispatch(request)
+    with pytest.raises(AssertionError):
+        assert result.status == "ok"
