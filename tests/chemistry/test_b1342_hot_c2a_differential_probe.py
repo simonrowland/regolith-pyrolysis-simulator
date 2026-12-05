@@ -51,6 +51,38 @@ def _cr_atom_mole_delta(before, after):
     return result
 
 
+def _cr_species_moles_by_account(sim):
+    result = {}
+    for account, species_moles in sim.atom_ledger.mol_by_account().items():
+        cr_species = {}
+        for species, raw_mol in species_moles.items():
+            formula = resolve_species_formula(
+                species, sim.species_formula_registry,
+            )
+            if formula.elements.get("Cr", 0.0) and float(raw_mol) != 0.0:
+                cr_species[species] = float(raw_mol)
+        if cr_species:
+            result[account] = cr_species
+    return result
+
+
+def _cr_species_mole_delta(before, after):
+    result = {}
+    for account in before.keys() | after.keys():
+        delta = {
+            species: float(after.get(account, {}).get(species, 0.0))
+            - float(before.get(account, {}).get(species, 0.0))
+            for species in (
+                before.get(account, {}).keys()
+                | after.get(account, {}).keys()
+            )
+        }
+        nonzero = {species: value for species, value in delta.items() if value}
+        if nonzero:
+            result[account] = nonzero
+    return result
+
+
 def _cr_atoms_by_category(accounts):
     categories = {
         "melt": {},
@@ -99,12 +131,41 @@ def _stage_cr_atom_moles(sim):
     return by_stage
 
 
+def _stage_cr_species_moles(sim):
+    registry = sim.species_formula_registry
+    by_stage = {}
+    for stage in sim.train.stages:
+        cr_species = {}
+        for species, mass_kg in stage.collected_kg.items():
+            formula = resolve_species_formula(species, registry)
+            if formula.elements.get("Cr", 0.0) and float(mass_kg) != 0.0:
+                cr_species[species] = (
+                    float(mass_kg) / formula.molar_mass_kg_per_mol()
+                )
+        if cr_species:
+            by_stage[str(stage.stage_number)] = cr_species
+    return by_stage
+
+
 def _cr_atoms_in_lots(lots, registry):
     result = {}
     for lot in lots:
         chromium_mol = float(lot.atom_moles_for(registry).get("Cr", 0.0))
         if chromium_mol != 0.0:
             result[lot.account] = result.get(lot.account, 0.0) + chromium_mol
+    return result
+
+
+def _cr_species_moles_in_lots(lots, registry):
+    result = {}
+    for lot in lots:
+        for species, raw_mol in lot.species_moles_for(registry).items():
+            formula = resolve_species_formula(species, registry)
+            if formula.elements.get("Cr", 0.0) and float(raw_mol) != 0.0:
+                account_species = result.setdefault(lot.account, {})
+                account_species[species] = (
+                    account_species.get(species, 0.0) + float(raw_mol)
+                )
     return result
 
 
@@ -122,6 +183,12 @@ def _chromium_transition_rows(transitions, registry):
     for transition in transitions:
         debit_cr = _cr_atoms_in_lots(transition.debits, registry)
         credit_cr = _cr_atoms_in_lots(transition.credits, registry)
+        debit_cr_species = _cr_species_moles_in_lots(
+            transition.debits, registry,
+        )
+        credit_cr_species = _cr_species_moles_in_lots(
+            transition.credits, registry,
+        )
         debit_o2 = _o2_moles_in_lots(transition.debits, registry)
         credit_o2 = _o2_moles_in_lots(transition.credits, registry)
         if not (debit_cr or credit_cr or debit_o2 or credit_o2):
@@ -129,6 +196,8 @@ def _chromium_transition_rows(transitions, registry):
         rows.append({
             "name": transition.name,
             "reason": transition.reason,
+            "cr_species_mol_debit_by_account": debit_cr_species,
+            "cr_species_mol_credit_by_account": credit_cr_species,
             "cr_atom_mol_debit_by_account": debit_cr,
             "cr_atom_mol_credit_by_account": credit_cr,
             "cr_atom_closure_delta_mol": math.fsum(
@@ -208,7 +277,9 @@ def test_hot_c2a_fe_redox_and_chromium_hourly_differential_probe(monkeypatch):
 
     for hour in range(1, 4):
         cr_start = _cr_atom_moles_by_account(sim)
+        cr_species_start = _cr_species_moles_by_account(sim)
         stages_start = _stage_cr_atom_moles(sim)
+        stage_species_start = _stage_cr_species_moles(sim)
         melt_start = sim.atom_ledger.mol_by_account(CLEANED_MELT)
         overhead_cr_start = _overhead_cr_species_moles(sim)
         o2_start = float(
@@ -219,11 +290,19 @@ def test_hot_c2a_fe_redox_and_chromium_hourly_differential_probe(monkeypatch):
         sim.step()
         new_transitions = sim.atom_ledger.transitions[transition_count:]
         cr_end = _cr_atom_moles_by_account(sim)
+        cr_species_end = _cr_species_moles_by_account(sim)
         stages_end = _stage_cr_atom_moles(sim)
+        stage_species_end = _stage_cr_species_moles(sim)
         melt_end = sim.atom_ledger.mol_by_account(CLEANED_MELT)
         overhead_cr_end = _overhead_cr_species_moles(sim)
         cr_delta = _cr_atom_mole_delta(cr_start, cr_end)
+        cr_species_delta = _cr_species_mole_delta(
+            cr_species_start, cr_species_end,
+        )
         stage_delta = _cr_atom_mole_delta(stages_start, stages_end)
+        stage_species_delta = _cr_species_mole_delta(
+            stage_species_start, stage_species_end,
+        )
         closure_delta_mol = math.fsum(cr_delta.values())
         overhead_cr_delta = {
             species: overhead_cr_end[species] - overhead_cr_start[species]
@@ -293,6 +372,9 @@ def test_hot_c2a_fe_redox_and_chromium_hourly_differential_probe(monkeypatch):
             "cr_atom_mol_by_account_start": cr_start,
             "cr_atom_mol_by_account_end": cr_end,
             "cr_atom_mol_delta_by_account": cr_delta,
+            "cr_species_mol_by_account_start": cr_species_start,
+            "cr_species_mol_by_account_end": cr_species_end,
+            "cr_species_mol_delta_by_account": cr_species_delta,
             "cr_atom_mol_start_by_category": _cr_atoms_by_category(cr_start),
             "cr_atom_mol_end_by_category": _cr_atoms_by_category(cr_end),
             "cr_atom_mol_delta_by_category": _cr_atoms_by_category(cr_delta),
@@ -308,6 +390,9 @@ def test_hot_c2a_fe_redox_and_chromium_hourly_differential_probe(monkeypatch):
             "condenser_stage_cr_atom_mol_start": stages_start,
             "condenser_stage_cr_atom_mol_end": stages_end,
             "condenser_stage_cr_atom_mol_delta": stage_delta,
+            "condenser_stage_cr_species_mol_start": stage_species_start,
+            "condenser_stage_cr_species_mol_end": stage_species_end,
+            "condenser_stage_cr_species_mol_delta": stage_species_delta,
             "cr_transition_ledger": _chromium_transition_rows(
                 new_transitions, registry,
             ),
