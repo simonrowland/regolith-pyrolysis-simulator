@@ -32,6 +32,7 @@ from simulator.battery.enums import (
     Engine,
     EvidenceClass,
     ExecutionState,
+    MethodToken,
     MetricOperation,
     NoticeKind,
     Phase,
@@ -858,6 +859,112 @@ def test_phase_rows_score_component_dex_from_the_assemblage(
         )
         assert call["composition_kg"] == expected_kg
         assert set(call["composition_kg"]) == {"SiO2", "MgO"}
+
+
+def test_phase_row_uses_flagged_ambient_air_fO2_when_unprinted(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    from simulator.battery.fo2_ladder import resolve_row_fo2
+
+    calls: list[dict] = []
+
+    def hook(
+        _engine,
+        *,
+        temperature_C,
+        composition_kg,
+        fO2_log,
+        pressure_bar,
+        handles=None,
+    ):
+        calls.append({"fO2_log": fO2_log, "pressure_bar": pressure_bar})
+        return EquilibriumResult(
+            liquid_fraction=1.0,
+            phase_compositions={"liquid": {"SiO2": 10.0}},
+        )
+
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage", hook
+    )
+    experiment = F.tabulation_experiment(
+        method=MethodToken.TABULATION,
+        total_P=Decimal("101325"),
+    )
+    identity = _phase_identity(
+        "SiO2",
+        Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        role=PhaseRole.MELT,
+        fO2_Pa=None,
+        total_pressure_Pa=Decimal("101325"),
+    )
+    observation = F.observation(
+        "sio2-no-fo2-non-vacuum",
+        experiment.experiment_id,
+        identity,
+        Decimal("5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-phase-source",
+    )
+
+    resolved = resolve_row_fo2(
+        experiment,
+        None,
+        observation,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+    prediction = predict_with_engine(
+        Engine.ALPHAMELTS, observation, experiment=experiment
+    )
+
+    assert resolved is not None and resolved.route == "ambient_air_default"
+    assert prediction.execution.state is ExecutionState.PRODUCED
+    assert len(calls) == 1
+    assert calls[0]["fO2_log"] == resolved.log10_fO2_bar
+    assert any(
+        notice.origin == "fo2_ladder"
+        and "stated_default_fo2:" in notice.reason
+        and notice.authority is Authority.EXTRAPOLATED
+        for notice in prediction.notices
+    )
+    assert prediction.identity is not None
+    assert prediction.identity.fO2_Pa is not None
+    assert prediction.identity.fO2_Pa.is_value
+
+
+def test_phase_row_still_refuses_missing_composition_before_defaults(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    calls: list[object] = []
+    monkeypatch.setattr(
+        "simulator.battery.score._equilibrate_phase_assemblage",
+        lambda *args, **kwargs: calls.append((args, kwargs)),
+    )
+    identity = replace(
+        _phase_identity(
+            "SiO2",
+            Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+            role=PhaseRole.MELT,
+            fO2_Pa=None,
+            total_pressure_Pa=None,
+        ),
+        composition=State.unknown("not printed"),
+    )
+    observation = F.observation(
+        "sio2-no-composition",
+        "sample-1",
+        identity,
+        Decimal("5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-phase-source",
+    )
+
+    prediction = predict_with_engine(Engine.ALPHAMELTS, observation)
+
+    assert prediction.refusal_reason is RefusalReason.IDENTITY_INCOMPLETE
+    assert prediction.refusal_detail["reason"] == "missing_input"
+    assert prediction.refusal_detail["input"] == "composition"
+    assert prediction.execution.state is ExecutionState.NOT_PROBED
+    assert calls == []
 
 
 def test_phase_rows_reuse_engine_handle_and_refuse_emfile_launch(

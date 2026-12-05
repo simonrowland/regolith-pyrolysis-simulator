@@ -7,7 +7,10 @@ The general ladder is the seeding order from d-160/d-163:
 3. the experiment's controlled atmosphere or buffer, including the
    effusion oxygen-mass-balance closure; unsupported FeO(l) metal-saturation
    activity targets are refused under d-305;
-4. the melt's intrinsic fO2, flagged borrowed.
+4. for melt activity and phase-composition quantities, ambient air on a
+   non-vacuum study, stated and flagged; vacuum and Knudsen studies never use
+   the ambient rung and retain their existing vacuum/intrinsic decision;
+5. the melt's intrinsic fO2, flagged borrowed, for other quantities.
 
 Knudsen vapour rows keep printed fO2 and explicit atmosphere/buffer routes
 first, then use a measured same-cell oxygen condition, then congruent effusion
@@ -20,9 +23,11 @@ same-cell pressure, or an effusion closure whose shared input is not a number.
 Tiers 1 and the atmosphere part of tier 3 reuse ``oxygen_condition`` routes.
 The Kress inverse lives in ``simulator.fe_redox``. The effusion closure is
 the existing oxygen-balance solver; this module only names the route.
-Tier 4 is ``intrinsic_melt_fO2``, the ledger diagnostic in this tree (the
-d-160 feedstock seeder is not on this commit). A row that resolves nothing
-returns None; callers refuse every engine the same way.
+Tier 4 is the stated ambient-air default for melt activity and phase
+composition. Other quantities retain ``intrinsic_melt_fO2``, the ledger
+diagnostic in this tree (the d-160 feedstock seeder is not on this commit). A
+row that resolves nothing returns None; callers refuse every engine the same
+way.
 """
 
 from __future__ import annotations
@@ -36,8 +41,10 @@ from simulator.battery.enums import (
     AmountBasis,
     Authority,
     Fo2Mode,
+    MELT_ACTIVITY_QUANTITIES,
     MethodToken,
     Phase,
+    PHASE_COMPOSITION_QUANTITIES,
     ReferenceStateConvention,
     NoticeKind,
     Quantity,
@@ -50,6 +57,7 @@ from simulator.battery.redox_fields import (
     FERRIC_FRACTION_FIELDS,
 )
 from simulator.battery.oxygen_balance import _cell_oxygen_class
+from simulator.battery.oxygen_identity import _atmosphere_kind
 from simulator.battery.records import (
     Composition,
     Experiment,
@@ -66,7 +74,7 @@ from simulator.battery.waypoints import (
     oxygen_condition,
 )
 from simulator.oxygen_buffers import log10_fo2_c_co_bar, stated_co_regime_notice
-from simulator.physical_constants import PA_PER_BAR
+from simulator.physical_constants import PA_PER_BAR, PA_PER_BAR_DEC
 
 _TIER1_DIRECT_ROUTES = frozenset({
     "oxygen_partial_pressure_to_log_fO2",
@@ -83,6 +91,7 @@ _VACUUM_ROUTE = "vacuum_total_pressure_upper_bound"
 _EFFUSION_ROUTE = "effusion_oxygen_balance"
 _BLANK_CARRIER = frozenset({"", "none", "n/a", "na", "absent", "unknown", "null"})
 _TEMPERATURE_UNSET = object()
+_AMBIENT_DEFAULT_QUANTITIES = MELT_ACTIVITY_QUANTITIES | PHASE_COMPOSITION_QUANTITIES
 
 
 @dataclass(frozen=True)
@@ -104,6 +113,7 @@ class ResolvedFo2:
     # Owner regime text copied onto the scorer notice. None for routes
     # that do not carry one. Not a second fO2 calculation.
     notice: str | None = None
+    defaulted: bool = False
 
 
 _PHYSICS_RUNG_LABELS = {
@@ -134,19 +144,26 @@ def fo2_tier_notice(quantity: Quantity, resolved: ResolvedFo2) -> Notice:
     elif resolved.route.endswith("rys_pO2_provenance_unknown"):
         reason += "; row-level pO2 provenance unknown; treated as non-independent"
         kind = NoticeKind.PRESSURE_PROVENANCE_UNKNOWN
+    elif resolved.defaulted:
+        kind = NoticeKind.FALLBACK
     else:
         kind = (
             NoticeKind.OUT_OF_CERTIFIED_BAND
             if resolved.borrowed
             else NoticeKind.SOURCE_DISAGREEMENT
         )
+    authority = (
+        Authority.EXTRAPOLATED
+        if resolved.defaulted
+        else Authority.BRIDGE if resolved.borrowed else None
+    )
     return Notice(
         kind=kind,
         affected_quantities=(quantity,),
         reason=reason,
         origin="fo2_ladder",
         band=f"borrowed fO2: {resolved.route}" if resolved.borrowed else None,
-        authority=Authority.BRIDGE if resolved.borrowed else None,
+        authority=authority,
         fo2_mode=Fo2Mode.SHARED_LADDER,
     )
 
@@ -233,8 +250,9 @@ def resolve_row_fo2(
     row has no positive point temperature. The identity temperature is used
     only when the caller does not pass one.
 
-    ``quantity`` selects the effusion closure. Activity callers omit it, so
-    a melt-activity row never takes the vapour closure.
+    ``quantity`` selects both the effusion closure and the melt-activity /
+    phase-composition ambient-air default. A non-vapour quantity never takes
+    the vapour closure.
     """
 
     identity = _identity(observation)
@@ -244,6 +262,8 @@ def resolve_row_fo2(
         temperature = _temperature_K(None, float(temperature_K))
     else:
         temperature = None
+    if oxygen is None and experiment is not None and bench is not None:
+        oxygen = oxygen_condition(experiment, bench, observation)
     routes = _oxygen_routes(experiment, bench, observation, oxygen)
     knudsen_vapour = _vapour_quantity(quantity) and _is_knudsen(experiment)
     rys_row_oxygen_unverified = (
@@ -373,11 +393,18 @@ def resolve_row_fo2(
         return closure
     if metal_saturation_activity_refusal(experiment, observation, quantity) is not None:
         return None
-    for route in routes:
-        if route.route == _VACUUM_ROUTE:
-            log = _log_point(route.value)
-            if log is not None:
-                return ResolvedFo2(log, 3, route.route, False)
+    vacuum_route = vacuum_pressure_route(
+        experiment, bench, observation, oxygen=oxygen
+    )
+    if vacuum_route is not None:
+        log = _log_point(vacuum_route.value)
+        if log is not None:
+            return ResolvedFo2(log, 3, vacuum_route.route, False)
+    if quantity in _AMBIENT_DEFAULT_QUANTITIES:
+        if not is_vacuum_study(
+            experiment, bench, observation, oxygen=oxygen
+        ):
+            return _ambient_air_default()
     if _knudsen_blocks_intrinsic(experiment, observation, quantity):
         return None
     return _tier4(weights, temperature)
@@ -514,6 +541,73 @@ def _oxygen_routes(
     if oxygen is None:
         return ()
     return oxygen.routes
+
+
+def vacuum_pressure_route(
+    experiment: Experiment | None,
+    bench: object | None,
+    observation: Observation | None,
+    *,
+    oxygen: WaypointResult | None = None,
+) -> Waypoint | None:
+    """Return the vacuum pressure rung selected from the oxygen evidence."""
+
+    return next(
+        (
+            route
+            for route in _oxygen_routes(experiment, bench, observation, oxygen)
+            if route.route == _VACUUM_ROUTE
+        ),
+        None,
+    )
+
+
+def is_vacuum_study(
+    experiment: Experiment | None,
+    bench: object | None,
+    observation: Observation | None,
+    *,
+    oxygen: WaypointResult | None = None,
+) -> bool:
+    """Use the ladder's pressure rung and method tokens to block ambient air."""
+
+    if vacuum_pressure_route(
+        experiment, bench, observation, oxygen=oxygen
+    ) is not None:
+        return True
+    return bool(
+        experiment is not None
+        and experiment.method.is_value
+        and experiment.method.value
+        in {MethodToken.KNUDSEN_EFFUSION, MethodToken.VACUUM_CHAMBER_PYROLYSIS}
+    )
+
+
+def _ambient_air_default() -> ResolvedFo2 | None:
+    atmosphere = _atmosphere_kind("air at 1 atm")
+    if atmosphere is None:
+        return None
+    _name, oxygen_fraction, total_pressure_bar = atmosphere
+    if total_pressure_bar is None:
+        return None
+    po2_bar = oxygen_fraction * total_pressure_bar
+    if not po2_bar.is_finite() or po2_bar <= 0:
+        return None
+    po2_pa = po2_bar * PA_PER_BAR_DEC
+    return ResolvedFo2(
+        float(po2_bar.log10()),
+        4,
+        "ambient_air_default",
+        False,
+        po2_bar=float(po2_bar),
+        notice=(
+            "stated_default_fo2: defaulted_fields=fO2_Pa; "
+            "original_reason=no printed or admissible fO2 condition on a "
+            "non-vacuum study; authority=extrapolated; "
+            f"default=ambient air at 1 atm (pO2={po2_pa} Pa)"
+        ),
+        defaulted=True,
+    )
 
 
 def _is_tier1(route: Waypoint, observation: Observation | None) -> bool:
