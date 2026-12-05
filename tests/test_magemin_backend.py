@@ -2718,7 +2718,9 @@ def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
     first = committed_payload(find_curve())
     first_call_count = cpu['calls']
     cpu.update(total=0.0, per_call=0.5, calls=0)
-    clock.update(now=0.0, step=100.0)
+    # Use a distinct wall progression while staying well below the 10x
+    # aggregate hang watchdog throughout the bounded finder scan.
+    clock.update(now=0.0, step=1.0)
     second = committed_payload(find_curve())
     assert cpu['calls'] == first_call_count
     assert second == first

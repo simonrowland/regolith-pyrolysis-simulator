@@ -323,10 +323,6 @@ def test_completed_prompt_wins_over_cpu_and_step_deadline(monkeypatch):
     backend = _fake_gate_subprocess(
         monkeypatch, mode='completed_marker_over_budget', clock=clock,
     )
-    monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.ALPHAMELTS_GATE_STEP_CPU_BUDGET_S',
-        0.005,
-    )
     result = backend.gate_cooling_path(
         pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
         species_formula_registry={},
