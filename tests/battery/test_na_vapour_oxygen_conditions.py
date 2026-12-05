@@ -94,6 +94,10 @@ def test_rego_table_i_row_selects_flagged_two_species_c_co_condition() -> None:
     assert selected is not None
     assert selected.route == "rego_c_co_two_species_approximation"
     assert selected.tier == 3
+    assert selected.notice == (
+        "regime=stated_pCO_equals_P_bar; reaction=C(gr)+1/2O2=CO; "
+        "not_JO1994_CCO_fit"
+    )
     assert selected.log10_fO2_bar == pytest.approx(-16.576568296481874, abs=1e-12)
 
     changed_target = resolve_row_fo2(

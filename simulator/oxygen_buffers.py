@@ -215,6 +215,11 @@ CCO_TEMPERATURE_RANGE_K = (1_373.15, 1_773.15)
 CCO_PRESSURE_RANGE_BAR = (7_500.0, 20_000.0)
 CCO_OUT_OF_BAND_NOTICE = "cco_fit_out_of_band_ideal_gas_used"
 CCO_IN_CALIBRATION_VALIDITY = "inside_cco_jakobsson_oskarsson_calibration"
+# Flowing graphite + CO at a stated pressure is not the JO1994 CCO fit.
+# The fit's 1 bar evaluation is about -9.53 at 1573.15 K; this regime is not that.
+STATED_CO_REGIME_NOTICE = (
+    "regime=stated_pCO_equals_P_bar; reaction=C(gr)+1/2O2=CO; not_JO1994_CCO_fit"
+)
 QFM_REFERENCE_SOURCE = "O'Neill 1987 QFM fit used by MAGEMin adapter"
 
 
@@ -290,6 +295,10 @@ def _cco_log10_fO2_and_validity(
     temperature_K: float, pressure_bar: float
 ) -> tuple[float, str]:
     if _cco_fit_is_calibrated(temperature_K, pressure_bar):
+        # Jakobsson & Oskarsson 1994 Table 6 only. Evaluated at 1573.15 K
+        # and 1 bar this is -9.534, about 7 dex more oxidising than
+        # C(gr) + 1/2 O2 = CO. The guard above keeps that evaluation off
+        # the stated-CO route.
         return (
             _CCO_A / temperature_K
             + _CCO_B
@@ -326,9 +335,14 @@ def log10_fo2_c_co_bar(temperature_K: float, p_co_bar: float) -> float:
     since ``K_CO = pCO/sqrt(fO2)``, ``log10(fO2/bar) =
     2(log10(pCO/bar) - log10(K_CO))``. For the diagnostic, JANAF C-095 gives
     ``K_CO2 = pCO2/fO2`` and thus ``pCO2 = K_CO2*fO2``. Units are bar for
-    pressures, K for temperature, and J mol⁻¹ for ``R*T``. At 1673.15 K and
-    pCO=1 bar, log10(fO2/bar) = -16.1401933 and implied pCO2 is
-    1.70997e-4 bar. A tenfold pCO reduction lowers log10(fO2) by exactly 2.
+    pressures, K for temperature, and J mol⁻¹ for ``R*T``. At 1573.15 K and
+    pCO = 1 atm = 1.01325 bar, log10(fO2/bar) = -16.589500 (the JANAF
+    anchor -16.590). The same equilibrium at pCO = 1 bar is -16.600934.
+    At 1673.15 K and pCO = 1 bar, log10(fO2/bar) = -16.1401933 and implied
+    pCO2 is 1.70997e-4 bar; at pCO = 1 atm it is -16.128760 (anchor
+    -16.129). The Jakobsson–Oskarsson fit at 1573.15 K and ~1 bar is
+    -9.534 and is not this relation. A tenfold pCO reduction lowers
+    log10(fO2) by exactly 2.
 
     ``p_co_bar`` is the stated CO partial pressure in bar (or total pressure
     when the source states CO is the gas); CO2 remains a reported diagnostic.

@@ -1976,7 +1976,11 @@ def test_oxygen_condition_graphite_c_co_is_derived_never_printed() -> None:
     assert float(result.selected.value.point) == pytest.approx(
         -17.109615057437, abs=1e-12
     )
-    assert result.selected.notice == "implied_pCO2_bar=0.000873271731674; JANAF C-095"
+    assert result.selected.notice == (
+        "regime=stated_pCO_equals_P_bar; reaction=C(gr)+1/2O2=CO; "
+        "not_JO1994_CCO_fit; "
+        "implied_pCO2_bar=0.000873271731674; JANAF C-095"
+    )
 
 
 def test_ts1985_table2_co_atmosphere_survives_migration(tmp_path) -> None:

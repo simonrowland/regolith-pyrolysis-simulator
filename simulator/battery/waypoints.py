@@ -1931,6 +1931,7 @@ def oxygen_condition(
     if control is not None and control.buffer is not None and control.buffer.state.is_value:
         from simulator.chemistry.graphite_c_co import is_c_co_buffer_token
         from simulator.oxygen_buffers import (
+            STATED_CO_REGIME_NOTICE,
             frost_condensed_buffer_log10_fO2_bar,
             _stated_co_pressure_result,
         )
@@ -1947,9 +1948,11 @@ def oxygen_condition(
                 pressure_value, pressure_inputs = p_co
                 if temperature.kind is ValueKind.POINT and pressure_value.kind is ValueKind.POINT:
                     T = temperature.point
-                    # Premise: paper states graphite / C–CO buffering and prints
-                    # T and P_CO (or total P when CO is the stated gas); the
-                    # oxygen-buffer owner evaluates the stated-CO JANAF relation.
+                    # Premise: graphite + stated CO. p_CO is the printed CO
+                    # pressure, or total P when CO is the stated gas.
+                    # Algebra and the 1573.15 K sanity check (-16.5895 at
+                    # 1 atm = 1.01325 bar; not the JO1994 -9.534) live on
+                    # log10_fo2_c_co_bar. Units: P_bar = Pa / (Pa/bar).
                     nominal_pa = nominal_pressure_pa(pressure_value)
                     if nominal_pa is not None:
                         P_bar = nominal_pa / BAR_PA_DECIMAL
@@ -1963,6 +1966,7 @@ def oxygen_condition(
                             WaypointAuthority.DERIVED,
                             ("experiment.fO2_control.buffer", *thermal.inputs, *pressure_inputs),
                             notice=(
+                                f"{STATED_CO_REGIME_NOTICE}; "
                                 "implied_pCO2_bar="
                                 f"{c_co_state.p_co2_bar:.12g}; JANAF C-095"
                             ),
