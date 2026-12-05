@@ -2200,7 +2200,7 @@ def _unverified_apparatus_notices(
     experiment: Experiment | None,
     gates: GateOutcome,
 ) -> tuple[Notice, ...]:
-    """Flag missing apparatus evidence on vapour and melt-activity rows."""
+    """Flag missing apparatus evidence on rows assigned to a scoring rail."""
 
     if experiment is None:
         return ()
@@ -2213,10 +2213,7 @@ def _unverified_apparatus_notices(
     if reference.admission.status is not AdmissionStatus.ADMITTED:
         return ()
     formula = identity.species.formula if identity.species is not None else ""
-    predict_and_flag = rail_for_quantity(quantity, species_formula=formula) in {
-        Rail.VAPOUR,
-        Rail.MELT_ACTIVITY,
-    }
+    predict_and_flag = rail_for_quantity(quantity, species_formula=formula) is not None
 
     author_reported_pressure = (
         experiment.method.is_value
