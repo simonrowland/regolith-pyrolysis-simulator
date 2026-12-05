@@ -1,0 +1,245 @@
+schema_version: literature_extract.v1
+source_id: zheng-2021-magnesia-activity-cn113189086a
+source:
+  citation: >-
+    Zheng, H., Shen, F., Guo, Y., Wang, S., Hu, X., Jiang, X., and Gao, Q. (2021).
+    Method for determining MgO activity in high-alumina blast-furnace slag. Chinese
+    patent application CN113189086A, Northeastern University.
+  patent_number: CN113189086A
+  title_as_published: 一种测定高铝型高炉渣中MgO活度的方法
+  year: 2021
+  publication_date: '2021-07-30'
+  url: https://patents.google.com/patent/CN113189086A/zh
+  corpus_asset: raw/zheng-2021-magnesia-activity-cn113189086a/zheng-2021-magnesia-activity-cn113189086a.pdf
+  corpus_sha256: cc3c644499033a4519243420eb9c6702c8fdee77308e9950327a35f25de84fc2
+extraction:
+  method: >-
+    Manual transcription of Examples 1-4 and Table 1, checked against rendered PDF
+    pages 8-11 (folios 5-8); the MgO-saturated reference description and activity
+    relation were checked on page 8 (folio 5). Figure 1 on page 12 was reviewed as
+    context for the MgO-saturated reference; its phase boundary was not digitized
+    because it gives no additional test-slag activity observations beyond the
+    saturation statement also printed in paragraphs [0050] and [0078]. No claims
+    language was extracted. Table 1 activities and the two printed Sn mole
+    fractions are retained as published.
+  date: '2026-12-05'
+  temperature_conversion: T_range_K endpoints are converted from the printed 1600 ± 2 °C by adding 273.15; temperature_C_as_published is retained.
+  worker: w1205t2028e
+review_status: draft
+experiments:
+  - experiment_id: zheng_2021_example_1
+    method: reference_slag_equilibration
+    locator: {page: 8, published_page: 5, pdf_page_index: 7, patent_number: CN113189086A, example_number: '1', paragraphs: '[0082]-[0084]; continued on PDF page 9, folio 6, paragraphs [0085]-[0091]'}
+    conditions:
+      crucible: {value: six-hole graphite crucible, locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0086]'}}
+      tin_mass_per_hole_g: {value: '5', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0086]'}}
+      reference_slag_mass_g: {value: '10', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0086]'}}
+      test_slag_mass_per_hole_g: {value: '10', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0086]'}}
+      preheat_temperature_C_as_published: {value: '1250', locator: {page: 8, published_page: 5, pdf_page_index: 7, patent_number: CN113189086A, paragraph: '[0084]'}}
+      atmosphere: {value: N2 purge followed by CO at 0.9-1.0 L/min, locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0087]'}}
+      total_pressure_status: {status: unstated, reason: Patent does not state total furnace pressure.}
+      temperature_C_as_published: {value: '1600 ± 2', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0088]'}}
+      hold_time_h: {value: '24', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0088]'}}
+      quench_medium: {value: oil, locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0088]'}}
+      starting_composition_basis: mass percent
+      reference_slag_composition_mass_percent: {MgO: '50', CaF2: '50'}
+      reference_slag_composition_locator: {page: 8, published_page: 5, pdf_page_index: 7, patent_number: CN113189086A, paragraph: '[0084]'}
+      test_slag_composition_mass_percent: {CaO: '42.39', Al2O3: '20', SiO2: '32.61', MgO: '5'}
+      test_slag_composition_locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0085]'}
+      mg_in_tin_analysis: ICP-AES
+  - experiment_id: zheng_2021_example_2
+    method: reference_slag_equilibration
+    locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, example_number: '2', paragraphs: '[0092]-[0101]'}
+    conditions:
+      crucible: {value: six-hole graphite crucible, locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0096]'}}
+      tin_mass_per_hole_g: {value: '5', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0096]'}}
+      reference_slag_mass_g: {value: '10', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0096]'}}
+      test_slag_mass_per_hole_g: {value: '10', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0096]'}}
+      preheat_temperature_C_as_published: {value: '1250', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0094]-[0095]'}}
+      atmosphere: {value: N2 purge followed by CO at 0.9-1.0 L/min, locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0097]'}}
+      total_pressure_status: {status: unstated, reason: Patent does not state total furnace pressure.}
+      temperature_C_as_published: {value: '1600 ± 2', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0098]'}}
+      hold_time_h: {value: '24', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0098]'}}
+      quench_medium: {value: oil, locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0098]'}}
+      starting_composition_basis: mass percent
+      reference_slag_composition_mass_percent: {MgO: '55', CaF2: '45'}
+      reference_slag_composition_locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0094]'}
+      test_slag_composition_mass_percent: {CaO: '41.26', Al2O3: '20', SiO2: '31.74', MgO: '7'}
+      test_slag_composition_locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0095]'}
+      mg_in_tin_analysis: ICP-AES
+  - experiment_id: zheng_2021_example_3
+    method: reference_slag_equilibration
+    locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, example_number: '3', paragraphs: '[0102]-[0104]; continued on PDF page 10, folio 7, paragraphs [0105]-[0111]'}
+    conditions:
+      crucible: {value: six-hole graphite crucible, locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0106]'}}
+      tin_mass_per_hole_g: {value: '5', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0106]'}}
+      reference_slag_mass_g: {value: '10', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0106]'}}
+      test_slag_mass_per_hole_g: {value: '10', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0106]'}}
+      preheat_temperature_C_as_published: {value: '1250', locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0104]'}}
+      atmosphere: {value: N2 purge followed by CO at 0.9-1.0 L/min, locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0107]'}}
+      total_pressure_status: {status: unstated, reason: Patent does not state total furnace pressure.}
+      temperature_C_as_published: {value: '1600 ± 2', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0108]'}}
+      hold_time_h: {value: '24', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0108]'}}
+      quench_medium: {value: oil, locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0108]'}}
+      starting_composition_basis: mass percent
+      reference_slag_composition_mass_percent: {MgO: '60', CaF2: '40'}
+      reference_slag_composition_locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0104]'}
+      test_slag_composition_mass_percent: {CaO: '40.13', Al2O3: '20', SiO2: '30.84', MgO: '9'}
+      test_slag_composition_locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0105]'}
+      mg_in_tin_analysis: ICP-AES
+  - experiment_id: zheng_2021_example_4
+    method: reference_slag_equilibration
+    locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, example_number: '4', paragraphs: '[0112]-[0121]'}
+    conditions:
+      crucible: {value: six-hole graphite crucible, locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0116]'}}
+      tin_mass_per_hole_g: {value: '5', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0116]'}}
+      reference_slag_mass_g: {value: '10', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0116]'}}
+      test_slag_mass_per_hole_g: {value: '10', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0116]'}}
+      preheat_temperature_C_as_published: {value: '1250', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0114]-[0115]'}}
+      atmosphere: {value: N2 purge followed by CO at 0.9-1.0 L/min, locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0117]'}}
+      total_pressure_status: {status: unstated, reason: Patent does not state total furnace pressure.}
+      temperature_C_as_published: {value: '1600 ± 2', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0118]'}}
+      hold_time_h: {value: '24', locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0118]'}}
+      quench_medium: {value: oil, locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0118]'}}
+      starting_composition_basis: mass percent
+      reference_slag_composition_mass_percent: {MgO: '65', CaF2: '35'}
+      reference_slag_composition_locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0114]'}
+      test_slag_composition_mass_percent: {CaO: '39', Al2O3: '20', SiO2: '30', MgO: '11'}
+      test_slag_composition_locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0115]'}
+      mg_in_tin_analysis: ICP-AES
+fidelity_samples:
+  - path: species.MgO.observations[zheng_2021_example_1_table1_activity].values.activity
+    value: '0.425'
+    note: Table 1 row 实施例1, MgO activity.
+    locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 1', patent_number: CN113189086A}
+  - path: species.MgO.observations[zheng_2021_example_2_table1_activity].values.activity
+    value: '0.473'
+    note: Table 1 row 实施例2, MgO activity.
+    locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 2', patent_number: CN113189086A}
+  - path: species.MgO.observations[zheng_2021_example_3_table1_activity].values.activity
+    value: '0.504'
+    note: Table 1 row 实施例3, MgO activity.
+    locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 3', patent_number: CN113189086A}
+  - path: species.MgO.observations[zheng_2021_example_4_table1_activity].values.activity
+    value: '0.502'
+    note: Table 1 row 实施例4, MgO activity.
+    locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 4', patent_number: CN113189086A}
+species:
+  MgO:
+    observations:
+      - observation_id: zheng_2021_example_1_table1_activity
+        experiment: zheng_2021_example_1
+        type: activity_coefficient
+        locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 1', example_number: '1', patent_number: CN113189086A}
+        T_range_K: [1871.15, 1875.15]
+        temperature_C_as_published: '1600 ± 2'
+        phase: slag
+        standard_state:
+          state:
+            tag: unknown
+            reason: Patent identifies an MgO-saturated MgO-CaF2 reference slag with a_ref(MgO)=1, but does not name a pure-solid/liquid standard state or polymorph.
+          inferred: false
+          note: MgO-CaF2 reference slag, mass composition per worked example, saturated with a_ref(MgO)=1; Figure 1 labels the MgO-saturated region; phase state and polymorph unstated.
+          locator: {page: 8, published_page: 5, pdf_page_index: 7, patent_number: CN113189086A, paragraph: '[0078]'}
+        units: dimensionless activity
+        derivation:
+          relation: Table 1 reports activity from the test and reference Mg mole fractions in Sn; the reference slag is assigned a_ref(MgO)=1.
+          equation_as_printed: a(MgO)=x_[Mg]/x_ref[Mg], paragraph [0079].
+          output_unit: dimensionless activity
+        values:
+          quantity: activity
+          method_class: model_derived
+          activity: '0.425'
+          X_Mg_test_as_published: '0.00128'
+          X_Mg_reference_as_published: '0.00301'
+          X_Mg_basis: mole_fraction_of_Mg_in_Sn
+          starting_composition_basis: mass percent
+          starting_composition_mass_percent: {CaO: '42.39', Al2O3: '20', SiO2: '32.61', MgO: '5'}
+          reference_slag_composition_mass_percent: {MgO: '50', CaF2: '50'}
+      - observation_id: zheng_2021_example_2_table1_activity
+        experiment: zheng_2021_example_2
+        type: activity_coefficient
+        locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 2', example_number: '2', patent_number: CN113189086A}
+        T_range_K: [1871.15, 1875.15]
+        temperature_C_as_published: '1600 ± 2'
+        phase: slag
+        standard_state:
+          state:
+            tag: unknown
+            reason: Patent identifies an MgO-saturated MgO-CaF2 reference slag with a_ref(MgO)=1, but does not name a pure-solid/liquid standard state or polymorph.
+          inferred: false
+          note: MgO-CaF2 reference slag, mass composition per worked example, saturated with a_ref(MgO)=1; Figure 1 labels the MgO-saturated region; phase state and polymorph unstated.
+          locator: {page: 8, published_page: 5, pdf_page_index: 7, patent_number: CN113189086A, paragraph: '[0078]'}
+        units: dimensionless activity
+        derivation:
+          relation: Table 1 reports activity from the test and reference Mg mole fractions in Sn; the reference slag is assigned a_ref(MgO)=1.
+          equation_as_printed: a(MgO)=x_[Mg]/x_ref[Mg], paragraph [0079].
+          output_unit: dimensionless activity
+        values:
+          quantity: activity
+          method_class: model_derived
+          activity: '0.473'
+          X_Mg_test_as_published: '0.00143'
+          X_Mg_reference_as_published: '0.00302'
+          X_Mg_basis: mole_fraction_of_Mg_in_Sn
+          starting_composition_basis: mass percent
+          starting_composition_mass_percent: {CaO: '41.26', Al2O3: '20', SiO2: '31.74', MgO: '7'}
+          reference_slag_composition_mass_percent: {MgO: '55', CaF2: '45'}
+      - observation_id: zheng_2021_example_3_table1_activity
+        experiment: zheng_2021_example_3
+        type: activity_coefficient
+        locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 3', example_number: '3', patent_number: CN113189086A}
+        T_range_K: [1871.15, 1875.15]
+        temperature_C_as_published: '1600 ± 2'
+        phase: slag
+        standard_state:
+          state:
+            tag: unknown
+            reason: Patent identifies an MgO-saturated MgO-CaF2 reference slag with a_ref(MgO)=1, but does not name a pure-solid/liquid standard state or polymorph.
+          inferred: false
+          note: MgO-CaF2 reference slag, mass composition per worked example, saturated with a_ref(MgO)=1; Figure 1 labels the MgO-saturated region; phase state and polymorph unstated.
+          locator: {page: 8, published_page: 5, pdf_page_index: 7, patent_number: CN113189086A, paragraph: '[0078]'}
+        units: dimensionless activity
+        derivation:
+          relation: Table 1 reports activity from the test and reference Mg mole fractions in Sn; the reference slag is assigned a_ref(MgO)=1.
+          equation_as_printed: a(MgO)=x_[Mg]/x_ref[Mg], paragraph [0079].
+          output_unit: dimensionless activity
+        values:
+          quantity: activity
+          method_class: model_derived
+          activity: '0.504'
+          X_Mg_test_as_published: '0.00172'
+          X_Mg_reference_as_published: '0.00341'
+          X_Mg_basis: mole_fraction_of_Mg_in_Sn
+          starting_composition_basis: mass percent
+          starting_composition_mass_percent: {CaO: '40.13', Al2O3: '20', SiO2: '30.84', MgO: '9'}
+          reference_slag_composition_mass_percent: {MgO: '60', CaF2: '40'}
+      - observation_id: zheng_2021_example_4_table1_activity
+        experiment: zheng_2021_example_4
+        type: activity_coefficient
+        locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 4', example_number: '4', patent_number: CN113189086A}
+        T_range_K: [1871.15, 1875.15]
+        temperature_C_as_published: '1600 ± 2'
+        phase: slag
+        standard_state:
+          state:
+            tag: unknown
+            reason: Patent identifies an MgO-saturated MgO-CaF2 reference slag with a_ref(MgO)=1, but does not name a pure-solid/liquid standard state or polymorph.
+          inferred: false
+          note: MgO-CaF2 reference slag, mass composition per worked example, saturated with a_ref(MgO)=1; Figure 1 labels the MgO-saturated region; phase state and polymorph unstated.
+          locator: {page: 8, published_page: 5, pdf_page_index: 7, patent_number: CN113189086A, paragraph: '[0078]'}
+        units: dimensionless activity
+        derivation:
+          relation: Table 1 reports activity from the test and reference Mg mole fractions in Sn; the reference slag is assigned a_ref(MgO)=1.
+          equation_as_printed: a(MgO)=x_[Mg]/x_ref[Mg], paragraph [0079].
+          output_unit: dimensionless activity
+        values:
+          quantity: activity
+          method_class: model_derived
+          activity: '0.502'
+          X_Mg_test_as_published: '0.00195'
+          X_Mg_reference_as_published: '0.00388'
+          X_Mg_basis: mole_fraction_of_Mg_in_Sn
+          starting_composition_basis: mass percent
+          starting_composition_mass_percent: {CaO: '39', Al2O3: '20', SiO2: '30', MgO: '11'}
+          reference_slag_composition_mass_percent: {MgO: '65', CaF2: '35'}
