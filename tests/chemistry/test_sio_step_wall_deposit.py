@@ -16,6 +16,7 @@ from simulator import condensation as condensation_module
 from simulator.condensation import (
     CondensationModel,
     CondensationTrain,
+    DepositionInputRefusal,
     WallSaturationPressureRefusal,
     _antoine_psat_pa,
     _apply_duct_axial_partial_profile,
@@ -657,6 +658,51 @@ def test_duct_inlet_fraction_and_regime_profile() -> None:
     assert duct_axial_profile_from_surface_diagnostic(
         {"regime": "viscous", "sink_pressures_Pa": {"SiO": 1.0}}
     )["regime"] == "viscous"
+
+
+def test_duct_profile_refuses_nonfinite_rate_and_keeps_depleted_zero() -> None:
+    segments = [
+        _pipe("stage_0_to_stage_1", "stage_0", "stage_1"),
+        _pipe("stage_1_to_stage_2", "stage_1", "stage_2"),
+        _pipe("stage_2_to_stage_3", "stage_2", "stage_3"),
+    ]
+    profile = {
+        "regime": "free_molecular",
+        "sink_pressures_Pa": {"SiO": 4.0},
+    }
+    inlet = {"SiO": 100.0}
+    with pytest.raises(DepositionInputRefusal):
+        _apply_duct_axial_partial_profile(
+            {"SiO": 100.0},
+            profile=profile,
+            segment=segments[1],
+            active_segments=segments,
+            inlet_partials_pa=inlet,
+            inlet_rates_kg_hr={"SiO": float("nan")},
+            flowing_rates_kg_hr={"SiO": 1.0},
+        )
+    with pytest.raises(DepositionInputRefusal):
+        _apply_duct_axial_partial_profile(
+            {"SiO": 100.0},
+            profile=profile,
+            segment=segments[1],
+            active_segments=segments,
+            inlet_partials_pa=inlet,
+            inlet_rates_kg_hr={"SiO": 2.0},
+            flowing_rates_kg_hr={"SiO": float("inf")},
+        )
+    # Finite arriving rate of 0 is computed depletion. The partial is 0
+    # and the function has no flag to raise.
+    depleted = _apply_duct_axial_partial_profile(
+        {"SiO": 100.0},
+        profile=profile,
+        segment=segments[1],
+        active_segments=segments,
+        inlet_partials_pa=inlet,
+        inlet_rates_kg_hr={"SiO": 2.0},
+        flowing_rates_kg_hr={"SiO": 0.0},
+    )
+    assert depleted["SiO"] == 0.0
 
 
 def test_wall_route_uses_local_duct_partial_downstream_of_the_inlet() -> None:

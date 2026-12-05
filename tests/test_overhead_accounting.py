@@ -2280,6 +2280,17 @@ def test_c4_na_backpressure_closes_in_same_step():
     assert high_rate["conductance_mol_s_Pa"]["Na"] == pytest.approx(
         expected_conductance, rel=1.0e-12
     )
+    # Fink and Leibowitz, ANL/RE-95/2 (1995) §1.2 equation (1),
+    # Browning and Potter. ln(P/MPa) = 11.9463 - 12633.73/T
+    # - 0.4672*ln(T). P_Pa = 1e6 * exp(ln(P/MPa)). 550 K is above
+    # T_m = 370.98 K, so there is no solid correction. The certified
+    # band is 864–2499 K; this crown temperature is the extrapolation
+    # the sink flag records. The review's figure is about 0.85 Pa.
+    assert temperature_K == pytest.approx(550.0)
+    browning_ln_p_mpa = (
+        11.9463 - 12633.73 / temperature_K - 0.4672 * math.log(temperature_K)
+    )
+    browning_na_Pa = 1.0e6 * math.exp(browning_ln_p_mpa)
     for state in (low_rate, high_rate):
         na_sink_flag = state["sink_extrapolations_by_species"]["Na"]
         assert na_sink_flag["flag"] == "sink_pressure_extrapolation"
@@ -2287,10 +2298,16 @@ def test_c4_na_backpressure_closes_in_same_step():
         assert na_sink_flag["temperature_evaluated_K"] == pytest.approx(
             temperature_K
         )
-        assert state["sink_pressures_Pa"]["Na"] > 0.0
+        assert state["sink_pressures_Pa"]["Na"] == pytest.approx(
+            browning_na_Pa, rel=1.0e-12
+        )
+        assert state["sink_pressures_Pa"]["Na"] != sys.float_info.min
     na_molar_flow_mol_s = (
         0.009 / (MOLAR_MASS["Na"] / 1000.0) / 3600.0
     )
+    # Wiring check only: the published partial is the impinging-flux
+    # equivalent p = p_sink + q/C of the supplied rate. It is not the
+    # crown transport root.
     assert low_rate["partial_pressures_Pa"]["Na"] == pytest.approx(
         low_rate["sink_pressures_Pa"]["Na"]
         + na_molar_flow_mol_s / expected_conductance,
@@ -2392,22 +2409,31 @@ def test_c4_na_backpressure_closes_in_same_step():
         diagnostic = sim._surface_backpressure_diagnostic
         conductance = diagnostic["conductance_mol_s_Pa"]["Na"]
         sink = diagnostic["sink_pressures_Pa"]["Na"]
-        # p = (K P_eq + C p_sink)/(K+C), the one-species root of
-        # q=K(P_eq-p)=C(p-p_sink). C is the crown capture conductance;
-        # K and P_eq are the provider's fixed law.
-        expected_p = (
-            surface_K_mol_s_Pa * equilibrium_Pa + conductance * sink
-        ) / (surface_K_mol_s_Pa + conductance)
-        assert solved_p == pytest.approx(expected_p, rel=1.0e-9, abs=1.0e-9)
-        expected_rate = (
-            surface_K_mol_s_Pa
-            * max(0.0, equilibrium_Pa - solved_p)
-            * molar_mass_kg_mol
-            * 3600.0
+        # Facing-plate root at alpha_crown = 1 and A_crown = A_melt.
+        # q = K (P_eq - Psat * sqrt(T_melt/T_crown)), clipped at 0.
+        # K and P_eq are the provider's fixed law. T_melt is the melt
+        # temperature this test set. T_crown is the stated 550 K.
+        # The published partial is p = Psat + q/C, the impinging-flux
+        # equivalent at the crown face, not K (P_eq - p).
+        temperature_melt_K = 1500.0 + 273.15
+        temperature_crown_K = 550.0
+        assert float(diagnostic["crown_geometry"]["T_crown_K"]) == pytest.approx(
+            temperature_crown_K
         )
+        assert float(diagnostic["crown_geometry"]["T_melt_K"]) == pytest.approx(
+            temperature_melt_K
+        )
+        drive_Pa = equilibrium_Pa - sink * math.sqrt(
+            temperature_melt_K / temperature_crown_K
+        )
+        q_mol_s = surface_K_mol_s_Pa * max(0.0, drive_Pa)
+        expected_p = sink + q_mol_s / conductance
+        assert solved_p == pytest.approx(expected_p, rel=1.0e-9, abs=1.0e-9)
+        expected_rate = q_mol_s * molar_mass_kg_mol * 3600.0
         assert flux.species_kg_hr["Na"] == pytest.approx(
             expected_rate, rel=1.0e-9, abs=1.0e-12
         )
+        assert "crown_flux_clipped" not in diagnostic["flags"]
 
     sim._dispatch_only = _dispatch
     equilibrium = types.SimpleNamespace(
@@ -2432,8 +2458,8 @@ def test_c4_na_backpressure_closes_in_same_step():
         )
     solved_p_na = sim._surface_backpressure_partials_Pa["Na"]
     # The vapour batch is resolved once, at the cover. The solved partial
-    # is the closed form of q=K(P_eq-p)=C(p-p_sink), not a second provider
-    # call at that partial.
+    # is the crown-face equivalent of the facing-plate rate, not a second
+    # provider call at that partial.
     assert len(provider_inputs) == 1
     assert provider_inputs[0] == pytest.approx(0.0)
     assert source_flux.species_kg_hr["Na"] > 0.0
@@ -2651,6 +2677,240 @@ def test_c4_oxide_crown_sink_follows_cover_po2():
             "outcome": "no_capture",
         }
     ]
+
+
+def test_c4_crown_alkali_and_magnesium_sinks_match_handbook():
+    """K and Mg crown sinks are the published Antoine rows at 550 K.
+
+    K is REF-042, NIST Chemistry WebBook SRD 69, Fiock and Rodebush
+    1926: log10(P/bar) = 4.45718 - 4691.58/(T+24.195), stored as Pa
+    by A+5 so A = 9.45718. Mg is REF-033, CRC / Stull:
+    log10(P_Pa) = 9.4964271591 - 5613.103906/(T-110.759803).
+    Both temperatures are below the certified bands. The sinks are
+    those extrapolations, not the float-minimum bound.
+    """
+
+    temperature_K = 550.0
+    potassium_Pa = 10.0 ** (
+        9.45718 - 4691.58 / (temperature_K + 24.195)
+    )
+    magnesium_Pa = 10.0 ** (
+        9.4964271591 - 5613.103906 / (temperature_K - 110.759803)
+    )
+    sim = _c4_crown_simulator()
+    sim.melt.pO2_mbar = 0.2
+    state = _c4_crown_state(sim, {"K": 1.0e-6, "Mg": 1.0e-6})
+    assert float(state["crown_geometry"]["T_crown_K"]) == pytest.approx(
+        temperature_K
+    )
+    assert state["sink_pressures_Pa"]["K"] == pytest.approx(
+        potassium_Pa, rel=1.0e-12
+    )
+    assert state["sink_pressures_Pa"]["Mg"] == pytest.approx(
+        magnesium_Pa, rel=1.0e-12
+    )
+    assert state["sink_pressures_Pa"]["K"] != sys.float_info.min
+    assert state["sink_pressures_Pa"]["Mg"] != sys.float_info.min
+    assert "sink_pressure_extrapolation" in state["flags"]
+    assert "crown_saturation_unavailable" not in state["flags"]
+
+
+def test_crown_infinite_saturation_is_no_capture(monkeypatch):
+    """A wall law that returns +inf is no capture, not full capture.
+
+    The exact-zero short-circuit does not see a tiny positive face
+    pO2. The law's +inf (consume route, or an exponential overflow)
+    must still return None and crown_wall_pO2_zero_limit / no_capture.
+    """
+
+    from simulator.overhead import _crown_species_sink_pa
+
+    calls: list[str] = []
+
+    def _infinite(species, *_args, **_kwargs):
+        calls.append(str(species))
+        return math.inf
+
+    monkeypatch.setattr("simulator.condensation._antoine_psat_pa", _infinite)
+    limits: list[dict] = []
+    pressure = _crown_species_sink_pa(
+        "SyntheticConsumeOxide",
+        550.0,
+        vapor_pressure_data={
+            "oxide_vapors": {
+                "SyntheticConsumeOxide": {
+                    "wall_reactions": {
+                        "reactions": [
+                            {
+                                "id": "consume_only",
+                                "oxygen_stoichiometry": 0.5,
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        extrapolations={},
+        extrapolation_warnings=[],
+        wall_pO2_Pa=1.0e-12,
+        zero_limits=limits,
+    )
+    assert calls == ["SyntheticConsumeOxide"]
+    assert pressure is None
+    assert limits == [
+        {
+            "species": "SyntheticConsumeOxide",
+            "reaction_id": "consume_only",
+            "oxygen_stoichiometry": 0.5,
+            "outcome": "no_capture",
+        }
+    ]
+
+
+def test_crown_face_oxygen_refuses_nonfinite_cover():
+    from simulator.overhead import (
+        OverheadConfigurationError,
+        _crown_face_oxygen_partial_Pa,
+    )
+
+    sim = _c4_crown_simulator()
+    sim.melt.pO2_mbar = 0.2
+    assert _crown_face_oxygen_partial_Pa(sim.melt, {"O2": 0.0}) == pytest.approx(
+        20.0
+    )
+    sim.melt.pO2_mbar = float("nan")
+    with pytest.raises(OverheadConfigurationError):
+        _crown_face_oxygen_partial_Pa(sim.melt, {})
+    sim.melt.pO2_mbar = -1.0
+    with pytest.raises(OverheadConfigurationError):
+        _crown_face_oxygen_partial_Pa(sim.melt, {})
+    sim.melt.pO2_mbar = 0.2
+    with pytest.raises(OverheadConfigurationError):
+        _crown_face_oxygen_partial_Pa(sim.melt, {"O2": float("nan")})
+    with pytest.raises(OverheadConfigurationError):
+        _crown_face_oxygen_partial_Pa(sim.melt, {"O2": -1.0})
+
+
+def test_crown_facing_plate_flux_clips_and_duct_keeps_series():
+    """Crown q is the radiosity root. A duct hour keeps the series root."""
+
+    from simulator.core import DEGRADED_PATH_ENGAGEMENT_KEYS
+
+    assert "crown_flux_clipped" not in DEGRADED_PATH_ENGAGEMENT_KEYS
+    sim = _c4_crown_simulator()
+    sim.melt.temperature_C = 1500.0
+    area_m2 = float(sim.melt.melt_surface_area_m2)
+    molar_mass_kg_mol = MOLAR_MASS["Na"] / 1000.0
+    surface_K_mol_s_Pa = 5.0e-6
+    conductance = 1.0e-3
+    equilibrium_Pa = 4.0
+    sink_Pa = 0.5
+    temperature_melt_K = 1500.0 + 273.15
+    temperature_crown_K = 550.0
+    record = {
+        "species": "Na",
+        "sink_Pa": sink_Pa,
+        "p_eq_ref_Pa": equilibrium_Pa,
+        "p_o2_exponent": 0.0,
+        "p_o2_ref_Pa": 0.0,
+        "r_interface": area_m2 / (surface_K_mol_s_Pa * molar_mass_kg_mol),
+        "r_melt": 0.0,
+        "r_gas": 0.0,
+        "molar_mass_kg_mol": molar_mass_kg_mol,
+        "nu_o2": 0.0,
+    }
+    geometry = {
+        "A_crown_m2": area_m2,
+        "alpha_crown": 1.0,
+        "T_crown_K": temperature_crown_K,
+        "T_melt_K": temperature_melt_K,
+    }
+    state = {
+        "regime": "crown_capture",
+        "status": "ok",
+        "conductance_mol_s_Pa": {"Na": conductance},
+        "flags": ["crown_geometry_defaulted"],
+        "crown_geometry": geometry,
+    }
+
+    def _solve(regime_state):
+        return sim.overhead_model._duct_source_at_pressure(
+            [record],
+            total_pressure_Pa=20.0,
+            oxygen_partial_Pa=0.0,
+            oxygen_species="O2",
+            oxygen_sink_Pa=0.0,
+            area_m2=area_m2,
+            reference_film_pressure_Pa=1.0,
+            state=regime_state,
+        )
+
+    drive_Pa = equilibrium_Pa - sink_Pa * math.sqrt(
+        temperature_melt_K / temperature_crown_K
+    )
+    q_mol_s = surface_K_mol_s_Pa * drive_Pa
+    assert q_mol_s > 0.0
+    solved = _solve(state)
+    assert solved["flows_mol_s"]["Na"] == pytest.approx(q_mol_s, rel=1.0e-12)
+    assert solved["partial_pressures_Pa"]["Na"] == pytest.approx(
+        sink_Pa + q_mol_s / conductance, rel=1.0e-12
+    )
+    assert "crown_flux_clipped" not in solved["state"]["flags"]
+
+    # Crown emission above the melt emission clips at 0 and flags the hour.
+    clip_record = dict(record)
+    clip_record["sink_Pa"] = 10.0
+    clip_record["p_eq_ref_Pa"] = 1.0
+    clip_state = dict(state)
+    clipped = sim.overhead_model._duct_source_at_pressure(
+        [clip_record],
+        total_pressure_Pa=20.0,
+        oxygen_partial_Pa=0.0,
+        oxygen_species="O2",
+        oxygen_sink_Pa=0.0,
+        area_m2=area_m2,
+        reference_film_pressure_Pa=1.0,
+        state=clip_state,
+    )
+    assert 1.0 - 10.0 * math.sqrt(
+        temperature_melt_K / temperature_crown_K
+    ) < 0.0
+    assert clipped["flows_mol_s"]["Na"] == 0.0
+    assert clipped["partial_pressures_Pa"]["Na"] == pytest.approx(10.0)
+    assert "crown_flux_clipped" in clipped["state"]["flags"]
+
+    # +inf / consume-only is q = 0 without the finite-Psat clip flag.
+    no_capture_state = dict(state)
+    no_capture_state["crown_wall_pO2_zero_limit"] = [
+        {
+            "species": "Na",
+            "reaction_id": "consume_only",
+            "oxygen_stoichiometry": 0.5,
+            "outcome": "no_capture",
+        }
+    ]
+    quiet = _solve(no_capture_state)
+    assert quiet["flows_mol_s"]["Na"] == 0.0
+    assert quiet["partial_pressures_Pa"]["Na"] == pytest.approx(sink_Pa)
+    assert "crown_flux_clipped" not in quiet["state"]["flags"]
+
+    duct_state = {
+        "regime": "free_molecular",
+        "status": "ok",
+        "conductance_mol_s_Pa": {"Na": conductance},
+        "flags": [],
+    }
+    duct = _solve(duct_state)
+    series_p = (
+        surface_K_mol_s_Pa * equilibrium_Pa + conductance * sink_Pa
+    ) / (surface_K_mol_s_Pa + conductance)
+    assert duct["partial_pressures_Pa"]["Na"] == pytest.approx(
+        series_p, rel=1.0e-12
+    )
+    assert duct["flows_mol_s"]["Na"] == pytest.approx(
+        conductance * (series_p - sink_Pa), rel=1.0e-12
+    )
+    assert "crown_flux_clipped" not in duct["state"]["flags"]
 
 
 def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(

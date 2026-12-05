@@ -9582,7 +9582,10 @@ def _apply_duct_axial_partial_profile(
     Limit. ξ = 0 leaves the entrance on p_surface (hot-wall invariant).
     ξ = 1 and no upstream capture leaves p_sink. An unset profile leaves
     the Dalton map unchanged, which is the sweep hour: the carrier
-    partial is already the well-mixed exhaust.
+    partial is already the well-mixed exhaust. A non-finite inlet or
+    arriving rate is invalid input and raises ``DepositionInputRefusal``.
+    A finite arriving rate of 0 is computed depletion: the partial is 0
+    and that row is not flagged.
     """
 
     updated = dict(partials)
@@ -9621,14 +9624,27 @@ def _apply_duct_axial_partial_profile(
         try:
             inlet_rate = float(inlet_rates_kg_hr.get(species, 0.0))
             arriving_rate = float(flowing_rates_kg_hr.get(species, 0.0))
-        except (TypeError, ValueError):
-            continue
-        if (
-            not math.isfinite(inlet_rate)
-            or not math.isfinite(arriving_rate)
-            or inlet_rate <= 0.0
-            or arriving_rate <= 0.0
-        ):
+        except (TypeError, ValueError) as exc:
+            raise DepositionInputRefusal(
+                "duct_species_rate_kg_hr",
+                species,
+                "inlet and arriving rates must be numeric",
+            ) from exc
+        if not math.isfinite(inlet_rate) or inlet_rate < 0.0:
+            raise DepositionInputRefusal(
+                "inlet_rates_kg_hr",
+                inlet_rate,
+                "must be finite and nonnegative",
+            )
+        if not math.isfinite(arriving_rate) or arriving_rate < 0.0:
+            raise DepositionInputRefusal(
+                "flowing_rates_kg_hr",
+                arriving_rate,
+                "must be finite and nonnegative",
+            )
+        # Finite 0 is computed depletion. The 0 partial is the result,
+        # not a flag. A non-finite rate never reaches this branch.
+        if arriving_rate == 0.0 or inlet_rate == 0.0:
             updated[species] = 0.0
         else:
             updated[species] = profile_pa * (arriving_rate / inlet_rate)

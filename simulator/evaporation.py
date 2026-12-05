@@ -2071,9 +2071,10 @@ class EvaporationMixin:
                     exponent = float(catalog_exponent)
             raw_sink = sinks.get(species, 0.0)
             if raw_sink is None:
-                # Crown consume-only wall law at zero face pO2. The sink
-                # is this species' surface P_eq, so q_i = 0. None is not
-                # a pressure and is not replaced with 0.
+                # Crown no-capture: consume-only at zero face pO2, or a
+                # wall law that returned +inf. The sink is this species'
+                # surface P_eq, so q_i = 0. None is not a pressure and
+                # is not replaced with 0.
                 sink_Pa = p_eq_Pa
                 sinks[species] = sink_Pa
             else:
@@ -2287,9 +2288,10 @@ class EvaporationMixin:
                     })
             for record in species_records:
                 species_name = str(record['species'])
-                # None is only the consume-only zero-pO2 sink. Publish
-                # that species' surface P_eq so q_i = 0. A refusal is
-                # already the full-capture bound and is left alone.
+                # None is the no-capture sink (zero-pO2 consume-only, or
+                # a wall law that returned +inf). Publish that species'
+                # surface P_eq so q_i = 0. A refusal is already the
+                # full-capture bound and is left alone.
                 if (
                     species_name in no_capture
                     or published_sinks.get(species_name) is None
