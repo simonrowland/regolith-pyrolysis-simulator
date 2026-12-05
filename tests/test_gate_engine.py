@@ -33,7 +33,7 @@ def test_fake_worker_sleep_past_old_limit_keeps_its_result():
     assert delayed == immediate == expected
 
 
-def test_cpu_budget_overrun_is_typed_environment_stop_without_retry():
+def test_cpu_budget_overrun_bubbles_to_engine_without_retry():
     attempts = []
 
     def fake_gate_call():
@@ -42,35 +42,35 @@ def test_cpu_budget_overrun_is_typed_environment_stop_without_retry():
         while time.process_time() - cpu_started < 0.025:
             pass
         consumed = time.process_time() - cpu_started
-        raise _GateEngineCpuBudgetExceeded("fake", 0.005, consumed)
+        raise _GateEngineCpuBudgetExceeded(
+            "fake", 0.005, consumed, call_kind='gate_step',
+        )
 
-    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+    with pytest.raises(_GateEngineCpuBudgetExceeded) as caught:
         run_gate_engine_with_watchdog_retries("fake", fake_gate_call)
 
     assert attempts == ['same-input']
-    assert caught.value.reason == 'gate_engine_cpu_budget_exhausted'
-    assert caught.value.disposition == 'environment'
-    assert caught.value.attempt_count == 1
+    assert caught.value.call_kind == 'gate_step'
     assert caught.value.cpu_seconds_consumed > 0.0
-    assert 'cpu_seconds_consumed' not in caught.value.diagnostics
 
 
-def test_cpu_overrun_attempt_count_is_stable_after_watchdog_retry():
+def test_cpu_overrun_after_watchdog_retry_bubbles_without_another_retry():
     calls = []
 
     def call():
         calls.append('same-input')
         if len(calls) == 1:
             raise _GateEngineWatchdogTimeout('fake', 0.25)
-        raise _GateEngineCpuBudgetExceeded('fake', 1.0, 1.25)
+        raise _GateEngineCpuBudgetExceeded(
+            'fake', 1.0, 1.25, call_kind='gate_step',
+        )
 
-    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+    with pytest.raises(_GateEngineCpuBudgetExceeded) as caught:
         run_gate_engine_with_watchdog_retries('fake', call)
 
     assert calls == ['same-input', 'same-input']
-    assert caught.value.reason == 'gate_engine_cpu_budget_exhausted'
-    assert caught.value.attempt_count == 1
     assert caught.value.cpu_seconds_consumed == pytest.approx(1.25)
+    assert caught.value.call_kind == 'gate_step'
 
 
 def test_three_watchdog_expiries_raise_environment_refusal_with_cpu_total():

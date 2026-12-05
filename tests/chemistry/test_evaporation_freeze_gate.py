@@ -2222,24 +2222,13 @@ def test_held_path_runner_payload_outcome_is_a_json_string(
     assert {token['kind'] for token in outcome_nodes} == {'string'}
 
 
-@pytest.mark.parametrize(
-    ('stop_kind', 'expected_attempts', 'expected_reason'),
-    (
-        ('watchdog', 3, 'gate_engine_watchdog_exhausted'),
-        ('cpu_budget', 1, 'gate_engine_cpu_budget_exhausted'),
-    ),
-)
-def test_gate_resource_or_watchdog_refusal_never_holds_or_floors_curve(
+def test_gate_watchdog_refusal_never_holds_or_floors_curve(
     monkeypatch,
     vapor_pressure_data,
     feedstocks_data,
     setpoints_data,
-    stop_kind,
-    expected_attempts,
-    expected_reason,
 ):
     from simulator.gate_engine import (
-        _GateEngineCpuBudgetExceeded,
         _GateEngineWatchdogTimeout,
         run_gate_engine_with_watchdog_retries,
     )
@@ -2266,10 +2255,6 @@ def test_gate_resource_or_watchdog_refusal_never_holds_or_floors_curve(
         if intent is ChemistryIntent.GATE_LIQUID_FRACTION:
             def stopped_worker():
                 attempts.append('same-input')
-                if stop_kind == 'cpu_budget':
-                    raise _GateEngineCpuBudgetExceeded(
-                        'magemin', 15.0, 15.5,
-                    )
                 raise _GateEngineWatchdogTimeout(
                     'magemin', 0.125,
                 )
@@ -2288,16 +2273,13 @@ def test_gate_resource_or_watchdog_refusal_never_holds_or_floors_curve(
         sim._melt_redox_liquidus_gate_curve()
 
     assert caught.value.reason == 'gate_engine_environment_refusal'
-    assert caught.value.diagnostic['reason'] == expected_reason
+    assert caught.value.diagnostic['reason'] == 'gate_engine_watchdog_exhausted'
     assert caught.value.diagnostic['disposition'] == 'environment'
-    assert caught.value.diagnostic['attempt_count'] == expected_attempts
+    assert caught.value.diagnostic['attempt_count'] == 3
     assert 'cpu_seconds_consumed' not in caught.value.diagnostic
-    if stop_kind == 'cpu_budget':
-        assert caught.value.__cause__.cpu_seconds_consumed == pytest.approx(15.5)
-    else:
-        assert caught.value.__cause__.cpu_seconds_consumed == pytest.approx(0.375)
-        assert 'cpu_seconds_consumed=0.375' in str(caught.value.__cause__)
-    assert attempts == ['same-input'] * expected_attempts
+    assert caught.value.__cause__.cpu_seconds_consumed == pytest.approx(0.375)
+    assert 'cpu_seconds_consumed=0.375' in str(caught.value.__cause__)
+    assert attempts == ['same-input'] * 3
     assert sim._freeze_gate_last_good_curve == last_good
     assert sim._freeze_gate_held_curve_record == held_record
     assert sim._freeze_gate_liquid_fraction_cache is None

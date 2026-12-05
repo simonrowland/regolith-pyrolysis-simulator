@@ -25,6 +25,7 @@ from simulator.engine_pool import (
 )
 from simulator.melt_backend.liquidus import LiquidusSampleError
 from simulator.melt_backend.base import EquilibriumResult
+from simulator.melt_backend.alphamelts import AlphaMELTSBackend
 from simulator.melt_backend.magemin import MAGEMinBackend
 import simulator.melt_backend.magemin as magemin_module
 from simulator.melt_backend.magemin import (
@@ -32,7 +33,7 @@ from simulator.melt_backend.magemin import (
     _bootstrap_magemin_subprocess_worker,
     _handle_magemin_subprocess_request,
 )
-from simulator.chemistry.kernel import ChemistryIntent
+from simulator.chemistry.kernel import ChemistryIntent, IntentResult
 from simulator.reduced_real_determinism import (
     GateCurveProviderOutcome,
     PT0DeterminismStore,
@@ -793,6 +794,137 @@ def test_external_magemin_signal_is_environment_stop_without_floor(
         assert sim._freeze_gate_liquid_fraction_cache is None
     finally:
         backend.close()
+
+
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize(
+    ('call_kind', 'budget_s'),
+    (
+        ('gate_step', 20.0),
+        ('gate_path_aggregate', 1800.0),
+    ),
+)
+def test_alphamelt_cpu_overrun_is_flagged_and_uses_floor_fallback(
+    monkeypatch, call_kind, budget_s,
+    vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    from simulator.gate_engine import _GateEngineCpuBudgetExceeded
+    from simulator.melt_backend.alphamelts import (
+        ALPHAMELTS_GATE_STEP_CPU_BUDGET_S,
+        ALPHAMELTS_GATE_PATH_CPU_BUDGET_S,
+    )
+
+    assert budget_s == pytest.approx(
+        ALPHAMELTS_GATE_STEP_CPU_BUDGET_S
+        if call_kind == 'gate_step'
+        else ALPHAMELTS_GATE_PATH_CPU_BUDGET_S,
+    )
+
+    sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
+    sim._register_freeze_gate_liquid_fraction_providers()
+    magemin, alpha = sim._chem_registry.gate_provider_order
+    monkeypatch.setattr(magemin, 'dispatch', lambda request: IntentResult(
+        intent=request.intent,
+        status='not_converged',
+        diagnostic={'backend_status_reason': 'no_convergence'},
+    ))
+
+    backend = AlphaMELTSBackend()
+    backend._mode = 'subprocess'
+    backend._engine_version = 'test'
+    monkeypatch.setattr(
+        AlphaMELTSProvider, '_ensure_backend', lambda self: self._backend,
+    )
+    alpha._backend = backend
+    monkeypatch.setattr(
+        backend, '_composition_for_liquidus_finder',
+        lambda **_: {'SiO2': 50.0, 'MgO': 50.0},
+    )
+    monkeypatch.setattr(backend, '_apply_engine_commissioning', lambda *a, **k: {})
+
+    def cpu_overrun(*_args, **_kwargs):
+        raise _GateEngineCpuBudgetExceeded(
+            'alphamelts', budget_s, budget_s + 0.1,
+            call_kind=call_kind,
+        )
+
+    monkeypatch.setattr(
+        'simulator.melt_backend.alphamelts._run_alphamelts_subprocess',
+        cpu_overrun,
+    )
+    alpha_results = []
+    original_alpha_dispatch = alpha.dispatch
+
+    def capture_alpha_dispatch(request):
+        result = original_alpha_dispatch(request)
+        alpha_results.append(result)
+        return result
+
+    monkeypatch.setattr(alpha, 'dispatch', capture_alpha_dispatch)
+    curve = sim._melt_redox_liquidus_gate_curve()
+
+    assert alpha_results
+    assert alpha_results[-1].status == 'not_converged'
+    alpha_diagnostics = alpha_results[-1].diagnostic['backend_diagnostics']
+    assert alpha_diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+    assert alpha_diagnostics['call_kind'] == call_kind
+    assert alpha_diagnostics['cpu_budget_s'] == pytest.approx(budget_s)
+    assert curve['source'] == 'kress91_liquid_calibration_floor'
+    assert curve['solidus_T_C'] == KRESS91_LIQUID_CALIBRATION_MIN_T_C
+    assert curve['liquidus_T_C'] == pytest.approx(
+        KRESS91_LIQUID_CALIBRATION_MIN_T_C + 0.000001,
+    )
+    assert 'cpu_seconds_consumed' not in repr(curve)
+    assert 'call_cpu_seconds' not in repr(curve)
+    assert 'call_wall_seconds' not in repr(curve)
+
+
+@pytest.mark.engine_cache_off
+def test_magemin_aggregate_cpu_overrun_is_flagged_and_uses_floor_fallback(
+    monkeypatch, vapor_pressure_data, feedstocks_data, setpoints_data,
+):
+    sim = _sim('magemin', vapor_pressure_data, feedstocks_data, setpoints_data)
+    sim._register_freeze_gate_liquid_fraction_providers()
+    magemin, _alpha = sim._chem_registry.gate_provider_order
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._engine_version = 'test'
+    backend._config = {'liquidus_finder_budget_s': 0.05}
+    magemin._backend = backend
+    magemin._backend_initialised = True
+
+    def aggregate_overrun(**_kwargs):
+        backend._last_gate_engine_process_ran = True
+        backend._last_gate_engine_cpu_seconds = 0.06
+        return EquilibriumResult(status='ok', liquid_fraction=0.5)
+
+    monkeypatch.setattr(backend, 'equilibrate', aggregate_overrun)
+    magemin_results = []
+    original_magemin_dispatch = magemin.dispatch
+
+    def capture_magemin_dispatch(request):
+        result = original_magemin_dispatch(request)
+        magemin_results.append(result)
+        return result
+
+    monkeypatch.setattr(magemin, 'dispatch', capture_magemin_dispatch)
+    curve = sim._melt_redox_liquidus_gate_curve()
+
+    assert magemin_results
+    assert magemin_results[-1].status == 'not_converged'
+    magemin_diagnostics = magemin_results[-1].diagnostic['backend_diagnostics']
+    assert magemin_diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+    assert magemin_diagnostics['call_kind'] == 'liquidus_finder_aggregate'
+    assert magemin_diagnostics['cpu_budget_s'] == pytest.approx(0.05)
+    assert curve['source'] == 'kress91_liquid_calibration_floor'
+    assert curve['solidus_T_C'] == KRESS91_LIQUID_CALIBRATION_MIN_T_C
+    assert curve['liquidus_T_C'] == pytest.approx(
+        KRESS91_LIQUID_CALIBRATION_MIN_T_C + 0.000001,
+    )
+    assert 'cpu_seconds_consumed' not in repr(curve)
+    assert 'call_cpu_seconds' not in repr(curve)
+    assert 'call_wall_seconds' not in repr(curve)
 
 
 @pytest.mark.parametrize('mode', ['cold', 'bridge_retry', 'warm_pool'])

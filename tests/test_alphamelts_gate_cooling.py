@@ -400,9 +400,7 @@ def test_external_signal_is_environment_stop_without_fallback(monkeypatch, mode)
 
 
 @pytest.mark.engine_cache_off
-def test_gate_cpu_budget_overrun_stops_as_environment_without_fallback(monkeypatch):
-    from simulator.gate_engine import _GateEngineEnvironmentRefusal
-
+def test_gate_step_cpu_budget_overrun_returns_flagged_not_converged(monkeypatch):
     backend = AlphaMELTSBackend()
     backend._mode = 'subprocess'
     backend._timeout_s = 0.005
@@ -419,21 +417,28 @@ def test_gate_cpu_budget_overrun_stops_as_environment_without_fallback(monkeypat
             pass
         raise _GateEngineCpuBudgetExceeded(
             'alphamelts', 0.005, time.process_time() - cpu_started,
+            call_kind='gate_step',
         )
 
     monkeypatch.setattr(
         'simulator.melt_backend.alphamelts._run_alphamelts_subprocess',
         cpu_overrun,
     )
-    for _ in range(2):
-        with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
-            backend.gate_cooling_path(
-                pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
-                species_formula_registry={},
-            )
-        assert caught.value.reason == 'gate_engine_cpu_budget_exhausted'
-        assert caught.value.attempt_count == 1
-        assert caught.value.disposition == 'environment'
+    result = backend.gate_cooling_path(
+        pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+        species_formula_registry={},
+    )
+
+    assert result.status == 'not_converged'
+    assert result.diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+    assert result.diagnostics['backend_status_reason'] == (
+        'gate_engine_cpu_budget_exceeded'
+    )
+    assert result.diagnostics['call_kind'] == 'gate_step'
+    assert result.diagnostics['cpu_budget_s'] == pytest.approx(0.005)
+    assert not {
+        'cpu_seconds_consumed', 'call_cpu_seconds', 'call_wall_seconds',
+    } & set(result.diagnostics)
 
 
 @pytest.mark.engine_cache_off

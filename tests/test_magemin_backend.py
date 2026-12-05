@@ -2664,7 +2664,7 @@ def test_magemin_projected_retry_preserves_buffer_offset_per_sample(monkeypatch)
     _assert_magemin_cli_redox_state_targets(calls, state)
 
 
-def test_magemin_liquidus_cpu_aggregate_overrun_is_environment_stop(monkeypatch):
+def test_magemin_liquidus_cpu_aggregate_overrun_is_flagged_not_converged(monkeypatch):
     def minimize(**kwargs):
         temperature_C = float(kwargs["T_C"])
         frac = max(0.0, min(1.0, (temperature_C - 1000.0) / 300.0))
@@ -2686,23 +2686,23 @@ def test_magemin_liquidus_cpu_aggregate_overrun_is_environment_stop(monkeypatch)
         warnings.simplefilter("ignore", UserWarning)
         assert backend.initialize({"liquidus_finder_budget_s": 0.05}) is True
 
-    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+    result = backend.find_liquidus_solidus(
+        composition_mol={"SiO2": 1.0, "MgO": 1.0},
+        fO2_log=-8.0,
+        pressure_bar=1e-6,
+        min_T_C=800.0,
+        max_T_C=1500.0,
+        scan_step_C=100.0,
+        tolerance_C=1.0,
+    )
 
-    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
-        backend.find_liquidus_solidus(
-            composition_mol={"SiO2": 1.0, "MgO": 1.0},
-            fO2_log=-8.0,
-            pressure_bar=1e-6,
-            min_T_C=800.0,
-            max_T_C=1500.0,
-            scan_step_C=100.0,
-            tolerance_C=1.0,
-        )
-
-    assert caught.value.reason == 'gate_engine_cpu_budget_exhausted'
-    assert caught.value.disposition == 'environment'
-    assert caught.value.attempt_count == 1
-    assert caught.value.cpu_seconds_consumed == pytest.approx(0.06)
+    assert result.status == 'not_converged'
+    assert result.diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+    assert result.diagnostics['call_kind'] == 'liquidus_finder_aggregate'
+    assert result.diagnostics['cpu_budget_s'] == pytest.approx(0.05)
+    assert not {
+        'cpu_seconds_consumed', 'call_cpu_seconds', 'call_wall_seconds',
+    } & set(result.diagnostics)
 
 
 def test_liquidus_finder_memo_hit_adds_no_stale_cpu():
@@ -2923,20 +2923,25 @@ def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
     backend._config['liquidus_finder_budget_s'] = 1800.0
     cpu.update(total=0.0, per_call=15.5, calls=0)
     clock.update(now=0.0, step=0.001)
-    with pytest.raises(_GateEngineEnvironmentRefusal) as call_cpu_stop:
-        find_curve()
-    assert call_cpu_stop.value.reason == 'gate_engine_cpu_budget_exhausted'
-    assert call_cpu_stop.value.attempt_count == 1
-    assert call_cpu_stop.value.cpu_seconds_consumed == pytest.approx(15.5)
+    call_cpu_stop = find_curve()
+    assert call_cpu_stop.status == 'not_converged'
+    assert call_cpu_stop.diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+    assert call_cpu_stop.diagnostics['call_kind'] == 'warm_call'
+    assert call_cpu_stop.diagnostics['cpu_budget_s'] == pytest.approx(
+        MAGEMIN_WARM_CALL_CPU_BUDGET_S,
+    )
+    assert 'cpu_seconds_consumed' not in call_cpu_stop.diagnostics
     assert cpu['calls'] == 1
 
     backend._config['liquidus_finder_budget_s'] = 0.05
     cpu.update(total=0.0, per_call=0.02, calls=0)
     clock.update(now=0.0, step=0.001)
-    with pytest.raises(_GateEngineEnvironmentRefusal) as cpu_stop:
-        find_curve()
-    assert cpu_stop.value.reason == 'gate_engine_cpu_budget_exhausted'
-    assert cpu_stop.value.attempt_count == 1
+    cpu_stop = find_curve()
+    assert cpu_stop.status == 'not_converged'
+    assert cpu_stop.diagnostics['reason'] == 'gate_engine_cpu_budget_exceeded'
+    assert cpu_stop.diagnostics['call_kind'] == 'liquidus_finder_aggregate'
+    assert cpu_stop.diagnostics['cpu_budget_s'] == pytest.approx(0.05)
+    assert 'cpu_seconds_consumed' not in cpu_stop.diagnostics
     assert cpu['calls'] >= 3
 
     cpu.update(total=0.0, per_call=0.01, calls=0)

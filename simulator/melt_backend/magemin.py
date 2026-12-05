@@ -188,11 +188,11 @@ from simulator.feedstock_composition import (
 _MAGEMIN_FO2_TOL_DEX = 2.0e-5
 
 
-# Co-tenancy slows wall time without increasing the engine CPU work. Keep
-# the existing 15 s allowance as a CPU-second resource guard (user + system,
-# summed across threads), not a physics criterion. At quiet-box wall ~= CPU,
-# it preserves the old threshold. The named 10x wall watchdog only catches
-# hangs.
+# tools/measure_gate_engine_cpu.py measured 3343 MAGEMin warm calls on
+# Mac-Studio-256-3 (2026-12-05): the maximum was 0.586 CPU-s. The existing
+# 15 CPU-s guard is 26x above that legitimate maximum; no runaways were
+# observed. CPU time is user+system summed across threads; wall time is only
+# the named 10x hang watchdog.
 MAGEMIN_WARM_CALL_CPU_BUDGET_S = 15.0
 MAGEMIN_WARM_CALL_WATCHDOG_S = 10 * MAGEMIN_WARM_CALL_CPU_BUDGET_S
 # Keep queue time separate from the engine watchdog. The extra margin lets a
@@ -2108,6 +2108,27 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     self._last_gate_engine_cpu_seconds = cpu_sample
         except _GateEngineEnvironmentRefusal:
             raise
+        except _GateEngineCpuBudgetExceeded as exc:
+            failure_diagnostics = dict(result_diagnostics)
+            failure_diagnostics.update({
+                'backend_status': 'not_converged',
+                'backend_status_reason': 'gate_engine_cpu_budget_exceeded',
+                'reason': 'gate_engine_cpu_budget_exceeded',
+                'call_kind': exc.call_kind,
+                'cpu_budget_s': exc.budget_s,
+            })
+            return EquilibriumResult(
+                temperature_C=temperature_C,
+                pressure_bar=pressure_bar,
+                fO2_log=fO2_log,
+                status='not_converged',
+                warnings=[
+                    *prior_warnings,
+                    *bulk_projection.warnings,
+                    'MAGEMin gate CPU budget exceeded',
+                ],
+                diagnostics=failure_diagnostics,
+            )
         except EngineWorkerTimeout:
             # A hang is a control-plane event, not an equilibrium refusal.
             # The pool has already killed the slot; preserve the typed signal
@@ -2512,6 +2533,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 if aggregate_cpu_seconds > budget_s:
                     raise _GateEngineCpuBudgetExceeded(
                         'magemin', budget_s, aggregate_cpu_seconds,
+                        call_kind='liquidus_finder_aggregate',
                     )
             if result.status != 'ok':
                 warning = '; '.join(result.warnings) or result.status
@@ -2589,9 +2611,22 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 )
             return attempt_result
 
-        result = run_gate_engine_with_watchdog_retries(
-            'magemin', run_finder_attempt,
-        )
+        try:
+            result = run_gate_engine_with_watchdog_retries(
+                'magemin', run_finder_attempt,
+            )
+        except _GateEngineCpuBudgetExceeded as exc:
+            result = LiquidusSolidusResult(
+                status='not_converged',
+                warnings=('MAGEMin liquidus finder CPU budget exceeded',),
+                diagnostics={
+                    'backend_status': 'not_converged',
+                    'backend_status_reason': 'gate_engine_cpu_budget_exceeded',
+                    'reason': 'gate_engine_cpu_budget_exceeded',
+                    'call_kind': exc.call_kind,
+                    'cpu_budget_s': exc.budget_s,
+                },
+            )
         warnings_out = [*result.warnings, *sample_warnings[:6]]
         diagnostics = dict(result.diagnostics or {})
         _record_mode_bracket_notices(
@@ -3520,6 +3555,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                 assert cpu_seconds is not None
                                 raise _GateEngineCpuBudgetExceeded(
                                     'magemin', cpu_budget_s, cpu_seconds,
+                                    call_kind='warm_call',
                                 )
                             if kind == 'cpu_measurement_unavailable':
                                 raise _GateEngineCpuMeasurementUnavailable(
@@ -3859,23 +3895,20 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                 call_cpu = reaped_child_cpu_seconds_since(
                                     usage_before,
                                 )
+                                call_wall = max(
+                                    0.0, time.monotonic() - call_started,
+                                )
                                 if call_cpu is None:
-                                    raise _GateEngineCpuMeasurementUnavailable(
-                                        'magemin',
+                                    raise _GateEngineWatchdogTimeout(
+                                        'magemin', None,
+                                        call_wall_seconds=call_wall,
+                                        call_cpu_seconds=None,
                                     )
                                 engine_cpu_seconds += call_cpu
-                                if engine_cpu_seconds > cpu_budget_s:
-                                    raise _GateEngineCpuBudgetExceeded(
-                                        'magemin', cpu_budget_s,
-                                        engine_cpu_seconds,
-                                    )
                                 raise _GateEngineWatchdogTimeout(
                                     'magemin', engine_cpu_seconds,
-                                    call_wall_seconds=max(
-                                        0.0,
-                                        time.monotonic() - call_started,
-                                    ),
-                                    call_cpu_seconds=engine_cpu_seconds,
+                                    call_wall_seconds=call_wall,
+                                    call_cpu_seconds=call_cpu,
                                 )
                             completed = subprocess.CompletedProcess(
                                 args, process.returncode, stdout, stderr,
@@ -3888,7 +3921,9 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                             engine_cpu_seconds += call_cpu
                             if engine_cpu_seconds > cpu_budget_s:
                                 raise _GateEngineCpuBudgetExceeded(
-                                    'magemin', cpu_budget_s, engine_cpu_seconds,
+                                    'magemin', cpu_budget_s,
+                                    engine_cpu_seconds,
+                                    call_kind='warm_call',
                                 )
                     except (_GateEngineCpuBudgetExceeded, _GateEngineWatchdogTimeout):
                         raise

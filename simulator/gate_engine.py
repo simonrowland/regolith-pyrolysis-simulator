@@ -10,10 +10,18 @@ GATE_ENGINE_WATCHDOG_ATTEMPTS = 3
 class _GateEngineCpuBudgetExceeded(RuntimeError):
     """A gate engine spent more CPU on one call than its input budget."""
 
-    def __init__(self, engine: str, budget_s: float, cpu_seconds: float) -> None:
+    def __init__(
+        self,
+        engine: str,
+        budget_s: float,
+        cpu_seconds: float,
+        *,
+        call_kind: str = 'engine_call',
+    ) -> None:
         self.engine = str(engine)
         self.budget_s = float(budget_s)
         self.cpu_seconds_consumed = max(0.0, float(cpu_seconds))
+        self.call_kind = str(call_kind)
         super().__init__(
             f'{self.engine} gate engine exceeded its CPU resource guard'
         )
@@ -142,10 +150,10 @@ def reaped_child_cpu_seconds_since(usage_before: Any) -> float | None:
 def run_gate_engine_with_watchdog_retries(engine: str, call):
     """Retry one unchanged gate call after watchdog-only expiries.
 
-    The callable must create a fresh worker for each invocation. A CPU-budget
-    overrun is a resource refusal, never a physics result, and is not retried.
-    Exhausting the wall watchdog is also an environment refusal and stops the
-    run after the configured fresh-worker attempts.
+    The callable must create a fresh worker for each invocation. CPU-budget
+    overruns bubble to the engine adapter, where they become the existing
+    not-converged physics result. Exhausting the wall watchdog is an environment
+    refusal and stops the run after the configured fresh-worker attempts.
     """
     consumed = 0.0
     cpu_sample_available = True
@@ -154,13 +162,6 @@ def run_gate_engine_with_watchdog_retries(engine: str, call):
     for attempt in range(1, GATE_ENGINE_WATCHDOG_ATTEMPTS + 1):
         try:
             return call()
-        except _GateEngineCpuBudgetExceeded as exc:
-            raise _GateEngineEnvironmentRefusal(
-                engine,
-                attempt_count=1,
-                cpu_seconds_consumed=exc.cpu_seconds_consumed,
-                reason='gate_engine_cpu_budget_exhausted',
-            ) from exc
         except _GateEngineCpuMeasurementUnavailable as exc:
             raise _GateEngineEnvironmentRefusal(
                 engine,

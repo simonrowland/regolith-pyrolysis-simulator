@@ -169,17 +169,19 @@ ALPHAMELTS_SUBPROCESS_MIN_PRESSURE_BAR = 1.0
 # 20s is the established per-solve subprocess budget; bracket searches apply
 # it independently to each native call rather than treating it as a run budget.
 ALPHAMELTS_DEFAULT_TIMEOUT_S = 20.0
-# Co-tenancy slows wall time without increasing the engine CPU work. Keep the
-# existing 20 s allowance as a 20 CPU-second resource guard (user + system,
-# summed across threads), not a physics criterion. Units are CPU seconds; on
-# a quiet box wall ~= CPU, which recovers the current threshold. Wall time is
-# only the named 10x hang watchdog.
+# tools/measure_gate_engine_cpu.py measured 3755 AlphaMELTS gate steps on
+# Mac-Studio-256-3 (2026-12-05): the legitimate maximum was 0.328 CPU-s; the
+# three full-lunar runaways were 321.3, 1640.0 and 1712.7 CPU-s. This 20 CPU-s
+# guard is 61x above legitimate work and 16x below the smallest runaway.
+# CPU time is user+system summed across threads; wall time is only the 10x
+# hang watchdog.
 ALPHAMELTS_GATE_STEP_CPU_BUDGET_S = ALPHAMELTS_DEFAULT_TIMEOUT_S
 ALPHAMELTS_GATE_STEP_WATCHDOG_S = 10 * ALPHAMELTS_GATE_STEP_CPU_BUDGET_S
-# Co-tenancy slows wall time without increasing the engine CPU work. Keep the
-# existing 1800 s aggregate ceiling as a CPU-second resource guard, not a
-# physics criterion; quiet-box wall ~= CPU preserves the prior limit. Wall
-# time is only the named 10x hang watchdog.
+# tools/measure_gate_engine_cpu.py measured 81 AlphaMELTS gate paths on
+# Mac-Studio-256-3 (2026-12-05): the legitimate maximum was 2.482 CPU-s; the
+# three full-lunar runaways were 323.9, 1642.5 and 1715.3 CPU-s. The existing
+# 1800 CPU-s aggregate guard is about 726x above legitimate work. Wall time
+# is only the named 10x hang watchdog.
 ALPHAMELTS_GATE_PATH_CPU_BUDGET_S = DEFAULT_LIQUIDUS_FINDER_BUDGET_S
 ALPHAMELTS_GATE_PATH_WATCHDOG_S = 10 * ALPHAMELTS_GATE_PATH_CPU_BUDGET_S
 _UNSET = object()
@@ -2631,22 +2633,22 @@ class _MELTSBackendSupport(MeltBackend):
                                     drain_ready_stdout()
                                     if marker in carry:
                                         break
-                                    if step_cpu > step_cpu_budget_s:
-                                        raise _GateEngineCpuBudgetExceeded(
-                                            'alphamelts', step_cpu_budget_s,
-                                            step_cpu,
+                                    if watchdog_expired:
+                                        raise _GateEngineWatchdogTimeout(
+                                            'alphamelts', path_cpu,
+                                            call_wall_seconds=(
+                                                max(0.0, now - path_started)
+                                                if now >= path_deadline
+                                                else max(0.0, now - step_started)
+                                            ),
+                                            call_cpu_seconds=(
+                                                path_cpu if now >= path_deadline
+                                                else step_cpu
+                                            ),
                                         )
-                                    raise _GateEngineWatchdogTimeout(
-                                        'alphamelts', path_cpu,
-                                        call_wall_seconds=(
-                                            max(0.0, now - path_started)
-                                            if now >= path_deadline
-                                            else max(0.0, now - step_started)
-                                        ),
-                                        call_cpu_seconds=(
-                                            path_cpu if now >= path_deadline
-                                            else step_cpu
-                                        ),
+                                    raise _GateEngineCpuBudgetExceeded(
+                                        'alphamelts', step_cpu_budget_s,
+                                        step_cpu, call_kind='gate_step',
                                     )
                                 remaining = step_deadline - time.monotonic()
                                 events = selector.select(max(0.0, min(remaining, 0.1)))
@@ -2695,6 +2697,7 @@ class _MELTSBackendSupport(MeltBackend):
                             if path_cpu > path_cpu_budget_s:
                                 raise _GateEngineCpuBudgetExceeded(
                                     'alphamelts', path_cpu_budget_s, path_cpu,
+                                    call_kind='gate_path_aggregate',
                                 )
                             output = menu('4\n1\n1\n' if not points else '4\n0\n2\n')
                             _require_live_gate_worker(
@@ -2811,6 +2814,19 @@ class _MELTSBackendSupport(MeltBackend):
         try:
             points, result = run_gate_engine_with_watchdog_retries(
                 'alphamelts', run_attempt,
+            )
+        except _GateEngineCpuBudgetExceeded as exc:
+            return EquilibriumCrystallizationPathResult(
+                status='not_converged',
+                warnings=(*path_warnings, 'AlphaMELTS gate CPU budget exceeded'),
+                diagnostics={
+                    **diagnostics,
+                    'backend_status': 'not_converged',
+                    'backend_status_reason': 'gate_engine_cpu_budget_exceeded',
+                    'reason': 'gate_engine_cpu_budget_exceeded',
+                    'call_kind': exc.call_kind,
+                    'cpu_budget_s': exc.budget_s,
+                },
             )
         except (ValueError, OSError, IndexError) as exc:
             return EquilibriumCrystallizationPathResult(

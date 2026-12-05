@@ -15,11 +15,14 @@ from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.melt_regime import liquid_fraction_invalidity
 
 
-# Default MAGEMin aggregate engine CPU resource guard. The finder itself also
-# accepts ``budget_s`` as a caller wall watchdog; MAGEMin supplies 10x this
-# CPU budget there. The documented cold gate search is about 163 s of work;
-# 1800 CPU seconds leaves normal runs ample headroom. Units are CPU seconds;
-# on a quiet single-threaded run wall ~= CPU, preserving the existing limit.
+# tools/measure_gate_engine_cpu.py measured 77 MAGEMin liquidus searches on
+# Mac-Studio-256-3 (2026-12-05): the maximum was 15.638 CPU-s, so the existing
+# 1800 CPU-s aggregate guard is 115x above legitimate work; no runaways were
+# observed. AlphaMELTS uses the same 1800-s path guard; tools/measure_gate_engine_cpu.py
+# measured n=81, a 2.482 CPU-s legitimate maximum, and runaways of 323.9,
+# 1642.5 and 1715.3 CPU-s. That guard is about 726x above normal work. CPU
+# seconds are user+system summed across threads; wall time is only the named
+# 10x hang watchdog.
 DEFAULT_LIQUIDUS_FINDER_BUDGET_S = 1800.0
 MAX_LIQUIDUS_SCAN_POINTS = 100_000
 # frac_M >= 1 - LIQUIDUS_LIQUID_EPSILON is liquid. This is the finder's
