@@ -2214,6 +2214,38 @@ class EvaporationMixin:
                 'flags': list(initial_state.get('flags') or []),
                 'status': 'ok',
             }
+        elif initial_state.get('regime') == 'crown_capture':
+            # The published hour is the last callback. Crown sinks and
+            # the extrapolation flag are fixed on the empty-flux call;
+            # union them so a later sample cannot drop the flag.
+            merged_flags = list(dict.fromkeys([
+                *list(initial_state.get('flags') or []),
+                *list(conductance_state.get('flags') or []),
+            ]))
+            conductance_state = {
+                **dict(initial_state),
+                **conductance_state,
+                'regime': 'crown_capture',
+                'flags': merged_flags,
+                'sink_pressures_Pa': dict(
+                    conductance_state.get('sink_pressures_Pa')
+                    or initial_state.get('sink_pressures_Pa')
+                    or {}
+                ),
+                'sink_extrapolations_by_species': {
+                    **dict(initial_state.get('sink_extrapolations_by_species') or {}),
+                    **dict(
+                        conductance_state.get('sink_extrapolations_by_species')
+                        or {}
+                    ),
+                },
+                'crown_geometry': dict(
+                    conductance_state.get('crown_geometry')
+                    or initial_state.get('crown_geometry')
+                    or {}
+                ),
+                'status': 'ok',
+            }
         self._surface_backpressure_partials_Pa = full_partials
         self._stamp_surface_equilibrium_on_flux_diagnostic(
             full_partials,
@@ -6696,6 +6728,15 @@ class EvaporationMixin:
                 carrier_gas=self._resolve_condensation_carrier_gas(),
                 campaign_name=str(getattr(self.melt.campaign, 'name', '')),
                 campaign_hour=float(getattr(self.melt, 'campaign_hour', 0.0) or 0.0),
+            )
+            from simulator.condensation import (
+                duct_axial_profile_from_surface_diagnostic,
+            )
+
+            self.condensation_model.duct_axial_partial_profile = (
+                duct_axial_profile_from_surface_diagnostic(
+                    getattr(self, '_surface_backpressure_diagnostic', None)
+                )
             )
         route_result = self.condensation_model.route(
             evap_flux, self.melt)

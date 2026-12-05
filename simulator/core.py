@@ -4087,6 +4087,18 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             campaign_name=getattr(self.melt.campaign, 'name', ''),
             campaign_hour=float(self.melt.campaign_hour),
         )
+        from simulator.condensation import (
+            duct_axial_profile_from_surface_diagnostic,
+        )
+
+        # Duct hours only. Sweep (carrier_balance) and the crown
+        # (crown_capture) leave this None, so those walls keep the
+        # well-mixed or surface partial they already publish.
+        self.condensation_model.duct_axial_partial_profile = (
+            duct_axial_profile_from_surface_diagnostic(
+                self._surface_backpressure_diagnostic
+            )
+        )
 
     def _apply_c2a_knudsen_pressure_adjustment(self) -> None:
         if self.melt.campaign not in (

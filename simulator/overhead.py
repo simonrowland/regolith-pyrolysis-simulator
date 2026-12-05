@@ -50,7 +50,10 @@ populate; turbine speed/capacity is not an input to this model.
 from __future__ import annotations
 
 import math
+import re
+import sys
 from dataclasses import dataclass
+from pathlib import Path
 from typing import Any, Callable, Mapping, Optional, Sequence
 
 from simulator.environment import (
@@ -60,6 +63,7 @@ from simulator.environment import (
 from simulator.state import (
     GAS_CONSTANT,  # R: J/(mol·K)
     MOLAR_MASS,  # g/mol
+    CampaignPhase,
     CondensationTrain,
     EvaporationFlux,
     MeltState,
@@ -85,6 +89,11 @@ O2_KG_PER_MOL = MOLAR_MASS['O2'] / 1000.0  # kg/mol — O2 molar mass; g/mol -> 
 # no measurement or fit owns it. At 10 mbar it removes about three quarters
 # of the film-limited SiO rate (C = B/P against the series K). Every carrier
 # record that uses it carries the typed sweep_throughput_defaulted flag.
+# b-1338 fold24 declared moved value: the bulk SiO drop against open
+# Hertz-Knudsen is this finite sweep, the train the mandate assigns to
+# SiO. Green's near-open film law is the less faithful model. Do not
+# retune B. The uncertified part is this default. The flag sits on the
+# same diagnostic flags list as defaulted_duct_geometry.
 DEFAULT_PN2_SWEEP_CARRIER_MOLAR_FLOW_MOL_S = 0.01
 
 # Each nested surface-balance bisection stops when the bracket is this
@@ -105,6 +114,21 @@ SURFACE_BALANCE_EXPANSION_SAFETY_FACTOR = 1048576.0
 # a negative exponent is the power law. 1e-18 Pa is below every physical
 # partial this balance publishes and does not clamp P_eq.
 SURFACE_BALANCE_POSITIVE_TRIAL_FLOOR_Pa = 1.0e-18
+
+# Line-of-sight crown (d-046): coproduct O2 is vented, not captured.
+# The duct drop is p_sink + q/C and refuses a non-finite conductance, so
+# the vent is a large finite C, not infinity. 1e3 mol/s is far above any
+# melt this model sizes. At 1e15 mol/(s·Pa) that source drops by 1e-12 Pa,
+# negligible beside a 20 Pa cover and float-safe. Not a fitted gain.
+CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA = 1.0e15
+# View factor ~1 and a non-reemitting condenser. Both are uncertified
+# defaults (d-460) and are always flagged crown_geometry_defaulted.
+CROWN_ALPHA = 1.0
+# data/flowsheet.yaml mg_crown says "~550 K condenser". That prose is
+# not a certified setpoint. Used when the sentence cannot be read, and
+# still flagged when it can.
+STATED_CROWN_TEMPERATURE_K = 550.0
+_MG_CROWN_TEMPERATURE_CACHE: tuple[float, str] | None = None
 
 # 0.5.4 W7 (CW5 historical-audit closure, 2026-05-28): default
 # mean molar mass for the pipe-conductance ideal-gas density when
@@ -487,6 +511,236 @@ def _species_molar_mass_g_mol(
     except (TypeError, ValueError):
         return None
     return numeric if math.isfinite(numeric) and numeric > 0.0 else None
+
+
+def _flowsheet_operating_conditions(node: Any, target_id: str) -> str | None:
+    if isinstance(node, Mapping):
+        if str(node.get("id") or "") == target_id:
+            return str(node.get("operating_conditions") or "")
+        for value in node.values():
+            found = _flowsheet_operating_conditions(value, target_id)
+            if found is not None:
+                return found
+    elif isinstance(node, list):
+        for item in node:
+            found = _flowsheet_operating_conditions(item, target_id)
+            if found is not None:
+                return found
+    return None
+
+
+def _mg_crown_temperature_K() -> tuple[float, str]:
+    """Return (T_crown_K, source) from the mg_crown prose, else 550 K.
+
+    The flowsheet sentence is not a setpoint. Both sources are defaulted
+    and the caller flags crown_geometry_defaulted either way.
+    """
+
+    global _MG_CROWN_TEMPERATURE_CACHE
+    if _MG_CROWN_TEMPERATURE_CACHE is not None:
+        return _MG_CROWN_TEMPERATURE_CACHE
+    temperature_K = STATED_CROWN_TEMPERATURE_K
+    source = "stated_default"
+    path = Path(__file__).resolve().parents[1] / "data" / "flowsheet.yaml"
+    try:
+        from simulator.yaml_cache import load_cached_safe_yaml
+
+        prose = _flowsheet_operating_conditions(
+            load_cached_safe_yaml(path.read_text(encoding="utf-8")),
+            "mg_crown",
+        )
+        if prose:
+            match = re.search(r"(\d+(?:\.\d+)?)\s*K\b", prose)
+            if match:
+                parsed = float(match.group(1))
+                if math.isfinite(parsed) and parsed > 0.0:
+                    temperature_K = parsed
+                    source = "flowsheet_prose"
+    except (OSError, ValueError, TypeError, ArithmeticError):
+        temperature_K = STATED_CROWN_TEMPERATURE_K
+        source = "stated_default"
+    _MG_CROWN_TEMPERATURE_CACHE = (temperature_K, source)
+    return _MG_CROWN_TEMPERATURE_CACHE
+
+
+def _crown_capture_conductance_mol_s_Pa(
+    *,
+    alpha_crown: float,
+    area_m2: float,
+    molar_mass_kg_mol: float,
+    temperature_K: float,
+) -> float:
+    """C = alpha * A / sqrt(2 * pi * M * R * T), mol/(s·Pa)."""
+
+    return alpha_crown * area_m2 / math.sqrt(
+        2.0 * math.pi * molar_mass_kg_mol * GAS_CONSTANT * temperature_K
+    )
+
+
+def _antoine_mapping(block: Any) -> Mapping[str, Any] | None:
+    if isinstance(block, Mapping) and "A" in block and "B" in block and "C" in block:
+        return block
+    return None
+
+
+def _crown_pole_clausius_pa(
+    species: str,
+    temperature_K: float,
+    *,
+    vapor_pressure_data: Mapping[str, Any] | None,
+    extrapolations: dict[str, Any],
+    extrapolation_warnings: list[str],
+) -> float | None:
+    """Constant-ΔH continuation from the certified edge, past an Antoine pole.
+
+    The wall ladder refuses T+C<=0: a nonzero-C pole is not a physical
+    continuation of that fit. The crown still needs a positive sink
+    (never 0.0). This path is crown-only. It does not change the wall
+    helper. A missing flank re-raises; it does not invent a pressure.
+    """
+
+    from simulator.condensation import _species_vapor_data
+
+    data = _species_vapor_data(
+        species, vapor_pressure_data=vapor_pressure_data,
+    )
+    block = _antoine_mapping(data.get("pure_component_antoine"))
+    if block is None:
+        block = _antoine_mapping(data.get("antoine"))
+    if block is None:
+        return None
+    try:
+        antoine_a = float(block["A"])
+        antoine_b = float(block["B"])
+        antoine_c = float(block["C"])
+        band = block["valid_range_K"]
+        edge_K = float(band[0])
+        high_K = float(band[1])
+    except (TypeError, ValueError, IndexError, KeyError):
+        return None
+    if not all(
+        math.isfinite(value)
+        for value in (antoine_a, antoine_b, antoine_c, edge_K, high_K)
+    ):
+        return None
+    # Above the pole the existing Antoine helper owns the number.
+    if temperature_K + antoine_c > 0.0:
+        return None
+    if edge_K + antoine_c <= 0.0:
+        raise OverheadConfigurationError(
+            f"crown saturation for {species!r} is past the Antoine pole "
+            f"and the certified edge {edge_K:g} K is also past it; "
+            "0.0 was not substituted"
+        )
+    # Stored A is log10(P/Pa). d(ln P)/d(1/T) = -ln(10)*B*(T/(T+C))^2
+    # at the edge, so ΔH/R is that magnitude and
+    # ln(P/P_edge) = -(ΔH/R)*(1/T - 1/T_edge).
+    try:
+        edge_pressure_Pa = 10.0 ** (
+            antoine_a - antoine_b / (edge_K + antoine_c)
+        )
+    except OverflowError:
+        edge_pressure_Pa = math.inf
+    if not math.isfinite(edge_pressure_Pa) or edge_pressure_Pa <= 0.0:
+        raise OverheadConfigurationError(
+            f"crown saturation for {species!r} has no finite positive "
+            f"pressure at the certified edge {edge_K:g} K; "
+            "0.0 was not substituted"
+        )
+    enthalpy_over_R = (
+        math.log(10.0)
+        * antoine_b
+        * (edge_K / (edge_K + antoine_c)) ** 2
+    )
+    try:
+        pressure_Pa = edge_pressure_Pa * math.exp(
+            -enthalpy_over_R * (1.0 / temperature_K - 1.0 / edge_K)
+        )
+    except OverflowError:
+        pressure_Pa = math.inf
+    if not math.isfinite(pressure_Pa) or pressure_Pa <= 0.0:
+        pressure_Pa = sys.float_info.min
+    extrapolations[species] = {
+        "temperature_K": float(temperature_K),
+        "valid_range_K": (edge_K, high_K),
+        "authority_level": "extrapolated",
+        "reason": "antoine_pole_clausius_extension",
+        "status": "extrapolated",
+        "species": species,
+        "flag": "sink_pressure_extrapolation",
+    }
+    extrapolation_warnings.append(
+        f"{species} crown sink extended by constant-dH Clausius-Clapeyron "
+        f"from the certified edge {edge_K:g} K; Antoine pole at "
+        f"{-antoine_c:g} K"
+    )
+    return float(pressure_Pa)
+
+
+def _crown_species_sink_pa(
+    species: str,
+    temperature_K: float,
+    *,
+    vapor_pressure_data: Mapping[str, Any] | None,
+    extrapolations: dict[str, Any],
+    extrapolation_warnings: list[str],
+) -> float:
+    """Psat(T_crown) for one crown species. O2 is the vent, sink 0.
+
+    Ca below its Antoine pole uses the flagged Clausius continuation.
+    A successful extrapolation from the existing helper is kept and
+    already recorded. Never substitute 0.0 for a missing pressure.
+    """
+
+    from simulator.condensation import (
+        WallSaturationPressureRefusal,
+        _antoine_psat_pa,
+    )
+
+    if species == "O2":
+        return 0.0
+    try:
+        pressure = _antoine_psat_pa(
+            species,
+            temperature_K,
+            vapor_pressure_data=vapor_pressure_data,
+            enforce_hot_train_applicability=False,
+            antoine_extrapolations=extrapolations,
+            antoine_extrapolation_warnings=extrapolation_warnings,
+        )
+    except WallSaturationPressureRefusal as exc:
+        pressure = _crown_pole_clausius_pa(
+            species,
+            temperature_K,
+            vapor_pressure_data=vapor_pressure_data,
+            extrapolations=extrapolations,
+            extrapolation_warnings=extrapolation_warnings,
+        )
+        if pressure is None:
+            raise OverheadConfigurationError(
+                f"crown saturation unavailable for {species!r}: {exc}"
+            ) from exc
+    except OverheadConfigurationError:
+        raise
+    except Exception as exc:
+        raise OverheadConfigurationError(
+            f"crown saturation unavailable for {species!r}: {exc}"
+        ) from exc
+    if pressure is None or not math.isfinite(float(pressure)) or float(pressure) <= 0.0:
+        extended = _crown_pole_clausius_pa(
+            species,
+            temperature_K,
+            vapor_pressure_data=vapor_pressure_data,
+            extrapolations=extrapolations,
+            extrapolation_warnings=extrapolation_warnings,
+        )
+        if extended is None:
+            raise OverheadConfigurationError(
+                f"crown saturation unavailable for {species!r}; "
+                "0.0 was not substituted"
+            )
+        pressure = extended
+    return float(pressure)
 
 
 class OverheadGasModel:
@@ -2174,6 +2428,11 @@ class OverheadGasModel:
                 raise OverheadConfigurationError(
                     'surface_backpressure_closed_line'
                 )
+            # Crown hours publish C_O2 at CROWN_O2_VENT_CONDUCTANCE and
+            # p_sink,O2 = 0. The same drop then leaves q_O2/C_O2 negligible
+            # beside the commanded cover, so a -0.5 exponent does not see
+            # coproduct oxygen trapped behind the duct. The cover partial
+            # itself is unchanged: it is already in law_oxygen_Pa.
             oxygen_partial = oxygen_sink_Pa + oxygen_flow / oxygen_conductance
             partials[oxygen_species] = oxygen_partial
             flows[oxygen_species] = oxygen_flow
@@ -3064,6 +3323,143 @@ class OverheadGasModel:
             'tolerance_Pa': float(root['tolerance_Pa']),
         }
 
+    def _crown_capture_partials(
+        self,
+        melt: MeltState,
+        *,
+        molar_flow_mol_s: Mapping[str, float],
+        species_ids: tuple[str, ...] | None,
+        species_formula_registry: Optional[Mapping[str, Any]],
+        vapor_pressure_data: Mapping[str, Any] | None,
+        declared_escape_conductance_mol_s_Pa: Mapping[str, float] | None,
+        carrier_molar_flow_mol_s: float | None,
+    ) -> dict[str, Any]:
+        """Line-of-sight crown for the Mg campaign, every species on that surface.
+
+        Premise. CLAUDE.md §4 removes Mg and Ca on a hard-vacuum outdoor
+        crown: view factor ~1, S = alpha_crown * A_crown * vbar/4, and
+        co-evolved O2 vented (d-046). The crown sits over the open melt,
+        so the gate is the campaign (C4), not the species. C4 sodium
+        leaves to the crown with the magnesium. Na/K/Fe/SiO hours are
+        not this branch; they keep the duct or the sweep.
+
+        Algebra. vbar/4 = sqrt(R T / (2 * pi * M)). Volumetric capture
+        S_vol = alpha_crown * A_crown * vbar/4. The balance uses
+        C = S_vol / (R T) = alpha_crown * A_crown / sqrt(2 * pi * M * R * T)
+        with T = T_crown. p_sink,i = Psat_i(T_crown). O2 uses the finite
+        vent conductance and p_sink = 0, so q_O2/C_O2 does not accumulate.
+
+        Units. sqrt(M * R * T) is kg/mol * J/(mol·K) * K under the square
+        root, i.e. (kg·m/s)/mol. Dividing an area (m²) by that is
+        mol·m·s/kg = mol/(s·Pa), the same unit as K and as the duct C.
+
+        Limit. alpha_crown = 1 and A_crown = A_melt at the same temperature
+        as the melt gives K/C = alpha_evap, so
+        q = K * P_eq / (1 + alpha_evap). C → infinity recovers open
+        Hertz-Knudsen, q = K * P_eq, which is green. The live ratio is
+        that identity only when T_crown = T_melt; K uses the melt
+        temperature, so a colder crown scales C by sqrt(T_melt/T_crown).
+
+        A_crown, alpha_crown, and T_crown are defaults. The flowsheet
+        prose is not a setpoint. crown_geometry_defaulted is always set.
+        pipe_geometry_defaulted is left as it stands; this branch does
+        not clear it and does not claim the duct.
+        """
+
+        try:
+            area_m2 = float(melt.melt_surface_area_m2)
+        except (TypeError, ValueError):
+            area_m2 = math.nan
+        if not math.isfinite(area_m2) or area_m2 <= 0.0:
+            raise OverheadConfigurationError(
+                "crown capture requires a positive melt surface area"
+            )
+        temperature_K, temperature_source = _mg_crown_temperature_K()
+        declared = dict(declared_escape_conductance_mol_s_Pa or {})
+        species_to_resolve = set(molar_flow_mol_s).union(
+            str(species) for species in (species_ids or ())
+        )
+        extrapolations: dict[str, Any] = {}
+        extrapolation_warnings: list[str] = []
+        sinks: dict[str, float] = {}
+        conductances: dict[str, float] = {}
+        partials: dict[str, float] = {}
+        for species in sorted(species_to_resolve):
+            molar_mass_g_mol = _species_molar_mass_g_mol(
+                species, species_formula_registry
+            )
+            if molar_mass_g_mol is None or molar_mass_g_mol <= 0.0:
+                raise OverheadConfigurationError(
+                    f"surface backpressure requires a molar mass for {species!r}"
+                )
+            molar_mass_kg_mol = molar_mass_g_mol / 1000.0
+            if species == "O2":
+                conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
+                sinks[species] = 0.0
+            elif species in declared:
+                conductance = float(declared[species])
+                if not math.isfinite(conductance) or conductance < 0.0:
+                    raise OverheadConfigurationError(
+                        "declared escape conductance must be finite and nonnegative"
+                    )
+                sinks[species] = _crown_species_sink_pa(
+                    species,
+                    temperature_K,
+                    vapor_pressure_data=vapor_pressure_data,
+                    extrapolations=extrapolations,
+                    extrapolation_warnings=extrapolation_warnings,
+                )
+            else:
+                conductance = _crown_capture_conductance_mol_s_Pa(
+                    alpha_crown=CROWN_ALPHA,
+                    area_m2=area_m2,
+                    molar_mass_kg_mol=molar_mass_kg_mol,
+                    temperature_K=temperature_K,
+                )
+                sinks[species] = _crown_species_sink_pa(
+                    species,
+                    temperature_K,
+                    vapor_pressure_data=vapor_pressure_data,
+                    extrapolations=extrapolations,
+                    extrapolation_warnings=extrapolation_warnings,
+                )
+            if conductance <= 0.0 or not math.isfinite(conductance):
+                raise OverheadConfigurationError(
+                    "surface_backpressure_closed_line"
+                )
+            conductances[species] = conductance
+            partials[species] = (
+                sinks[species] + float(molar_flow_mol_s.get(species, 0.0)) / conductance
+            )
+        flags = ["crown_geometry_defaulted"]
+        if extrapolations:
+            flags.append("sink_pressure_extrapolation")
+        return {
+            "partial_pressures_Pa": partials,
+            "sink_pressures_Pa": sinks,
+            "sink_extrapolations_by_species": extrapolations,
+            "sink_extrapolation_warnings": extrapolation_warnings,
+            "conductance_mol_s_Pa": conductances,
+            "regime": "crown_capture",
+            "knudsen_number": None,
+            "geometry_defaulted": False,
+            "flags": flags,
+            "status": "ok",
+            "iterations": 0,
+            "residual_Pa": 0.0,
+            "carrier_molar_flow_mol_s": carrier_molar_flow_mol_s,
+            "crown_geometry": {
+                "A_crown_m2": area_m2,
+                "alpha_crown": CROWN_ALPHA,
+                "T_crown_K": temperature_K,
+                "T_crown_source": temperature_source,
+                "defaulted_parameters": ["A_crown", "alpha_crown", "T_crown"],
+                "O2_vent_conductance_mol_s_Pa": (
+                    CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
+                ),
+            },
+        }
+
     def surface_backpressure_partials(
         self,
         evap_flux: EvaporationFlux,
@@ -3084,10 +3480,10 @@ class OverheadGasModel:
 
         A carrier throughput uses the carrier/species molar balance. PN2
         sweep recipes without a declared throughput use the explicit flagged
-        default. Other no-carrier paths use the duct balance
-        ``q_i = C_i (p_i - p_sink,i)``. This is intentionally separate from
-        :meth:`species_partial_pressures`, whose mole-fraction projection is
-        still the downstream residual report.
+        default. The Mg campaign (C4) uses the line-of-sight crown. Other
+        no-carrier paths use the duct balance ``q_i = C_i (p_i - p_sink,i)``.
+        This is intentionally separate from :meth:`species_partial_pressures`,
+        whose mole-fraction projection is still the downstream residual report.
         """
         from simulator.condensation import (
             _antoine_psat_pa,
@@ -3195,6 +3591,19 @@ class OverheadGasModel:
                 'residual_Pa': 0.0,
                 'carrier_molar_flow_mol_s': carrier_flow,
             }
+
+        if getattr(melt, "campaign", None) == CampaignPhase.C4:
+            return self._crown_capture_partials(
+                melt,
+                molar_flow_mol_s=molar_flow_mol_s,
+                species_ids=species_ids,
+                species_formula_registry=species_formula_registry,
+                vapor_pressure_data=vapor_pressure_data,
+                declared_escape_conductance_mol_s_Pa=declared_escape_conductance_mol_s_Pa,
+                carrier_molar_flow_mol_s=(
+                    carrier_flow if carrier_molar_flow_mol_s is not None else None
+                ),
+            )
 
         sinks: dict[str, float] = {}
         sink_extrapolations_by_species: dict[str, Any] = {}

@@ -2652,6 +2652,10 @@ class CondensationModel:
         self.wall_species_partial_pressures_pa_by_segment: dict[
             str, dict[str, float]
         ] = {}
+        # Opt-in duct axial profile. None keeps the Dalton segment partial.
+        # configure_operating_conditions clears it; the caller sets it
+        # after configure, and only for a duct regime.
+        self.duct_axial_partial_profile: dict[str, Any] | None = None
         self.pipe_diameter_m = DEFAULT_PIPE_DIAMETER_M
         self.stage_area_m2_by_stage: dict[str, float] = {}
         self.stage_hydraulic_diameter_m_by_stage: dict[str, float] = {}
@@ -3164,6 +3168,9 @@ class CondensationModel:
                     else None
                 )
             self.operating_history.append(snapshot)
+        # A previous hour must not keep a duct profile. The caller sets
+        # this after configure, only when this hour's regime is a duct.
+        self.duct_axial_partial_profile = None
 
     def apply_setpoints_overrides(
         self, setpoints: Mapping[str, Any] | None,
@@ -4019,6 +4026,15 @@ class CondensationModel:
                 )[segment.name]
                 if wall_pO2_known:
                     partials.setdefault('O2', 0.0)
+                partials = _apply_duct_axial_partial_profile(
+                    partials,
+                    profile=self.duct_axial_partial_profile,
+                    segment=segment,
+                    active_segments=active_pipe_segments,
+                    inlet_partials_pa=self.wall_species_partial_pressures_pa,
+                    inlet_rates_kg_hr=inlet_rates,
+                    flowing_rates_kg_hr=flowing_rates,
+                )
                 self.wall_species_partial_pressures_pa_by_segment[segment.name] = partials
                 if self.operating_history:
                     closure = _partial_pressure_closure_diagnostic(partials, overhead_pressure_pa)
@@ -9444,6 +9460,179 @@ def _molar_flow_partials_pa(
         {}, total_pressure_pa,
         reported_partial_pressures_mbar={sp: p / 100.0 for sp, p in partials.items()},
     )
+
+
+def duct_axial_profile_from_surface_diagnostic(
+    diagnostic: Mapping[str, Any] | None,
+) -> dict[str, Any] | None:
+    """Duct-only axial profile. Sweep and crown hours stay well-mixed.
+
+    Viscous, transitional, and free-molecular are the duct regimes.
+    A carrier balance and a crown capture do not set this.
+    """
+
+    if not isinstance(diagnostic, Mapping):
+        return None
+    regime = str(diagnostic.get("regime") or "")
+    if regime not in {"viscous", "transitional", "free_molecular"}:
+        return None
+    raw_sinks = diagnostic.get("sink_pressures_Pa") or {}
+    if not isinstance(raw_sinks, Mapping) or not raw_sinks:
+        return None
+    sinks: dict[str, float] = {}
+    for species, pressure in raw_sinks.items():
+        try:
+            value = float(pressure)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(value) and value >= 0.0:
+            sinks[str(species)] = value
+    if not sinks:
+        return None
+    return {"regime": regime, "sink_pressures_Pa": sinks}
+
+
+def _segment_list_index(
+    segments: Sequence[Any],
+    segment: Any,
+) -> int | None:
+    for index, item in enumerate(segments):
+        if item is segment or getattr(item, "name", None) == getattr(
+            segment, "name", None
+        ):
+            return index
+    return None
+
+
+def _duct_inlet_fraction(
+    species: str,
+    segment: Any,
+    active_segments: Sequence[Any],
+) -> float | None:
+    """Axial station ξ of this segment's inlet face, in [0, 1].
+
+    ξ = 0 is the duct entrance (the surface partial). The duct ends at
+    the species' designated condenser: a segment whose upstream stage
+    is already that condenser, or past it, is ξ = 1. Segments on the
+    duct are ordered by the active-segment list and share ξ = index/n,
+    so the single segment into the condenser stays at the surface.
+    No designated stage means the duct runs to the pump after the last
+    segment, and no inlet is ξ = 1. A segment with no stage number is
+    left on the Dalton partial (returns None).
+    """
+
+    designated = designated_stage_number(species)
+    ordered = list(active_segments)
+    if designated is None:
+        if not ordered:
+            return 0.0
+        index = _segment_list_index(ordered, segment)
+        if index is None:
+            return None
+        return index / float(len(ordered))
+    upstream_here = _segment_stage_number(getattr(segment, "upstream_stage", ""))
+    if upstream_here is None:
+        return None
+    if upstream_here >= designated:
+        return 1.0
+    on_duct = []
+    for item in ordered:
+        upstream = _segment_stage_number(getattr(item, "upstream_stage", ""))
+        if upstream is not None and upstream < designated:
+            on_duct.append(item)
+    if not on_duct:
+        return 0.0
+    index = _segment_list_index(on_duct, segment)
+    if index is None:
+        return None
+    return index / float(len(on_duct))
+
+
+def _apply_duct_axial_partial_profile(
+    partials: Mapping[str, float],
+    *,
+    profile: Mapping[str, Any] | None,
+    segment: Any,
+    active_segments: Sequence[Any],
+    inlet_partials_pa: Mapping[str, float],
+    inlet_rates_kg_hr: Mapping[str, float],
+    flowing_rates_kg_hr: Mapping[str, float],
+) -> dict[str, float]:
+    """Local duct partial at this segment, after the Dalton inlet map.
+
+    Premise. In a choked duct the entrance gas is near P_eq, and a
+    colder liner there genuinely fouls. That entrance partial is not
+    the partial further down the same duct. The surface balance already
+    solved p_entrance and p_sink; each wall has to see the local value.
+
+    Algebra. ξ = x/L at the segment inlet. Viscous isothermal flow has
+    p(x)^2 linear in x, so p(ξ)^2 = p_in^2 + (p_sink^2 - p_in^2) ξ.
+    Transitional flow uses the same shape: Beskok multiplies the
+    Poiseuille conductance by one rarefaction factor and does not change
+    the isothermal p^2 profile. Free-molecular throughput is linear in
+    the pressure difference, so p(ξ) = p_in + (p_sink - p_in) ξ.
+    Upstream walls have already removed mass, so
+    p_local = p(ξ) * (q_arriving / q_inlet). When the arriving flow is
+    gone the partial is 0, not p_sink.
+
+    Units. ξ is dimensionless. p is Pa. The mass ratio is dimensionless,
+    so p_local stays Pa. The sum is not renormalized to P_total: doing
+    that would paint the entrance partial back onto a depleted segment.
+
+    Limit. ξ = 0 leaves the entrance on p_surface (hot-wall invariant).
+    ξ = 1 and no upstream capture leaves p_sink. An unset profile leaves
+    the Dalton map unchanged, which is the sweep hour: the carrier
+    partial is already the well-mixed exhaust.
+    """
+
+    updated = dict(partials)
+    if not profile:
+        return updated
+    regime = str(profile.get("regime") or "")
+    if regime not in {"viscous", "transitional", "free_molecular"}:
+        return updated
+    sinks = profile.get("sink_pressures_Pa") or {}
+    if not isinstance(sinks, Mapping):
+        return updated
+    for raw_species, raw_sink in sinks.items():
+        species = str(raw_species)
+        try:
+            sink_pa = float(raw_sink)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(sink_pa) or sink_pa < 0.0:
+            continue
+        xi = _duct_inlet_fraction(species, segment, active_segments)
+        if xi is None:
+            continue
+        try:
+            inlet_pa = float(inlet_partials_pa.get(species, updated.get(species, 0.0)))
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(inlet_pa) or inlet_pa < 0.0:
+            continue
+        if regime == "free_molecular":
+            profile_pa = inlet_pa + (sink_pa - inlet_pa) * xi
+        else:
+            pressure_sq = inlet_pa * inlet_pa + (
+                sink_pa * sink_pa - inlet_pa * inlet_pa
+            ) * xi
+            profile_pa = math.sqrt(pressure_sq) if pressure_sq > 0.0 else 0.0
+        try:
+            inlet_rate = float(inlet_rates_kg_hr.get(species, 0.0))
+            arriving_rate = float(flowing_rates_kg_hr.get(species, 0.0))
+        except (TypeError, ValueError):
+            continue
+        if (
+            not math.isfinite(inlet_rate)
+            or not math.isfinite(arriving_rate)
+            or inlet_rate <= 0.0
+            or arriving_rate <= 0.0
+        ):
+            updated[species] = 0.0
+        else:
+            updated[species] = profile_pa * (arriving_rate / inlet_rate)
+    return updated
 
 
 def _segment_species_partial_pressures_pa(

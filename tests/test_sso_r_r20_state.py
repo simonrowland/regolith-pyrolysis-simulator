@@ -2954,6 +2954,50 @@ def test_fe_redox_respeciation_skips_below_liquid_calibration_band() -> None:
     assert after_buffer_o2 == pytest.approx(before_buffer_o2)
 
 
+def test_c6_hour_below_its_liquidus_refuses_respeciation() -> None:
+    """A C6 hold below the supplied liquidus is a typed not_liquid refusal.
+
+    The integrated lunar acceptance is not repinned here. This hour is
+    the C6 hold at 1400 C against a curve whose liquidus is 1494 C, so
+    the melt is below the liquidus and the ledger does not move.
+    """
+
+    sim = _make_sim()
+    sim.start_campaign(CampaignPhase.C6)
+    sim.melt.temperature_C = 1400.0
+    sim.atom_ledger.load_external_mol(
+        "process.overhead_gas",
+        {"O2": 10_000.0},
+        source="test C6 below-liquidus oxygen",
+        material_origin="reagent",
+    )
+    before_melt = dict(sim.atom_ledger.mol_by_account("process.cleaned_melt"))
+    before_o2 = sim.atom_ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0,
+    )
+
+    diagnostic = sim._apply_fe_redox_respeciation(
+        gate_authority={
+            "source": "fold24_c6_below_liquidus",
+            "solidus_T_C": 1100.0,
+            "liquidus_T_C": 1494.0,
+        },
+    )
+
+    after_melt = sim.atom_ledger.mol_by_account("process.cleaned_melt")
+    after_o2 = sim.atom_ledger.mol_by_account("process.overhead_gas").get(
+        "O2", 0.0,
+    )
+    assert sim.melt.campaign == CampaignPhase.C6
+    assert sim.melt.temperature_C == pytest.approx(1400.0)
+    assert diagnostic["respeciation_status"] == "skipped_solid"
+    assert diagnostic["reason"] == "fe_redox_respeciation_not_liquid"
+    assert after_melt.get("Fe2O3", 0.0) == pytest.approx(
+        before_melt.get("Fe2O3", 0.0),
+    )
+    assert after_o2 == pytest.approx(before_o2)
+
+
 def test_full_c2a_step_reports_closed_ferric_divergence_after_respeciation() -> None:
     sim = _make_sim()
     sim.start_campaign(CampaignPhase.C2A)

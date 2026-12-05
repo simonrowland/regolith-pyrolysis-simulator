@@ -2118,7 +2118,9 @@ def test_zero_pn2_carrier_throughput_uses_duct_balance():
     )
 
 
-def test_c4_na_backpressure_closes_in_same_step():
+def test_c3_na_backpressure_keeps_defaulted_duct():
+    """C3_NA is not the crown. The same cover stays on the defaulted duct."""
+
     from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
 
     config = load_config_bundle(DEFAULT_DATA_DIR)
@@ -2132,20 +2134,12 @@ def test_c4_na_backpressure_closes_in_same_step():
     )
     sim.load_batch("lunar_mare_low_ti", mass_kg=100.0)
     sim._get_turbine_spec()
-    sim.melt.campaign = CampaignPhase.C4
+    sim.melt.campaign = CampaignPhase.C3_NA
     sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
     sim.melt.p_total_mbar = 0.2
     sim.melt.pO2_mbar = 0.2
     sim.melt.temperature_C = 1500.0
     cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
-    c4_source = EvaporationFlux(species_kg_hr={"Na": 0.009})
-    controlled_capacity = sim._controlled_o2_transport_capacity(c4_source)
-    assert controlled_capacity is not None
-    assert sim.overhead_model.estimate_transport_state(
-        c4_source,
-        sim.melt,
-        effective_transport_capacity=controlled_capacity,
-    )["vapor_pressure_mbar"] == pytest.approx(0.2)
 
     def _fixed_rate_boundary(rate_kg_hr):
         flux = EvaporationFlux(
@@ -2204,6 +2198,122 @@ def test_c4_na_backpressure_closes_in_same_step():
     assert high_rate["partial_pressures_Pa"]["Na"] == pytest.approx(
         10.0275578740, rel=1.0e-6
     )
+    assert sim.overhead_model.pipe_geometry_defaulted is True
+
+
+def test_c4_na_backpressure_closes_in_same_step():
+    from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
+
+    config = load_config_bundle(DEFAULT_DATA_DIR)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    sim = PyrolysisSimulator(
+        backend,
+        config.setpoints,
+        config.feedstocks,
+        config.vapor_pressures,
+    )
+    sim.load_batch("lunar_mare_low_ti", mass_kg=100.0)
+    sim._get_turbine_spec()
+    sim.melt.campaign = CampaignPhase.C4
+    sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.pO2_mbar = 0.2
+    sim.melt.temperature_C = 1500.0
+    cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+    c4_source = EvaporationFlux(species_kg_hr={"Na": 0.009})
+    controlled_capacity = sim._controlled_o2_transport_capacity(c4_source)
+    assert controlled_capacity is not None
+    assert sim.overhead_model.estimate_transport_state(
+        c4_source,
+        sim.melt,
+        effective_transport_capacity=controlled_capacity,
+    )["vapor_pressure_mbar"] == pytest.approx(0.2)
+
+    def _fixed_rate_boundary(rate_kg_hr):
+        flux = EvaporationFlux(
+            species_kg_hr={"Na": rate_kg_hr},
+            total_kg_hr=rate_kg_hr,
+        )
+        guess_Pa = 0.0
+        for _ in range(48):
+            state = sim.overhead_model.surface_backpressure_partials(
+                flux,
+                sim.melt,
+                sim.train,
+                cover_partials_Pa=cover,
+                partial_pressure_guess_Pa={"Na": guess_Pa},
+                vapor_pressure_data=sim.vapor_pressures,
+                species_formula_registry=sim.species_formula_registry,
+                species_ids=("Na",),
+                carrier_gas=sim._resolve_condensation_carrier_gas(),
+            )
+            next_guess_Pa = state["partial_pressures_Pa"]["Na"]
+            if abs(next_guess_Pa - guess_Pa) <= 1.0e-11:
+                return state
+            guess_Pa = next_guess_Pa
+        raise AssertionError("fixed-rate staged Na boundary did not converge")
+
+    low_rate = _fixed_rate_boundary(0.009)
+    high_rate = _fixed_rate_boundary(0.159)
+    # C4 is the crown campaign. Capture conductance does not depend on
+    # the upstream pressure guess, so both rates share one C.
+    assert low_rate["regime"] == high_rate["regime"] == "crown_capture"
+    assert low_rate["geometry_defaulted"] is False
+    assert "crown_geometry_defaulted" in low_rate["flags"]
+    assert "defaulted_duct_geometry" not in low_rate["flags"]
+    assert "sink_pressure_extrapolation" in low_rate["flags"]
+    assert sim.overhead_model.pipe_geometry_defaulted is True
+    crown = low_rate["crown_geometry"]
+    assert crown["alpha_crown"] == 1.0
+    assert crown["A_crown_m2"] == pytest.approx(sim.melt.melt_surface_area_m2)
+    assert crown["defaulted_parameters"] == ["A_crown", "alpha_crown", "T_crown"]
+    temperature_K = float(crown["T_crown_K"])
+    molar_mass_kg_mol = MOLAR_MASS["Na"] / 1000.0
+    expected_conductance = crown["A_crown_m2"] / math.sqrt(
+        2.0 * math.pi * molar_mass_kg_mol * GAS_CONSTANT * temperature_K
+    )
+    assert low_rate["conductance_mol_s_Pa"]["Na"] == pytest.approx(
+        expected_conductance, rel=1.0e-12
+    )
+    assert high_rate["conductance_mol_s_Pa"]["Na"] == pytest.approx(
+        expected_conductance, rel=1.0e-12
+    )
+    for state in (low_rate, high_rate):
+        na_sink_flag = state["sink_extrapolations_by_species"]["Na"]
+        assert na_sink_flag["flag"] == "sink_pressure_extrapolation"
+        assert na_sink_flag["species"] == "Na"
+        assert na_sink_flag["temperature_evaluated_K"] == pytest.approx(
+            temperature_K
+        )
+        assert state["sink_pressures_Pa"]["Na"] > 0.0
+    na_molar_flow_mol_s = (
+        0.009 / (MOLAR_MASS["Na"] / 1000.0) / 3600.0
+    )
+    assert low_rate["partial_pressures_Pa"]["Na"] == pytest.approx(
+        low_rate["sink_pressures_Pa"]["Na"]
+        + na_molar_flow_mol_s / expected_conductance,
+        rel=1.0e-12,
+    )
+    vent = sim.overhead_model.surface_backpressure_partials(
+        EvaporationFlux(),
+        sim.melt,
+        sim.train,
+        cover_partials_Pa=cover,
+        vapor_pressure_data=sim.vapor_pressures,
+        species_formula_registry=sim.species_formula_registry,
+        species_ids=("Ca", "O2"),
+    )
+    assert vent["regime"] == "crown_capture"
+    assert vent["sink_pressures_Pa"]["O2"] == 0.0
+    assert vent["conductance_mol_s_Pa"]["O2"] == pytest.approx(1.0e15)
+    assert vent["sink_pressures_Pa"]["Ca"] > 0.0
+    assert math.isfinite(vent["sink_pressures_Pa"]["Ca"])
+    assert "sink_pressure_extrapolation" in vent["flags"]
+    assert (
+        vent["sink_extrapolations_by_species"]["Ca"]["reason"]
+        == "antoine_pole_clausius_extension"
+    )
 
     na_flux = EvaporationFlux(
         species_kg_hr={"Na": 0.009},
@@ -2228,7 +2338,6 @@ def test_c4_na_backpressure_closes_in_same_step():
     assert condenser_na_Pa == pytest.approx(
         low_rate["partial_pressures_Pa"]["Na"], rel=1.0e-6
     )
-    assert condenser_na_Pa == pytest.approx(1.0387119159, rel=1.0e-6)
     assert condenser_na_Pa != pytest.approx(19.77)
     assert sim.condensation_model.overhead_pressure_mbar == pytest.approx(
         sum(sim._surface_backpressure_partials_Pa.values()) / 100.0
@@ -2277,8 +2386,8 @@ def test_c4_na_backpressure_closes_in_same_step():
         conductance = diagnostic["conductance_mol_s_Pa"]["Na"]
         sink = diagnostic["sink_pressures_Pa"]["Na"]
         # p = (K P_eq + C p_sink)/(K+C), the one-species root of
-        # q=K(P_eq-p)=C(p-p_sink). C is the duct conductance at the
-        # solved total; K and P_eq are the provider's fixed law.
+        # q=K(P_eq-p)=C(p-p_sink). C is the crown capture conductance;
+        # K and P_eq are the provider's fixed law.
         expected_p = (
             surface_K_mol_s_Pa * equilibrium_Pa + conductance * sink
         ) / (surface_K_mol_s_Pa + conductance)
@@ -2323,6 +2432,13 @@ def test_c4_na_backpressure_closes_in_same_step():
     assert source_flux.species_kg_hr["Na"] > 0.0
     _assert_na_closed_form(solved_p_na, source_flux)
     assert solved_p_na < equilibrium_Pa
+    assert sim._surface_backpressure_diagnostic["regime"] == "crown_capture"
+    assert "crown_geometry_defaulted" in (
+        sim._surface_backpressure_diagnostic["flags"]
+    )
+    assert "defaulted_duct_geometry" not in (
+        sim._surface_backpressure_diagnostic["flags"]
+    )
     assert sim._surface_backpressure_diagnostic["residual_Pa"] <= 1.0e-7
     assert sim._surface_backpressure_diagnostic["iterations"] > 0
 
