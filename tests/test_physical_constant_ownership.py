@@ -242,3 +242,19 @@ def test_standard_atmosphere_has_one_owner() -> None:
     assert PA_PER_ATM_DEC is ATM_PA_DECIMAL
     assert OXYGEN_NORMAL_BOILING_PRESSURE_PA is STANDARD_ATMOSPHERE_PA
     assert MMHG_TO_PA == STANDARD_ATMOSPHERE_PA / 760.0
+
+
+def test_celsius_to_kelvin_offset_has_decimal_owner() -> None:
+    from decimal import Decimal
+
+    from simulator.battery.identity import CELSIUS_OFFSET_DEC
+    from simulator.physical_constants import (
+        CELSIUS_TO_KELVIN_OFFSET,
+        CELSIUS_TO_KELVIN_OFFSET_DECIMAL,
+    )
+
+    assert CELSIUS_TO_KELVIN_OFFSET_DECIMAL == Decimal("273.15")
+    assert CELSIUS_TO_KELVIN_OFFSET_DECIMAL == Decimal(
+        str(CELSIUS_TO_KELVIN_OFFSET)
+    )
+    assert CELSIUS_TO_KELVIN_OFFSET_DECIMAL == CELSIUS_OFFSET_DEC

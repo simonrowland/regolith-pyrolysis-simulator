@@ -42,6 +42,7 @@ STEFAN_BOLTZMANN_7SIG = 5.670374e-8
 
 # Unit conversions (exact by definition unless noted).
 CELSIUS_TO_KELVIN_OFFSET = 273.15  # T/K = t/deg C + 273.15.
+CELSIUS_TO_KELVIN_OFFSET_DECIMAL = Decimal(str(CELSIUS_TO_KELVIN_OFFSET))
 PA_PER_BAR = 1e5
 # Same object as PA_PER_BAR. The brief's name for the bar-to-pascal factor.
 BAR_PA = PA_PER_BAR
@@ -92,6 +93,7 @@ __all__ = (
     "BOLTZMANN",
     "CATALOG_PHYSICAL_PRESSURE_CEILING_PA",
     "CELSIUS_TO_KELVIN_OFFSET",
+    "CELSIUS_TO_KELVIN_OFFSET_DECIMAL",
     "ELEMENTARY_CHARGE",
     "FARADAY",
     "FARADAY_10SIG",

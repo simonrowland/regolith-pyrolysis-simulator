@@ -85,6 +85,7 @@ from simulator.reference_data.robie_waldbaum_1968_usgs_b1259_loader import (
 )
 from simulator.accounting.formulas import ATOMIC_WEIGHTS_G_PER_MOL
 from simulator.battery.decimal_tokens import decimal_token as _dec_str
+from simulator.physical_constants import CELSIUS_TO_KELVIN_OFFSET_DECIMAL
 from simulator.battery import schema_gap as sg
 from simulator.battery.source_declarations import (
     B677_SOURCE_ID,
@@ -15031,7 +15032,7 @@ def _pressure_observation_temperature_K(
                 return value
             celsius = _as_dec_or_none(point.get("T_C"))
             if celsius is not None:
-                return celsius + Decimal("273.15")
+                return celsius + CELSIUS_TO_KELVIN_OFFSET_DECIMAL
     conditions = obs.get("point_conditions")
     if isinstance(conditions, Mapping):
         temperature = conditions.get("temperature_K")
