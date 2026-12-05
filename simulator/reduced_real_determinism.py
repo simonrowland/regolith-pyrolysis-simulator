@@ -3842,6 +3842,31 @@ def _pt1_require_table_layout(columns: Iterable[str]) -> str:
     return layout
 
 
+def _pt1_full_row_admission_columns(
+    *,
+    table_columns: Iterable[str] | None = None,
+    store_schema_version: Any = None,
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return required and optional full-admission columns."""
+
+    columns = tuple(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
+    optional_columns: set[str] = set()
+    optional_columns.update(_pt1_physics_index_column_names())
+    if (
+        store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION
+        or (
+            table_columns is not None
+            and _pt1_classify_table_layout(table_columns)
+            == "codec_stamped_without_repair_notices"
+        )
+    ):
+        optional_columns.add("repair_notices_json")
+    return (
+        tuple(column for column in columns if column not in optional_columns),
+        tuple(column for column in columns if column in optional_columns),
+    )
+
+
 def _pt1_classify_payload_codec_stamp(
     artifact: Any,
     payload_codec_version: Any,
@@ -3912,8 +3937,8 @@ def _pt1_table_columns(conn: sqlite3.Connection, table: str) -> tuple[str, ...]:
         table_info = conn.execute(f"PRAGMA table_xinfo({table})")
     columns: list[str] = []
     for info in table_info:
-        name = str(info["name"])
-        if int(info["hidden"]) != 0:
+        name = str(info[1])
+        if int(info[6]) != 0:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 persistent store has hidden or generated column: "
                 f"{name}"
@@ -3950,9 +3975,14 @@ def _pt1_copyable_table_columns(
                     "PT-1 source table is missing query columns: "
                     f"fields={','.join(missing_query_columns)}"
                 )
+        required_full_columns, _optional_full_columns = (
+            _pt1_full_row_admission_columns(
+                table_columns=columns,
+            )
+        )
         missing_full_columns = _pt1_missing_columns(
             columns,
-            _PT1_STORED_ROW_ADMISSION_COLUMNS["full"],
+            required_full_columns,
         )
         if missing_full_columns:
             if not set(columns) & _PT1_KNOWN_COLUMN_NAMES:
@@ -4143,20 +4173,15 @@ def _validate_pt1_structural_integrity(
     current_layout = schema_is_current
     current_payload_layout = current_layout and not opaque_payloads
     if payload_codec_is_current and columns is not None:
-        optional_columns = set(_pt1_physics_index_column_names())
-        if (
-            store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION
-            or _pt1_classify_table_layout(columns)
-            == "codec_stamped_without_repair_notices"
-        ):
-            optional_columns.add("repair_notices_json")
+        required_full_columns, _optional_full_columns = (
+            _pt1_full_row_admission_columns(
+                table_columns=columns,
+                store_schema_version=store_schema_version,
+            )
+        )
         missing_full_columns = _pt1_missing_columns(
             columns,
-            (
-                column
-                for column in _PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
-                if column not in optional_columns
-            ),
+            required_full_columns,
         )
         if missing_full_columns:
             raise PT1PersistentStoreCorrupt(

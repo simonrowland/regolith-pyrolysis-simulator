@@ -1583,6 +1583,55 @@ def test_epoch_seed_accepts_short_stamp_v2_source_without_repair_notices(
     assert repair_notices is None
 
 
+def test_epoch_seed_derives_only_missing_optional_h40_distance(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "missing-h40-distance-base.sqlite"
+    tag = "missing-h40-distance"
+    key = _pt1_cache_key(tag)
+    point_id = _put_pt1_cache_row(base, tag)
+    expected_distance = rrd._physics_ladder_values_from_replay_key(key)[
+        "h40"
+    ]["distance"]
+    assert expected_distance is not None
+
+    with sqlite3.connect(base) as conn:
+        before = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({epoch_grind.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+        conn.execute(
+            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN physics_bucket_h40_distance"
+        )
+        after = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({epoch_grind.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    assert before - after == {"physics_bucket_h40_distance"}
+
+    shard = tmp_path / "missing-h40-distance-shard.sqlite"
+    summary = epoch_grind.seed_job_cache(
+        shard,
+        base,
+        point_sources=[{"point_id": point_id, "source": "ladder_polish"}],
+        job_id=tag,
+    )
+
+    with sqlite3.connect(shard) as conn:
+        (stored_distance,) = conn.execute(
+            f"SELECT physics_bucket_h40_distance "
+            f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (point_id,),
+        ).fetchone()
+    assert summary["seed_rows"] == 1
+    assert stored_distance == expected_distance
+
+
 @pytest.mark.parametrize(
     "has_points",
     (False, True),
@@ -1648,6 +1697,34 @@ def test_epoch_seed_refuses_empty_unrecognized_source_before_shard_mutation(
             base,
             point_sources=[],
             job_id="empty-unrecognized",
+        )
+
+    assert shard.read_bytes() == shard_before
+
+
+def test_epoch_seed_refuses_missing_required_admission_column_before_shard_mutation(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "missing-required-admission-base.sqlite"
+    _put_pt1_cache_row(base, "missing-required-admission")
+    with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN engine_version"
+        )
+
+    shard = tmp_path / "missing-required-admission-shard.sqlite"
+    shard.write_bytes(b"preserve this shard")
+    shard_before = shard.read_bytes()
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="missing full admission columns: fields=.*engine_version",
+    ):
+        epoch_grind.seed_job_cache(
+            shard,
+            base,
+            point_sources=[],
+            job_id="missing-required-admission",
         )
 
     assert shard.read_bytes() == shard_before

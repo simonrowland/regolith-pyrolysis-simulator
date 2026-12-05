@@ -1031,34 +1031,19 @@ def seed_job_cache(
         finally:
             source_conn.close()
     shard_db.parent.mkdir(parents=True, exist_ok=True)
-    staging_db = shard_db.with_name(f".{shard_db.name}.seed-staging")
-    _remove_sqlite_file_set(staging_db)
-    try:
-        PT1PersistentEquilibriumStore(
-            staging_db,
-            read_only_base_db_path=base_cache if base_cache.exists() else None,
-        )
-        seeded, rejected = _seed_cache_rows_from_base(
-            staging_db,
-            base_cache,
-            point_sources=point_sources,
-            job_id=job_id,
-            expected_seed_epoch=expected_seed_epoch,
-            strict_vapor_gate=strict_vapor_gate,
-        )
-        staging_conn = sqlite3.connect(staging_db)
-        try:
-            staging_conn.execute("PRAGMA wal_checkpoint(TRUNCATE)")
-        finally:
-            staging_conn.close()
-        for sidecar in (
-            shard_db.with_name(shard_db.name + "-wal"),
-            shard_db.with_name(shard_db.name + "-shm"),
-        ):
-            sidecar.unlink(missing_ok=True)
-        os.replace(staging_db, shard_db)
-    finally:
-        _remove_sqlite_file_set(staging_db)
+    _remove_sqlite_file_set(shard_db)
+    PT1PersistentEquilibriumStore(
+        shard_db,
+        read_only_base_db_path=base_cache if base_cache.exists() else None,
+    )
+    seeded, rejected = _seed_cache_rows_from_base(
+        shard_db,
+        base_cache,
+        point_sources=point_sources,
+        job_id=job_id,
+        expected_seed_epoch=expected_seed_epoch,
+        strict_vapor_gate=strict_vapor_gate,
+    )
     seed_rows = len(seeded)
     return {
         "target": str(shard_db),

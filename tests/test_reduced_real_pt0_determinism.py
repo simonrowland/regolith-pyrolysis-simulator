@@ -16682,8 +16682,14 @@ def test_attached_exact_reader_refuses_generated_codec_column(
         replay._lookup("freeze_gate_curve", key)
 
 
+@pytest.mark.parametrize(
+    "missing_index_set",
+    ("all-ladder", "h40-distance-only"),
+    ids=("all-ladder-indexes-optional", "single-optional-index"),
+)
 def test_pt1_shard_copy_validates_physical_partial_indexes_then_fills_target(
     tmp_path: Path,
+    missing_index_set: str,
 ) -> None:
     source_path = tmp_path / "partial-index-source.sqlite"
     target_path = tmp_path / "partial-index-target.sqlite"
@@ -16707,14 +16713,18 @@ def test_pt1_shard_copy_validates_physical_partial_indexes_then_fills_target(
                 f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
             )
         )
-        missing_ladder = {
-            column
-            for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS
-            for column in (
-                rrd._physics_ladder_hash_column(rung_tag),
-                rrd._physics_ladder_distance_column(rung_tag),
-            )
-        }
+        missing_ladder = (
+            {
+                column
+                for rung_tag, _sig_figs in rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS
+                for column in (
+                    rrd._physics_ladder_hash_column(rung_tag),
+                    rrd._physics_ladder_distance_column(rung_tag),
+                )
+            }
+            if missing_index_set == "all-ladder"
+            else {"physics_bucket_h40_distance"}
+        )
         selected_columns = tuple(
             column for column in source_columns if column not in missing_ladder
         )
@@ -16729,6 +16739,7 @@ def test_pt1_shard_copy_validates_physical_partial_indexes_then_fills_target(
         )
     assert set(physical_bucket_columns) <= set(selected_columns)
     assert "physics_bucket_h40_distance" not in selected_columns
+    assert set(source_columns) - set(selected_columns) == missing_ladder
     source_key = json.loads(bytes(source_key_bytes))
     expected_h40_key = rrd.canonical_physics_ladder_bucket_key_from_replay_key(
         source_key,
@@ -16759,6 +16770,30 @@ def test_pt1_shard_copy_validates_physical_partial_indexes_then_fills_target(
         expected_h40_hash,
         expected_h40_distance,
     )
+
+
+def test_pt1_shard_copy_refuses_missing_required_admission_column_before_target_creation(
+    tmp_path: Path,
+) -> None:
+    source_path = tmp_path / "missing-required-admission-source.sqlite"
+    target_path = tmp_path / "missing-required-admission-target.sqlite"
+    _capture_pt0_gate_curve(source_path, solidus_T_C=1100.0)
+    with sqlite3.connect(source_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN engine_version"
+        )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="missing full admission columns: fields=engine_version",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            (source_path,),
+            target_path,
+            require_capture_epoch_match=False,
+        )
+
+    assert not target_path.exists()
 
 
 def test_pt1_copy_merge_preserves_measured_empty_disclosures(
@@ -17701,7 +17736,7 @@ def test_pt1_sidecar_write_decision_table(
             assert cached["law_disclosures"] is None
 
 
-def test_pt1_interpolation_admits_duplicate_attached_rows_before_deduplication(
+def test_pt1_interpolation_skips_corrupt_shadowed_attached_duplicate(
     tmp_path: Path,
 ) -> None:
     local_path = tmp_path / "interpolation-duplicate-local.sqlite"
@@ -17726,14 +17761,65 @@ def test_pt1_interpolation_admits_duplicate_attached_rows_before_deduplication(
         local_path,
         read_only_base_db_path=attached_path,
     )
-    with pytest.raises(
-        PT1PersistentStoreCorrupt,
-        match="repair_notices_json is invalid JSON",
-    ):
+    candidates = store._list_interpolation_candidates(
+        artifact="equilibrium_post_record",
+        replay_scope_sha256=rrd._replay_scope_hash(bucket_key),
+    )
+
+    assert len(candidates) == 1
+    assert candidates[0]["key_hash"] == key_hash
+    assert candidates[0]["payload"]["label"] == (
+        "interpolation-duplicate-admission"
+    )
+    assert candidates[0]["repair_notices_json"] == "[]"
+
+
+@pytest.mark.parametrize(
+    ("corruption", "error_match"),
+    (
+        ("payload-bytes", "invalid payload JSON bytes"),
+        ("repair-notices", "repair_notices_json is invalid JSON"),
+    ),
+)
+def test_pt1_interpolation_fully_admits_used_candidate(
+    tmp_path: Path,
+    corruption: str,
+    error_match: str,
+) -> None:
+    local_path = tmp_path / f"interpolation-used-{corruption}.sqlite"
+    key = _c3a_ladder_key(
+        f"interpolation-used-{corruption}",
+        feo_fraction=0.20,
+        temperature_K=1500.0,
+    )
+    _put_c3a_payload(local_path, key, "interpolation-used")
+    key_hash = _key_hash(key)
+    with sqlite3.connect(local_path) as conn:
+        if corruption == "payload-bytes":
+            payload_bytes = sqlite3.Binary(b"{")
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = ?, payload_sha256 = ? "
+                "WHERE key_hash = ?",
+                (
+                    payload_bytes,
+                    hashlib.sha256(bytes(payload_bytes)).hexdigest(),
+                    key_hash,
+                ),
+            )
+        else:
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET repair_notices_json = '[' WHERE key_hash = ?",
+                (key_hash,),
+            )
+
+    store = PT1PersistentEquilibriumStore(local_path)
+    bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+    with pytest.raises(PT1PersistentStoreCorrupt, match=error_match):
         store._list_interpolation_candidates(
             artifact="equilibrium_post_record",
             replay_scope_sha256=rrd._replay_scope_hash(bucket_key),
-            query_key=key,
         )
 
 
