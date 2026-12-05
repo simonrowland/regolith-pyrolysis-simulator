@@ -2202,6 +2202,315 @@ def test_c3_na_backpressure_keeps_defaulted_duct():
     assert sim.overhead_model.pipe_geometry_defaulted is True
 
 
+def _prepare_c3_duct_hour(sim):
+    """C3_NA on controlled oxygen. No carrier, and not the crown."""
+
+    sim.melt.campaign = CampaignPhase.C3_NA
+    sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+    sim.melt.p_total_mbar = 0.2
+    sim.melt.pO2_mbar = 0.2
+    sim.melt.temperature_C = 1500.0
+    return sim
+
+
+def _duct_backpressure(sim, species, *, equilibrium_Pa=None, rate_kg_hr=1.0e-3):
+    cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+    flux = EvaporationFlux(
+        species_kg_hr={species: rate_kg_hr},
+        total_kg_hr=rate_kg_hr,
+    )
+    equilibrium = {}
+    if equilibrium_Pa is not None:
+        equilibrium["equilibrium_pressures_Pa"] = {species: equilibrium_Pa}
+    state = sim.overhead_model.surface_backpressure_partials(
+        flux,
+        sim.melt,
+        sim.train,
+        cover_partials_Pa=cover,
+        vapor_pressure_data=sim.vapor_pressures,
+        species_formula_registry=sim.species_formula_registry,
+        species_ids=(species,),
+        carrier_gas=sim._resolve_condensation_carrier_gas(),
+        **equilibrium,
+    )
+    return state, cover
+
+
+def _stage_for_key(sim, stage_key):
+    from simulator.condensation_routing import stage_key_for_stage
+
+    for stage in sim.train.stages:
+        resolved = stage_key_for_stage(
+            stage, include_collector_fallback=True,
+        )
+        if resolved == stage_key:
+            return stage
+    raise AssertionError(stage_key)
+
+
+def _cold_end_saturation_pa(sim, stage, species, wall_pO2_Pa):
+    from simulator.condensation import (
+        _antoine_psat_pa,
+        _stage_cold_end_temperature_K,
+    )
+
+    temperature_K = _stage_cold_end_temperature_K(stage)
+    pressure = _antoine_psat_pa(
+        species,
+        temperature_K,
+        vapor_pressure_data=sim.vapor_pressures,
+        enforce_hot_train_applicability=False,
+        wall_pO2_Pa=wall_pO2_Pa,
+    )
+    return temperature_K, float(pressure)
+
+
+def _series_flux_mol_s(sim, species, sink_Pa, equilibrium_Pa):
+    """Series root at a fixed sink. K and C are the test's, not the duct's."""
+
+    area_m2 = float(sim.melt.melt_surface_area_m2)
+    molar_mass_kg_mol = MOLAR_MASS[species] / 1000.0
+    interface_K = 5.0e-6
+    escape = 1.0e-3
+    record = {
+        "species": species,
+        "sink_Pa": sink_Pa,
+        "p_eq_ref_Pa": equilibrium_Pa,
+        "p_o2_exponent": 0.0,
+        "p_o2_ref_Pa": 1.0,
+        "r_interface": area_m2 / (interface_K * molar_mass_kg_mol),
+        "r_melt": 0.0,
+        "r_gas": 0.0,
+        "molar_mass_kg_mol": molar_mass_kg_mol,
+        "nu_o2": 0.0,
+    }
+    flow_mol_s, partial_Pa, term = sim.overhead_model._surface_inner_flux_mol_s(
+        record,
+        total_pressure_Pa=20.0,
+        oxygen_partial_Pa=0.0,
+        escape_conductance_mol_s_Pa=escape,
+        area_m2=area_m2,
+        reference_film_pressure_Pa=1.0,
+    )
+    if equilibrium_Pa > sink_Pa:
+        expected = (
+            interface_K * escape * (equilibrium_Pa - sink_Pa)
+            / (interface_K + escape)
+        )
+    else:
+        expected = 0.0
+    return flow_mol_s, partial_Pa, term, expected
+
+
+def test_duct_sink_uses_first_stage_that_can_capture_na():
+    """Na at 0.03 Pa skips the 250 C collector and sinks on the K trap.
+
+    The designated collector's cold-end Psat is above that partial, so
+    the series root at the designated sink is q = 0. The first colder
+    stage in visit order is below P_eq, so q is positive and the hour
+    flags the stage change. Callers that omit P_eq keep the collector.
+    """
+
+    from simulator.condensation import stage_visit_key
+    from simulator.condensation_routing import stage_key_for_stage
+    from simulator.core import DEGRADED_PATH_ENGAGEMENT_KEYS
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    equilibrium_Pa = 0.03
+    state, cover = _duct_backpressure(
+        sim, "Na", equilibrium_Pa=equilibrium_Pa,
+    )
+    assert state["regime"] not in {"crown_capture", "carrier_balance"}
+    wall_pO2_Pa = cover.get("O2")
+    collector = _stage_for_key(sim, "stage_4_alkali_mg_cyclone")
+    trap = _stage_for_key(sim, "stage_4b_k_trap")
+    collector_T, collector_psat = _cold_end_saturation_pa(
+        sim, collector, "Na", wall_pO2_Pa,
+    )
+    trap_T, trap_psat = _cold_end_saturation_pa(
+        sim, trap, "Na", wall_pO2_Pa,
+    )
+    assert collector_T == pytest.approx(523.15)
+    assert collector_psat == pytest.approx(0.2692418612, abs=1.0e-9)
+    assert collector_psat > equilibrium_Pa
+    assert trap_T == pytest.approx(313.15)
+    assert trap_psat < equilibrium_Pa
+    # Visit order: the collector is the stage immediately before the trap.
+    ordered = sorted(sim.train.active_stages, key=stage_visit_key)
+    keys = [
+        stage_key_for_stage(stage, include_collector_fallback=True)
+        for stage in ordered
+    ]
+    collector_index = keys.index("stage_4_alkali_mg_cyclone")
+    assert keys[collector_index + 1] == "stage_4b_k_trap"
+    assert state["sink_pressures_Pa"]["Na"] == pytest.approx(
+        trap_psat, rel=1.0e-12,
+    )
+    assert state["sink_pressures_Pa"]["Na"] < equilibrium_Pa
+    row = state["sink_stage_differs_from_designated"]
+    assert row == [{
+        "species": "Na",
+        "designated_stage_key": "stage_4_alkali_mg_cyclone",
+        "chosen_stage_key": "stage_4b_k_trap",
+    }]
+    assert "sink_stage_differs_from_designated" in state["flags"]
+    assert "sink_stage_differs_from_designated" not in (
+        DEGRADED_PATH_ENGAGEMENT_KEYS
+    )
+    flow, _partial, _term, expected = _series_flux_mol_s(
+        sim, "Na", state["sink_pressures_Pa"]["Na"], equilibrium_Pa,
+    )
+    assert expected > 0.0
+    assert flow == pytest.approx(expected, rel=1.0e-12)
+    designated_flow, _, _, designated_expected = _series_flux_mol_s(
+        sim, "Na", collector_psat, equilibrium_Pa,
+    )
+    assert designated_expected == 0.0
+    assert designated_flow == 0.0
+
+
+def test_duct_sink_keeps_fe_on_its_designated_condenser():
+    """Fe at 0.1 Pa still stops on stage 1. Stage 0 is hotter than that.
+
+    The designated-stage lookup without P_eq reads the stored
+    ``stage_key``. Stage 1 does not store one, so that legacy sink is
+    the pumped exhaust. The walk resolves ``stage_1_fe_condenser`` and
+    uses its cold-end Psat. Chosen equals designated, so the hour is
+    not flagged.
+    """
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    equilibrium_Pa = 0.1
+    state, cover = _duct_backpressure(
+        sim, "Fe", equilibrium_Pa=equilibrium_Pa,
+    )
+    wall_pO2_Pa = cover.get("O2")
+    hot_duct = _stage_for_key(sim, "stage_0_hot_duct")
+    condenser = _stage_for_key(sim, "stage_1_fe_condenser")
+    _hot_T, hot_psat = _cold_end_saturation_pa(
+        sim, hot_duct, "Fe", wall_pO2_Pa,
+    )
+    condenser_T, condenser_psat = _cold_end_saturation_pa(
+        sim, condenser, "Fe", wall_pO2_Pa,
+    )
+    assert hot_psat > equilibrium_Pa
+    assert condenser_psat < equilibrium_Pa
+    assert condenser_T == pytest.approx(1373.15)
+    assert state["sink_pressures_Pa"]["Fe"] == pytest.approx(
+        condenser_psat, rel=1.0e-12,
+    )
+    assert state["sink_stage_differs_from_designated"] == []
+    assert "sink_stage_differs_from_designated" not in state["flags"]
+    flow, _partial, _term, expected = _series_flux_mol_s(
+        sim, "Fe", state["sink_pressures_Pa"]["Fe"], equilibrium_Pa,
+    )
+    assert expected > 0.0
+    assert flow == pytest.approx(expected, rel=1.0e-12)
+    legacy, _legacy_cover = _duct_backpressure(sim, "Fe")
+    assert legacy["sink_pressures_Pa"]["Fe"] == 0.0
+    assert legacy["sink_stage_differs_from_designated"] == []
+
+
+def test_duct_sink_is_pumped_exhaust_when_no_stage_captures():
+    """A partial below every cold end uses the pumped-exhaust sink."""
+
+    from simulator.condensation import stage_visit_key
+    from simulator.overhead import PUMPED_EXHAUST_STAGE_KEY
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    assert PUMPED_EXHAUST_STAGE_KEY == "pumped_exhaust"
+    cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+    wall_pO2_Pa = cover.get("O2")
+    coldest = min(
+        _cold_end_saturation_pa(sim, stage, "Na", wall_pO2_Pa)[1]
+        for stage in sorted(sim.train.active_stages, key=stage_visit_key)
+    )
+    assert coldest > 1.0e-12
+    equilibrium_Pa = coldest * 1.0e-3
+    state, _cover = _duct_backpressure(
+        sim, "Na", equilibrium_Pa=equilibrium_Pa,
+    )
+    assert state["sink_pressures_Pa"]["Na"] == 0.0
+    assert state["sink_stage_differs_from_designated"] == [{
+        "species": "Na",
+        "designated_stage_key": "stage_4_alkali_mg_cyclone",
+        "chosen_stage_key": "pumped_exhaust",
+    }]
+    assert "sink_stage_differs_from_designated" in state["flags"]
+    flow, _partial, _term, expected = _series_flux_mol_s(
+        sim, "Na", 0.0, equilibrium_Pa,
+    )
+    assert expected > 0.0
+    assert flow == pytest.approx(expected, rel=1.0e-12)
+
+
+def _route_mass_kg(result, species):
+    condensed = float(result.condensed_for_species(species))
+    wall = float(result.wall_deposit_by_species.get(species, 0.0))
+    remaining = float(result.remaining_by_species.get(species, 0.0))
+    retained = float(result.retained_in_source_by_species.get(species, 0.0))
+    return condensed, wall, remaining, retained
+
+
+def test_na_partial_below_collector_psat_books_off_the_designated_stage():
+    """The router books Na by its own saturation test, not by designation.
+
+    The published duct partial cannot exceed P_eq. At 0.03 Pa the
+    collector (250 C, Psat about 0.269 Pa) is undersaturated. The K
+    trap is the first colder stage. Mass closes on that booking.
+    """
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    partial_Pa = 0.03
+    oxygen_Pa = 20.0
+    total_Pa = partial_Pa + oxygen_Pa
+    diameters = {
+        str(stage): float(value)
+        for stage, value in sim.overhead_model.stage_hydraulic_diameter_m.items()
+        if float(value) > 0.0
+    }
+    sim.condensation_model.configure_operating_conditions(
+        wall_temperature_C=1500.0,
+        overhead_pressure_mbar=total_Pa / 100.0,
+        species_partial_pressures_mbar={
+            "Na": partial_Pa / 100.0,
+            "O2": oxygen_Pa / 100.0,
+        },
+        pipe_diameter_m=sim.overhead_model.pipe_diameter_m,
+        gas_temperature_C=1500.0,
+        stage_area_m2_by_stage=sim.overhead_model.stage_area_m2_by_stage(),
+        stage_hydraulic_diameter_m_by_stage=diameters or None,
+        carrier_gas="N2",
+        campaign_name="C3_NA",
+    )
+    inlet_kg_hr = 0.01
+    result = sim.condensation_model.route(
+        EvaporationFlux(
+            species_kg_hr={"Na": inlet_kg_hr},
+            total_kg_hr=inlet_kg_hr,
+        ),
+        sim.melt,
+    )
+    condensed, wall, remaining, retained = _route_mass_kg(result, "Na")
+    assert condensed + wall + remaining + retained == pytest.approx(
+        inlet_kg_hr, rel=0.0, abs=1.0e-12,
+    )
+    assert result.condensed_by_stage_species.get(
+        "stage_4_alkali_mg_cyclone", {},
+    ).get("Na", 0.0) == 0.0
+    assert wall == 0.0
+    assert retained == 0.0
+    cartridge = result.cartridge_capture_by_species["Na"]
+    assert cartridge["p_local_pa"] == pytest.approx(partial_Pa, rel=1.0e-6)
+    assert float(cartridge["p_sat_pa"]) < partial_Pa
+    assert float(cartridge["f_eq"]) > 0.99
+    trap_kg = result.condensed_by_stage_species["stage_4b_k_trap"]["Na"]
+    assert trap_kg > 0.0
+    assert trap_kg == pytest.approx(
+        inlet_kg_hr * float(cartridge["eta"]), rel=1.0e-6, abs=1.0e-12,
+    )
+
+
 def test_c4_na_backpressure_closes_in_same_step():
     from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
 
@@ -2856,6 +3165,9 @@ def test_crown_facing_plate_flux_clips_and_duct_keeps_series():
         sink_Pa + q_mol_s / conductance, rel=1.0e-12
     )
     assert "crown_flux_clipped" not in solved["state"]["flags"]
+    # A crown that holds the species does not open the vent beside it.
+    assert "crown_uncaptured_vented" not in solved["state"]["flags"]
+    assert not solved["state"].get("crown_uncaptured_vented")
 
     # Crown emission above the melt emission clips at 0 and flags the hour.
     clip_record = dict(record)
@@ -2875,9 +3187,23 @@ def test_crown_facing_plate_flux_clips_and_duct_keeps_series():
     assert 1.0 - 10.0 * math.sqrt(
         temperature_melt_K / temperature_crown_K
     ) < 0.0
-    assert clipped["flows_mol_s"]["Na"] == 0.0
-    assert clipped["partial_pressures_Pa"]["Na"] == pytest.approx(10.0)
+    # Radiosity q is 0. The net flux is the O2 vent, Langmuir-limited.
+    # C_vent,Na = C_vent,O2 * sqrt(M_O2 / M_Na). q = K C P_eq / (K + C).
+    c_vent = 1.0e15 * math.sqrt(MOLAR_MASS["O2"] / MOLAR_MASS["Na"])
+    q_vent = (
+        surface_K_mol_s_Pa * c_vent * 1.0 / (surface_K_mol_s_Pa + c_vent)
+    )
+    assert clipped["flows_mol_s"]["Na"] == pytest.approx(q_vent, rel=1.0e-12)
+    assert clipped["partial_pressures_Pa"]["Na"] == pytest.approx(
+        q_vent / c_vent, rel=1.0e-12
+    )
     assert "crown_flux_clipped" in clipped["state"]["flags"]
+    assert "crown_uncaptured_vented" in clipped["state"]["flags"]
+    assert "crown_uncaptured_vented" not in DEGRADED_PATH_ENGAGEMENT_KEYS
+    vent_row = clipped["state"]["crown_uncaptured_vented"][0]
+    assert vent_row["species"] == "Na"
+    assert vent_row["account"] == "terminal.offgas"
+    assert vent_row["mol"] == pytest.approx(q_vent * 3600.0, rel=1.0e-12)
 
     # +inf / consume-only is q = 0 without the finite-Psat clip flag.
     no_capture_state = dict(state)
@@ -2893,6 +3219,8 @@ def test_crown_facing_plate_flux_clips_and_duct_keeps_series():
     assert quiet["flows_mol_s"]["Na"] == 0.0
     assert quiet["partial_pressures_Pa"]["Na"] == pytest.approx(sink_Pa)
     assert "crown_flux_clipped" not in quiet["state"]["flags"]
+    assert "crown_uncaptured_vented" not in quiet["state"]["flags"]
+    assert not quiet["state"].get("crown_uncaptured_vented")
 
     duct_state = {
         "regime": "free_molecular",
@@ -3027,9 +3355,169 @@ def test_crown_clip_survives_depletion_of_another_species(monkeypatch):
     )
     assert diagnostic["committed_flux_balance"] is True
     assert diagnostic["regime"] == "crown_capture"
+    c_vent = 1.0e15 * math.sqrt(MOLAR_MASS["O2"] / MOLAR_MASS["Na"])
+    q_na = (
+        surface_k * c_vent * equilibrium_pa["Na"] / (surface_k + c_vent)
+    )
+    na_kg_hr = q_na * (MOLAR_MASS["Na"] / 1000.0) * 3600.0
     assert flux.species_kg_hr["K"] == pytest.approx(0.5 * raw_k, rel=1.0e-9)
-    assert float(flux.species_kg_hr.get("Na", 0.0)) == pytest.approx(0.0)
+    assert flux.species_kg_hr["Na"] == pytest.approx(na_kg_hr, rel=1.0e-9)
     assert "crown_flux_clipped" in diagnostic["flags"]
+    assert "crown_uncaptured_vented" in diagnostic["flags"]
+    na_vent = diagnostic["crown_uncaptured_vented"]
+    assert na_vent[0]["species"] == "Na"
+    assert na_vent[0]["account"] == "terminal.offgas"
+    assert na_vent[0]["mol"] == pytest.approx(q_na * 3600.0, rel=1.0e-9)
+    assert diagnostic["partial_pressures_Pa"]["Na"] == pytest.approx(
+        q_na / c_vent, rel=1.0e-6, abs=1.0e-18
+    )
+
+
+def test_crown_uncaptured_species_vents_like_o2_and_closes_mass():
+    """A warm crown vents the clipped species. A capturing species does not.
+
+    The vent is the O2 aperture with the free-molecular mass scaling.
+    C_vent is far above K, so q is the Langmuir limit K*P_eq. The
+    published partial is q/C_vent, below every stage Psat, so the train
+    collects nothing. The bleed credits that parcel to terminal.offgas,
+    the non-O2 account of the same vent. O2 keeps its own accounts.
+    """
+
+    sim = _c4_crown_simulator()
+    sim.melt.temperature_C = 1500.0
+    area_m2 = float(sim.melt.melt_surface_area_m2)
+    molar_mass_kg_mol = MOLAR_MASS["Na"] / 1000.0
+    surface_K = 5.0e-6
+    conductance = 1.0e-3
+    temperature_melt_K = 1500.0 + 273.15
+    temperature_crown_K = 550.0
+    geometry = {
+        "A_crown_m2": area_m2,
+        "alpha_crown": 1.0,
+        "T_crown_K": temperature_crown_K,
+        "T_melt_K": temperature_melt_K,
+    }
+    base_record = {
+        "species": "Na",
+        "p_o2_exponent": 0.0,
+        "p_o2_ref_Pa": 0.0,
+        "r_interface": area_m2 / (surface_K * molar_mass_kg_mol),
+        "r_melt": 0.0,
+        "r_gas": 0.0,
+        "molar_mass_kg_mol": molar_mass_kg_mol,
+        "nu_o2": 0.0,
+    }
+    crown_state = {
+        "regime": "crown_capture",
+        "status": "ok",
+        "conductance_mol_s_Pa": {"Na": conductance},
+        "flags": ["crown_geometry_defaulted"],
+        "crown_geometry": geometry,
+    }
+
+    def _at(record):
+        return sim.overhead_model._duct_source_at_pressure(
+            [record],
+            total_pressure_Pa=20.0,
+            oxygen_partial_Pa=0.0,
+            oxygen_species="O2",
+            oxygen_sink_Pa=0.0,
+            area_m2=area_m2,
+            reference_film_pressure_Pa=1.0,
+            state=dict(crown_state),
+        )
+
+    # The crown holds this partial. Radiosity is unchanged and the vent
+    # stays shut.
+    held = dict(base_record)
+    held["sink_Pa"] = 0.5
+    held["p_eq_ref_Pa"] = 4.0
+    drive_Pa = 4.0 - 0.5 * math.sqrt(temperature_melt_K / temperature_crown_K)
+    assert drive_Pa > 0.0
+    held_result = _at(held)
+    assert held_result["flows_mol_s"]["Na"] == pytest.approx(
+        surface_K * drive_Pa, rel=1.0e-12,
+    )
+    assert "crown_flux_clipped" not in held_result["state"]["flags"]
+    assert "crown_uncaptured_vented" not in held_result["state"]["flags"]
+    assert not held_result["state"].get("crown_uncaptured_vented")
+
+    # Crown Psat above the melt partial. Net flux is the vent.
+    clipped_record = dict(base_record)
+    clipped_record["sink_Pa"] = 10.0
+    clipped_record["p_eq_ref_Pa"] = 1.0
+    assert 1.0 - 10.0 * math.sqrt(
+        temperature_melt_K / temperature_crown_K
+    ) < 0.0
+    c_vent = 1.0e15 * math.sqrt(MOLAR_MASS["O2"] / MOLAR_MASS["Na"])
+    q_vent = surface_K * c_vent * 1.0 / (surface_K + c_vent)
+    clipped = _at(clipped_record)
+    assert clipped["flows_mol_s"]["Na"] == pytest.approx(q_vent, rel=1.0e-12)
+    vent_partial_Pa = clipped["partial_pressures_Pa"]["Na"]
+    assert vent_partial_Pa == pytest.approx(q_vent / c_vent, rel=1.0e-12)
+    assert vent_partial_Pa < 1.0e-12
+    assert "crown_flux_clipped" in clipped["state"]["flags"]
+    assert "crown_uncaptured_vented" in clipped["state"]["flags"]
+    vent_row = clipped["state"]["crown_uncaptured_vented"][0]
+    assert vent_row["species"] == "Na"
+    assert vent_row["account"] == "terminal.offgas"
+    vented_mol = float(vent_row["mol"])
+    assert vented_mol == pytest.approx(q_vent * 3600.0, rel=1.0e-12)
+    vented_kg = vented_mol * molar_mass_kg_mol
+
+    # The cold train sees q/C_vent. Every stage is undersaturated.
+    oxygen_Pa = 20.0
+    total_Pa = vent_partial_Pa + oxygen_Pa
+    sim.condensation_model.configure_operating_conditions(
+        wall_temperature_C=1500.0,
+        overhead_pressure_mbar=total_Pa / 100.0,
+        species_partial_pressures_mbar={
+            "Na": vent_partial_Pa / 100.0,
+            "O2": oxygen_Pa / 100.0,
+        },
+        pipe_diameter_m=sim.overhead_model.pipe_diameter_m,
+        gas_temperature_C=1500.0,
+        stage_area_m2_by_stage=sim.overhead_model.stage_area_m2_by_stage(),
+        carrier_gas="N2",
+        campaign_name="C4",
+    )
+    routed = sim.condensation_model.route(
+        EvaporationFlux(
+            species_kg_hr={"Na": vented_kg},
+            total_kg_hr=vented_kg,
+        ),
+        sim.melt,
+    )
+    condensed, wall, remaining, retained = _route_mass_kg(routed, "Na")
+    assert condensed == 0.0
+    assert wall == 0.0
+    assert retained == 0.0
+    assert remaining == pytest.approx(vented_kg, rel=1.0e-12, abs=1.0e-15)
+    assert condensed + wall + remaining + retained == pytest.approx(
+        vented_kg, rel=1.0e-12, abs=1.0e-15,
+    )
+
+    # The bleed books the uncaptured parcel on terminal.offgas.
+    sim.atom_ledger.load_external(
+        "process.overhead_gas",
+        {"Na": vented_kg},
+        source="crown uncaptured sodium",
+        material_origin="feedstock",
+    )
+    bleed = sim._dispatch_overhead_bleed(force_drain_all=True)
+    assert bleed.status == "ok"
+    assert sim.atom_ledger.kg_by_account("process.overhead_gas").get(
+        "Na", 0.0,
+    ) == pytest.approx(0.0)
+    assert sim.atom_ledger.kg_by_account("terminal.offgas")["Na"] == (
+        pytest.approx(vented_kg, rel=1.0e-12)
+    )
+    assert sim.atom_ledger.kg_by_account(
+        "terminal.oxygen_melt_offgas_vented_to_vacuum"
+    ).get("Na", 0.0) == 0.0
+    assert sim.atom_ledger.kg_by_account(
+        "terminal.oxygen_melt_offgas_stored"
+    ).get("Na", 0.0) == 0.0
 
 
 def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(

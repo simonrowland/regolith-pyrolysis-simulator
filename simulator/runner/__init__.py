@@ -2839,6 +2839,12 @@ def build_per_hour_summary(
     * ``surface_backpressure_flags``: that hour's diagnostic flag list
     * ``crown_wall_pO2_zero_limit``: species rows for the zero face-pO2 limit
     * ``crown_saturation_unavailable``: species whose crown Psat was refused
+    * ``sink_stage_differs_from_designated``: species whose duct sink is
+      not the designated stage. Each row names the species, the
+      designated stage key, and the chosen stage key. Not a degraded-path key.
+    * ``crown_uncaptured_vented``: species the crown clipped and vented.
+      Each row is the species, the moles of the hour, and the bleed
+      account. Not a degraded-path key.
     """
 
     # 0.5.3 Phase C milestone review P1 (codex 2026-05-28): the per-hour
@@ -3004,6 +3010,14 @@ def build_per_hour_summary(
         ),
         "crown_saturation_unavailable": _json_safe(
             list(getattr(snapshot, "crown_saturation_unavailable", ()) or ())
+        ),
+        "sink_stage_differs_from_designated": _json_safe(
+            list(getattr(
+                snapshot, "sink_stage_differs_from_designated", (),
+            ) or ())
+        ),
+        "crown_uncaptured_vented": _json_safe(
+            list(getattr(snapshot, "crown_uncaptured_vented", ()) or ())
         ),
         **_evap_plane_selectivity_observables(snapshot),
         **_redox_source_breakdown_observables(snapshot),

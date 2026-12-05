@@ -29,7 +29,14 @@ per-hour row always has `surface_backpressure_flags` and
 `crown_saturation_unavailable`. Each per-hour row also always has
 `crown_saturation_unavailable` (empty when every crown species had a
 finite sink). A refused row carries `outcome` `bounded_full_capture`:
-the sink is the full-capture bound. The version string is unchanged.
+the sink is the full-capture bound. Each per-hour row also always has
+`sink_stage_differs_from_designated` and `crown_uncaptured_vented`
+(empty lists when the hour has none). A sink-stage row names the
+species, the designated stage key, and the chosen stage key
+(`pumped_exhaust` when no stage can condense it). A vent row names
+the species, the moles of that 1-hour tick, and the bleed account
+`terminal.offgas`. Neither list is a degraded-path key. The version
+string is unchanged.
 
 Schema 1.9.0 adds the unconditional top-level
 `vapour_rail_instrumentation` and `condensation_refusals_by_species` fields,
@@ -832,6 +839,8 @@ mole, energy, pressure, or partition arithmetic.
     "surface_backpressure_flags": [],       // always present; diagnostic flag strings
     "crown_wall_pO2_zero_limit": [],        // always present; zero face-pO2 rows
     "crown_saturation_unavailable": [],     // always present; refused species, outcome bounded_full_capture
+    "sink_stage_differs_from_designated": [], // always present; species, designated stage, chosen stage
+    "crown_uncaptured_vented": [],          // always present; species, mol, bleed account
     "redox_source_breakdown": {             // optional; present when melt redox source terms fired
       "terms_mol_o2_equiv_by_label": {
         "redox_source:c3_na_shuttle_reduction": -0.5

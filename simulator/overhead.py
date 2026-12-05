@@ -73,6 +73,7 @@ from simulator.state import (
 # pipe-defaults home; cycle-safe — condensation doesn't import overhead) [BUG-052].
 from simulator.condensation import DEFAULT_PIPE_TEMPERATURE_C  # °C — default pipe/liner temperature
 from engines.builtin.overhead_bleed import (
+    TERMINAL_OFFGAS_ACCOUNT,
     EffectiveTransportCapacity,
     controlled_flow_capacity,
 )
@@ -134,6 +135,11 @@ CROWN_REGISTERED_SINK_EXTRAPOLATION_REASONS = (
 # View factor ~1 and a non-reemitting condenser. Both are uncertified
 # defaults (d-460) and are always flagged crown_geometry_defaulted.
 CROWN_ALPHA = 1.0
+# No train stage has a cold-end Psat below the melt partial. The
+# carrier then has the same vacuum sink the no-stage path already
+# uses. The hour flag names this token so the chosen stage is not
+# a blank string.
+PUMPED_EXHAUST_STAGE_KEY = "pumped_exhaust"
 # data/flowsheet.yaml mg_crown says "~550 K condenser". That prose is
 # not a certified setpoint. Used when the sentence cannot be read, and
 # still flagged when it can.
@@ -844,7 +850,7 @@ def _crown_species_sink_pa(
     vapor_pressure_data: Mapping[str, Any] | None,
     extrapolations: dict[str, Any],
     extrapolation_warnings: list[str],
-    wall_pO2_Pa: float,
+    wall_pO2_Pa: float | None,
     zero_limits: list[dict[str, Any]],
 ) -> float | None:
     """Psat(T_crown) for one crown species. O2 is the vent, sink 0.
@@ -979,6 +985,134 @@ def _crown_species_sink_pa(
             )
         pressure = extended
     return float(pressure)
+
+
+def _crown_species_vent_conductance_mol_s_Pa(
+    molar_mass_kg_mol: float,
+) -> float:
+    """Free-molecular conductance of the crown O2 vent for one species.
+
+    Derivation. An aperture's free-molecular conductance is
+    proportional to the mean molecular speed.
+    v_bar = sqrt(8 R T / (pi M)), so v_bar is proportional to
+    1/sqrt(M). The vent aperture and its temperature are the O2
+    vent's, and that conductance is
+    ``CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA``. Therefore
+
+        C_vent,i = C_vent,O2 * sqrt(M_O2 / M_i).
+
+    Units. C is mol/(s·Pa). M is kg/mol. The mass ratio is
+    dimensionless, so the species conductance has the O2 vent's unit.
+    """
+
+    if not math.isfinite(molar_mass_kg_mol) or molar_mass_kg_mol <= 0.0:
+        raise OverheadConfigurationError(
+            "crown vent conductance requires a positive molar mass"
+        )
+    return CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA * math.sqrt(
+        O2_KG_PER_MOL / molar_mass_kg_mol
+    )
+
+
+def _duct_first_capturing_sink_pa(
+    species: str,
+    equilibrium_Pa: float,
+    stages: Sequence[Any],
+    *,
+    vapor_pressure_data: Mapping[str, Any] | None,
+    wall_pO2_Pa: float | None,
+    designated_stage_key: str | None,
+) -> tuple[float, str, dict[str, Any], list[str]]:
+    """Cold-end Psat of the first stage that can condense this species.
+
+    Derivation. The published stream partial is p = p_sink + q/C.
+    The series root is q = K C (P_eq - p_sink) / (K + C) when
+    P_eq > p_sink, and q = 0 otherwise, so the solved stream sits
+    between p_sink and P_eq. No iteration is required. If
+    Psat(k*) < P_eq, the solution has q > 0 and p >= Psat(k*), so
+    the stream that arrives at k* is at or above saturation and
+    condenses there: self-consistent. If Psat(k) >= P_eq, the stream
+    (always <= P_eq) cannot condense at k. k* is the first stage in
+    carrier order whose cold-end Psat is below P_eq. No such stage
+    means the pumped-exhaust sink the no-stage path already uses,
+    p_sink = 0, chosen key ``pumped_exhaust``.
+
+    Sanity, from this code's saturation law (``_antoine_psat_pa``,
+    enforce_hot_train_applicability=False, T_cold = min(temp_range_C)
+    + 273.15 on the default train). Na at P_eq = 0.03 Pa skips the
+    ~250 C collector. That cold end is 523.15 K and the code's Psat
+    is 0.26924186120243376 Pa. The next colder stage in visit order
+    is the K trap, stage_4b_k_trap, 313.15 K, Psat
+    2.7130573740671364e-08 Pa, which is below 0.03 Pa, so Na lands
+    there. Fe does not stop on stage 0 when the melt partial is
+    0.1 Pa: that cold-end Fe Psat is 1.1375418658242942 Pa. Stage 1
+    is 0.005457390890738079 Pa, so Fe still picks
+    stage_1_fe_condenser. A melt partial above the stage-0 Psat
+    would pick the hot duct. The stage-1 result is the band below
+    that Psat. 1500 C is the melt hour, not a stage temperature.
+
+    Oxide wall laws. ``_crown_species_sink_pa`` is the crown's wall
+    path. A positive cover pO2 is passed through. A missing cover
+    passes None, the flagged pO2-free route, not a silent 0 and not
+    the exact-zero consume short circuit. +inf and a consume-only
+    zero-pO2 limit are no capture at that stage, so the walk
+    continues. A true saturation refusal skips that stage too, so a
+    later stage can still capture. The designated stage's refusal
+    is raised only when no stage captures, which is the failure the
+    designated-stage call raises today.
+    """
+
+    from simulator.condensation import _stage_cold_end_temperature_K
+    from simulator.condensation_routing import stage_key_for_stage
+
+    designated_refusal: OverheadConfigurationError | None = None
+    last_extrapolations: dict[str, Any] = {}
+    last_warnings: list[str] = []
+    for stage in stages:
+        key = stage_key_for_stage(
+            stage,
+            include_collector_fallback=True,
+        )
+        temperature_K = _stage_cold_end_temperature_K(stage)
+        extrapolations: dict[str, Any] = {}
+        warnings: list[str] = []
+        zero_limits: list[dict[str, Any]] = []
+        try:
+            pressure = _crown_species_sink_pa(
+                species,
+                temperature_K,
+                vapor_pressure_data=vapor_pressure_data,
+                extrapolations=extrapolations,
+                extrapolation_warnings=warnings,
+                # None is the pO2-free route. 0.0 would take the
+                # exact-zero consume/release short circuit.
+                wall_pO2_Pa=wall_pO2_Pa,
+                zero_limits=zero_limits,
+            )
+        except OverheadConfigurationError as exc:
+            if designated_stage_key is not None and key == designated_stage_key:
+                designated_refusal = exc
+            continue
+        if pressure is None:
+            continue
+        try:
+            saturation_Pa = float(pressure)
+        except (TypeError, ValueError):
+            continue
+        if not math.isfinite(saturation_Pa) or saturation_Pa < 0.0:
+            continue
+        last_extrapolations = extrapolations
+        last_warnings = warnings
+        if saturation_Pa < equilibrium_Pa:
+            return saturation_Pa, key, extrapolations, warnings
+    if designated_refusal is not None:
+        raise designated_refusal
+    return (
+        0.0,
+        PUMPED_EXHAUST_STAGE_KEY,
+        last_extrapolations,
+        last_warnings,
+    )
 
 
 class OverheadGasModel:
@@ -2751,6 +2885,75 @@ class OverheadGasModel:
         )
         return flow, partial_Pa, term, clipped
 
+    def _crown_uncaptured_vent_mol_s(
+        self,
+        record: Mapping[str, Any],
+        term: Mapping[str, float],
+    ) -> dict[str, Any]:
+        """Vent a species the crown clipped, through the O2 aperture.
+
+        Closure. The two paths are exclusive for one species. A crown
+        that holds the species (radiosity q > 0) is unchanged, so
+        q_vent = 0. Adding the vent in parallel with this conductance
+        would send the Langmuir rate to space on top of capture.
+        A clipped species has radiosity q = 0 because J_crown is at
+        or above J_melt. Its net flux is the vent alone.
+
+        The vent is the O2 aperture with the free-molecular mass
+        scaling. Sink 0, so
+
+            q_vent = K * C_vent * P_eq / (K + C_vent).
+
+        C_vent is 1e15 mol/(s·Pa) times sqrt(M_O2/M_i), far above K,
+        so p_face = q_vent / C_vent tends to 0 and
+        q_vent tends to K * P_eq. That is the Langmuir limit
+        q -> K (P_eq - p_crown-face) with p_crown-face the vent-side
+        partial, not the crown Psat. Crown Psat is above P_eq on this
+        path. Using it as the face partial would make the drive
+        negative and recreate q = 0.
+
+        The published partial is q_vent / C_vent. The cold train sees
+        a stream below every stage Psat and does not condense it.
+        mol on the row is q_vent * 3600, the moles of one 1-hour
+        tick. The bleed books that mass to ``terminal.offgas``, the
+        non-O2 credit of OVERHEAD_BLEED. O2 stays on its own vent
+        account. K is the interface conductance already on the
+        radiosity term, A / (r_interface * M).
+        """
+
+        molar_mass_kg_mol = float(record["molar_mass_kg_mol"])
+        interface_K = float(term["K_mol_s_Pa"])
+        equilibrium_Pa = max(0.0, float(term["P_eq_Pa"]))
+        conductance = _crown_species_vent_conductance_mol_s_Pa(
+            molar_mass_kg_mol
+        )
+        if not math.isfinite(interface_K) or interface_K <= 0.0:
+            raise OverheadConfigurationError(
+                "crown vent requires a positive interface conductance"
+            )
+        flow_mol_s = (
+            interface_K * conductance * equilibrium_Pa
+            / (interface_K + conductance)
+        )
+        if not math.isfinite(flow_mol_s) or flow_mol_s < 0.0:
+            raise OverheadConfigurationError(
+                "crown vent flux left the finite domain"
+            )
+        updated = dict(term)
+        updated["C_mol_s_Pa"] = conductance
+        updated["p_sink_Pa"] = 0.0
+        updated["q_mol_s"] = flow_mol_s
+        return {
+            "q_mol_s": flow_mol_s,
+            "partial_Pa": flow_mol_s / conductance,
+            "term": updated,
+            "row": {
+                "species": str(record["species"]),
+                "mol": flow_mol_s * 3600.0,
+                "account": TERMINAL_OFFGAS_ACCOUNT,
+            },
+        }
+
     def _duct_source_at_pressure(
         self,
         records: Sequence[Mapping[str, Any]],
@@ -2785,6 +2988,7 @@ class OverheadGasModel:
             if isinstance(row, Mapping) and row.get('outcome') == 'no_capture'
         }
         clipped_hour = False
+        vented_rows: list[dict[str, Any]] = []
         for record in records:
             species = str(record['species'])
             if species not in conductances:
@@ -2812,6 +3016,15 @@ class OverheadGasModel:
                     term = dict(term)
                     term['q_mol_s'] = 0.0
                     clipped = False
+                elif clipped:
+                    # Radiosity q is 0. The net flux is the vent.
+                    # A capturing species (clipped False) is unchanged.
+                    vent = self._crown_uncaptured_vent_mol_s(record, term)
+                    flow_mol_s = float(vent["q_mol_s"])
+                    partial_Pa = float(vent["partial_Pa"])
+                    term = vent["term"]
+                    if flow_mol_s > 0.0:
+                        vented_rows.append(dict(vent["row"]))
                 clipped_hour = clipped_hour or clipped
             else:
                 flow_mol_s, partial_Pa, term = self._surface_inner_flux_mol_s(
@@ -2864,6 +3077,18 @@ class OverheadGasModel:
             if 'crown_flux_clipped' not in flags:
                 flags.append('crown_flux_clipped')
             published_state['flags'] = flags
+        if vented_rows:
+            # Same hour flag as the clip: the operator sees the yield
+            # that left through the vent. Not a degraded-path key.
+            flags = [
+                str(flag)
+                for flag in list(published_state.get('flags') or [])
+                if isinstance(flag, str)
+            ]
+            if 'crown_uncaptured_vented' not in flags:
+                flags.append('crown_uncaptured_vented')
+            published_state['flags'] = flags
+            published_state['crown_uncaptured_vented'] = vented_rows
         return {
             'flows_mol_s': flows,
             'partial_pressures_Pa': partials,
@@ -3787,6 +4012,7 @@ class OverheadGasModel:
         vapor_pressure_data: Mapping[str, Any] | None,
         declared_escape_conductance_mol_s_Pa: Mapping[str, float] | None,
         carrier_molar_flow_mol_s: float | None,
+        crown_vented_species: tuple[str, ...] | None = None,
     ) -> dict[str, Any]:
         """Line-of-sight crown for the Mg campaign, every species on that surface.
 
@@ -3905,6 +4131,9 @@ class OverheadGasModel:
         sinks: dict[str, float | None] = {}
         conductances: dict[str, float] = {}
         partials: dict[str, float] = {}
+        vented = {
+            str(name) for name in (crown_vented_species or ())
+        }
         for species in sorted(species_to_resolve):
             molar_mass_g_mol = _species_molar_mass_g_mol(
                 species, species_formula_registry
@@ -3917,6 +4146,15 @@ class OverheadGasModel:
             if species == "O2":
                 conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
                 sink_Pa: float | None = 0.0
+            elif species in vented:
+                # Republish of a clipped species. Sink 0 and C_vent
+                # keep p = q/C_vent. Crown Psat + q/C_crown would sit
+                # above the crown and the cold train would condense
+                # the mass the vent just released.
+                conductance = _crown_species_vent_conductance_mol_s_Pa(
+                    molar_mass_kg_mol
+                )
+                sink_Pa = 0.0
             elif species in declared:
                 conductance = float(declared[species])
                 if not math.isfinite(conductance) or conductance < 0.0:
@@ -4012,6 +4250,8 @@ class OverheadGasModel:
         species_formula_registry: Optional[Mapping[str, Any]] = None,
         species_ids: tuple[str, ...] | None = None,
         carrier_gas: str | None = None,
+        equilibrium_pressures_Pa: Mapping[str, float] | None = None,
+        crown_vented_species: tuple[str, ...] | None = None,
     ) -> dict[str, Any]:
         """Build upstream surface partials from the species balance.
 
@@ -4025,6 +4265,7 @@ class OverheadGasModel:
         from simulator.condensation import (
             _antoine_psat_pa,
             _stage_cold_end_temperature_K,
+            stage_visit_key,
         )
         from simulator.condensation_routing import DESIGNATED_STAGE
         from simulator.transport_regime import (
@@ -4140,11 +4381,13 @@ class OverheadGasModel:
                 carrier_molar_flow_mol_s=(
                     carrier_flow if carrier_molar_flow_mol_s is not None else None
                 ),
+                crown_vented_species=crown_vented_species,
             )
 
         sinks: dict[str, float] = {}
         sink_extrapolations_by_species: dict[str, Any] = {}
         sink_extrapolation_warnings: list[str] = []
+        sink_stage_rows: list[dict[str, str]] = []
         supplied_sinks = dict(sink_pressures_Pa or {})
         declared_conductances = dict(
             declared_escape_conductance_mol_s_Pa or {}
@@ -4154,11 +4397,72 @@ class OverheadGasModel:
             for stage in train.stages
             if getattr(stage, 'stage_key', '')
         }
+        ordered_stages = sorted(train.active_stages, key=stage_visit_key)
+        # Positive cover oxygen only. The cover map already dropped
+        # non-positive values. Absent means the pO2-free wall route.
+        wall_pO2_Pa = cover.get("O2")
+        equilibrium_by_species: dict[str, float] | None
+        if equilibrium_pressures_Pa is None:
+            equilibrium_by_species = None
+        else:
+            equilibrium_by_species = {}
+            for name, raw_equilibrium in equilibrium_pressures_Pa.items():
+                try:
+                    equilibrium_value = float(raw_equilibrium)
+                except (TypeError, ValueError) as exc:
+                    raise OverheadConfigurationError(
+                        "equilibrium partial for "
+                        f"{name!r} must be finite and nonnegative"
+                    ) from exc
+                if (
+                    not math.isfinite(equilibrium_value)
+                    or equilibrium_value < 0.0
+                ):
+                    raise OverheadConfigurationError(
+                        "equilibrium partial for "
+                        f"{name!r} must be finite and nonnegative"
+                    )
+                equilibrium_by_species[str(name)] = equilibrium_value
         for species in sorted(set(molar_flow_mol_s).union(
             str(species) for species in (species_ids or ())
         )):
             if species in supplied_sinks:
                 sinks[species] = max(0.0, float(supplied_sinks[species]))
+                continue
+            # Callers that omit P_eq keep the designated-stage sink.
+            # O2 is the vent, not a condenser species. A species absent
+            # from a supplied map keeps that same designated sink.
+            if (
+                equilibrium_by_species is not None
+                and species in equilibrium_by_species
+                and species != "O2"
+            ):
+                designated = DESIGNATED_STAGE.get(species)
+                (
+                    captured_sink_Pa,
+                    chosen_key,
+                    stage_extrapolations,
+                    stage_warnings,
+                ) = _duct_first_capturing_sink_pa(
+                    species,
+                    equilibrium_by_species[species],
+                    ordered_stages,
+                    vapor_pressure_data=vapor_pressure_data,
+                    wall_pO2_Pa=wall_pO2_Pa,
+                    designated_stage_key=(
+                        str(designated) if designated else None
+                    ),
+                )
+                sinks[species] = max(0.0, float(captured_sink_Pa))
+                if stage_extrapolations:
+                    sink_extrapolations_by_species.update(stage_extrapolations)
+                sink_extrapolation_warnings.extend(stage_warnings)
+                if designated and chosen_key != str(designated):
+                    sink_stage_rows.append({
+                        "species": species,
+                        "designated_stage_key": str(designated),
+                        "chosen_stage_key": chosen_key,
+                    })
                 continue
             stage_key = DESIGNATED_STAGE.get(species)
             stage = stages_by_key.get(str(stage_key or ''))
@@ -4206,11 +4510,14 @@ class OverheadGasModel:
             flags = ['closed_line']
             if self.pipe_geometry_defaulted:
                 flags.append('defaulted_duct_geometry')
+            if sink_stage_rows:
+                flags.append('sink_stage_differs_from_designated')
             return {
                 'partial_pressures_Pa': {},
                 'sink_pressures_Pa': sinks,
                 'sink_extrapolations_by_species': sink_extrapolations_by_species,
                 'sink_extrapolation_warnings': sink_extrapolation_warnings,
+                'sink_stage_differs_from_designated': sink_stage_rows,
                 'conductance_mol_s_Pa': {},
                 'regime': 'unavailable',
                 'knudsen_number': None,
@@ -4255,6 +4562,8 @@ class OverheadGasModel:
             flags.append('defaulted_duct_geometry')
         if sink_extrapolations_by_species:
             flags.append('sink_pressure_extrapolation')
+        if sink_stage_rows:
+            flags.append('sink_stage_differs_from_designated')
         mean_pressure_Pa = max(
             1.0e-12,
             upstream_total_guess_Pa,
@@ -4349,6 +4658,7 @@ class OverheadGasModel:
                     'sink_pressures_Pa': sinks,
                     'sink_extrapolations_by_species': sink_extrapolations_by_species,
                     'sink_extrapolation_warnings': sink_extrapolation_warnings,
+                    'sink_stage_differs_from_designated': sink_stage_rows,
                     'conductance_mol_s_Pa': conductances,
                     'regime': regime.value,
                     'knudsen_number': knudsen_number,
@@ -4365,6 +4675,7 @@ class OverheadGasModel:
             'sink_pressures_Pa': sinks,
             'sink_extrapolations_by_species': sink_extrapolations_by_species,
             'sink_extrapolation_warnings': sink_extrapolation_warnings,
+            'sink_stage_differs_from_designated': sink_stage_rows,
             'conductance_mol_s_Pa': conductances,
             'regime': regime.value,
             'knudsen_number': knudsen_number,

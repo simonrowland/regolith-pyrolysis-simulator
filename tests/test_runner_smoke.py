@@ -1346,6 +1346,8 @@ PER_HOUR_KEYS = frozenset({
     "surface_backpressure_flags",
     "crown_wall_pO2_zero_limit",
     "crown_saturation_unavailable",
+    "sink_stage_differs_from_designated",
+    "crown_uncaptured_vented",
 })
 PER_HOUR_OPTIONAL_KEYS = frozenset({
     "p_carrier_bar",

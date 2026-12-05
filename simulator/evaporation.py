@@ -1458,6 +1458,8 @@ class EvaporationMixin:
     def _surface_backpressure_vector_for_flux(
         self,
         flux: EvaporationFlux,
+        *,
+        equilibrium_pressures_Pa: Mapping[str, float] | None = None,
     ) -> dict[str, float]:
         """Project a fixed committed flux through the same-step balance."""
 
@@ -1493,6 +1495,50 @@ class EvaporationMixin:
             max(0.0, float(pressure)) for pressure in cover.values()
         )
         carrier_gas = self._resolve_condensation_carrier_gas()
+        # Batch P_eq. An explicit map is the solve that is being
+        # republished. Otherwise the closed-form term's reference
+        # pressure is that same batch value. Omitting it would put
+        # the designated-stage sink back and clip the species again.
+        equilibrium_for_call: dict[str, float] = {}
+        if equilibrium_pressures_Pa is None:
+            for species, term in retained_terms.items():
+                raw_equilibrium = term.get('P_eq_ref_Pa', term.get('P_eq_Pa'))
+                try:
+                    equilibrium_value = float(raw_equilibrium)
+                except (TypeError, ValueError):
+                    continue
+                if (
+                    math.isfinite(equilibrium_value)
+                    and equilibrium_value >= 0.0
+                ):
+                    equilibrium_for_call[str(species)] = equilibrium_value
+        else:
+            for species, raw_equilibrium in equilibrium_pressures_Pa.items():
+                try:
+                    equilibrium_value = float(raw_equilibrium)
+                except (TypeError, ValueError):
+                    continue
+                if (
+                    math.isfinite(equilibrium_value)
+                    and equilibrium_value >= 0.0
+                ):
+                    equilibrium_for_call[str(species)] = equilibrium_value
+        prior_mapping = prior if isinstance(prior, Mapping) else {}
+        prior_flags = [
+            str(flag)
+            for flag in list(prior_mapping.get('flags') or [])
+            if isinstance(flag, str)
+        ]
+        vented_rows = [
+            dict(row)
+            for row in list(prior_mapping.get('crown_uncaptured_vented') or [])
+            if isinstance(row, Mapping)
+            and str(row.get('species')) in species_ids
+        ]
+        vented_species = tuple(
+            str(row['species']) for row in vented_rows
+        )
+        fresh_sink_rows: list[dict[str, Any]] = []
 
         duct_sinks: dict[str, float] = {}
 
@@ -1505,6 +1551,10 @@ class EvaporationMixin:
                 # on that law and reuse the sinks it resolved.
                 kwargs['carrier_molar_flow_mol_s'] = 0.0
                 kwargs['sink_pressures_Pa'] = duct_sinks
+            if equilibrium_for_call:
+                kwargs['equilibrium_pressures_Pa'] = equilibrium_for_call
+            if vented_species:
+                kwargs['crown_vented_species'] = vented_species
             state = self.overhead_model.surface_backpressure_partials(
                 balance_flux,
                 self.melt,
@@ -1536,6 +1586,13 @@ class EvaporationMixin:
                         continue
                     if math.isfinite(value) and value >= 0.0:
                         duct_sinks[str(species)] = value
+                # Later samples pass those sinks and do not rebuild
+                # the stage walk. Keep the rows from this first sample.
+                for row in list(
+                    state.get('sink_stage_differs_from_designated') or []
+                ):
+                    if isinstance(row, Mapping):
+                        fresh_sink_rows.append(dict(row))
             return state
 
         try:
@@ -1606,6 +1663,53 @@ class EvaporationMixin:
         }
         if retained_terms:
             diagnostic['closed_form_terms'] = retained_terms
+        published_flags = [
+            str(flag)
+            for flag in list(diagnostic.get('flags') or [])
+            if isinstance(flag, str)
+        ]
+        if fresh_sink_rows:
+            diagnostic['sink_stage_differs_from_designated'] = fresh_sink_rows
+            if 'sink_stage_differs_from_designated' not in published_flags:
+                published_flags.append('sink_stage_differs_from_designated')
+        elif str(state.get('regime') or '') not in (
+            'crown_capture',
+            'carrier_balance',
+        ):
+            # The walk did not run (supplied sinks, or no P_eq). Keep
+            # rows already stamped for species still in this flux.
+            stamped_sink_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('sink_stage_differs_from_designated')
+                    or []
+                )
+                if isinstance(row, Mapping)
+                and str(row.get('species')) in species_ids
+            ]
+            if stamped_sink_rows:
+                diagnostic['sink_stage_differs_from_designated'] = (
+                    stamped_sink_rows
+                )
+                if 'sink_stage_differs_from_designated' not in published_flags:
+                    published_flags.append(
+                        'sink_stage_differs_from_designated'
+                    )
+        # The fixed-flux samples do not rerun the radiosity clip.
+        # A crown republish keeps the vent rows and the clip flag
+        # for species still in this flux. A duct hour does not.
+        if str(state.get('regime') or '') == 'crown_capture':
+            if vented_rows:
+                diagnostic['crown_uncaptured_vented'] = vented_rows
+                if 'crown_uncaptured_vented' not in published_flags:
+                    published_flags.append('crown_uncaptured_vented')
+            if (
+                'crown_flux_clipped' in prior_flags
+                and 'crown_flux_clipped' not in published_flags
+            ):
+                published_flags.append('crown_flux_clipped')
+        if published_flags != list(diagnostic.get('flags') or []):
+            diagnostic['flags'] = published_flags
         self._surface_backpressure_diagnostic = diagnostic
         return surface_partials
 
@@ -1843,6 +1947,26 @@ class EvaporationMixin:
             return seed_flux
 
         empty = EvaporationFlux()
+        # The batch P_eq, not an oxygen-iterated one. The duct walk
+        # compares cold-end Psat with this value once. Species the
+        # seed did not price stay on the designated-stage sink.
+        seed_series = dict(
+            (
+                getattr(self, '_last_evaporation_flux_diagnostic', {}) or {}
+            ).get('evaporation_series_resistance') or {}
+        )
+        equilibrium_for_sink: dict[str, float] = {}
+        for species in species_ids:
+            series = dict(seed_series.get(species) or {})
+            raw_equilibrium = series.get(
+                'P_eq_Pa', equilibrium_pressures.get(species)
+            )
+            try:
+                equilibrium_value = float(raw_equilibrium)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(equilibrium_value) and equilibrium_value >= 0.0:
+                equilibrium_for_sink[str(species)] = equilibrium_value
         try:
             initial_state = self.overhead_model.surface_backpressure_partials(
                 empty,
@@ -1853,6 +1977,7 @@ class EvaporationMixin:
                 vapor_pressure_data=self.vapor_pressures,
                 species_formula_registry=self.species_formula_registry,
                 carrier_gas=self._resolve_condensation_carrier_gas(),
+                equilibrium_pressures_Pa=equilibrium_for_sink,
             )
         except OverheadConfigurationError as exc:
             raise EvaporationFluxRefusal(
@@ -2202,23 +2327,65 @@ class EvaporationMixin:
             # rate, is the partial readers must see. The closed-form
             # operands stay those of the inner flow, so the identity can
             # tell a depleted commit from the solve.
-            self._surface_backpressure_vector_for_flux(flux)
+            # Stamp the hour findings first. The republish rebuilds
+            # partials and does not rerun the radiosity clip. The duct
+            # walk's rows live on the empty-flux call. Neither is a
+            # degraded-path key.
+            solved_state = dict(solved.get('conductance_state') or {})
+            stamped = dict(
+                getattr(self, '_surface_backpressure_diagnostic', None) or {}
+            )
+            stamped_flags = [
+                str(flag)
+                for flag in list(stamped.get('flags') or [])
+                if isinstance(flag, str)
+            ]
+            for flag in list(solved_state.get('flags') or []):
+                if (
+                    isinstance(flag, str)
+                    and flag in (
+                        'crown_flux_clipped',
+                        'crown_uncaptured_vented',
+                    )
+                    and flag not in stamped_flags
+                ):
+                    stamped_flags.append(flag)
+            vent_rows = [
+                dict(row)
+                for row in list(
+                    solved_state.get('crown_uncaptured_vented') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if vent_rows:
+                stamped['crown_uncaptured_vented'] = vent_rows
+                if 'crown_uncaptured_vented' not in stamped_flags:
+                    stamped_flags.append('crown_uncaptured_vented')
+            sink_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_stage_differs_from_designated')
+                    or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if sink_rows:
+                stamped['sink_stage_differs_from_designated'] = sink_rows
+                if 'sink_stage_differs_from_designated' not in stamped_flags:
+                    stamped_flags.append('sink_stage_differs_from_designated')
+            stamped['flags'] = stamped_flags
+            self._surface_backpressure_diagnostic = stamped
+            self._surface_backpressure_vector_for_flux(
+                flux,
+                equilibrium_pressures_Pa={
+                    str(record['species']): float(record['p_eq_ref_Pa'])
+                    for record in species_records
+                },
+            )
             replaced = {
                 **self._surface_backpressure_diagnostic,
                 'committed_flux_balance': True,
             }
-            # The fixed-flux republish rebuilds crown partials from the
-            # committed rates and does not recompute the radiosity clip.
-            # Keep that hour flag, the same union as the matching branch.
-            # It is not a degraded-path key.
-            solved_flags = list(
-                (solved.get('conductance_state') or {}).get('flags') or []
-            )
-            if 'crown_flux_clipped' in solved_flags:
-                replaced['flags'] = list(dict.fromkeys([
-                    *list(replaced.get('flags') or []),
-                    'crown_flux_clipped',
-                ]))
             if closed_terms:
                 replaced['closed_form_terms'] = closed_terms
             self._surface_backpressure_diagnostic = replaced
@@ -2329,8 +2496,36 @@ class EvaporationMixin:
                     or initial_state.get('crown_geometry')
                     or {}
                 ),
+                'crown_uncaptured_vented': [
+                    dict(row)
+                    for row in list(
+                        conductance_state.get('crown_uncaptured_vented') or []
+                    )
+                    if isinstance(row, Mapping)
+                ],
                 'status': 'ok',
             }
+        else:
+            # The last duct callback passes the cached sinks and does
+            # not rebuild the stage walk. The rows belong to the
+            # empty-flux call.
+            sink_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_stage_differs_from_designated')
+                    or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if sink_rows:
+                conductance_state = {
+                    **conductance_state,
+                    'flags': list(dict.fromkeys([
+                        *list(conductance_state.get('flags') or []),
+                        'sink_stage_differs_from_designated',
+                    ])),
+                    'sink_stage_differs_from_designated': sink_rows,
+                }
         self._surface_backpressure_partials_Pa = full_partials
         self._stamp_surface_equilibrium_on_flux_diagnostic(
             full_partials,

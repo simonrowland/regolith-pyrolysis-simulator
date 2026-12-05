@@ -1383,6 +1383,20 @@ class HourSnapshot:
     # The sink used is the full-capture bound. Empty when every crown
     # species had a finite sink.
     crown_saturation_unavailable: List[Dict[str, Any]] = field(default_factory=list)
+    # Species whose duct sink is a colder stage than the designated
+    # collector, or the pumped exhaust. Each row is the species, the
+    # designated stage key, and the chosen stage key. Empty when the
+    # designated stage is the first one cold enough, or the species
+    # has no designated stage. Not a degraded-path key.
+    sink_stage_differs_from_designated: List[Dict[str, Any]] = field(
+        default_factory=list
+    )
+    # Species the crown clipped and then vented. Each row is the
+    # species, the moles of the 1-hour tick, and the bleed account.
+    # Empty when the crown held every species. Not a degraded-path key.
+    crown_uncaptured_vented: List[Dict[str, Any]] = field(
+        default_factory=list
+    )
 
 
 @dataclass

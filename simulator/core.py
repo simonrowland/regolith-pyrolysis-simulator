@@ -17780,6 +17780,51 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             )
             if isinstance(row, Mapping)
         ]
+        sink_stage_rows: list[dict[str, str]] = []
+        for row in list(
+            diagnostic.get('sink_stage_differs_from_designated') or []
+        ):
+            if not isinstance(row, Mapping):
+                continue
+            species_name = row.get('species')
+            designated_key = row.get('designated_stage_key')
+            chosen_key = row.get('chosen_stage_key')
+            if not all(
+                isinstance(item, str) and item
+                for item in (species_name, designated_key, chosen_key)
+            ):
+                continue
+            sink_stage_rows.append({
+                'species': species_name,
+                'designated_stage_key': designated_key,
+                'chosen_stage_key': chosen_key,
+            })
+        snapshot.sink_stage_differs_from_designated = sink_stage_rows
+        vent_rows: list[dict[str, Any]] = []
+        for row in list(diagnostic.get('crown_uncaptured_vented') or []):
+            if not isinstance(row, Mapping):
+                continue
+            species_name = row.get('species')
+            account = row.get('account')
+            try:
+                vented_mol = float(row.get('mol'))
+            except (TypeError, ValueError):
+                continue
+            if (
+                not isinstance(species_name, str)
+                or not species_name
+                or not isinstance(account, str)
+                or not account
+                or not math.isfinite(vented_mol)
+                or vented_mol < 0.0
+            ):
+                continue
+            vent_rows.append({
+                'species': species_name,
+                'mol': vented_mol,
+                'account': account,
+            })
+        snapshot.crown_uncaptured_vented = vent_rows
         if error_category:
             setattr(snapshot, 'mass_balance_error_category', error_category)
         return snapshot
