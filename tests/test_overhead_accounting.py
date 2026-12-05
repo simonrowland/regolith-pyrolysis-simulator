@@ -2310,10 +2310,16 @@ def test_c4_na_backpressure_closes_in_same_step():
     assert vent["sink_pressures_Pa"]["Ca"] > 0.0
     assert math.isfinite(vent["sink_pressures_Pa"]["Ca"])
     assert "sink_pressure_extrapolation" in vent["flags"]
-    assert (
-        vent["sink_extrapolations_by_species"]["Ca"]["reason"]
-        == "antoine_pole_clausius_extension"
+    # 550 K is below Ca's certified band. The vapour-rail evaluator
+    # still returns a positive pressure and records this out-of-band
+    # flag. The constant-dH pole continuation is only the path taken
+    # when that evaluator refuses a non-positive Antoine denominator.
+    ca_sink_flag = vent["sink_extrapolations_by_species"]["Ca"]
+    assert ca_sink_flag["reason"] == (
+        "wall_saturation_pressure_out_of_validated_range"
     )
+    assert ca_sink_flag["authority_level"] == "extrapolated"
+    assert ca_sink_flag["temperature_K"] == pytest.approx(temperature_K)
 
     na_flux = EvaporationFlux(
         species_kg_hr={"Na": 0.009},

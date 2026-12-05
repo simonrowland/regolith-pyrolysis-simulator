@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import math
+from dataclasses import replace
 from functools import lru_cache
 from typing import Any
 from unittest.mock import patch
@@ -668,10 +669,23 @@ def test_wall_route_uses_local_duct_partial_downstream_of_the_inlet() -> None:
         gas_temperature_C=1500.0,
         campaign_name="C2A",
         carrier_gas="N2",
+        # Zero stage area keeps the condensers from taking Na before the
+        # duct profile is visible. That same zero is copied onto the pipe
+        # as declared_area_m2, which is not a wall. Restore a positive
+        # cylindrical area after configure; the stage areas stay zero.
         stage_area_m2_by_stage={
             str(stage.stage_number): 0.0 for stage in model.train.stages
         },
     )
+    model.pipe_segments = [
+        replace(
+            segment,
+            declared_area_m2=(
+                math.pi * segment.inner_diameter_m * segment.length_m
+            ),
+        )
+        for segment in model.pipe_segments
+    ]
     sink_pa = 0.25
     model.duct_axial_partial_profile = {
         "regime": "viscous",
