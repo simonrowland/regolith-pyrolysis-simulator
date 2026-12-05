@@ -30,6 +30,7 @@ from simulator.battery.enums import (
 )
 from simulator.battery.fo2_ladder import (
     ResolvedFo2,
+    fo2_tier_notice,
     resolve_row_fo2,
 )
 from simulator.battery.records import (
@@ -41,6 +42,7 @@ from simulator.battery.records import (
 )
 from simulator.battery.score import (
     FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND,
+    FLAGGED_STRATUM_STATED_DEFAULT_FO2,
     ScoreContext,
     _cell_oxygen_class,
     composition_wt_pct,
@@ -276,6 +278,84 @@ def test_tier1_printed_identity_pascal_stays_pa_over_1e5() -> None:
     )
     assert resolved is not None
     assert resolved.po2_bar == bar
+
+
+def test_non_vacuum_activity_uses_stated_ambient_air_fO2() -> None:
+    experiment, bench, observation = _feo_case()
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+
+    assert resolved is not None
+    assert resolved.route == "ambient_air_default"
+    assert resolved.defaulted is True
+    assert resolved.po2_bar is not None and resolved.po2_bar > 0
+    notice = fo2_tier_notice(Quantity.ACTIVITY, resolved)
+    assert notice.kind is NoticeKind.FALLBACK
+    assert notice.authority is Authority.EXTRAPOLATED
+    assert "defaulted_fields=fO2_Pa" in notice.reason
+    assert "original_reason=" in notice.reason
+    assert "default=ambient air at 1 atm" in notice.reason
+    assert FLAGGED_STRATUM_STATED_DEFAULT_FO2 in flagged_strata((notice,))
+
+
+def test_vacuum_pressure_rung_precedes_ambient_air() -> None:
+    experiment, bench, observation = _feo_case()
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    vacuum = Waypoint(
+        name="oxygen_condition",
+        value=Value.point_of("-9"),
+        route="vacuum_total_pressure_upper_bound",
+        authority=WaypointAuthority.EXTRAPOLATED,
+        inputs=("printed run vacuum pressure", "Dalton: pO2 <= P_total"),
+        notice="upper bound from printed vacuum 1e-4 Pa; bound, not a measurement",
+    )
+    oxygen = WaypointResult("oxygen_condition", vacuum, (vacuum,))
+
+    resolved = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        oxygen=oxygen,
+        quantity=Quantity.ACTIVITY,
+    )
+
+    assert resolved is not None
+    assert resolved.route == "vacuum_total_pressure_upper_bound"
+    assert resolved.route != "ambient_air_default"
+
+
+def test_mutation_skipping_vacuum_rung_breaks_its_precedence_contract(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.fo2_ladder as ladder
+
+    experiment, bench, observation = _feo_case()
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    vacuum = Waypoint(
+        name="oxygen_condition",
+        value=Value.point_of("-9"),
+        route="vacuum_total_pressure_upper_bound",
+        authority=WaypointAuthority.EXTRAPOLATED,
+        inputs=("printed run vacuum pressure", "Dalton: pO2 <= P_total"),
+        notice="upper bound from printed vacuum 1e-4 Pa; bound, not a measurement",
+    )
+    oxygen = WaypointResult("oxygen_condition", vacuum, (vacuum,))
+    monkeypatch.setattr(ladder, "vacuum_pressure_route", lambda *_args, **_kwargs: None)
+
+    resolved = resolve_row_fo2(
+        experiment,
+        bench,
+        observation,
+        oxygen=oxygen,
+        quantity=Quantity.ACTIVITY,
+    )
+
+    assert resolved is not None
+    with pytest.raises(AssertionError):
+        assert resolved.route == "vacuum_total_pressure_upper_bound"
 
 
 def test_tier2_printed_ferric_fraction_is_the_kress_inverse() -> None:

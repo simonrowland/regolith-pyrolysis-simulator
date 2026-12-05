@@ -709,6 +709,7 @@ def melt_activity_requests(
             metal_saturation_activity_refusal,
             resolve_row_fo2,
         )
+        from simulator.battery.identity import quantity_token
 
         metal_refusal = metal_saturation_activity_refusal(experiment, observation)
         if fo2_mode is Fo2Mode.SHARED_LADDER or metal_refusal is not None:
@@ -719,6 +720,11 @@ def melt_activity_requests(
                 composition_moles=moles,
                 temperature_K=temperature_K,
                 oxygen=inputs.waypoints["oxygen_condition"],
+                quantity=(
+                    quantity_token(observation.identity)
+                    if observation is not None
+                    else None
+                ),
             )
             if fo2_mode is Fo2Mode.SHARED_LADDER:
                 resolved = ladder_candidate
@@ -872,14 +878,23 @@ def melt_activity_requests(
                 payload["fO2_borrowed"] = shared.borrowed
                 if shared.po2_bar is not None:
                     payload["fO2_bar"] = shared.po2_bar
+                if shared.defaulted:
+                    payload["fO2_defaulted"] = True
+                    payload["fO2_notice"] = shared.notice
                 routes["fO2_log"] = {
                     "waypoint": "fo2_ladder",
-                    "authority": "assumed" if shared.borrowed else "derived",
+                    "authority": (
+                        "extrapolated"
+                        if shared.defaulted
+                        else "assumed" if shared.borrowed else "derived"
+                    ),
                     "tier": shared.tier,
                     "route": shared.route,
                     "borrowed": shared.borrowed,
                     "because": list(redox),
                 }
+                if shared.defaulted:
+                    routes["fO2_log"]["notice"] = payload["fO2_notice"]
             results.append(GeneratedInput(readiness, payload, {**provenance, "output_routes": routes}))
         except UnsupportedValue as exc:
             results.append(_refused(readiness, provenance, str(exc)))
