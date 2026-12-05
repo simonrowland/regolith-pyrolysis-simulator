@@ -16428,6 +16428,41 @@ def test_attached_full_legacy_pt1_stamp_remains_corrupt_for_exact_reader(
         replay._lookup("freeze_gate_curve", json.loads(key_bytes))
 
 
+def test_attached_exact_reader_refuses_generated_noncanonical_codec_column(
+    tmp_path: Path,
+) -> None:
+    base_db = tmp_path / "attached-generated-codec.sqlite"
+    local_db = tmp_path / "attached-generated-codec-reader.sqlite"
+    capture, _sim, _fO2, _curve = _capture_pt0_gate_curve(
+        base_db,
+        solidus_T_C=1100.0,
+    )
+    key_hash = str(capture.capture_sequence[-1]["hash"])
+    key = copy.deepcopy(capture.capture_sequence[-1]["key"])
+    with sqlite3.connect(base_db) as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN PAYLOAD_CODEC_VERSION INTEGER "
+            "GENERATED ALWAYS AS (-1) VIRTUAL"
+        )
+
+    replay = PT0DeterminismStore(
+        "replay",
+        db_path=local_db,
+        read_only_base_db_path=base_db,
+    )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="non-canonical column spelling",
+    ):
+        replay._lookup("freeze_gate_curve", key)
+
+
 def test_pt1_shard_copy_validates_physical_partial_indexes_then_fills_target(
     tmp_path: Path,
 ) -> None:

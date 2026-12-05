@@ -1505,6 +1505,44 @@ def test_epoch_seed_carries_codec_stamp_across_pt1_column_layouts(
     assert stored_version == expected_version
 
 
+def test_epoch_seed_refuses_generated_noncanonical_codec_column(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "generated-codec-base.sqlite"
+    shard = tmp_path / "generated-codec-shard.sqlite"
+    point_id = _put_pt1_cache_row(base, "generated-codec")
+    with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        conn.execute(
+            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN PAYLOAD_CODEC_VERSION INTEGER "
+            "GENERATED ALWAYS AS (-1) VIRTUAL"
+        )
+        (stored_version,) = conn.execute(
+            f"SELECT payload_codec_version "
+            f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (point_id,),
+        ).fetchone()
+    assert stored_version == -1
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="non-canonical column spelling",
+    ):
+        epoch_grind.seed_job_cache(
+            shard,
+            base,
+            point_sources=[{"point_id": point_id, "source": "ladder_polish"}],
+            job_id="generated-codec",
+        )
+
+    assert payload_count(shard) == 0
+
+
 def test_epoch_seed_key_decode_uses_stored_row_admission(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,

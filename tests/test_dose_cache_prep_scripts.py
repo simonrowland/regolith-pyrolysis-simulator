@@ -801,6 +801,78 @@ def test_reduced_real_prune_accepts_legacy_key_only_layout(
         ).fetchall() == [(key_hash, key_bytes)]
 
 
+def test_reduced_real_prune_refuses_generated_noncanonical_codec_column(
+    tmp_path: Path,
+    capsys,
+) -> None:
+    db_path = tmp_path / "generated-codec-column.sqlite"
+    key_hash = _put_cache_row(db_path, tag="generated-codec")
+    current_version = rrd._payload_codec_version("freeze_gate_curve")
+    assert current_version is not None
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN PAYLOAD_CODEC_VERSION INTEGER "
+            f"GENERATED ALWAYS AS ({current_version}) VIRTUAL"
+        )
+        rows_before = conn.execute(
+            f"SELECT key_hash, artifact, payload_codec_version "
+            f"FROM {PT1_EQUILIBRIUM_TABLE}"
+        ).fetchall()
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+
+    for args in ((db_path,), (db_path, "--apply")):
+        assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
+        output = capsys.readouterr()
+        assert "non-canonical column spelling" in output.err
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute(
+                f"SELECT key_hash, artifact, payload_codec_version "
+                f"FROM {PT1_EQUILIBRIUM_TABLE}"
+            ).fetchall() == rows_before
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+        assert rows_before == [(key_hash, "freeze_gate_curve", current_version)]
+
+
+def test_pt1_merge_copy_refuses_case_variant_disclosure_column(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "case-variant-disclosure.sqlite"
+    target = tmp_path / "case-variant-disclosure-target.sqlite"
+    key_hash = _put_cache_row(source, tag="case-variant-disclosure")
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN law_disclosures_json"
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN LAW_DISCLOSURES_JSON TEXT"
+        )
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET LAW_DISCLOSURES_JSON = '[]'"
+        )
+
+    PT1PersistentEquilibriumStore(target)
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="non-canonical column spelling",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            [source],
+            target,
+            require_capture_epoch_match=True,
+            key_hashes=[key_hash],
+        )
+
+    assert payload_count(target) == 0
+
+
 @pytest.mark.parametrize("invalid_codec_stamp", (None, 1.5))
 def test_reduced_real_prune_refuses_null_artifact_without_changes(
     tmp_path: Path,

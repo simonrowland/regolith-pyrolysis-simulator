@@ -546,15 +546,24 @@ def _strict_vapor_pt1_store_summary(
         PT1PersistentStoreCorrupt,
         _pt1_row_bytes,
         _pt1_row_payload_bytes,
+        _pt1_classify_table_layout,
+        _pt1_table_columns,
         _sha256,
     )
 
-    table_columns = {
-        str(column["name"])
-        for column in conn.execute(
-            f"PRAGMA table_info({_PT1_EQUILIBRIUM_TABLE})"
-        ).fetchall()
-    }
+    try:
+        table_columns = set(
+            _pt1_table_columns(
+                conn,
+                _PT1_EQUILIBRIUM_TABLE,
+                include_hidden=True,
+            )
+        )
+        _pt1_classify_table_layout(table_columns)
+    except PT1PersistentStoreCorrupt as exc:
+        raise GrindSourceGateError(
+            f"{context}: PT-1 stored schema is corrupt: {exc}"
+        ) from exc
     checksum_columns = {"key_sha256", "payload_sha256"}
     has_checksums = bool(checksum_columns & table_columns)
     selected_columns = [

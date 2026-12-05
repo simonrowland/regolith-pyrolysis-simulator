@@ -692,6 +692,65 @@ def test_strict_vapor_pt1_strict_off_still_verifies_available_checksums(
         )
 
 
+def test_strict_vapor_pt1_refuses_case_variant_checksum_columns(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-case-variant-checksums.sqlite"
+    _write_pt1_store(db_path, source="vaporock")
+    key_hash = _add_pt1_row_checksums(db_path)
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "RENAME COLUMN key_sha256 TO KEY_SHA256"
+        )
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "RENAME COLUMN payload_sha256 TO PAYLOAD_SHA256"
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET KEY_SHA256 = ? WHERE key_hash = ?",
+            ("0" * 64, key_hash),
+        )
+
+    with pytest.raises(
+        GrindSourceGateError,
+        match="non-canonical column spelling",
+    ):
+        assert_strict_vapor_result_store(
+            db_path,
+            _decode_result_payload,
+            strict_vapor_gate=False,
+        )
+
+
+def test_strict_vapor_pt1_refuses_uppercase_payload_checksum_alone(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "strict-off-uppercase-payload-checksum.sqlite"
+    _write_pt1_store(db_path, source="vaporock")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN PAYLOAD_SHA256 TEXT"
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "SET PAYLOAD_SHA256 = ?",
+            ("0" * 64,),
+        )
+
+    with pytest.raises(
+        GrindSourceGateError,
+        match="non-canonical column spelling",
+    ):
+        assert_strict_vapor_result_store(
+            db_path,
+            _decode_result_payload,
+            strict_vapor_gate=False,
+        )
+
+
 @pytest.mark.parametrize(
     ("column", "value"),
     (

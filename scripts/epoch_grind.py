@@ -79,8 +79,10 @@ from simulator.reduced_real_determinism import (
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
+    _pt1_classify_table_layout,
     _pt1_missing_columns,
     _pt1_sql_projection,
+    _pt1_table_columns,
 )
 from simulator.interpolation_uncertainty import (
     DEFAULT_RANK_LIMIT as DEFAULT_INTERPOLATION_RANK_LIMIT,
@@ -1247,9 +1249,10 @@ def _seed_epoch_rejection(
 
 
 def _pt1_payload_columns(conn: sqlite3.Connection, table: str) -> list[str]:
-    columns = _sqlite_column_names(conn, table)
+    columns = list(_pt1_table_columns(conn, table, include_hidden=True))
     if not columns:
         raise ValueError(f"PT-1 payload table missing: {table}")
+    _pt1_classify_table_layout(columns)
     return columns
 
 
