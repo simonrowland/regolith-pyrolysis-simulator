@@ -48,6 +48,7 @@ PER_HOUR_KEYS = {
     "sink_stage_differs_from_designated",
     "crown_uncaptured_vented",
     "sink_peq_unavailable",
+    "sink_wall_pO2_unavailable",
     # Hourly energy split (electrical tracker + known evaporation enthalpy).
     "energy_electrical_plus_evaporation_kWh",
     "energy_electrical_kWh",

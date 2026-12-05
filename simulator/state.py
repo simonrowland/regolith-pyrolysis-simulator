@@ -1406,6 +1406,15 @@ class HourSnapshot:
     sink_peq_unavailable: List[Dict[str, Any]] = field(
         default_factory=list
     )
+    # Species whose oxide wall law refused because the wall pO2 was
+    # unavailable. Each row is the species, the published stage key
+    # (pumped_exhaust), and the detail that sink 0 is the
+    # pumped-exhaust bound and overstates that species' evaporation.
+    # Empty when every oxide had a known wall pO2. Not a degraded-path
+    # key. A known 0.0 is the crown zero-limit rows above, not this list.
+    sink_wall_pO2_unavailable: List[Dict[str, Any]] = field(
+        default_factory=list
+    )
 
 
 @dataclass

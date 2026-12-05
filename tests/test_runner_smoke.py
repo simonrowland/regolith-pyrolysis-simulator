@@ -1349,6 +1349,7 @@ PER_HOUR_KEYS = frozenset({
     "sink_stage_differs_from_designated",
     "crown_uncaptured_vented",
     "sink_peq_unavailable",
+    "sink_wall_pO2_unavailable",
 })
 PER_HOUR_OPTIONAL_KEYS = frozenset({
     "p_carrier_bar",

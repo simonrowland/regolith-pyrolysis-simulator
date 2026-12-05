@@ -1411,6 +1411,48 @@ def gate_dispatch_curve_notices(
                 )
     return notices
 
+
+def _crown_vent_rows_at_booked_rate(
+    rows: list[Mapping[str, Any]] | None,
+    *,
+    committed_kg_hr: Mapping[str, float],
+    molar_mass_kg_mol_by_species: Mapping[str, float],
+) -> list[dict[str, Any]]:
+    """Rewrite vent-row mol to the booked 1-hour debit.
+
+    The solve row is ``q_vent * 3600``, the undepleted Langmuir mol.
+    Inventory depletion then commits
+    ``committed / raw = -expm1(-k) / k`` of that rate over the 1-hour
+    tick. The ledger books the committed kilograms. The flag mol is
+    ``committed_kg_hr / M``, so the summed flag is the booked quantity.
+    A species whose commit is 0 keeps the row at mol 0. The solve row
+    itself is left as the balance mol; this rewrite is the hour flag.
+    """
+
+    rewritten: list[dict[str, Any]] = []
+    for row in list(rows or []):
+        if not isinstance(row, Mapping):
+            continue
+        updated = dict(row)
+        species = str(row.get("species") or "")
+        mass = molar_mass_kg_mol_by_species.get(species)
+        try:
+            committed = float(committed_kg_hr.get(species, 0.0) or 0.0)
+            mass_value = float(mass) if mass is not None else 0.0
+        except (TypeError, ValueError):
+            rewritten.append(updated)
+            continue
+        if (
+            math.isfinite(committed)
+            and committed >= 0.0
+            and math.isfinite(mass_value)
+            and mass_value > 0.0
+        ):
+            updated["mol"] = committed / mass_value
+        rewritten.append(updated)
+    return rewritten
+
+
 class EvaporationMixin:
     def _evaporation_bulk_partial_pressure_pa(self, species: str) -> float:
         """Return the current upstream, flux-balanced partial in Pa."""
@@ -1540,6 +1582,8 @@ class EvaporationMixin:
         )
         fresh_sink_rows: list[dict[str, Any]] = []
         fresh_peq_rows: list[dict[str, Any]] = []
+        fresh_zero_rows: list[dict[str, Any]] = []
+        fresh_wall_rows: list[dict[str, Any]] = []
 
         duct_sinks: dict[str, float] = {}
 
@@ -1597,6 +1641,16 @@ class EvaporationMixin:
                 for row in list(state.get('sink_peq_unavailable') or []):
                     if isinstance(row, Mapping):
                         fresh_peq_rows.append(dict(row))
+                for row in list(
+                    state.get('crown_wall_pO2_zero_limit') or []
+                ):
+                    if isinstance(row, Mapping):
+                        fresh_zero_rows.append(dict(row))
+                for row in list(
+                    state.get('sink_wall_pO2_unavailable') or []
+                ):
+                    if isinstance(row, Mapping):
+                        fresh_wall_rows.append(dict(row))
             return state
 
         try:
@@ -1721,6 +1775,48 @@ class EvaporationMixin:
                 diagnostic['sink_peq_unavailable'] = stamped_peq_rows
                 if 'sink_peq_unavailable' not in published_flags:
                     published_flags.append('sink_peq_unavailable')
+        if fresh_zero_rows:
+            diagnostic['crown_wall_pO2_zero_limit'] = fresh_zero_rows
+            if 'crown_wall_pO2_zero_limit' not in published_flags:
+                published_flags.append('crown_wall_pO2_zero_limit')
+        elif str(state.get('regime') or '') not in (
+            'crown_capture',
+            'carrier_balance',
+        ):
+            # Later duct samples pass the cached sinks and do not
+            # rebuild the zero-limit rows. Keep the first sample.
+            stamped_zero_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('crown_wall_pO2_zero_limit') or []
+                )
+                if isinstance(row, Mapping)
+                and str(row.get('species')) in species_ids
+            ]
+            if stamped_zero_rows:
+                diagnostic['crown_wall_pO2_zero_limit'] = stamped_zero_rows
+                if 'crown_wall_pO2_zero_limit' not in published_flags:
+                    published_flags.append('crown_wall_pO2_zero_limit')
+        if fresh_wall_rows:
+            diagnostic['sink_wall_pO2_unavailable'] = fresh_wall_rows
+            if 'sink_wall_pO2_unavailable' not in published_flags:
+                published_flags.append('sink_wall_pO2_unavailable')
+        elif str(state.get('regime') or '') not in (
+            'crown_capture',
+            'carrier_balance',
+        ):
+            stamped_wall_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('sink_wall_pO2_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+                and str(row.get('species')) in species_ids
+            ]
+            if stamped_wall_rows:
+                diagnostic['sink_wall_pO2_unavailable'] = stamped_wall_rows
+                if 'sink_wall_pO2_unavailable' not in published_flags:
+                    published_flags.append('sink_wall_pO2_unavailable')
         # The fixed-flux samples do not rerun the radiosity clip.
         # A crown republish keeps the vent rows and the clip flag
         # for species still in this flux. A duct hour does not.
@@ -2386,6 +2482,19 @@ class EvaporationMixin:
                 if isinstance(row, Mapping)
             ]
             if vent_rows:
+                # The solve mol is the undepleted Langmuir tick. The
+                # ledger books the depleted commit. The flag reports
+                # that booking: committed kg / M for the 1-hour tick.
+                vent_rows = _crown_vent_rows_at_booked_rate(
+                    vent_rows,
+                    committed_kg_hr=flux.species_kg_hr,
+                    molar_mass_kg_mol_by_species={
+                        str(record['species']): float(
+                            record['molar_mass_kg_mol']
+                        )
+                        for record in species_records
+                    },
+                )
                 stamped['crown_uncaptured_vented'] = vent_rows
                 if 'crown_uncaptured_vented' not in stamped_flags:
                     stamped_flags.append('crown_uncaptured_vented')
@@ -2412,6 +2521,28 @@ class EvaporationMixin:
                 stamped['sink_peq_unavailable'] = peq_rows
                 if 'sink_peq_unavailable' not in stamped_flags:
                     stamped_flags.append('sink_peq_unavailable')
+            zero_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('crown_wall_pO2_zero_limit') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if zero_rows:
+                stamped['crown_wall_pO2_zero_limit'] = zero_rows
+                if 'crown_wall_pO2_zero_limit' not in stamped_flags:
+                    stamped_flags.append('crown_wall_pO2_zero_limit')
+            wall_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_wall_pO2_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if wall_rows:
+                stamped['sink_wall_pO2_unavailable'] = wall_rows
+                if 'sink_wall_pO2_unavailable' not in stamped_flags:
+                    stamped_flags.append('sink_wall_pO2_unavailable')
             stamped['flags'] = stamped_flags
             self._surface_backpressure_diagnostic = stamped
             self._surface_backpressure_vector_for_flux(
@@ -2581,6 +2712,57 @@ class EvaporationMixin:
                     ])),
                     'sink_peq_unavailable': peq_rows,
                 }
+            zero_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('crown_wall_pO2_zero_limit') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if zero_rows:
+                conductance_state = {
+                    **conductance_state,
+                    'flags': list(dict.fromkeys([
+                        *list(conductance_state.get('flags') or []),
+                        'crown_wall_pO2_zero_limit',
+                    ])),
+                    'crown_wall_pO2_zero_limit': zero_rows,
+                }
+            wall_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_wall_pO2_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if wall_rows:
+                conductance_state = {
+                    **conductance_state,
+                    'flags': list(dict.fromkeys([
+                        *list(conductance_state.get('flags') or []),
+                        'sink_wall_pO2_unavailable',
+                    ])),
+                    'sink_wall_pO2_unavailable': wall_rows,
+                }
+        booked_vent_rows = _crown_vent_rows_at_booked_rate(
+            [
+                dict(row)
+                for row in list(
+                    conductance_state.get('crown_uncaptured_vented') or []
+                )
+                if isinstance(row, Mapping)
+            ],
+            committed_kg_hr=flux.species_kg_hr,
+            molar_mass_kg_mol_by_species={
+                str(record['species']): float(record['molar_mass_kg_mol'])
+                for record in species_records
+            },
+        )
+        if booked_vent_rows:
+            # Identity case: committed kg / M equals q_vent * 3600.
+            # A depleted commit is smaller. Either way the flag is
+            # the quantity the bleed books.
+            conductance_state['crown_uncaptured_vented'] = booked_vent_rows
         self._surface_backpressure_partials_Pa = full_partials
         self._stamp_surface_equilibrium_on_flux_diagnostic(
             full_partials,

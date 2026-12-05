@@ -140,6 +140,13 @@ CROWN_ALPHA = 1.0
 # uses. The hour flag names this token so the chosen stage is not
 # a blank string.
 PUMPED_EXHAUST_STAGE_KEY = "pumped_exhaust"
+# Sink 0 is the pumped-exhaust bound. Series
+# q = K C (P_eq - p_sink) / (K + C) is largest there, so this
+# species' evaporation is overstated. The hour row says so.
+SINK_WALL_PO2_UNAVAILABLE_DETAIL = (
+    "p_sink 0 is the pumped-exhaust bound and overstates this "
+    "species' evaporation"
+)
 # data/flowsheet.yaml mg_crown says "~550 K condenser". That prose is
 # not a certified setpoint. Used when the sentence cannot be read, and
 # still flagged when it can.
@@ -1014,6 +1021,90 @@ def _crown_species_vent_conductance_mol_s_Pa(
     )
 
 
+def _wall_saturation_refusal_reason(exc: BaseException) -> str:
+    """Reason on a wrapped wall-saturation refusal, or ``""``."""
+
+    reason = getattr(exc.__cause__, "reason", None)
+    if isinstance(reason, str) and reason:
+        return reason
+    text = str(exc)
+    marker = "reason="
+    if marker not in text:
+        return ""
+    return text.rsplit(marker, 1)[-1].strip()
+
+
+def _duct_wall_oxygen_partial_Pa(
+    melt: MeltState,
+    cover_partials_Pa: Mapping[str, float],
+) -> float | None:
+    """Commanded wall pO2 for the duct walk, in pascals.
+
+    Derivation. The cover map keeps a partial only when it is
+    strictly positive, so ``cover.get("O2")`` is None both when the
+    commanded cover is 0.0 Pa and when no oxygen partial was given.
+    The crown face and the liner do not share that collapse, and
+    neither does this walk.
+
+    Known value. A finite nonnegative ``melt.pO2_mbar``, including
+    0.0, is the commanded cover. The crown converts it by
+    mbar × 100 = Pa, the same factor ``surface_cover_partials_Pa``
+    uses, and the exact-zero wall limit runs only at
+    ``wall_pO2_Pa == 0.0``. An explicit cover ``O2`` entry, including
+    0.0, is that partial and is used as given. The crown face also
+    adds ``q_O2 / C_vent``, at most about 1e-12 Pa; this duct sink
+    does not. Co-evolved oxygen at the wall is b-588 and is not
+    this number.
+
+    Unavailable. ``None`` is not coerced to 0.0. A missing setpoint
+    or a non-numeric one is unavailable. A negative or non-finite
+    setpoint raises, the same rule as the crown face. With ``None``,
+    an oxide wall law that needs oxygen is refused for that species
+    only. ``p_sink = 0`` is the pumped-exhaust bound. Series
+    ``q = K C (P_eq - p_sink) / (K + C)`` is largest there, so the
+    flag overstates that species' evaporation. The hour completes.
+    An elemental species has no oxygen wall route, so its cold-end
+    Psat is unchanged.
+
+    Zero-limit split. At a known 0.0 the walk calls the crown's
+    existing short-circuit inside ``_crown_species_sink_pa``. A
+    release (ν_O2 < 0) is full capture at ``sys.float_info.min``.
+    A consume-only route is no capture at that stage and the walk
+    continues. The short-circuit's rows are published on the hour
+    as ``crown_wall_pO2_zero_limit``, the same rows the crown route
+    publishes.
+    """
+
+    if "O2" in cover_partials_Pa:
+        raw_cover = cover_partials_Pa["O2"]
+        try:
+            cover_pa = float(raw_cover)
+        except (TypeError, ValueError) as exc:
+            raise OverheadConfigurationError(
+                "cover pO2 must be finite and nonnegative"
+            ) from exc
+        if not math.isfinite(cover_pa) or cover_pa < 0.0:
+            raise OverheadConfigurationError(
+                "cover pO2 must be finite and nonnegative; "
+                f"got {raw_cover!r}"
+            )
+        return cover_pa
+    raw_setpoint = getattr(melt, "pO2_mbar", None)
+    if raw_setpoint is None:
+        return None
+    try:
+        commanded_mbar = float(raw_setpoint)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(commanded_mbar) or commanded_mbar < 0.0:
+        raise OverheadConfigurationError(
+            "cover pO2 must be finite and nonnegative; "
+            f"got {raw_setpoint!r}"
+        )
+    # 1 mbar = 100 Pa. 0.0 stays 0.0; it is not the unavailable case.
+    return commanded_mbar * 100.0
+
+
 def _duct_first_capturing_sink_pa(
     species: str,
     equilibrium_Pa: float,
@@ -1022,7 +1113,14 @@ def _duct_first_capturing_sink_pa(
     vapor_pressure_data: Mapping[str, Any] | None,
     wall_pO2_Pa: float | None,
     designated_stage_key: str | None,
-) -> tuple[float, str, dict[str, Any], list[str]]:
+) -> tuple[
+    float,
+    str,
+    dict[str, Any],
+    list[str],
+    list[dict[str, Any]],
+    dict[str, str] | None,
+]:
     """Cold-end Psat of the first stage that can condense this species.
 
     Derivation. The published stream partial is p = p_sink + q/C.
@@ -1046,20 +1144,30 @@ def _duct_first_capturing_sink_pa(
     2.7130573740671364e-08 Pa, which is below 0.03 Pa, so Na lands
     there. Fe does not stop on stage 0 when the melt partial is
     0.1 Pa: that cold-end Fe Psat is 1.1375418658242942 Pa. Stage 1
-    is 0.005457390890738079 Pa, so Fe still picks
+    is 0.005457390890738079 Pa. Before this walk, stage 1 stored no
+    stage_key, so Fe's duct sink was 0. Stage 1 is a new value,
     stage_1_fe_condenser. A melt partial above the stage-0 Psat
     would pick the hot duct. The stage-1 result is the band below
     that Psat. 1500 C is the melt hour, not a stage temperature.
 
-    Oxide wall laws. ``_crown_species_sink_pa`` is the crown's wall
-    path. A positive cover pO2 is passed through. A missing cover
-    passes None, the flagged pO2-free route, not a silent 0 and not
-    the exact-zero consume short circuit. +inf and a consume-only
-    zero-pO2 limit are no capture at that stage, so the walk
-    continues. A true saturation refusal skips that stage too, so a
-    later stage can still capture. The designated stage's refusal
-    is raised only when no stage captures, which is the failure the
-    designated-stage call raises today.
+    Oxide wall laws. The walk is given the same wall pO2 the liner
+    and the crown face use for this hour. A known 0.0 stays 0.0,
+    including a cover the builder dropped because it was not
+    positive. That value calls the crown's existing exact-zero
+    limit inside ``_crown_species_sink_pa``. A release
+    (nu_O2 < 0) is full capture at ``sys.float_info.min`` and the
+    short-circuit's rows are returned for the hour as
+    ``crown_wall_pO2_zero_limit``. A consume-only route is no
+    capture at that stage and the walk continues. +inf is the same
+    no-capture continuation. An unavailable pO2 is not coerced to
+    0.0. A wall law that needs oxygen then refuses that species
+    only: p_sink = 0 on ``pumped_exhaust``. That bound is the
+    highest series flux, so the flag overstates that species'
+    evaporation, and the hour completes. Other saturation refusals
+    still skip the stage. The designated stage's refusal is raised
+    only when no stage captures. An elemental species has no oxygen
+    wall route, so its cold-end Psat is unchanged. Co-evolved
+    oxygen at the wall is b-588 and is not this partial.
     """
 
     from simulator.condensation import _stage_cold_end_temperature_K
@@ -1068,6 +1176,9 @@ def _duct_first_capturing_sink_pa(
     designated_refusal: OverheadConfigurationError | None = None
     last_extrapolations: dict[str, Any] = {}
     last_warnings: list[str] = []
+    # One list for every stage. A no-capture stage records its row
+    # and the walk continues; the capturing stage's rows stay too.
+    zero_limits: list[dict[str, Any]] = []
     for stage in stages:
         key = stage_key_for_stage(
             stage,
@@ -1076,7 +1187,6 @@ def _duct_first_capturing_sink_pa(
         temperature_K = _stage_cold_end_temperature_K(stage)
         extrapolations: dict[str, Any] = {}
         warnings: list[str] = []
-        zero_limits: list[dict[str, Any]] = []
         try:
             pressure = _crown_species_sink_pa(
                 species,
@@ -1084,12 +1194,27 @@ def _duct_first_capturing_sink_pa(
                 vapor_pressure_data=vapor_pressure_data,
                 extrapolations=extrapolations,
                 extrapolation_warnings=warnings,
-                # None is the pO2-free route. 0.0 would take the
-                # exact-zero consume/release short circuit.
+                # Known 0.0 takes the crown exact-zero limit. None is
+                # unavailable: the wall law refuses this species only.
                 wall_pO2_Pa=wall_pO2_Pa,
                 zero_limits=zero_limits,
             )
         except OverheadConfigurationError as exc:
+            if _wall_saturation_refusal_reason(exc) == "wall_pO2_required":
+                # Do not try a later stage and do not re-raise. The
+                # hour keeps every other species.
+                return (
+                    0.0,
+                    PUMPED_EXHAUST_STAGE_KEY,
+                    {},
+                    [],
+                    zero_limits,
+                    {
+                        "species": species,
+                        "chosen_stage_key": PUMPED_EXHAUST_STAGE_KEY,
+                        "detail": SINK_WALL_PO2_UNAVAILABLE_DETAIL,
+                    },
+                )
             if designated_stage_key is not None and key == designated_stage_key:
                 designated_refusal = exc
             continue
@@ -1104,7 +1229,14 @@ def _duct_first_capturing_sink_pa(
         last_extrapolations = extrapolations
         last_warnings = warnings
         if saturation_Pa < equilibrium_Pa:
-            return saturation_Pa, key, extrapolations, warnings
+            return (
+                saturation_Pa,
+                key,
+                extrapolations,
+                warnings,
+                zero_limits,
+                None,
+            )
     if designated_refusal is not None:
         raise designated_refusal
     return (
@@ -1112,6 +1244,8 @@ def _duct_first_capturing_sink_pa(
         PUMPED_EXHAUST_STAGE_KEY,
         last_extrapolations,
         last_warnings,
+        zero_limits,
+        None,
     )
 
 
@@ -2914,11 +3048,14 @@ class OverheadGasModel:
 
         The published partial is q_vent / C_vent. The cold train sees
         a stream below every stage Psat and does not condense it.
-        mol on the row is q_vent * 3600, the moles of one 1-hour
-        tick. The bleed books that mass to ``terminal.offgas``, the
-        non-O2 credit of OVERHEAD_BLEED. O2 stays on its own vent
-        account. K is the interface conductance already on the
-        radiosity term, A / (r_interface * M).
+        mol on the row is q_vent * 3600, the undepleted moles of one
+        1-hour tick. The hour flag is rewritten at stamp time to the
+        booked mol, committed kilograms over molar mass. This solve
+        row stays the balance mol. The bleed books the committed
+        mass to ``terminal.offgas``, the non-O2 credit of
+        OVERHEAD_BLEED. O2 stays on its own vent account. K is the
+        interface conductance already on the radiosity term,
+        A / (r_interface * M).
         """
 
         molar_mass_kg_mol = float(record["molar_mass_kg_mol"])
@@ -4391,6 +4528,11 @@ class OverheadGasModel:
         # Species whose P_eq was not a usable number. The row names the
         # species and the stage key that was actually published.
         sink_peq_unavailable_rows: list[dict[str, str]] = []
+        # Oxide hours at a known 0.0 publish the crown's existing
+        # zero-limit rows. An unavailable wall pO2 is one species,
+        # sink 0, and never an hour abort.
+        duct_zero_limits: list[dict[str, Any]] = []
+        sink_wall_pO2_unavailable_rows: list[dict[str, str]] = []
         supplied_sinks = dict(sink_pressures_Pa or {})
         declared_conductances = dict(
             declared_escape_conductance_mol_s_Pa or {}
@@ -4401,9 +4543,12 @@ class OverheadGasModel:
             if getattr(stage, 'stage_key', '')
         }
         ordered_stages = sorted(train.active_stages, key=stage_visit_key)
-        # Positive cover oxygen only. The cover map already dropped
-        # non-positive values. Absent means the pO2-free wall route.
-        wall_pO2_Pa = cover.get("O2")
+        # The filtered cover drops a non-positive partial, so a known
+        # 0.0 and a missing setpoint would both arrive as None. Read
+        # the commanded value. 0.0 stays 0.0. None stays unavailable.
+        wall_pO2_Pa = _duct_wall_oxygen_partial_Pa(
+            melt, cover_partials_Pa,
+        )
         equilibrium_by_species: dict[str, float] | None
         if equilibrium_pressures_Pa is None:
             equilibrium_by_species = None
@@ -4453,6 +4598,8 @@ class OverheadGasModel:
                     chosen_key,
                     stage_extrapolations,
                     stage_warnings,
+                    stage_zero_limits,
+                    wall_unavailable,
                 ) = _duct_first_capturing_sink_pa(
                     species,
                     equilibrium_by_species[species],
@@ -4463,6 +4610,14 @@ class OverheadGasModel:
                         str(designated) if designated else None
                     ),
                 )
+                duct_zero_limits.extend(stage_zero_limits)
+                if wall_unavailable is not None:
+                    # This species only. Do not record a stage change:
+                    # the published key is the pumped-exhaust bound,
+                    # not a condenser the walk selected.
+                    sinks[species] = 0.0
+                    sink_wall_pO2_unavailable_rows.append(wall_unavailable)
+                    continue
                 sinks[species] = max(0.0, float(captured_sink_Pa))
                 if stage_extrapolations:
                     sink_extrapolations_by_species.update(stage_extrapolations)
@@ -4550,6 +4705,10 @@ class OverheadGasModel:
                 flags.append('sink_stage_differs_from_designated')
             if sink_peq_unavailable_rows:
                 flags.append('sink_peq_unavailable')
+            if duct_zero_limits:
+                flags.append('crown_wall_pO2_zero_limit')
+            if sink_wall_pO2_unavailable_rows:
+                flags.append('sink_wall_pO2_unavailable')
             return {
                 'partial_pressures_Pa': {},
                 'sink_pressures_Pa': sinks,
@@ -4557,6 +4716,8 @@ class OverheadGasModel:
                 'sink_extrapolation_warnings': sink_extrapolation_warnings,
                 'sink_stage_differs_from_designated': sink_stage_rows,
                 'sink_peq_unavailable': sink_peq_unavailable_rows,
+                'crown_wall_pO2_zero_limit': duct_zero_limits,
+                'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
                 'conductance_mol_s_Pa': {},
                 'regime': 'unavailable',
                 'knudsen_number': None,
@@ -4605,6 +4766,10 @@ class OverheadGasModel:
             flags.append('sink_stage_differs_from_designated')
         if sink_peq_unavailable_rows:
             flags.append('sink_peq_unavailable')
+        if duct_zero_limits:
+            flags.append('crown_wall_pO2_zero_limit')
+        if sink_wall_pO2_unavailable_rows:
+            flags.append('sink_wall_pO2_unavailable')
         mean_pressure_Pa = max(
             1.0e-12,
             upstream_total_guess_Pa,
@@ -4701,6 +4866,8 @@ class OverheadGasModel:
                     'sink_extrapolation_warnings': sink_extrapolation_warnings,
                     'sink_stage_differs_from_designated': sink_stage_rows,
                     'sink_peq_unavailable': sink_peq_unavailable_rows,
+                    'crown_wall_pO2_zero_limit': duct_zero_limits,
+                    'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
                     'conductance_mol_s_Pa': conductances,
                     'regime': regime.value,
                     'knudsen_number': knudsen_number,
@@ -4719,6 +4886,8 @@ class OverheadGasModel:
             'sink_extrapolation_warnings': sink_extrapolation_warnings,
             'sink_stage_differs_from_designated': sink_stage_rows,
             'sink_peq_unavailable': sink_peq_unavailable_rows,
+            'crown_wall_pO2_zero_limit': duct_zero_limits,
+            'sink_wall_pO2_unavailable': sink_wall_pO2_unavailable_rows,
             'conductance_mol_s_Pa': conductances,
             'regime': regime.value,
             'knudsen_number': knudsen_number,

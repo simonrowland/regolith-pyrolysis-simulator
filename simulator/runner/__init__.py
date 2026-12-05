@@ -2848,6 +2848,11 @@ def build_per_hour_summary(
     * ``sink_peq_unavailable``: species whose duct P_eq was missing.
       Each row names the species and the stage key that was published.
       Not a degraded-path key.
+    * ``sink_wall_pO2_unavailable``: species whose oxide wall law
+      refused because the wall pO2 was unavailable. Each row names
+      the species, the published stage key (``pumped_exhaust``), and
+      the detail that sink 0 is the pumped-exhaust bound and
+      overstates that species' evaporation. Not a degraded-path key.
     """
 
     # 0.5.3 Phase C milestone review P1 (codex 2026-05-28): the per-hour
@@ -3024,6 +3029,9 @@ def build_per_hour_summary(
         ),
         "sink_peq_unavailable": _json_safe(
             list(getattr(snapshot, "sink_peq_unavailable", ()) or ())
+        ),
+        "sink_wall_pO2_unavailable": _json_safe(
+            list(getattr(snapshot, "sink_wall_pO2_unavailable", ()) or ())
         ),
         **_evap_plane_selectivity_observables(snapshot),
         **_redox_source_breakdown_observables(snapshot),
