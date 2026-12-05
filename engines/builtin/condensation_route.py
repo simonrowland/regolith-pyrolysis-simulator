@@ -650,9 +650,18 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
             ordinary_mol = max(
                 0.0, condensed_product_mol.get(species, 0.0) - reactive_mol
             )
-            if ordinary_mol > 0.0:
+            ordinary_kg = ordinary_mol * vapor_molar_mass
+            if ordinary_kg > EMPTY_KG_TOLERANCE:
                 condensed_product_mol[species] = ordinary_mol
             else:
+                # Premise: the accepted reactive extent is fixed by the
+                # reserved O2 debit, so an unreacted vapor remainder may be a
+                # positive rounding residual. Algebra: mol vapor * kg/mol is
+                # kg; at or below the MaterialLot floor that residual cannot
+                # form a product lot. Omitting its product row lets the
+                # source debit below be reconstructed from the committed
+                # oxide atoms, leaving the unreacted vapor in overhead instead
+                # of rolling back the whole O2-limited reaction.
                 condensed_product_mol.pop(species, None)
             condensed_product_mol[oxide] = (
                 condensed_product_mol.get(oxide, 0.0) + oxide_mol
