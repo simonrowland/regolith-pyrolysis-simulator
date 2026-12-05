@@ -1765,7 +1765,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-001.yaml
         record: Zr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-001
@@ -1959,7 +1964,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-001.yaml
         record: Zr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-001
@@ -2447,7 +2457,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-001.yaml
         record: Zr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-001
@@ -2641,7 +2656,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-001.yaml
         record: Zr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-001
@@ -3129,7 +3149,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-001.yaml
         record: Zr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-001
@@ -3323,7 +3348,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-001.yaml
         record: Zr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-001
@@ -6727,7 +6757,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-003.yaml
         record: Zr-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-003
@@ -7207,7 +7242,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-003.yaml
         record: Zr-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-003
@@ -7685,7 +7725,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-003.yaml
         record: Zr-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-003
@@ -9007,7 +9052,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-004
@@ -9197,7 +9247,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-004
@@ -9671,7 +9726,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-004
@@ -9861,7 +9921,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-004
@@ -10333,7 +10398,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-004
@@ -10523,7 +10593,12 @@ observations:
   admission:
     status: pending
     reason: source does not state admission_status
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-004
@@ -12513,7 +12588,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-005.yaml
         record: Zr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-005
@@ -12707,7 +12787,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-005.yaml
         record: Zr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-005
@@ -13201,7 +13286,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-005.yaml
         record: Zr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-005
@@ -13395,7 +13485,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-005.yaml
         record: Zr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-005
@@ -13887,7 +13982,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-005.yaml
         record: Zr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-005
@@ -14081,7 +14181,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-005.yaml
         record: Zr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-005
@@ -15473,7 +15578,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-006.yaml
         record: Zr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-006
@@ -15667,7 +15777,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-006.yaml
         record: Zr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-006
@@ -16171,7 +16286,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-006.yaml
         record: Zr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-006
@@ -16365,7 +16485,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-006.yaml
         record: Zr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-006
@@ -16869,7 +16994,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-006.yaml
         record: Zr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-006
@@ -17063,7 +17193,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-006.yaml
         record: Zr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-006
@@ -18264,7 +18399,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-007.yaml
         record: Zr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-007
@@ -18458,7 +18598,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-007.yaml
         record: Zr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-007
@@ -18954,7 +19099,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-007.yaml
         record: Zr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-007
@@ -19148,7 +19298,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-007.yaml
         record: Zr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-007
@@ -19646,7 +19801,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-007.yaml
         record: Zr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-007
@@ -19840,7 +20000,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-007.yaml
         record: Zr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-007
@@ -21035,7 +21200,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-008.yaml
         record: Zr-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-008
@@ -21229,7 +21399,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-008.yaml
         record: Zr-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-008
@@ -21725,7 +21900,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-008.yaml
         record: Zr-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-008
@@ -21919,7 +22099,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-008.yaml
         record: Zr-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-008
@@ -22417,7 +22602,12 @@ observations:
           rows 16 and 28 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-008.yaml
         record: Zr-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=2125.000; |T-Ttrans|=25.000 K; within 25 K
+    origin: Zr-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-008
@@ -22611,7 +22801,12 @@ observations:
           rows 28 and 56 bracket series T'
         source_path: data/literature/compilations/janaf/tables/Zr-008.yaml
         record: Zr-008
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Zr; transition_K=4702.633; |T-Ttrans|=2.633 K; within 25 K
+    origin: Zr-008 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Zr-008

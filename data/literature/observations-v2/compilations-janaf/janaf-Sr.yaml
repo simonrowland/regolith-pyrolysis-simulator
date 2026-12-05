@@ -1976,7 +1976,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-001.yaml
         record: Sr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-001
@@ -2284,7 +2289,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-001.yaml
         record: Sr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-001
@@ -2658,7 +2668,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-001.yaml
         record: Sr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-001
@@ -2966,7 +2981,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-001.yaml
         record: Sr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-001
@@ -3340,7 +3360,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-001.yaml
         record: Sr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-001
@@ -3648,7 +3673,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-001.yaml
         record: Sr-001
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-001 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-001
@@ -5140,7 +5170,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-002.yaml
         record: Sr-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-002
@@ -5602,7 +5637,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-002.yaml
         record: Sr-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-002
@@ -6066,7 +6106,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-002.yaml
         record: Sr-002
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-002 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-002
@@ -7330,7 +7375,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-003.yaml
         record: Sr-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-003
@@ -7782,7 +7832,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-003.yaml
         record: Sr-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-003
@@ -8236,7 +8291,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-003.yaml
         record: Sr-003
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-003 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-003
@@ -9394,7 +9454,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-004.yaml
         record: Sr-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-004
@@ -9550,7 +9615,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-004.yaml
         record: Sr-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-004
@@ -10174,7 +10244,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-004.yaml
         record: Sr-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-004
@@ -10644,7 +10719,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-004.yaml
         record: Sr-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-004
@@ -10800,7 +10880,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-004.yaml
         record: Sr-004
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-004 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-004
@@ -12382,7 +12467,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-005.yaml
         record: Sr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-005
@@ -12694,7 +12784,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-005.yaml
         record: Sr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-005
@@ -13328,7 +13423,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-005.yaml
         record: Sr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-005
@@ -13652,7 +13752,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-005.yaml
         record: Sr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-005
@@ -13964,7 +14069,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-005.yaml
         record: Sr-005
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-005 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-005
@@ -15392,7 +15502,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-006.yaml
         record: Sr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-006
@@ -15560,7 +15675,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-006.yaml
         record: Sr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-006
@@ -16090,7 +16210,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-006.yaml
         record: Sr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-006
@@ -16258,7 +16383,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-006.yaml
         record: Sr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-006
@@ -16788,7 +16918,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-006.yaml
         record: Sr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-006
@@ -16954,7 +17089,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-006.yaml
         record: Sr-006
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-006 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-006
@@ -18183,7 +18323,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-007.yaml
         record: Sr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-007
@@ -18343,7 +18488,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-007.yaml
         record: Sr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fG
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-007
@@ -18873,7 +19023,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-007.yaml
         record: Sr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-007
@@ -19035,7 +19190,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-007.yaml
         record: Sr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - delta_fH
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-007
@@ -19565,7 +19725,12 @@ observations:
           row 25 brackets lower series T'
         source_path: data/literature/compilations/janaf/tables/Sr-007.yaml
         record: Sr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=1685.492; |T-Ttrans|=14.508 K; within 25 K
+    origin: Sr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-007
@@ -19725,7 +19890,12 @@ observations:
           row 13 brackets upper series T'
         source_path: data/literature/compilations/janaf/tables/Sr-007.yaml
         record: Sr-007
-  notices: []
+  notices:
+  - kind: engine_model_caveat
+    affected_quantities:
+    - log10_Kf
+    reason: near_reference_transition; element=Sr; transition_K=820.000; |T-Ttrans|=20.000 K; within 25 K
+    origin: Sr-007 formation reference schedule
   source_id: nist-janaf-4th
   locator:
     table: Sr-007
