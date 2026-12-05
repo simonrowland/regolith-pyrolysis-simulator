@@ -24,7 +24,7 @@ import time
 import warnings
 from collections import Counter, defaultdict
 from dataclasses import dataclass, field, replace
-from decimal import Decimal, InvalidOperation, ROUND_FLOOR
+from decimal import Decimal, InvalidOperation, ROUND_FLOOR, localcontext
 from fractions import Fraction
 from functools import lru_cache, partial
 from pathlib import Path
@@ -203,6 +203,7 @@ from simulator.battery.migrate import (
 from simulator.battery.redox_fields import FERRIC_FRACTION_FIELDS
 from simulator.battery.method_class_bands import select_method_class_band
 from simulator.battery.records import (
+    Admission,
     composition_proxy_notice,
     INITIAL_CHARGE_ONLY_PROXY_FLAG,
     INITIAL_CHARGE_ONLY_PROXY_NOTICE,
@@ -217,6 +218,7 @@ from simulator.battery.records import (
     Execution,
     Experiment,
     Located,
+    Locator,
     Notice,
     Observation,
     Residual,
@@ -19606,6 +19608,11 @@ def load_score_context(
             extract_review[source_id] = (
                 None if doc.get("review_status") is None else str(doc.get("review_status"))
             )
+    preset_experiments, preset_observations = _eliezer_howald_figure1_scoring_preset(
+        root, works=works, experiments=experiments, tokens=tokens
+    )
+    experiments = {**experiments, **preset_experiments}
+    observations = {**observations, **preset_observations}
     return ScoreContext(
         works=works,
         experiments=experiments,
@@ -26149,3 +26156,237 @@ def status_diff_rows(
                 }
             )
     return diffs, unmapped
+
+
+_ELIEZER_HOWALD_1978_SOURCE_ID = (
+    "eliezer-howald-1978-potassium-silicate-vapor-pressure"
+)
+_ELIEZER_FIGURE1_DEFAULT_LOG_BASE = "log10"
+_ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT = "atm"
+_ELIEZER_FIGURE1_CONTEXT_PREFIX = "eliezer_howald_1978_figure1_point"
+
+
+def _eliezer_figure1_pressure_pa(log_p: Decimal) -> Decimal:
+    """Convert the d-460 score-time default for Figure 1 into canonical Pa."""
+
+    if _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT != "atm":
+        raise ValueError("unsupported Eliezer Figure 1 pressure-unit default")
+    with localcontext() as context:
+        context.prec = 28
+        if _ELIEZER_FIGURE1_DEFAULT_LOG_BASE == "log10":
+            pressure_atm = (Decimal(10).ln() * log_p).exp()
+        elif _ELIEZER_FIGURE1_DEFAULT_LOG_BASE == "ln":
+            pressure_atm = log_p.exp()
+        else:
+            raise ValueError("unsupported Eliezer Figure 1 log-base default")
+        return pressure_atm * ATM_PA_DECIMAL
+
+
+def _eliezer_howald_figure1_scoring_preset(
+    root: Path,
+    *,
+    works: Mapping[str, Work],
+    experiments: Mapping[str, Experiment],
+    tokens: tuple[str, ...] | None,
+) -> tuple[dict[str, Experiment], dict[str, Observation]]:
+    """Lift only the 1978 Figure 1 reads into transient score-time records."""
+
+    source_id = _ELIEZER_HOWALD_1978_SOURCE_ID
+    if not observation_matches_source_tokens(source_id, source_id, tokens):
+        return {}, {}
+    extract_path = (
+        root
+        / "data"
+        / "literature"
+        / "extracts"
+        / f"{source_id}.yaml"
+    )
+    if not extract_path.is_file():
+        return {}, {}
+    document = load_yaml(extract_path)
+    species = document.get("species") if isinstance(document, Mapping) else None
+    potassium = species.get("K") if isinstance(species, Mapping) else None
+    raw_context = potassium.get("context") if isinstance(potassium, Mapping) else None
+    rows = tuple(
+        row
+        for row in (raw_context or ())
+        if isinstance(row, Mapping)
+        and row.get("type") == "figure_read_point"
+        and str(row.get("observation_id") or "").startswith(
+            _ELIEZER_FIGURE1_CONTEXT_PREFIX
+        )
+    )
+    if len(rows) != 11:
+        raise ValueError(
+            f"expected 11 Eliezer Figure 1 point reads, found {len(rows)}"
+        )
+
+    source_work = next(
+        (work for work in works.values() if source_id in work.source_ids), None
+    )
+    if source_work is None:
+        raise ValueError("Eliezer Figure 1 scoring preset has no source work")
+    source_experiment = next(
+        (
+            experiment
+            for experiment in experiments.values()
+            if experiment.work_id == source_work.work_id
+        ),
+        None,
+    )
+    if source_experiment is None:
+        raise ValueError("Eliezer Figure 1 scoring preset has no source experiment")
+
+    method_locator = Locator(
+        page=2,
+        pdf_page_index=1,
+        published_page=1022,
+        section="Potassium vapor pressure measurements",
+    )
+    figure_experiment_id = f"{source_id}::score::figure1"
+    # The source reports equilibrium potassium vapor pressures from a melt.
+    # STATIC_EQUILIBRIUM is the existing vapour-rail method token for that
+    # thermodynamic comparison; the source apparatus remains otherwise unknown.
+    figure_experiment = replace(
+        source_experiment,
+        experiment_id=figure_experiment_id,
+        method=State.of(MethodToken.STATIC_EQUILIBRIUM),
+        conditions={
+            "temperature_K": Located(
+                State.unknown("each Figure 1 point has its own 10^4/T read"),
+                locator=method_locator,
+            )
+        },
+        locator=method_locator,
+    )
+
+    corpus_locator = (
+        "text/eliezer-howald-1978-potassium-silicate-vapor-pressure/"
+        "pdftotext-layout.txt:93-97 (PDF p. 2, published p. 1022, "
+        "Potassium vapor pressure measurements)"
+    )
+    # Corpus methods locator: the paper says Plante equilibrium vapor
+    # pressures calibrate the cells (text lines 93-97, above). Figure 1 only
+    # says “log p”; Table I's separate “ln P vs 1/T” enthalpy fit does not
+    # assign the Figure 1 axis base. Under d-460, score that unprinted axis as
+    # log10(p / 1 atm). For y=log10(p/atm), p[Pa] = 101325 Pa/atm * 10**y atm;
+    # atm cancels. At y=-3.98 this is 10.610030 Pa. The x axis gives
+    # 10^4 K/T, so T = 10000 K / x; x=5.33 gives 1876.17 K.
+    reason = (
+        "figure_only: unprinted in source; default per d-460; "
+        "defaulted fields=unit, log base; "
+        f"defaults=pressure unit {_ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT}, "
+        f"logarithm base {_ELIEZER_FIGURE1_DEFAULT_LOG_BASE}; "
+        "authority=extrapolated; "
+        f"Plante calibration basis; source locator={corpus_locator}"
+    )
+
+    score_observations: dict[str, Observation] = {}
+    for raw in rows:
+        raw_id = str(raw["observation_id"])
+        values = raw.get("values")
+        locator_payload = raw.get("locator")
+        if not isinstance(values, Mapping) or not isinstance(locator_payload, Mapping):
+            raise ValueError(f"malformed Eliezer Figure 1 context row {raw_id}")
+        if (
+            values.get("pressure_unit_as_printed") != "not stated"
+            or values.get("logarithm_base_as_printed") != "not stated"
+        ):
+            raise ValueError(f"Figure 1 prints a unit or log base for {raw_id}")
+        locator = Locator(**locator_payload)
+        log_p = as_decimal(values["log_p_as_printed"])
+        ten4_over_t = as_decimal(values["ten4_over_T_as_printed"])
+        if ten4_over_t <= 0:
+            raise ValueError(f"invalid 10^4/T axis read for {raw_id}")
+        temperature = Decimal(10000) / ten4_over_t
+        composition_text = str(values["composition_as_printed"])
+        composition_match = re.search(
+            r"X_KO0\.5\s*=\s*([0-9]+(?:\.[0-9]+)?)", composition_text
+        )
+        if composition_match is None:
+            raise ValueError(f"missing printed composition for {raw_id}")
+        x_ko05 = Decimal(composition_match.group(1))
+        composition = Composition(
+            basis="printed_mole_fraction",
+            components=(("KO0.5", x_ko05), ("SiO2", Decimal(1) - x_ko05)),
+            amount_basis=AmountBasis.MOLE_FRACTION,
+        )
+        uncertainty_text = str(values["digitisation_uncertainty"])
+        uncertainty_match = re.fullmatch(
+            r"\s*±\s*([0-9]+(?:\.[0-9]+)?)\s+log p;\s*"
+            r"±\s*([0-9]+(?:\.[0-9]+)?)\s+in 10\^4/T\s*",
+            uncertainty_text,
+        )
+        if uncertainty_match is None:
+            raise ValueError(f"unrecognized figure-read tolerance for {raw_id}")
+        log_p_tolerance = Decimal(uncertainty_match.group(1))
+        ten4_over_t_tolerance = Decimal(uncertainty_match.group(2))
+        fO2_unknown = State.unknown(
+            "oxygen fugacity is not stated for the vapor-pressure measurement"
+        )
+        total_pressure_unknown = State.unknown(
+            "total pressure is not stated for the vapor-pressure measurement"
+        )
+        identity = Identity(
+            quantity=Quantity.P_PARTIAL,
+            species=Species("K", Phase.G),
+            temperature_K=State.of(temperature),
+            composition=State.of(composition),
+            fO2_Pa=fO2_unknown,
+            total_pressure_Pa=total_pressure_unknown,
+        )
+        observation_id = f"{source_id}::score::{raw_id}"
+        default_notice = Notice(
+            kind=NoticeKind.FIGURE_ONLY,
+            affected_quantities=(Quantity.P_PARTIAL,),
+            reason=reason,
+            origin=observation_id,
+            authority=Authority.EXTRAPOLATED,
+        )
+        score_observations[observation_id] = Observation(
+            observation_id=observation_id,
+            experiment_id=figure_experiment_id,
+            identity=identity,
+            value=Value.point_of(_eliezer_figure1_pressure_pa(log_p)),
+            uncertainty=Uncertainty(
+                kind=UncertaintyKind.PRINTED,
+                verbatim={
+                    "value": str(log_p_tolerance),
+                    "units": "dex",
+                    "scope": "each figure-read point",
+                    "as_printed": uncertainty_text,
+                    "confidence_level": "not_stated",
+                },
+            ),
+            evidence=Evidence(
+                class_=State.of(EvidenceClass.FIGURE_ONLY),
+                original_method_class="figure_read",
+                attribution=source_id,
+            ),
+            admission=Admission(
+                status=AdmissionStatus.ADMITTED,
+                reason="score-time preset for the Figure 1 open-circle read",
+            ),
+            notices=(default_notice,),
+            source_id=source_id,
+            locator=locator,
+            read_from=f"pdf:{source_id}",
+            point_conditions={
+                "temperature_K": Located(State.of(temperature), locator=locator),
+                "composition": Located(State.of(composition), locator=locator),
+                "fO2_Pa": Located(fO2_unknown, locator=method_locator),
+                "total_pressure_Pa": Located(
+                    total_pressure_unknown, locator=method_locator
+                ),
+            },
+            authority=Authority.EXTRAPOLATED,
+            provenance={
+                "score_preset": "eliezer_howald_1978_figure1",
+                "source_context_id": raw_id,
+                "defaulted_fields": ("unit", "log base"),
+                "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
+                "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
+                "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
+            },
+        )
+    return {figure_experiment_id: figure_experiment}, score_observations

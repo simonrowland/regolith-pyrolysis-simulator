@@ -1,21 +1,33 @@
 from __future__ import annotations
 
+from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
 from unittest.mock import patch
 
+import pytest
 import yaml
 
 import simulator.battery.migrate as migrate_module
+import simulator.battery.score as score_module
 from simulator.battery.enums import (
     AdmissionStatus,
+    Authority,
+    Engine,
     EvidenceClass,
+    ExecutionState,
+    Fo2Mode,
+    NoticeKind,
     Phase,
     QUANTITY_UNITS,
     Quantity,
     ReferenceStateConvention,
+    Rail,
     ValueKind,
 )
+from simulator.battery.identity import quantity_token
+from simulator.battery.records import Execution, State
+from simulator.battery.score import EnginePrediction, compile_residual
 from tests.battery.test_migrate import assert_extract_source_mutation_fails
 from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
@@ -56,6 +68,54 @@ def _migrated():
         if row.source_id == SID
     }
     return doc, rows, migrator
+
+
+def _scored_figure1_points(context):
+    return tuple(
+        sorted(
+            (
+                row
+                for row in context.observations.values()
+                if row.source_id == SID
+                and isinstance(row.provenance, dict)
+                and row.provenance.get("score_preset")
+                == "eliezer_howald_1978_figure1"
+                and quantity_token(row.identity) is Quantity.P_PARTIAL
+            ),
+            key=lambda row: row.observation_id,
+        )
+    )
+
+
+def _figure1_numeric_prediction(row, predicted_pa):
+    ladder_notice = score_module.Notice(
+        kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+        affected_quantities=(Quantity.P_PARTIAL,),
+        reason="fo2_tier=4; route=intrinsic_melt_fO2; borrowed",
+        origin="fo2_ladder",
+        authority=Authority.BRIDGE,
+        fo2_mode=Fo2Mode.SHARED_LADDER,
+    )
+    return EnginePrediction(
+        engine=Engine.INTERNAL_ANALYTICAL,
+        channel="internal-analytical",
+        execution=Execution(
+            state=ExecutionState.PRODUCED,
+            call_evidence="figure1 numeric-path pin",
+        ),
+        value=predicted_pa,
+        unit="Pa",
+        authority=Authority.BRIDGE,
+        notices=(ladder_notice,),
+        coefficient_sources=score_module.ENGINE_COEFFICIENT_SOURCES[
+            Engine.INTERNAL_ANALYTICAL
+        ],
+        lineage_complete=True,
+        identity=replace(
+            row.identity,
+            fO2_Pa=State.of(Decimal("1e-4")),
+        ),
+    )
 
 
 def test_eliezer_howald_source_cells_and_render_pins():
@@ -478,3 +538,118 @@ def test_interior_activity_mutation_fails(tmp_path, monkeypatch):
         monkeypatch=monkeypatch,
         assertion=test_eliezer_howald_source_cells_and_render_pins,
     )
+
+
+_FIGURE1_POINT01_MEASURED_PA = Decimal("10.61003001312573952282906682")
+_FIGURE1_POINT01_RESIDUAL_DEX = Decimal("-0.02571661241373064")
+
+
+def _assert_figure1_point01_numeric_pin(row, residual, candidate):
+    assert candidate is not None
+    assert quantity_token(row.identity) is Quantity.P_PARTIAL
+    assert row.identity.temperature_K.value == Decimal(
+        "1876.172607879924953095684803"
+    )
+    assert row.value.point == _FIGURE1_POINT01_MEASURED_PA
+    assert candidate.value.point == Decimal("10")
+    assert residual.numeric is not None
+    assert residual.numeric.value == _FIGURE1_POINT01_RESIDUAL_DEX
+
+
+def test_eliezer_figure1_score_preset_produces_flagged_numeric_residuals():
+    context = score_module.load_score_context(ROOT, sources=(SID,))
+    rows = _scored_figure1_points(context)
+
+    assert len(rows) == 11
+    point01 = None
+    for row in rows:
+        assert quantity_token(row.identity) is Quantity.P_PARTIAL
+        assert row.identity.species.formula == "K"
+        assert row.identity.species.phase.value is Phase.G
+        assert row.uncertainty.kind.value == "printed"
+        assert row.provenance["defaulted_fields"] == ("unit", "log base")
+        predicted_pa = (
+            Decimal("10")
+            if row.provenance["source_context_id"].endswith("point01_context")
+            else row.value.point * Decimal("1.1")
+        )
+        residual, candidate = compile_residual(
+            row,
+            Engine.INTERNAL_ANALYTICAL,
+            context=context,
+            prediction=_figure1_numeric_prediction(row, predicted_pa),
+        )
+
+        assert candidate is not None
+        assert residual.rail is Rail.VAPOUR
+        assert residual.numeric is not None
+        assert residual.refusal is None
+        assert residual.numeric.decision_band is not None
+        assert residual.numeric.decision_band.band_basis == "row_printed"
+        assert residual.numeric.decision_band.value == Decimal(
+            "0.07839855938160216"
+        )
+        assert (
+            score_module.FLAGGED_STRATUM_FIGURE_ONLY
+            in score_module.flagged_strata(residual.notices)
+        )
+        default_notice = next(
+            notice
+            for notice in residual.notices
+            if notice.kind is NoticeKind.FIGURE_ONLY
+            and "defaulted fields=unit, log base" in notice.reason
+        )
+        assert "unprinted in source; default per d-460" in default_notice.reason
+        assert "authority=extrapolated" in default_notice.reason
+        assert default_notice.authority is Authority.EXTRAPOLATED
+        if row.provenance["source_context_id"].endswith("point01_context"):
+            point01 = (row, residual, candidate)
+
+    assert point01 is not None
+    _assert_figure1_point01_numeric_pin(*point01)
+
+
+def test_eliezer_figure1_point_pin_fails_when_log_default_mutates_to_ln():
+    context = score_module.load_score_context(ROOT, sources=(SID,))
+    original = next(
+        row
+        for row in _scored_figure1_points(context)
+        if row.provenance["source_context_id"].endswith("point01_context")
+    )
+    original_residual, original_candidate = compile_residual(
+        original,
+        Engine.INTERNAL_ANALYTICAL,
+        context=context,
+        prediction=_figure1_numeric_prediction(original, Decimal("10")),
+    )
+    _assert_figure1_point01_numeric_pin(
+        original, original_residual, original_candidate
+    )
+
+    with patch.object(score_module, "_ELIEZER_FIGURE1_DEFAULT_LOG_BASE", "ln"):
+        _, mutated_rows = score_module._eliezer_howald_figure1_scoring_preset(
+            ROOT,
+            works=context.works,
+            experiments=context.experiments,
+            tokens=(SID,),
+        )
+        mutated = mutated_rows[original.observation_id]
+        mutated_context = replace(
+            context,
+            observations={
+                **context.observations,
+                mutated.observation_id: mutated,
+            },
+        )
+        mutated_residual, mutated_candidate = compile_residual(
+            mutated,
+            Engine.INTERNAL_ANALYTICAL,
+            context=mutated_context,
+            prediction=_figure1_numeric_prediction(mutated, Decimal("10")),
+        )
+        assert mutated_residual.numeric is not None
+        assert mutated_residual.numeric.value != _FIGURE1_POINT01_RESIDUAL_DEX
+        with pytest.raises(AssertionError):
+            _assert_figure1_point01_numeric_pin(
+                mutated, mutated_residual, mutated_candidate
+            )
