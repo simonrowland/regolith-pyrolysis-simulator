@@ -2836,6 +2836,23 @@ def build_per_hour_summary(
     * ``wall_deposit_cumulative_kg``: running wall deposit by segment/species
     * ``Kn`` / ``regime``: Knudsen-regime observables from the snapshot
     * ``transport_formula_id``: P0-gated sentinel until molecular transport lands
+    * ``surface_backpressure_flags``: that hour's diagnostic flag list
+    * ``crown_wall_pO2_zero_limit``: species rows for the zero face-pO2 limit
+    * ``crown_saturation_unavailable``: species whose crown Psat was refused
+    * ``sink_stage_differs_from_designated``: species whose duct sink is
+      not the designated stage. Each row names the species, the
+      designated stage key, and the chosen stage key. Not a degraded-path key.
+    * ``crown_uncaptured_vented``: species the crown clipped and vented.
+      Each row is the species, the moles of the hour, and the bleed
+      account. Not a degraded-path key.
+    * ``sink_peq_unavailable``: species whose duct P_eq was missing.
+      Each row names the species and the stage key that was published.
+      Not a degraded-path key.
+    * ``sink_wall_pO2_unavailable``: species whose oxide wall law
+      refused because the wall pO2 was unavailable. Each row names
+      the species, the published stage key (``pumped_exhaust``), and
+      the detail that sink 0 is the pumped-exhaust bound and
+      overstates that species' evaporation. Not a degraded-path key.
     """
 
     # 0.5.3 Phase C milestone review P1 (codex 2026-05-28): the per-hour
@@ -2989,6 +3006,33 @@ def build_per_hour_summary(
             sim, snapshot,
         ),
         **_knudsen_regime_observables(snapshot),
+        "surface_backpressure_flags": [
+            str(flag)
+            for flag in list(
+                getattr(snapshot, "surface_backpressure_flags", ()) or ()
+            )
+            if isinstance(flag, str)
+        ],
+        "crown_wall_pO2_zero_limit": _json_safe(
+            list(getattr(snapshot, "crown_wall_pO2_zero_limit", ()) or ())
+        ),
+        "crown_saturation_unavailable": _json_safe(
+            list(getattr(snapshot, "crown_saturation_unavailable", ()) or ())
+        ),
+        "sink_stage_differs_from_designated": _json_safe(
+            list(getattr(
+                snapshot, "sink_stage_differs_from_designated", (),
+            ) or ())
+        ),
+        "crown_uncaptured_vented": _json_safe(
+            list(getattr(snapshot, "crown_uncaptured_vented", ()) or ())
+        ),
+        "sink_peq_unavailable": _json_safe(
+            list(getattr(snapshot, "sink_peq_unavailable", ()) or ())
+        ),
+        "sink_wall_pO2_unavailable": _json_safe(
+            list(getattr(snapshot, "sink_wall_pO2_unavailable", ()) or ())
+        ),
         **_evap_plane_selectivity_observables(snapshot),
         **_redox_source_breakdown_observables(snapshot),
         **_oxygen_reservoir_exchange_observables(snapshot),
@@ -4757,6 +4801,7 @@ def build_sio_yield_report(
     liner_temperature_c: float | None = None,
     pO2_mbar: float | None = None,
     allow_unmeasured_alpha_fallback: bool = False,
+    simulator_out: list | None = None,
 ) -> dict[str, Any] | tuple[dict[str, Any], dict[str, Any]]:
     """Run the C2A SiO yield slice and return the golden-file report."""
 
@@ -4854,6 +4899,10 @@ def build_sio_yield_report(
     )
 
     result = base_run._run_session(session)
+    # The report dict has no liquid_fraction_gate. A caller that must
+    # refuse an environment hold passes a list and receives this simulator.
+    if simulator_out is not None:
+        simulator_out.append(sim)
     if result.get("status") in {"failed", "refused"}:
         raise RunnerError(str(result.get("error_message", "SiO run failed")))
 

@@ -2749,63 +2749,30 @@
           "status": "inputs_required"
         },
         "duct": {
-          "status": "inputs_required"
+          "Kn": 0.00017703551028972484,
+          "basis": "mixture",
+          "formula_id": "carrier_mixture_hard_sphere_mean_free_path",
+          "lambda_m": 5.311065308691745e-05,
+          "location": "duct",
+          "rarefaction_threshold_met": false,
+          "regime": "viscous",
+          "threshold": 0.01,
+          "threshold_interpretation": "minimum_Kn_for_rarefaction"
         },
         "throat": {
-          "status": "inputs_required"
+          "Kn": 0.0004425887757243121,
+          "basis": "mixture",
+          "formula_id": "carrier_mixture_hard_sphere_mean_free_path",
+          "lambda_m": 5.311065308691745e-05,
+          "location": "throat",
+          "rarefaction_threshold_met": false,
+          "regime": "viscous",
+          "threshold": 0.01,
+          "threshold_interpretation": "minimum_Kn_for_rarefaction"
         }
       },
-      "refusals": [
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 0
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 1
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 2
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 3
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 4
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 5
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 6
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 7
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 8
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 9
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 10
-        },
-        {
-          "reason": "overhead pressure must be positive",
-          "snapshot_index": 11
-        }
-      ],
-      "status": "inputs_required"
+      "refusals": [],
+      "status": "computed"
     },
     "observed_upstream_state": {
       "O2_vented_peak_kg_hr": 0.0,
@@ -16736,6 +16703,56 @@
           "count": 2
         }
       ]
+    },
+    "crown_geometry_defaulted": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "sweep_throughput_defaulted": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "defaulted_duct_geometry": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "sink_pressure_extrapolation": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "crown_wall_pO2_zero_limit": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "wall_condensation_thermo_extrapolated": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "antoine_pole_clausius_extension": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "wall_saturation_pressure_out_of_validated_range": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "wall_pO2_unknown_pO2_free_route_used": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
+    },
+    "crown_saturation_unavailable": {
+      "engaged": false,
+      "total_count": 0,
+      "by_hour": []
     }
   },
   "melt_redox_gate_floor_fallback_engagement": {
@@ -16796,6 +16813,9 @@
       "Kn": 0.0004425887757243121,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -19025,6 +19045,9 @@
       "Kn": 0.00045695154631409995,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -21254,6 +21277,9 @@
       "Kn": 0.0004713143169038878,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -23483,6 +23509,9 @@
       "Kn": 0.0004856770874936756,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -25712,6 +25741,9 @@
       "Kn": 0.0005000398580834635,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -27941,6 +27973,9 @@
       "Kn": 0.0005144026286732513,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -30170,6 +30205,9 @@
       "Kn": 0.0005287653992630392,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -32399,6 +32437,9 @@
       "Kn": 0.0005431281698528269,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -34628,6 +34669,9 @@
       "Kn": 0.0005574909404426148,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -36857,6 +36901,9 @@
       "Kn": 0.0005718537110324026,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -39086,6 +39133,9 @@
       "Kn": 0.0005862164816221905,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},
@@ -44850,6 +44900,9 @@
       "Kn": 0.0006005792522119784,
       "regime": "viscous",
       "transport_formula_id": "not_applicable_until_p0",
+      "surface_backpressure_flags": [],
+      "crown_wall_pO2_zero_limit": [],
+      "crown_saturation_unavailable": [],
       "redox_source_breakdown": {
         "terms_mol_o2_equiv_by_label": {},
         "applied_terms_mol_o2_equiv_by_label": {},

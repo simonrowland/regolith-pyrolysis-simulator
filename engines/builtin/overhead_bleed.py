@@ -519,6 +519,19 @@ class BuiltinOverheadBleedProvider(ChemistryProvider):
             )
         if bleed_kg <= 0.0:
             return {}
+        # Premise: holdup kg is canonical mol times molar mass, and that
+        # product does not invert. Algebra: bleed_mol = bleed_kg / M_avg
+        # can be one ulp under total_mol when bleed_kg is the whole
+        # holdup, and the leftover stays on process.overhead_gas.
+        # A bleed that claims the whole holdup debits canonical mol and
+        # lands on 0. Units: mol. Limit: a smaller bleed keeps the
+        # proportional split below.
+        if bleed_kg >= total_kg:
+            return {
+                species: mol
+                for species, mol in holdup_mol.items()
+                if mol > 0.0
+            }
         bleed_kg = min(total_kg, bleed_kg)
         avg_molar_mass = total_kg / total_mol
         bleed_total_mol = min(total_mol, bleed_kg / avg_molar_mass)

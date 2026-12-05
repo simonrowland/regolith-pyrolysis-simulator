@@ -473,6 +473,16 @@ def test_report_computes_recorded_throat_and_duct_knudsen_anchors() -> None:
     assert anchors["anchors"]["throat"]["basis"] == "mixture"
     assert anchors["anchors"]["duct"]["basis"] == "mixture"
     assert anchors["anchors"]["cavern"]["status"] == "inputs_required"
+    # The runner payload embeds this object. A KnudsenRegime enum is
+    # not a JSON node; the anchor emits the regime string.
+    from tests.golden_sections import nodes
+
+    payload = {"thermal_train_report": {"knudsen_anchors": anchors}}
+    nodes(payload)
+    for location in ("duct", "throat"):
+        regime = anchors["anchors"][location]["regime"]
+        assert type(regime) is str
+        assert regime in {"viscous", "transitional", "free_molecular"}
 
 
 def test_knudsen_location_length_and_threshold_knobs_are_consumed() -> None:
