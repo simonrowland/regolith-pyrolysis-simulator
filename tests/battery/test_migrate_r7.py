@@ -1120,7 +1120,7 @@ def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
     # reaction-term species: alpha 84, graphite 12, beta 11.
     # identity.standard_pressure_Pa.value "100000" moves from 21 to 903, and
     # its tag moves from 21 value / 924 unknown to 903 value / 42 unknown.
-    # The 903-row reason still cites pdftotext-layout.txt:167-169, the printed
+    # The 903-row reason still cites pdftotext-layout.txt:170-171, the printed
     # "One bar = 1OS Pascals", and pdftotext-layout.txt:340-341 (reference
     # pressure 1 bar, that is 1OS Pascals), and it states the Chase 1998
     # schedule at that cited 1 bar. identity.per.tag moves from 864 value /
