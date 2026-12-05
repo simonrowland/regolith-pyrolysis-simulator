@@ -15,8 +15,8 @@ from typing import Any, Mapping
 
 
 _SERIES_POINT_ID_PATTERN = re.compile(
-    r"^(?:(?P<source>[^:]+)::)?(?P<record>[^:]+)::T=(?P<temperature>[^:]+)"
-    r":row=(?P<row>.+):h=(?P<digest>[^:]+)$"
+    r"^(?:(?P<source>[^:]+)::)?(?P<record>.+?)::T=(?P<temperature>[^:]+)"
+    r"(?::row=(?P<row>.*?))?(?::h=(?P<digest>[^:]+))?$"
 )
 
 
@@ -34,8 +34,8 @@ def parse_series_point_id(
         match.group("source") or "",
         match.group("record"),
         match.group("temperature"),
-        match.group("row"),
-        match.group("digest"),
+        match.group("row") or "",
+        match.group("digest") or "",
     )
 
 

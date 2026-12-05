@@ -304,6 +304,7 @@ def _run(
                     context,
                     output,
                     root=root,
+                    catalog=context.observations,
                     engines=engines,
                     rail=case.rail,
                     work_id=case.source,

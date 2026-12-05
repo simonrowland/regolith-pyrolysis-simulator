@@ -92,7 +92,9 @@ def _report_selected_species_count(
     from simulator.battery.reality_panel import partition_panel_rows
 
     public_refs, _held_out_refs = partition_panel_rows(
-        prepared.refs, resolver=stream.panel_identity_resolver
+        prepared.refs,
+        resolver=stream.panel_identity_resolver,
+        catalog=stream.catalog,
     )
     stream.selected_reference_ids.update(obs.observation_id for obs in public_refs)
     if species_formulas:
@@ -1084,6 +1086,7 @@ def _score_group_shard(
         root=None if root_text is None else Path(root_text),
         store_stamp=store_stamp,
         sort_on_finalize=False,
+        catalog=prepared.context.observations,
     )
     try:
         from simulator.engine_cache import (
@@ -1142,6 +1145,7 @@ def _materialize_failed_score_shard(
         root=None if task[4] is None else Path(task[4]),
         store_stamp=store_stamp,
         sort_on_finalize=False,
+        catalog=prepared.context.observations,
     )
     completed_orders: set[tuple[str, int, int, int]] = set()
     try:
@@ -1210,6 +1214,7 @@ def _score_store_to_jsonl(
     path: Path,
     *,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     engines: Sequence[Engine] | None = None,
     rail: Rail | None = None,
     species_formulas: Sequence[str] = (),
@@ -1249,6 +1254,7 @@ def _score_store_to_jsonl(
         root=root,
         compact_static_refusals=compact_static_refusals,
         observations=context.observations,
+        catalog=catalog,
         identity_index=context._reality_panel_identity_index,
         comparison_rows=comparison_rows,
     )
@@ -1468,6 +1474,7 @@ def _score_store_to_jsonl(
                 complete_run=True,
                 row_filter_active=row_filter_active,
                 partial_run=bool(shard_failures) or not _build_reality_panel or context is None,
+                catalog=stream.catalog,
                 engines=stream.report_aggregate.engines,
             )
         if shard_failures:

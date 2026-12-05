@@ -300,6 +300,7 @@ def _run_measured_headline(
             written, metadata = _score_store_to_jsonl(
                 context,
                 residuals_path,
+                catalog=context.observations,
                 engines=engines,
                 root=root,
                 include_diagnostics=False,
@@ -770,17 +771,22 @@ def main(argv: list[str] | None = None) -> int:
             identity_index=context._reality_panel_identity_index,
         )
         public_inputs, _held_out_inputs = partition_panel_rows(
-            (*payloads, *old_rows, *comparison_rows),
+            (*payloads, *old_rows),
             resolver=resolver,
+            catalog=context.observations,
         )
         public_ids = {id(row) for row in public_inputs}
         public_payloads = tuple(row for row in payloads if id(row) in public_ids)
         public_old_rows = tuple(row for row in old_rows if id(row) in public_ids)
-        public_comparison_rows = tuple(
-            row for row in comparison_rows if id(row) in public_ids
+        public_comparison_rows, _held_out_comparisons = partition_panel_rows(
+            comparison_rows,
+            resolver=resolver,
+            catalog=context.observations,
         )
         report_observations = public_observations(
-            context.observations, resolver=resolver
+            context.observations,
+            resolver=resolver,
+            catalog=context.observations,
         )
         panel_path = _reality_panel_sidecar_path(
             output_directory
@@ -788,7 +794,8 @@ def main(argv: list[str] | None = None) -> int:
         reality_panel = decide_reality_panel(
             payloads,
             resolver=resolver,
-            scope_rows=(*payloads, *old_rows, *comparison_rows),
+            scope_rows=(*payloads, *old_rows),
+            catalog=context.observations,
             sidecar_path=panel_path,
         )
         recorded = load_residuals_stamp(residuals_path)
@@ -807,6 +814,7 @@ def main(argv: list[str] | None = None) -> int:
                 loaded["pin_band_records"],
                 compilation_comparisons=comparison_rows,
                 resolver=resolver,
+                catalog=context.observations,
             )
         diffs, unmapped = status_diff_rows(
             old_rows=public_old_rows,
@@ -971,6 +979,7 @@ def main(argv: list[str] | None = None) -> int:
             context,
             residuals_path,
             root=args.root,
+            catalog=context.observations,
             engines=engines,
             rail=rail,
             species_formulas=species_formulas,
@@ -1028,9 +1037,12 @@ def main(argv: list[str] | None = None) -> int:
                 loaded["pin_band_records"],
                 compilation_comparisons=full_comparison_rows,
                 resolver=resolver,
+                catalog=context.observations,
             )
         public_comparisons, _held_out_comparisons = partition_panel_rows(
-            full_comparison_rows, resolver=resolver
+            full_comparison_rows,
+            resolver=resolver,
+            catalog=context.observations,
         )
         compilation_comparisons_partial_path.write_text(
             "".join(
@@ -1046,7 +1058,9 @@ def main(argv: list[str] | None = None) -> int:
             encoding="utf-8",
         )
         old_rows, _held_out_legacy_rows = partition_panel_rows(
-            load_legacy_score_rows(args.root), resolver=resolver
+            load_legacy_score_rows(args.root),
+            resolver=resolver,
+            catalog=context.observations,
         )
         diffs, unmapped = status_diff_rows(
             old_rows=old_rows,
@@ -1066,6 +1080,7 @@ def main(argv: list[str] | None = None) -> int:
             shard_failures=metadata.shard_failures,
             _rows_are_public=True,
             resolver=resolver,
+            catalog=context.observations,
         )
         report = format_nasa9_fit_comparison_stratum(
             report,

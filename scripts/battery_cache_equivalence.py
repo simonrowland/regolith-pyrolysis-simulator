@@ -103,6 +103,7 @@ def _run_slice(
             context,
             output_path,
             root=root,
+            catalog=context.observations,
             engines=engines,
             rail=None if rail is None else canonicalize_rail(rail),
             work_id=work,

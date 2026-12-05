@@ -87,6 +87,7 @@ def main(argv: list[str] | None = None) -> int:
         load_residuals_jsonl(args.residuals),
         pins,
         compilation_comparisons=comparison_rows,
+        catalog=observations,
         resolver=resolver,
         comparisons=comparisons,
     )

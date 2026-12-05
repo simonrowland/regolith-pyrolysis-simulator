@@ -547,6 +547,11 @@ def _matrix_output(
     monkeypatch,
     capsys,
 ) -> tuple[str, int]:
+    class _MatrixResidual(dict):
+        @property
+        def candidate(self):
+            return self.get("candidate")
+
     battery = root / "data" / "battery"
     battery.mkdir(parents=True, exist_ok=True)
     score_engines = (Engine.INTERNAL_ANALYTICAL,)
@@ -643,6 +648,7 @@ def _matrix_output(
                 root=root,
                 store_stamp=stamp,
                 observations=score_context.observations,
+                catalog=_kwargs.get("catalog"),
                 identity_index=score_context._reality_panel_identity_index,
                 comparison_rows=comparison_rows,
             )
@@ -720,6 +726,7 @@ def _matrix_output(
             engines=(Engine.INTERNAL_ANALYTICAL,),
             hostname="identity-matrix",
             observations=context.observations,
+            catalog=context.observations,
             output_directory=score_directory,
         )
         return output, _headline_numeric_event_count(output)
@@ -730,6 +737,7 @@ def _matrix_output(
             path,
             engines=(Engine.INTERNAL_ANALYTICAL,),
             observations=context.observations,
+            catalog=context.observations,
         )
         output = path.read_text(encoding="utf-8")
         records = json.loads(output).get("records", ())
@@ -747,6 +755,7 @@ def _matrix_output(
             level=level,
             limit=10,
             resolver=resolver,
+            catalog=context.observations,
         )
         rendered = (
             _csv_text(result)
@@ -760,6 +769,7 @@ def _matrix_output(
             root=root,
             store_stamp=stamp,
             observations=context.observations,
+            catalog=context.observations,
             identity_index=context_identity_index,
             comparison_rows=comparisons,
         )
@@ -779,18 +789,20 @@ def _matrix_output(
             stream.close()
     if output_path == "direct-scoring":
         path = battery / "direct-residuals.jsonl"
-        if typed_residual is None:
-            monkeypatch.setattr(
+        with monkeypatch.context() as direct_row_patch:
+            direct_row_patch.setattr(
                 score_module,
                 "dumps_residual_line",
-                lambda *_args: json.dumps(row),
+                lambda residual, *_args: json.dumps(residual),
             )
-            residual_input = (SimpleNamespace(candidate=None),)
-        else:
-            residual_input = (typed_residual,)
-        score_module.write_residuals_jsonl(
-            residual_input, context.observations, path, root=root
-        )
+            residual_input = (_MatrixResidual(row),)
+            score_module.write_residuals_jsonl(
+                residual_input,
+                context.observations,
+                path,
+                root=root,
+                catalog=context.observations,
+            )
         data_rows = tuple(
             line
             for line in path.read_text(encoding="utf-8").splitlines()
@@ -934,13 +946,14 @@ def _matrix_output(
             archive_row_patch.setattr(
                 score_module,
                 "dumps_residual_line",
-                lambda *_args: json.dumps(row, sort_keys=True),
+                lambda residual, *_args: json.dumps(residual, sort_keys=True),
             )
             write_residuals_jsonl(
-                (SimpleNamespace(candidate=None),),
+                (_MatrixResidual(row),),
                 context.observations,
                 archive_ledger,
                 root=root,
+                catalog=context.observations,
             )
         with tarfile.open(archive, "w:gz") as bundle:
             bundle.add(archive_ledger, arcname="data/battery/residuals.jsonl")
@@ -975,6 +988,7 @@ def _matrix_output(
             engines=(Engine.INTERNAL_ANALYTICAL,),
             hostname="identity-matrix-payload",
             observations=context.observations,
+            catalog=context.observations,
             output_directory=score_directory,
         )
         return output, _headline_numeric_event_count(output)
@@ -1248,7 +1262,9 @@ def test_store_point_id_parser_indexes_record_aliases_and_unresolved_counts() ->
         "numeric": {"value": _MATRIX_RESIDUAL},
     }
     empty_resolver = _build_identity_resolver({}, identity_index={})
-    assert partition_panel_rows((unresolved,), resolver=empty_resolver) == (
+    assert partition_panel_rows(
+        (unresolved,), resolver=empty_resolver, catalog=empty_resolver.observations
+    ) == (
         (),
         (unresolved,),
     )
@@ -1270,12 +1286,17 @@ def test_series_point_parser_accepts_source_stripped_forms_from_real_catalog() -
     )
     parsed_count = 0
     for observation in catalog.values():
-        point = parse_series_point_id(observation.observation_id)
-        if point is None:
+        if "::T=" not in observation.observation_id:
             continue
+        point = parse_series_point_id(observation.observation_id)
+        assert point is not None
         source, record, temperature, row, digest = point
-        assert source == observation.source_id
-        stripped = observation.observation_id.removeprefix(f"{source}::")
+        assert source in {"", observation.source_id}
+        stripped = (
+            observation.observation_id.removeprefix(f"{source}::")
+            if source
+            else observation.observation_id
+        )
         stripped_point = parse_series_point_id(stripped)
         assert stripped_point is not None
         assert stripped_point[1] == record
@@ -1305,10 +1326,21 @@ def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
         evidence=EvidenceClass.MEASURED_DIRECT,
         source_id=work.work_id,
     )
+    candidate = F.observation(
+        "fixture-catalog-only-generated-candidate",
+        experiment.experiment_id,
+        F.o2_identity(),
+        Decimal("1"),
+        evidence=EvidenceClass.MODEL_DERIVED,
+        source_id=work.work_id,
+    )
     context = ScoreContext(
         {work.work_id: work},
         {experiment.experiment_id: experiment},
-        {reference.observation_id: reference},
+        {
+            reference.observation_id: reference,
+            candidate.observation_id: candidate,
+        },
         root=tmp_path,
     )
     residual = F.residual(
@@ -1317,17 +1349,25 @@ def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
             "internal-analytical"
         ),
         reference=reference.observation_id,
-        candidate=None,
+        candidate=candidate.observation_id,
         status=ResidualStatus.MATCH,
         rail=Rail.THERMOCHEMISTRY,
         score_eligible=True,
         experiment_id=experiment.experiment_id,
     )
+    unresolved_residual = F.residual(
+        key="unresolvable-catalog-entrypoint-key",
+        reference="unresolvable-catalog-entrypoint-reference",
+        candidate=None,
+        status=ResidualStatus.MATCH,
+        rail=Rail.THERMOCHEMISTRY,
+        score_eligible=True,
+    )
     store_stamp = {
         "kind": "battery_store_stamp",
         "revision": "catalog-entrypoint-fixture",
         "rows_in": 1,
-        "observations": 1,
+        "observations": 2,
         "works": 1,
         "experiments": 1,
         "queue": 0,
@@ -1338,7 +1378,8 @@ def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
     )
 
     def emit_residual(score_context, *, _stream, engines, **_kwargs):
-        _stream.append(residual, None)
+        _stream.append(residual, candidate)
+        _stream.append(unresolved_residual, None)
         _stream.finalize(context=score_context, engines=engines)
         return (), {}, []
 
@@ -1354,20 +1395,90 @@ def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
     )
 
     path = tmp_path / "catalog-entrypoint.jsonl"
-    count, _metadata = score_run._score_store_to_jsonl(
+    count, metadata = score_run._score_store_to_jsonl(
         context,
         path,
         root=tmp_path,
+        catalog=context.observations,
         engines=(Engine.INTERNAL_ANALYTICAL,),
     )
 
-    assert residual.candidate is None
+    assert residual.candidate == candidate.observation_id
     assert count == 1
     rows = score_module.load_residuals_jsonl(
         path.with_name(path.name + ".partial")
     )
     assert len(rows) == 1
     assert rows[0]["reference"] == reference.observation_id
+    assert all(
+        row["reference"] != unresolved_residual.reference for row in rows
+    )
+    assert metadata.aggregate is not None
+    assert metadata.aggregate.reality_panel["unresolved_counts"] == {
+        "catalog_identity_not_found": 1
+    }
+
+
+def test_direct_writer_requires_catalog_for_unresolved_rows_but_always_hides_heldout(
+    tmp_path: Path, monkeypatch
+) -> None:
+    work = F.work(_REAL_PANEL_SOURCE)
+    experiment = F.tabulation_experiment(work_id=work.work_id)
+    candidate = F.observation(
+        "fixture-heldout-candidate",
+        experiment.experiment_id,
+        F.o2_identity(),
+        Decimal("1"),
+        evidence=EvidenceClass.MODEL_DERIVED,
+        source_id=_REAL_PANEL_SOURCE,
+    )
+    heldout = F.residual(
+        key="opaque-heldout-candidate-key",
+        reference="opaque-heldout-candidate-reference",
+        candidate=candidate.observation_id,
+        status=ResidualStatus.MATCH,
+        rail=Rail.THERMOCHEMISTRY,
+        experiment_id=experiment.experiment_id,
+    )
+    unresolved = F.residual(
+        key="opaque-unresolved-direct-writer-key",
+        reference="opaque-unresolved-direct-writer-reference",
+        candidate=None,
+        status=ResidualStatus.MATCH,
+        rail=Rail.THERMOCHEMISTRY,
+    )
+    stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "direct-writer-catalog-fixture",
+        "rows_in": 1,
+        "observations": 1,
+        "works": 1,
+        "experiments": 1,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+
+    heldout_path = tmp_path / "heldout-direct.jsonl"
+    score_module.write_residuals_jsonl(
+        (heldout,),
+        {candidate.observation_id: candidate},
+        heldout_path,
+        root=tmp_path,
+    )
+    assert score_module.load_residuals_jsonl(heldout_path) == ()
+
+    legacy_path = tmp_path / "legacy-direct.jsonl"
+    score_module.write_residuals_jsonl(
+        (unresolved,), {}, legacy_path, root=tmp_path
+    )
+    assert len(score_module.load_residuals_jsonl(legacy_path)) == 1
+
+    catalog_path = tmp_path / "catalog-direct.jsonl"
+    score_module.write_residuals_jsonl(
+        (unresolved,), {}, catalog_path, root=tmp_path, catalog={}
+    )
+    assert score_module.load_residuals_jsonl(catalog_path) == ()
 
 
 def test_temperature_qualified_pin_requires_an_exact_residual_reference() -> None:
@@ -1462,7 +1573,7 @@ def test_comparison_identity_classification_is_sticky_in_either_order() -> None:
             identity_index=identity_index,
         )
         public_rows, held_out_rows = partition_panel_rows(
-            ordered_comparisons, resolver=resolver
+            ordered_comparisons, resolver=resolver, catalog=catalog
         )
         assert public_rows == ()
         assert held_out_rows == ordered_comparisons
@@ -1565,6 +1676,7 @@ def test_committed_pin_catalog_resolves_every_source_identity(
         unresolved,
         compilation_comparisons=(),
         observations=observations,
+        catalog=observations,
         resolver=resolver,
         comparisons=comparisons,
     )
@@ -1791,7 +1903,9 @@ def test_unresolved_carried_identity_restricts_a_public_sibling() -> None:
     row = _row(public_observation.source_id, public_observation.observation_id)
     row["aliases"] = ["unresolved-carried-alias"]
     assert resolver.source_class(row) == "unresolvable"
-    assert partition_panel_rows((row,), resolver=resolver) == ((), (row,))
+    assert partition_panel_rows(
+        (row,), resolver=resolver, catalog=observations
+    ) == ((), (row,))
 
     row["aliases"] = ["unresolved-carried-alias", _REAL_PANEL_OBSERVATION_ID]
     assert resolver.source_class(row) == "held-out"
@@ -2107,6 +2221,7 @@ def test_typed_score_store_slices_cannot_reuse_full_ledger_panel(
         full_candidates,
         ledger_path,
         root=score_module.REPO_ROOT,
+        catalog=context.observations,
     )
     full_payloads = tuple(
         score_module._ResidualRowsPayloadView(full_residuals, context)
@@ -3259,6 +3374,7 @@ def test_three_row_panel_survives_score_report_only_and_leaderboard_without_row_
                 raise AssertionError(f"{name} disclosed a held-out value")
 
     def score_no_panel(score_context, path, *, engines, **_kwargs):
+        assert _kwargs.get("catalog") is score_context.observations
         path.parent.mkdir(parents=True, exist_ok=True)
         path.with_name(path.name + ".partial").write_text(
             json.dumps(stamp) + "\n", encoding="utf-8"
@@ -3407,6 +3523,7 @@ def test_real_pin_catalog_excludes_held_out_pin_from_both_scorer_paths(
     )
 
     def empty_score(score_context, path, *, engines, **_kwargs):
+        assert _kwargs.get("catalog") is score_context.observations
         path.parent.mkdir(parents=True, exist_ok=True)
         partial = path.with_name(path.name + ".partial")
         partial.write_text(json.dumps(stamp) + "\n", encoding="utf-8")
@@ -3832,7 +3949,12 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
     )
     typed_all = (typed_holdout, typed_public)
     pin_diagnostic = tuple(
-        pin_failures([], (heldout_pin,), observations=context.observations)
+        pin_failures(
+            [],
+            (heldout_pin,),
+            observations=context.observations,
+            catalog=context.observations,
+        )
     )
     status_diagnostic = ({"old_key": sentinel_key, "new_status": "STATUS_SENTINEL"},)
 
@@ -3847,9 +3969,14 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             context=context,
             engines=(Engine.INTERNAL_ANALYTICAL,),
             root=tmp_path,
+            catalog=context.observations,
         )
         write_residuals_jsonl(
-            residuals, context.observations, ledger_path, root=score_module.REPO_ROOT
+            residuals,
+            context.observations,
+            ledger_path,
+            root=score_module.REPO_ROOT,
+            catalog=context.observations,
         )
         typed_summaries.append(summary_path.read_text(encoding="utf-8"))
         typed_ledgers.append(ledger_path.read_text(encoding="utf-8"))
@@ -3869,6 +3996,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             status_diff=status_diagnostic,
             unmapped_legacy_keys=(sentinel_key,),
             observations=context.observations,
+            catalog=context.observations,
         ),
         _render_score_report_from_payloads_legacy(
             full_rows,
@@ -3878,6 +4006,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             status_diff=status_diagnostic,
             unmapped_legacy_keys=(sentinel_key,),
             store_stamp=store_stamp,
+            catalog=context.observations,
         ),
         render_score_report(
             typed_all,
@@ -3887,6 +4016,7 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             status_diff=status_diagnostic,
             unmapped_legacy_keys=(sentinel_key,),
             root=tmp_path,
+            catalog=context.observations,
         ),
     )
     public_report_variants = (
@@ -3895,18 +4025,21 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             engines=(Engine.INTERNAL_ANALYTICAL,),
             hostname="sentinel-test",
             observations=context.observations,
+            catalog=context.observations,
         ),
         _render_score_report_from_payloads_legacy(
             public_rows,
             context=context,
             engines=(Engine.INTERNAL_ANALYTICAL,),
             store_stamp=store_stamp,
+            catalog=context.observations,
         ),
         render_score_report(
             (typed_public,),
             context=context,
             engines=(Engine.INTERNAL_ANALYTICAL,),
             root=tmp_path,
+            catalog=context.observations,
         ),
     )
     for full_report, public_report in zip(report_variants, public_report_variants):

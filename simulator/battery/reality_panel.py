@@ -140,12 +140,17 @@ def load_reality_panel_report_for_rows(
     rows: Iterable[Mapping[str, object]],
     *,
     observations: Mapping[str, Any] | None = None,
+    catalog: Mapping[str, Any] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
 ) -> dict[str, object] | None:
     """Read the single panel decision for these rows and their ledger."""
 
     return decide_reality_panel(
-        rows, observations=observations, resolver=resolver, sidecar_path=path
+        rows,
+        observations=observations,
+        catalog=catalog,
+        resolver=resolver,
+        sidecar_path=path,
     )
 
 
@@ -180,6 +185,7 @@ def decide_reality_panel(
     rows: Iterable[Mapping[str, object]],
     *,
     observations: Mapping[str, Any] | None = None,
+    catalog: Mapping[str, Any] | None = None,
     identity_index: Mapping[str, tuple[str, ...]] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
@@ -202,7 +208,9 @@ def decide_reality_panel(
     )
     scope = rows if scope_rows is None else tuple(scope_rows)
     _public_scope, held_out_scope = partition_panel_rows(
-        scope, resolver=identity_resolver,
+        scope,
+        resolver=identity_resolver,
+        catalog=catalog,
     )
     if complete_run:
         if not held_out_scope:
@@ -481,6 +489,29 @@ class _RealityPanelIdentityResolver:
         rows = (row,) if matched_row is None else (row, matched_row)
         for candidate in rows:
             values = _row_identifier_values(candidate)
+            candidate_observation_sources: list[str] = []
+            for form, value in values:
+                if form != "candidate_observation.source_id":
+                    continue
+                if self.exposures.get(value) == "independent":
+                    if value not in candidate_observation_sources:
+                        candidate_observation_sources.append(value)
+                for normalized in _normalized_identity_values(value):
+                    for source_id in self.observation_sources.get(normalized, ()):
+                        if source_id not in candidate_observation_sources:
+                            candidate_observation_sources.append(source_id)
+            candidate_comparison_sources: list[str] = []
+            for form, value in values:
+                if form != "comparison_key":
+                    continue
+                for normalized in _normalized_identity_values(value):
+                    for source_id in self.observation_sources.get(normalized, ()):
+                        if source_id not in candidate_comparison_sources:
+                            candidate_comparison_sources.append(source_id)
+                    if comparison_links:
+                        for source_id in self.comparison_sources.get(normalized, ()):
+                            if source_id not in candidate_comparison_sources:
+                                candidate_comparison_sources.append(source_id)
             if not values:
                 unresolved = True
             for form, value in values:
@@ -495,6 +526,17 @@ class _RealityPanelIdentityResolver:
                     for source_id in self.observation_sources.get(normalized, ()):
                         if source_id not in resolved_sources:
                             resolved_sources.append(source_id)
+                    if form in {
+                        "candidate_observation.observation_id",
+                        "candidate_observation.id",
+                    }:
+                        for source_id in candidate_observation_sources:
+                            if source_id not in resolved_sources:
+                                resolved_sources.append(source_id)
+                    if form == "reference_id":
+                        for source_id in candidate_comparison_sources:
+                            if source_id not in resolved_sources:
+                                resolved_sources.append(source_id)
                     if comparison_links and form in {
                         "key",
                         "old_key",
@@ -510,9 +552,18 @@ class _RealityPanelIdentityResolver:
                     and not any(
                         source_id
                         in self.observation_sources.get(normalized, ())
+                        for source_id in resolved_sources
                         for normalized in _normalized_identity_values(value)
                     )
                     and self.exposures.get(value) != "independent"
+                    and not (
+                        form
+                        in {
+                            "candidate_observation.observation_id",
+                            "candidate_observation.id",
+                        }
+                        and candidate_observation_sources
+                    )
                 ):
                     unresolved = True
                 for source_id in resolved_sources:
@@ -583,6 +634,8 @@ def _build_identity_resolver(
 ) -> _RealityPanelIdentityResolver:
     if observations is None:
         raise TypeError("reality-panel identity resolution requires observations")
+    if not identity_index:
+        identity_index = _observation_source_index(observations)
     return _RealityPanelIdentityResolver(
         observations=observations,
         comparison_rows=comparison_rows,
@@ -597,8 +650,9 @@ def partition_panel_rows(
     identity_index: Mapping[str, tuple[str, ...]] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
+    catalog: Mapping[str, Any] | None = None,
 ) -> tuple[tuple[Any, ...], tuple[Any, ...]]:
-    """Split rows once at an output boundary into public and independent rows."""
+    """Split rows once at an output boundary into visible and withheld rows."""
 
     identity_resolver = resolver or _build_identity_resolver(
         observations,
@@ -608,7 +662,15 @@ def partition_panel_rows(
     public_rows: list[Any] = []
     held_out_rows: list[Any] = []
     for row in rows:
-        if not identity_resolver.is_public(row):
+        source_class = identity_resolver.source_class(row)
+        if source_class == "held-out" or (
+            catalog is not None
+            and source_class == "unresolvable"
+            and (
+                _is_residual_identity_row(row)
+                or type(row).__name__ == "PinBandRecord"
+            )
+        ):
             held_out_rows.append(row)
         else:
             public_rows.append(row)
@@ -618,6 +680,7 @@ def partition_panel_rows(
 def public_observations(
     observations: Mapping[str, Any] | None,
     *,
+    catalog: Mapping[str, Any] | None = None,
     identity_index: Mapping[str, tuple[str, ...]] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
 ) -> Mapping[str, Any] | None:
@@ -628,7 +691,7 @@ def public_observations(
         identity_index={} if identity_index is None else identity_index,
     )
     public_rows, _held_out_rows = partition_panel_rows(
-        observations.values(), resolver=identity_resolver
+        observations.values(), resolver=identity_resolver, catalog=catalog
     )
     public_ids = {id(observation) for observation in public_rows}
     return {

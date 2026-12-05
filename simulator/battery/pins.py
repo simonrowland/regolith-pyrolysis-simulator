@@ -182,6 +182,13 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
                     identities.append(identity)
         parsed = _residual_key_parts(key)
         if parsed is None:
+            head, separator, engine = key.rpartition("::")
+            if separator and engine in {item.value for item in Engine}:
+                _prefix, prefix_separator, reference = head.partition("::")
+                if prefix_separator:
+                    for identity in (head, reference):
+                        if identity and identity not in identities:
+                            identities.append(identity)
             continue
         reference = parsed[1] if _pin_comparison_key(key) is not None else parsed[0]
         if reference and reference not in identities:
@@ -283,6 +290,7 @@ def pin_failures(
     *,
     compilation_comparisons: Iterable[Mapping[str, object]] | None = None,
     observations: Mapping[str, object] | None = None,
+    catalog: Mapping[str, object] | None = None,
     resolver=None,
     comparisons: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
@@ -296,6 +304,7 @@ def pin_failures(
         residuals,
         compilation_comparisons=compilation_comparisons,
         observations=observations,
+        catalog=catalog,
         resolver=resolver,
         comparisons=comparisons,
     )
@@ -495,6 +504,7 @@ def _pin_failures_from_payloads(
     *,
     compilation_comparisons: Iterable[Mapping[str, object]] | None = None,
     observations: Mapping[str, object] | None = None,
+    catalog: Mapping[str, object] | None = None,
     resolver=None,
     comparisons: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
@@ -505,6 +515,7 @@ def _pin_failures_from_payloads(
         rows,
         compilation_comparisons=compilation_comparisons,
         observations=observations,
+        catalog=catalog,
         resolver=resolver,
         comparisons=comparisons,
     )
@@ -516,6 +527,7 @@ def _pin_failures_from_live(
     *,
     compilation_comparisons: Iterable[Mapping[str, object]] | None = None,
     observations: Mapping[str, object] | None = None,
+    catalog: Mapping[str, object] | None = None,
     resolver=None,
     comparisons: list[dict[str, str]] | None = None,
 ) -> list[dict[str, Any]]:
@@ -540,14 +552,13 @@ def _pin_failures_from_live(
     )
     residual_rows = tuple(rows)
     if comparison_rows is None:
-        public_comparisons = ()
         held_out_comparisons = ()
     else:
-        public_comparisons, held_out_comparisons = partition_panel_rows(
-            comparison_rows, resolver=identity_resolver
+        _public_comparisons, held_out_comparisons = partition_panel_rows(
+            comparison_rows, resolver=identity_resolver, catalog=catalog
         )
-    public_residuals, held_out_residuals = partition_panel_rows(
-        residual_rows, resolver=identity_resolver
+    _public_residuals, held_out_residuals = partition_panel_rows(
+        residual_rows, resolver=identity_resolver, catalog=catalog
     )
 
     def pin_keys(record: PinBandRecord) -> frozenset[str]:
@@ -676,7 +687,7 @@ def _pin_failures_from_live(
     ] = {}
     by_comparison_key: dict[str, list[_PinLiveComparison]] = {}
     by_comparison_reference: dict[str, int] = {}
-    for row in public_residuals:
+    for row in residual_rows:
         live = _pin_live_residual(row)
         if live is None:
             continue
@@ -690,7 +701,7 @@ def _pin_failures_from_live(
         by_identity.setdefault((live.reference, live.quantity, live.engine), []).append(live)
 
     if comparison_rows is not None:
-        for row in public_comparisons:
+        for row in comparison_rows or ():
             live = _pin_live_comparison(row)
             if live is None:
                 continue
@@ -939,7 +950,14 @@ def _pin_failures_from_live(
         )
         if source_class == "held-out" or matched_class == "held-out":
             continue
-        if source_class == "unresolvable" or matched_class == "unresolvable":
+        if (
+            catalog is not None
+            and (source_class == "unresolvable" or matched_class == "unresolvable")
+        ) or (
+            catalog is None
+            and matched_row is None
+            and source_class == "unresolvable"
+        ):
             reason = str(failure.get("reason") or "unresolved_pin_failure")
             counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
             continue

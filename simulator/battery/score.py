@@ -1913,8 +1913,13 @@ def _temperature_token(head: str) -> Decimal | None:
 
     # A stored point id already has its own temperature. The residual key only
     # has a temperature when it appends the legacy ``:T=`` suffix itself.
-    if parse_series_point_id(head) is not None:
-        return None
+    point_prefix = head
+    while point_prefix:
+        if parse_series_point_id(point_prefix) is not None:
+            return None
+        point_prefix, separator, _suffix = point_prefix.rpartition("::")
+        if not separator:
+            break
     parts = temperature_identity_parts(head)
     if parts is None:
         return None
@@ -20163,8 +20168,9 @@ def write_residuals_jsonl(
     path: Path,
     *,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> None:
-    """Write the public residual ledger using ``candidates`` as its catalog."""
+    """Write residuals, fail-closed when the full store ``catalog`` is supplied."""
 
     from simulator.battery.reality_panel import (
         _build_identity_resolver,
@@ -20182,7 +20188,7 @@ def write_residuals_jsonl(
         for residual in residuals
     ]
     store_root = root or REPO_ROOT
-    observations = candidates
+    observations = candidates if catalog is None else catalog
     comparison_path = (
         store_root / "data" / "battery" / "compilation-comparisons.jsonl"
     )
@@ -20191,13 +20197,18 @@ def write_residuals_jsonl(
         if comparison_path.is_file()
         else ()
     )
+    identity_index = _observation_source_index(observations)
     resolver = _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,
-        identity_index=_observation_source_index(observations),
+        identity_index=identity_index,
     )
-    public_rows, _held_out_rows = partition_panel_rows(rows, resolver=resolver)
-    public_ids = {id(row) for row in public_rows}
+    visible_rows, _held_out_rows = partition_panel_rows(
+        rows,
+        resolver=resolver,
+        catalog=catalog,
+    )
+    public_ids = {id(row) for row in visible_rows}
     path.parent.mkdir(parents=True, exist_ok=True)
     stamp = derive_store_stamp(store_root)
     lines = [dumps_store_stamp(stamp)]
@@ -23753,6 +23764,7 @@ def write_headline_summary_json(
     context: ScoreContext,
     engines: Sequence[Engine],
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> None:
     """Write the tier-separated accuracy ratchet input."""
 
@@ -23771,12 +23783,12 @@ def write_headline_summary_json(
         identity_index=context._reality_panel_identity_index,
     )
     public_residuals, _held_out_residuals = partition_panel_rows(
-        residuals, resolver=resolver
+        residuals, resolver=resolver, catalog=catalog
     )
     public_context = replace(
         context,
         observations=public_observations(
-            context.observations, resolver=resolver
+            context.observations, resolver=resolver, catalog=catalog
         ) or {},
     )
     all_payloads = tuple(_ResidualRowsPayloadView(residuals, context))
@@ -23787,7 +23799,7 @@ def write_headline_summary_json(
         report_directory
     )
     reality_panel = load_reality_panel_report_for_rows(
-        panel_path, all_payloads, resolver=resolver
+        panel_path, all_payloads, catalog=catalog, resolver=resolver
     )
     stamp = derive_store_stamp(root or REPO_ROOT)
     payload = headline_summary_payload(
@@ -24177,6 +24189,7 @@ def render_score_report(
     unmapped_legacy_keys: Sequence[str] = (),
     studio_hostname: str | None = None,
     root: Path | None = None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
         _reality_panel_sidecar_path,
@@ -24198,7 +24211,7 @@ def render_score_report(
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*residuals, *pin_failures, *status_diff, *unmapped_keys)
     public_inputs, _held_out_inputs = partition_panel_rows(
-        combined, resolver=resolver
+        combined, resolver=resolver, catalog=catalog
     )
     public_ids = {id(row) for row in public_inputs}
     public_residuals = tuple(row for row in residuals if id(row) in public_ids)
@@ -24213,7 +24226,7 @@ def render_score_report(
     report_context = replace(
         context,
         observations=public_observations(
-            context.observations, resolver=resolver
+            context.observations, resolver=resolver, catalog=catalog
         ) or {},
     )
     selected = selected_references
@@ -24234,7 +24247,7 @@ def render_score_report(
         (root or context.root) / "data" / "battery"
     )
     reality_panel = load_reality_panel_report_for_rows(
-        panel_path, panel_rows, resolver=resolver
+        panel_path, panel_rows, catalog=catalog, resolver=resolver
     )
     report = _render_score_report_from_payloads_legacy(
         public_view,
@@ -24248,6 +24261,7 @@ def render_score_report(
         _rows_are_public=True,
         _reality_panel=reality_panel,
         resolver=resolver,
+        catalog=catalog,
     )
     report = _append_quench_pair_diagnostics(
         report, paired_quench_diagnostics(report_context)
@@ -24273,6 +24287,7 @@ def _render_score_report_from_payloads_legacy(
     _rows_are_public: bool = False,
     _reality_panel: Mapping[str, object] | None = None,
     resolver=None,
+    catalog: Mapping[str, Observation] | None = None,
 ) -> str:
     from simulator.battery.reality_panel import (
         decide_reality_panel,
@@ -24296,7 +24311,7 @@ def _render_score_report_from_payloads_legacy(
         report_context = replace(
             context,
             observations=public_observations(
-                context.observations, resolver=resolver
+                context.observations, resolver=resolver, catalog=catalog
             ) or {},
         )
     else:
@@ -24306,7 +24321,7 @@ def _render_score_report_from_payloads_legacy(
         unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
         combined_inputs = (*source_rows, *source_pins, *source_diffs, *unmapped_keys)
         public_inputs, held_out_inputs = partition_panel_rows(
-            combined_inputs, resolver=resolver
+            combined_inputs, resolver=resolver, catalog=catalog
         )
         public_ids = {id(row) for row in public_inputs}
         public_rows = tuple(row for row in source_rows if id(row) in public_ids)
@@ -24321,6 +24336,7 @@ def _render_score_report_from_payloads_legacy(
             source_rows,
             resolver=resolver,
             scope_rows=combined_inputs,
+            catalog=catalog,
             sidecar_path=_reality_panel_sidecar_path(
                 context.root / "data" / "battery"
             ),
@@ -24329,7 +24345,7 @@ def _render_score_report_from_payloads_legacy(
         report_context = replace(
             context,
             observations=public_observations(
-                context.observations, resolver=resolver
+                context.observations, resolver=resolver, catalog=catalog
             ) or {},
         )
     context = report_context
@@ -24834,11 +24850,13 @@ class _ResidualJsonlStream:
         sort_on_finalize: bool = True,
         compact_static_refusals: bool = False,
         observations: Mapping[str, Observation] | None = None,
+        catalog: Mapping[str, Observation] | None = None,
         identity_index: Mapping[str, tuple[str, ...]] | None = None,
         comparison_rows: Iterable[Mapping[str, object]] | None = None,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
-        self.observations = observations
+        self.catalog = catalog
+        self.observations = catalog if catalog is not None else observations
         self.root = root or REPO_ROOT
         from simulator.battery.reality_panel import _build_identity_resolver
 
@@ -24848,7 +24866,7 @@ class _ResidualJsonlStream:
                     "sorted residual streams require the catalog identity index"
                 )
             self.panel_identity_resolver = _build_identity_resolver(
-                observations,
+                self.observations,
                 comparison_rows=comparison_rows,
                 identity_index=identity_index,
             )
@@ -24986,10 +25004,19 @@ class _ResidualJsonlStream:
         if self.sort_on_finalize:
             resolver = self.panel_identity_resolver
             assert resolver is not None
-            source_ids = resolver.source_ids(payload)
-            if not resolver.is_public(payload):
+            from simulator.battery.reality_panel import partition_panel_rows
+
+            public_rows, withheld_rows = partition_panel_rows(
+                (payload,),
+                resolver=resolver,
+                catalog=self.catalog,
+            )
+            if withheld_rows:
                 self.panel_rows.append(payload)
                 return
+            if not public_rows:
+                return
+            source_ids = resolver.source_ids(payload)
             if any(source_id in self.panel_exposures for source_id in source_ids):
                 self.panel_rows.append(payload)
         if static_key is not None:
@@ -25139,7 +25166,7 @@ class _ResidualJsonlStream:
         report_context = replace(
             context,
             observations=public_observations(
-                context.observations, resolver=resolver
+                context.observations, resolver=resolver, catalog=self.catalog
             ) or {},
         )
         report_aggregate = _ScorePayloadAccumulator(
@@ -26201,6 +26228,7 @@ def write_headline_summary_from_payloads_json(
     *,
     engines: Sequence[Engine],
     observations: Mapping[str, Observation] | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
     store_stamp: Mapping[str, object] | None = None,
 ) -> None:
@@ -26219,12 +26247,17 @@ def write_headline_summary_from_payloads_json(
         identity_index=_observation_source_index(observations or {}),
     )
     public_rows, _held_out_rows = partition_panel_rows(
-        rows, resolver=resolver
+        rows, resolver=resolver, catalog=catalog
     )
     reality_panel = load_reality_panel_report_for_rows(
-        _reality_panel_sidecar_path(path.parent), rows, resolver=resolver
+        _reality_panel_sidecar_path(path.parent),
+        rows,
+        catalog=catalog,
+        resolver=resolver,
     )
-    public_obs = public_observations(observations, resolver=resolver)
+    public_obs = public_observations(
+        observations, resolver=resolver, catalog=catalog
+    )
     _write_headline_summary_from_public_payloads_json(
         public_rows,
         path,
@@ -26344,6 +26377,7 @@ def render_score_report_from_payloads(
     store_stamp: Mapping[str, object] | None = None,
     mismatch_warning: str | None = None,
     observations: Mapping[str, Observation] | None = None,
+    catalog: Mapping[str, Observation] | None = None,
     origins: Mapping[str, str] | None = None,
     output_directory: Path | None = None,
 ) -> str:
@@ -26370,7 +26404,7 @@ def render_score_report_from_payloads(
     unmapped_keys = tuple({"key": key} for key in unmapped_legacy_keys)
     combined = (*source_rows, *pin_failures, *status_diff, *unmapped_keys)
     public_inputs, held_out_inputs = partition_panel_rows(
-        combined, resolver=resolver
+        combined, resolver=resolver, catalog=catalog
     )
     public_ids = {id(row) for row in public_inputs}
     public_rows = tuple(row for row in source_rows if id(row) in public_ids)
@@ -26385,6 +26419,7 @@ def render_score_report_from_payloads(
         source_rows,
         resolver=resolver,
         scope_rows=combined,
+        catalog=catalog,
         sidecar_path=_reality_panel_sidecar_path(
             report_directory
         ),
@@ -26399,7 +26434,9 @@ def render_score_report_from_payloads(
         studio_hostname=studio_hostname,
         store_stamp=store_stamp,
         mismatch_warning=mismatch_warning,
-        observations=public_observations(observations, resolver=resolver),
+        observations=public_observations(
+            observations, resolver=resolver, catalog=catalog
+        ),
         origins=origins,
         reality_panel=reality_panel,
     )
