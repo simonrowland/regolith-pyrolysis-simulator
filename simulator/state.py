@@ -1371,6 +1371,18 @@ class HourSnapshot:
 
     liquid_fraction_gate: Dict[str, Any] = field(default_factory=dict)
 
+    # Surface-backpressure flags for this hour, including regime labels.
+    # Defaulted and crown-sink flags are also counted on the degraded-path
+    # ledger. Empty when the hour published no diagnostic flags.
+    surface_backpressure_flags: List[str] = field(default_factory=list)
+    # Rows for crown_wall_pO2_zero_limit: species, reaction id, the
+    # declared oxygen coefficient, and full_capture or no_capture.
+    crown_wall_pO2_zero_limit: List[Dict[str, Any]] = field(default_factory=list)
+    # Species whose crown Psat could not be evaluated. Each row is
+    # species plus the refusal detail. Empty when every crown species
+    # had a finite sink.
+    crown_saturation_unavailable: List[Dict[str, Any]] = field(default_factory=list)
+
 
 @dataclass
 class DecisionPoint:

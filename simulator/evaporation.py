@@ -1522,7 +1522,20 @@ class EvaporationMixin:
                 and state.get('regime') != 'carrier_balance'
                 and state.get('status') == 'ok'
             ):
-                duct_sinks.update(dict(state.get('sink_pressures_Pa') or {}))
+                # A crown species with no finite Psat publishes None.
+                # Do not cache that as a duct sink: the duct law floats
+                # every supplied sink, and None is not a pressure.
+                for species, pressure in dict(
+                    state.get('sink_pressures_Pa') or {}
+                ).items():
+                    if pressure is None:
+                        continue
+                    try:
+                        value = float(pressure)
+                    except (TypeError, ValueError):
+                        continue
+                    if math.isfinite(value) and value >= 0.0:
+                        duct_sinks[str(species)] = value
             return state
 
         try:
@@ -2056,9 +2069,18 @@ class EvaporationMixin:
                 catalog_exponent = self._catalog_oxygen_exponent(species)
                 if catalog_exponent not in (None, 0.0):
                     exponent = float(catalog_exponent)
+            raw_sink = sinks.get(species, 0.0)
+            if raw_sink is None:
+                # Crown consume-only wall law at zero face pO2. The sink
+                # is this species' surface P_eq, so q_i = 0. None is not
+                # a pressure and is not replaced with 0.
+                sink_Pa = p_eq_Pa
+                sinks[species] = sink_Pa
+            else:
+                sink_Pa = float(raw_sink or 0.0)
             species_records.append({
                 'species': species,
-                'sink_Pa': float(sinks.get(species, 0.0) or 0.0),
+                'sink_Pa': sink_Pa,
                 'p_eq_ref_Pa': p_eq_Pa,
                 'p_o2_exponent': exponent,
                 'p_o2_ref_Pa': p_ref_Pa,
@@ -2222,16 +2244,66 @@ class EvaporationMixin:
                 *list(initial_state.get('flags') or []),
                 *list(conductance_state.get('flags') or []),
             ]))
+            merged_limits: list[dict[str, Any]] = []
+            seen_limits: set[tuple[str, str, str]] = set()
+            for source in (initial_state, conductance_state):
+                for row in list(source.get('crown_wall_pO2_zero_limit') or []):
+                    if not isinstance(row, Mapping):
+                        continue
+                    key = (
+                        str(row.get('species')),
+                        str(row.get('reaction_id')),
+                        str(row.get('outcome')),
+                    )
+                    if key in seen_limits:
+                        continue
+                    seen_limits.add(key)
+                    merged_limits.append(dict(row))
+            published_sinks = dict(
+                conductance_state.get('sink_pressures_Pa')
+                or sinks
+            )
+            no_capture = {
+                str(row.get('species'))
+                for row in merged_limits
+                if row.get('outcome') == 'no_capture'
+            }
+            merged_unavailable: list[dict[str, str]] = []
+            seen_unavailable: set[str] = set()
+            for source in (initial_state, conductance_state):
+                for row in list(
+                    source.get('crown_saturation_unavailable') or []
+                ):
+                    if not isinstance(row, Mapping):
+                        continue
+                    species_name = str(row.get('species'))
+                    if species_name in seen_unavailable:
+                        continue
+                    seen_unavailable.add(species_name)
+                    merged_unavailable.append({
+                        'species': species_name,
+                        'detail': str(row.get('detail')),
+                    })
+            for record in species_records:
+                species_name = str(record['species'])
+                # None is the no-capture sink: consume-only at zero face
+                # pO2, or a species whose crown Psat was refused. Publish
+                # the surface P_eq already stored on the record. Do not
+                # leave None, and do not write 0.
+                if (
+                    species_name in no_capture
+                    or species_name in seen_unavailable
+                    or published_sinks.get(species_name) is None
+                ):
+                    published_sinks[species_name] = float(record['sink_Pa'])
             conductance_state = {
                 **dict(initial_state),
                 **conductance_state,
                 'regime': 'crown_capture',
                 'flags': merged_flags,
-                'sink_pressures_Pa': dict(
-                    conductance_state.get('sink_pressures_Pa')
-                    or initial_state.get('sink_pressures_Pa')
-                    or {}
-                ),
+                'crown_wall_pO2_zero_limit': merged_limits,
+                'crown_saturation_unavailable': merged_unavailable,
+                'sink_pressures_Pa': published_sinks,
                 'sink_extrapolations_by_species': {
                     **dict(initial_state.get('sink_extrapolations_by_species') or {}),
                     **dict(

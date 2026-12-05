@@ -121,6 +121,16 @@ SURFACE_BALANCE_POSITIVE_TRIAL_FLOOR_Pa = 1.0e-18
 # melt this model sizes. At 1e15 mol/(s·Pa) that source drops by 1e-12 Pa,
 # negligible beside a 20 Pa cover and float-safe. Not a fitted gain.
 CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA = 1.0e15
+# Reasons the wall law and the crown pole already write on an
+# extrapolation row. The crown copies these onto its flags list so the
+# degraded-path ledger can count them. An unregistered catalog status
+# stays on the extrapolation record and is not promoted to a ledger key.
+CROWN_REGISTERED_SINK_EXTRAPOLATION_REASONS = (
+    "wall_condensation_thermo_extrapolated",
+    "antoine_pole_clausius_extension",
+    "wall_saturation_pressure_out_of_validated_range",
+    "wall_pO2_unknown_pO2_free_route_used",
+)
 # View factor ~1 and a non-reemitting condenser. Both are uncertified
 # defaults (d-460) and are always flagged crown_geometry_defaulted.
 CROWN_ALPHA = 1.0
@@ -677,6 +687,135 @@ def _crown_pole_clausius_pa(
     return float(pressure_Pa)
 
 
+def _crown_face_oxygen_partial_Pa(
+    melt: MeltState,
+    molar_flow_mol_s: Mapping[str, float],
+) -> float:
+    """Commanded cover pO2 plus the O2 vent drop, in pascals.
+
+    Derivation
+    ----------
+    Premise. The crown face shares the headspace oxygen partial. The
+    commanded cover is ``melt.pO2_mbar`` converted the same way as
+    ``surface_cover_partials_Pa`` (mbar × 100 = Pa). The C4 setpoint
+    0.2 mbar is 20 Pa. The vent removes coproduct O2, so the face
+    partial is that cover plus the vent drop ``q_O2 / C_vent``.
+
+    Vent-drop bound. ``C_vent`` is
+    ``CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA`` = 1e15 mol/(s·Pa). One
+    mol/s of O2 therefore drops ``1 / 1e15 = 1e-15 Pa``. A 1e3 mol/s
+    source, far above any melt this model sizes, drops 1e-12 Pa.
+    Both are negligible beside a 20 Pa cover, so the drop is added
+    once and not iterated.
+
+    Zero-pO2 limit. The wall mass action, with the law's sign
+    (``oxygen_stoichiometry`` ν_O2 positive when condensation consumes
+    O2 and negative when it releases O2), is::
+
+        K = (p_i / P°) ^ ν_v · (pO2 / P°) ^ ν_O2
+        p_i = P° · K ^ (−1/ν_v) · (pO2 / P°) ^ (−ν_O2 / ν_v)
+
+    The brief's grouping at ν_v = 1 writes that as
+    ``K' = pO2 ^ ν / p_i`` with ``ν = −ν_O2``, so
+    ``p_i = pO2 ^ ν / K'``. Units: p_i, pO2, and P° are pascals; ν_O2
+    and ν_v are dimensionless; q_O2 is mol/s and C_vent is mol/(s·Pa),
+    so q/C is Pa.
+
+    Exactly zero face pO2 (no cover O2 and no O2 flux) is not passed
+    into the law. The coefficient is read from the declared
+    ``wall_reactions`` block; species are not hard-coded. A release
+    (ν_O2 < 0) has Psat ∝ pO2 ^ (+ν) → 0+, and the crown uses
+    ``sys.float_info.min`` (full capture). The law itself would return
+    0.0, which this sink rejects, so the limit is applied here. The
+    first declared release wins the tie, the same stable order the
+    law uses. A free route (ν_O2 = 0) and no release is evaluated by
+    the law at pO2 = 0; consume routes go to +∞ and lose the minimum.
+    When every reaction consumes O2, Psat → +∞, the crown does not
+    capture, and the sink equals that species' surface P_eq so
+    q_i = 0. The function returns None for that case. It does not
+    substitute 0.0.
+
+    Sanity. AlO2 at 550 K and 20 Pa, reaction ``reductive``,
+    ν_O2 = −0.25: the law returns 1.739226128206135e-62 Pa and records
+    no extrapolation. That is a finite positive sink.
+    """
+
+    try:
+        commanded_mbar = float(getattr(melt, "pO2_mbar", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        commanded_mbar = 0.0
+    if not math.isfinite(commanded_mbar) or commanded_mbar < 0.0:
+        commanded_mbar = 0.0
+    try:
+        oxygen_flow_mol_s = float(molar_flow_mol_s.get("O2", 0.0) or 0.0)
+    except (TypeError, ValueError):
+        oxygen_flow_mol_s = 0.0
+    if not math.isfinite(oxygen_flow_mol_s) or oxygen_flow_mol_s < 0.0:
+        oxygen_flow_mol_s = 0.0
+    # 1 mol/s / 1e15 mol/(s·Pa) = 1e-15 Pa. Not iterated.
+    return (
+        commanded_mbar * 100.0
+        + oxygen_flow_mol_s / CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
+    )
+
+
+def _crown_declared_oxygen_coefficients(
+    species: str,
+    vapor_pressure_data: Mapping[str, Any] | None,
+) -> list[tuple[str, float]] | None:
+    """Declaration-order ``(reaction id, oxygen_stoichiometry)``.
+
+    None when the row has no ``wall_reactions`` block, or when the
+    block is ill-typed and the wall law should still refuse it. The
+    coefficient is the law's ν_O2. This does not evaluate thermo.
+    """
+
+    from simulator.condensation import _species_vapor_data
+    from simulator.vapour_rail.nasa_cea import WallSaturationLawRefusal
+    from simulator.vapour_rail.wall_saturation import wall_reactions_declaration
+
+    data = _species_vapor_data(
+        species, vapor_pressure_data=vapor_pressure_data,
+    )
+    try:
+        block = wall_reactions_declaration(data)
+    except WallSaturationLawRefusal:
+        return None
+    if block is None:
+        return None
+    reactions = block.get("reactions")
+    if not isinstance(reactions, Sequence) or isinstance(reactions, (str, bytes)):
+        return None
+    coefficients: list[tuple[str, float]] = []
+    for reaction in reactions:
+        if not isinstance(reaction, Mapping):
+            return None
+        try:
+            coefficient = float(reaction.get("oxygen_stoichiometry"))
+        except (TypeError, ValueError):
+            return None
+        if not math.isfinite(coefficient):
+            return None
+        coefficients.append((str(reaction.get("id")), coefficient))
+    return coefficients
+
+
+def _crown_record_zero_pO2_limit(
+    zero_limits: list[dict[str, Any]],
+    *,
+    species: str,
+    reaction_id: str,
+    oxygen_stoichiometry: float,
+    outcome: str,
+) -> None:
+    zero_limits.append({
+        "species": species,
+        "reaction_id": reaction_id,
+        "oxygen_stoichiometry": oxygen_stoichiometry,
+        "outcome": outcome,
+    })
+
+
 def _crown_species_sink_pa(
     species: str,
     temperature_K: float,
@@ -684,9 +823,13 @@ def _crown_species_sink_pa(
     vapor_pressure_data: Mapping[str, Any] | None,
     extrapolations: dict[str, Any],
     extrapolation_warnings: list[str],
-) -> float:
+    wall_pO2_Pa: float,
+    zero_limits: list[dict[str, Any]],
+) -> float | None:
     """Psat(T_crown) for one crown species. O2 is the vent, sink 0.
 
+    ``wall_pO2_Pa`` is the crown-face oxygen partial. None means the
+    species is not captured: its sink is its own surface P_eq.
     Ca below its Antoine pole uses the flagged Clausius continuation.
     A successful extrapolation from the existing helper is kept and
     already recorded. Never substitute 0.0 for a missing pressure.
@@ -699,6 +842,40 @@ def _crown_species_sink_pa(
 
     if species == "O2":
         return 0.0
+    if wall_pO2_Pa == 0.0:
+        # pO2 → 0 by the sign of the declared coefficient. A free
+        # route falls through and the law evaluates it at 0 Pa.
+        coefficients = _crown_declared_oxygen_coefficients(
+            species, vapor_pressure_data,
+        )
+        if coefficients:
+            releases = [
+                item for item in coefficients if item[1] < 0.0
+            ]
+            frees = [item for item in coefficients if item[1] == 0.0]
+            consumes = [
+                item for item in coefficients if item[1] > 0.0
+            ]
+            if releases:
+                reaction_id, coefficient = releases[0]
+                _crown_record_zero_pO2_limit(
+                    zero_limits,
+                    species=species,
+                    reaction_id=reaction_id,
+                    oxygen_stoichiometry=coefficient,
+                    outcome="full_capture",
+                )
+                return sys.float_info.min
+            if not frees and consumes:
+                reaction_id, coefficient = consumes[0]
+                _crown_record_zero_pO2_limit(
+                    zero_limits,
+                    species=species,
+                    reaction_id=reaction_id,
+                    oxygen_stoichiometry=coefficient,
+                    outcome="no_capture",
+                )
+                return None
     try:
         pressure = _antoine_psat_pa(
             species,
@@ -707,6 +884,7 @@ def _crown_species_sink_pa(
             enforce_hot_train_applicability=False,
             antoine_extrapolations=extrapolations,
             antoine_extrapolation_warnings=extrapolation_warnings,
+            wall_pO2_Pa=wall_pO2_Pa,
         )
     except WallSaturationPressureRefusal as exc:
         pressure = _crown_pole_clausius_pa(
@@ -3381,7 +3559,35 @@ class OverheadGasModel:
         )
         extrapolations: dict[str, Any] = {}
         extrapolation_warnings: list[str] = []
-        sinks: dict[str, float] = {}
+        zero_limits: list[dict[str, Any]] = []
+        unavailable: list[dict[str, str]] = []
+        # Cover pO2 plus q_O2/C_vent. The arithmetic is on
+        # _crown_face_oxygen_partial_Pa. Exactly 0 takes the wall-law
+        # limit; a positive value is passed through.
+        face_pO2_Pa = _crown_face_oxygen_partial_Pa(melt, molar_flow_mol_s)
+
+        def _species_sink(species_name: str) -> float | None:
+            # One species with no finite Psat must not abort the hour.
+            # The sink stays unset (None). Evaporation sets it to that
+            # species' surface P_eq, so q_i = 0. The detail is flagged.
+            # 0.0 is not substituted.
+            try:
+                return _crown_species_sink_pa(
+                    species_name,
+                    temperature_K,
+                    vapor_pressure_data=vapor_pressure_data,
+                    extrapolations=extrapolations,
+                    extrapolation_warnings=extrapolation_warnings,
+                    wall_pO2_Pa=face_pO2_Pa,
+                    zero_limits=zero_limits,
+                )
+            except OverheadConfigurationError as exc:
+                unavailable.append({
+                    "species": species_name,
+                    "detail": str(exc),
+                })
+                return None
+        sinks: dict[str, float | None] = {}
         conductances: dict[str, float] = {}
         partials: dict[str, float] = {}
         for species in sorted(species_to_resolve):
@@ -3395,20 +3601,14 @@ class OverheadGasModel:
             molar_mass_kg_mol = molar_mass_g_mol / 1000.0
             if species == "O2":
                 conductance = CROWN_O2_VENT_CONDUCTANCE_MOL_S_PA
-                sinks[species] = 0.0
+                sink_Pa: float | None = 0.0
             elif species in declared:
                 conductance = float(declared[species])
                 if not math.isfinite(conductance) or conductance < 0.0:
                     raise OverheadConfigurationError(
                         "declared escape conductance must be finite and nonnegative"
                     )
-                sinks[species] = _crown_species_sink_pa(
-                    species,
-                    temperature_K,
-                    vapor_pressure_data=vapor_pressure_data,
-                    extrapolations=extrapolations,
-                    extrapolation_warnings=extrapolation_warnings,
-                )
+                sink_Pa = _species_sink(species)
             else:
                 conductance = _crown_capture_conductance_mol_s_Pa(
                     alpha_crown=CROWN_ALPHA,
@@ -3416,29 +3616,52 @@ class OverheadGasModel:
                     molar_mass_kg_mol=molar_mass_kg_mol,
                     temperature_K=temperature_K,
                 )
-                sinks[species] = _crown_species_sink_pa(
-                    species,
-                    temperature_K,
-                    vapor_pressure_data=vapor_pressure_data,
-                    extrapolations=extrapolations,
-                    extrapolation_warnings=extrapolation_warnings,
-                )
+                sink_Pa = _species_sink(species)
             if conductance <= 0.0 or not math.isfinite(conductance):
                 raise OverheadConfigurationError(
                     "surface_backpressure_closed_line"
                 )
             conductances[species] = conductance
+            sinks[species] = sink_Pa
+            if sink_Pa is None:
+                # No finite crown Psat: consume-only wall law at zero face
+                # pO2, or a saturation refusal. The sink stays None so the
+                # evaporation step can set it to this species' surface
+                # P_eq and q_i = 0. The partial is omitted, not written as
+                # 0. The fixed-flux total sums every published partial with
+                # float(), and a None there aborts the hour.
+                continue
             partials[species] = (
-                sinks[species] + float(molar_flow_mol_s.get(species, 0.0)) / conductance
+                sink_Pa
+                + float(molar_flow_mol_s.get(species, 0.0)) / conductance
             )
         flags = ["crown_geometry_defaulted"]
+        if zero_limits:
+            flags.append("crown_wall_pO2_zero_limit")
+        if unavailable:
+            flags.append("crown_saturation_unavailable")
         if extrapolations:
             flags.append("sink_pressure_extrapolation")
+        promoted: set[str] = set()
+        for record in extrapolations.values():
+            if not isinstance(record, Mapping):
+                continue
+            reason = record.get("reason")
+            if (
+                isinstance(reason, str)
+                and reason in CROWN_REGISTERED_SINK_EXTRAPOLATION_REASONS
+                and reason not in promoted
+            ):
+                promoted.add(reason)
+                flags.append(reason)
         return {
             "partial_pressures_Pa": partials,
             "sink_pressures_Pa": sinks,
             "sink_extrapolations_by_species": extrapolations,
             "sink_extrapolation_warnings": extrapolation_warnings,
+            "crown_wall_pO2_zero_limit": zero_limits,
+            "crown_saturation_unavailable": unavailable,
+            "crown_face_pO2_Pa": face_pO2_Pa,
             "conductance_mol_s_Pa": conductances,
             "regime": "crown_capture",
             "knudsen_number": None,

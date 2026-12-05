@@ -2836,6 +2836,9 @@ def build_per_hour_summary(
     * ``wall_deposit_cumulative_kg``: running wall deposit by segment/species
     * ``Kn`` / ``regime``: Knudsen-regime observables from the snapshot
     * ``transport_formula_id``: P0-gated sentinel until molecular transport lands
+    * ``surface_backpressure_flags``: that hour's diagnostic flag list
+    * ``crown_wall_pO2_zero_limit``: species rows for the zero face-pO2 limit
+    * ``crown_saturation_unavailable``: species whose crown Psat was refused
     """
 
     # 0.5.3 Phase C milestone review P1 (codex 2026-05-28): the per-hour
@@ -2989,6 +2992,19 @@ def build_per_hour_summary(
             sim, snapshot,
         ),
         **_knudsen_regime_observables(snapshot),
+        "surface_backpressure_flags": [
+            str(flag)
+            for flag in list(
+                getattr(snapshot, "surface_backpressure_flags", ()) or ()
+            )
+            if isinstance(flag, str)
+        ],
+        "crown_wall_pO2_zero_limit": _json_safe(
+            list(getattr(snapshot, "crown_wall_pO2_zero_limit", ()) or ())
+        ),
+        "crown_saturation_unavailable": _json_safe(
+            list(getattr(snapshot, "crown_saturation_unavailable", ()) or ())
+        ),
         **_evap_plane_selectivity_observables(snapshot),
         **_redox_source_breakdown_observables(snapshot),
         **_oxygen_reservoir_exchange_observables(snapshot),

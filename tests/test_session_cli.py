@@ -42,6 +42,9 @@ PER_HOUR_KEYS = {
     "Kn",
     "regime",
     "transport_formula_id",
+    "surface_backpressure_flags",
+    "crown_wall_pO2_zero_limit",
+    "crown_saturation_unavailable",
     # Hourly energy split (electrical tracker + known evaporation enthalpy).
     "energy_electrical_plus_evaporation_kWh",
     "energy_electrical_kWh",

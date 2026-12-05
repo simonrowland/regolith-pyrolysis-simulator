@@ -653,11 +653,13 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
     if not engine_available:
         pytest.skip('shipped curve pins require the MAGEMin engine')
 
-    # Stage 4 now resolves Na and K through separate collectors. In the lunar
-    # staged run, that path records the C3_NA gate curve once; the prior
-    # single-stage capture contained a second identical C3_NA curve record.
-    # The production output therefore moves from two copies to one. The lunar
-    # endpoints below were re-measured on studio-3 (see the lunar comment).
+    # Measured at 53dde924ab on Mac-Studio-256-2, 2026-12-05, -n0
+    # (log f24repin). Two records leave the previous lunar pin.
+    # C2A_STAGED composition moves less under sweep-limited transport, so
+    # one fewer cache-key rebuild occurs and the 921.875/1368.75
+    # C2A_STAGED record leaves. The comment above used to say C3_NA had
+    # already moved from two copies to one, but the pin still held two;
+    # the duplicate C3_NA record leaves. mars_basalt is unchanged.
     expected = {
         # Studio-3 actual after the imposed-fO2 liquidus search folds ledger
         # Fe2O3 back onto FeO (the fixed-fO2 solve has an open oxygen budget).
@@ -693,20 +695,6 @@ def test_shipped_runner_freeze_gate_curve_outputs_are_pinned(monkeypatch):
                 920.3125,
                 1370.3125,
                 ((920.3125, 0.0), (1370.3125, 1.0)),
-            ),
-            (
-                'C2A_STAGED',
-                'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
-                921.875,
-                1368.75,
-                ((921.875, 0.0), (1368.75, 1.0)),
-            ),
-            (
-                'C3_NA',
-                'gate_liquid_fraction:fallback:magemin-shadow:composition_projected',
-                921.875,
-                1368.75,
-                ((921.875, 0.0), (1368.75, 1.0)),
             ),
             (
                 'C3_NA',

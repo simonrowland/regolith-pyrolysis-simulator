@@ -802,6 +802,21 @@ DEGRADED_PATH_ENGAGEMENT_KEYS = (
     'transport_d_ab_proxy',
     'unmeasured_alpha_evaporation_fallback',
     'pipe_m_avg_fallback',
+    # Surface-backpressure flags. Counted once per hour they are present.
+    # Regime labels are not in this set. Unknown catalog statuses are not
+    # added here; the crown promotes only the closed reason list.
+    'crown_geometry_defaulted',
+    'sweep_throughput_defaulted',
+    'defaulted_duct_geometry',
+    'sink_pressure_extrapolation',
+    'crown_wall_pO2_zero_limit',
+    'wall_condensation_thermo_extrapolated',
+    'antoine_pole_clausius_extension',
+    'wall_saturation_pressure_out_of_validated_range',
+    'wall_pO2_unknown_pO2_free_route_used',
+    # One crown species with no finite Psat. Counted once per hour.
+    # The species is not captured (q_i = 0). The run does not abort.
+    'crown_saturation_unavailable',
 )
 
 
@@ -5112,6 +5127,30 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             }
         else:
             by_hour.append(hour_row)
+
+    def _record_surface_backpressure_flag_engagement(self) -> None:
+        """Count registered surface-backpressure flags once for this hour.
+
+        Called after the hour's diagnostic is final and before
+        ``melt.hour`` increments, so the row's hour matches the other
+        degraded-path recordings made during the step. The snapshot
+        copies the same flags and does not record them: a paused poll
+        builds a snapshot without advancing the hour, and a second
+        record would merge into the same (campaign, hour, campaign_hour)
+        row. Regime labels stay on the flag list and are not keys.
+        """
+
+        diagnostic = dict(
+            getattr(self, '_surface_backpressure_diagnostic', None) or {}
+        )
+        seen: set[str] = set()
+        for flag in list(diagnostic.get('flags') or []):
+            if not isinstance(flag, str) or flag in seen:
+                continue
+            if flag not in DEGRADED_PATH_ENGAGEMENT_KEYS:
+                continue
+            seen.add(flag)
+            self._record_degraded_path_engagement(flag, count=1)
 
     def _degraded_path_engagement_summary(self) -> Dict[str, Dict[str, Any]]:
         return {
@@ -16903,6 +16942,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
         )
 
         # --- 10. Record snapshot ---
+        # The diagnostic stamp above is the hour's final flag list.
+        self._record_surface_backpressure_flag_engagement()
         completed_hour = int(self.melt.hour)
         self.melt.hour += 1
         self.melt.campaign_hour += 1
@@ -17702,6 +17743,41 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             # b-149 silent-zero class (diagnostic only).
             silent_zero_diagnostic=self._silent_zero_diagnostic_payload(),
         )
+        diagnostic = dict(
+            getattr(self, '_surface_backpressure_diagnostic', None) or {}
+        )
+        snapshot.surface_backpressure_flags = [
+            str(flag)
+            for flag in list(diagnostic.get('flags') or [])
+            if isinstance(flag, str)
+        ]
+        zero_limits: list[dict[str, Any]] = []
+        for row in list(diagnostic.get('crown_wall_pO2_zero_limit') or []):
+            if not isinstance(row, Mapping):
+                continue
+            try:
+                coefficient = float(row.get('oxygen_stoichiometry'))
+            except (TypeError, ValueError):
+                continue
+            if not math.isfinite(coefficient):
+                continue
+            zero_limits.append({
+                'species': str(row.get('species')),
+                'reaction_id': str(row.get('reaction_id')),
+                'oxygen_stoichiometry': coefficient,
+                'outcome': str(row.get('outcome')),
+            })
+        snapshot.crown_wall_pO2_zero_limit = zero_limits
+        snapshot.crown_saturation_unavailable = [
+            {
+                'species': str(row.get('species')),
+                'detail': str(row.get('detail')),
+            }
+            for row in list(
+                diagnostic.get('crown_saturation_unavailable') or []
+            )
+            if isinstance(row, Mapping)
+        ]
         if error_category:
             setattr(snapshot, 'mass_balance_error_category', error_category)
         return snapshot

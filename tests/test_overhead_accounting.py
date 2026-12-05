@@ -1,4 +1,5 @@
 import math
+import sys
 import types
 
 import pytest
@@ -2503,6 +2504,149 @@ def test_c4_na_backpressure_closes_in_same_step():
             sim.species_formula_registry,
         )["Na"]
     )
+
+
+def _c4_crown_simulator():
+    from simulator.config import DEFAULT_DATA_DIR, load_config_bundle
+
+    config = load_config_bundle(DEFAULT_DATA_DIR)
+    backend = InternalAnalyticalBackend()
+    backend.initialize({})
+    sim = PyrolysisSimulator(
+        backend,
+        config.setpoints,
+        config.feedstocks,
+        config.vapor_pressures,
+    )
+    sim.load_batch("lunar_mare_low_ti", mass_kg=100.0)
+    sim._get_turbine_spec()
+    sim.melt.campaign = CampaignPhase.C4
+    sim.melt.atmosphere = Atmosphere.CONTROLLED_O2
+    sim.melt.p_total_mbar = 0.2
+    return sim
+
+
+def _c4_crown_state(sim, species_kg_hr):
+    cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+    flux = EvaporationFlux(
+        species_kg_hr=dict(species_kg_hr),
+        total_kg_hr=sum(species_kg_hr.values()),
+    )
+    return sim.overhead_model.surface_backpressure_partials(
+        flux,
+        sim.melt,
+        sim.train,
+        cover_partials_Pa=cover,
+        vapor_pressure_data=sim.vapor_pressures,
+        species_formula_registry=sim.species_formula_registry,
+        species_ids=tuple(species_kg_hr),
+        carrier_gas=sim._resolve_condensation_carrier_gas(),
+    )
+
+
+def test_c4_oxide_crown_sink_follows_cover_po2():
+    """AlO2 and CrO2 need the crown-face pO2. Zero takes the sign limit."""
+
+    from simulator.overhead import _crown_species_sink_pa
+
+    oxide_flux = {"AlO2": 1.0e-6, "CrO2": 1.0e-6}
+    sim = _c4_crown_simulator()
+    sim.melt.pO2_mbar = 0.2
+    covered = _c4_crown_state(sim, oxide_flux)
+    assert covered["regime"] == "crown_capture"
+    assert covered["crown_face_pO2_Pa"] == pytest.approx(20.0)
+    assert covered["status"] == "ok"
+    # Law values at 550 K and 20 Pa. A missing pO2 refuses; pO2 = 0 is
+    # the float minimum. These pins are the law's own return.
+    assert covered["sink_pressures_Pa"]["AlO2"] == pytest.approx(
+        1.739226128206135e-62, rel=1.0e-12
+    )
+    assert covered["sink_pressures_Pa"]["CrO2"] == pytest.approx(
+        1.2589300299770462e-31, rel=1.0e-12
+    )
+    assert math.isfinite(covered["sink_pressures_Pa"]["AlO2"])
+    assert math.isfinite(covered["sink_pressures_Pa"]["CrO2"])
+    assert covered["sink_pressures_Pa"]["AlO2"] > 0.0
+    assert covered["sink_pressures_Pa"]["CrO2"] > 0.0
+    assert "crown_geometry_defaulted" in covered["flags"]
+    assert "crown_wall_pO2_zero_limit" not in covered["flags"]
+    assert covered["crown_wall_pO2_zero_limit"] == []
+    assert covered["crown_saturation_unavailable"] == []
+    assert "AlO2" not in covered["sink_extrapolations_by_species"]
+    assert "CrO2" not in covered["sink_extrapolations_by_species"]
+
+    # MnO_gas declares wall_reactions and has no evaluable thermo.
+    # Lunar mare carries MnO, so this species can be in the crown set.
+    # Its refusal must not drop AlO2's finite sink or abort the call.
+    mixed = _c4_crown_state(sim, {"AlO2": 1.0e-6, "MnO_gas": 1.0e-6})
+    assert mixed["status"] == "ok"
+    assert mixed["sink_pressures_Pa"]["AlO2"] == pytest.approx(
+        1.739226128206135e-62, rel=1.0e-12
+    )
+    assert mixed["sink_pressures_Pa"]["MnO_gas"] is None
+    assert "MnO_gas" not in mixed["partial_pressures_Pa"]
+    assert "crown_saturation_unavailable" in mixed["flags"]
+    assert mixed["crown_saturation_unavailable"][0]["species"] == "MnO_gas"
+    assert "crown saturation unavailable" in mixed[
+        "crown_saturation_unavailable"
+    ][0]["detail"]
+
+    sim.melt.pO2_mbar = 0.0
+    zero = _c4_crown_state(sim, oxide_flux)
+    assert zero["crown_face_pO2_Pa"] == 0.0
+    assert "crown_wall_pO2_zero_limit" in zero["flags"]
+    by_species = {
+        row["species"]: row for row in zero["crown_wall_pO2_zero_limit"]
+    }
+    assert by_species["AlO2"] == {
+        "species": "AlO2",
+        "reaction_id": "reductive",
+        "oxygen_stoichiometry": -0.25,
+        "outcome": "full_capture",
+    }
+    assert by_species["CrO2"]["reaction_id"] == "reductive"
+    assert by_species["CrO2"]["oxygen_stoichiometry"] == -0.25
+    assert by_species["CrO2"]["outcome"] == "full_capture"
+    # Release: Psat -> 0+. The bound is the float minimum, not 0.0.
+    assert zero["sink_pressures_Pa"]["AlO2"] == sys.float_info.min
+    assert zero["sink_pressures_Pa"]["CrO2"] == sys.float_info.min
+    assert zero["partial_pressures_Pa"]["AlO2"] > 0.0
+    assert math.isfinite(zero["partial_pressures_Pa"]["AlO2"])
+
+    # No catalog species is consume-only. The sign is read from the
+    # declared coefficient, so a synthetic block must take no_capture.
+    limits: list[dict] = []
+    consume = _crown_species_sink_pa(
+        "SyntheticConsumeOxide",
+        550.0,
+        vapor_pressure_data={
+            "oxide_vapors": {
+                "SyntheticConsumeOxide": {
+                    "wall_reactions": {
+                        "reactions": [
+                            {
+                                "id": "consume_only",
+                                "oxygen_stoichiometry": 0.5,
+                            }
+                        ]
+                    }
+                }
+            }
+        },
+        extrapolations={},
+        extrapolation_warnings=[],
+        wall_pO2_Pa=0.0,
+        zero_limits=limits,
+    )
+    assert consume is None
+    assert limits == [
+        {
+            "species": "SyntheticConsumeOxide",
+            "reaction_id": "consume_only",
+            "oxygen_stoichiometry": 0.5,
+            "outcome": "no_capture",
+        }
+    ]
 
 
 def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
