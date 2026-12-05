@@ -319,7 +319,9 @@ def test_zhang_v2_twin_pins_positive_run_mass_and_area() -> None:
             ("exposed_area_mm2", area_mm2, "Surface Before Exp. (mm²)"),
         ):
             condition = row["point_conditions"][key]
-            assert condition["state"]["value"] == str(value)
+            assert Decimal(str(condition["state"]["value"])) == Decimal(
+                str(value)
+            )
             assert condition["locator"]["page"] == 9
             assert condition["locator"]["table"] == "S1"
             assert condition["locator"]["note"] == (

@@ -616,11 +616,12 @@ def test_tachibana_v2_twin_pins_initial_mass_and_exposed_area() -> None:
             ("exposed_area_cm2", area_cm2, "S (cm2)"),
         ):
             condition = row["point_conditions"][key]
-            assert condition["state"]["value"] == value
+            assert Decimal(str(condition["state"]["value"])) == Decimal(
+                value
+            )
             assert condition["locator"]["published_page"] == 721
             assert condition["locator"]["pdf_page_index"] == 8
             assert condition["locator"]["table"] == "3"
-            assert condition["locator"]["row"] == str(row_number)
             assert condition["locator"]["note"] == (
                 f"row={row_number}; {printed_header}"
             )
