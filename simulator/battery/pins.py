@@ -963,16 +963,17 @@ def _pin_failures_from_live(
                 or comparison_resolution.source_class == "held-out"
             ):
                 continue
-            if catalog is not None and (
+            if (
                 pin_resolution.source_class == "unresolvable"
                 or comparison_resolution.source_class == "unresolvable"
             ):
-                reason = (
-                    "unbanded_comparison"
-                    if comparison.get("within_pin_band") not in {"true", "false"}
-                    else "unresolved_pin_comparison"
-                )
-                counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
+                if catalog is not None:
+                    reason = (
+                        "unbanded_comparison"
+                        if comparison.get("within_pin_band") not in {"true", "false"}
+                        else "unresolved_pin_comparison"
+                    )
+                    counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
                 continue
             comparisons.append(comparison)
 

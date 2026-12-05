@@ -255,17 +255,26 @@ def _run_measured_headline(
     *,
     workers: int = 1,
     engine_cache_path: Path | None = None,
-    identity_inputs=None,
 ) -> int:
     started_wall = time.perf_counter()
     started_cpu = time.process_time()
     print("loading measured-tier score context", flush=True)
     context = context or load_score_context(root)
-    if identity_inputs is None:
+    with tempfile.TemporaryDirectory(
+        prefix="battery-measured-comparisons-"
+    ) as directory:
+        comparison_path = Path(directory) / "compilation-comparisons.jsonl"
+        _write_compilation_comparisons_jsonl(
+            context,
+            comparison_path,
+            engines=engines,
+            invoke_pure_phase=True,
+        )
+        comparison_rows = _load_compilation_comparison_rows(comparison_path)
         identity_inputs = _build_reality_panel_identity_inputs(
             context.observations,
             catalog=context.observations,
-            comparison_rows=(),
+            comparison_rows=comparison_rows,
             identity_index=context._reality_panel_identity_index,
         )
     battery = root / "data" / "battery"
@@ -1039,10 +1048,8 @@ def main(argv: list[str] | None = None) -> int:
                 resolver=resolver,
                 catalog=context.observations,
             )
-        public_comparisons, _held_out_comparisons = partition_panel_rows(
-            full_comparison_rows,
-            resolver=resolver,
-            catalog=context.observations,
+        safe_comparisons = _nasa9_fit_aggregate_rows(
+            full_comparison_rows, resolver
         )
         compilation_comparisons_partial_path.write_text(
             "".join(
@@ -1053,7 +1060,7 @@ def main(argv: list[str] | None = None) -> int:
                     separators=(",", ":"),
                 )
                 + "\n"
-                for row in public_comparisons
+                for row in safe_comparisons
             ),
             encoding="utf-8",
         )

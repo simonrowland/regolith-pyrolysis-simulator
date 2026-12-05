@@ -1631,11 +1631,12 @@ def test_engine_candidate_id_resolves_only_through_catalog_provenance(
     assert resolver.source_id(candidate_only_row) == independent_source
 
 
-def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
-    tmp_path: Path, monkeypatch
+def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
+    tmp_path: Path, monkeypatch, capsys
 ) -> None:
     from scripts import battery_score
     from simulator.battery import migrate, reality_panel, score as score_module
+    from simulator.battery.enums import RefusalReason
 
     public_source = "synthetic-public-source"
     independent_source = "synthetic-independent-source"
@@ -1682,6 +1683,20 @@ def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
         "comparison_key": comparison_key,
         "comparison_channel": "nasa9_fit:internal-analytical",
     }
+    refusal_sentinel_label = "SYNTHETIC-REFUSAL-SOURCE-LABEL"
+    refusal_sentinel_number = "987654.321098"
+    unresolved_refusal = {
+        "comparison_channel": "nasa9_fit:internal-analytical",
+        "quantity": "delta_fG",
+        "status": "refused",
+        "value": None,
+        "refusal_reason": RefusalReason.UNSUPPORTED.value,
+        "refusal_detail": {
+            "source_label": refusal_sentinel_label,
+            "numeric_input": refusal_sentinel_number,
+        },
+    }
+    comparison_rows = (comparison, unresolved_refusal)
     stamp = {
         "kind": "battery_store_stamp",
         "revision": "fixture",
@@ -1733,36 +1748,70 @@ def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
     monkeypatch.setattr(migrate, "load_aliases", lambda: {})
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(battery_score, "derive_store_stamp", lambda _root=None: stamp)
+
+    def write_comparisons(_context, path, **_kwargs):
+        path.write_text(
+            "".join(json.dumps(row) + "\n" for row in comparison_rows),
+            encoding="utf-8",
+        )
+        return len(comparison_rows)
+
     monkeypatch.setattr(
         battery_score,
         "_write_compilation_comparisons_jsonl",
-        lambda _context, path, **_kwargs: (
-            path.write_text(json.dumps(comparison) + "\n", encoding="utf-8")
-            and 1
-        ),
+        write_comparisons,
     )
     monkeypatch.setattr(battery_score, "_observation_store_hash", lambda _root: "fixture")
     monkeypatch.setattr(battery_score, "measured_engine_rail_records", lambda *_a, **_k: ())
     monkeypatch.setattr(battery_score, "_engine_cache_summary", lambda *_a, **_k: {})
     monkeypatch.setattr(battery_score, "_replace_history_revision", lambda *_a, **_k: None)
 
-    selected_engines = (Engine.INTERNAL_ANALYTICAL,)
-    identity_inputs = reality_panel._build_reality_panel_identity_inputs(
-        catalog,
-        catalog=catalog,
-        comparison_rows=(comparison,),
-        identity_index=reality_panel._observation_source_index(catalog),
+    def write_synthetic_score(_context, *, _stream, engines, **_kwargs):
+        _stream.append_payload_line(
+            json.dumps(
+                {
+                    "key": comparison_key,
+                    "reference": comparison_key,
+                    "status": ResidualStatus.REFUSED.value,
+                    "candidate_request": {"engine": Engine.INTERNAL_ANALYTICAL.value},
+                }
+            ).encode("utf-8")
+        )
+        _stream.finalize(context=_context, engines=engines)
+
+    monkeypatch.setattr(
+        score_module, "_score_store_with_decisions", write_synthetic_score
     )
+
+    selected_engines = (Engine.INTERNAL_ANALYTICAL,)
     monkeypatch.setattr(battery_score, "load_score_context", lambda _root: context)
-    assert battery_score._run_measured_headline(
-        tmp_path,
-        selected_engines,
-        context=context,
-        identity_inputs=identity_inputs,
+    identity_inputs_seen = []
+    build_identity_inputs = battery_score._build_reality_panel_identity_inputs
+
+    def capture_identity_inputs(*args, **kwargs):
+        identity_inputs = build_identity_inputs(*args, **kwargs)
+        identity_inputs_seen.append(identity_inputs)
+        return identity_inputs
+
+    monkeypatch.setattr(
+        battery_score,
+        "_build_reality_panel_identity_inputs",
+        capture_identity_inputs,
+    )
+    assert battery_score.main(
+        [
+            "--root",
+            str(tmp_path),
+            "--engines",
+            Engine.INTERNAL_ANALYTICAL.value,
+            "--measured-headline",
+        ]
     ) == 0
     measured_rows = score_module.load_residuals_jsonl(battery / "residuals.jsonl")
     assert not any(row.get("key") == comparison_key for row in measured_rows)
-    measured_resolution = identity_inputs.resolver.resolve({"key": comparison_key})
+    measured_resolution = identity_inputs_seen[0].resolver.resolve(
+        {"key": comparison_key}
+    )
     assert (measured_resolution.source_class, measured_resolution.source_id) == (
         "held-out",
         independent_source,
@@ -1787,19 +1836,6 @@ def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
         lambda *_args, **_kwargs: battery,
     )
     monkeypatch.setattr(battery_score, "load_residuals_stamp", lambda _path: stamp)
-    main_identity_inputs = []
-    build_identity_inputs = battery_score._build_reality_panel_identity_inputs
-
-    def capture_identity_inputs(*args, **kwargs):
-        identity_inputs = build_identity_inputs(*args, **kwargs)
-        main_identity_inputs.append(identity_inputs)
-        return identity_inputs
-
-    monkeypatch.setattr(
-        battery_score,
-        "_build_reality_panel_identity_inputs",
-        capture_identity_inputs,
-    )
     assert battery_score.main(
         [
             "--root",
@@ -1810,13 +1846,69 @@ def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
     ) == 0
     main_rows = score_module.load_residuals_jsonl(battery / "residuals.jsonl")
     assert not any(row.get("key") == comparison_key for row in main_rows)
-    assert len(main_identity_inputs) == 1
-    main_resolution = main_identity_inputs[0].resolver.resolve(
+    assert len(identity_inputs_seen) == 2
+    main_resolution = identity_inputs_seen[1].resolver.resolve(
         {"key": comparison_key}
     )
     assert (main_resolution.source_class, main_resolution.source_id) == (
         measured_resolution.source_class,
         measured_resolution.source_id,
+    )
+
+    normal_report = (battery / "score-report.md").read_text(encoding="utf-8")
+    normal_summary = (battery / "score-summary.json").read_text(encoding="utf-8")
+    comparison_path = battery / "compilation-comparisons.jsonl"
+    saved_comparisons = tuple(
+        json.loads(line)
+        for line in comparison_path.read_text(encoding="utf-8").splitlines()
+        if line
+    )
+    assert saved_comparisons == (
+        {
+            "comparison_channel": "nasa9_fit:internal-analytical",
+            "quantity": "delta_fG",
+            "status": "refused",
+            "refusal_reason": RefusalReason.UNSUPPORTED.value,
+        },
+    )
+
+    assert battery_score.main(
+        [
+            "--root",
+            str(tmp_path),
+            "--engines",
+            Engine.INTERNAL_ANALYTICAL.value,
+            "--report-only",
+        ]
+    ) == 0
+    report_only = (battery / "score-report.md").read_text(encoding="utf-8")
+    totals_line = "| internal-analytical | delta_fG | 1 | 0 | 1 |"
+    assert "| internal-analytical | delta_fG | unsupported | 1 |" in normal_report
+    assert "| internal-analytical | delta_fG | unsupported | 1 |" in report_only
+    assert totals_line in normal_report and totals_line in report_only
+    assert not any(
+        sentinel in normal_report + report_only + normal_summary
+        for sentinel in (refusal_sentinel_label, refusal_sentinel_number)
+    )
+
+    from scripts import check_compilation_pin_sidecar as checker
+
+    pins_path = battery / "pins.yaml"
+    pins_path.write_text("pin_band_records: []\n", encoding="utf-8")
+    assert checker.main(
+        [
+            "--residuals",
+            str(battery / "residuals.jsonl"),
+            "--sidecar",
+            str(comparison_path),
+            "--pins",
+            str(pins_path),
+        ]
+    ) == 0
+    checker_output = capsys.readouterr().out
+    assert not any(
+        sentinel in checker_output + comparison_path.read_text(encoding="utf-8")
+        for sentinel in (refusal_sentinel_label, refusal_sentinel_number)
     )
 
 
@@ -2655,6 +2747,56 @@ def test_comparison_identity_classification_is_sticky_in_either_order() -> None:
         assert held_out_rows == ordered_comparisons
 
 
+def test_comparison_index_preserves_registry_held_out_class(monkeypatch) -> None:
+    from simulator.battery import reality_panel
+
+    public_source = "synthetic-public-source"
+    public_id = "synthetic-public-observation"
+    registry_alias = "synthetic-held-out-registry-alias"
+    comparison_key = "synthetic-opaque-comparison-key"
+    catalog = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        )
+    }
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                public_source, "diagnosis-exposed", "synthetic fixture"
+            ),
+            reality_panel.RealityPanelSource(
+                "synthetic-independent-source", "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel,
+        "_independent_identity_registry",
+        lambda: frozenset({registry_alias}),
+    )
+    comparison = {
+        "reference_id": public_id,
+        "aliases": [registry_alias],
+        "comparison_key": comparison_key,
+        "comparison_channel": "nasa9_fit:internal-analytical",
+    }
+    resolver = reality_panel._build_identity_resolver(
+        catalog,
+        comparison_rows=(comparison,),
+        identity_index=reality_panel._observation_source_index(catalog),
+    )
+
+    resolution = resolver.resolve({"key": comparison_key})
+    assert resolution.source_class == "held-out"
+    assert public_source in resolution.source_ids
+
+
 def test_panel_identity_resolution_requires_observation_catalog() -> None:
     for operation in (
         lambda: partition_panel_rows(()),
@@ -2843,6 +2985,67 @@ def test_checker_counts_unbanded_public_pin_comparison_by_reason(
     assert "pins_total=1" in output
     assert "unmatched=1 unbanded=1" in output
     assert '"unbanded_comparison": 1' in output
+
+
+def test_pin_comparison_details_require_public_resolution_without_catalog(
+    monkeypatch,
+) -> None:
+    from simulator.battery import reality_panel
+
+    public_source = "synthetic-public-source"
+    public_id = "synthetic-public-observation"
+    observations = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        )
+    }
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                public_source, "diagnosis-exposed", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset()
+    )
+    pin_key = (
+        "synthetic-opaque-reference::delta_fG::thermochemistry::nasa_cea_9"
+    )
+    pin = PinBandRecord(
+        key=pin_key,
+        aliases=(public_id,),
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic opaque comparison",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    comparison = {
+        "reference_id": "synthetic-opaque-comparison-reference",
+        "quantity": "delta_fG",
+        "comparison_channel": "nasa_cea_9",
+        "comparison_key": pin_key,
+        "status": "match",
+        "value": "0.27",
+        "band": "0.05",
+    }
+    details: list[dict[str, str]] = []
+
+    pin_failures(
+        (),
+        (pin,),
+        compilation_comparisons=(comparison,),
+        observations=observations,
+        comparisons=details,
+    )
+
+    assert details == []
 
 
 def test_row_json_mismatch_without_heldout_rows_emits_no_panel(

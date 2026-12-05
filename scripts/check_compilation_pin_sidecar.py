@@ -122,14 +122,8 @@ def main(argv: list[str] | None = None) -> int:
         )
     if unbanded:
         unmatched_by_reason["unbanded_comparison"] += len(unbanded)
-    unbanded_count = len(unbanded) + sum(
-        int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
-        for row in unmatched
-        if row["reason"] == "unbanded_comparison"
-    )
-    unmatched_count = sum(
-        int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1) for row in unmatched
-    ) + len(unbanded)
+    unbanded_count = unmatched_by_reason["unbanded_comparison"]
+    unmatched_count = sum(unmatched_by_reason.values())
     held_out_count = sum(
         int(row.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1) for row in held_out
     )

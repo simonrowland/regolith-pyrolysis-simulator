@@ -429,20 +429,19 @@ def format_nasa9_fit_comparison_stratum(
         lines.append(
             f"| {engine} | {quantity} | {total} | {numeric} | {refused} |"
         )
-    lines.extend(["", "### Typed refusal diagnostics", ""])
+    lines.extend(["", "### Refusal counts by code", ""])
     if not data.refusals:
         lines.append("None.")
     else:
         lines.extend(
             [
-                "| engine | quantity | reason | count | detail |",
-                "|---|---|---|---:|---|",
+                "| engine | quantity | refusal code | count |",
+                "|---|---|---|---:|",
             ]
         )
-        for engine, quantity, reason, detail, count in data.refusals:
-            safe_detail = detail.replace("|", "\\|").replace("`", "\\`")
+        for engine, quantity, reason, _detail, count in data.refusals:
             lines.append(
-                f"| {engine} | {quantity} | `{reason}` | {count} | `{safe_detail}` |"
+                f"| {engine} | {quantity} | `{reason}` | {count} |"
             )
     section = "\n".join(lines)
     return f"{report.rstrip()}\n\n{section}\n"

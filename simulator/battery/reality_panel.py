@@ -548,7 +548,7 @@ class _RealityPanelIdentityResolver:
             source.source_id: source.exposure_class for source in self.manifest
         }
         self.observation_sources = identity_index
-        self.comparison_sources: dict[str, tuple[str, ...]] = {}
+        self.comparison_sources: dict[str, _IdentityResolution] = {}
         for comparison in comparison_rows or ():
             resolution = self.resolve(
                 comparison,
@@ -560,13 +560,36 @@ class _RealityPanelIdentityResolver:
                     for identity in dict.fromkeys(
                         (key, *_normalized_identity_values(key))
                     ):
-                        self.comparison_sources[identity] = tuple(
+                        existing = self.comparison_sources.get(identity)
+                        if existing is None:
+                            self.comparison_sources[identity] = resolution
+                            continue
+                        source_ids = tuple(
                             dict.fromkeys(
-                                (
-                                    *self.comparison_sources.get(identity, ()),
-                                    *resolution.source_ids,
-                                )
+                                (*existing.source_ids, *resolution.source_ids)
                             )
+                        )
+                        held_out = next(
+                            (
+                                item
+                                for item in (existing, resolution)
+                                if item.source_class == "held-out"
+                            ),
+                            None,
+                        )
+                        source_class = (
+                            "held-out"
+                            if held_out is not None
+                            else "public"
+                            if source_ids
+                            else "unresolvable"
+                        )
+                        self.comparison_sources[identity] = _IdentityResolution(
+                            source_class,
+                            source_ids,
+                            (held_out.source_id if held_out is not None else "")
+                            or existing.source_id
+                            or resolution.source_id,
                         )
 
     def _matching_sources(
@@ -575,13 +598,17 @@ class _RealityPanelIdentityResolver:
         *,
         comparison_links: bool,
         registry_check: bool,
-    ) -> tuple[tuple[str, ...], bool]:
+    ) -> tuple[tuple[str, ...], bool, _IdentityResolution | None]:
         sources = list(self.observation_sources.get(identity, ()))
+        comparison_resolution = None
         if comparison_links:
-            sources.extend(self.comparison_sources.get(identity, ()))
+            comparison_resolution = self.comparison_sources.get(identity)
+            if comparison_resolution is not None:
+                sources.extend(comparison_resolution.source_ids)
         return (
             tuple(dict.fromkeys(sources)),
             registry_check and identity in _independent_identity_registry(),
+            comparison_resolution,
         )
 
     def resolve(
@@ -600,6 +627,7 @@ class _RealityPanelIdentityResolver:
         unresolved = False
         unresolved_candidate = False
         registered_held_out = False
+        comparison_source_id = ""
         rows = (row,) if matched_row is None else (row, matched_row)
         for candidate in rows:
             values = _row_identifier_values(candidate)
@@ -616,29 +644,72 @@ class _RealityPanelIdentityResolver:
             if not values:
                 unresolved = True
             for form, value in values:
-                exact_sources, exact_registry_hit = self._matching_sources(
+                (
+                    exact_sources,
+                    exact_registry_hit,
+                    exact_comparison,
+                ) = self._matching_sources(
                     value,
                     comparison_links=comparison_links,
                     registry_check=registry_check,
                 )
-                matches = [(value, exact_sources, exact_registry_hit)]
-                if not exact_sources and not exact_registry_hit:
+                matches = [
+                    (value, exact_sources, exact_registry_hit, exact_comparison)
+                ]
+                exact_comparison_held_out = (
+                    exact_comparison is not None
+                    and exact_comparison.source_class == "held-out"
+                )
+                if (
+                    not exact_sources
+                    and not exact_registry_hit
+                    and not exact_comparison_held_out
+                ):
                     matches = []
                     for identity in _normalized_identity_values(value):
-                        identity_sources, registry_hit = self._matching_sources(
+                        (
+                            identity_sources,
+                            registry_hit,
+                            comparison_resolution,
+                        ) = self._matching_sources(
                             identity,
                             comparison_links=comparison_links,
                             registry_check=registry_check,
                         )
-                        if identity_sources or registry_hit:
+                        if (
+                            identity_sources
+                            or registry_hit
+                            or (
+                                comparison_resolution is not None
+                                and comparison_resolution.source_class == "held-out"
+                            )
+                        ):
                             matches.append(
-                                (identity, identity_sources, registry_hit)
+                                (
+                                    identity,
+                                    identity_sources,
+                                    registry_hit,
+                                    comparison_resolution,
+                                )
                             )
 
                 resolved_sources: list[str] = []
                 registry_hit = False
-                for _identity, identity_sources, identity_registry_hit in matches:
+                for (
+                    _identity,
+                    identity_sources,
+                    identity_registry_hit,
+                    comparison_resolution,
+                ) in matches:
                     registry_hit = registry_hit or identity_registry_hit
+                    if (
+                        comparison_resolution is not None
+                        and comparison_resolution.source_class == "held-out"
+                    ):
+                        registry_hit = True
+                        comparison_source_id = (
+                            comparison_source_id or comparison_resolution.source_id
+                        )
                     for source_id in identity_sources:
                         if source_id not in resolved_sources:
                             resolved_sources.append(source_id)
@@ -694,15 +765,16 @@ class _RealityPanelIdentityResolver:
             if source_ids and not unresolved
             else "unresolvable"
         )
+        if independent_source is not None:
+            source_id = independent_source
+        elif registered_held_out:
+            source_id = comparison_source_id
+        else:
+            source_id = source_ids[0] if source_ids else ""
         return _IdentityResolution(
             source_class,
             source_ids,
-            independent_source
-            or (
-                ""
-                if registered_held_out
-                else source_ids[0] if source_ids else ""
-            ),
+            source_id,
         )
 
     def _source_ids(
@@ -834,11 +906,32 @@ def _nasa9_fit_aggregate_rows(
     rows: Iterable[Mapping[str, object]],
     resolver: _RealityPanelIdentityResolver,
 ) -> tuple[Mapping[str, object], ...]:
-    """Retain unresolved fit rows only for aggregate reporting."""
+    """Keep public rows and reduce unresolved NASA-9 rows to count-only data."""
 
-    return tuple(
-        row for row in rows if resolver.resolve(row).source_class != "held-out"
-    )
+    from simulator.battery.score_report_data import _typed_refusal_code
+
+    aggregate_rows: list[Mapping[str, object]] = []
+    for row in rows:
+        resolution = resolver.resolve(row)
+        if resolution.source_class == "held-out":
+            continue
+        if resolution.source_class == "unresolvable":
+            channel = row.get("comparison_channel")
+            if not isinstance(channel, str) or not channel.startswith("nasa9_fit:"):
+                continue
+            count_row: dict[str, object] = {
+                "comparison_channel": channel,
+                "quantity": row.get("quantity"),
+                "status": row.get("status"),
+            }
+            if row.get("status") == "refused":
+                count_row["refusal_reason"] = _typed_refusal_code(
+                    row.get("refusal_reason")
+                )
+            aggregate_rows.append(count_row)
+            continue
+        aggregate_rows.append(row)
+    return tuple(aggregate_rows)
 
 
 def public_observations(
