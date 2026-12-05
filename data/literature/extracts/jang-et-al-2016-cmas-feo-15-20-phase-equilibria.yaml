@@ -1,0 +1,75 @@
+schema_version: literature_extract.v1
+source_id: jang-et-al-2016-cmas-feo-15-20-phase-equilibria
+source:
+  citation: >-
+    Jang, K.; Ma, X.; Zhu, J.; Xu, H.; Wang, G.; Zhao, B. (2016). Phase Equilibria in the
+    System CaO-SiO2-Al2O3-MgO-15 and 20 wt% “FeO” with CaO/SiO2 Ratio of 1.3. ISIJ
+    International 56(10), 1728–1737.
+  doi: 10.2355/isijinternational.ISIJINT-2016-342
+  url: https://doi.org/10.2355/isijinternational.ISIJINT-2016-342
+  year: 2016
+  corpus_asset: raw/jang-et-al-2016-cmas-feo-15-20-phase-equilibria/jang-et-al-2016-cmas-feo-15-20-phase-equilibria.pdf
+  corpus_sha256: ae28374022a690c8226a7b77a3966f08aebd9d84b963d526c2d8db934d3d7c72
+extraction:
+  method: >-
+    WIP: Table 1 experiment 362 was transcribed and checked against the rendered PDF page
+    (physical page 3, printed folio 1730) and layout text. Full Tables 1-2 transcription
+    remains pending. No figure values were digitized.
+  date: '2026-12-04'
+  worker: w1205t2028e
+review_status: draft
+fidelity_samples:
+  - path: species.CaO.observations[jang_2016_table_1_experiment_362_liquid].values
+    value:
+      quantity: equilibrium_phase_composition
+      method_class: measured_direct
+      basis: mass_percent
+      basis_as_published: wt%
+      temperature_K: '1653'
+      phase_as_printed: Liquid
+      assemblage_as_printed: Liquid only
+      section_condition_as_published: '15 wt% “FeO”; CaO/SiO2 = 1.3'
+      starting_composition_status:
+        status: unstated
+        reason: Table 1 reports measured phase composition, not the experiment 362 starting recipe.
+      composition_mass_percent: {CaO: '33.6', SiO2: '23.6', MgO: '7.5', Al2O3: '17.7', FeO: '17.5'}
+      measured_CaO_SiO2_ratio_as_printed: '1.42'
+    locator:
+      page: 3
+      published_page: 1730
+      pdf_page_index: 2
+      table: '1'
+      row: Experiment 362, Liquid
+      source_path: text/jang-et-al-2016-cmas-feo-15-20-phase-equilibria/pdftotext-layout.txt
+      source_sha256: 08e6d05d4228716f357330037a559d041c4573e657309e7af20815569e915866
+      note: Table 1, experiment 362, Liquid only; the crop shows all six printed composition cells and the CaO/SiO2 ratio.
+species:
+  CaO:
+    observations:
+      - observation_id: jang_2016_table_1_experiment_362_liquid
+        type: equilibrium_phase_composition
+        phase: liquid
+        evidence_class: measured_direct
+        locator:
+          page: 3
+          published_page: 1730
+          pdf_page_index: 2
+          table: '1'
+          row: Experiment 362, Liquid
+          source_path: text/jang-et-al-2016-cmas-feo-15-20-phase-equilibria/pdftotext-layout.txt
+          source_sha256: 08e6d05d4228716f357330037a559d041c4573e657309e7af20815569e915866
+          note: Table 1, experiment 362, Liquid only; nominal section is 15 wt% “FeO” and CaO/SiO2 = 1.3.
+        values:
+          quantity: equilibrium_phase_composition
+          method_class: measured_direct
+          basis: mass_percent
+          basis_as_published: wt%
+          temperature_K: '1653'
+          phase_as_printed: Liquid
+          assemblage_as_printed: Liquid only
+          section_condition_as_published: '15 wt% “FeO”; CaO/SiO2 = 1.3'
+          starting_composition_status:
+            status: unstated
+            reason: Table 1 reports measured phase composition, not the experiment 362 starting recipe.
+          composition_mass_percent: {CaO: '33.6', SiO2: '23.6', MgO: '7.5', Al2O3: '17.7', FeO: '17.5'}
+          measured_CaO_SiO2_ratio_as_printed: '1.42'
