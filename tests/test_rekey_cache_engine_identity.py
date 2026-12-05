@@ -821,6 +821,103 @@ def test_rekey_current_layout_admits_full_row_for_count_and_write(
         assert kwargs["validate_interpolation_domain"] is True
 
 
+def test_rekey_and_prune_accept_current_layout_missing_optional_h40_distance(
+    tmp_path: Path,
+    target_corpus_version: str,
+) -> None:
+    db_path = tmp_path / "current-layout-without-optional-h40-distance.db"
+    key_hash, _payload_bytes = put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"DROP INDEX IF EXISTS idx_{rekey.PT1_EQUILIBRIUM_TABLE}_h40"
+        )
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN physics_bucket_h40_distance"
+        )
+
+    rekey_result = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
+    assert rekey_result.rows_before == 1
+    assert rekey_result.rows_updated == 1
+    with sqlite3.connect(db_path) as conn:
+        stored_hash, stored_sha, stored_key_bytes, stored_corpus = conn.execute(
+            f"SELECT key_hash, key_sha256, key_bytes, corpus_version "
+            f"FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+        columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    assert stored_hash != key_hash
+    assert stored_sha == stored_hash
+    assert hashlib.sha256(bytes(stored_key_bytes)).hexdigest() == stored_hash
+    assert stored_corpus == target_corpus_version
+    assert "physics_bucket_h40_distance" not in columns
+
+    prune_result = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+    assert prune_result["rows_by_artifact"]["freeze_gate_curve"] == 1
+    assert prune_result["matched_by_artifact"]["freeze_gate_curve"] == 0
+    assert prune_result["deleted_by_artifact"]["freeze_gate_curve"] == 0
+    assert prune_result["vacuumed"]
+
+
+@pytest.mark.parametrize(
+    ("operation", "apply"),
+    (
+        ("rekey", False),
+        ("rekey", True),
+        ("prune", False),
+        ("prune", True),
+    ),
+    ids=("rekey-preview", "rekey-apply", "prune-preview", "prune-apply"),
+)
+def test_rekey_and_prune_refuse_current_layout_missing_required_column(
+    tmp_path: Path,
+    target_corpus_version: str,
+    operation: str,
+    apply: bool,
+) -> None:
+    db_path = tmp_path / f"current-layout-missing-required-{operation}-{apply}.db"
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_sha256"
+        )
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        if operation == "rekey":
+            rekey.rekey_cache(
+                db_path,
+                target_corpus_version=target_corpus_version,
+                dry_run=not apply,
+            )
+        else:
+            rrd._prune_pt1_payload_codec_rows(db_path, apply=apply)
+
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+
+
 def test_rekey_chooses_projection_from_each_row_codec_stamp(
     tmp_path: Path,
     target_corpus_version: str,

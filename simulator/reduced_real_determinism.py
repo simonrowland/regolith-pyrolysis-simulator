@@ -3795,7 +3795,7 @@ _PT1_NAMED_TABLE_LAYOUTS = {
         frozenset(_pt1_full_row_admission_columns()[0])
         - {"repair_notices_json"}
     ),
-    "current": frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"]),
+    "current": frozenset(_pt1_full_row_admission_columns()[0]),
 }
 
 _PT1_KNOWN_COLUMN_NAMES = frozenset(
