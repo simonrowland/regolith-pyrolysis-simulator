@@ -1,0 +1,473 @@
+schema_version: literature_extract.v1
+source_id: prikusuma-et-al-2024-cmas-ferronickel-equilibria
+source:
+  citation: N. K. P. Prikusuma, M. G. Algifari, R. A. Harahap, Z. Zulhan, and T. Hidayat (2024), "Phase Equilibria Study of the MgO–CaO–SiO2 Slag System with Ferronickel Alloy, Solid Carbon, and Al2O3 Additions," Processes 12(9), 1946.
+  doi: 10.3390/pr12091946
+  url: https://doi.org/10.3390/pr12091946
+  year: 2024
+  corpus_asset: raw/prikusuma-et-al-2024-cmas-ferronickel-equilibria/prikusuma-et-al-2024-cmas-ferronickel-equilibria.pdf
+  corpus_sha256: a5376c75bd85c1e4f21ff19520d5407083b46161d10161d0e1739b144be3b594
+extraction:
+  method: Manual transcription of liquid-slag composition rows from Tables 1–4. Physical pages 6–14 and the printed folios were checked against one-page rendered PDF crops. Figures 2–8 are contextual; no plotted values were digitized. Solid-phase and alloy compositions are outside this liquidus-rail extract.
+  date: '2026-12-05'
+  worker: w1204t2028
+review_status: draft
+fidelity_samples:
+- path: species.CaO.observations[prikusuma_t1_no1_liquid].values
+  value: &p_t1_no1
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1450'
+    equilibration_time_h: '2'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: graphite crucible
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    initial_condition_as_published: reductive initial condition
+    phase_assemblage_as_published: [Alloy *, Si Alloy *, Liquid Slag, solid carbon]
+    starting_composition_basis: mass_percent
+    starting_composition_as_published: {Fe: '55.25', Ni: '29.75', Si: '15', SiO2: '67', CaO: '33'}
+    starting_composition_note: Starting mixture values are preserved as printed and not normalized.
+    composition_mass_percent: {MgO: '1.01', CaO: '34.6', SiO2: '63.7', FeO: '0.27', NiO: '0.11', Al2O3: '0.25'}
+  locator: &l_t1_no1 {page: 6, published_page: 6, pdf_page_index: 5, table: '1', row: '2 h from reductive initial condition, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 1; printed folio 6 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t1_no2_liquid].values
+  value: &p_t1_no2
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1450'
+    equilibration_time_h: '2'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: graphite crucible
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    initial_condition_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon]
+    starting_composition_basis: mass_percent
+    starting_composition_as_published: {FeO: '70.49', Ni: '29.51', SiO2: '67', CaO: '33'}
+    starting_composition_note: Starting mixture values are preserved as printed and not normalized.
+    composition_mass_percent: {MgO: '0.75', CaO: '34.9', SiO2: '61.9', FeO: '1.43', NiO: '0.27', Al2O3: '0.60'}
+  locator: &l_t1_no2 {page: 6, published_page: 6, pdf_page_index: 5, table: '1', row: '2 h from oxidative initial condition, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 1; printed folio 6 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t1_no3_liquid].values
+  value: &p_t1_no3
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1450'
+    equilibration_time_h: '24'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: graphite crucible
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    initial_condition_as_published: reductive initial condition
+    phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon]
+    starting_composition_basis: mass_percent
+    starting_composition_as_published: {Fe: '55.25', Ni: '29.75', Si: '15', SiO2: '67', CaO: '33'}
+    starting_composition_note: Starting mixture values are preserved as printed and not normalized.
+    composition_mass_percent: {MgO: '0.58', CaO: '32.2', SiO2: '60.2', FeO: '5.7', NiO: '0.85', Al2O3: '0.49'}
+  locator: &l_t1_no3 {page: 6, published_page: 6, pdf_page_index: 5, table: '1', row: '24 h from reductive initial condition, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 1; printed folio 6 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no1_liquid].values
+  value: &p_t2_no1
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1400'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Tridymite, CaSiO3, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 1.}
+    composition_mass_percent: {MgO: '5.3', CaO: '30.1', SiO2: '63.1'}
+  locator: &l_t2_no1 {page: 7, published_page: 7, pdf_page_index: 6, table: '2', row: 'No. 1, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 7 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no2_liquid].values
+  value: &p_t2_no2
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1400'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Tridymite, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 2.}
+    composition_mass_percent: {MgO: '9.7', CaO: '28.6', SiO2: '61.1'}
+  locator: &l_t2_no2 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 2, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no3_liquid].values
+  value: &p_t2_no3
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1400'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Tridymite, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 3.}
+    composition_mass_percent: {MgO: '25.8', CaO: '14.3', SiO2: '59.3'}
+  locator: &l_t2_no3 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 3, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no4_liquid].values
+  value: &p_t2_no4
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1400'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Olivine, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 4.}
+    composition_mass_percent: {MgO: '26.7', CaO: '14.3', SiO2: '58.1'}
+  locator: &l_t2_no4 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 4, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no5_liquid].values
+  value: &p_t2_no5
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1400'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Olivine, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 5.}
+    composition_mass_percent: {MgO: '20.3', CaO: '23.8', SiO2: '55.5'}
+  locator: &l_t2_no5 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 5, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no6_liquid].values
+  value: &p_t2_no6
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1500'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Cristobalite, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 6.}
+    composition_mass_percent: {MgO: '0.43', CaO: '35.7', SiO2: '63.3'}
+  locator: &l_t2_no6 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 6, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no7_liquid].values
+  value: &p_t2_no7
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1500'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Cristobalite, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 7.}
+    composition_mass_percent: {MgO: '11.9', CaO: '22.8', SiO2: '64.7'}
+  locator: &l_t2_no7 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 7, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no8_liquid].values
+  value: &p_t2_no8
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1500'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Cristobalite, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 8.}
+    composition_mass_percent: {MgO: '24.5', CaO: '10.6', SiO2: '62.3'}
+  locator: &l_t2_no8 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 8, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no9_liquid].values
+  value: &p_t2_no9
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1500'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Olivine, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 9.}
+    composition_mass_percent: {MgO: '32.8', CaO: '6.3', SiO2: '59.8'}
+  locator: &l_t2_no9 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 9, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t2_no10_liquid].values
+  value: &p_t2_no10
+    quantity: equilibrium_phase_composition
+    method_class: measured_direct
+    basis: mass_percent
+    basis_as_published: wt%
+    temperature_C: '1500'
+    phase_as_printed: Liquid Slag
+    crucible_as_published: platinum envelope
+    atmosphere_as_published: argon
+    argon_flow_rate_L_per_min: "1"
+    argon_purge_duration_min: "15"
+    approximate_initial_sample_mass_g: "0.2"
+    total_pressure_status: unstated
+    equilibration_time_h: "2"
+    approach_as_published: oxidative initial condition
+    phase_assemblage_as_published: [Olivine, Liquid Slag]
+    starting_composition_status: {status: unstated, reason: Table 2 does not report a starting recipe for sample No. 10.}
+    composition_mass_percent: {MgO: '20.2', CaO: '24.0', SiO2: '55.8'}
+  locator: &l_t2_no10 {page: 8, published_page: 8, pdf_page_index: 7, table: '2', row: 'No. 10, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 2; printed folio 8 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no1_liquid].values
+  value: &p_t3_no1 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 1.}, composition_mass_percent: {MgO: '4.1', CaO: '30.8', SiO2: '63.4', FeO: '0.63', NiO: '0.41', Al2O3: '0.43'}}
+  locator: &l_t3_no1 {page: 9, published_page: 9, pdf_page_index: 8, table: '3', row: 'No. 1, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 9 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no2_liquid].values
+  value: &p_t3_no2 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 2.}, composition_mass_percent: {MgO: '18.9', CaO: '17.5', SiO2: '62.5', FeO: '0.37', NiO: '0.15', Al2O3: '0.39'}}
+  locator: &l_t3_no2 {page: 9, published_page: 9, pdf_page_index: 8, table: '3', row: 'No. 2, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 9 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no3_liquid].values
+  value: &p_t3_no3 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Pyroxene, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 3.}, composition_mass_percent: {MgO: '19.5', CaO: '15.7', SiO2: '61.8', FeO: '1.82', NiO: '0.31', Al2O3: '0.62'}}
+  locator: &l_t3_no3 {page: 9, published_page: 9, pdf_page_index: 8, table: '3', row: 'No. 3, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 9 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no4_liquid].values
+  value: &p_t3_no4 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Pyroxene, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 4.}, composition_mass_percent: {MgO: '24.3', CaO: '13.6', SiO2: '59.7', FeO: '1.04', NiO: '0.40', Al2O3: '1.00'}}
+  locator: &l_t3_no4 {page: 9, published_page: 9, pdf_page_index: 8, table: '3', row: 'No. 4, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 9 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no5_liquid].values
+  value: &p_t3_no5 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 5.}, composition_mass_percent: {MgO: '20.6', CaO: '20.6', SiO2: '57.5', FeO: '0.19', NiO: '0.19', Al2O3: '0.98'}}
+  locator: &l_t3_no5 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 5, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no6_liquid].values
+  value: &p_t3_no6 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 6.}, composition_mass_percent: {MgO: '21.6', CaO: '20.9', SiO2: '56.4', FeO: '0.35', NiO: '0.06', Al2O3: '0.59'}}
+  locator: &l_t3_no6 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 6, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no7_liquid].values
+  value: &p_t3_no7 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 7.}, composition_mass_percent: {MgO: '22.1', CaO: '20.9', SiO2: '55.7', FeO: '0.40', NiO: '0.21', Al2O3: '0.57'}}
+  locator: &l_t3_no7 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 7, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no8_liquid].values
+  value: &p_t3_no8 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 8.}, composition_mass_percent: {MgO: '18.9', CaO: '25.3', SiO2: '54.8', FeO: '0.10', NiO: '0.05', Al2O3: '0.77'}}
+  locator: &l_t3_no8 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 8, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no9_liquid].values
+  value: &p_t3_no9 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 9.}, composition_mass_percent: {MgO: '18.6', CaO: '33.9', SiO2: '46.7', FeO: '0.04', NiO: '0.00', Al2O3: '0.84'}}
+  locator: &l_t3_no9 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 9, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no10_liquid].values
+  value: &p_t3_no10 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 10.}, composition_mass_percent: {MgO: '0.75', CaO: '34.9', SiO2: '61.9', FeO: '1.43', NiO: '0.27', Al2O3: '0.60'}}
+  locator: &l_t3_no10 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 10, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no11_liquid].values
+  value: &p_t3_no11 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 11.}, composition_mass_percent: {MgO: '6.7', CaO: '27.5', SiO2: '63.6', FeO: '1.30', NiO: '0.22', Al2O3: '0.46'}}
+  locator: &l_t3_no11 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 11, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no12_liquid].values
+  value: &p_t3_no12 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 12.}, composition_mass_percent: {MgO: '14.0', CaO: '21.2', SiO2: '63.4', FeO: '0.65', NiO: '0.11', Al2O3: '0.55'}}
+  locator: &l_t3_no12 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 12, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no13_liquid].values
+  value: &p_t3_no13 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Pyroxene, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 13.}, composition_mass_percent: {MgO: '21.3', CaO: '13.3', SiO2: '62.9', FeO: '1.61', NiO: '0.00', Al2O3: '0.92'}}
+  locator: &l_t3_no13 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 13, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no14_liquid].values
+  value: &p_t3_no14 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Pyroxene, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 14.}, composition_mass_percent: {MgO: '27.6', CaO: '11.7', SiO2: '57.4', FeO: '1.54', NiO: '0.62', Al2O3: '1.12'}}
+  locator: &l_t3_no14 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 14, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no15_liquid].values
+  value: &p_t3_no15 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 15.}, composition_mass_percent: {MgO: '23.1', CaO: '20.9', SiO2: '54.9', FeO: '0.20', NiO: '0.09', Al2O3: '0.73'}}
+  locator: &l_t3_no15 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 15, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no16_liquid].values
+  value: &p_t3_no16 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 16.}, composition_mass_percent: {MgO: '22.6', CaO: '20.4', SiO2: '55.9', FeO: '0.33', NiO: '0.02', Al2O3: '0.59'}}
+  locator: &l_t3_no16 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 16, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no17_liquid].values
+  value: &p_t3_no17 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 17.}, composition_mass_percent: {MgO: '20.5', CaO: '31.6', SiO2: '47.1', FeO: '0.06', NiO: '0.06', Al2O3: '0.70'}}
+  locator: &l_t3_no17 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 17, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no18_liquid].values
+  value: &p_t3_no18 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 18.}, composition_mass_percent: {MgO: '19.2', CaO: '34.8', SiO2: '44.1', FeO: '0.42', NiO: '0.00', Al2O3: '1.51'}}
+  locator: &l_t3_no18 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 18, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no19_liquid].values
+  value: &p_t3_no19 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1500', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Pyroxene, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 19.}, composition_mass_percent: {MgO: '29.4', CaO: '8.3', SiO2: '59.6', FeO: '1.16', NiO: '0.47', Al2O3: '1.09'}}
+  locator: &l_t3_no19 {page: 10, published_page: 10, pdf_page_index: 9, table: '3', row: 'No. 19, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 10 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no20_liquid].values
+  value: &p_t3_no20 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1500', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 20.}, composition_mass_percent: {MgO: '25.9', CaO: '16.7', SiO2: '54.3', FeO: '0.68', NiO: '0.60', Al2O3: '1.69'}}
+  locator: &l_t3_no20 {page: 11, published_page: 11, pdf_page_index: 10, table: '3', row: 'No. 20, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 11 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no21_liquid].values
+  value: &p_t3_no21 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1500', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 21.}, composition_mass_percent: {MgO: '23.6', CaO: '21.7', SiO2: '51.2', FeO: '1.27', NiO: '0.86', Al2O3: '1.25'}}
+  locator: &l_t3_no21 {page: 11, published_page: 11, pdf_page_index: 10, table: '3', row: 'No. 21, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 11 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t3_no22_liquid].values
+  value: &p_t3_no22 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1500', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 3 does not report a starting recipe for sample No. 22.}, composition_mass_percent: {MgO: '23.5', CaO: '23.8', SiO2: '48.9', FeO: '0.90', NiO: '0.57', Al2O3: '2.13'}}
+  locator: &l_t3_no22 {page: 11, published_page: 11, pdf_page_index: 10, table: '3', row: 'No. 22, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 3; printed folio 11 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no1_liquid].values
+  value: &p_t4_no1 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 1.}, composition_mass_percent: {MgO: '17.3', CaO: '13.2', SiO2: '62.7', FeO: '0.21', NiO: '0.13', Al2O3: '6.5'}}
+  locator: &l_t4_no1 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 1, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no2_liquid].values
+  value: &p_t4_no2 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 2.}, composition_mass_percent: {MgO: '7.9', CaO: '18.4', SiO2: '66.1', FeO: '0.89', NiO: '0.33', Al2O3: '6.4'}}
+  locator: &l_t4_no2 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 2, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no3_liquid].values
+  value: &p_t4_no3 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 3.}, composition_mass_percent: {MgO: '0.56', CaO: '29.6', SiO2: '63.9', FeO: '1.17', NiO: '0.32', Al2O3: '4.4'}}
+  locator: &l_t4_no3 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 3, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no4_liquid].values
+  value: &p_t4_no4 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 4.}, composition_mass_percent: {MgO: '21.4', CaO: '18.1', SiO2: '56.5', FeO: '0.67', NiO: '0.44', Al2O3: '2.9'}}
+  locator: &l_t4_no4 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 4, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no5_liquid].values
+  value: &p_t4_no5 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 5.}, composition_mass_percent: {MgO: '18.3', CaO: '26.9', SiO2: '51.9', FeO: '0.18', NiO: '0.09', Al2O3: '2.7'}}
+  locator: &l_t4_no5 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 5, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no6_liquid].values
+  value: &p_t4_no6 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 6.}, composition_mass_percent: {MgO: '15.5', CaO: '11.7', SiO2: '63.2', FeO: '0.59', NiO: '0.16', Al2O3: '8.8'}}
+  locator: &l_t4_no6 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 6, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no7_liquid].values
+  value: &p_t4_no7 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 7.}, composition_mass_percent: {MgO: '6.2', CaO: '19.3', SiO2: '65.4', FeO: '0.14', NiO: '0.17', Al2O3: '8.9'}}
+  locator: &l_t4_no7 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 7, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no8_liquid].values
+  value: &p_t4_no8 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 8.}, composition_mass_percent: {MgO: '0.44', CaO: '24.4', SiO2: '65.9', FeO: '0.15', NiO: '0.02', Al2O3: '9.2'}}
+  locator: &l_t4_no8 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 8, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no9_liquid].values
+  value: &p_t4_no9 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 9.}, composition_mass_percent: {MgO: '18.2', CaO: '17.4', SiO2: '57.4', FeO: '0.05', NiO: '0.05', Al2O3: '6.9'}}
+  locator: &l_t4_no9 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 9, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no10_liquid].values
+  value: &p_t4_no10 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1400', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 10.}, composition_mass_percent: {MgO: '17.9', CaO: '23.5', SiO2: '51.3', FeO: '0.12', NiO: '0.12', Al2O3: '6.8'}}
+  locator: &l_t4_no10 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 10, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no11_liquid].values
+  value: &p_t4_no11 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 11.}, composition_mass_percent: {MgO: '20.7', CaO: '8.3', SiO2: '63.9', FeO: '1.37', NiO: '0.15', Al2O3: '5.6'}}
+  locator: &l_t4_no11 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 11, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no12_liquid].values
+  value: &p_t4_no12 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 12.}, composition_mass_percent: {MgO: '13.6', CaO: '14.7', SiO2: '65.6', FeO: '0.99', NiO: '0.06', Al2O3: '5.1'}}
+  locator: &l_t4_no12 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 12, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no13_liquid].values
+  value: &p_t4_no13 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 13.}, composition_mass_percent: {MgO: '7.2', CaO: '18.21', SiO2: '66.8', FeO: '0.29', NiO: '0.16', Al2O3: '7.3'}}
+  locator: &l_t4_no13 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 13, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no14_liquid].values
+  value: &p_t4_no14 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 14.}, composition_mass_percent: {MgO: '0.42', CaO: '27.2', SiO2: '65.9', FeO: '0.95', NiO: '0.05', Al2O3: '5.5'}}
+  locator: &l_t4_no14 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 14, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no15_liquid].values
+  value: &p_t4_no15 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 15.}, composition_mass_percent: {MgO: '21.9', CaO: '19.6', SiO2: '54.4', FeO: '0.59', NiO: '0.16', Al2O3: '3.4'}}
+  locator: &l_t4_no15 {page: 13, published_page: 13, pdf_page_index: 12, table: '4', row: 'No. 15, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 13 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no16_liquid].values
+  value: &p_t4_no16 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 16.}, composition_mass_percent: {MgO: '19.95', CaO: '28.0', SiO2: '45.2', FeO: '0.15', NiO: '0.15', Al2O3: '6.6'}}
+  locator: &l_t4_no16 {page: 14, published_page: 14, pdf_page_index: 13, table: '4', row: 'No. 16, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 14 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no17_liquid].values
+  value: &p_t4_no17 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 17.}, composition_mass_percent: {MgO: '17.70', CaO: '6.1', SiO2: '66.4', FeO: '0.70', NiO: '0.58', Al2O3: '8.5'}}
+  locator: &l_t4_no17 {page: 14, published_page: 14, pdf_page_index: 13, table: '4', row: 'No. 17, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 14 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no18_liquid].values
+  value: &p_t4_no18 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 18.}, composition_mass_percent: {MgO: '13.2', CaO: '12.2', SiO2: '65.8', FeO: '0.11', NiO: '0.11', Al2O3: '8.6'}}
+  locator: &l_t4_no18 {page: 14, published_page: 14, pdf_page_index: 13, table: '4', row: 'No. 18, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 14 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no19_liquid].values
+  value: &p_t4_no19 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 19.}, composition_mass_percent: {MgO: '5.5', CaO: '19.2', SiO2: '66.6', FeO: '0.14', NiO: '0.00', Al2O3: '8.5'}}
+  locator: &l_t4_no19 {page: 14, published_page: 14, pdf_page_index: 13, table: '4', row: 'No. 19, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 14 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no20_liquid].values
+  value: &p_t4_no20 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Tridymite, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 20.}, composition_mass_percent: {MgO: '0.36', CaO: '23.9', SiO2: '66.0', FeO: '0.11', NiO: '0.07', Al2O3: '9.6'}}
+  locator: &l_t4_no20 {page: 14, published_page: 14, pdf_page_index: 13, table: '4', row: 'No. 20, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 14 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no21_liquid].values
+  value: &p_t4_no21 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 21.}, composition_mass_percent: {MgO: '18.2', CaO: '20.3', SiO2: '52.5', FeO: '0.15', NiO: '0.13', Al2O3: '8.5'}}
+  locator: &l_t4_no21 {page: 14, published_page: 14, pdf_page_index: 13, table: '4', row: 'No. 21, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 14 of 17; unmarked Liquid Slag row, composition wt%.'}
+- path: species.CaO.observations[prikusuma_t4_no22_liquid].values
+  value: &p_t4_no22 {quantity: equilibrium_phase_composition, method_class: measured_direct, basis: mass_percent, basis_as_published: wt%, temperature_C: '1450', phase_as_printed: Liquid Slag, crucible_as_published: graphite crucible, atmosphere_as_published: argon, argon_flow_rate_L_per_min: "1", argon_purge_duration_min: "15", approximate_initial_sample_mass_g: "0.2", total_pressure_status: unstated, equilibration_time_h: "2", approach_as_published: oxidative initial condition, phase_assemblage_as_published: [Alloy *, Olivine, Liquid Slag, solid carbon], starting_composition_status: {status: unstated, reason: Table 4 does not report a starting recipe for sample No. 22.}, composition_mass_percent: {MgO: '15.5', CaO: '30.4', SiO2: '44.4', FeO: '0.15', NiO: '0.17', Al2O3: '8.0'}}
+  locator: &l_t4_no22 {page: 14, published_page: 14, pdf_page_index: 13, table: '4', row: 'No. 22, Liquid Slag', source_path: text/prikusuma-et-al-2024-cmas-ferronickel-equilibria/pdftotext-layout.txt, source_sha256: 8bb87baa152412fccc22763c4b9c84116dc182995b0c00410a30df7e45d8fe74, note: 'Table 4; printed folio 14 of 17; unmarked Liquid Slag row, composition wt%.'}
+species:
+  CaO:
+    observations:
+      prikusuma_t1_no1_liquid: {values: *p_t1_no1, locator: *l_t1_no1}
+      prikusuma_t1_no2_liquid: {values: *p_t1_no2, locator: *l_t1_no2}
+      prikusuma_t1_no3_liquid: {values: *p_t1_no3, locator: *l_t1_no3}
+      prikusuma_t2_no1_liquid: {values: *p_t2_no1, locator: *l_t2_no1}
+      prikusuma_t2_no2_liquid: {values: *p_t2_no2, locator: *l_t2_no2}
+      prikusuma_t2_no3_liquid: {values: *p_t2_no3, locator: *l_t2_no3}
+      prikusuma_t2_no4_liquid: {values: *p_t2_no4, locator: *l_t2_no4}
+      prikusuma_t2_no5_liquid: {values: *p_t2_no5, locator: *l_t2_no5}
+      prikusuma_t2_no6_liquid: {values: *p_t2_no6, locator: *l_t2_no6}
+      prikusuma_t2_no7_liquid: {values: *p_t2_no7, locator: *l_t2_no7}
+      prikusuma_t2_no8_liquid: {values: *p_t2_no8, locator: *l_t2_no8}
+      prikusuma_t2_no9_liquid: {values: *p_t2_no9, locator: *l_t2_no9}
+      prikusuma_t2_no10_liquid: {values: *p_t2_no10, locator: *l_t2_no10}
+      prikusuma_t3_no1_liquid: {values: *p_t3_no1, locator: *l_t3_no1}
+      prikusuma_t3_no2_liquid: {values: *p_t3_no2, locator: *l_t3_no2}
+      prikusuma_t3_no3_liquid: {values: *p_t3_no3, locator: *l_t3_no3}
+      prikusuma_t3_no4_liquid: {values: *p_t3_no4, locator: *l_t3_no4}
+      prikusuma_t3_no5_liquid: {values: *p_t3_no5, locator: *l_t3_no5}
+      prikusuma_t3_no6_liquid: {values: *p_t3_no6, locator: *l_t3_no6}
+      prikusuma_t3_no7_liquid: {values: *p_t3_no7, locator: *l_t3_no7}
+      prikusuma_t3_no8_liquid: {values: *p_t3_no8, locator: *l_t3_no8}
+      prikusuma_t3_no9_liquid: {values: *p_t3_no9, locator: *l_t3_no9}
+      prikusuma_t3_no10_liquid: {values: *p_t3_no10, locator: *l_t3_no10}
+      prikusuma_t3_no11_liquid: {values: *p_t3_no11, locator: *l_t3_no11}
+      prikusuma_t3_no12_liquid: {values: *p_t3_no12, locator: *l_t3_no12}
+      prikusuma_t3_no13_liquid: {values: *p_t3_no13, locator: *l_t3_no13}
+      prikusuma_t3_no14_liquid: {values: *p_t3_no14, locator: *l_t3_no14}
+      prikusuma_t3_no15_liquid: {values: *p_t3_no15, locator: *l_t3_no15}
+      prikusuma_t3_no16_liquid: {values: *p_t3_no16, locator: *l_t3_no16}
+      prikusuma_t3_no17_liquid: {values: *p_t3_no17, locator: *l_t3_no17}
+      prikusuma_t3_no18_liquid: {values: *p_t3_no18, locator: *l_t3_no18}
+      prikusuma_t3_no19_liquid: {values: *p_t3_no19, locator: *l_t3_no19}
+      prikusuma_t3_no20_liquid: {values: *p_t3_no20, locator: *l_t3_no20}
+      prikusuma_t3_no21_liquid: {values: *p_t3_no21, locator: *l_t3_no21}
+      prikusuma_t3_no22_liquid: {values: *p_t3_no22, locator: *l_t3_no22}
+      prikusuma_t4_no1_liquid: {values: *p_t4_no1, locator: *l_t4_no1}
+      prikusuma_t4_no2_liquid: {values: *p_t4_no2, locator: *l_t4_no2}
+      prikusuma_t4_no3_liquid: {values: *p_t4_no3, locator: *l_t4_no3}
+      prikusuma_t4_no4_liquid: {values: *p_t4_no4, locator: *l_t4_no4}
+      prikusuma_t4_no5_liquid: {values: *p_t4_no5, locator: *l_t4_no5}
+      prikusuma_t4_no6_liquid: {values: *p_t4_no6, locator: *l_t4_no6}
+      prikusuma_t4_no7_liquid: {values: *p_t4_no7, locator: *l_t4_no7}
+      prikusuma_t4_no8_liquid: {values: *p_t4_no8, locator: *l_t4_no8}
+      prikusuma_t4_no9_liquid: {values: *p_t4_no9, locator: *l_t4_no9}
+      prikusuma_t4_no10_liquid: {values: *p_t4_no10, locator: *l_t4_no10}
+      prikusuma_t4_no11_liquid: {values: *p_t4_no11, locator: *l_t4_no11}
+      prikusuma_t4_no12_liquid: {values: *p_t4_no12, locator: *l_t4_no12}
+      prikusuma_t4_no13_liquid: {values: *p_t4_no13, locator: *l_t4_no13}
+      prikusuma_t4_no14_liquid: {values: *p_t4_no14, locator: *l_t4_no14}
+      prikusuma_t4_no15_liquid: {values: *p_t4_no15, locator: *l_t4_no15}
+      prikusuma_t4_no16_liquid: {values: *p_t4_no16, locator: *l_t4_no16}
+      prikusuma_t4_no17_liquid: {values: *p_t4_no17, locator: *l_t4_no17}
+      prikusuma_t4_no18_liquid: {values: *p_t4_no18, locator: *l_t4_no18}
+      prikusuma_t4_no19_liquid: {values: *p_t4_no19, locator: *l_t4_no19}
+      prikusuma_t4_no20_liquid: {values: *p_t4_no20, locator: *l_t4_no20}
+      prikusuma_t4_no21_liquid: {values: *p_t4_no21, locator: *l_t4_no21}
+      prikusuma_t4_no22_liquid: {values: *p_t4_no22, locator: *l_t4_no22}
