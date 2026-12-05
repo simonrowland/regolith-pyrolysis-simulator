@@ -25,13 +25,12 @@ class _GateEngineWatchdogTimeout(TimeoutError):
     def __init__(
         self,
         engine: str,
-        cpu_seconds: float,
-        *,
-        cpu_sample_not_measurement: bool = False,
+        cpu_seconds: float | None,
     ) -> None:
         self.engine = str(engine)
-        self.cpu_seconds_consumed = max(0.0, float(cpu_seconds))
-        self.cpu_sample_not_measurement = bool(cpu_sample_not_measurement)
+        self.cpu_seconds_consumed = (
+            None if cpu_seconds is None else max(0.0, float(cpu_seconds))
+        )
         super().__init__(f'{self.engine} gate engine watchdog expired')
 
 
@@ -46,15 +45,17 @@ class _GateEngineEnvironmentRefusal(RuntimeError):
         engine: str,
         *,
         attempt_count: int,
-        cpu_seconds_consumed: float,
+        cpu_seconds_consumed: float | None,
         reason: str = 'gate_engine_watchdog_exhausted',
-        cpu_sample_not_measurement: bool = False,
     ) -> None:
         self.engine = str(engine)
         self.reason = str(reason)
         self.attempt_count = int(attempt_count)
-        self.cpu_seconds_consumed = max(0.0, float(cpu_seconds_consumed))
-        self.cpu_sample_not_measurement = bool(cpu_sample_not_measurement)
+        self.cpu_seconds_consumed = (
+            None
+            if cpu_seconds_consumed is None
+            else max(0.0, float(cpu_seconds_consumed))
+        )
         self.diagnostics = {
             'reason': self.reason,
             'engine': self.engine,
@@ -64,11 +65,10 @@ class _GateEngineEnvironmentRefusal(RuntimeError):
         }
         super().__init__(
             f'{self.engine} gate engine stopped: {self.reason}; '
-            f'attempts={self.attempt_count}; '
-            f'cpu_seconds_consumed={self.cpu_seconds_consumed:.3f}'
+            f'attempts={self.attempt_count}'
             + (
-                ' (abort-time process sample; not a measurement)'
-                if self.cpu_sample_not_measurement
+                f'; cpu_seconds_consumed={self.cpu_seconds_consumed:.3f}'
+                if self.cpu_seconds_consumed is not None
                 else ''
             )
         )
@@ -112,7 +112,7 @@ def run_gate_engine_with_watchdog_retries(engine: str, call):
     run after the configured fresh-worker attempts.
     """
     consumed = 0.0
-    cpu_sample_not_measurement = False
+    cpu_sample_available = True
     for attempt in range(1, GATE_ENGINE_WATCHDOG_ATTEMPTS + 1):
         try:
             return call()
@@ -124,15 +124,14 @@ def run_gate_engine_with_watchdog_retries(engine: str, call):
                 reason='gate_engine_cpu_budget_exhausted',
             ) from exc
         except _GateEngineWatchdogTimeout as exc:
-            consumed += exc.cpu_seconds_consumed
-            cpu_sample_not_measurement = (
-                cpu_sample_not_measurement or exc.cpu_sample_not_measurement
-            )
+            if exc.cpu_seconds_consumed is None:
+                cpu_sample_available = False
+            elif cpu_sample_available:
+                consumed += exc.cpu_seconds_consumed
             if attempt == GATE_ENGINE_WATCHDOG_ATTEMPTS:
                 raise _GateEngineEnvironmentRefusal(
                     engine,
                     attempt_count=attempt,
-                    cpu_seconds_consumed=consumed,
-                    cpu_sample_not_measurement=cpu_sample_not_measurement,
+                    cpu_seconds_consumed=(consumed if cpu_sample_available else None),
                 ) from exc
     raise AssertionError('watchdog retry loop exited without a result')

@@ -2271,7 +2271,7 @@ def test_gate_resource_or_watchdog_refusal_never_holds_or_floors_curve(
                         'magemin', 15.0, 15.5,
                     )
                 raise _GateEngineWatchdogTimeout(
-                    'magemin', 0.125, cpu_sample_not_measurement=True,
+                    'magemin', 0.125,
                 )
 
             return run_gate_engine_with_watchdog_retries('magemin', stopped_worker)
@@ -2296,7 +2296,7 @@ def test_gate_resource_or_watchdog_refusal_never_holds_or_floors_curve(
         assert caught.value.__cause__.cpu_seconds_consumed == pytest.approx(15.5)
     else:
         assert caught.value.__cause__.cpu_seconds_consumed == pytest.approx(0.375)
-        assert 'not a measurement' in str(caught.value.__cause__)
+        assert 'cpu_seconds_consumed=0.375' in str(caught.value.__cause__)
     assert attempts == ['same-input'] * expected_attempts
     assert sim._freeze_gate_last_good_curve == last_good
     assert sim._freeze_gate_held_curve_record == held_record

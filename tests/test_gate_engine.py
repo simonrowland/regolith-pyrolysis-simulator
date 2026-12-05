@@ -59,9 +59,7 @@ def test_three_watchdog_expiries_raise_environment_refusal_with_cpu_total():
 
     def hung_worker():
         attempts.append("same-input")
-        raise _GateEngineWatchdogTimeout(
-            "fake", 0.125, cpu_sample_not_measurement=True,
-        )
+        raise _GateEngineWatchdogTimeout("fake", 0.125)
 
     with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
         run_gate_engine_with_watchdog_retries("fake", hung_worker)
@@ -71,4 +69,15 @@ def test_three_watchdog_expiries_raise_environment_refusal_with_cpu_total():
     assert caught.value.diagnostics["attempt_count"] == 3
     assert caught.value.cpu_seconds_consumed == pytest.approx(0.375)
     assert 'cpu_seconds_consumed' not in caught.value.diagnostics
-    assert 'not a measurement' in str(caught.value)
+    assert 'cpu_seconds_consumed=0.375' in str(caught.value)
+
+
+def test_watchdog_refusal_omits_cpu_when_no_sample_exists():
+    def hung_worker():
+        raise _GateEngineWatchdogTimeout('fake', None)
+
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        run_gate_engine_with_watchdog_retries('fake', hung_worker)
+
+    assert caught.value.cpu_seconds_consumed is None
+    assert 'cpu_seconds_consumed=' not in str(caught.value)

@@ -360,7 +360,6 @@ def _handle_magemin_subprocess_request(backend, request, _errlog):
             '_gate_engine_stop': {
                 'kind': 'watchdog_exhausted',
                 'cpu_seconds_consumed': exc.cpu_seconds_consumed,
-                'cpu_sample_not_measurement': exc.cpu_sample_not_measurement,
             },
         }
     except _MAGEMinEngineLifecycleError as exc:
@@ -369,8 +368,7 @@ def _handle_magemin_subprocess_request(backend, request, _errlog):
         return {
             '_gate_engine_stop': {
                 'kind': 'watchdog_exhausted',
-                'cpu_seconds_consumed': 0.0,
-                'cpu_sample_not_measurement': True,
+                'cpu_seconds_consumed': None,
             },
         }
 
@@ -2498,7 +2496,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 # subprocess mode launches a fresh process for every sample.
                 config = dict(self._config)
                 if not self.initialize(config):
-                    raise _GateEngineWatchdogTimeout('magemin', 0.0)
+                    raise _GateEngineWatchdogTimeout('magemin', None)
             aggregate_cpu_seconds = 0.0
             sample_warnings.clear()
             renormalised_notices.clear()
@@ -2515,7 +2513,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                 == 'aggregate_budget_exceeded'
             ):
                 raise _GateEngineWatchdogTimeout(
-                    'magemin', aggregate_cpu_seconds,
+                    'magemin', None,
                 )
             return attempt_result
 
@@ -3365,19 +3363,26 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         try:
                             response = future.result(timeout=future_timeout_s)
                         except (EngineWorkerTimeout, FutureTimeoutError) as timeout:
-                            abort_cpu_sample_not_measurement = 0.0
+                            abort_cpu_seconds = None
                             request_workers = getattr(
                                 self._subprocess_pool, '_request_workers', {},
                             )
                             worker = request_workers.get(future)
                             process = getattr(worker, 'process', None)
                             pid = getattr(process, 'pid', None)
-                            if pid is not None:
-                                # One abort-time process-tree sample decorates
-                                # the typed stop only; it is not a measurement.
-                                abort_cpu_sample_not_measurement = (
-                                    process_tree_cpu_seconds(pid)
+                            is_alive = getattr(process, 'is_alive', None)
+                            try:
+                                worker_alive = bool(
+                                    pid is not None
+                                    and callable(is_alive)
+                                    and is_alive()
                                 )
+                            except (AssertionError, OSError):
+                                worker_alive = False
+                            if worker_alive:
+                                # Keep one honest CPU sample at abort time for
+                                # the typed stop message, when a worker exists.
+                                abort_cpu_seconds = process_tree_cpu_seconds(pid)
                             if isinstance(timeout, FutureTimeoutError):
                                 future.cancel()
                             diagnostic_detail = (
@@ -3399,8 +3404,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                                     timeout, diagnostic_detail,
                                 )
                             raise _GateEngineWatchdogTimeout(
-                                'magemin', abort_cpu_sample_not_measurement,
-                                cpu_sample_not_measurement=True,
+                                'magemin', abort_cpu_seconds,
                             ) from timeout
 
                         stop = (
@@ -3409,20 +3413,18 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                         )
                         if isinstance(stop, Mapping):
                             kind = stop.get('kind')
-                            cpu_seconds = float(
-                                stop.get('cpu_seconds_consumed', 0.0)
+                            raw_cpu_seconds = stop.get('cpu_seconds_consumed')
+                            cpu_seconds = (
+                                None if raw_cpu_seconds is None
+                                else float(raw_cpu_seconds)
                             )
                             if kind == 'cpu_budget_exhausted':
+                                assert cpu_seconds is not None
                                 raise _GateEngineCpuBudgetExceeded(
                                     'magemin', cpu_budget_s, cpu_seconds,
                                 )
                             if kind == 'watchdog_exhausted':
-                                raise _GateEngineWatchdogTimeout(
-                                    'magemin', cpu_seconds,
-                                    cpu_sample_not_measurement=bool(
-                                        stop.get('cpu_sample_not_measurement', False)
-                                    ),
-                                )
+                                raise _GateEngineWatchdogTimeout('magemin', cpu_seconds)
                         return response
 
                     return run_gate_engine_with_watchdog_retries(
@@ -3519,8 +3521,7 @@ class MAGEMinBackend(MeltBackend, RealBackendAuthority):
                     ):
                         raise
                     raise _GateEngineWatchdogTimeout(
-                        'magemin', 0.0,
-                        cpu_sample_not_measurement=True,
+                        'magemin', None,
                     ) from exc
 
             return run_gate_engine_with_watchdog_retries(

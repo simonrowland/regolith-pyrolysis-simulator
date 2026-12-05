@@ -1,6 +1,7 @@
 """Continuation contracts; native bracket evidence is t-1560 step 1."""
 from types import SimpleNamespace
 import json
+import os
 from pathlib import Path
 import subprocess
 import time
@@ -44,6 +45,190 @@ def _tables(temperature, fraction, *, enthalpy='-100', liquid=True):
     if fraction < 1:
         phases += f'olivine1 {100 * (1-fraction)} -100 10 40 1 Mg2SiO4 50 50\n'
     return system, phases
+
+
+def _write_gate_tables(root, rows):
+    system = ['index Pressure Temperature mass F H S fO2(absolute)']
+    phases = []
+    for row_id, temperature, fraction in rows:
+        system.append(
+            f'{row_id} 1 {temperature} 100 {fraction} -100 10 -2'
+        )
+        phases.append(
+            f'index {row_id} Pressure 1 Temperature {temperature} SiO2 MgO'
+        )
+        if fraction > 0:
+            phases.append(
+                f'liquid1 {100 * fraction} -100 10 40 1 0 50 50'
+            )
+        if fraction < 1:
+            phases.append(
+                f'olivine1 {100 * (1 - fraction)} -100 10 40 1 Mg2SiO4 50 50'
+            )
+    (root / 'System_main_tbl.txt').write_text('\n'.join(system) + '\n')
+    (root / 'Phase_main_tbl.txt').write_text('\n'.join(phases) + '\n')
+
+
+class _FakeGatePipe:
+    def __init__(self, fd):
+        self._fd = fd
+
+    def fileno(self):
+        return self._fd
+
+
+class _FakeGateStdin:
+    def __init__(self, process):
+        self.process = process
+
+    def write(self, command):
+        self.process.handle_command(command)
+
+    def flush(self):
+        pass
+
+
+class _FakeGateProcess:
+    def __init__(self, root, *, mode, clock):
+        stdout_read, self._stdout_write = os.pipe()
+        stderr_read, self._stderr_write = os.pipe()
+        self.stdout = _FakeGatePipe(stdout_read)
+        self.stderr = _FakeGatePipe(stderr_read)
+        self._stdout_read = stdout_read
+        self._stderr_read = stderr_read
+        self.stdin = _FakeGateStdin(self)
+        self.pid = 991337
+        self.returncode = None
+        self.root = root
+        self.mode = mode
+        self.clock = clock
+        self.cooling_steps = 0
+        self.pending_marker = False
+        self._stdout_closed = False
+        self._stderr_closed = False
+        self.write_stdout('Your choice:')
+
+    def write_stdout(self, value):
+        if not self._stdout_closed:
+            os.write(self._stdout_write, value.encode())
+
+    def close_stdout(self):
+        if not self._stdout_closed:
+            os.close(self._stdout_write)
+            self._stdout_closed = True
+
+    def release_pending_marker(self):
+        self.write_stdout('Successful return from alphamelts\nYour choice:')
+        self.pending_marker = False
+
+    def handle_command(self, command):
+        if command == '1\ninput.melts\n':
+            self.write_stdout('Your choice:')
+            return
+        if command.startswith('4\n'):
+            self.cooling_steps += 1
+            if self.mode == 'native_signal':
+                self.returncode = -9
+                self.write_stdout('Your choice:')
+                self.close_stdout()
+                return
+            if self.mode == 'empty_signal':
+                self.returncode = -9
+                self.close_stdout()
+                return
+            if self.cooling_steps == 1:
+                _write_gate_tables(self.root, [(1, 2200, 1.0)])
+                self.write_stdout('Successful return from alphamelts\nYour choice:')
+                return
+            _write_gate_tables(self.root, [
+                (1, 2200, 1.0), (2, 2200, 1.0), (3, 2190, 0.0),
+            ])
+            if self.mode == 'completed_marker_over_budget' and self.cooling_steps == 2:
+                self.pending_marker = True
+                self.clock.advance(1.0)
+            else:
+                self.write_stdout('Successful return from alphamelts\nYour choice:')
+            return
+        if command == 'x\n':
+            self.returncode = -9 if self.mode == 'final_signal' else 0
+
+    def poll(self):
+        return self.returncode
+
+    def communicate(self, timeout=None):
+        return '', ''
+
+    def close(self):
+        if not self._stdout_closed:
+            self.close_stdout()
+        if not self._stderr_closed:
+            os.close(self._stderr_write)
+            self._stderr_closed = True
+        os.close(self._stdout_read)
+        os.close(self._stderr_read)
+
+
+class _FakeGateClock:
+    def __init__(self):
+        self.now = 0.0
+
+    def monotonic(self):
+        self.now += 0.001
+        return self.now
+
+    def advance(self, seconds):
+        self.now += seconds
+
+
+def _fake_gate_subprocess(monkeypatch, *, mode, clock):
+    backend = AlphaMELTSBackend()
+    backend._mode = 'subprocess'
+    backend._timeout_s = 0.005
+    monkeypatch.setattr(
+        backend, '_composition_for_liquidus_finder',
+        lambda **_: {'SiO2': 50, 'MgO': 50},
+    )
+    monkeypatch.setattr(backend, '_apply_engine_commissioning', lambda *a, **k: {})
+    active = {'process': None}
+
+    def process_tree_cpu_seconds(_pid):
+        process = active['process']
+        if process is None:
+            return 0.0
+        if process.pending_marker:
+            process.release_pending_marker()
+            return 0.006
+        return 0.006 if process.cooling_steps >= 2 else 0.0
+
+    def fake_run(args, *, cwd, timeout, interact, **kwargs):
+        process = _FakeGateProcess(Path(cwd), mode=mode, clock=clock)
+        active['process'] = process
+        try:
+            stdout, stderr = interact(process, clock.monotonic() + timeout)
+            return subprocess.CompletedProcess(
+                args, process.returncode or 0, stdout, stderr,
+            )
+        finally:
+            process.close()
+
+    monkeypatch.setattr('simulator.melt_backend.alphamelts.time', clock)
+    monkeypatch.setattr(
+        'simulator.melt_backend.alphamelts.process_tree_cpu_seconds',
+        process_tree_cpu_seconds,
+    )
+    monkeypatch.setattr(
+        'simulator.melt_backend.alphamelts.ALPHAMELTS_GATE_STEP_WATCHDOG_S',
+        0.01,
+    )
+    monkeypatch.setattr(
+        'simulator.melt_backend.alphamelts.ALPHAMELTS_GATE_PATH_WATCHDOG_S',
+        0.02,
+    )
+    monkeypatch.setattr(
+        'simulator.melt_backend.alphamelts._run_alphamelts_subprocess',
+        fake_run,
+    )
+    return backend
 
 
 @pytest.mark.parametrize('temperature,fraction,enthalpy,liquid', [
@@ -113,13 +298,16 @@ def test_terminal_input_outcome_pin_before_owner_reuse(reason):
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_exit_zero_without_rows_is_a_failed_provider(monkeypatch):
+@pytest.mark.parametrize('returncode', (0, 2))
+def test_nonnegative_exit_without_rows_is_engine_reported_failure(
+    monkeypatch, returncode,
+):
     backend = AlphaMELTSBackend()
     backend._mode = 'subprocess'
     backend._timeout_s = 20
     monkeypatch.setattr(backend, '_composition_for_liquidus_finder', lambda **_: {'SiO2': 50, 'MgO': 50})
     monkeypatch.setattr('simulator.melt_backend.alphamelts._run_alphamelts_subprocess',
-                        lambda *a, **kw: subprocess.CompletedProcess(a, 0, '', ''))
+                        lambda *a, **kw: subprocess.CompletedProcess(a, returncode, '', ''))
     result = backend.gate_cooling_path(
         pressure_bar=1, fO2_log=-2, composition_mol_by_account={}, species_formula_registry={},
     )
@@ -127,6 +315,45 @@ def test_exit_zero_without_rows_is_a_failed_provider(monkeypatch):
     assert result.diagnostics['reason'] == 'incomplete_cooling_path'
     assert result.solidus_T_C is None
     assert not result.liquid_fraction_path
+
+
+@pytest.mark.engine_cache_off
+def test_completed_prompt_wins_over_cpu_and_step_deadline(monkeypatch):
+    clock = _FakeGateClock()
+    backend = _fake_gate_subprocess(
+        monkeypatch, mode='completed_marker_over_budget', clock=clock,
+    )
+    result = backend.gate_cooling_path(
+        pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+        species_formula_registry={},
+    )
+
+    assert result.status == 'ok'
+    assert result.solidus_T_C == 2190
+    assert result.liquid_fraction_path[-1]['liquid_fraction'] == 0
+
+
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize(
+    'mode', ('native_signal', 'empty_signal', 'final_signal'),
+)
+def test_signal_death_is_environment_stop_before_not_converged_or_floor(
+    monkeypatch, mode,
+):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    backend = _fake_gate_subprocess(
+        monkeypatch, mode=mode, clock=_FakeGateClock(),
+    )
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.gate_cooling_path(
+            pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+            species_formula_registry={},
+        )
+
+    assert caught.value.reason == 'gate_engine_watchdog_exhausted'
+    assert caught.value.attempt_count == 3
+    assert caught.value.cpu_seconds_consumed is None
 
 
 @pytest.mark.engine_cache_off
@@ -206,7 +433,7 @@ def test_gate_watchdog_retries_same_alpha_call_then_refuses_environment(
 def test_killed_cooling_worker_cannot_reach_rh03_partial_table_keyerror():
     killed_process = SimpleNamespace(poll=lambda: -9)
     with pytest.raises(_GateEngineWatchdogTimeout):
-        _require_live_gate_worker(killed_process, 0.25)
+        _require_live_gate_worker(killed_process)
 
     with pytest.raises(ValueError, match='phase block missing for system row 24'):
         _gate_phase_block_for_system_row({}, '24')

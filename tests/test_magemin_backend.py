@@ -2582,38 +2582,88 @@ def test_magemin_liquidus_cpu_aggregate_overrun_is_environment_stop(monkeypatch)
     assert caught.value.cpu_seconds_consumed == pytest.approx(0.06)
 
 
+@pytest.mark.engine_cache_off
 def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
-    monkeypatch,
+    monkeypatch, tmp_path,
 ):
-    timing = {'cpu': 0.01, 'wall_offset': 0.0, 'tick': 0}
+    from engines.magemin.result import MAGEMinShadowDiagnostics
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    clock = {'now': 0.0, 'step': 0.001}
+    cpu = {'total': 0.0, 'per_call': 0.01, 'calls': 0}
 
     def fake_monotonic():
-        timing['tick'] += 1
-        return timing['wall_offset'] + timing['tick'] * 0.001
+        current = clock['now']
+        clock['now'] += clock['step']
+        return current
 
-    def minimize(**kwargs):
-        temperature_C = float(kwargs['T_C'])
-        fraction = max(0.0, min(1.0, (temperature_C - 1000.0) / 300.0))
-        phases = {}
-        if fraction > 0.0:
-            phases['liq'] = {'mass_kg': fraction}
-        if fraction < 1.0:
-            phases['ol'] = {'mass_kg': 1.0 - fraction}
-        return {
-            'phases': phases,
-            '_gate_engine_cpu_seconds': timing['cpu'],
-        }
+    def fake_getrusage(_who):
+        return types.SimpleNamespace(ru_utime=cpu['total'], ru_stime=0.0)
 
-    _make_available_magemin(monkeypatch, types.SimpleNamespace(minimize=minimize))
+    def fake_process_tree_cpu_seconds(_pid):
+        return cpu['per_call']
+
+    class FakeMageminProcess:
+        def __init__(self, args, *, cwd, **_kwargs):
+            self.args = list(args)
+            self.cwd = Path(cwd)
+            self.pid = 991338
+            self.returncode = None
+            self.first_poll = True
+            self.charged = False
+            cpu['calls'] += 1
+
+        def communicate(self, timeout=None):
+            if timeout is not None and self.first_poll:
+                self.first_poll = False
+                raise subprocess.TimeoutExpired(self.args, timeout)
+            if not self.charged:
+                cpu['total'] += cpu['per_call']
+                self.charged = True
+            temperature_C = float(next(
+                arg.split('=', 1)[1] for arg in self.args
+                if arg.startswith('--Temp=')
+            ))
+            buffer_n = float(next(
+                arg.split('=', 1)[1] for arg in self.args
+                if arg.startswith('--buffer_n=')
+            ))
+            native = (
+                MAGEMinBackend._qfm_logfo2_oneill(temperature_C) + buffer_n
+            )
+            output = self.cwd / 'output'
+            output.mkdir(exist_ok=True)
+            (output / '_matlab_output.txt').write_text(
+                f'log10(fO2) {native:.12f}\n'
+            )
+            fraction = max(0.0, min(1.0, (temperature_C - 1000.0) / 200.0))
+            stdout = (
+                'Phase : liq ol qfm\n'
+                f'Mode  : {fraction:.6f} {1.0 - fraction:.6f} 0.000000\n'
+            )
+            self.returncode = 0
+            return stdout, ''
+
+        def kill(self):
+            self.returncode = -9
+
+    fake_resource = types.SimpleNamespace(
+        RUSAGE_CHILDREN=magemin_module.resource.RUSAGE_CHILDREN,
+        getrusage=fake_getrusage,
+    )
+    monkeypatch.setattr(magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', tmp_path)
+    monkeypatch.setattr(
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK',
+        tmp_path / 'magemin-subprocess.lock',
+    )
+    backend, _calls = _make_fake_magemin_cli_liquidus(monkeypatch)
+    monkeypatch.setattr(magemin_module, 'resource', fake_resource)
+    monkeypatch.setattr(magemin_module, 'process_tree_cpu_seconds', fake_process_tree_cpu_seconds)
+    monkeypatch.setattr(magemin_module.subprocess, 'Popen', FakeMageminProcess)
     patch_module_time(monkeypatch, liquidus_module, monotonic=fake_monotonic)
-    backend = MAGEMinBackend()
-    with warnings.catch_warnings():
-        warnings.simplefilter('ignore', UserWarning)
-        assert backend.initialize({}) is True
 
-    def committed_payload():
-        timing['tick'] = 0
-        result = backend.find_liquidus_solidus(
+    def find_curve():
+        return backend.find_liquidus_solidus(
             composition_mol={'SiO2': 1.0, 'MgO': 1.0},
             fO2_log=-8.0,
             pressure_bar=1e-6,
@@ -2622,8 +2672,28 @@ def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
             scan_step_C=100.0,
             tolerance_C=1.0,
         )
-        assert 'elapsed_s' not in result.diagnostics
-        assert 'cpu_seconds_consumed' not in result.diagnostics
+
+    def committed_payload(result):
+        diagnostic = MAGEMinShadowDiagnostics(
+            liquidus_T_C=result.liquidus_T_C,
+            liquidus_T_K=result.liquidus_T_K,
+            solidus_T_C=result.solidus_T_C,
+            liquid_fraction=result.liquid_fraction,
+            backend_status=result.status,
+            backend_warnings=result.warnings,
+            backend_diagnostics=result.diagnostics,
+        ).as_diagnostic()
+
+        def check_timing_fields(value):
+            if isinstance(value, dict):
+                assert not {'elapsed_s', 'budget_s', 'cpu_seconds_consumed'} & set(value)
+                for nested in value.values():
+                    check_timing_fields(nested)
+            elif isinstance(value, (list, tuple)):
+                for nested in value:
+                    check_timing_fields(nested)
+
+        check_timing_fields(diagnostic)
         return json.dumps(
             {
                 'liquidus_T_C': result.liquidus_T_C,
@@ -2637,17 +2707,48 @@ def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
                     for sample in result.samples
                 ],
                 'iterations': result.iterations,
-                'diagnostics': result.diagnostics,
+                'diagnostics': diagnostic,
             },
             sort_keys=True,
             separators=(',', ':'),
         ).encode()
 
-    first = committed_payload()
-    timing.update(cpu=1.5, wall_offset=1000.0)
-    second = committed_payload()
-
+    cpu.update(total=0.0, per_call=0.01, calls=0)
+    clock.update(now=0.0, step=0.001)
+    first = committed_payload(find_curve())
+    first_call_count = cpu['calls']
+    cpu.update(total=0.0, per_call=0.5, calls=0)
+    clock.update(now=0.0, step=100.0)
+    second = committed_payload(find_curve())
+    assert cpu['calls'] == first_call_count
     assert second == first
+
+    backend._config['liquidus_finder_budget_s'] = 1800.0
+    cpu.update(total=0.0, per_call=15.5, calls=0)
+    clock.update(now=0.0, step=0.001)
+    with pytest.raises(_GateEngineEnvironmentRefusal) as call_cpu_stop:
+        find_curve()
+    assert call_cpu_stop.value.reason == 'gate_engine_cpu_budget_exhausted'
+    assert call_cpu_stop.value.attempt_count == 1
+    assert call_cpu_stop.value.cpu_seconds_consumed == pytest.approx(15.5)
+    assert cpu['calls'] == 1
+
+    backend._config['liquidus_finder_budget_s'] = 0.05
+    cpu.update(total=0.0, per_call=0.02, calls=0)
+    clock.update(now=0.0, step=0.001)
+    with pytest.raises(_GateEngineEnvironmentRefusal) as cpu_stop:
+        find_curve()
+    assert cpu_stop.value.reason == 'gate_engine_cpu_budget_exhausted'
+    assert cpu_stop.value.attempt_count == 1
+    assert cpu['calls'] >= 3
+
+    cpu.update(total=0.0, per_call=0.01, calls=0)
+    clock.update(now=0.0, step=0.6)
+    with pytest.raises(_GateEngineEnvironmentRefusal) as watchdog_stop:
+        find_curve()
+    assert watchdog_stop.value.reason == 'gate_engine_watchdog_exhausted'
+    assert watchdog_stop.value.attempt_count == 3
+    assert watchdog_stop.value.cpu_seconds_consumed is None
 
 
 def test_magemin_liquidus_finder_rejects_none_budget(monkeypatch):

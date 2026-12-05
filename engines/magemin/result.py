@@ -123,8 +123,6 @@ class MAGEMinShadowDiagnostics:
         """
         payload = asdict(self)
         backend = dict(payload.get('backend_diagnostics') or {})
-        for key in ('elapsed_s', 'budget_s', 'cpu_seconds_consumed'):
-            backend.pop(key, None)
         for key in (
             'reason',
             'call_count',
