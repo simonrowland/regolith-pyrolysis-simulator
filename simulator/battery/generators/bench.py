@@ -6,12 +6,15 @@ from collections.abc import Mapping
 
 from simulator.battery.consumer_inputs import ConsumerInputs, REQUIREMENTS
 from simulator.battery.enums import (
+    BenchIdentityBasis,
     Fo2Mode,
     Phase,
     ReferenceStateConvention,
     ValueKind,
 )
 from simulator.battery.records import (
+    Bench,
+    BenchIdentity,
     StandardState,
     Value,
     phase_token,
@@ -915,15 +918,42 @@ def activity_request_for_engine(
     analytical activity calculation. PO2_ENGINE_DEFAULT is not an oxygen input.
     """
 
-    from simulator.battery.consumer_inputs import collect_consumer_inputs
-    from simulator.battery.enums import BenchIdentityBasis
-    from simulator.battery.records import Bench, BenchIdentity
-
     bench = Bench(
         getattr(experiment, "bench_id", None) or observation.observation_id or "melt-activity",
         getattr(experiment, "work_id", None) or observation.source_id or "melt-activity",
         BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
     )
+    return _activity_request_for_engine_with_bench(
+        experiment,
+        observation,
+        engine,
+        bench=bench,
+        fo2_mode=fo2_mode,
+    )
+
+
+def _activity_request_for_engine_with_bench(
+    experiment,
+    observation,
+    engine: str,
+    *,
+    bench: Bench | None,
+    fo2_mode: Fo2Mode = Fo2Mode.SHARED_LADDER,
+) -> GeneratedInput | None:
+    """Select one generated request while retaining the caller's bench evidence."""
+
+    from simulator.battery.consumer_inputs import collect_consumer_inputs
+
+    if bench is None:
+        bench = Bench(
+            getattr(experiment, "bench_id", None)
+            or observation.observation_id
+            or "melt-activity",
+            getattr(experiment, "work_id", None)
+            or observation.source_id
+            or "melt-activity",
+            BenchIdentity(BenchIdentityBasis.DESCRIBED_IN_THIS_WORK),
+        )
     for item in melt_activity_requests(
         collect_consumer_inputs(experiment, bench, observation),
         experiment=experiment,
