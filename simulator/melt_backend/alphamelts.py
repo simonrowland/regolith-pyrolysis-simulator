@@ -2659,14 +2659,18 @@ class _MELTSBackendSupport(MeltBackend):
                                     header + '\n' + row, phase_block,
                                     temperature_C=expected_T, pressure_bar=pressure_bar, fO2_log=fO2_log,
                                 )
-                            if not points and melt_regime(point.liquid_fraction, epsilon=0) is not MeltRegime.MOLTEN:
+                            if not points and melt_regime(
+                                liquid_fraction=point.liquid_fraction, epsilon=0,
+                            ) is not MeltRegime.MOLTEN:
                                 raise ValueError('cooling start is not superliquidus')
                             points.append(point)
                             last_attempt_state['last_completed_temperature_C'] = (
                                 point.temperature_C
                             )
                             last_attempt_state['completed_rows'] = len(points)
-                            if melt_regime(point.liquid_fraction, epsilon=0) is MeltRegime.FROZEN:
+                            if melt_regime(
+                                liquid_fraction=point.liquid_fraction, epsilon=0,
+                            ) is MeltRegime.FROZEN:
                                 break
                         process.stdin.write('x\n')
                         process.stdin.flush()
@@ -2689,7 +2693,9 @@ class _MELTSBackendSupport(MeltBackend):
                         'alphamelts', None,
                     )
                 if (result.returncode != 0 or not points
-                        or melt_regime(points[-1].liquid_fraction, epsilon=0) is not MeltRegime.FROZEN):
+                        or melt_regime(
+                            liquid_fraction=points[-1].liquid_fraction, epsilon=0,
+                        ) is not MeltRegime.FROZEN):
                     raise ValueError('incomplete cooling path: no checked solidus')
                 return points, result
 
