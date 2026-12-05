@@ -12,13 +12,26 @@ source:
   url: https://patents.google.com/patent/CN108344838A/zh
   corpus_asset: raw/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a.pdf
   corpus_sha256: 3b5f9b77580a5a511b75327b7ee4cc1b0f83ea14b08b101999bd55a222b3fe36
+  claims:
+    - claim_number: '1'
+      summary: >-
+        The claimed method uses a CaF2-Al2O3 reference slag, heats it with Sn
+        particles alongside the test slag and Sn particles, and uses high-
+        temperature chemical equilibrium to determine Al2O3 activity in the
+        test slag. This is an English summary of the Chinese claim.
+      locator: {page: 2, published_page: 2, pdf_page_index: 1, patent_number: CN108344838A, claim_number: '1'}
+    - claim_number: '2'
+      reference_slag_composition_basis: mass_percent
+      reference_slag_composition_as_claimed: {Al2O3: '30–60%', CaF2: '40–70%'}
+      locator: {page: 2, published_page: 2, pdf_page_index: 1, patent_number: CN108344838A, claim_number: '2'}
 extraction:
   method: >-
-    Manual transcription of Examples 1-4 and Table 1, checked against rendered PDF
-    pages 4-5 (folios 4-5); the saturated-reference description was checked on
-    page 3 (folio 3). No claims language or figure values were extracted. The
-    reported activity table is preserved as printed; its values conflict with
-    the direction of the equation printed in paragraph [0016].
+    Manual transcription of Claims 1-2 from rendered PDF page 2 (folio 2),
+    Examples 1-4 and Table 1 from pages 4-5 (folios 4-5), and the
+    saturated-reference description from page 3 (folio 3). No figure values
+    were extracted. The reported activity table is preserved as printed; its
+    values conflict with the direction of the equation printed in paragraph
+    [0016].
   date: '2026-12-05'
   temperature_conversion: T_range_K is converted from the printed Celsius value by adding 273.15; temperature_C_as_published is retained.
   worker: w1205t2028e
