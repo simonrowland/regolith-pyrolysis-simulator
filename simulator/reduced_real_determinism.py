@@ -3687,6 +3687,31 @@ _PT1_STORED_ROW_ADMISSION_COLUMNS = {
     ),
 }
 
+
+def _pt1_full_row_admission_columns(
+    *,
+    table_columns: Iterable[str] | None = None,
+    store_schema_version: Any = None,
+) -> tuple[tuple[str, ...], tuple[str, ...]]:
+    """Return required and optional full-admission columns."""
+
+    columns = tuple(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
+    optional_columns: set[str] = set()
+    optional_columns.update(_pt1_physics_index_column_names())
+    if (
+        store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION
+        or (
+            table_columns is not None
+            and _pt1_classify_table_layout(table_columns)
+            == "codec_stamped_without_repair_notices"
+        )
+    ):
+        optional_columns.add("repair_notices_json")
+    return (
+        tuple(column for column in columns if column not in optional_columns),
+        tuple(column for column in columns if column in optional_columns),
+    )
+
 # These are the required columns for each supported PT-1 layout. Extra columns
 # are allowed and preserved, as in green's rekey and migration paths.
 _PT1_LEGACY_PRE_REKEY_COLUMNS = frozenset(
@@ -3767,7 +3792,7 @@ _PT1_NAMED_TABLE_LAYOUTS = {
         - {"payload_codec_version"}
     ),
     "codec_stamped_without_repair_notices": (
-        frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
+        frozenset(_pt1_full_row_admission_columns()[0])
         - {"repair_notices_json"}
     ),
     "current": frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"]),
@@ -3817,6 +3842,10 @@ def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
         (name, required_columns)
         for name, required_columns in _PT1_NAMED_TABLE_LAYOUTS.items()
         if required_columns <= signature
+        and not (
+            name == "codec_stamped_without_repair_notices"
+            and "repair_notices_json" in signature
+        )
     ]
     if not matches:
         return None
@@ -3840,31 +3869,6 @@ def _pt1_require_table_layout(columns: Iterable[str]) -> str:
             "PT-1 persistent store has an unrecognized equilibrium table layout"
         )
     return layout
-
-
-def _pt1_full_row_admission_columns(
-    *,
-    table_columns: Iterable[str] | None = None,
-    store_schema_version: Any = None,
-) -> tuple[tuple[str, ...], tuple[str, ...]]:
-    """Return required and optional full-admission columns."""
-
-    columns = tuple(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"])
-    optional_columns: set[str] = set()
-    optional_columns.update(_pt1_physics_index_column_names())
-    if (
-        store_schema_version == PT1_LEGACY_STORE_SCHEMA_VERSION
-        or (
-            table_columns is not None
-            and _pt1_classify_table_layout(table_columns)
-            == "codec_stamped_without_repair_notices"
-        )
-    ):
-        optional_columns.add("repair_notices_json")
-    return (
-        tuple(column for column in columns if column not in optional_columns),
-        tuple(column for column in columns if column in optional_columns),
-    )
 
 
 def _pt1_classify_payload_codec_stamp(
@@ -3964,7 +3968,7 @@ def _pt1_copyable_table_columns(
 ) -> list[str]:
     columns = list(_pt1_table_columns(conn, table))
     layout = _pt1_classify_table_layout(columns)
-    if layout is None:
+    if layout is None or layout == "legacy_key_only_h40_rekey":
         if "artifact" in columns:
             missing_query_columns = _pt1_missing_columns(
                 columns,

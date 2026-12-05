@@ -16772,6 +16772,62 @@ def test_pt1_shard_copy_validates_physical_partial_indexes_then_fills_target(
     )
 
 
+def test_pt1_shard_copy_accepts_v2_without_repair_notices_or_optional_h40_distance(
+    tmp_path: Path,
+) -> None:
+    source_path = tmp_path / "v2-without-notices-h40-source.sqlite"
+    target_path = tmp_path / "v2-without-notices-h40-target.sqlite"
+    _capture_pt0_gate_curve(source_path, solidus_T_C=1100.0)
+    with sqlite3.connect(source_path) as conn:
+        (source_key_bytes,) = conn.execute(
+            f"SELECT key_bytes FROM {PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ?",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_METADATA_TABLE} "
+            "SET value = ? WHERE key = 'store_schema_version'",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"DROP INDEX IF EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_h40"
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN physics_bucket_h40_distance"
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN repair_notices_json"
+        )
+
+    source_key = json.loads(bytes(source_key_bytes))
+    expected_distance = independent_ladder_distance(
+        source_key,
+        sig_figs=float(dict(rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS)["h40"]),
+        include_controls=False,
+    )
+    result = rrd._copy_pt1_equilibrium_rows(
+        (source_path,),
+        target_path,
+        require_capture_epoch_match=False,
+    )
+
+    assert result["sources"][0]["inserted_rows"] == 1
+    with sqlite3.connect(target_path) as conn:
+        stored_version, repair_notices, stored_distance = conn.execute(
+            f"SELECT store_schema_version, repair_notices_json, "
+            "physics_bucket_h40_distance "
+            f"FROM {PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert stored_version == rrd.PT1_STORE_SCHEMA_VERSION
+    assert repair_notices is None
+    assert stored_distance == expected_distance
+
+
 def test_pt1_shard_copy_refuses_missing_required_admission_column_before_target_creation(
     tmp_path: Path,
 ) -> None:
@@ -16780,12 +16836,65 @@ def test_pt1_shard_copy_refuses_missing_required_admission_column_before_target_
     _capture_pt0_gate_curve(source_path, solidus_T_C=1100.0)
     with sqlite3.connect(source_path) as conn:
         conn.execute(
+            f"DROP INDEX IF EXISTS idx_{PT1_EQUILIBRIUM_TABLE}_engine_version"
+        )
+        conn.execute(
             f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} DROP COLUMN engine_version"
         )
 
     with pytest.raises(
         PT1PersistentStoreCorrupt,
         match="missing full admission columns: fields=engine_version",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            (source_path,),
+            target_path,
+            require_capture_epoch_match=False,
+        )
+
+    assert not target_path.exists()
+
+
+def test_pt1_shard_copy_refuses_legacy_key_only_h40_rekey_layout_before_target_creation(
+    tmp_path: Path,
+) -> None:
+    source_path = tmp_path / "legacy-key-only-h40-source.sqlite"
+    target_path = tmp_path / "legacy-key-only-h40-target.sqlite"
+    _capture_pt0_gate_curve(source_path, solidus_T_C=1100.0)
+    layout_columns = (
+        "key_hash",
+        "key_sha256",
+        "key_bytes",
+        "engine_version",
+        "corpus_version",
+        "store_schema_version",
+        "artifact",
+        "payload_bytes",
+        "physics_bucket_h40_distance",
+    )
+    projection = ", ".join(f'"{column}"' for column in layout_columns)
+    with sqlite3.connect(source_path) as conn:
+        conn.execute(
+            f"CREATE TABLE pt1_key_only AS SELECT {projection} "
+            f"FROM {PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(f"DROP TABLE {PT1_EQUILIBRIUM_TABLE}")
+        conn.execute(
+            f"ALTER TABLE pt1_key_only RENAME TO {PT1_EQUILIBRIUM_TABLE}"
+        )
+        source_columns = tuple(
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+        )
+    assert rrd._pt1_classify_table_layout(source_columns) == (
+        "legacy_key_only_h40_rekey"
+    )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="missing full admission columns: fields=",
     ):
         rrd._copy_pt1_equilibrium_rows(
             (source_path,),
@@ -17778,6 +17887,7 @@ def test_pt1_interpolation_skips_corrupt_shadowed_attached_duplicate(
     ("corruption", "error_match"),
     (
         ("payload-bytes", "invalid payload JSON bytes"),
+        ("payload-codec", "payload codec stamp is unknown"),
         ("repair-notices", "repair_notices_json is invalid JSON"),
     ),
 )
@@ -17807,10 +17917,16 @@ def test_pt1_interpolation_fully_admits_used_candidate(
                     key_hash,
                 ),
             )
-        else:
+        elif corruption == "repair-notices":
             conn.execute(
                 f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
                 "SET repair_notices_json = '[' WHERE key_hash = ?",
+                (key_hash,),
+            )
+        else:
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_codec_version = -1 WHERE key_hash = ?",
                 (key_hash,),
             )
 

@@ -25,6 +25,7 @@ from simulator.reduced_real_determinism import (
     canonical_json_bytes,
 )
 from tests._plugins.time_isolation import patch_module_time
+from tests.pt1_index_oracle import independent_ladder_distance
 
 
 NO_FEASIBLE_MESSAGE = (
@@ -1505,11 +1506,17 @@ def test_epoch_seed_carries_codec_stamp_across_pt1_column_layouts(
     assert stored_version == expected_version
 
 
-def test_epoch_seed_accepts_v2_source_without_repair_notices(
+def test_epoch_seed_accepts_v2_source_without_repair_notices_or_optional_h40_distance(
     tmp_path: Path,
 ) -> None:
     base = tmp_path / "legacy-v2-base.sqlite"
+    key = _pt1_cache_key("legacy-v2")
     point_id = _put_pt1_cache_row(base, "legacy-v2")
+    expected_distance = independent_ladder_distance(
+        key,
+        sig_figs=float(dict(rrd.PHYSICS_BUCKET_ALL_LADDER_RUNGS)["h40"]),
+        include_controls=False,
+    )
     with sqlite3.connect(base) as conn:
         conn.execute(
             f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
@@ -1520,6 +1527,13 @@ def test_epoch_seed_accepts_v2_source_without_repair_notices(
             f"UPDATE {rrd.PT1_METADATA_TABLE} "
             "SET value = ? WHERE key = 'store_schema_version'",
             (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"DROP INDEX IF EXISTS idx_{epoch_grind.PT1_EQUILIBRIUM_TABLE}_h40"
+        )
+        conn.execute(
+            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN physics_bucket_h40_distance"
         )
         conn.execute(
             f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
@@ -1535,14 +1549,16 @@ def test_epoch_seed_accepts_v2_source_without_repair_notices(
     )
 
     with sqlite3.connect(shard) as conn:
-        stored_version, repair_notices = conn.execute(
-            f"SELECT store_schema_version, repair_notices_json "
+        stored_version, repair_notices, stored_distance = conn.execute(
+            f"SELECT store_schema_version, repair_notices_json, "
+            "physics_bucket_h40_distance "
             f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
             (point_id,),
         ).fetchone()
     assert summary["seed_rows"] == 1
     assert stored_version == rrd.PT1_STORE_SCHEMA_VERSION
     assert repair_notices is None
+    assert stored_distance == expected_distance
 
 
 def test_epoch_seed_accepts_short_stamp_v2_source_without_repair_notices(
@@ -1602,6 +1618,9 @@ def test_epoch_seed_derives_only_missing_optional_h40_distance(
                 f"PRAGMA table_info({epoch_grind.PT1_EQUILIBRIUM_TABLE})"
             )
         }
+        conn.execute(
+            f"DROP INDEX IF EXISTS idx_{epoch_grind.PT1_EQUILIBRIUM_TABLE}_h40"
+        )
         conn.execute(
             f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
             "DROP COLUMN physics_bucket_h40_distance"
@@ -1708,6 +1727,9 @@ def test_epoch_seed_refuses_missing_required_admission_column_before_shard_mutat
     base = tmp_path / "missing-required-admission-base.sqlite"
     _put_pt1_cache_row(base, "missing-required-admission")
     with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"DROP INDEX IF EXISTS idx_{epoch_grind.PT1_EQUILIBRIUM_TABLE}_engine_version"
+        )
         conn.execute(
             f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
             "DROP COLUMN engine_version"
