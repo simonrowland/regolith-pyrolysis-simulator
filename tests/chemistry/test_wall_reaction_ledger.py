@@ -1411,21 +1411,19 @@ def test_scaled_evaporation_draws_allocate_last_ulp_without_negative_balance(
         factor, rel=1e-15,
     )
     actual_final_draw = actual_draws[-1]
-    assert actual_final_draw <= expected_final_draw
-    assert expected_final_draw - actual_final_draw <= math.ulp(
-        expected_final_draw,
-    )
-    # The transition builder and source projection use equivalent but
-    # differently ordered floating-point arithmetic; their O2 totals may
-    # differ by one representable value while denoting the same draw.
-    assert reserved_consumers[-1]["reserved_mol"] == pytest.approx(
-        actual_final_draw, rel=0.0, abs=math.ulp(actual_final_draw),
-    )
-    assert route.overhead_o2_reservation[
-        "submitted_evaporation_o2_debit_mol_by_species"
-    ]["CrO3"] == pytest.approx(
-        actual_final_draw, rel=0.0, abs=math.ulp(actual_final_draw),
-    )
+    assert actual_final_draw == live_balance_before_final_draw["CrO3"]
+    # The final leg uses the exact ledger remainder; raw*f and the mol-native
+    # reservation can differ by a few ulps of the shared opening A.
+    remainder_bound_mol = 4.0 * math.ulp(available_o2_mol)
+    assert abs(actual_final_draw - expected_final_draw) <= remainder_bound_mol
+    assert abs(
+        reserved_consumers[-1]["reserved_mol"] - actual_final_draw
+    ) <= remainder_bound_mol
+    assert abs(
+        route.overhead_o2_reservation[
+            "submitted_evaporation_o2_debit_mol_by_species"
+        ]["CrO3"] - actual_final_draw
+    ) <= remainder_bound_mol
     committed_credit = _transition_o2_mol(
         by_name["condense_CrO3"], "credits",
     )
@@ -1617,6 +1615,7 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
     actual_tio_draw = _transition_o2_mol(by_name["condense_TiO"], "debits")
     assert live_before_cr3["CrO3"] > 0.0
     assert 0.0 < actual_cr3_draw < live_before_cr3["CrO3"]
+    assert actual_cr3_draw < raw_draws_mol["CrO3"]
     assert actual_tio_draw > 0.0
     cr3_consumer = next(
         row for row in consumers

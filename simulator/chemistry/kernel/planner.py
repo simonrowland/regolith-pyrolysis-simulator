@@ -76,6 +76,115 @@ def _normalized_intent_request(request: IntentRequest) -> IntentRequest:
     return replace(request, fO2_log=fO2_log, redox_state=redox_state)
 
 
+def _exact_overhead_o2_remainder_proposal(
+    proposal: LedgerTransitionProposal,
+    flags: tuple[Any, ...],
+    available_mol: float,
+) -> LedgerTransitionProposal:
+    """Use the exact live remainder for a supply-limited final O2 consumer."""
+
+    if not math.isfinite(available_mol) or available_mol < 0.0:
+        return proposal
+    reason = str(proposal.reason or "")
+    if reason.startswith("evaporate_"):
+        species = reason.removeprefix("evaporate_")
+        consumer_is_evaporation = True
+    elif reason.startswith("condense_"):
+        species = reason.removeprefix("condense_")
+        consumer_is_evaporation = False
+    else:
+        return proposal
+
+    supply_flag = next(
+        (
+            flag
+            for flag in reversed(flags)
+            if (
+                isinstance(flag, Mapping)
+                and flag.get("code") == "overhead_o2_supply_limited"
+                and float(flag.get("f", 1.0)) < 1.0
+            )
+        ),
+        None,
+    )
+    if not isinstance(supply_flag, Mapping):
+        return proposal
+    try:
+        draw_available_mol = float(supply_flag["available_mol"])
+        rows = tuple(supply_flag.get("consumers") or ())
+        matching_reserved_mol = math.fsum(
+            float(row["reserved_mol"])
+            for row in rows
+            if (
+                isinstance(row, Mapping)
+                and str(row.get("species") or "") == species
+                and (
+                    (row.get("consumer") == "oxidative_evaporation")
+                    == consumer_is_evaporation
+                )
+            )
+        )
+        o2_debit_mol = float(
+            proposal.debits.get("process.overhead_gas", {}).get("O2", 0.0)
+        )
+        o2_credit_mol = float(
+            proposal.credits.get("process.overhead_gas", {}).get("O2", 0.0)
+        )
+    except (KeyError, TypeError, ValueError, OverflowError):
+        return proposal
+
+    net_o2_debit_mol = o2_debit_mol - o2_credit_mol
+    if (
+        not math.isfinite(draw_available_mol)
+        or draw_available_mol <= 0.0
+        or not math.isfinite(matching_reserved_mol)
+        or matching_reserved_mol <= 0.0
+        or not math.isfinite(net_o2_debit_mol)
+        or net_o2_debit_mol <= 0.0
+    ):
+        return proposal
+
+    # Premise: the fsum reservation assigns the final consumer the live
+    # remainder, while earlier ledger commits subtract sequentially. The
+    # captured two-consumer cases differed by 0.3 ulp(A); four ulps of A
+    # covers that arithmetic residue. A 1e-12*A overdraw is thousands of
+    # ulps larger, and the adjustment is allowed only when this proposal also
+    # matches its named consumer's reserved debit.
+    remainder_bound_mol = 4.0 * math.ulp(draw_available_mol)
+    if (
+        abs(net_o2_debit_mol - matching_reserved_mol) > remainder_bound_mol
+        or abs(available_mol - matching_reserved_mol) > remainder_bound_mol
+        or net_o2_debit_mol == available_mol
+    ):
+        return proposal
+
+    scale = available_mol / net_o2_debit_mol
+    if not math.isfinite(scale) or scale <= 0.0:
+        return proposal
+
+    def scaled_side(side: Mapping[str, Mapping[str, float]]):
+        return {
+            account: {
+                species_name: float(amount) * scale
+                for species_name, amount in amounts.items()
+            }
+            for account, amounts in side.items()
+        }
+
+    # Scale both sides of the one balanced transition together: this sets the
+    # O2 debit and its matching product credit to the exact remainder without
+    # changing the transition's stoichiometry or its atom balance.
+    return LedgerTransitionProposal(
+        debits=scaled_side(proposal.debits),
+        credits=scaled_side(proposal.credits),
+        reason=proposal.reason,
+        atom_balance_proof={
+            element: float(amount) * scale
+            for element, amount in proposal.atom_balance_proof.items()
+        },
+    )
+
+
 class Planner:
     """Routes a single :class:`IntentRequest` to authoritative + shadows."""
 
@@ -961,67 +1070,30 @@ class ChemistryKernel:
         validate_atom_balance(proposal, self._species_formula_registry)
 
         committed_meta = dict(transition_meta or {})
-        transition = _proposal_to_ledger_transition(
-            proposal,
-            self._species_formula_registry,
-            lot_source=transition_source,
-            lot_meta=committed_meta,
-        )
         flags = committed_meta.get("flags", ())
         if isinstance(flags, Mapping):
             flags = (flags,)
         else:
             flags = tuple(flags or ())
-        draw_available_mol = next(
-            (
-                float(flag["available_mol"])
-                for flag in flags
-                if (
-                    isinstance(flag, Mapping)
-                    and flag.get("code") == "overhead_o2_supply_limited"
-                    and flag.get("available_mol") is not None
-                )
-            ),
-            None,
+        available_mol = float(
+            self._ledger.mol_by_account("process.overhead_gas").get("O2", 0.0)
         )
-        zeroed_o2_residue = None
-        if (
-            draw_available_mol is not None
-            and math.isfinite(draw_available_mol)
-            and draw_available_mol > 0.0
-        ):
-            projected = self._ledger.project(transition)
-            projected_o2_mol = float(
-                projected.get("process.overhead_gas", {}).get("O2", 0.0)
+        adjusted_proposal = _exact_overhead_o2_remainder_proposal(
+            proposal,
+            flags,
+            available_mol,
+        )
+        if adjusted_proposal is not proposal:
+            validate_atom_balance(
+                adjusted_proposal,
+                self._species_formula_registry,
             )
-            # Premise: the shared fsum draw reserves n consumers whose O2
-            # debits sum to A, while commit_batch applies those debits in
-            # separate floating-point subtractions. Their accumulated error
-            # is about n * eps * A; 16 * eps leaves margin for mol/kg
-            # projection and subtraction order. eps=2.22e-16, so this bound
-            # contains the captured 6.6e-17*A and 7.7e-17*A residues but not a
-            # 1e-12*A overdraw. The bound is in mol.
-            roundoff_bound_mol = 16.0 * math.ulp(1.0) * max(
-                draw_available_mol,
-                abs(projected_o2_mol),
-            )
-            if (
-                projected_o2_mol < 0.0
-                and -projected_o2_mol <= roundoff_bound_mol
-            ):
-                zeroed_o2_residue = {
-                    "code": "overhead_o2_roundoff_zeroed",
-                    "residue_mol": projected_o2_mol,
-                    "available_mol": draw_available_mol,
-                    "bound_mol": roundoff_bound_mol,
-                }
-                committed_meta["flags"] = (*flags, zeroed_o2_residue)
-                transition = _proposal_to_ledger_transition(
-                    proposal,
-                    self._species_formula_registry,
-                    lot_source=transition_source,
-                    lot_meta=committed_meta,
-                )
+        transition = _proposal_to_ledger_transition(
+            adjusted_proposal,
+            self._species_formula_registry,
+            lot_source=transition_source,
+            lot_meta=committed_meta,
+        )
         try:
             terminal_debit_capability = (
                 _C7_TERMINAL_SLAG_REWORK_CAPABILITY
@@ -1033,10 +1105,6 @@ class ChemistryKernel:
                 transition,
                 _terminal_debit_capability=terminal_debit_capability,
             )
-            if zeroed_o2_residue is not None:
-                self._ledger._balances.setdefault(
-                    "process.overhead_gas", {},
-                )["O2"] = 0.0
         except AccountingError as exc:
             raise ProposalRejected(str(exc)) from exc
         return applied
