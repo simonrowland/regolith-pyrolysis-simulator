@@ -11623,6 +11623,85 @@ def test_sso2_reader_fails_on_runtime_silica_exposure_finding() -> None:
     assert reader["status"] == "wall_coating_failed"
 
 
+def test_default_sso2_objective_reader_bounds_large_shared_coating_authority() -> None:
+    import json
+
+    from optimizer_fixtures import large_coating_authority
+    from simulator.optimize.objective import ObjectiveValue, ObjectiveVector
+    from simulator.optimize.results_store import _serialize_objectives
+    from simulator.optimize.sso2_evidence import (
+        SSO2_OWNER_RECIPE_ID,
+        sso2_owner_recipe_objective_reader,
+    )
+
+    authority = large_coating_authority()
+    findings = [
+        {
+            "key": "silica_exposed_to_alkali",
+            "stage_number": 3,
+            "species": f"synthetic_species_{hour:05d}",
+            "hour": hour,
+        }
+        for hour in range(200)
+    ]
+    execution = _sso2_execution(
+        condensed_delta={(3, "SiO2"): 10.0},
+        ledger=_FakeSso2Ledger({
+            "terminal.drain_tap_material": {"Fe": 7.0},
+            "process.metal_phase": {"Fe": 3.0},
+        }),
+    )
+    execution.wall_fouling_report = {
+        "campaigns_to_resinter_total": 20.0,
+        "wall_deposit_kg_per_campaign": 0.0,
+        "authoritative_for_resinter": False,
+        "output_status": "status_bearing",
+        "status_reason": "synthetic large coating authority",
+        "sticking_alpha_authority": authority,
+        "coating_diagnostics": {
+            "silica_exposed_to_alkali_findings": findings,
+        },
+    }
+
+    score, reader = sso2_owner_recipe_objective_reader(execution)
+
+    assert reader["reader"] == SSO2_OWNER_RECIPE_ID
+    assert score == pytest.approx(0.0)
+    coating = reader["evidence"]["wall_coating"]
+    assert len(coating["coating_violation_reasons"]) >= 200
+    assert len(coating["sticking_alpha_authority"]) >= 10_000
+    assert all(
+        "authority" not in record and "flags" not in record
+        for record in coating["coating_violation_reasons"]
+    )
+    authority_bytes = len(json.dumps(
+        authority, sort_keys=True, separators=(",", ":")
+    ).encode("utf-8"))
+    objective = ObjectiveVector(
+        values=(ObjectiveValue(
+            metric=SSO2_OWNER_RECIPE_ID,
+            sense="maximize",
+            value=score,
+            units="score_0_1",
+        ),),
+        evidence={SSO2_OWNER_RECIPE_ID: reader},
+    )
+    serialized_objective = _serialize_objectives(objective)
+    stored_reader = serialized_objective[0]["evidence"]
+    assert stored_reader["reader"] == SSO2_OWNER_RECIPE_ID
+    stored_reasons = stored_reader["evidence"]["wall_coating"][
+        "coating_violation_reasons"
+    ]
+    assert len(stored_reasons) >= 200
+    serialized_bytes = len(json.dumps(
+        serialized_objective,
+        sort_keys=True,
+        separators=(",", ":"),
+        allow_nan=False,
+    ).encode("utf-8"))
+    assert serialized_bytes < 2 * authority_bytes + 200 * 1024
+
+
 def test_sso2_evidence_empty_fe_tap_account_fails_closed_without_zero_alias() -> None:
     execution = _sso2_execution(
         condensed_delta={(3, "SiO2"): 1.0},
