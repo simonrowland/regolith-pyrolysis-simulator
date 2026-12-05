@@ -100,6 +100,7 @@ from simulator.battery.enums import (
     Rail,
     RefusalReason,
     ResidualStatus,
+    residual_status_bucket,
     SourceRelation,
     UncertaintyKind,
     ValenceDenominatorKind,
@@ -191,6 +192,7 @@ from simulator.battery.migrate import (
     _phase_for_sample_description,
     _phase_for_recorded_vapour_sample,
     _hold_reason_notice,
+    _REFERENCE_CHANGES_INSIDE_SERIES,
     _STANDARD_PRESSURE_UNPRINTED_REASON,
     _standard_pressure_ambiguity_uncertainty,
     phase_for_sample_form,
@@ -223,6 +225,7 @@ from simulator.battery.records import (
     Notice,
     Observation,
     Residual,
+    ResidualExclusion,
     ResidualNumeric,
     ResidualRefusal,
     State,
@@ -633,6 +636,7 @@ FLAGGED_STRATUM_REFERENCE_POLYMORPH_INFERRED = (
 # the mis-pick has no size there. Distinct from the polymorph near-transition
 # refusal, which stays a refusal and does not include melting.
 FLAGGED_STRATUM_REFERENCE_PHASE_NEAR_MELTING = "reference_phase_near_melting"
+FLAGGED_STRATUM_CEA_SPECIES_IDENTITY = "nasa-cea-species-identity-inferred"
 FLAGGED_STRATUM_FIGURE_ONLY = "figure_only"
 FLAGGED_STRATUM_APPROXIMATE_VALUE = "approximate-printed-value"
 FLAGGED_STRATUM_APPROXIMATE_PRESSURE = "approximate-pressure"
@@ -643,6 +647,11 @@ FLAGGED_STRATUM_OUT_OF_CERTIFIED_BAND = "out_of_certified_band"
 FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN = "out_of_gamma_domain"
 FLAGGED_STRATUM_QUENCH_ALTERED = "quench_altered"
 FLAGGED_STRATUM_MASS_LOSS_ASSUMPTION = "mass_loss_assumption"
+# d-492. The notice kind stays ENGINE_MODEL_CAVEAT; these reason tokens are
+# the strata, so a stated JANAF element reference or a point within 25 K of
+# a reference transition leaves the compilation clean tier.
+FLAGGED_STRATUM_STATED_DEFAULT_JANAF = "stated_default_janaf"
+FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION = "near_reference_transition"
 
 
 @dataclass(frozen=True)
@@ -663,6 +672,7 @@ class EnginePrediction:
     refusal_detail: Mapping[str, object] = field(default_factory=dict)
     identity: Identity | None = None
     version: str | None = None
+    exclusion: ResidualExclusion | None = None
 
 
 @dataclass(frozen=True)
@@ -889,7 +899,7 @@ def _static_refusal_summary_key(
     request = residual.candidate_request
     refusal = residual.refusal
     if (
-        residual.status is not ResidualStatus.REFUSED
+        residual_status_bucket(residual.status) != "refused"
         or request is None
         or refusal is None
         or residual.execution.call_evidence is not None
@@ -2654,6 +2664,15 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_BINARY_COMPLEMENT_COMPOSITION)
     if NoticeKind.COMPOSITION_OXIDE_FROM_ELEMENT_MASS_PERCENT.value in kinds:
         strata.append(FLAGGED_STRATUM_OXIDE_FROM_ELEMENT_MASS_PERCENT_COMPOSITION)
+    if kinds.intersection(
+        {
+            NoticeKind.SPECIES_IDENTIFIED_BY_COMPOSITION.value,
+            NoticeKind.ISOMER_MISMATCH.value,
+            NoticeKind.ISOMER_SELECTED_BY_FORMULA_ORDER.value,
+            NoticeKind.ISOMER_DEFAULT_GROUND_STATE.value,
+        }
+    ):
+        strata.append(FLAGGED_STRATUM_CEA_SPECIES_IDENTITY)
     if any(
         _is_source_internally_inconsistent(kind, reason)
         for kind, reason, _band in notices
@@ -2710,6 +2729,17 @@ def _classify_flagged_notice_facts(
         strata.append(FLAGGED_STRATUM_OUT_OF_GAMMA_DOMAIN)
     if NoticeKind.QUENCH_ALTERED.value in kinds:
         strata.append(FLAGGED_STRATUM_QUENCH_ALTERED)
+    if any(
+        isinstance(reason, str)
+        and "element_reference_schedule=stated_default_janaf" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_STATED_DEFAULT_JANAF)
+    if any(
+        isinstance(reason, str) and "near_reference_transition" in reason
+        for _kind, reason, _band in notices
+    ):
+        strata.append(FLAGGED_STRATUM_NEAR_REFERENCE_TRANSITION)
     return tuple(strata)
 
 
@@ -9050,6 +9080,20 @@ def _source_band_catalog(
         alignment_template: dict[str, object] | None = None
         alignment_profile: object | None = None
         template_identity: Identity | None = None
+        # Formation alignment includes the reaction. A series whose element
+        # reference changes with temperature must file each cell under that
+        # cell's reaction; a temperature stamp of the first cell hides the
+        # later key from the scorer's own-cell lookup.
+        parent_identity = parent.identity
+        parent_reaction = (
+            parent_identity.reaction if isinstance(parent_identity, Identity) else None
+        )
+        reaction_changes = (
+            isinstance(parent_reaction, State)
+            and parent_reaction.is_unknown
+            and bool(parent_reaction.reason)
+            and _REFERENCE_CHANGES_INSIDE_SERIES in parent_reaction.reason
+        )
         slots = _compilation_series_slots(parent, origin)
         if slots is None:
             for cell in _iter_compilation_series_cells(parent, origin):
@@ -9076,7 +9120,7 @@ def _source_band_catalog(
         for temperature, magnitude, occurrence in slots:
             if not magnitude.is_finite():
                 continue
-            if alignment_template is None:
+            if reaction_changes or alignment_template is None:
                 cell = _series_point_cell(parent, temperature, magnitude, occurrence)
                 if not isinstance(cell.identity, Identity):
                     continue
@@ -9085,10 +9129,11 @@ def _source_band_catalog(
                 key_doc = _source_alignment_group_key(cell, tier=tier)
                 if key_doc is None:
                     continue
-                alignment_template = key_doc
-                alignment_profile = profile_for(cell.identity)
-                template_identity = cell.identity
                 recorded_identity = cell.identity
+                if not reaction_changes:
+                    alignment_template = key_doc
+                    alignment_profile = profile_for(cell.identity)
+                    template_identity = cell.identity
             else:
                 assert template_identity is not None
                 key_doc = dict(alignment_template)
@@ -16427,6 +16472,7 @@ def _predict_with_engine(
             lineage_complete=lineage_complete,
             refusal_reason=attempt.refusal_reason,
             refusal_detail=attempt.refusal_detail,
+            exclusion=attempt.exclusion,
             identity=identity,
         )
 
@@ -19472,6 +19518,51 @@ def _refused_residual(
     )
 
 
+def _excluded_residual(
+    reference: Observation,
+    engine: Engine,
+    quantity: Quantity,
+    rail: Rail | None,
+    key: str,
+    exclusion: ResidualExclusion,
+    execution: Execution,
+    notices: tuple[Notice, ...],
+    *,
+    source_relation: SourceRelation,
+    fo2_mode: Fo2Mode | None = None,
+) -> tuple[Residual, None]:
+    result_mode = fo2_mode or _fo2_mode_from_notices(notices)
+    exclusions = ("status_match_or_mismatch",)
+    if not _reference_has_measured_evidence(reference):
+        exclusions += ("reference_measured_evidence",)
+    return (
+        Residual(
+            key=_key_for_fo2_mode(key, result_mode),
+            reference=reference.observation_id,
+            execution=execution,
+            rail=rail,
+            status=ResidualStatus.EXCLUDED,
+            source_relation=source_relation,
+            score_eligible=False,
+            exclusions=exclusions,
+            notices=notices,
+            candidate=None,
+            candidate_request=CandidateRequest(
+                reference.experiment_id,
+                quantity,
+                engine,
+                ENGINE_CHANNELS[engine],
+            ),
+            numeric=None,
+            refusal=None,
+            exclusion=exclusion,
+            quench_state=_residual_quench_state(reference),
+            fo2_mode=result_mode,
+        ),
+        None,
+    )
+
+
 def _compile_residual_with_lineage(
     reference: Observation,
     engine: Engine,
@@ -20456,6 +20547,22 @@ def _compile_residual_with_lineage(
                 source_relation=source_relation,
                 exclusions=("source_reference_polymorph_printed",),
             )
+
+    if prediction.exclusion is not None:
+        if quantity not in FORMATION_QUANTITIES:
+            raise RuntimeError("only formation rows may carry an exclusion")
+        return _excluded_residual(
+            reference,
+            engine,
+            quantity,
+            rail,
+            key,
+            prediction.exclusion,
+            prediction.execution,
+            union_notices(notices, prediction.notices),
+            source_relation=source_relation,
+            fo2_mode=fo2_mode,
+        )
 
     if prediction.execution.state is not ExecutionState.PRODUCED or prediction.value is None:
         reason = prediction.refusal_reason or RefusalReason.UNSUPPORTED
@@ -22176,7 +22283,7 @@ def _compilation_decision_strata(
     for residual in residuals:
         if (
             residual.numeric is None
-            or residual.status is ResidualStatus.REFUSED
+            or residual.status in {ResidualStatus.REFUSED, ResidualStatus.EXCLUDED}
             or _has_flagged_decision_notice(residual)
         ):
             continue
@@ -22353,7 +22460,7 @@ def _e15_residual_point(
         numeric = row.numeric
         if numeric is None:
             return None
-        if row.status is ResidualStatus.REFUSED:
+        if row.status in {ResidualStatus.REFUSED, ResidualStatus.EXCLUDED}:
             return None
         if numeric.operation is not MetricOperation.DEX:
             return None
@@ -22361,7 +22468,10 @@ def _e15_residual_point(
         engine = _engine_of(row)
         residual_dex = numeric.value
     else:
-        if row.get("status") == ResidualStatus.REFUSED.value:
+        if row.get("status") in {
+            ResidualStatus.REFUSED.value,
+            ResidualStatus.EXCLUDED.value,
+        }:
             return None
         numeric = row.get("numeric")
         if not isinstance(numeric, Mapping) or numeric.get("value") is None:
@@ -22820,9 +22930,17 @@ def _headline_metric_row(
         # Numeric measured rows remain in the report even when a gate keeps
         # them out of score_eligible. ``n_inside_band`` separates the
         # measured agreement result from those other eligibility gates.
-        scored = [r for r in bucket if r.numeric is not None]
+        scored = [
+            r
+            for r in bucket
+            if r.numeric is not None and r.status is not ResidualStatus.EXCLUDED
+        ]
     elif tier == "compilation":
-        scored = [r for r in bucket if r.numeric is not None]
+        scored = [
+            r
+            for r in bucket
+            if r.numeric is not None and r.status is not ResidualStatus.EXCLUDED
+        ]
     else:
         raise ValueError(f"unknown headline tier {tier!r}")
     matches = [
@@ -22860,7 +22978,11 @@ def _headline_metric_row(
         "rail": rail,
         "engine": engine,
         "n": n_scored,
-        "n_candidates": len(bucket),
+        "n_candidates": len(bucket)
+        - sum(1 for r in bucket if r.status is ResidualStatus.EXCLUDED),
+        "n_definitional": sum(
+            1 for r in bucket if r.status is ResidualStatus.EXCLUDED
+        ),
         "n_refused": sum(1 for r in bucket if r.status is ResidualStatus.REFUSED),
         "n_scored": n_scored,
         "n_score_eligible": sum(1 for r in scored if r.score_eligible),
@@ -22952,7 +23074,8 @@ def headline_rows(
         row["n_eligible_references"] = sum(
             1
             for r in bucket
-            if r.score_eligible or "reference_measured_evidence" not in r.exclusions
+            if r.status is not ResidualStatus.EXCLUDED
+            and (r.score_eligible or "reference_measured_evidence" not in r.exclusions)
         )
         rows.append(row)
     return rows
@@ -22997,6 +23120,8 @@ def measured_engine_rail_records(
                 bucket = groups.get((rail.value, engine.value, relation.value), [])
                 numeric: list[tuple[Mapping[str, object], Mapping[str, object], Decimal]] = []
                 for row in bucket:
+                    if row.get("status") == ResidualStatus.EXCLUDED.value:
+                        continue
                     metric = row.get("numeric")
                     if not isinstance(metric, Mapping) or metric.get("value") is None:
                         continue
@@ -23045,7 +23170,15 @@ def measured_engine_rail_records(
                 record = {
                     "rail": rail.value,
                     "engine": engine.value,
-                    "candidates": len(bucket),
+                    "candidates": len(bucket)
+                    - sum(
+                        row.get("status") == ResidualStatus.EXCLUDED.value
+                        for row in bucket
+                    ),
+                    "definitional": sum(
+                        row.get("status") == ResidualStatus.EXCLUDED.value
+                        for row in bucket
+                    ),
                     "numeric": len(numeric),
                     "certified_numeric": len(certified_numeric),
                     "flagged_numeric": len(flagged_numeric),
@@ -25031,15 +25164,15 @@ def _residual_key_quantity(key: object) -> str:
 def numeric_comparison_available(status: object) -> bool:
     """Whether this residual status stored a numeric comparison.
 
-    Match, mismatch, and no_band did. Refused did not, and neither did a
-    status that is not a ``ResidualStatus``. This is not score eligibility.
+    Match, mismatch, and no_band did. Refused and excluded did not. This is
+    not score eligibility.
     """
 
     try:
         token = status if isinstance(status, ResidualStatus) else ResidualStatus(str(status))
     except ValueError:
         return False
-    return token is not ResidualStatus.REFUSED
+    return residual_status_bucket(token) == "numeric"
 
 
 def numeric_comparison_transition(base_status: object, tip_status: object) -> str | None:
@@ -25087,6 +25220,7 @@ def _all_numeric_fact(
     if (
         not rail
         or not isinstance(numeric, Mapping)
+        or row.get("status") == ResidualStatus.EXCLUDED.value
         or _has_band_preserved_unverified_apparatus_flag(row.get("notices") or ())
     ):
         return None
@@ -25739,7 +25873,7 @@ class _ResidualRowsPayloadView:
             if (
                 numeric is None
                 or numeric.decision_band is None
-                or residual.status is ResidualStatus.REFUSED
+                or residual.status in {ResidualStatus.REFUSED, ResidualStatus.EXCLUDED}
                 or _has_flagged_decision_notice(residual)
             ):
                 continue
@@ -26023,6 +26157,7 @@ class _ConditionHull:
 def _empty_headline_payload_stats() -> dict[str, object]:
     return {
         "n_candidates": 0,
+        "n_definitional": 0,
         "n_refused": 0,
         "n_eligible_references": 0,
         "n_scored": 0,
@@ -26063,6 +26198,7 @@ def _headline_payload_record(
         "engine": engine,
         "n": n_scored,
         "n_candidates": stats["n_candidates"],
+        "n_definitional": stats["n_definitional"],
         "n_refused": stats["n_refused"],
         "n_eligible_references": stats["n_eligible_references"],
         "n_scored": n_scored,
@@ -26133,8 +26269,11 @@ def headline_payloads(
             (rail, engine, relation),
             _empty_headline_payload_stats(),
         )
-        stats["n_candidates"] = int(stats["n_candidates"]) + 1
         status = str(row.get("status") or "")
+        if status == ResidualStatus.EXCLUDED.value:
+            stats["n_definitional"] = int(stats["n_definitional"]) + 1
+            continue
+        stats["n_candidates"] = int(stats["n_candidates"]) + 1
         exclusions = tuple(row.get("exclusions") or ())
         if row.get("score_eligible") or "reference_measured_evidence" not in exclusions:
             stats["n_eligible_references"] = int(stats["n_eligible_references"]) + 1
@@ -26566,6 +26705,7 @@ class _ResidualJsonlStream:
         if (
             not rail
             or payload.get("status") == ResidualStatus.REFUSED.value
+            or payload.get("status") == ResidualStatus.EXCLUDED.value
             or flags
         ):
             return
@@ -26597,7 +26737,11 @@ class _ResidualJsonlStream:
         source_relation: str,
         row_metadata: _ScorePayloadRowMetadata,
     ) -> None:
-        if not rail or status == ResidualStatus.REFUSED.value or flagged:
+        if (
+            not rail
+            or status in {ResidualStatus.REFUSED.value, ResidualStatus.EXCLUDED.value}
+            or flagged
+        ):
             return
         if row_metadata.is_compilation:
             tier = "compilation"
@@ -26778,7 +26922,10 @@ def headline_payload_records(
             family = compilation_family(observation.source_id, compilation_origin(reference, origins))
             relation = str(row.get("source_relation") or SourceRelation.UNKNOWN.value)
             key = (family, quantity.value, engine)
-            if str(row.get("status") or "") == ResidualStatus.REFUSED.value:
+            if str(row.get("status") or "") in {
+                ResidualStatus.REFUSED.value,
+                ResidualStatus.EXCLUDED.value,
+            }:
                 continue
             band_data = numeric.get("decision_band")
             band = None if not isinstance(band_data, Mapping) else DecisionBand(
@@ -27017,8 +27164,11 @@ class _ScorePayloadAccumulator:
         stats = groups.setdefault(
             (rail, engine, relation), _empty_headline_payload_stats()
         )
-        stats["n_candidates"] = int(stats["n_candidates"]) + 1
         status = str(row.get("status") or "")
+        if status == ResidualStatus.EXCLUDED.value:
+            stats["n_definitional"] = int(stats["n_definitional"]) + 1
+            return
+        stats["n_candidates"] = int(stats["n_candidates"]) + 1
         exclusions = tuple(row.get("exclusions") or ())
         if row.get("score_eligible") or "reference_measured_evidence" not in exclusions:
             stats["n_eligible_references"] = int(stats["n_eligible_references"]) + 1
@@ -27069,7 +27219,10 @@ class _ScorePayloadAccumulator:
             return
         family, quantity = family_quantity
         status = str(row.get("status") or "")
-        if status == ResidualStatus.REFUSED.value:
+        if status in {
+            ResidualStatus.REFUSED.value,
+            ResidualStatus.EXCLUDED.value,
+        }:
             return
         band_data = numeric.get("decision_band")
         if flagged:
@@ -27776,10 +27929,12 @@ def render_score_report_from_payloads(
 
 
 def _legacy_bucket(row: Mapping[str, object]) -> str:
-    if row.get("score_eligible"):
-        return "scored"
     raw_status = str(row.get("status") or row.get("terminal_bucket") or "")
     status = residual_status_token(raw_status)
+    if status is ResidualStatus.EXCLUDED:
+        return "excluded"
+    if row.get("score_eligible"):
+        return "scored"
     if (
         status is ResidualStatus.REFUSED
         or raw_status == "failed-to-run"
@@ -27788,7 +27943,7 @@ def _legacy_bucket(row: Mapping[str, object]) -> str:
         return "refused"
     if status in {ResidualStatus.MATCH, ResidualStatus.MISMATCH}:
         return "scored"
-    return "excluded"
+    return "no_band"
 
 
 def load_legacy_score_rows(root: Path | None = None) -> list[dict[str, object]]:

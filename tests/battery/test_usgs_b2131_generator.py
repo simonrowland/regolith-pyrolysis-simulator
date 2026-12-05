@@ -3,7 +3,15 @@
 import json
 from decimal import Decimal
 
-from simulator.battery.enums import PerBasis, Phase, Quantity, UncertaintyKind, ValueKind
+from simulator.battery.compilation_tier import _iter_compilation_series_cells
+from simulator.battery.enums import (
+    PerBasis,
+    Phase,
+    Polymorph,
+    Quantity,
+    UncertaintyKind,
+    ValueKind,
+)
 from simulator.battery.generators.compilation_formula import aligned_raster_formula
 from simulator.battery.generators.usgs_b2131 import (
     SOURCE_ID,
@@ -293,28 +301,54 @@ def test_reference_state_second_line_is_the_printed_uncertainty() -> None:
 
 def test_lime_formation_basis_is_not_copied_onto_heat_capacity() -> None:
     generated = generate_record(_load("records/high-temperature-p182.json"))
-    by_quantity = {quantity_token(obs.identity): obs for obs in generated.observations}
-    assert set(by_quantity) == {
+    grouped: dict[Quantity, list] = {}
+    for observation in generated.observations:
+        grouped.setdefault(quantity_token(observation.identity), []).append(observation)
+    assert set(grouped) == {
         Quantity.CP,
         Quantity.S,
         Quantity.DELTA_FH,
         Quantity.DELTA_FG,
         Quantity.LOG10_KF,
     }
-    for quantity in (Quantity.DELTA_FG, Quantity.LOG10_KF):
-        identity = by_quantity[quantity].identity
+    # One printed series. Ca(alpha), Ca(beta), Ca(l), and Ca(g) are cells.
+    for quantity in (Quantity.DELTA_FH, Quantity.DELTA_FG, Quantity.LOG10_KF):
+        assert len(grouped[quantity]) == 1
+        observation = grouped[quantity][0]
+        identity = observation.identity
         assert identity.per.value is PerBasis.MOL_SPECIES
         assert ":313-315" in identity.per.reason
         assert identity.standard_pressure_Pa.value == bar_to_pa(1)
         assert identity.reaction.is_unknown
+        assert "element reference reaction changes inside this series" in (
+            identity.reaction.reason or ""
+        )
         assert identity.species.phase.value is Phase.CR
-    heat = by_quantity[Quantity.CP].identity
-    assert heat.per.value is PerBasis.MOL_SPECIES
-    assert heat.per.reason is None
-    assert heat.standard_pressure_Pa.is_unknown
-    enthalpy = by_quantity[Quantity.DELTA_FH].identity
-    assert enthalpy.per.reason is None
-    assert enthalpy.standard_pressure_Pa.is_unknown
+        references = set()
+        for cell in _iter_compilation_series_cells(observation):
+            reaction = cell.identity.reaction
+            assert reaction.is_value and reaction.value is not None
+            for term in reaction.value.terms:
+                if term.species.formula == "Ca" and term.coefficient < 0:
+                    phase = term.species.phase.value
+                    polymorph = (
+                        term.species.polymorph.value
+                        if term.species.polymorph.is_value
+                        else None
+                    )
+                    references.add((phase, polymorph))
+        assert references == {
+            (Phase.CR, Polymorph.ALPHA),
+            (Phase.CR, Polymorph.BETA),
+            (Phase.L, None),
+            (Phase.G, None),
+        }
+    for quantity in (Quantity.CP, Quantity.S):
+        assert len(grouped[quantity]) == 1
+        heat = grouped[quantity][0].identity
+        assert heat.per.value is PerBasis.MOL_SPECIES
+        assert heat.per.reason is None
+        assert heat.standard_pressure_Pa.is_unknown
 
 
 def test_records_without_a_parsed_thermochemical_cell_stay_generic() -> None:

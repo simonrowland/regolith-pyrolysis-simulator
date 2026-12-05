@@ -48,6 +48,7 @@ from simulator.battery.enums import (
     QUANTITY_UNITS,
     Rail,
     RefusalReason,
+    ResidualExclusionKind,
     ResidualStatus,
     SourceRelation,
     UncertaintyKind,
@@ -82,6 +83,7 @@ from simulator.battery.records import (
     Notice,
     Observation,
     Residual,
+    ResidualExclusion,
     ResidualNumeric,
     DecisionBand,
     Species,
@@ -15200,6 +15202,26 @@ def test_pin_failures_matches_legacy_channel_by_identity() -> None:
     assert failures == []
 
 
+def test_pin_failures_report_definitional_exclusion_explicitly() -> None:
+    residual = replace(
+        _pin_test_residual(Decimal("1")),
+        status=ResidualStatus.EXCLUDED,
+        numeric=None,
+        refusal=None,
+        exclusion=ResidualExclusion(
+            ResidualExclusionKind.DEFINITIONAL_IDENTITY,
+            "element formation is a net-zero identity",
+            "O2(g) -> O2(g)",
+        ),
+    )
+
+    failures = pin_failures([residual], [_pin_test_record("internal-analytical")])
+
+    assert len(failures) == 1
+    assert failures[0]["reason"] == "unexpected_definitional_exclusion"
+    assert failures[0]["live"] == ResidualStatus.EXCLUDED.value
+
+
 def test_pin_and_legacy_bucket_share_residual_status_tokens() -> None:
     from simulator.battery.enums import residual_status_token
     from simulator.battery.pins import _pin_live_comparison
@@ -15210,7 +15232,7 @@ def test_pin_and_legacy_bucket_share_residual_status_tokens() -> None:
     assert residual_status_token("unknown") is None
     assert _legacy_bucket({"status": "typed-refusal"}) == "refused"
     assert _legacy_bucket({"status": "failed-to-run"}) == "refused"
-    assert _legacy_bucket({"status": "unknown"}) == "excluded"
+    assert _legacy_bucket({"status": "unknown"}) == "no_band"
     live = _pin_live_comparison(
         {
             "reference_id": "reference",
@@ -16499,7 +16521,7 @@ def test_battery_report_only_streams_residual_jsonl(
     assert (battery / "score-summary.json").is_file()
     report = (battery / "score-report.md").read_text(encoding="utf-8")
     assert "## NASA-9 fit comparison stratum" in report
-    assert "| internal-analytical | cp | 2 | 1 | 1 |" in report
+    assert "| internal-analytical | cp | 2 | 1 | 0 | 1 |" in report
     assert "`unsupported`" in report and '"reason":"fit-unavailable"' in report
     summary = json.loads((battery / "score-summary.json").read_text(encoding="utf-8"))
     assert all("n_eligible_references" not in row for row in summary["records"])
@@ -16606,7 +16628,7 @@ def test_battery_normal_report_includes_fit_comparison_stratum(
         encoding="utf-8"
     )
     assert "## NASA-9 fit comparison stratum" in report
-    assert "| internal-analytical | cp | 1 | 1 | 0 |" in report
+    assert "| internal-analytical | cp | 1 | 1 | 0 | 0 |" in report
     residual_rows = score_mod.load_residuals_jsonl(
         output_directory / "residuals.jsonl"
     )
