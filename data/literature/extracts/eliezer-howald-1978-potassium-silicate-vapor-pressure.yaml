@@ -1490,7 +1490,7 @@ species:
       values:
         quantity_as_printed: potassium vapor pressure
         method_class: measured_direct; values read from a figure
-        digitisation: 13 open-circle points read from a 240 dpi render and independently reread with a 600 dpi pixel grid
+        digitisation: 11 open-circle points read from a 240 dpi render and independently reread with a 600 dpi pixel grid
         caption_as_printed: Potassium vapor pressures over a K2O-SiO2 sample with X_KO0.5 = 0.1444.
         potassium_mole_fraction_as_printed: '0.1444'
         axes_as_printed: 'y: log p; x: 10^4/T'
@@ -1508,9 +1508,9 @@ species:
           estimated_digitisation_uncertainty: '±0.04 in 10^4/T; ±0.04 in log p as plotted'
         independent_second_read:
           method: first read from the 240 dpi page render; second read from a separate 600 dpi render with pixel-grid overlay
-          maximum_absolute_difference: '0.03 in 10^4/T and 0.03 in log p as plotted'
-          agreement: all 13 open-circle centers agree within the estimated digitisation uncertainty
-        point_read_count: 13
+          maximum_absolute_difference: '0.03 in 10^4/T and 0.02 in log p as plotted'
+          agreement: all 11 open-circle centers agree within the estimated digitisation uncertainty
+        point_read_count: 11
         typed_reasons:
         - figure_axis_unstated
         - pressure_unit_not_printed
@@ -1565,16 +1565,6 @@ species:
       locator: {page: 3, pdf_page_index: 2, published_page: 1023, figure: '1', note: open-circle read 03}
       units: 'log p as plotted (pressure unit unstated); 10^4/T; raster pixels'
       values: {quantity: log_p_partial_as_plotted, method_class: figure_read, evidence_class: measured_point_read_from_figure, composition_as_printed: 'X_KO0.5 = 0.1444 mole fraction', log_p_as_printed: '-4.75', log_p_first_read_240dpi: '-4.75', ten4_over_T_as_printed: '5.60', ten4_over_T_first_read_240dpi: '5.60', pressure_unit_as_printed: not stated, logarithm_base_as_printed: not stated, temperature_K: 'not printed; only 10^4/T is plotted', atmosphere_as_printed: argon, pO2_as_printed: not stated, digitisation_uncertainty: '±0.04 log p; ±0.04 in 10^4/T', second_read_method: 600 dpi rendered crop with pixel-grid overlay, pixel_center_600dpi_crop: {x: 344, y: 350}, scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure}
-    - observation_id: eliezer_howald_1978_figure1_point04_context
-      type: figure_read_point
-      locator: {page: 3, pdf_page_index: 2, published_page: 1023, figure: '1', note: open-circle read 04}
-      units: 'log p as plotted (pressure unit unstated); 10^4/T; raster pixels'
-      values: {quantity: log_p_partial_as_plotted, method_class: figure_read, evidence_class: measured_point_read_from_figure, composition_as_printed: 'X_KO0.5 = 0.1444 mole fraction', log_p_as_printed: '-4.94', log_p_first_read_240dpi: '-4.93', ten4_over_T_as_printed: '5.62', ten4_over_T_first_read_240dpi: '5.63', pressure_unit_as_printed: not stated, logarithm_base_as_printed: not stated, temperature_K: 'not printed; only 10^4/T is plotted', atmosphere_as_printed: argon, pO2_as_printed: not stated, digitisation_uncertainty: '±0.04 log p; ±0.04 in 10^4/T', second_read_method: 600 dpi rendered crop with pixel-grid overlay, pixel_center_600dpi_crop: {x: 349, y: 397}, scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure}
-    - observation_id: eliezer_howald_1978_figure1_point05_context
-      type: figure_read_point
-      locator: {page: 3, pdf_page_index: 2, published_page: 1023, figure: '1', note: open-circle read 05}
-      units: 'log p as plotted (pressure unit unstated); 10^4/T; raster pixels'
-      values: {quantity: log_p_partial_as_plotted, method_class: figure_read, evidence_class: measured_point_read_from_figure, composition_as_printed: 'X_KO0.5 = 0.1444 mole fraction', log_p_as_printed: '-5.03', log_p_first_read_240dpi: '-5.02', ten4_over_T_as_printed: '5.63', ten4_over_T_first_read_240dpi: '5.64', pressure_unit_as_printed: not stated, logarithm_base_as_printed: not stated, temperature_K: 'not printed; only 10^4/T is plotted', atmosphere_as_printed: argon, pO2_as_printed: not stated, digitisation_uncertainty: '±0.04 log p; ±0.04 in 10^4/T', second_read_method: 600 dpi rendered crop with pixel-grid overlay, pixel_center_600dpi_crop: {x: 351, y: 420}, scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure}
     - observation_id: eliezer_howald_1978_figure1_point06_context
       type: figure_read_point
       locator: {page: 3, pdf_page_index: 2, published_page: 1023, figure: '1', note: open-circle read 06}
@@ -1614,7 +1604,7 @@ species:
       type: figure_read_point
       locator: {page: 3, pdf_page_index: 2, published_page: 1023, figure: '1', note: open-circle read 13}
       units: 'log p as plotted (pressure unit unstated); 10^4/T; raster pixels'
-      values: {quantity: log_p_partial_as_plotted, method_class: figure_read, evidence_class: measured_point_read_from_figure, composition_as_printed: 'X_KO0.5 = 0.1444 mole fraction', log_p_as_printed: '-8.16', log_p_first_read_240dpi: '-8.19', ten4_over_T_as_printed: '7.25', ten4_over_T_first_read_240dpi: '7.27', pressure_unit_as_printed: not stated, logarithm_base_as_printed: not stated, temperature_K: 'not printed; only 10^4/T is plotted', atmosphere_as_printed: argon, pO2_as_printed: not stated, digitisation_uncertainty: '±0.04 log p; ±0.04 in 10^4/T', second_read_method: 600 dpi rendered crop with pixel-grid overlay, pixel_center_600dpi_crop: {x: 860, y: 1218}, scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure}
+      values: {quantity: log_p_partial_as_plotted, method_class: figure_read, evidence_class: measured_point_read_from_figure, composition_as_printed: 'X_KO0.5 = 0.1444 mole fraction', log_p_as_printed: '-8.24', log_p_first_read_240dpi: '-8.23', ten4_over_T_as_printed: '7.25', ten4_over_T_first_read_240dpi: '7.27', pressure_unit_as_printed: not stated, logarithm_base_as_printed: not stated, temperature_K: 'not printed; only 10^4/T is plotted', atmosphere_as_printed: argon, pO2_as_printed: not stated, digitisation_uncertainty: '±0.04 log p; ±0.04 in 10^4/T', second_read_method: 600 dpi rendered crop with pixel-grid overlay, pixel_center_600dpi_crop: {x: 860, y: 1253}, scoring_limit: pressure unit unstated; retain raw axis value and do not convert to pressure}
     - observation_id: eliezer_howald_1978_vapor_pressure_method_context
       type: measurement_method_context
       locator:
