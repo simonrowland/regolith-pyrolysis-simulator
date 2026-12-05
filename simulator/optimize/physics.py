@@ -159,6 +159,8 @@ class GateMargin:
 
     def __post_init__(self) -> None:
         status_payload = _plain_payload(self.status_payload)
+        if self.gate == "coating":
+            status_payload = _normalize_coating_status_payload(status_payload)
         object.__setattr__(
             self,
             "status_payload",
@@ -4362,6 +4364,85 @@ def _coating_authority_flags(authority: Mapping[str, Any]) -> dict[str, Any]:
     }
 
 
+_COATING_AUTHORITY_KEY = "sticking_alpha_authority"
+_COATING_FLAGS_KEY = "coating_authority_flags"
+
+
+def _normalize_coating_status_payload(
+    status_payload: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Lift the run-constant authority maps out of repeated coating records."""
+
+    payload = dict(status_payload)
+    record_fields = ("coating_warning_flags", "coating_violation_reasons")
+    records = [
+        record
+        for field_name in record_fields
+        for record in (
+            payload.get(field_name)
+            if isinstance(payload.get(field_name), (tuple, list))
+            else ()
+        )
+        if isinstance(record, Mapping)
+    ]
+    authority = payload.get(_COATING_AUTHORITY_KEY)
+    if not isinstance(authority, Mapping):
+        authority = next(
+            (
+                record.get("authority")
+                for record in records
+                if isinstance(record.get("authority"), Mapping)
+            ),
+            None,
+        )
+    flags = payload.get(_COATING_FLAGS_KEY)
+    if not isinstance(flags, Mapping):
+        flags = next(
+            (
+                record.get("flags")
+                for record in records
+                if isinstance(record.get("flags"), Mapping)
+            ),
+            None,
+        )
+    if isinstance(authority, Mapping):
+        payload[_COATING_AUTHORITY_KEY] = authority
+        if not isinstance(flags, Mapping):
+            flags = _coating_authority_flags(authority)
+    if isinstance(flags, Mapping):
+        payload[_COATING_FLAGS_KEY] = flags
+
+    for field_name in record_fields:
+        raw_records = payload.get(field_name)
+        if not isinstance(raw_records, (tuple, list)):
+            continue
+        normalized: list[Any] = []
+        for raw_record in raw_records:
+            if not isinstance(raw_record, Mapping):
+                normalized.append(raw_record)
+                continue
+            record = dict(raw_record)
+            record_authority = record.get("authority")
+            if (
+                isinstance(authority, Mapping)
+                and isinstance(record_authority, Mapping)
+                and (record_authority is authority or record_authority == authority)
+            ):
+                record.pop("authority")
+            record_flags = record.get("flags")
+            if (
+                isinstance(flags, Mapping)
+                and isinstance(record_flags, Mapping)
+                and (record_flags is flags or record_flags == flags)
+            ):
+                record.pop("flags")
+            normalized.append(record)
+        payload[field_name] = (
+            tuple(normalized) if isinstance(raw_records, tuple) else normalized
+        )
+    return payload
+
+
 def _coating_reason_record(
     reason: str,
     *,
@@ -4371,9 +4452,45 @@ def _coating_reason_record(
     return {
         "reason": reason,
         **payload,
-        "authority": _plain_value(authority),
-        "flags": _coating_authority_flags(authority),
+        "authority": authority,
     }
+
+
+def _coating_explicit_reason_record(
+    record: Mapping[str, Any],
+    authority: Mapping[str, Any],
+) -> dict[str, Any]:
+    """Keep explicitly supplied maps; the margin lifts shared maps once."""
+
+    result = dict(record)
+    if "authority" not in result:
+        result["authority"] = authority
+    return result
+
+
+def _coating_record_identity(record: Mapping[str, Any]) -> str:
+    internal_keys = {
+        "authority",
+        "flags",
+    }
+    visible = {
+        key: value for key, value in record.items() if key not in internal_keys
+    }
+    return repr(_plain_value(visible))
+
+
+def _coating_record_maps_equal(
+    left: Mapping[str, Any],
+    right: Mapping[str, Any],
+) -> bool:
+    left_authority = left.get("authority")
+    right_authority = right.get("authority")
+    if left_authority is not right_authority and left_authority != right_authority:
+        return False
+
+    left_flags = left.get("flags")
+    right_flags = right.get("flags")
+    return left_flags is right_flags or left_flags == right_flags
 
 
 def _priced_upstream_deposit_kg(
@@ -4543,10 +4660,9 @@ def _coating_from_upstream_deposit_fraction_report(
 
     for explicit in report.get("coating_violation_reasons", ()):
         if isinstance(explicit, Mapping):
-            reason = dict(_plain_value(explicit))
-            reason.setdefault("authority", _plain_value(authority))
-            reason.setdefault("flags", _coating_authority_flags(authority))
-            violation_reasons.append(reason)
+            violation_reasons.append(
+                _coating_explicit_reason_record(explicit, authority)
+            )
 
     if priced_certain_kg > limit_kg:
         reason_payload = {
@@ -4810,7 +4926,11 @@ def _coating_fraction_payload(
     public_report = {
         key: value
         for key, value in report.items()
-        if key != _WALL_SUPPLY_WINDOW_REPORT_KEY
+        if key not in {
+            _WALL_SUPPLY_WINDOW_REPORT_KEY,
+            "coating_violation_reasons",
+            "coating_warning_flags",
+        }
     }
     payload = {
         **_plain_value(public_report),
@@ -5033,12 +5153,16 @@ def _unique_coating_records(
     records: list[dict[str, Any]],
 ) -> list[dict[str, Any]]:
     unique: list[dict[str, Any]] = []
-    seen: set[str] = set()
+    by_visible_identity: dict[str, list[dict[str, Any]]] = {}
     for record in records:
-        key = repr(_plain_value(record))
-        if key in seen:
+        key = _coating_record_identity(record)
+        candidates = by_visible_identity.setdefault(key, [])
+        if any(
+            _coating_record_maps_equal(record, candidate)
+            for candidate in candidates
+        ):
             continue
-        seen.add(key)
+        candidates.append(record)
         unique.append(record)
     return unique
 
@@ -5243,19 +5367,8 @@ def _coating_violation_reasons(
         )
     for explicit in explicit_reasons if isinstance(explicit_reasons, (tuple, list)) else ():
         if isinstance(explicit, Mapping):
-            record = dict(_plain_value(explicit))
-            record.setdefault("authority", _plain_value(authority))
-            record.setdefault("flags", _coating_authority_flags(authority))
-            reasons.append(record)
-    unique: list[dict[str, Any]] = []
-    seen: set[str] = set()
-    for reason in reasons:
-        key = repr(_plain_value(reason))
-        if key in seen:
-            continue
-        seen.add(key)
-        unique.append(reason)
-    return unique
+            reasons.append(_coating_explicit_reason_record(explicit, authority))
+    return _unique_coating_records(reasons)
 
 
 def _coating_reason_summary(reasons: list[Mapping[str, Any]]) -> str:
@@ -5402,22 +5515,31 @@ def _payload_has_deposited_species(payload: Mapping[str, Any]) -> bool:
 
 
 def _plain_payload(payload: Mapping[str, Any]) -> dict[str, Any]:
+    memo: dict[int, Any] = {}
     return {
-        key: _plain_value(value)
+        key: _plain_value(value, memo)
         for key, value in payload.items()
     }
 
 
-def _plain_value(value: Any) -> Any:
+def _plain_value(value: Any, memo: dict[int, Any] | None = None) -> Any:
+    if memo is None:
+        memo = {}
     if isinstance(value, Mapping):
-        return {
-            key: _plain_value(item)
+        identity = id(value)
+        if identity in memo:
+            return memo[identity]
+        result: dict[Any, Any] = {}
+        memo[identity] = result
+        result.update(
+            (key, _plain_value(item, memo))
             for key, item in value.items()
-        }
+        )
+        return result
     if isinstance(value, tuple):
-        return tuple(_plain_value(item) for item in value)
+        return tuple(_plain_value(item, memo) for item in value)
     if isinstance(value, list):
-        return [_plain_value(item) for item in value]
+        return [_plain_value(item, memo) for item in value]
     return value
 
 
