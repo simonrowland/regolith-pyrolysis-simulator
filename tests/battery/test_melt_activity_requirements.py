@@ -752,6 +752,219 @@ def test_mismatched_reference_state_is_refused(convention, phase, basis, formula
     assert imcc.readiness.gaps[0].missing[1] == "raoultian_pure_liquid_oxide_parent"
 
 
+_FUSION_OWNS = "JANAF fusion comparison owns this solid reference and was not applied"
+_FUSION_LIQUID_OWNS = "liquid-to-crystal JANAF fusion comparison was not applied"
+_FUSION_COEFFICIENT = (
+    "fusion bridge converts activities only; "
+    "no owned solid-to-liquid coefficient conversion"
+)
+
+
+def test_reference_mismatch_names_the_missing_quantity():
+    """A refused reference names the bridge the project does not own.
+
+    The engine side stays the short reported convention. The row side keeps
+    the convention prefix and appends the missing quantity.
+
+    The coefficient, oxide-basis, and species-mismatch rows are the
+    gate-removal mutation. Drop the fusion bridge-block check and each of
+    them receives the ownership sentence, and ``fusion_comparison_reference``
+    stops returning the same observation.
+    """
+
+    def _clause(convention, phase, formula, basis="oxide"):
+        experiment, bench, observation = _case(
+            composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+            oxygen=Decimal("-9"),
+            formula=formula,
+            basis=basis,
+            phase=phase,
+            convention=convention,
+        )
+        results = _melt(experiment, bench, observation)
+        gap = results[0].readiness.gaps[0]
+        assert gap.reason is GapReason.REFERENCE_STATE_MISMATCH
+        assert gap.missing[0].startswith(convention.value)
+        assert gap.missing[1] == "raoultian_pure_liquid_endmember"
+        return gap.missing[0]
+
+    henrian = _clause(ReferenceStateConvention.HENRIAN_LIQUID, Phase.L, "Na2O")
+    assert "missing infinite-dilution activity coefficient for Na2O" in henrian
+    one_weight = _clause(
+        ReferenceStateConvention.HYPOTHETICAL_1WT_PCT, Phase.L, "Na2O"
+    )
+    assert "missing infinite-dilution activity coefficient for Na2O" in one_weight
+    solid = _clause(ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "Na2O")
+    assert (
+        "fusion bridge requires component_basis equal to the formula; "
+        "basis oxide is not Na2O"
+    ) in solid
+    assert "missing JANAF fusion table pair for Na2O" not in solid
+    # K2O has crystal table K-012 and no liquid table, so it is outside the
+    # JANAF fusion pair map. The missing-pair sentence stays on this row.
+    unpaired = _clause(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "K2O"
+    )
+    assert "missing JANAF fusion table pair for K2O" in unpaired
+    owned = _clause(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.CR, "SiO2", "SiO2"
+    )
+    assert _FUSION_OWNS in owned
+    assert "missing JANAF fusion table pair" not in owned
+    gas = _clause(ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER, Phase.G, "K")
+    assert "no owned conversion from a gas reference" in gas
+
+    experiment, bench, observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        formula="Na2O",
+    )
+    unphased = StandardState(
+        ReferenceStateConvention.RAOULTIAN_PURE_ENDMEMBER,
+        Species("Na2O", State.unknown("source does not state the reference phase")),
+        "oxide",
+        Decimal("1"),
+    )
+    observation = replace(
+        observation,
+        identity=replace(observation.identity, reference_state=State.of(unphased)),
+    )
+    gap = _melt(experiment, bench, observation)[0].readiness.gaps[0]
+    assert gap.missing[0].startswith("raoultian_pure_endmember")
+    assert "missing source reference phase" in gap.missing[0]
+    assert gap.missing[1] == "raoultian_pure_liquid_endmember"
+
+    def _blocked(clause, *, quantity=Quantity.ACTIVITY, basis="SiO2", species_formula=None, point=None, phase=Phase.CR):
+        experiment, bench, observation = _case(
+            composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+            oxygen=Decimal("-9"),
+            formula="SiO2",
+            basis=basis,
+            phase=phase,
+            species_formula=species_formula,
+            quantity=quantity,
+        )
+        if point is not None:
+            observation = replace(observation, value=Value.point_of(point))
+        results = _melt(experiment, bench, observation)
+        gaps = [
+            item.readiness.gaps[0]
+            for item in results
+            if item.readiness.gaps
+            and item.readiness.gaps[0].waypoint == "reference_state"
+        ]
+        assert gaps
+        for gap in gaps:
+            assert gap.reason is GapReason.REFERENCE_STATE_MISMATCH
+            assert _FUSION_OWNS not in gap.missing[0]
+            assert _FUSION_LIQUID_OWNS not in gap.missing[0]
+            assert clause in gap.missing[0]
+            assert gap.missing[0].startswith("raoultian_pure_endmember")
+        assert results[0].readiness.gaps[0].missing[1] == "raoultian_pure_liquid_endmember"
+        from simulator.battery.enums import Engine
+        from simulator.battery.score import fusion_comparison_reference
+
+        unchanged = fusion_comparison_reference(observation, engine=Engine.ALPHAMELTS)
+        assert unchanged is observation
+        return results
+
+    _blocked(_FUSION_COEFFICIENT, quantity=Quantity.ACTIVITY_COEFFICIENT)
+    _blocked(
+        "fusion bridge requires component_basis equal to the formula; "
+        "basis oxide is not SiO2",
+        basis="oxide",
+    )
+    _blocked(
+        "fusion bridge requires the measured species to be the formula; "
+        "species Al2O3 is not SiO2",
+        species_formula="Al2O3",
+    )
+    _blocked(
+        "fusion bridge converts a positive activity point only; "
+        "no owned conversion of a non-positive point",
+        point=Decimal("0"),
+    )
+
+    liquid_experiment, liquid_bench, liquid_observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        formula="SiO2",
+        basis="oxide",
+        phase=Phase.L,
+    )
+    liquid = _by_engine(_melt(liquid_experiment, liquid_bench, liquid_observation))
+    magemin_gap = liquid["magemin"].readiness.gaps[0]
+    assert magemin_gap.missing[1] == "raoultian_native_crystal_activity"
+    assert _FUSION_LIQUID_OWNS not in magemin_gap.missing[0]
+    assert _FUSION_OWNS not in magemin_gap.missing[0]
+    assert (
+        "fusion bridge requires component_basis equal to the formula; "
+        "basis oxide is not SiO2"
+    ) in magemin_gap.missing[0]
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import fusion_comparison_reference
+
+    assert (
+        fusion_comparison_reference(liquid_observation, engine=Engine.MAGEMIN)
+        is liquid_observation
+    )
+
+    cao_experiment, cao_bench, cao_observation = _case(
+        composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),
+        oxygen=Decimal("-9"),
+        formula="CaO",
+        basis="CaO",
+        phase=Phase.CR,
+    )
+    cao = _by_engine(_melt(cao_experiment, cao_bench, cao_observation))
+    cao_gap = cao["magemin"].readiness.gaps[0]
+    assert cao_gap.reason is GapReason.REFERENCE_STATE_MISMATCH
+    assert cao_gap.missing[0].startswith("raoultian_pure_endmember:cr:CaO:CaO")
+    assert cao_gap.missing[1] == "raoultian_native_crystal_activity"
+    assert _FUSION_OWNS not in cao_gap.missing[0]
+    assert _FUSION_LIQUID_OWNS not in cao_gap.missing[0]
+    assert "no MAGEMin native melt activity for CaO" in cao_gap.missing[0]
+    assert (
+        fusion_comparison_reference(cao_observation, engine=Engine.MAGEMIN)
+        is cao_observation
+    )
+
+
+def test_magemin_omitted_dimer_keeps_the_squared_crystal():
+    """An omitted AlO1.5 or CrO1.5 solid squares onto the dimer and stays a crystal.
+
+    MAGEMin has no native melt activity for Al2O3 or Cr2O3. The rewritten
+    formula is absent, so the owner returns that squared crystal. Indexing
+    the native table with the rewritten formula raises KeyError.
+    """
+
+    from simulator.battery.enums import Engine
+    from simulator.battery.score import (
+        REFERENCE_POLYMORPH_INFERRED_REASON,
+        fusion_comparison_reference,
+    )
+    from tests.battery.test_d338_reference_polymorph import _omitted_solid
+
+    rows = (
+        ("AlO1.5", "0.0253", Decimal("0.00064009")),
+        ("CrO1.5", "0.2", Decimal("0.04")),
+    )
+    for formula, printed, squared in rows:
+        reference = _omitted_solid(
+            formula, Decimal("1873"), "polymorph not named", point=printed,
+        )
+        comparison = fusion_comparison_reference(reference, engine=Engine.MAGEMIN)
+        assert comparison.value.point == squared
+        assert (
+            comparison.identity.reference_state.value.endmember.phase.value
+            is Phase.CR
+        )
+        assert any(
+            notice.reason.startswith(f"{REFERENCE_POLYMORPH_INFERRED_REASON}:")
+            for notice in comparison.notices
+        )
+
+
 def test_accepted_reference_is_named_on_the_payload():
     experiment, bench, observation = _case(
         composition=_composition(("Na2O", "0.4"), ("SiO2", "0.6")),

@@ -73,7 +73,9 @@ class GapReason(StrEnum):
     OUTSIDE_PRESSURE_REGIME = "outside_pressure_regime"
     SINGLE_SPECIES_CHARGE = "single_species_charge"
     # The row names a reference the engine does not report. Both conventions
-    # are on the gap. Nothing is converted from one to the other.
+    # are on the gap. Admitted solid activities are converted by the JANAF
+    # fusion comparison before this contract. A row that still reaches this
+    # gap has no owned bridge; the missing quantity is on the row side.
     REFERENCE_STATE_MISMATCH = "reference_state_mismatch"
     # Pure-substance engine-reference tabulation. The generator declares
     # derivation.pure_substance_reference; identity.composition is
