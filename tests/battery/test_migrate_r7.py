@@ -1114,9 +1114,11 @@ def test_b2131_formation_gibbs_migration_serialization_is_pinned(tmp_path):
     # unavailable windows, p089/p115's one unavailable window, plus the
     # restored p274/p367 formula rows; reference p005-05/p005-11/p006-05/
     # p007-13 are typed unavailable. These are source-page grounded changes.
+    # The live helper result at this tree includes the parent car's gasS
+    # pressure-provenance disclosure in its reason text.
     assert _b2131_formation_observation_serialization(tmp_path) == (
         945,
-        "13187d096dd3ffcc4079d147484c31edbfb8e432be9f2def01393a4cf1a2c2d7",
+        "66016a245e350aaba2977fa41ab5652ea4d71eea64843bb6547ceb9355931bc7",
     )
 
 

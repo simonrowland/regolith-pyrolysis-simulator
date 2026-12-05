@@ -24791,6 +24791,34 @@ _B592_ENTROPY_BASIS_REASON = (
     "kelley-king-1961-usbm-b592-p101-p120.md:263 heads table 6 "
     "\"Entropies at 298.15° K., cal./deg.-mole\"."
 )
+# Pankratz, L. B., 1987, Thermodynamic Properties of Sulfides, USBM Bulletin
+# 689, p001-p040 line 81; and Pankratz, L. B., 1994, Thermodynamic Properties
+# of Carbides, Nitrides, and Other Selected Substances, USBM Bulletin 696,
+# p001-p040 line 97. Both say gas standard state is at unit fugacity, but
+# neither prints its pressure. Their atmosphere definitions (B689 line 47,
+# B696 line 57) do not assign that pressure to the gas state.
+# Hastie and Bonnell, NBSIR 80-2169, Appendix E. The source says all
+# thermodynamic functions are referenced to JANAF (1971) standard-state
+# conditions; the second-edition JANAF standard pressure was 1 atm.
+_HASTIE_JANAF_1971_GAS_ENTROPY_PRESSURE_REASON = (
+    "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry "
+    "pdftotext-layout.txt:10137-10139 cites JANAF (1971) standard-state "
+    "conditions; "
+    "JANAF (1971) uses the older 1 atm standard pressure."
+)
+# NBS Technical Note 270-8: pp. 8-9, pdftotext-layout.txt lines 335-336,
+# defines the gas standard state at unit fugacity; line 387 prints one standard
+# atmosphere as 101325 Pa.
+_NBS_1981_GAS_ENTROPY_PRESSURE_REASON = (
+    "nbs-1981-tn270-8-alkali-thermochemistry "
+    "pdftotext-layout.txt:335-336,387 "
+    "defines gas standard states at unit fugacity and one atmosphere as "
+    "101325 pascals."
+)
+_B2131_GAS_ENTROPY_PRESSURE_REASON = (
+    "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:340-341 prints "
+    "the reference pressure adopted for these tables as 1 bar (100000 Pa)."
+)
 # Robie, R. A., and Hemingway, B. S., 1995, Thermodynamic properties of
 # minerals and related substances, USGS Bulletin 2131. pdftotext-layout.txt.
 _B2131_FORMATION_BASIS_REASON = (
@@ -24800,8 +24828,9 @@ _B2131_FORMATION_BASIS_REASON = (
     "101325 Pascals. :187-188 the Gibbs energy of formation from the elements "
     "in their reference states is in J per mol, and Kr is the equilibrium "
     "constant of formation. :313-315 the reference states for ΔfG and log Kr "
-    "are the elements in their standard states at 1 bar. :332-333 the "
-    "reference pressure adopted for these tables is 1 bar, that is 1OS Pascals. "
+    "are the elements in their standard states at 1 bar. "
+    "pdftotext-layout.txt:340-341 prints the reference pressure adopted for "
+    "these tables as 1 bar, that is 1OS Pascals. "
     "The extracted phase is prose and the table prints no element reaction, "
     "so reaction stays unmapped."
 )
@@ -24809,6 +24838,47 @@ _B2131_FORMATION_BASIS_REASON = (
 
 def _cited_state(value: Any, reason: str) -> State:
     return State(StateTag.VALUE, value=value, reason=reason)
+
+
+def _printed_gas_entropy_pressure(
+    source_id: str,
+    phase: State,
+    quantity: Quantity,
+) -> State | None:
+    """Pressure basis printed or fixed by the cited compilation convention."""
+
+    if (
+        quantity is not Quantity.S
+        or not phase.is_value
+        or phase.value is not Phase.G
+    ):
+        return None
+    pressure_basis = {
+        "hastie-bonnell-1980-nbsir-80-2169-molecular-chemistry": (
+            atm_to_pa(1),
+            _HASTIE_JANAF_1971_GAS_ENTROPY_PRESSURE_REASON,
+        ),
+        "nbs-1981-tn270-8-alkali-thermochemistry": (
+            atm_to_pa(1),
+            _NBS_1981_GAS_ENTROPY_PRESSURE_REASON,
+        ),
+        "kelley-king-1961-usbm-b592": (
+            atm_to_pa(1),
+            _B592_ENTROPY_BASIS_REASON,
+        ),
+        "pankratz-1984-usbm-b677": (
+            atm_to_pa(1),
+            _B677_GAS_BASIS_REASON,
+        ),
+        "robie-hemingway-1995-usgs-b2131": (
+            bar_to_pa(1),
+            _B2131_GAS_ENTROPY_PRESSURE_REASON,
+        ),
+    }.get(source_id)
+    if pressure_basis is None:
+        return None
+    pressure, reason = pressure_basis
+    return _cited_state(pressure, reason)
 
 
 def _basis_temperatures(
@@ -24846,6 +24916,15 @@ def _b677_gas_basis(
     species_name = _gas_catalog_name(formula, phase)
     if species_name is None or not temperatures_K:
         return {}
+    if quantity is Quantity.S:
+        pressure = _printed_gas_entropy_pressure(
+            "pankratz-1984-usbm-b677", phase, quantity
+        )
+        assert pressure is not None
+        return {
+            "per": _cited_state(PerBasis.MOL_SPECIES, _B677_GAS_BASIS_REASON),
+            "standard_pressure_Pa": pressure,
+        }
     from simulator.battery.compilation_tier import vaporock_gas_has_one_coefficient_row
 
     if not vaporock_gas_has_one_coefficient_row(species_name, temperatures_K):
@@ -24872,15 +24951,19 @@ def _b592_gas_basis(
     species_name = _gas_catalog_name(formula, phase)
     if species_name is None or not temperatures_K:
         return {}
+    if quantity is Quantity.S:
+        pressure = _printed_gas_entropy_pressure(
+            "kelley-king-1961-usbm-b592", phase, quantity
+        )
+        assert pressure is not None
+        return {
+            "per": _cited_state(PerBasis.MOL_SPECIES, _B592_ENTROPY_BASIS_REASON),
+            "standard_pressure_Pa": pressure,
+        }
     from simulator.battery.compilation_tier import vaporock_gas_has_one_coefficient_row
 
     if not vaporock_gas_has_one_coefficient_row(species_name, temperatures_K):
         return {}
-    if quantity is Quantity.S:
-        return {
-            "per": _cited_state(PerBasis.MOL_SPECIES, _B592_ENTROPY_BASIS_REASON),
-            "standard_pressure_Pa": _cited_state(atm_to_pa(1), _B592_ENTROPY_BASIS_REASON),
-        }
     return {"per": _cited_state(PerBasis.MOL_SPECIES, _B592_CP_BASIS_REASON)}
 
 
@@ -24932,6 +25015,10 @@ def compilation_source_basis(
         return _b677_formation_basis(formula)
     if protocol == "b592" and quantity in _B592_GAS_QUANTITIES:
         return _b592_gas_basis(formula, phase, quantity, temperatures)
+    if protocol == "b2131" and quantity is Quantity.S:
+        pressure = _printed_gas_entropy_pressure(source_id, phase, quantity)
+        if pressure is not None:
+            return {"standard_pressure_Pa": pressure}
     if protocol == "b2131" and quantity in (
         Quantity.LOG10_KF,
         Quantity.DELTA_FG,
@@ -27743,6 +27830,13 @@ class Migrator:
             AXIS_STANDARD_PRESSURE_PA, None, standard_pressure_values
         )
         p_std = p_sel.amount if p_sel.available else None
+        printed_entropy_pressure: State | None = None
+        if p_std is None:
+            printed_entropy_pressure = _printed_gas_entropy_pressure(
+                source_id, phase, q_token
+            )
+            if printed_entropy_pressure is not None:
+                p_std = printed_entropy_pressure.value
         if p_std is not None:
             measured.gibbs_reference_pressures += 1
             if p_std == PA_PER_BAR_DEC:
@@ -28244,7 +28338,11 @@ class Migrator:
         ):
             ident_kwargs["temperature_K"] = State.unknown(t_sel.reason)
         if p_std is not None:
-            ident_kwargs["standard_pressure_Pa"] = State.of(p_std)
+            ident_kwargs["standard_pressure_Pa"] = (
+                printed_entropy_pressure
+                if printed_entropy_pressure is not None
+                else State.of(p_std)
+            )
         if (
             q_token is Quantity.DELTA_FG
             and t_known is None
@@ -33985,7 +34083,7 @@ class Migrator:
                 self._lift_janaf_from_generator(work, source_id, rel, count, doc)
                 return
         if _is_usgs_b1544_record(path, doc):
-            self._lift_b1544_from_generator(work, source_id, rel, count, doc)
+            self._lift_b1544_from_generator(work, rel, count, doc)
             return
         if _is_usgs_b1452_record(path, doc):
             self._lift_b1452_from_generator(work, source_id, rel, count, doc)
@@ -34408,7 +34506,6 @@ class Migrator:
     def _lift_b1544_from_generator(
         self,
         work: Work,
-        source_id: str,
         rel: str,
         count: SourceCount,
         doc: Mapping[str, Any],
