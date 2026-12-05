@@ -6,6 +6,7 @@ import pytest
 
 from simulator.gate_engine import (
     _GateEngineCpuBudgetExceeded,
+    _GateEngineCpuMeasurementUnavailable,
     _GateEngineEnvironmentRefusal,
     _GateEngineWatchdogTimeout,
     run_gate_engine_with_watchdog_retries,
@@ -81,3 +82,22 @@ def test_watchdog_refusal_omits_cpu_when_no_sample_exists():
 
     assert caught.value.cpu_seconds_consumed is None
     assert 'cpu_seconds_consumed=' not in str(caught.value)
+
+
+def test_missing_cpu_sample_is_typed_environment_stop_without_retry():
+    attempts = []
+
+    def call_without_cpu_sample():
+        attempts.append('same-input')
+        raise _GateEngineCpuMeasurementUnavailable('fake')
+
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        run_gate_engine_with_watchdog_retries(
+            'fake', call_without_cpu_sample,
+        )
+
+    assert attempts == ['same-input']
+    assert caught.value.reason == 'gate_engine_cpu_measurement_unavailable'
+    assert caught.value.disposition == 'environment'
+    assert caught.value.attempt_count == 1
+    assert caught.value.cpu_seconds_consumed is None

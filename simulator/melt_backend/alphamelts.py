@@ -37,6 +37,7 @@ import math
 import multiprocessing
 import os
 import re
+import resource
 import selectors
 import signal
 import struct
@@ -128,8 +129,11 @@ from simulator.melt_backend.liquidus import (
 from simulator.melt_backend.melt_envelope import melt_extrapolation_diagnostic
 from simulator.gate_engine import (
     _GateEngineCpuBudgetExceeded,
+    _GateEngineCpuMeasurementUnavailable,
+    _GateEngineEnvironmentRefusal,
     _GateEngineWatchdogTimeout,
-    process_tree_cpu_seconds,
+    process_cpu_seconds,
+    reaped_child_cpu_seconds_since,
     run_gate_engine_with_watchdog_retries,
 )
 from simulator.physical_constants import (
@@ -726,11 +730,44 @@ def _signal_name(returncode: int) -> str:
         return f'signal {-int(returncode)}'
 
 
-def _require_live_gate_worker(process) -> None:
-    """Do not parse tables after a watchdog or external process kill."""
+def _require_live_gate_worker(
+    process, *, started_at=None, cpu_started=None, cpu_usage_before=None,
+) -> None:
+    """Stop before parsing output from a worker that exited by signal."""
+    current_cpu = (
+        process_cpu_seconds(process.pid)
+        if started_at is not None or cpu_started is not None
+        else None
+    )
     returncode = process.poll()
     if returncode is not None and returncode < 0:
-        raise _GateEngineWatchdogTimeout('alphamelts', None)
+        signal_name = _signal_name(returncode)
+        if signal_is_binary_fault(signal_name):
+            raise ValueError(
+                f'AlphaMELTS worker exited after native {signal_name}'
+            )
+        call_cpu = (
+            max(0.0, current_cpu - cpu_started)
+            if current_cpu is not None and cpu_started is not None
+            else None
+        )
+        if call_cpu is None and cpu_usage_before is not None:
+            call_cpu = reaped_child_cpu_seconds_since(cpu_usage_before)
+        call_wall = (
+            max(0.0, time.monotonic() - started_at)
+            if started_at is not None
+            else None
+        )
+        # A signal exit is a worker failure, not proof that the wall watchdog
+        # expired. Only an actual deadline expiry is retried on a fresh worker.
+        raise _GateEngineEnvironmentRefusal(
+            'alphamelts',
+            attempt_count=1,
+            cpu_seconds_consumed=None,
+            reason='gate_engine_worker_exited',
+            last_call_wall_seconds=call_wall,
+            last_call_cpu_seconds=call_cpu,
+        )
 
 
 def _gate_phase_block_for_system_row(blocks, row_id: str) -> str:
@@ -2489,7 +2526,13 @@ class _MELTSBackendSupport(MeltBackend):
                     # loop quadratic and obscured watchdog progress.
                     output_parts = {'stdout': [], 'stderr': []}
                     path_started = time.monotonic()
-                    path_cpu_start = process_tree_cpu_seconds(process.pid)
+                    path_cpu_start = process_cpu_seconds(process.pid)
+                    if path_cpu_start is None:
+                        _require_live_gate_worker(
+                            process, started_at=path_started,
+                            cpu_usage_before=cpu_usage_before,
+                        )
+                        raise _GateEngineCpuMeasurementUnavailable('alphamelts')
                     path_deadline = min(
                         deadline, path_started + path_watchdog_s,
                     )
@@ -2499,7 +2542,16 @@ class _MELTSBackendSupport(MeltBackend):
 
                         def check_budgets(step_started, step_cpu_start):
                             now = time.monotonic()
-                            current_cpu = process_tree_cpu_seconds(process.pid)
+                            current_cpu = process_cpu_seconds(process.pid)
+                            if current_cpu is None:
+                                _require_live_gate_worker(
+                                    process, started_at=step_started,
+                                    cpu_started=step_cpu_start,
+                                    cpu_usage_before=cpu_usage_before,
+                                )
+                                raise _GateEngineCpuMeasurementUnavailable(
+                                    'alphamelts',
+                                )
                             step_cpu = max(0.0, current_cpu - step_cpu_start)
                             path_cpu = max(
                                 0.0,
@@ -2510,7 +2562,7 @@ class _MELTSBackendSupport(MeltBackend):
                                 now - step_started >= step_watchdog_s
                                 or now >= path_deadline
                             )
-                            return step_cpu, path_cpu, watchdog_expired
+                            return step_cpu, path_cpu, watchdog_expired, now
 
                         def menu(command=None):
                             parts = []
@@ -2518,7 +2570,15 @@ class _MELTSBackendSupport(MeltBackend):
                             overlap = len(marker) - 1
                             carry = ''
                             step_started = time.monotonic()
-                            step_cpu_start = process_tree_cpu_seconds(process.pid)
+                            step_cpu_start = process_cpu_seconds(process.pid)
+                            if step_cpu_start is None:
+                                _require_live_gate_worker(
+                                    process, started_at=step_started,
+                                    cpu_usage_before=cpu_usage_before,
+                                )
+                                raise _GateEngineCpuMeasurementUnavailable(
+                                    'alphamelts',
+                                )
                             step_deadline = min(
                                 path_deadline, step_started + step_watchdog_s,
                             )
@@ -2546,6 +2606,9 @@ class _MELTSBackendSupport(MeltBackend):
                                         if not data:
                                             _require_live_gate_worker(
                                                 process,
+                                                started_at=step_started,
+                                                cpu_started=step_cpu_start,
+                                                cpu_usage_before=cpu_usage_before,
                                             )
                                             raise ValueError(
                                                 'cooling process ended before completed row'
@@ -2561,9 +2624,9 @@ class _MELTSBackendSupport(MeltBackend):
                                 drain_ready_stdout()
                                 if marker in carry:
                                     break
-                                step_cpu, path_cpu, watchdog_expired = check_budgets(
-                                    step_started, step_cpu_start,
-                                )
+                                (
+                                    step_cpu, path_cpu, watchdog_expired, now,
+                                ) = check_budgets(step_started, step_cpu_start)
                                 # A completed prompt wins over a resource or
                                 # watchdog sample. Drain immediately before
                                 # raising so an already-finished step is kept.
@@ -2578,6 +2641,15 @@ class _MELTSBackendSupport(MeltBackend):
                                         )
                                     raise _GateEngineWatchdogTimeout(
                                         'alphamelts', path_cpu,
+                                        call_wall_seconds=(
+                                            max(0.0, now - path_started)
+                                            if now >= path_deadline
+                                            else max(0.0, now - step_started)
+                                        ),
+                                        call_cpu_seconds=(
+                                            path_cpu if now >= path_deadline
+                                            else step_cpu
+                                        ),
                                     )
                                 remaining = step_deadline - time.monotonic()
                                 events = selector.select(max(0.0, min(remaining, 0.1)))
@@ -2590,6 +2662,9 @@ class _MELTSBackendSupport(MeltBackend):
                                                 break
                                         _require_live_gate_worker(
                                             process,
+                                            started_at=step_started,
+                                            cpu_started=step_cpu_start,
+                                            cpu_usage_before=cpu_usage_before,
                                         )
                                         raise ValueError('cooling process ended before completed row')
                                     output_parts[key.data].append(data)
@@ -2600,13 +2675,14 @@ class _MELTSBackendSupport(MeltBackend):
                             # The completion marker makes this step complete.
                             # Sample once for a possible later stop message,
                             # but never reject a completed step on CPU time.
-                            completed_path_cpu = max(
-                                0.0,
-                                process_tree_cpu_seconds(process.pid) - path_cpu_start,
-                            )
-                            last_attempt_cpu[0] = max(
-                                last_attempt_cpu[0], completed_path_cpu,
-                            )
+                            completed_cpu = process_cpu_seconds(process.pid)
+                            if completed_cpu is not None:
+                                completed_path_cpu = max(
+                                    0.0, completed_cpu - path_cpu_start,
+                                )
+                                last_attempt_cpu[0] = max(
+                                    last_attempt_cpu[0], completed_path_cpu,
+                                )
                             return ''.join(parts)
 
                         menu()
@@ -2617,17 +2693,29 @@ class _MELTSBackendSupport(MeltBackend):
                             # only before starting another cooling step. A
                             # completed step is retained regardless of the
                             # CPU sample taken after its completion marker.
-                            path_cpu = max(
-                                0.0,
-                                process_tree_cpu_seconds(process.pid) - path_cpu_start,
-                            )
+                            path_cpu_sample = process_cpu_seconds(process.pid)
+                            if path_cpu_sample is None:
+                                _require_live_gate_worker(
+                                    process, started_at=path_started,
+                                    cpu_started=path_cpu_start,
+                                    cpu_usage_before=cpu_usage_before,
+                                )
+                                raise _GateEngineCpuMeasurementUnavailable(
+                                    'alphamelts',
+                                )
+                            path_cpu = max(0.0, path_cpu_sample - path_cpu_start)
                             last_attempt_cpu[0] = max(last_attempt_cpu[0], path_cpu)
                             if path_cpu > path_cpu_budget_s:
                                 raise _GateEngineCpuBudgetExceeded(
                                     'alphamelts', path_cpu_budget_s, path_cpu,
                                 )
                             output = menu('4\n1\n1\n' if not points else '4\n0\n2\n')
-                            _require_live_gate_worker(process)
+                            _require_live_gate_worker(
+                                process,
+                                started_at=path_started,
+                                cpu_started=path_cpu_start,
+                                cpu_usage_before=cpu_usage_before,
+                            )
                             if ('Successful return from alphamelts' not in output
                                     or self._subprocess_failure_reason(output)):
                                 raise ValueError('incomplete cooling path: native convergence failure')
@@ -2635,7 +2723,12 @@ class _MELTSBackendSupport(MeltBackend):
                             # its phase block. Do not parse a signal-killed
                             # worker's partial tables (the old path raised
                             # KeyError for row id 24 here).
-                            _require_live_gate_worker(process)
+                            _require_live_gate_worker(
+                                process,
+                                started_at=path_started,
+                                cpu_started=path_cpu_start,
+                                cpu_usage_before=cpu_usage_before,
+                            )
                             system_lines = (root / 'System_main_tbl.txt').read_text().splitlines()
                             header = next((line for line in system_lines if line.startswith('index ')), None)
                             if header is None:
@@ -2680,17 +2773,46 @@ class _MELTSBackendSupport(MeltBackend):
                         return ''.join(output_parts['stdout']) + stdout, ''.join(output_parts['stderr']) + stderr
 
                 try:
+                    cpu_usage_before = resource.getrusage(
+                        resource.RUSAGE_CHILDREN,
+                    )
+                    call_started = time.monotonic()
                     result = _run_alphamelts_subprocess(
                         [str(self._binary_path or self._engine_path), '1'], cwd=tmpdir,
                         input='', env=env, timeout=path_watchdog_s, interact=interact,
                     )
                 except subprocess.TimeoutExpired as exc:
+                    call_cpu = reaped_child_cpu_seconds_since(cpu_usage_before)
+                    if call_cpu is None:
+                        raise _GateEngineCpuMeasurementUnavailable(
+                            'alphamelts',
+                        ) from exc
                     raise _GateEngineWatchdogTimeout(
-                        'alphamelts', None,
+                        'alphamelts', call_cpu,
+                        call_wall_seconds=max(
+                            0.0, time.monotonic() - call_started,
+                        ),
+                        call_cpu_seconds=call_cpu,
                     ) from exc
                 if result.returncode < 0:
-                    raise _GateEngineWatchdogTimeout(
-                        'alphamelts', None,
+                    # A process that exits by signal has not hit the wall
+                    # deadline. Do not retry it as if the engine hung.
+                    signal_name = _signal_name(result.returncode)
+                    if signal_is_binary_fault(signal_name):
+                        raise ValueError(
+                            f'AlphaMELTS worker exited after native {signal_name}'
+                        )
+                    raise _GateEngineEnvironmentRefusal(
+                        'alphamelts',
+                        attempt_count=1,
+                        cpu_seconds_consumed=None,
+                        reason='gate_engine_worker_exited',
+                        last_call_wall_seconds=max(
+                            0.0, time.monotonic() - call_started,
+                        ),
+                        last_call_cpu_seconds=(
+                            reaped_child_cpu_seconds_since(cpu_usage_before)
+                        ),
                     )
                 if (result.returncode != 0 or not points
                         or melt_regime(

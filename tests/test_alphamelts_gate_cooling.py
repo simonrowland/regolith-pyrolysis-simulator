@@ -3,6 +3,7 @@ from types import SimpleNamespace
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import time
 
@@ -21,6 +22,7 @@ from simulator.melt_backend.alphamelts import (
 )
 from simulator.gate_engine import (
     _GateEngineCpuBudgetExceeded,
+    _GateEngineEnvironmentRefusal,
     _GateEngineWatchdogTimeout,
 )
 from simulator.melt_backend.liquidus import EquilibriumCrystallizationPathResult
@@ -128,7 +130,7 @@ class _FakeGateProcess:
         if command.startswith('4\n'):
             self.cooling_steps += 1
             if self.mode == 'native_signal':
-                self.returncode = -9
+                self.returncode = -signal.SIGABRT
                 self.write_stdout('Your choice:')
                 self.close_stdout()
                 return
@@ -150,7 +152,12 @@ class _FakeGateProcess:
                 self.write_stdout('Successful return from alphamelts\nYour choice:')
             return
         if command == 'x\n':
-            self.returncode = -9 if self.mode == 'final_signal' else 0
+            if self.mode == 'final_signal':
+                self.returncode = -9
+            elif self.mode == 'final_native_signal':
+                self.returncode = -signal.SIGABRT
+            else:
+                self.returncode = 0
 
     def poll(self):
         return self.returncode
@@ -191,7 +198,7 @@ def _fake_gate_subprocess(monkeypatch, *, mode, clock):
     monkeypatch.setattr(backend, '_apply_engine_commissioning', lambda *a, **k: {})
     active = {'process': None}
 
-    def process_tree_cpu_seconds(_pid):
+    def process_cpu_seconds(_pid):
         process = active['process']
         if process is None:
             return 0.0
@@ -213,8 +220,8 @@ def _fake_gate_subprocess(monkeypatch, *, mode, clock):
 
     monkeypatch.setattr('simulator.melt_backend.alphamelts.time', clock)
     monkeypatch.setattr(
-        'simulator.melt_backend.alphamelts.process_tree_cpu_seconds',
-        process_tree_cpu_seconds,
+        'simulator.melt_backend.alphamelts.process_cpu_seconds',
+        process_cpu_seconds,
     )
     monkeypatch.setattr(
         'simulator.melt_backend.alphamelts.ALPHAMELTS_GATE_STEP_WATCHDOG_S',
@@ -330,16 +337,28 @@ def test_completed_prompt_wins_over_cpu_and_step_deadline(monkeypatch):
 
     assert result.status == 'ok'
     assert result.solidus_T_C == 2190
-    assert result.liquid_fraction_path[-1]['liquid_fraction'] == 0
+    assert result.liquid_fraction_path[0].liquid_fraction == 0
 
 
 @pytest.mark.engine_cache_off
-@pytest.mark.parametrize(
-    'mode', ('native_signal', 'empty_signal', 'final_signal'),
-)
-def test_signal_death_is_environment_stop_before_not_converged_or_floor(
-    monkeypatch, mode,
-):
+@pytest.mark.parametrize('mode', ('native_signal', 'final_native_signal'))
+def test_native_binary_fault_is_engine_not_converged(monkeypatch, mode):
+    backend = _fake_gate_subprocess(
+        monkeypatch, mode=mode, clock=_FakeGateClock(),
+    )
+    result = backend.gate_cooling_path(
+        pressure_bar=1, fO2_log=-2, composition_mol_by_account={},
+        species_formula_registry={},
+    )
+
+    assert result.status == 'not_converged'
+    assert result.diagnostics['reason'] == 'incomplete_cooling_path'
+    assert 'native SIGABRT' in result.warnings[-1]
+
+
+@pytest.mark.engine_cache_off
+@pytest.mark.parametrize('mode', ('empty_signal', 'final_signal'))
+def test_external_signal_is_environment_stop_without_fallback(monkeypatch, mode):
     from simulator.gate_engine import _GateEngineEnvironmentRefusal
 
     backend = _fake_gate_subprocess(
@@ -351,9 +370,11 @@ def test_signal_death_is_environment_stop_before_not_converged_or_floor(
             species_formula_registry={},
         )
 
-    assert caught.value.reason == 'gate_engine_watchdog_exhausted'
-    assert caught.value.attempt_count == 3
+    assert caught.value.reason == 'gate_engine_worker_exited'
+    assert caught.value.attempt_count == 1
     assert caught.value.cpu_seconds_consumed is None
+    assert 'last_call_wall_seconds' not in caught.value.diagnostics
+    assert 'last_call_cpu_seconds' not in caught.value.diagnostics
 
 
 @pytest.mark.engine_cache_off
@@ -432,8 +453,10 @@ def test_gate_watchdog_retries_same_alpha_call_then_refuses_environment(
 
 def test_killed_cooling_worker_cannot_reach_rh03_partial_table_keyerror():
     killed_process = SimpleNamespace(poll=lambda: -9)
-    with pytest.raises(_GateEngineWatchdogTimeout):
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
         _require_live_gate_worker(killed_process)
+    assert caught.value.reason == 'gate_engine_worker_exited'
+    assert caught.value.attempt_count == 1
 
     with pytest.raises(ValueError, match='phase block missing for system row 24'):
         _gate_phase_block_for_system_row({}, '24')

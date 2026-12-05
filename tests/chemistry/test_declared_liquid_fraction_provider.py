@@ -67,8 +67,6 @@ def _sim(provider, vapor_pressure_data, feedstocks_data, setpoints_data):
 def _injected_launch_exception(name):
     if name == 'OSError':
         return OSError(errno.EMFILE, 'injected launch failure')
-    if name == 'TimeoutExpired':
-        return subprocess.TimeoutExpired('/fake/MAGEMin', 1.0)
     if name == 'CalledProcessError':
         return subprocess.CalledProcessError(2, ['/fake/MAGEMin'])
     if name in {'BlockingIOError', 'ConnectionResetError', 'InterruptedError'}:
@@ -98,16 +96,16 @@ def _bootstrap_magemin_launch_failure_worker(
 
 def _handle_magemin_launch_failure_request(resource, request, errlog):
     backend, exception_name = resource
-    original_run = magemin_module.subprocess.run
+    original_popen = magemin_module.subprocess.Popen
 
     def fail_launch(*_args, **_kwargs):
         raise _injected_launch_exception(exception_name)
 
-    magemin_module.subprocess.run = fail_launch
+    magemin_module.subprocess.Popen = fail_launch
     try:
         return _handle_magemin_subprocess_request(backend, request, errlog)
     finally:
-        magemin_module.subprocess.run = original_run
+        magemin_module.subprocess.Popen = original_popen
 
 
 def _warm_magemin_launch_failure_pool(backend, exception_name):
@@ -487,6 +485,7 @@ def test_projected_solve_status_survives_actual_adapter_wrapping(
     def sample(temperature_C, *args, **kwargs):
         if kwargs.get('projected_oxide_wt_pct') is not None:
             injected.append(temperature_C)
+            backend._last_gate_engine_cpu_seconds = 0.0
             return EquilibriumResult(
                 temperature_C=temperature_C, status=status,
                 warnings=['injected projected-bulk solve refusal'],
@@ -583,7 +582,7 @@ def test_actual_magemin_launch_oserror_is_typed_environment_refusal(
             diagnostics.append(result.diagnostic)
         return result
 
-    monkeypatch.setattr('simulator.melt_backend.magemin.subprocess.run', fail_launch)
+    monkeypatch.setattr('simulator.melt_backend.magemin.subprocess.Popen', fail_launch)
     monkeypatch.setattr(sim, '_dispatch_only', dispatch)
     before = sim.atom_ledger.mol_by_account()
     try:
@@ -607,7 +606,7 @@ def test_actual_magemin_launch_oserror_is_typed_environment_refusal(
 @pytest.mark.parametrize('mode', ['cold', 'bridge_retry', 'warm_pool'])
 @pytest.mark.parametrize('exception_name', [
     'BlockingIOError', 'ConnectionResetError', 'InterruptedError',
-    'MemoryError', 'SubprocessError', 'TimeoutExpired', 'CalledProcessError',
+    'MemoryError', 'SubprocessError', 'CalledProcessError',
 ])
 def test_magemin_launch_environment_errors_keep_type_in_every_execution_mode(
     monkeypatch, mode, exception_name,
@@ -633,27 +632,20 @@ def test_magemin_launch_environment_errors_keep_type_in_every_execution_mode(
         def fail_launch(*_args, **_kwargs):
             raise _injected_launch_exception(exception_name)
 
-        monkeypatch.setattr(magemin_module.subprocess, 'run', fail_launch)
+        monkeypatch.setattr(magemin_module.subprocess, 'Popen', fail_launch)
     else:
         def fail_launch(*_args, **_kwargs):
             raise _injected_launch_exception(exception_name)
 
-        monkeypatch.setattr(magemin_module.subprocess, 'run', fail_launch)
+        monkeypatch.setattr(magemin_module.subprocess, 'Popen', fail_launch)
     provider._backend = backend
     provider._backend_initialised = True
     before = sim.atom_ledger.mol_by_account()
     try:
-        if exception_name == 'TimeoutExpired':
-            curve = sim._melt_redox_liquidus_gate_curve()
-            failure = curve['gate_provider_refusal']
-            assert curve['source'] == 'kress91_liquid_calibration_floor'
-            assert failure['authority'] == 'extrapolated (lower-rung)'
-            assert failure['backend_failure_disposition'] == 'environment'
-        else:
-            with pytest.raises(EvaporationFluxRefusal) as error:
-                sim._melt_redox_liquidus_gate_curve()
-            failure = error.value.diagnostic
-            assert failure['reason'] == 'liquid_fraction_provider_failed'
+        with pytest.raises(EvaporationFluxRefusal) as error:
+            sim._melt_redox_liquidus_gate_curve()
+        failure = error.value.diagnostic
+        assert failure['reason'] == 'liquid_fraction_provider_failed'
         assert failure['outcome'] == GateCurveProviderOutcome.FAILED
         projected = failure['provider_diagnostic'][
             'backend_diagnostics'
@@ -691,12 +683,12 @@ def test_magemin_launch_programming_errors_still_propagate(
         def fail_launch(*_args, **_kwargs):
             raise TypeError('injected programming error')
 
-        monkeypatch.setattr(magemin_module.subprocess, 'run', fail_launch)
+        monkeypatch.setattr(magemin_module.subprocess, 'Popen', fail_launch)
     else:
         def fail_launch(*_args, **_kwargs):
             raise TypeError('injected programming error')
 
-        monkeypatch.setattr(magemin_module.subprocess, 'run', fail_launch)
+        monkeypatch.setattr(magemin_module.subprocess, 'Popen', fail_launch)
     provider._backend = backend
     provider._backend_initialised = True
     try:
