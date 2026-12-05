@@ -1529,7 +1529,7 @@ def test_epoch_seed_refuses_generated_codec_column(
             "WHERE key_hash = ?",
             (point_id,),
         ).fetchone()
-    assert stored_version == -1
+    assert stored_version == codec_version
 
     with pytest.raises(
         rrd.PT1PersistentStoreCorrupt,

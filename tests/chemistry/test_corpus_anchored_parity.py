@@ -2515,6 +2515,29 @@ def test_f361_c4_validation_reconstructs_stored_replay_scope(
     )
 
 
+def test_c4_validation_refuses_generated_pt1_columns(tmp_path: Path) -> None:
+    db_path = tmp_path / "generated-codec-c4.sqlite"
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"""
+            CREATE TABLE {c4_validation.TABLE} (
+                key_hash TEXT PRIMARY KEY,
+                artifact TEXT,
+                key_bytes BLOB,
+                payload_bytes BLOB,
+                replay_scope_sha256 TEXT,
+                payload_codec_version INTEGER GENERATED ALWAYS AS (0) VIRTUAL
+            )
+            """
+        )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        c4_validation.validate(db_path, sample_limit=1)
+
+
 def _native_parity_rows() -> tuple[dict, dict]:
     map_row = {
         "SiO_provider_pO2_bar": 1.0e-9,

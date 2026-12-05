@@ -963,6 +963,70 @@ def test_pt1_merge_refuses_generated_codec_column_without_mutation(
     assert payload_count(target) == 0
 
 
+@pytest.mark.parametrize("target_kind", ("missing", "legacy"))
+def test_pt1_merge_refuses_generated_source_before_target_initialization(
+    tmp_path: Path,
+    target_kind: str,
+) -> None:
+    source = tmp_path / f"generated-codec-source-{target_kind}.sqlite"
+    target = tmp_path / f"generated-codec-target-{target_kind}.sqlite"
+    _put_cache_row(source, tag=f"generated-codec-source-{target_kind}")
+    codec_version = rrd._payload_codec_version("freeze_gate_curve")
+    assert codec_version is not None
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+        )
+
+    target_digest: str | None = None
+    if target_kind == "legacy":
+        with sqlite3.connect(target) as conn:
+            conn.execute(
+                f"""
+                CREATE TABLE {PT1_EQUILIBRIUM_TABLE} (
+                    key_hash TEXT PRIMARY KEY,
+                    artifact TEXT NOT NULL,
+                    store_schema_version TEXT NOT NULL,
+                    request_schema_version TEXT NOT NULL,
+                    key_sha256 TEXT NOT NULL,
+                    payload_sha256 TEXT NOT NULL,
+                    key_bytes BLOB NOT NULL,
+                    payload_bytes BLOB NOT NULL,
+                    code_version TEXT NOT NULL,
+                    corpus_version TEXT,
+                    engine_version TEXT,
+                    data_digests_json TEXT NOT NULL,
+                    created_at TEXT NOT NULL,
+                    git_dirty INTEGER NOT NULL
+                )
+                """
+            )
+        target_digest = hashlib.sha256(target.read_bytes()).hexdigest()
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            [source],
+            target,
+            require_capture_epoch_match=True,
+            key_hashes=[],
+        )
+
+    if target_kind == "missing":
+        assert not target.exists()
+    else:
+        assert target_digest is not None
+        assert hashlib.sha256(target.read_bytes()).hexdigest() == target_digest
+
+
 @pytest.mark.parametrize("invalid_codec_stamp", (None, 1.5))
 def test_reduced_real_prune_refuses_null_artifact_without_changes(
     tmp_path: Path,

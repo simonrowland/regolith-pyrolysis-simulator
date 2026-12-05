@@ -16428,6 +16428,38 @@ def test_attached_full_legacy_pt1_stamp_remains_corrupt_for_exact_reader(
         replay._lookup("freeze_gate_curve", json.loads(key_bytes))
 
 
+def test_attached_exact_reader_refuses_empty_artifactless_table(
+    tmp_path: Path,
+) -> None:
+    base_db = tmp_path / "attached-empty-artifactless.sqlite"
+    local_db = tmp_path / "attached-empty-artifactless-reader.sqlite"
+    capture, _sim, _fO2, _curve = _capture_pt0_gate_curve(
+        base_db,
+        solidus_T_C=1100.0,
+    )
+    key = copy.deepcopy(capture.capture_sequence[-1]["key"])
+    with sqlite3.connect(base_db) as conn:
+        conn.execute(f"DROP TABLE {PT1_EQUILIBRIUM_TABLE}")
+        conn.execute(
+            f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} ("
+            "key_hash TEXT PRIMARY KEY, payload_bytes BLOB)"
+        )
+
+    replay = PT0DeterminismStore(
+        "replay",
+        db_path=local_db,
+        read_only_base_db_path=base_db,
+    )
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="unrecognized equilibrium table layout",
+    ):
+        replay._lookup("freeze_gate_curve", key)
+
+    assert _persistent_artifact_count(local_db, "freeze_gate_curve") == 0
+
+
 def test_attached_exact_reader_refuses_generated_codec_column(
     tmp_path: Path,
 ) -> None:

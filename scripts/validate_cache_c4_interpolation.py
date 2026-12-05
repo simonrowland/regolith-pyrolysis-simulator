@@ -44,9 +44,27 @@ def validate(db_path: Path, *, sample_limit: int) -> dict[str, Any]:
     uri = f"file:{quote(str(Path(db_path).resolve()))}?mode=ro"
     with sqlite3.connect(uri, uri=True) as conn:
         conn.row_factory = sqlite3.Row
+        columns = rrd._pt1_table_columns(conn, TABLE)
+        required_columns = (
+            "key_hash",
+            "key_bytes",
+            "payload_bytes",
+            "replay_scope_sha256",
+            "artifact",
+        )
+        missing = rrd._pt1_missing_columns(columns, required_columns)
+        if missing:
+            raise rrd.PT1PersistentStoreCorrupt(
+                "PT-1 C4 validation table is missing columns: "
+                f"fields={','.join(missing)}"
+            )
+        projection = rrd._pt1_sql_projection(
+            required_columns,
+            available_columns=columns,
+        )
         for row in conn.execute(
             f"""
-            SELECT key_hash, key_bytes, payload_bytes, replay_scope_sha256
+            SELECT {projection}
             FROM {TABLE}
             WHERE artifact = 'equilibrium_post_record'
             ORDER BY key_hash

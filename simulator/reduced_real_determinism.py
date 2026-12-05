@@ -6036,7 +6036,10 @@ class PT1PersistentEquilibriumStore:
         if read_only_table is not None:
             tables.append(read_only_table)
         for table in tables:
+            is_attached = "." in table
             table_columns = set(_pt1_table_columns(conn, table))
+            if is_attached:
+                _pt1_classify_table_layout(table_columns)
             missing = _pt1_missing_columns(table_columns, ("key_hash",))
             if missing:
                 raise PT1PersistentStoreCorrupt(
@@ -6203,7 +6206,6 @@ def _copy_pt1_equilibrium_rows(
 
     target_path = Path(target_path).expanduser()
     target_resolved = target_path.resolve()
-    target_store = PT1PersistentEquilibriumStore(target_path)
     sources: list[Path] = []
     for source_path in source_paths:
         source_path = Path(source_path).expanduser()
@@ -6213,7 +6215,23 @@ def _copy_pt1_equilibrium_rows(
             raise FileNotFoundError(f"PT-1 cache source does not exist: {source_path}")
         sources.append(source_path)
 
+    source_columns_by_path: dict[Path, tuple[str, ...]] = {}
+    for source_path in sources:
+        source_uri = _sqlite_readonly_uri(source_path)
+        source_conn = sqlite3.connect(source_uri, uri=True)
+        source_conn.row_factory = sqlite3.Row
+        try:
+            source_columns = _pt1_table_columns(
+                source_conn,
+                PT1_EQUILIBRIUM_TABLE,
+            )
+            _pt1_classify_table_layout(source_columns)
+            source_columns_by_path[source_path] = source_columns
+        finally:
+            source_conn.close()
+
     selected_hashes = None if key_hashes is None else {str(item) for item in key_hashes}
+    target_store = PT1PersistentEquilibriumStore(target_path)
     with target_store._connect() as target_conn:
         target_conn.execute("BEGIN IMMEDIATE")
         target_columns = _pt1_table_columns(target_conn, PT1_EQUILIBRIUM_TABLE)
@@ -6253,11 +6271,7 @@ def _copy_pt1_equilibrium_rows(
             source_conn = sqlite3.connect(source_uri, uri=True)
             source_conn.row_factory = sqlite3.Row
             try:
-                source_columns = _pt1_table_columns(
-                    source_conn,
-                    PT1_EQUILIBRIUM_TABLE,
-                )
-                _pt1_classify_table_layout(source_columns)
+                source_columns = source_columns_by_path[source_path]
                 source_projection = _pt1_sql_projection(source_columns)
                 if selected_hashes is None:
                     source_rows = source_conn.execute(
