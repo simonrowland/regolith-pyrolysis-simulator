@@ -33,7 +33,6 @@ extraction:
     values conflict with the direction of the equation printed in paragraph
     [0016].
   date: '2026-12-05'
-  temperature_conversion: T_range_K is converted from the printed Celsius value by adding 273.15; temperature_C_as_published is retained.
   worker: w1205t2028e
 review_status: draft
 experiments:
@@ -120,13 +119,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 1
+      row: 实施例1
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 2
       table_column: 4
+      example_number: '1'
   - path: species.Al2O3.observations[zheng_hu_2018_example_1_table1_activity].values.X_Al_test_as_published
     value: '0.012'
     reviewed_by: w1205t2028e
@@ -137,13 +137,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 1
+      row: 实施例1
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 2
       table_column: 2
+      example_number: '1'
   - path: species.Al2O3.observations[zheng_hu_2018_example_1_table1_activity].values.X_Al_reference_as_published
     value: '0.002'
     reviewed_by: w1205t2028e
@@ -154,13 +155,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 1
+      row: 实施例1
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 2
       table_column: 3
+      example_number: '1'
   - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].values.activity
     value: '0.024'
     reviewed_by: w1205t2028e
@@ -171,13 +173,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 2
+      row: 实施例2
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 3
       table_column: 4
+      example_number: '2'
   - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].values.X_Al_test_as_published
     value: '0.011'
     reviewed_by: w1205t2028e
@@ -188,13 +191,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 2
+      row: 实施例2
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 3
       table_column: 2
+      example_number: '2'
   - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].values.X_Al_reference_as_published
     value: '0.0017'
     reviewed_by: w1205t2028e
@@ -205,13 +209,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 2
+      row: 实施例2
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 3
       table_column: 3
+      example_number: '2'
   - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].values.activity
     value: '0.015'
     reviewed_by: w1205t2028e
@@ -222,13 +227,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 3
+      row: 实施例3
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 4
       table_column: 4
+      example_number: '3'
   - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].values.X_Al_test_as_published
     value: '0.013'
     reviewed_by: w1205t2028e
@@ -239,13 +245,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 3
+      row: 实施例3
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 4
       table_column: 2
+      example_number: '3'
   - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].values.X_Al_reference_as_published
     value: '0.0016'
     reviewed_by: w1205t2028e
@@ -256,13 +263,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 3
+      row: 实施例3
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 4
       table_column: 3
+      example_number: '3'
   - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].values.activity
     value: '0.016'
     reviewed_by: w1205t2028e
@@ -273,13 +281,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 4
+      row: 实施例4
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 5
       table_column: 4
+      example_number: '4'
   - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].values.X_Al_test_as_published
     value: '0.015'
     reviewed_by: w1205t2028e
@@ -290,13 +299,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 4
+      row: 实施例4
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 5
       table_column: 2
+      example_number: '4'
   - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].values.X_Al_reference_as_published
     value: '0.0019'
     reviewed_by: w1205t2028e
@@ -307,49 +317,14 @@ fidelity_samples:
       published_page: 5
       pdf_page_index: 4
       table: '1'
-      row: Example 4
+      row: 实施例4
       patent_number: CN108344838A
       source_path: text/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a/mineru/p001-p005/out/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005/vlm/zheng-hu-2018-alumina-activity-reference-slag-cn108344838a-p001-p005.md
       source_sha256: f6323c17abd74abf45f7196ed2fbbaf3f1163701bec7a6c5c31d128d430495fb
       line_range: '119'
       table_row: 5
       table_column: 3
-  - path: species.Al2O3.observations[zheng_hu_2018_example_1_table1_activity].T_range_K
-    value: [1773.15, 1773.15]
-    note: Kelvin conversion from the printed example temperature 1500 °C; not printed in Kelvin.
-    locator:
-      page: 4
-      published_page: 4
-      pdf_page_index: 3
-      patent_number: CN108344838A
-      paragraph: '[0026]'
-  - path: species.Al2O3.observations[zheng_hu_2018_example_2_table1_activity].T_range_K
-    value: [1793.15, 1793.15]
-    note: Kelvin conversion from the printed example temperature 1520 °C; not printed in Kelvin.
-    locator:
-      page: 4
-      published_page: 4
-      pdf_page_index: 3
-      patent_number: CN108344838A
-      paragraph: '[0032]'
-  - path: species.Al2O3.observations[zheng_hu_2018_example_3_table1_activity].T_range_K
-    value: [1813.15, 1813.15]
-    note: Kelvin conversion from the printed example temperature 1540 °C; not printed in Kelvin.
-    locator:
-      page: 5
-      published_page: 5
-      pdf_page_index: 4
-      patent_number: CN108344838A
-      paragraph: '[0038]'
-  - path: species.Al2O3.observations[zheng_hu_2018_example_4_table1_activity].T_range_K
-    value: [1873.15, 1873.15]
-    note: Kelvin conversion from the printed example temperature 1600 °C; not printed in Kelvin.
-    locator:
-      page: 5
-      published_page: 5
-      pdf_page_index: 4
-      patent_number: CN108344838A
-      paragraph: '[0044]'
+      example_number: '4'
 species:
   Al2O3:
     observations:
@@ -357,8 +332,7 @@ species:
         experiment: zheng_hu_2018_example_1
         type: activity_coefficient
         locator: {page: 5, published_page: 5, pdf_page_index: 4, table: '1', row: 'Example 1', example_number: '1', patent_number: CN108344838A}
-        T_range_K: [1773.15, 1773.15]
-        temperature_C_as_published: '1500'
+        T_C: '1500'
         phase: slag
         standard_state:
           state:
@@ -384,8 +358,7 @@ species:
         experiment: zheng_hu_2018_example_2
         type: activity_coefficient
         locator: {page: 5, published_page: 5, pdf_page_index: 4, table: '1', row: 'Example 2', example_number: '2', patent_number: CN108344838A}
-        T_range_K: [1793.15, 1793.15]
-        temperature_C_as_published: '1520'
+        T_C: '1520'
         phase: slag
         standard_state:
           state:
@@ -411,8 +384,7 @@ species:
         experiment: zheng_hu_2018_example_3
         type: activity_coefficient
         locator: {page: 5, published_page: 5, pdf_page_index: 4, table: '1', row: 'Example 3', example_number: '3', patent_number: CN108344838A}
-        T_range_K: [1813.15, 1813.15]
-        temperature_C_as_published: '1540'
+        T_C: '1540'
         phase: slag
         standard_state:
           state:
@@ -438,8 +410,7 @@ species:
         experiment: zheng_hu_2018_example_4
         type: activity_coefficient
         locator: {page: 5, published_page: 5, pdf_page_index: 4, table: '1', row: 'Example 4', example_number: '4', patent_number: CN108344838A}
-        T_range_K: [1873.15, 1873.15]
-        temperature_C_as_published: '1600'
+        T_C: '1600'
         phase: slag
         standard_state:
           state:
