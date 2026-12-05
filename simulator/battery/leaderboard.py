@@ -75,20 +75,18 @@ def _default_panel_identity_resolver(
 
 
 def _archive_comparison_rows(path: Path) -> tuple[dict[str, object], ...]:
+    from simulator.battery.compilation_tier import (
+        _iter_compilation_comparisons_jsonl,
+    )
+
     if not path.name.endswith(".tgz"):
         return ()
-    rows: list[dict[str, object]] = []
     with _open_battery_archive_member(
         path, "data/battery/compilation-comparisons.jsonl"
     ) as source:
         if source is not None:
-            for line in source:
-                if not line.strip():
-                    continue
-                payload = json.loads(line)
-                if isinstance(payload, dict):
-                    rows.append(payload)
-    return tuple(rows)
+            return tuple(_iter_compilation_comparisons_jsonl(source))
+    return ()
 
 
 def _state_value(value: object) -> object | None:

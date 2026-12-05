@@ -156,6 +156,7 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
 
     from simulator.battery.score import _residual_key_parts
     from simulator.battery.stable_ids import (
+        AmbiguousSeriesPointId,
         parse_series_point_id,
         temperature_identity_parts,
     )
@@ -172,8 +173,12 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
         if key not in identities:
             identities.append(key)
         store_parts = parse_series_point_id(key)
-        if store_parts is not None:
-            source, record_id, _temperature, _row, _digest = store_parts
+        store_candidates = (
+            store_parts.candidates
+            if isinstance(store_parts, AmbiguousSeriesPointId)
+            else (store_parts,) if store_parts is not None else ()
+        )
+        for source, record_id, _temperature, _row, _digest in store_candidates:
             for identity in (
                 f"{source}::{record_id}" if source else record_id,
                 record_id,
@@ -182,13 +187,6 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
                     identities.append(identity)
         parsed = _residual_key_parts(key)
         if parsed is None:
-            head, separator, engine = key.rpartition("::")
-            if separator and engine in {item.value for item in Engine}:
-                _prefix, prefix_separator, reference = head.partition("::")
-                if prefix_separator:
-                    for identity in (head, reference):
-                        if identity and identity not in identities:
-                            identities.append(identity)
             continue
         reference = parsed[1] if _pin_comparison_key(key) is not None else parsed[0]
         if reference and reference not in identities:
@@ -201,9 +199,7 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
             store_parts = parse_series_point_id(reference)
             bare_record_id = (
                 store_parts[1]
-                if store_parts is not None
-                else record_reference.partition("::")[2]
-                if "::" in record_reference
+                if isinstance(store_parts, tuple)
                 else ""
             )
             if bare_record_id and bare_record_id not in identities:
@@ -443,9 +439,11 @@ def _pin_live_comparison(row: Mapping[str, object]) -> _PinLiveComparison | None
 
 
 def _pin_comparison_key(key: str) -> str | None:
-    from simulator.battery.score import _residual_key_parts, _temperature_token
+    from simulator.battery.score import _residual_key_parts
     from simulator.battery.stable_ids import (
+        AmbiguousSeriesPointId,
         parse_series_point_id,
+        residual_temperature,
         temperature_identity_parts,
     )
 
@@ -455,11 +453,11 @@ def _pin_comparison_key(key: str) -> str | None:
     compilation_id, point, channel, quantity = parts
     temperature_parts = temperature_identity_parts(point)
     store_parts = parse_series_point_id(point)
-    temperature_K = (
-        _temperature_token(point)
-        if store_parts is None
-        else _dec(store_parts[2])
-    )
+    if isinstance(store_parts, AmbiguousSeriesPointId):
+        return None
+    temperature_K = residual_temperature(point)
+    if temperature_K is None and store_parts is not None:
+        temperature_K = _dec(store_parts[2])
     if temperature_K is None or temperature_parts is None:
         return None
     record_id = store_parts[1] if store_parts is not None else temperature_parts[0]

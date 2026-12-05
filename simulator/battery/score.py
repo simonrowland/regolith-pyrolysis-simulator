@@ -1903,35 +1903,6 @@ def _residual_key_parts(key: object) -> tuple[str, str, str, str] | None:
     return (head, quantity, rail, engine)
 
 
-def _temperature_token(head: str) -> Decimal | None:
-    """Identity temperature ``residual_key`` appends as ``:T=`` on the reference head."""
-
-    from simulator.battery.stable_ids import (
-        parse_series_point_id,
-        temperature_identity_parts,
-    )
-
-    # A stored point id already has its own temperature. The residual key only
-    # has a temperature when it appends the legacy ``:T=`` suffix itself.
-    point_prefix = head
-    while point_prefix:
-        if parse_series_point_id(point_prefix) is not None:
-            return None
-        point_prefix, separator, _suffix = point_prefix.rpartition("::")
-        if not separator:
-            break
-    parts = temperature_identity_parts(head)
-    if parts is None:
-        return None
-    try:
-        value = Decimal(parts[1])
-    except InvalidOperation:
-        return None
-    if not value.is_finite():
-        return None
-    return value
-
-
 def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
     """Return quantity, rail, engine, and identity temperature from a residual key.
 
@@ -1943,7 +1914,9 @@ def residual_key_slots(key: object) -> tuple[str, str, str, Decimal | None]:
     if parts is None:
         return (MISSING_QUANTITY_KEY_TOKEN, "", "", None)
     head, quantity, rail, engine = parts
-    return (quantity, rail, engine, _temperature_token(head))
+    from simulator.battery.stable_ids import residual_temperature
+
+    return (quantity, rail, engine, residual_temperature(head))
 
 
 def _distribution_ratio_on_redox_rail(formula: str) -> bool:
@@ -20173,11 +20146,9 @@ def write_residuals_jsonl(
     """Write residuals, fail-closed when the full store ``catalog`` is supplied."""
 
     from simulator.battery.reality_panel import (
-        _build_identity_resolver,
-        _observation_source_index,
+        _build_reality_panel_identity_inputs,
         partition_panel_rows,
     )
-    from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
 
     rows = [
         json.loads(
@@ -20189,24 +20160,13 @@ def write_residuals_jsonl(
     ]
     store_root = root or REPO_ROOT
     observations = candidates if catalog is None else catalog
-    comparison_path = (
-        store_root / "data" / "battery" / "compilation-comparisons.jsonl"
-    )
-    comparison_rows = (
-        tuple(iter_compilation_comparisons_jsonl(comparison_path))
-        if comparison_path.is_file()
-        else ()
-    )
-    identity_index = _observation_source_index(observations)
-    resolver = _build_identity_resolver(
+    identity_inputs = _build_reality_panel_identity_inputs(
         observations,
-        comparison_rows=comparison_rows,
-        identity_index=identity_index,
+        catalog=catalog,
+        root=store_root,
     )
     visible_rows, _held_out_rows = partition_panel_rows(
-        rows,
-        resolver=resolver,
-        catalog=catalog,
+        rows, resolver=identity_inputs.resolver, catalog=identity_inputs.catalog
     )
     public_ids = {id(row) for row in visible_rows}
     path.parent.mkdir(parents=True, exist_ok=True)
@@ -24853,24 +24813,33 @@ class _ResidualJsonlStream:
         catalog: Mapping[str, Observation] | None = None,
         identity_index: Mapping[str, tuple[str, ...]] | None = None,
         comparison_rows: Iterable[Mapping[str, object]] | None = None,
+        identity_inputs=None,
     ) -> None:
         self.sort_on_finalize = sort_on_finalize
-        self.catalog = catalog
-        self.observations = catalog if catalog is not None else observations
         self.root = root or REPO_ROOT
-        from simulator.battery.reality_panel import _build_identity_resolver
+        from simulator.battery.reality_panel import (
+            _build_reality_panel_identity_inputs,
+        )
 
         if sort_on_finalize:
-            if identity_index is None:
-                raise TypeError(
-                    "sorted residual streams require the catalog identity index"
+            if identity_inputs is None:
+                if identity_index is None:
+                    raise TypeError(
+                        "sorted residual streams require the catalog identity index"
+                    )
+                identity_inputs = _build_reality_panel_identity_inputs(
+                    observations,
+                    catalog=catalog,
+                    comparison_rows=comparison_rows,
+                    identity_index=identity_index,
+                    root=self.root,
                 )
-            self.panel_identity_resolver = _build_identity_resolver(
-                self.observations,
-                comparison_rows=comparison_rows,
-                identity_index=identity_index,
-            )
+            self.catalog = identity_inputs.catalog
+            self.observations = identity_inputs.observations
+            self.panel_identity_resolver = identity_inputs.resolver
         else:
+            self.catalog = catalog
+            self.observations = catalog if catalog is not None else observations
             self.panel_identity_resolver = None
         self.panel_exposures = (
             {}

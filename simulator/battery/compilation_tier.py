@@ -4642,12 +4642,20 @@ def iter_compilation_comparisons_jsonl(path: Path) -> Iterable[dict[str, object]
     if not path.is_file():
         return
     with path.open(encoding="utf-8") as stream:
-        for line in stream:
-            if not line.strip():
-                continue
-            payload = json.loads(line)
-            if isinstance(payload, dict):
-                yield payload
+        yield from _iter_compilation_comparisons_jsonl(stream)
+
+
+def _iter_compilation_comparisons_jsonl(
+    lines: Iterable[str | bytes],
+) -> Iterable[dict[str, object]]:
+    """Decode sidecar lines from a file or an already-open archive member."""
+
+    for line in lines:
+        if not line.strip():
+            continue
+        payload = json.loads(line)
+        if isinstance(payload, dict):
+            yield payload
 
 
 def _prediction_from_attempt(engine: Engine, observation: Observation, attempt: ThermoAttempt):
