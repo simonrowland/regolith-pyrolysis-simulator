@@ -798,7 +798,7 @@ def test_tier_notice_reaches_the_residual() -> None:
         and notice.reason.startswith("fo2_tier=4;")
         and "borrowed" in notice.reason
         for notice in residual.notices
-    )
+    ), residual.notices
 
 
 def test_closable_knudsen_row_is_one_effusion_closure() -> None:
