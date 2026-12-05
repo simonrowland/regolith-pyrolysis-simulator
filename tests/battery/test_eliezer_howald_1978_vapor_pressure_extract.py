@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import time
 from dataclasses import replace
 from decimal import Decimal
 from pathlib import Path
@@ -28,8 +29,11 @@ from simulator.battery.enums import (
 )
 from simulator.battery.identity import quantity_token
 from simulator.battery.records import Execution, State
-from simulator.battery.score import EnginePrediction, compile_residual
-from tests.battery.test_migrate import assert_extract_source_mutation_fails
+from simulator.battery.score import EnginePrediction, ScoreContext, compile_residual
+from tests.battery.test_migrate import (
+    _migrate_real_extract,
+    assert_extract_source_mutation_fails,
+)
 from tools.validate_literature_extracts import check_all_fidelity_samples_match
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -86,6 +90,29 @@ def _scored_figure1_points(context):
             key=lambda row: row.observation_id,
         )
     )
+
+
+@pytest.fixture(scope="module")
+def _eliezer_figure1_score_context(tmp_path_factory):
+    started = time.process_time()
+    workdir = tmp_path_factory.mktemp("eliezer-figure1-score")
+    migrated = _migrate_real_extract(workdir, f"{SID}.yaml", write=False)
+    root = workdir / "tree"
+    preset_experiments, preset_observations = (
+        score_module._eliezer_howald_figure1_scoring_preset(
+            root,
+            works=migrated.works,
+            experiments=migrated.experiments,
+            tokens=(SID,),
+        )
+    )
+    context = ScoreContext(
+        works=migrated.works,
+        experiments={**migrated.experiments, **preset_experiments},
+        observations={**migrated.observations, **preset_observations},
+        root=root,
+    )
+    return context, time.process_time() - started
 
 
 def _figure1_numeric_prediction(row, predicted_pa):
@@ -557,8 +584,18 @@ def _assert_figure1_point01_numeric_pin(row, residual, candidate):
     assert residual.numeric.value == _FIGURE1_POINT01_RESIDUAL_DEX
 
 
-def test_eliezer_figure1_score_preset_produces_flagged_numeric_residuals():
-    context = score_module.load_score_context(ROOT, sources=(SID,))
+def _assert_figure1_method_default_is_typed(row):
+    assert row.provenance["defaulted_fields"] == ("method", "unit", "log base")
+
+
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_eliezer_figure1_score_preset_produces_flagged_numeric_residuals(
+    _eliezer_figure1_score_context, request
+):
+    context, fixture_build_cpu = _eliezer_figure1_score_context
+    request.node.user_properties.append(
+        ("fixture_build_cpu_seconds", f"{fixture_build_cpu:.6f}")
+    )
     rows = _scored_figure1_points(context)
 
     assert len(rows) == 11
@@ -568,7 +605,7 @@ def test_eliezer_figure1_score_preset_produces_flagged_numeric_residuals():
         assert row.identity.species.formula == "K"
         assert row.identity.species.phase.value is Phase.G
         assert row.uncertainty.kind.value == "printed"
-        assert row.provenance["defaulted_fields"] == ("method", "unit", "log base")
+        _assert_figure1_method_default_is_typed(row)
         assert (
             context.experiments[row.experiment_id].method.value
             is MethodToken.STATIC_EQUILIBRIUM
@@ -624,8 +661,14 @@ def test_eliezer_figure1_score_preset_produces_flagged_numeric_residuals():
     _assert_figure1_point01_numeric_pin(*point01)
 
 
-def test_eliezer_figure1_point_pin_fails_when_log_default_mutates_to_ln():
-    context = score_module.load_score_context(ROOT, sources=(SID,))
+@pytest.mark.xdist_group("eliezer_figure1_scoring")
+def test_eliezer_figure1_point_pin_fails_when_log_default_mutates_to_ln(
+    _eliezer_figure1_score_context, request
+):
+    context, fixture_build_cpu = _eliezer_figure1_score_context
+    request.node.user_properties.append(
+        ("fixture_build_cpu_seconds", f"{fixture_build_cpu:.6f}")
+    )
     original = next(
         row
         for row in _scored_figure1_points(context)
@@ -641,9 +684,19 @@ def test_eliezer_figure1_point_pin_fails_when_log_default_mutates_to_ln():
         original, original_residual, original_candidate
     )
 
+    missing_method_default = replace(
+        original,
+        provenance={
+            **original.provenance,
+            "defaulted_fields": ("unit", "log base"),
+        },
+    )
+    with pytest.raises(AssertionError):
+        _assert_figure1_method_default_is_typed(missing_method_default)
+
     with patch.object(score_module, "_ELIEZER_FIGURE1_DEFAULT_LOG_BASE", "ln"):
         _, mutated_rows = score_module._eliezer_howald_figure1_scoring_preset(
-            ROOT,
+            context.root,
             works=context.works,
             experiments=context.experiments,
             tokens=(SID,),
