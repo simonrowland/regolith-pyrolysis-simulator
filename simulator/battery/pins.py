@@ -921,6 +921,10 @@ def _pin_failures_from_live(
             )
     visible_failures: list[dict[str, Any]] = []
     counts_by_reason: dict[str, int] = dict(withheld_pin_counts)
+
+    def has_public_identity(*source_classes: str) -> bool:
+        return all(source_class == "public" for source_class in source_classes)
+
     for failure, matched_row in failures:
         source_class = identity_resolver.source_class(failure)
         matched_class = (
@@ -928,20 +932,10 @@ def _pin_failures_from_live(
             if matched_row is None
             else identity_resolver.source_class(matched_row)
         )
-        if source_class == "held-out" or matched_class == "held-out":
-            continue
-        if (
-            catalog is not None
-            and (
-                source_class == "unresolvable"
-                or matched_class == "unresolvable"
-            )
-        ) or (
-            catalog is None
-            and not observations
-            and matched_row is None
-            and source_class == "unresolvable"
-        ):
+        source_classes = (source_class, matched_class)
+        if not has_public_identity(*source_classes):
+            if "held-out" in source_classes:
+                continue
             reason = str(failure.get("reason") or "unresolved_pin_failure")
             counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
             continue
@@ -958,22 +952,21 @@ def _pin_failures_from_live(
                 }
             )
             comparison_resolution = identity_resolver.resolve(matched_row)
-            if (
-                pin_resolution.source_class == "held-out"
-                or comparison_resolution.source_class == "held-out"
-            ):
-                continue
-            if (
-                pin_resolution.source_class == "unresolvable"
-                or comparison_resolution.source_class == "unresolvable"
-            ):
-                if catalog is not None:
-                    reason = (
-                        "unbanded_comparison"
-                        if comparison.get("within_pin_band") not in {"true", "false"}
-                        else "unresolved_pin_comparison"
-                    )
-                    counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
+            source_classes = (
+                pin_resolution.source_class,
+                comparison_resolution.source_class,
+            )
+            if not has_public_identity(*source_classes):
+                if "held-out" in source_classes:
+                    continue
+                if "unresolvable" not in source_classes or catalog is None:
+                    continue
+                reason = (
+                    "unbanded_comparison"
+                    if comparison.get("within_pin_band") not in {"true", "false"}
+                    else "unresolved_pin_comparison"
+                )
+                counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
                 continue
             comparisons.append(comparison)
 

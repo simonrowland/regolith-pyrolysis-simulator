@@ -31,9 +31,23 @@ def _pin_failure_report_lines(
 
     if not pin_failures:
         return ["None."]
+    detailed_failures = tuple(
+        failure
+        for failure in pin_failures
+        if _UNATTRIBUTED_PIN_COUNT_FIELD not in failure
+    )
+    if not detailed_failures:
+        return [
+            "None.",
+            *(
+                f"{failure.get('reason')}: "
+                f"{failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD)} unattributed"
+                for failure in pin_failures
+            ),
+        ]
     failure_count = sum(
         int(failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
-        for failure in pin_failures
+        for failure in detailed_failures
     )
     lines = [
         f"{failure_count} pin failures (coverage or outside pin_band). "
@@ -429,19 +443,20 @@ def format_nasa9_fit_comparison_stratum(
         lines.append(
             f"| {engine} | {quantity} | {total} | {numeric} | {refused} |"
         )
-    lines.extend(["", "### Refusal counts by code", ""])
+    lines.extend(["", "### Typed refusal diagnostics", ""])
     if not data.refusals:
         lines.append("None.")
     else:
         lines.extend(
             [
-                "| engine | quantity | refusal code | count |",
-                "|---|---|---|---:|",
+                "| engine | quantity | reason | count | detail |",
+                "|---|---|---|---:|---|",
             ]
         )
-        for engine, quantity, reason, _detail, count in data.refusals:
+        for engine, quantity, reason, detail, count in data.refusals:
+            safe_detail = detail.replace("|", "\\|").replace("`", "\\`")
             lines.append(
-                f"| {engine} | {quantity} | `{reason}` | {count} |"
+                f"| {engine} | {quantity} | `{reason}` | {count} | `{safe_detail}` |"
             )
     section = "\n".join(lines)
     return f"{report.rstrip()}\n\n{section}\n"

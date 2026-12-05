@@ -56,6 +56,7 @@ from simulator.battery.enums import (
     ValueKind,
     ProprietaryEngineRefusal,
     refuse_proprietary_engine_use,
+    residual_status_token,
 )
 from simulator.battery.identity import (
     Identity,
@@ -4416,6 +4417,41 @@ def _compilation_tier_report_lines_from_payloads(
     return lines
 
 
+NASA9_FIT_CHANNEL_PREFIX = "nasa9_fit:"
+_NASA9_FIT_TYPED_REFUSAL_DETAILS = frozenset({"fit-unavailable"})
+
+
+def nasa9_fit_channel(engine: Engine | str) -> str:
+    engine_token = engine.value if isinstance(engine, Engine) else str(engine)
+    return f"{NASA9_FIT_CHANNEL_PREFIX}{engine_token}"
+
+
+def is_nasa9_fit_row(row: object) -> bool:
+    channel = row.get("comparison_channel") if isinstance(row, Mapping) else None
+    return isinstance(channel, str) and channel.startswith(NASA9_FIT_CHANNEL_PREFIX)
+
+
+def nasa9_fit_status(row: object) -> ResidualStatus | None:
+    status = row.get("status") if isinstance(row, Mapping) else None
+    return residual_status_token(status)
+
+
+def nasa9_fit_refusal_code(value: object) -> str:
+    try:
+        return RefusalReason(str(value)).value
+    except ValueError:
+        return "untyped"
+
+
+def nasa9_fit_refusal_detail(value: object) -> dict[str, str]:
+    if not isinstance(value, Mapping):
+        return {}
+    reason = value.get("reason")
+    if isinstance(reason, str) and reason in _NASA9_FIT_TYPED_REFUSAL_DETAILS:
+        return {"reason": reason}
+    return {}
+
+
 def write_compilation_comparisons_jsonl(context, path: Path) -> int:
     """Write per-point NASA-9 and Ellingham comparisons from their tier scores.
 
@@ -4594,7 +4630,7 @@ def _write_compilation_comparisons_jsonl(
                 payload = {
                     "reference_id": comparison.reference.observation_id,
                     "quantity": comparison.quantity.value,
-                    "comparison_channel": f"nasa9_fit:{comparison.engine.value}",
+                    "comparison_channel": nasa9_fit_channel(comparison.engine),
                     "comparison_key": (
                         f"nasa9-fit::{record.get('record_id')}::"
                         f"{comparison.quantity.value}::T="

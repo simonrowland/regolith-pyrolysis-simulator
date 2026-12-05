@@ -464,7 +464,7 @@ def _independent_identity_registry() -> frozenset[str]:
     from simulator.battery.pins import load_pins
 
     root = REPO_ROOT
-    observations = _load_reality_panel_observation_catalog(root)
+    observations, identity_index = _load_reality_panel_observation_index(root)
     independent_sources = {
         source.source_id
         for source in load_reality_panel()
@@ -478,7 +478,6 @@ def _independent_identity_registry() -> frozenset[str]:
         identities.add(identity)
         identities.update(_normalized_identity_values(identity))
 
-    identity_index = _observation_source_index(observations)
     for identity, source_ids in identity_index.items():
         if independent_sources.intersection(source_ids):
             add(identity)
@@ -487,14 +486,15 @@ def _independent_identity_registry() -> frozenset[str]:
     )
     resolver = _build_identity_resolver(
         observations,
-        comparison_rows=comparison_rows,
+        comparison_rows=(),
         identity_index=identity_index,
         registry_check=False,
     )
     for row in comparison_rows:
-        if independent_sources.intersection(
-            resolver._source_ids(row, comparison_links=False, registry_check=False)
-        ):
+        resolution = resolver.resolve(
+            row, comparison_links=False, registry_check=False
+        )
+        if independent_sources.intersection(resolution.source_ids):
             for _form, value in _row_identifier_values(row):
                 add(value)
 
@@ -547,6 +547,9 @@ class _RealityPanelIdentityResolver:
         self.exposures = {
             source.source_id: source.exposure_class for source in self.manifest
         }
+        self.independent_identities = (
+            _independent_identity_registry() if registry_check else frozenset()
+        )
         self.observation_sources = identity_index
         self.comparison_sources: dict[str, _IdentityResolution] = {}
         for comparison in comparison_rows or ():
@@ -607,7 +610,7 @@ class _RealityPanelIdentityResolver:
                 sources.extend(comparison_resolution.source_ids)
         return (
             tuple(dict.fromkeys(sources)),
-            registry_check and identity in _independent_identity_registry(),
+            registry_check and identity in self.independent_identities,
             comparison_resolution,
         )
 
@@ -908,7 +911,13 @@ def _nasa9_fit_aggregate_rows(
 ) -> tuple[Mapping[str, object], ...]:
     """Keep public rows and reduce unresolved NASA-9 rows to count-only data."""
 
-    from simulator.battery.score_report_data import _typed_refusal_code
+    from simulator.battery.compilation_tier import (
+        is_nasa9_fit_row,
+        nasa9_fit_refusal_code,
+        nasa9_fit_refusal_detail,
+        nasa9_fit_status,
+    )
+    from simulator.battery.enums import ResidualStatus
 
     aggregate_rows: list[Mapping[str, object]] = []
     for row in rows:
@@ -916,17 +925,20 @@ def _nasa9_fit_aggregate_rows(
         if resolution.source_class == "held-out":
             continue
         if resolution.source_class == "unresolvable":
-            channel = row.get("comparison_channel")
-            if not isinstance(channel, str) or not channel.startswith("nasa9_fit:"):
+            if not is_nasa9_fit_row(row):
                 continue
             count_row: dict[str, object] = {
-                "comparison_channel": channel,
+                "comparison_channel": row.get("comparison_channel"),
                 "quantity": row.get("quantity"),
                 "status": row.get("status"),
+                "value": row.get("value"),
             }
-            if row.get("status") == "refused":
-                count_row["refusal_reason"] = _typed_refusal_code(
+            if nasa9_fit_status(row) is ResidualStatus.REFUSED:
+                count_row["refusal_reason"] = nasa9_fit_refusal_code(
                     row.get("refusal_reason")
+                )
+                count_row["refusal_detail"] = nasa9_fit_refusal_detail(
+                    row.get("refusal_detail")
                 )
             aggregate_rows.append(count_row)
             continue

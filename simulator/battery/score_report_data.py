@@ -2,11 +2,18 @@
 
 from __future__ import annotations
 
+import json
 from collections import defaultdict
 from decimal import Decimal
 from typing import Callable, Iterable, Mapping, NamedTuple
 
-from simulator.battery.enums import Quantity, RefusalReason, ValueKind
+from simulator.battery.compilation_tier import (
+    is_nasa9_fit_row,
+    nasa9_fit_refusal_code,
+    nasa9_fit_refusal_detail,
+    nasa9_fit_status,
+)
+from simulator.battery.enums import Quantity, ResidualStatus, ValueKind
 from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.records import Observation, Residual, Uncertainty
 
@@ -117,13 +124,6 @@ class Nasa9FitComparisonData(NamedTuple):
 
     counts: tuple[tuple[str, str, int, int, int], ...]
     refusals: tuple[tuple[str, str, str, str, int], ...]
-
-
-def _typed_refusal_code(value: object) -> str:
-    try:
-        return RefusalReason(str(value)).value
-    except ValueError:
-        return "untyped"
 
 
 class EligibilityFailureCensus(NamedTuple):
@@ -269,15 +269,16 @@ def nasa9_fit_comparison_report_data(
     """Aggregate NASA-9 fit-comparison totals by typed refusal code."""
 
     counts: dict[tuple[str, str], list[int]] = defaultdict(lambda: [0, 0, 0])
-    refusals: dict[tuple[str, str, str], int] = defaultdict(int)
+    refusals: dict[tuple[str, str, str, str], int] = defaultdict(int)
     for row in comparisons:
-        channel = row.get("comparison_channel")
-        if not isinstance(channel, str) or not channel.startswith("nasa9_fit:"):
+        if not is_nasa9_fit_row(row):
             continue
+        channel = str(row.get("comparison_channel"))
         engine = channel.partition(":")[2]
         quantity = str(row.get("quantity") or "unknown")
         count_only = not row.get("reference_id") and not row.get("comparison_key")
-        numeric = row.get("status") != "refused" and (
+        status = nasa9_fit_status(row)
+        numeric = status is not ResidualStatus.REFUSED and (
             row.get("value") is not None or count_only
         )
         group = counts[(engine, quantity)]
@@ -285,14 +286,20 @@ def nasa9_fit_comparison_report_data(
         group[1 if numeric else 2] += 1
         if numeric:
             continue
-        reason = _typed_refusal_code(row.get("refusal_reason"))
-        refusals[(engine, quantity, reason)] += 1
+        reason = nasa9_fit_refusal_code(row.get("refusal_reason"))
+        detail = json.dumps(
+            nasa9_fit_refusal_detail(row.get("refusal_detail")),
+            ensure_ascii=False,
+            sort_keys=True,
+            separators=(",", ":"),
+        )
+        refusals[(engine, quantity, reason, detail)] += 1
 
     sorted_counts = tuple(
         (engine, quantity, *group)
         for (engine, quantity), group in sorted(counts.items())
     )
     sorted_refusals = tuple(
-        (*key, "", count) for key, count in sorted(refusals.items())
+        (*key, count) for key, count in sorted(refusals.items())
     )
     return Nasa9FitComparisonData(sorted_counts, sorted_refusals)

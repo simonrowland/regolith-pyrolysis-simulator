@@ -38,6 +38,7 @@ from simulator.battery.compilation_tier import (  # noqa: E402
     _load_compilation_comparison_rows,
     _load_battery_compilation_comparisons,
     _write_compilation_comparisons_jsonl,
+    is_nasa9_fit_row,
 )
 from simulator.battery.pins import (  # noqa: E402
     load_pins,
@@ -973,9 +974,7 @@ def main(argv: list[str] | None = None) -> int:
                 full_comparison_rows += tuple(
                     row
                     for row in _load_compilation_comparison_rows(studio_comparisons_path)
-                    if str(row.get("comparison_channel") or "").startswith(
-                        "nasa9_fit:"
-                    )
+                    if is_nasa9_fit_row(row)
                 )
             finally:
                 studio_comparisons_path.unlink(missing_ok=True)
@@ -1092,7 +1091,7 @@ def main(argv: list[str] | None = None) -> int:
         report = format_nasa9_fit_comparison_stratum(
             report,
             nasa9_fit_comparison_report_data(
-                _nasa9_fit_aggregate_rows(full_comparison_rows, resolver)
+                safe_comparisons
             ),
         )
         summary_options = (

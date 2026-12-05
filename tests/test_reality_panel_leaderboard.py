@@ -1535,6 +1535,73 @@ def test_full_catalog_withholds_unresolvable_status_and_comparison_rows() -> Non
     assert not report.counts and not report.refusals
 
 
+def test_legacy_typed_refusal_stays_refused_in_count_only_fit_report(
+    monkeypatch,
+) -> None:
+    from simulator.battery import reality_panel
+    from simulator.battery.score_report_data import nasa9_fit_comparison_report_data
+
+    public_source = "synthetic-public-source"
+    public_id = "synthetic-public-observation"
+    catalog = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        )
+    }
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                public_source, "diagnosis-exposed", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset()
+    )
+    resolver = reality_panel._build_identity_resolver(
+        catalog, identity_index={public_id: (public_source,)}
+    )
+    row = {
+        "comparison_key": "synthetic-opaque-comparison",
+        "comparison_channel": "nasa9_fit:synthetic-engine",
+        "quantity": "delta_fG",
+        "status": "typed_refusal",
+        "value": None,
+        "refusal_reason": "unsupported",
+        "refusal_detail": {"reason": "fit-unavailable"},
+    }
+
+    aggregate = reality_panel._nasa9_fit_aggregate_rows((row,), resolver)
+    report = nasa9_fit_comparison_report_data(aggregate)
+
+    assert aggregate == (
+        {
+            "comparison_channel": "nasa9_fit:synthetic-engine",
+            "quantity": "delta_fG",
+            "status": "typed_refusal",
+            "value": None,
+            "refusal_reason": "unsupported",
+            "refusal_detail": {"reason": "fit-unavailable"},
+        },
+    )
+    assert report.counts == (("synthetic-engine", "delta_fG", 1, 0, 1),)
+    assert report.refusals == (
+        (
+            "synthetic-engine",
+            "delta_fG",
+            "unsupported",
+            '{"reason":"fit-unavailable"}',
+            1,
+        ),
+    )
+
+
 def test_public_candidate_source_does_not_resolve_sibling_candidate_id() -> None:
     from simulator.battery.reality_panel import load_reality_panel
 
@@ -1883,8 +1950,11 @@ def test_fresh_comparison_bundle_is_shared_by_measured_and_main_cli(
     ) == 0
     report_only = (battery / "score-report.md").read_text(encoding="utf-8")
     totals_line = "| internal-analytical | delta_fG | 1 | 0 | 1 |"
-    assert "| internal-analytical | delta_fG | unsupported | 1 |" in normal_report
-    assert "| internal-analytical | delta_fG | unsupported | 1 |" in report_only
+    refusal_line = (
+        '| internal-analytical | delta_fG | `unsupported` | 1 | `{}` |'
+    )
+    assert refusal_line in normal_report
+    assert refusal_line in report_only
     assert totals_line in normal_report and totals_line in report_only
     assert not any(
         sentinel in normal_report + report_only + normal_summary
@@ -3046,6 +3116,76 @@ def test_pin_comparison_details_require_public_resolution_without_catalog(
     )
 
     assert details == []
+
+
+def test_no_catalog_unresolvable_pin_failure_is_counted_without_details(
+    monkeypatch,
+) -> None:
+    from simulator.battery import reality_panel
+
+    public_source = "synthetic-public-source"
+    public_id = "synthetic-public-observation"
+    opaque_reference = "synthetic-unresolvable-reference"
+    observations = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        )
+    }
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                public_source, "diagnosis-exposed", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset()
+    )
+    key = (
+        f"{opaque_reference}::delta_fG::thermochemistry::"
+        f"{PinChannel.INTERNAL_ANALYTICAL.value}"
+    )
+    pin = PinBandRecord(
+        key=key,
+        expected_outcome=ResidualStatus.MATCH.value,
+        evidence="synthetic outside-band fixture",
+        centre=Decimal("0.25"),
+        pin_band_value=Decimal("0.05"),
+    )
+    residual = F.residual(
+        key=key,
+        reference=opaque_reference,
+        status=ResidualStatus.MATCH,
+        rail=Rail.THERMOCHEMISTRY,
+        numeric=ResidualNumeric(
+            MetricOperation.ABSOLUTE,
+            "kJ_per_declared_mol_basis",
+            Decimal("0.90"),
+            DecisionBand(Decimal("0.05"), "kJ_per_declared_mol_basis", "fixture"),
+        ),
+    )
+    resolver = reality_panel._build_identity_resolver(
+        observations, identity_index={public_id: (public_source,)}
+    )
+
+    failures = pin_failures(
+        (residual,),
+        (pin,),
+        observations=observations,
+        catalog=None,
+        resolver=resolver,
+    )
+
+    assert failures == [
+        {"reason": "outside_pin_band", "unattributed_unmatched_count": 1}
+    ]
+    assert not {"key", "centre", "live", "delta"}.intersection(failures[0])
 
 
 def test_row_json_mismatch_without_heldout_rows_emits_no_panel(
