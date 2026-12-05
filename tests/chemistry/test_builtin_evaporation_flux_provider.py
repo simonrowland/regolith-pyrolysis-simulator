@@ -823,7 +823,7 @@ def test_provider_matches_safarian_engh_pure_si_hkl_mass_flux():
 
 
 @pytest.mark.xdist_group("serial")
-def test_provider_publishes_zero_net_flux_without_debiting_it():
+def test_provider_publishes_zero_net_flux_without_debiting_it(monkeypatch):
     """P_eq <= P_bulk is a computed 0. A missing molar mass stays omitted.
 
     The debit map does not gain the zero. A positive sibling is unchanged.
@@ -852,6 +852,32 @@ def test_provider_publishes_zero_net_flux_without_debiting_it():
     assert zero_only.diagnostic['zero_net_evaporation_flux'] == {'Na': 0.0}
     assert 'Unobtainium' not in zero_only.diagnostic['zero_net_evaporation_flux']
     assert 'missing_molar_mass' not in zero_only.diagnostic
+
+    from engines.builtin import evaporation_flux as evaporation_flux_module
+
+    alpha_resolutions = []
+    original_alpha = evaporation_flux_module.publisher_effective_alpha
+
+    def record_alpha(species, *args, **kwargs):
+        alpha_resolutions.append(species)
+        return original_alpha(species, *args, **kwargs)
+
+    monkeypatch.setattr(
+        evaporation_flux_module, "publisher_effective_alpha", record_alpha,
+    )
+
+    equal_pressure = _w3_result_with_controls(
+        1.0,
+        vapour_batch_flux_pressures_Pa={"Na": 100.0},
+        overhead_partials_Pa={"Na": 100.0},
+        evaporation_series_resistance={
+            "gas_resistance_enabled": True,
+            "melt_resistance_enabled": False,
+        },
+    )
+    assert equal_pressure.status == "ok"
+    assert equal_pressure.diagnostic["zero_net_evaporation_flux"]["Na"] == 0.0
+    assert "Na" not in alpha_resolutions
 
     baseline = _w3_result_with_controls(1.0)
     mixed = _w3_result_with_controls(
@@ -885,6 +911,7 @@ def test_provider_publishes_zero_net_flux_without_debiting_it():
         rel=0,
         abs=0,
     )
+    assert "SiO" not in alpha_resolutions
 
 
 @pytest.mark.xdist_group("serial")
