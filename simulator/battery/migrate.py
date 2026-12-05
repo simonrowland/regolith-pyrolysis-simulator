@@ -34999,6 +34999,21 @@ def migration_queue_document(
     }
 
 
+def _observation_store_document(
+    sources: Iterable[str], observations: Iterable[Observation]
+) -> dict[str, object]:
+    return {
+        "schema_version": "battery_observations.v2.1",
+        "sources": sorted(set(sources)),
+        "observations": [
+            to_plain(observation)
+            for observation in sorted(
+                observations, key=lambda item: item.observation_id
+            )
+        ],
+    }
+
+
 def write_outputs(result: MigrationResult, root: Path | None = None) -> None:
     root = root or REPO_ROOT
     if result.queue_work_counts is None:
@@ -35130,13 +35145,7 @@ def write_outputs(result: MigrationResult, root: Path | None = None) -> None:
             ):
                 child.rmdir()
     for _, (dest, observations, sources) in sorted(family_groups.items()):
-        payload = {
-            "schema_version": "battery_observations.v2.1",
-            "sources": sorted(set(sources)),
-            "observations": [
-                to_plain(o) for o in sorted(observations, key=lambda x: x.observation_id)
-            ],
-        }
+        payload = _observation_store_document(sources, observations)
         dump_yaml(payload, dest)
 
     # A zero-observation extract is absent from family_groups. Its previous
