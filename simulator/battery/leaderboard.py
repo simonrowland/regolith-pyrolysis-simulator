@@ -53,7 +53,7 @@ def _default_panel_identity_resolver(
     catalog: Mapping[str, Any] | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
 ) -> _RealityPanelIdentityResolver:
-    from simulator.battery.compilation_tier import _load_compilation_comparison_rows
+    from simulator.battery.compilation_tier import _load_battery_compilation_comparisons
 
     if catalog is None:
         observations, identity_index = _load_reality_panel_observation_index(ROOT)
@@ -61,8 +61,9 @@ def _default_panel_identity_resolver(
         observations = catalog
         identity_index = _observation_source_index(catalog)
     if comparison_rows is None:
-        comparison_path = ROOT / "data" / "battery" / "compilation-comparisons.jsonl"
-        comparison_rows = _load_compilation_comparison_rows(comparison_path)
+        comparison_rows = _load_battery_compilation_comparisons(
+            ROOT / "data" / "battery"
+        )
     return _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,
@@ -990,6 +991,7 @@ def _leaderboard_with_panel_report(
     _reality_panel: dict[str, Any] | None = None,
     resolver: _RealityPanelIdentityResolver | None = None,
     catalog: Mapping[str, Any] | None = None,
+    aggregate_only_refused_count: int = 0,
 ) -> tuple[dict[str, Any], dict[str, Any] | None]:
     """Rank priced residuals by prediction or by rail/species/engine/unit group."""
 
@@ -1014,6 +1016,12 @@ def _leaderboard_with_panel_report(
             resolver = _default_panel_identity_resolver()
         public_rows, _held_out_rows = partition_panel_rows(
             source_rows, resolver=resolver, catalog=catalog
+        )
+        aggregate_only_refused_count += sum(
+            1
+            for row in _held_out_rows
+            if resolver.source_class(row) == "unresolvable"
+            and _is_refused_row(row)
         )
         reality_panel = (
             _reality_panel
@@ -1065,7 +1073,7 @@ def _leaderboard_with_panel_report(
     engine_json = None if engine_values is None else sorted(engine_values)
 
     scored_rows: list[dict[str, Any]] = []
-    refused_count = 0
+    refused_count = aggregate_only_refused_count
     for payload in rows:
         if not isinstance(payload, Mapping) or is_store_stamp_payload(payload):
             continue
@@ -1618,11 +1626,27 @@ def main(argv: Sequence[str] | None = None) -> int:
                 else None
             )
         )
-        public_rows, _held_out_rows = partition_panel_rows(
+        public_rows, held_out_rows = partition_panel_rows(
             source_rows,
             resolver=resolver,
             catalog=resolver.observations,
         )
+        aggregate_only_rows = tuple(
+            row
+            for row in held_out_rows
+            if resolver.source_class(row) == "unresolvable"
+        )
+        aggregate_only_refused_count = sum(
+            1 for row in aggregate_only_rows if _is_refused_row(row)
+        )
+        for _row in _with_refusal_attribution(
+            iter(aggregate_only_rows),
+            refused_by_engine_rail,
+            unattributed_refusals,
+            rail_filter=args.rail,
+            species_filter=args.species,
+        ):
+            pass
         reality_panel = _reality_panel_from_archive(
             args.archive,
             source_rows,
@@ -1654,6 +1678,7 @@ def main(argv: Sequence[str] | None = None) -> int:
             _reality_panel=reality_panel,
             resolver=resolver,
             catalog=resolver.observations,
+            aggregate_only_refused_count=aggregate_only_refused_count,
         )
         if args.format == "md":
             rendered = _markdown(

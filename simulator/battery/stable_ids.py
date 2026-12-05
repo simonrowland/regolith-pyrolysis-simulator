@@ -14,13 +14,17 @@ from dataclasses import dataclass
 from decimal import Decimal, InvalidOperation
 from typing import Any, Mapping
 
+from simulator.battery.enums import Engine
+
 
 _SERIES_POINT_SUFFIX_PATTERN = re.compile(
     r"^(?P<temperature>[^:]+)(?::row=(?P<row>[^:]*))?"
     r"(?::h=(?P<digest>[^:]+))?$"
 )
 _LEGACY_WRAPPED_REFERENCE_PATTERN = re.compile(
-    r"^(?P<prefix>[^:]+)::(?P<reference>[^:]+)::(?P<engine>[^:]+)$"
+    r"^(?P<prefix>[^:]+)::(?P<reference>[^:]+)::(?P<engine>"
+    + "|".join(re.escape(engine.value) for engine in Engine)
+    + r")$"
 )
 SeriesPointIdParts = tuple[str, str, str, str, str]
 
@@ -63,42 +67,42 @@ def _identity_interpretations(value: object) -> tuple[str, ...]:
 
     if not isinstance(value, str):
         return ()
-    if value.startswith("engine:"):
-        marker, separator, suffix = value.partition(":")
-        engine, separator, reference = suffix.partition(":")
-        if marker == "engine" and separator and engine and reference:
-            return (reference,)
-    wrapped = _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(value)
-    if wrapped is not None:
-        return (wrapped.group("reference"),)
-
-    point_id = value
-    if residual_temperature(value) is not None:
-        point_id = value.rpartition(":T=")[0]
-    parsed = parse_series_point_id(point_id)
-    if isinstance(parsed, AmbiguousSeriesPointId):
-        candidates = parsed.candidates
-    elif parsed is not None:
-        candidates = (parsed,)
-    else:
-        return ()
     identities: list[str] = []
-    for source, record, _temperature, _row, _digest in candidates:
-        for identity in (f"{source}::{record}" if source else record, record):
-            if identity and identity not in identities:
-                identities.append(identity)
+    pending = [value]
+    visited: set[str] = set()
+    while pending:
+        current = pending.pop()
+        if current in visited:
+            continue
+        visited.add(current)
+        if current.startswith("engine:"):
+            marker, separator, suffix = current.partition(":")
+            engine, separator, reference = suffix.partition(":")
+            if marker == "engine" and separator and engine and reference:
+                if reference not in identities:
+                    identities.append(reference)
+                pending.append(reference)
+        wrapped = _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(current)
+        if wrapped is not None:
+            reference = wrapped.group("reference")
+            if reference not in identities:
+                identities.append(reference)
+            pending.append(reference)
+
+        temperature_parts = _residual_temperature_parts(current)
+        point_id = current if temperature_parts is None else temperature_parts[0]
+        parsed = parse_series_point_id(point_id)
+        if isinstance(parsed, AmbiguousSeriesPointId):
+            candidates = parsed.candidates
+        elif parsed is not None:
+            candidates = (parsed,)
+        else:
+            continue
+        for source, record, _temperature, _row, _digest in candidates:
+            for identity in (f"{source}::{record}" if source else record, record):
+                if identity and identity not in identities:
+                    identities.append(identity)
     return tuple(identities)
-
-
-def _is_ambiguous_series_point_identity(value: object) -> bool:
-    """Check a point identity, including a residual temperature suffix."""
-
-    if not isinstance(value, str):
-        return False
-    point_id = value
-    if residual_temperature(value) is not None:
-        point_id = value.rpartition(":T=")[0]
-    return isinstance(parse_series_point_id(point_id), AmbiguousSeriesPointId)
 
 
 def temperature_identity_parts(value: str) -> tuple[str, str] | None:
@@ -110,14 +114,22 @@ def temperature_identity_parts(value: str) -> tuple[str, str] | None:
         return (f"{source}::{record}" if source else record, temperature)
     if isinstance(point, AmbiguousSeriesPointId):
         return None
-    prefix, marker, token = value.rpartition(":T=")
-    if not marker or not token:
+    parts = _residual_temperature_parts(value)
+    if parts is None:
         return None
-    return (prefix, token)
+    prefix, temperature = parts
+    return (prefix, str(temperature))
 
 
 def residual_temperature(value: object) -> Decimal | None:
     """Read a residual ``:T=`` suffix without consuming a stored point suffix."""
+
+    parts = _residual_temperature_parts(value)
+    return None if parts is None else parts[1]
+
+
+def _residual_temperature_parts(value: object) -> tuple[str, Decimal] | None:
+    """Split one numeric residual temperature suffix from its identity."""
 
     if not isinstance(value, str):
         return None
@@ -131,7 +143,7 @@ def residual_temperature(value: object) -> Decimal | None:
         temperature = Decimal(token)
     except InvalidOperation:
         return None
-    return temperature if temperature.is_finite() else None
+    return (value[:index], temperature) if temperature.is_finite() else None
 
 
 def temperature_token(value: Any) -> str:

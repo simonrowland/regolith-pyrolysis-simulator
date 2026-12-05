@@ -20145,11 +20145,40 @@ def write_residuals_jsonl(
 ) -> None:
     """Write residuals, fail-closed when the full store ``catalog`` is supplied."""
 
-    from simulator.battery.compilation_tier import _load_compilation_comparison_rows
     from simulator.battery.reality_panel import (
         _build_reality_panel_identity_inputs,
-        partition_panel_rows,
     )
+
+    store_root = root or REPO_ROOT
+    store_stamp = derive_store_stamp(store_root)
+    observations = candidates if catalog is None else catalog
+    identity_inputs = _build_reality_panel_identity_inputs(
+        observations,
+        catalog=catalog,
+        comparison_rows=(),
+    )
+    _write_residuals_jsonl_with_identity_inputs(
+        residuals,
+        candidates,
+        path,
+        catalog=identity_inputs.catalog,
+        identity_inputs=identity_inputs,
+        store_stamp=store_stamp,
+    )
+
+
+def _write_residuals_jsonl_with_identity_inputs(
+    residuals: Sequence[Residual],
+    candidates: Mapping[str, Observation],
+    path: Path,
+    *,
+    catalog: Mapping[str, Observation] | None,
+    identity_inputs,
+    store_stamp: Mapping[str, object],
+) -> None:
+    """Write residuals using the catalog and comparison links for this run."""
+
+    from simulator.battery.reality_panel import partition_panel_rows
 
     rows = [
         json.loads(
@@ -20159,23 +20188,12 @@ def write_residuals_jsonl(
         )
         for residual in residuals
     ]
-    store_root = root or REPO_ROOT
-    observations = candidates if catalog is None else catalog
-    comparison_rows = _load_compilation_comparison_rows(
-        store_root / "data" / "battery" / "compilation-comparisons.jsonl"
-    )
-    identity_inputs = _build_reality_panel_identity_inputs(
-        observations,
-        catalog=catalog,
-        comparison_rows=comparison_rows,
-    )
     visible_rows, _held_out_rows = partition_panel_rows(
-        rows, resolver=identity_inputs.resolver, catalog=identity_inputs.catalog
+        rows, resolver=identity_inputs.resolver, catalog=catalog
     )
     public_ids = {id(row) for row in visible_rows}
     path.parent.mkdir(parents=True, exist_ok=True)
-    stamp = derive_store_stamp(store_root)
-    lines = [dumps_store_stamp(stamp)]
+    lines = [dumps_store_stamp(store_stamp)]
     lines.extend(
         json.dumps(row, sort_keys=True, ensure_ascii=False, separators=(",", ":"))
         for row in rows
@@ -20251,13 +20269,19 @@ class _ResidualJsonlRows:
     ) -> None:
         self.path = path
         self._typed_family_band_values = (
-            {} if metadata is None else metadata.family_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "family_band_values", {})
         )
         self._typed_headline_band_values = (
-            {} if metadata is None else metadata.headline_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "headline_band_values", {})
         )
         self._typed_tier_band_values = (
-            {} if metadata is None else metadata.tier_band_values
+            {}
+            if metadata is None
+            else getattr(metadata, "tier_band_values", {})
         )
         self.selected_reference_ids = (
             None
@@ -24127,11 +24151,10 @@ def _score_report_identity_resolver(
     output_directory: Path,
     identity_index: Mapping[str, tuple[str, ...]],
 ):
-    from simulator.battery.compilation_tier import _load_compilation_comparison_rows
+    from simulator.battery.compilation_tier import _load_battery_compilation_comparisons
     from simulator.battery.reality_panel import _build_identity_resolver
 
-    comparison_path = output_directory / "compilation-comparisons.jsonl"
-    comparisons = _load_compilation_comparison_rows(comparison_path)
+    comparisons = _load_battery_compilation_comparisons(output_directory)
     return _build_identity_resolver(
         observations,
         comparison_rows=comparisons,

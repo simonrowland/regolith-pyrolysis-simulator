@@ -24,7 +24,6 @@ import sys
 import tempfile
 import time
 from collections.abc import Mapping
-from dataclasses import replace
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -37,6 +36,7 @@ from simulator.battery.migrate import (  # noqa: E402
 )
 from simulator.battery.compilation_tier import (  # noqa: E402
     _load_compilation_comparison_rows,
+    _load_battery_compilation_comparisons,
     _write_compilation_comparisons_jsonl,
 )
 from simulator.battery.pins import (  # noqa: E402
@@ -69,6 +69,7 @@ from simulator.battery.score import (  # noqa: E402
 from simulator.battery.reality_panel import (  # noqa: E402
     _build_reality_panel_identity_inputs,
     _build_identity_resolver,
+    _nasa9_fit_aggregate_rows,
     _write_reality_panel_report_for_ledger,
     _reality_panel_sidecar_path,
     decide_reality_panel,
@@ -254,23 +255,17 @@ def _run_measured_headline(
     *,
     workers: int = 1,
     engine_cache_path: Path | None = None,
+    identity_inputs=None,
 ) -> int:
     started_wall = time.perf_counter()
     started_cpu = time.process_time()
     print("loading measured-tier score context", flush=True)
     context = context or load_score_context(root)
-    with tempfile.TemporaryDirectory(prefix="battery-measured-comparisons-") as directory:
-        comparison_path = Path(directory) / "compilation-comparisons.jsonl"
-        _write_compilation_comparisons_jsonl(
-            context,
-            comparison_path,
-            engines=engines,
-            invoke_pure_phase=True,
-        )
+    if identity_inputs is None:
         identity_inputs = _build_reality_panel_identity_inputs(
             context.observations,
             catalog=context.observations,
-            comparison_rows=_load_compilation_comparison_rows(comparison_path),
+            comparison_rows=(),
             identity_index=context._reality_panel_identity_index,
         )
     battery = root / "data" / "battery"
@@ -770,15 +765,10 @@ def main(argv: list[str] | None = None) -> int:
         output_directory = args.root / "data" / "battery"
         residuals_path = output_directory / "residuals.jsonl"
         report_path = output_directory / "score-report.md"
-        compilation_comparisons_path = (
-            output_directory / "compilation-comparisons.jsonl"
-        )
         payloads = tuple(_ResidualJsonlRows(residuals_path))
         context = load_score_context(args.root)
         old_rows = tuple(load_legacy_score_rows(args.root))
-        comparison_rows = _load_compilation_comparison_rows(
-            compilation_comparisons_path
-        )
+        comparison_rows = _load_battery_compilation_comparisons(output_directory)
         resolver = _build_identity_resolver(
             context.observations,
             comparison_rows=comparison_rows,
@@ -792,11 +782,6 @@ def main(argv: list[str] | None = None) -> int:
         public_ids = {id(row) for row in public_inputs}
         public_payloads = tuple(row for row in payloads if id(row) in public_ids)
         public_old_rows = tuple(row for row in old_rows if id(row) in public_ids)
-        public_comparison_rows, _held_out_comparisons = partition_panel_rows(
-            comparison_rows,
-            resolver=resolver,
-            catalog=context.observations,
-        )
         report_observations = public_observations(
             context.observations,
             resolver=resolver,
@@ -851,7 +836,7 @@ def main(argv: list[str] | None = None) -> int:
         report = format_nasa9_fit_comparison_stratum(
             report,
             nasa9_fit_comparison_report_data(
-                public_comparison_rows
+                _nasa9_fit_aggregate_rows(comparison_rows, resolver)
             ),
         )
         summary_path = output_directory / "score-summary.json"
@@ -1100,9 +1085,7 @@ def main(argv: list[str] | None = None) -> int:
         report = format_nasa9_fit_comparison_stratum(
             report,
             nasa9_fit_comparison_report_data(
-                _load_compilation_comparison_rows(
-                    compilation_comparisons_partial_path
-                )
+                _nasa9_fit_aggregate_rows(full_comparison_rows, resolver)
             ),
         )
         summary_options = (

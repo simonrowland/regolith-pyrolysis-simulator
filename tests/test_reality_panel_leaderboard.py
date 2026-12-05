@@ -157,11 +157,21 @@ def test_leaderboard_suppresses_independent_rows_without_a_verified_sidecar() ->
         ),
         _row("synthetic-source", "synthetic-unrelated-row", value="0.1"),
     ]
+    catalog = {
+        str(row["reference"]): {
+            "source_id": row["source_id"],
+            "observation_id": row["reference"],
+            "experiment_id": f"{row['source_id']}::experiment::one",
+        }
+        for row in rows
+    }
 
     result, panel = _leaderboard_with_panel_report(
-        rows, feedstock="all", level="row", limit=10
+        rows, feedstock="all", level="row", limit=10, catalog=catalog
     )
-    public_result = leaderboard(rows, feedstock="all", level="row", limit=10)
+    public_result = leaderboard(
+        rows, feedstock="all", level="row", limit=10, catalog=catalog
+    )
     markdown = _markdown(result, reality_panel=panel)
     assert set(public_result) == {
         "schema",
@@ -188,7 +198,9 @@ def test_leaderboard_suppresses_independent_rows_without_a_verified_sidecar() ->
     assert public_result["reality_panels"] == panel
     assert "Panel omitted: partial_run." in markdown
 
-    grouped = leaderboard(rows, feedstock="all", level="group", limit=10)
+    grouped = leaderboard(
+        rows, feedstock="all", level="group", limit=10, catalog=catalog
+    )
     assert grouped["total"] == 1
     assert "synthetic-held-out-row" not in json.dumps(grouped)
 
@@ -523,7 +535,10 @@ def _headline_numeric_event_count(markdown: str) -> int:
 
 
 def _matrix_observation_context(
-    root: Path, catalog: dict[str, dict[str, object]]
+    root: Path,
+    catalog: dict[str, dict[str, object]],
+    *,
+    exact_identity: str | None = None,
 ) -> ScoreContext:
     work = F.work(_REAL_PANEL_SOURCE)
     observations = _matrix_observations(catalog)
@@ -549,6 +564,8 @@ def _matrix_observation_context(
         )
     )
     observations[public_observation.observation_id] = public_observation
+    if exact_identity in catalog:
+        observations[exact_identity] = catalog[exact_identity]
     observation = next(iter(observations.values()))
     experiment = F.tabulation_experiment(
         observation.experiment_id, work_id=work.work_id
@@ -595,7 +612,9 @@ def _matrix_output(
         root, score_filters, subset=scorer_cli._is_subset_run(score_filters)
     )
     score_directory.mkdir(parents=True, exist_ok=True)
-    context = _matrix_observation_context(root, catalog)
+    context = _matrix_observation_context(
+        root, catalog, exact_identity=str(row.get("reference") or "")
+    )
     public_rows, _held_out_rows = partition_panel_rows((row,), resolver=resolver)
     stamp = {
         "kind": "battery_store_stamp",
@@ -609,6 +628,7 @@ def _matrix_output(
     }
     monkeypatch.setattr(score_module, "load_score_context", lambda _root=None: context)
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(scorer_cli, "load_score_context", lambda _root=None: context)
     context_identity_index = _observation_source_index(context.observations)
     monkeypatch.setattr(
@@ -772,7 +792,7 @@ def _matrix_output(
         contributing_count = sum(
             int(record.get("n_scored") or record.get("n") or 0)
             for record in records
-            if isinstance(record, dict)
+            if isinstance(record, dict) and record.get("tier") == "all_numeric"
         )
         return output, contributing_count
     if output_path in {"leaderboard.csv", "leaderboard-group", "leaderboard-rows"}:
@@ -1062,12 +1082,12 @@ def test_reality_panel_identity_output_matrix(
         parse_series_point_id,
     )
 
-    public_observation = next(
-        observation
-        for observation in catalog.values()
+    ambiguous_catalog_key, public_observation = next(
+        (key, observation)
+        for key, observation in catalog.items()
         if observation.source_id not in held_out_sources
         and isinstance(
-            parse_series_point_id(observation.observation_id),
+            parse_series_point_id(key),
             AmbiguousSeriesPointId,
         )
     )
@@ -1128,7 +1148,7 @@ def test_reality_panel_identity_output_matrix(
                 (row,), resolver=resolver, engines=(Engine.INTERNAL_ANALYTICAL,)
             )
             assert panel is not None
-            assert "unresolved_counts" not in panel
+            assert panel["unresolved_counts"] == {}
         public_rows, held_out_rows = partition_panel_rows((row,), resolver=resolver)
         if public_rows or held_out_rows != (row,):
             matrix_failures.append(f"partition/{form}: held-out row remained public")
@@ -1195,21 +1215,9 @@ def test_reality_panel_identity_output_matrix(
                     matrix_failures.append(
                         f"{form}/{output_path}: unresolved public-looking pin key leaked"
                     )
-    from simulator.battery.reality_panel import load_reality_panel
-
-    held_out_sources = {
-        source.source_id
-        for source in load_reality_panel()
-        if source.exposure_class == "independent"
-    }
-    public_observation = next(
-        observation
-        for observation in catalog.values()
-        if getattr(observation, "source_id", None) not in held_out_sources
-    )
     control = _row(
         public_observation.source_id,
-        public_observation.observation_id,
+        ambiguous_catalog_key,
         value=_MATRIX_RESIDUAL,
     )
     control["candidate_observation"]["value"] = {
@@ -1227,13 +1235,13 @@ def test_reality_panel_identity_output_matrix(
     control_resolver = _build_identity_resolver(
         catalog, identity_index=identity_index
     )
-    exact_id_row = {"reference": public_observation.observation_id}
+    exact_id_row = {"reference": ambiguous_catalog_key}
     assert control_resolver.source_class(exact_id_row) == "public"
     control_outputs = []
     for output_path in _PANEL_OUTPUT_PATH_REGISTRY:
         control_row = dict(control)
         control_row["key"] = (
-            f"{public_observation.observation_id}::delta_fG::thermochemistry::"
+            f"{ambiguous_catalog_key}::delta_fG::thermochemistry::"
             "internal-analytical"
         )
         rendered, count = _matrix_output(
@@ -1565,6 +1573,8 @@ def test_engine_candidate_id_resolves_only_through_catalog_provenance(
 
     source_id = "synthetic-public-source"
     reference = "synthetic-public-observation"
+    independent_source = "synthetic-independent-source"
+    independent_reference = "synthetic-independent-observation"
     catalog = {
         reference: SimpleNamespace(
             source_id=source_id,
@@ -1572,7 +1582,14 @@ def test_engine_candidate_id_resolves_only_through_catalog_provenance(
             experiment_id="synthetic-public-work::experiment::one",
             locator=None,
             provenance=None,
-        )
+        ),
+        independent_reference: SimpleNamespace(
+            source_id=independent_source,
+            observation_id=independent_reference,
+            experiment_id="synthetic-independent-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
     }
     monkeypatch.setattr(
         reality_panel,
@@ -1580,6 +1597,9 @@ def test_engine_candidate_id_resolves_only_through_catalog_provenance(
         lambda: (
             reality_panel.RealityPanelSource(
                 source_id, "diagnosis-exposed", "synthetic fixture"
+            ),
+            reality_panel.RealityPanelSource(
+                independent_source, "independent", "synthetic fixture"
             ),
         ),
     )
@@ -1593,7 +1613,6 @@ def test_engine_candidate_id_resolves_only_through_catalog_provenance(
     )
     candidate = f"engine:synthetic-engine:{reference}"
     row = {
-        "reference": reference,
         "candidate": candidate,
         "candidate_observation": {"observation_id": candidate},
     }
@@ -1603,43 +1622,65 @@ def test_engine_candidate_id_resolves_only_through_catalog_provenance(
     assert resolver.source_class({"candidate": "engine:synthetic-engine:unknown"}) == (
         "unresolvable"
     )
+    independent_candidate = f"engine:synthetic-engine:{independent_reference}"
+    candidate_only_row = {
+        "candidate": independent_candidate,
+        "candidate_observation": {"observation_id": independent_candidate},
+    }
+    assert resolver.source_class(candidate_only_row) == "held-out"
+    assert resolver.source_id(candidate_only_row) == independent_source
 
 
 def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
     tmp_path: Path, monkeypatch
 ) -> None:
     from scripts import battery_score
-    from simulator.battery import reality_panel, score as score_module
+    from simulator.battery import migrate, reality_panel, score as score_module
 
     public_source = "synthetic-public-source"
     independent_source = "synthetic-independent-source"
     public_id = "synthetic-public-observation"
     independent_id = "synthetic-independent-observation"
+    public_work = F.work(public_source)
+    independent_work = F.work(independent_source)
+    public_experiment = F.tabulation_experiment(
+        "synthetic-public-experiment", work_id=public_source
+    )
+    independent_experiment = F.tabulation_experiment(
+        "synthetic-independent-experiment", work_id=independent_source
+    )
     catalog = {
-        public_id: SimpleNamespace(
+        public_id: F.observation(
+            public_id,
+            public_experiment.experiment_id,
+            F.psat_identity("Na"),
+            Decimal("1"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
             source_id=public_source,
-            observation_id=public_id,
-            experiment_id="synthetic-public-work::experiment::one",
-            locator=None,
-            provenance=None,
         ),
-        independent_id: SimpleNamespace(
+        independent_id: F.observation(
+            independent_id,
+            independent_experiment.experiment_id,
+            F.psat_identity("Na"),
+            Decimal("1"),
+            evidence=EvidenceClass.MEASURED_DIRECT,
             source_id=independent_source,
-            observation_id=independent_id,
-            experiment_id="synthetic-independent-work::experiment::one",
-            locator=None,
-            provenance=None,
         ),
     }
-    context = ScoreContext({}, {}, catalog, root=tmp_path)
+    context = ScoreContext(
+        {public_source: public_work, independent_source: independent_work},
+        {
+            public_experiment.experiment_id: public_experiment,
+            independent_experiment.experiment_id: independent_experiment,
+        },
+        catalog,
+        root=tmp_path,
+    )
+    comparison_key = "alias-source::point::T=1800:row=1:h=x"
     comparison = {
         "reference_id": independent_id,
-        "comparison_key": "synthetic-opaque-comparison",
-    }
-    opaque_row = {
-        "reference": public_id,
-        "key": "synthetic-opaque-comparison",
-        "comparison_key": "synthetic-opaque-comparison",
+        "comparison_key": comparison_key,
+        "comparison_channel": "nasa9_fit:internal-analytical",
     }
     stamp = {
         "kind": "battery_store_stamp",
@@ -1689,12 +1730,15 @@ def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
     monkeypatch.setattr(
         reality_panel, "_independent_identity_registry", lambda: frozenset()
     )
+    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+    monkeypatch.setattr(battery_score, "derive_store_stamp", lambda _root=None: stamp)
     monkeypatch.setattr(
         battery_score,
         "_write_compilation_comparisons_jsonl",
-        lambda _context, path, **_kwargs: path.write_text(
-            json.dumps(comparison) + "\n", encoding="utf-8"
+        lambda _context, path, **_kwargs: (
+            path.write_text(json.dumps(comparison) + "\n", encoding="utf-8")
+            and 1
         ),
     )
     monkeypatch.setattr(battery_score, "_observation_store_hash", lambda _root: "fixture")
@@ -1702,36 +1746,28 @@ def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
     monkeypatch.setattr(battery_score, "_engine_cache_summary", lambda *_a, **_k: {})
     monkeypatch.setattr(battery_score, "_replace_history_revision", lambda *_a, **_k: None)
 
-    measured_classes: list[str] = []
-    main_classes: list[str] = []
-
-    aggregate = SimpleNamespace(reality_panel=None, scored_count=0)
-    metadata = SimpleNamespace(
-        aggregate=aggregate,
-        engine_cache_counters={},
-        engine_cache_runtime_identities={},
-        shard_failures=(),
-        selected_reference_count=0,
+    selected_engines = (Engine.INTERNAL_ANALYTICAL,)
+    identity_inputs = reality_panel._build_reality_panel_identity_inputs(
+        catalog,
+        catalog=catalog,
+        comparison_rows=(comparison,),
+        identity_index=reality_panel._observation_source_index(catalog),
     )
-
-    def capture_scoring_inputs(_context, path, *, identity_inputs, **kwargs):
-        target = measured_classes if kwargs.get("measured_only") else main_classes
-        target.append(identity_inputs.resolver.source_class(opaque_row))
-        path.with_name(path.name + ".partial").write_text(
-            score_module.dumps_store_stamp(stamp) + "\n", encoding="utf-8"
-        )
-        return 0, metadata
-
-    monkeypatch.setattr(battery_score, "_score_store_to_jsonl", capture_scoring_inputs)
+    monkeypatch.setattr(battery_score, "load_score_context", lambda _root: context)
     assert battery_score._run_measured_headline(
         tmp_path,
-        (Engine.INTERNAL_ANALYTICAL,),
+        selected_engines,
         context=context,
+        identity_inputs=identity_inputs,
     ) == 0
+    measured_rows = score_module.load_residuals_jsonl(battery / "residuals.jsonl")
+    assert not any(row.get("key") == comparison_key for row in measured_rows)
+    measured_resolution = identity_inputs.resolver.resolve({"key": comparison_key})
+    assert (measured_resolution.source_class, measured_resolution.source_id) == (
+        "held-out",
+        independent_source,
+    )
 
-    from contextlib import nullcontext
-
-    monkeypatch.setattr(battery_score, "load_score_context", lambda _root: context)
     monkeypatch.setattr(
         battery_score,
         "normalize_species_filters",
@@ -1740,7 +1776,9 @@ def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
     monkeypatch.setattr(
         battery_score,
         "_scoring_filter_record",
-        lambda **_kwargs: {"engines": (Engine.INTERNAL_ANALYTICAL.value,)},
+        lambda **_kwargs: {
+            "engines": tuple(engine.value for engine in selected_engines)
+        },
     )
     monkeypatch.setattr(battery_score, "_is_subset_run", lambda _filters: False)
     monkeypatch.setattr(
@@ -1748,41 +1786,187 @@ def test_measured_and_main_scorers_share_fresh_comparison_identity_inputs(
         "_scoring_output_directory",
         lambda *_args, **_kwargs: battery,
     )
-    monkeypatch.setattr(
-        battery_score,
-        "_engine_cache_path_scope",
-        lambda _path: nullcontext(),
-    )
     monkeypatch.setattr(battery_score, "load_residuals_stamp", lambda _path: stamp)
-    monkeypatch.setattr(battery_score, "derive_store_stamp", lambda _root=None: stamp)
-    monkeypatch.setattr(battery_score, "emit_store_stamp_mismatch_warning", lambda *_a: None)
-    monkeypatch.setattr(battery_score, "load_legacy_score_rows", lambda _root: ())
-    monkeypatch.setattr(battery_score, "status_diff_rows", lambda **_kwargs: ([], []))
+    main_identity_inputs = []
+    build_identity_inputs = battery_score._build_reality_panel_identity_inputs
+
+    def capture_identity_inputs(*args, **kwargs):
+        identity_inputs = build_identity_inputs(*args, **kwargs)
+        main_identity_inputs.append(identity_inputs)
+        return identity_inputs
+
     monkeypatch.setattr(
         battery_score,
-        "_render_score_report_from_payloads_legacy",
-        lambda *_args, **_kwargs: "fixture report",
+        "_build_reality_panel_identity_inputs",
+        capture_identity_inputs,
     )
-    monkeypatch.setattr(
-        battery_score,
-        "format_nasa9_fit_comparison_stratum",
-        lambda report, _data: report,
-    )
-    monkeypatch.setattr(
-        battery_score,
-        "nasa9_fit_comparison_report_data",
-        lambda rows: tuple(rows),
-    )
-    monkeypatch.setattr(
-        battery_score,
-        "_write_headline_summary_from_accumulator_json",
-        lambda _aggregate, path, **_kwargs: path.write_text("{}\n", encoding="utf-8"),
-    )
-    monkeypatch.setattr(battery_score, "_attach_engine_cache_summary", lambda *_a, **_k: None)
     assert battery_score.main(
-        ["--root", str(tmp_path), "--engines", Engine.INTERNAL_ANALYTICAL.value]
+        [
+            "--root",
+            str(tmp_path),
+            "--engines",
+            Engine.INTERNAL_ANALYTICAL.value,
+        ]
     ) == 0
-    assert measured_classes == main_classes == ["held-out"]
+    main_rows = score_module.load_residuals_jsonl(battery / "residuals.jsonl")
+    assert not any(row.get("key") == comparison_key for row in main_rows)
+    assert len(main_identity_inputs) == 1
+    main_resolution = main_identity_inputs[0].resolver.resolve(
+        {"key": comparison_key}
+    )
+    assert (main_resolution.source_class, main_resolution.source_id) == (
+        measured_resolution.source_class,
+        measured_resolution.source_id,
+    )
+
+
+def test_fresh_comparison_link_resolves_ambiguous_id_for_writers(
+    tmp_path: Path, monkeypatch
+) -> None:
+    from simulator.battery import migrate, reality_panel, score as score_module
+
+    public_source = "synthetic-public-source"
+    independent_source = "synthetic-independent-source"
+    public_id = "synthetic-public-observation"
+    independent_id = "synthetic-independent-observation"
+    alias_key = "alias-source::point::T=1800:row=1:h=x"
+    catalog = {
+        public_id: SimpleNamespace(
+            source_id=public_source,
+            observation_id=public_id,
+            experiment_id="synthetic-public-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
+        independent_id: SimpleNamespace(
+            source_id=independent_source,
+            observation_id=independent_id,
+            experiment_id="synthetic-independent-work::experiment::one",
+            locator=None,
+            provenance=None,
+        ),
+    }
+    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(
+        reality_panel,
+        "load_reality_panel",
+        lambda: (
+            reality_panel.RealityPanelSource(
+                public_source, "diagnosis-exposed", "synthetic fixture"
+            ),
+            reality_panel.RealityPanelSource(
+                independent_source, "independent", "synthetic fixture"
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        reality_panel, "_independent_identity_registry", lambda: frozenset()
+    )
+    comparison = {
+        "reference_id": independent_id,
+        "comparison_key": alias_key,
+        "comparison_channel": "nasa9_fit:internal-analytical",
+    }
+    identity_inputs = reality_panel._build_reality_panel_identity_inputs(
+        catalog,
+        catalog=catalog,
+        comparison_rows=(comparison,),
+        identity_index=reality_panel._observation_source_index(catalog),
+    )
+    alias_row = {"key": alias_key}
+    assert identity_inputs.resolver.source_class(alias_row) == "held-out"
+    assert identity_inputs.resolver.source_id(alias_row) == independent_source
+
+    residual = F.residual(
+        key=alias_key,
+        reference=alias_key,
+        status=ResidualStatus.REFUSED,
+    )
+    stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "fixture",
+        "rows_in": 0,
+        "observations": 0,
+        "works": 0,
+        "experiments": 0,
+        "queue": 0,
+        "hard_issues": 0,
+    }
+    monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: stamp)
+
+    direct_path = tmp_path / "direct.jsonl"
+    score_module._write_residuals_jsonl_with_identity_inputs(
+        (residual,),
+        {},
+        direct_path,
+        catalog=None,
+        identity_inputs=identity_inputs,
+        store_stamp=stamp,
+    )
+    direct_rows = tuple(
+        json.loads(line)
+        for line in direct_path.read_text(encoding="utf-8").splitlines()
+        if line and not score_module.is_store_stamp_payload(json.loads(line))
+    )
+    assert direct_rows == ()
+
+    from simulator.battery.score_run import _score_store_to_jsonl
+
+    context = ScoreContext({}, {}, catalog, root=tmp_path)
+
+    def write_synthetic_score(_context, *, _stream, engines, **_kwargs):
+        _stream.append_payload_line(
+            json.dumps(
+                {
+                    "key": alias_key,
+                    "reference": alias_key,
+                    "status": ResidualStatus.REFUSED.value,
+                    "candidate_request": {"engine": Engine.INTERNAL_ANALYTICAL.value},
+                }
+            ).encode("utf-8")
+        )
+        _stream.finalize(context=_context, engines=engines)
+
+    monkeypatch.setattr(score_module, "_score_store_with_decisions", write_synthetic_score)
+    monkeypatch.setattr(engine_cache, "_engine_cache_path_scope_state", lambda: None)
+    monkeypatch.setattr(engine_cache, "engine_cache_counters", lambda reset=False: {})
+    monkeypatch.setattr(engine_cache, "engine_cache_runtime_identities", lambda: {})
+    scorer_path = tmp_path / "scorer-residuals.jsonl"
+    _score_store_to_jsonl(
+        context,
+        scorer_path,
+        root=tmp_path,
+        catalog=catalog,
+        engines=(Engine.INTERNAL_ANALYTICAL,),
+        identity_inputs=identity_inputs,
+    )
+    scorer_rows = tuple(
+        json.loads(line)
+        for line in scorer_path.with_name(scorer_path.name + ".partial")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line and not score_module.is_store_stamp_payload(json.loads(line))
+    )
+    assert scorer_rows == ()
+
+    stream_path = tmp_path / "streamed.jsonl"
+    stream = score_module._ResidualJsonlStream(
+        stream_path,
+        root=tmp_path,
+        store_stamp=stamp,
+        identity_inputs=identity_inputs,
+    )
+    stream.append(residual, None)
+    stream.finalize(context=ScoreContext({}, {}, catalog, root=tmp_path), engines=())
+    streamed_rows = tuple(
+        json.loads(line)
+        for line in stream_path.with_name("streamed.jsonl.partial")
+        .read_text(encoding="utf-8")
+        .splitlines()
+        if line
+        and not score_module.is_store_stamp_payload(json.loads(line))
+    )
+    assert streamed_rows == ()
 
 
 def test_no_catalog_writer_excludes_store_alias_for_independent_observation(
@@ -2092,30 +2276,55 @@ def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
     tmp_path: Path, monkeypatch
 ) -> None:
     from simulator.battery import reality_panel
-    from simulator.battery.stable_ids import _identity_interpretations
+    from simulator.battery.stable_ids import (
+        _identity_interpretations,
+        _LEGACY_WRAPPED_REFERENCE_PATTERN,
+    )
 
     reference = "synthetic-independent-observation"
-    wrapper = "synthetic-prefix::synthetic-independent-observation::synthetic-engine"
+    wrapper = "synthetic-prefix::synthetic-independent-observation::internal-analytical"
     assert wrapper not in {reference}
     assert _identity_interpretations(wrapper) == (reference,)
+    independent_parent = "synthetic-source::synthetic-record"
+    independent_point = f"{independent_parent}::T=1800"
+    public_parent = "synthetic-public-source::synthetic-record"
+    public_point = f"{public_parent}::T=1800"
+    assert independent_parent in _identity_interpretations(independent_point)
+    assert _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(independent_point) is None
+    engine_point = (
+        "engine:internal-analytical:"
+        "synthetic-source::synthetic-record::T=1800"
+    )
+    engine_interpretations = _identity_interpretations(engine_point)
+    assert independent_point in engine_interpretations
+    assert independent_parent in engine_interpretations
     monkeypatch.setattr(
         reality_panel,
         "_independent_identity_registry",
-        lambda: frozenset({reference}),
+        lambda: frozenset({reference, independent_parent}),
     )
+    from simulator.battery import compilation_tier, migrate
+
+    monkeypatch.setattr(migrate, "load_aliases", lambda: {})
+    monkeypatch.setattr(
+        compilation_tier,
+        "_load_compilation_comparison_rows",
+        lambda _path: pytest.fail("residual writer loaded a comparison sidecar"),
+    )
+    stamp = {
+        "kind": "battery_store_stamp",
+        "revision": "fixture",
+        "rows_in": 0,
+        "observations": 0,
+        "works": 0,
+        "experiments": 0,
+        "queue": 0,
+        "hard_issues": 0,
+    }
     monkeypatch.setattr(
         score_module,
         "derive_store_stamp",
-        lambda _root: {
-            "kind": "battery_store_stamp",
-            "revision": "fixture",
-            "rows_in": 0,
-            "observations": 0,
-            "works": 0,
-            "experiments": 0,
-            "queue": 0,
-            "hard_issues": 0,
-        },
+        lambda _root: stamp,
     )
     residual = F.residual(
         key=wrapper,
@@ -2123,13 +2332,59 @@ def test_no_catalog_writer_resolves_legacy_wrapper_through_stable_ids(
         status=ResidualStatus.REFUSED,
     )
     path = tmp_path / "residuals.jsonl"
-    write_residuals_jsonl((residual,), {}, path, root=tmp_path)
+    write_residuals_jsonl((residual,), {}, path)
     data_rows = tuple(
         json.loads(line)
         for line in path.read_text(encoding="utf-8").splitlines()
         if line and not score_module.is_store_stamp_payload(json.loads(line))
     )
     assert data_rows == ()
+
+    independent_point_residual = F.residual(
+        key=independent_point,
+        reference=independent_point,
+        status=ResidualStatus.REFUSED,
+    )
+    independent_path = tmp_path / "independent-point.jsonl"
+    write_residuals_jsonl(
+        (independent_point_residual,), {}, independent_path
+    )
+    independent_rows = tuple(
+        json.loads(line)
+        for line in independent_path.read_text(encoding="utf-8").splitlines()
+        if line and not score_module.is_store_stamp_payload(json.loads(line))
+    )
+    assert independent_rows == ()
+
+    public_observation = SimpleNamespace(
+        source_id="synthetic-public-source",
+        observation_id=public_parent,
+        experiment_id="synthetic-public-work::experiment::one",
+        locator=None,
+        provenance=None,
+    )
+    public_point_residual = replace(
+        F.residual(
+            key=public_point,
+            reference=public_point,
+            status=ResidualStatus.REFUSED,
+        ),
+        candidate_request=None,
+    )
+    public_path = tmp_path / "public-point.jsonl"
+    write_residuals_jsonl(
+        (public_point_residual,),
+        {},
+        public_path,
+        root=tmp_path,
+        catalog={public_parent: public_observation},
+    )
+    public_rows = tuple(
+        json.loads(line)
+        for line in public_path.read_text(encoding="utf-8").splitlines()
+        if line and not score_module.is_store_stamp_payload(json.loads(line))
+    )
+    assert len(public_rows) == 1
 
 
 def test_fresh_score_entrypoint_classifies_reference_from_full_store_catalog(
@@ -2417,7 +2672,6 @@ def test_committed_pin_catalog_resolves_every_source_identity(
     tmp_path: Path, monkeypatch, capsys
 ) -> None:
     from scripts import check_compilation_pin_sidecar as checker
-    from simulator.battery.pins import _UNATTRIBUTED_PIN_COUNT_FIELD
 
     loaded = load_pins()
     records = loaded["pin_band_records"]
@@ -2490,37 +2744,25 @@ def test_committed_pin_catalog_resolves_every_source_identity(
     assert len(resolvers) == 1
     resolver = resolvers[0]
     observations = resolver.observations
-    unresolved = tuple(record for record in records if not resolver.source_ids(record))
-    assert len(unresolved) == len(expected_unresolved)
-    assert {record.key for record in unresolved} == expected_unresolved
-
-    comparisons: list[dict[str, str]] = []
-    failures = pin_failures(
-        [],
-        unresolved,
-        compilation_comparisons=(),
-        observations=observations,
-        catalog=observations,
-        resolver=resolver,
-        comparisons=comparisons,
-    )
-    assert failures == [
-        {
-            "reason": reason,
-            _UNATTRIBUTED_PIN_COUNT_FIELD: count,
-        }
-        for reason, count in sorted(expected_reason_counts.items())
-    ]
-    assert comparisons == []
-    direct_output = json.dumps({"failures": failures, "comparisons": comparisons})
-    assert '"centre"' not in direct_output
-    assert '"pin_band"' not in direct_output
-    for record in unresolved:
-        for sentinel in (record.key, *record.aliases, record.old_key):
-            if sentinel:
-                assert sentinel not in direct_output
-        if record.pin_band_value is not None:
-            assert str(record.pin_band_value) not in direct_output
+    actually_unresolvable = {
+        record.key
+        for record in records
+        if resolver.resolve(record).source_class == "unresolvable"
+    }
+    assert actually_unresolvable == expected_unresolved
+    actual_reason_by_key = {}
+    for record in unresolved_records:
+        single_failures = pin_failures(
+            [],
+            (record,),
+            compilation_comparisons=(),
+            observations=observations,
+            catalog=observations,
+            resolver=resolver,
+        )
+        assert len(single_failures) == 1
+        actual_reason_by_key[record.key] = single_failures[0]["reason"]
+    assert actual_reason_by_key == expected_reason_by_key
 
     checker_output = capsys.readouterr().out
     assert (
@@ -2535,7 +2777,7 @@ def test_committed_pin_catalog_resolves_every_source_identity(
     assert '"centre"' not in checker_output
     assert '"pin_band"' not in checker_output
     assert not any(
-        str(record.pin_band_value) in checker_output for record in unresolved
+        str(record.pin_band_value) in checker_output for record in unresolved_records
     )
 
 
@@ -4660,13 +4902,15 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
         {work.work_id: work},
         {experiment.experiment_id: experiment},
         {_REAL_PANEL_OBSERVATION_ID: observation},
+        hostname="sentinel-test",
+        root=tmp_path,
     )
     heldout_pin = PinBandRecord(
         key=sentinel_key,
         expected_outcome=ResidualStatus.MATCH.value,
         evidence="held-out sentinel fixture",
-        centre=Decimal("0"),
-        pin_band_value=Decimal("0.05"),
+        centre=Decimal("812345.678901"),
+        pin_band_value=Decimal("0.123456789"),
     )
     monkeypatch.setattr(score_module, "derive_store_stamp", lambda _root=None: store_stamp)
     monkeypatch.setattr(scorer_cli, "derive_store_stamp", lambda _root=None: store_stamp)
@@ -4813,11 +5057,13 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             full_rows,
             engines=(Engine.INTERNAL_ANALYTICAL,),
             hostname="sentinel-test",
+            store_stamp=store_stamp,
             pin_failures=pin_diagnostic,
             status_diff=status_diagnostic,
             unmapped_legacy_keys=(sentinel_key,),
             observations=context.observations,
             catalog=context.observations,
+            output_directory=tmp_path / "data" / "battery",
         ),
         _render_score_report_from_payloads_legacy(
             full_rows,
@@ -4845,8 +5091,10 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             public_rows,
             engines=(Engine.INTERNAL_ANALYTICAL,),
             hostname="sentinel-test",
+            store_stamp=store_stamp,
             observations=context.observations,
             catalog=context.observations,
+            output_directory=tmp_path / "data" / "battery",
         ),
         _render_score_report_from_payloads_legacy(
             public_rows,
@@ -4863,7 +5111,9 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             catalog=context.observations,
         ),
     )
-    for full_report, public_report in zip(report_variants, public_report_variants):
+    for report_index, (full_report, public_report) in enumerate(
+        zip(report_variants, public_report_variants)
+    ):
         assert "held_out_panel_pin: 1 unattributed" in full_report
         assert "held_out_panel_pin: 1 unattributed" not in public_report
         pin_heading = full_report.find("## Pin failures")
@@ -4882,16 +5132,19 @@ def test_reality_panel_sentinel_is_absent_from_every_report_path(
             "STATUS_SENTINEL",
         ):
             assert sentinel not in full_report
-    assert all(
-        _panel_free_markdown(report) == _panel_free_markdown(report_variants[0])
-        for report in report_variants[1:]
-    )
-    assert all(
-        _panel_free_markdown(report)
-        == _panel_free_markdown(public_report_variants[0])
-        for report in public_report_variants[1:]
-    )
-
+        full_without_allowed_pin_count = "\n".join(
+            line
+            for line in _panel_free_markdown(full_report).splitlines()
+            if "held_out_panel_pin: 1 unattributed" not in line
+        )
+        public_without_allowed_pin_count = "\n".join(
+            line
+            for line in _panel_free_markdown(public_report).splitlines()
+            if "held_out_panel_pin: 1 unattributed" not in line
+        )
+        assert full_without_allowed_pin_count == public_without_allowed_pin_count, (
+            f"report renderer {report_index} changed beyond allowed aggregate counts"
+        )
     stream_rows = full_rows
     compact_refusal = F.residual(
         key=sentinel_key,

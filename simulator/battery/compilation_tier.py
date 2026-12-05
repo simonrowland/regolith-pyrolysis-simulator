@@ -4651,6 +4651,16 @@ def _load_compilation_comparison_rows(path: Path) -> tuple[dict[str, object], ..
     return tuple(iter_compilation_comparisons_jsonl(path))
 
 
+def _load_battery_compilation_comparisons(
+    battery_directory: Path,
+) -> tuple[dict[str, object], ...]:
+    """Load the comparison sidecar owned by one battery output directory."""
+
+    return _load_compilation_comparison_rows(
+        battery_directory / "compilation-comparisons.jsonl"
+    )
+
+
 def _iter_compilation_comparisons_jsonl(
     lines: Iterable[str | bytes],
 ) -> Iterable[dict[str, object]]:

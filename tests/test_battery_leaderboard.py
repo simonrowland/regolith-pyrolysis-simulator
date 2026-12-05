@@ -88,6 +88,35 @@ def _write_archive(path: Path, rows: list[dict[str, object]]) -> None:
         archive.add(residuals, arcname="data/battery/residuals.jsonl")
 
 
+def _patch_archive_catalog(monkeypatch, rows: list[dict[str, object]]) -> None:
+    from simulator.battery.reality_panel import (
+        _build_identity_resolver,
+        _observation_source_index,
+    )
+
+    catalog = {}
+    for row in rows:
+        reference = row.get("reference")
+        candidate = row.get("candidate_observation")
+        if not isinstance(reference, str) or not isinstance(candidate, dict):
+            continue
+        catalog[reference] = {
+            "observation_id": reference,
+            "source_id": candidate.get("source_id"),
+            "experiment_id": candidate.get("experiment_id"),
+        }
+    resolver = _build_identity_resolver(
+        catalog,
+        comparison_rows=(),
+        identity_index=_observation_source_index(catalog),
+    )
+    monkeypatch.setattr(
+        leaderboard_module,
+        "_default_panel_identity_resolver",
+        lambda **_kwargs: resolver,
+    )
+
+
 def _hero_report() -> dict[str, object]:
     return {
         "run_metadata": {
@@ -182,7 +211,9 @@ def test_rows_rank_page_and_filter_by_engine_and_feedstock() -> None:
     assert "au" in [row["observation_id"] for row in all_feedstocks["rows"]]
 
 
-def test_explicit_temperature_bounds_and_flag_spelling(tmp_path: Path) -> None:
+def test_explicit_temperature_bounds_and_flag_spelling(
+    tmp_path: Path, monkeypatch
+) -> None:
     hot = _residual("fe-hot", temperature_K=1300.0)
     duplicate_flags = _residual("fe-flags")
     duplicate_flags["notices"] = [{"kind": "unverified-apparatus"}]
@@ -210,6 +241,7 @@ def test_explicit_temperature_bounds_and_flag_spelling(tmp_path: Path) -> None:
 
     archive = tmp_path / "bounds.tgz"
     _write_archive(archive, rows)
+    _patch_archive_catalog(monkeypatch, rows)
     output = tmp_path / "bounded.json"
     assert leaderboard_module.main(
         [
@@ -374,7 +406,7 @@ def test_preserved_uapp_band_stays_out_of_unflagged_group_rms(
 
 
 def test_speciesless_refusals_count_and_are_marked_unattributed(
-    tmp_path: Path,
+    tmp_path: Path, monkeypatch
 ) -> None:
     rows = [
         _residual("fe-good", engine="openimcc"),
@@ -402,6 +434,7 @@ def test_speciesless_refusals_count_and_are_marked_unattributed(
 
     archive = tmp_path / "speciesless-refusal.tgz"
     _write_archive(archive, rows)
+    _patch_archive_catalog(monkeypatch, rows)
     output = tmp_path / "filtered.md"
     assert leaderboard_module.main(
         [
@@ -427,7 +460,9 @@ def test_speciesless_refusals_count_and_are_marked_unattributed(
     assert "Unattributed to selected rail/species filters: openimcc/unknown=1." in markdown
 
 
-def test_archive_run_report_and_versioned_json_markdown_and_csv(tmp_path: Path) -> None:
+def test_archive_run_report_and_versioned_json_markdown_and_csv(
+    tmp_path: Path, monkeypatch
+) -> None:
     rows = [
         _residual(
             "fe-in-envelope",
@@ -472,6 +507,7 @@ def test_archive_run_report_and_versioned_json_markdown_and_csv(tmp_path: Path) 
     ]
     archive = tmp_path / "synthetic-battery.tgz"
     _write_archive(archive, rows)
+    _patch_archive_catalog(monkeypatch, rows)
     run_path = tmp_path / "hero-run.json"
     run_path.write_text(json.dumps(_hero_report()), encoding="utf-8")
     output = tmp_path / "leaderboard.json"

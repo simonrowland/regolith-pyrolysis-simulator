@@ -332,11 +332,12 @@ def _pin_live_residual(row: Residual | Mapping[str, object]) -> _PinLiveResidual
             return None
         status = ResidualStatus(str(row.get("status") or ""))
         numeric = row.get("numeric")
-        value = (
-            as_decimal(numeric["value"])
-            if isinstance(numeric, Mapping) and numeric.get("value") is not None
-            else None
-        )
+        value = None
+        if isinstance(numeric, Mapping) and numeric.get("value") is not None:
+            try:
+                value = as_decimal(numeric["value"])
+            except (ArithmeticError, TypeError, ValueError):
+                pass
         request = row.get("candidate_request")
         quantity_fallback = None
         engine_fallback = None
@@ -931,9 +932,13 @@ def _pin_failures_from_live(
             continue
         if (
             catalog is not None
-            and (source_class == "unresolvable" or matched_class == "unresolvable")
+            and (
+                source_class == "unresolvable"
+                or matched_class == "unresolvable"
+            )
         ) or (
             catalog is None
+            and not observations
             and matched_row is None
             and source_class == "unresolvable"
         ):
@@ -943,19 +948,33 @@ def _pin_failures_from_live(
         visible_failures.append(failure)
 
     if comparisons is not None:
-        comparisons.extend(
-            comparison
-            for comparison, record, reference, matched_row in matched_comparisons
-            if identity_resolver.source_class(
+        for comparison, record, reference, matched_row in matched_comparisons:
+            pin_resolution = identity_resolver.resolve(
                 {
                     "key": record.key,
                     "aliases": record.aliases,
                     "old_key": record.old_key,
                     "reference": reference,
                 }
-            ) == "public"
-            and identity_resolver.source_class(matched_row) == "public"
-        )
+            )
+            comparison_resolution = identity_resolver.resolve(matched_row)
+            if (
+                pin_resolution.source_class == "held-out"
+                or comparison_resolution.source_class == "held-out"
+            ):
+                continue
+            if catalog is not None and (
+                pin_resolution.source_class == "unresolvable"
+                or comparison_resolution.source_class == "unresolvable"
+            ):
+                reason = (
+                    "unbanded_comparison"
+                    if comparison.get("within_pin_band") not in {"true", "false"}
+                    else "unresolved_pin_comparison"
+                )
+                counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
+                continue
+            comparisons.append(comparison)
 
     visible_failures.extend(
         {
