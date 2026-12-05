@@ -6080,12 +6080,12 @@ def test_unknown_method_prices_residual_with_w1_notice_on_each_gated_rail(
     assert notice.band is None
 
     expected, reason, _detail = score_mod.populate_numeric(
-        quantity=reference.identity.quantity,
+        quantity=quantity_token(reference.identity),
         candidate=prediction.value,
         reference=reference.value.point,
         source_relation=residual.source_relation,
         operation_override=score_mod._residual_metric_operation(
-            reference.identity.quantity, reference
+            quantity_token(reference.identity), reference
         ),
     )
     assert reason is None
