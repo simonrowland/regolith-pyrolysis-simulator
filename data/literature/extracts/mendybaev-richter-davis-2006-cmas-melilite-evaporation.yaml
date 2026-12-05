@@ -1,0 +1,282 @@
+schema_version: literature_extract.v1
+source_id: mendybaev-richter-davis-2006-cmas-melilite-evaporation
+source:
+  citation: >-
+    Mendybaev, R. A., Richter, F. M., and Davis, A. M. (2006). Crystallization of
+    melilite from CMAS-liquids and the formation of the melilite mantle of Type B1
+    CAIs: Experimental simulations. Geochimica et Cosmochimica Acta 70, 2622-2642.
+  doi: 10.1016/j.gca.2006.02.018
+  url: https://doi.org/10.1016/j.gca.2006.02.018
+  year: 2006
+  title_as_published: 'Crystallization of melilite from CMAS-liquids and the formation of the melilite mantle of Type B1 CAIs: Experimental simulations'
+  corpus_asset: raw/mendybaev-richter-davis-2006-cmas-melilite-evaporation/mendybaev-richter-davis-2006-cmas-melilite-evaporation.pdf
+  corpus_sha256: e2f172a8977aff5c688ca8d441867f222128e68587c45420ab1561d39d7a8feb
+extraction:
+  method: >-
+    Manual transcription of Tables 1-6, checked against rendered PDF pages 3, 5, 8,
+    11, 13, and 14 (printed pages 2624, 2626, 2629, 2632, 2634, and 2635). Every
+    table row is retained in its printed order; blank cells remain blank and are
+    not changed to zero. Figure 5's fitted equation and Figure 6's caption values
+    are retained as printed text. Plotted curves and map pixels were not digitized:
+    no independent second read was completed for those figure-only values. The
+    shared evaporation protocol's pressure is retained from Section 2.2 as
+    printed (1 atm); the preceding methods text also describes the furnace as
+    1-bar, and the paper gives no run-specific pressure.
+  date: '2026-12-05'
+  worker: w1205t2028e
+review_status: draft
+fidelity_samples:
+  - path: species.CMAS_melts.observations[mendybaev_2006_table5_dt1_evaporation_runs].values.points[0]
+    value: ['DT1-5L', '1473', '', '', '1.0', 'H2', '5', '16', 'gl + sp + mel', 'Mel rim', 'Ak5-10', '']
+    note: Table 5 first isothermal run, preserving its printed duration and row values.
+    locator: {page: 13, published_page: 2634, pdf_page_index: 12, table: '5', row: DT1-5L}
+  - path: species.CMAS_melts.observations[mendybaev_2006_table6_dt1_short_isothermal_runs].values.points[0]
+    value: ['DT1-5A', '1422', '0.5', 'H2', '5', '4', 'gl + sp', '8.0-9.5']
+    note: Table 6 first short isothermal run, preserving its printed duration and row values.
+    locator: {page: 14, published_page: 2635, pdf_page_index: 13, table: '6', row: DT1-5A}
+species:
+  CMAS_melts:
+    observations:
+      - observation_id: mendybaev_2006_table5_dt1_evaporation_runs
+        type: mass_loss
+        locator: {page: 13, published_page: 2634, pdf_page_index: 12, table: '5', row: 'all DT1 evaporation runs'}
+        phase: condensed_melt
+        units: percent weight loss
+        values:
+          quantity: percent_weight_loss
+          method_class: measured_direct
+          temperature_basis: degrees Celsius as printed
+          run_duration_basis: hours as printed
+          gas_flow_basis: cm s^-1 as printed
+          shared_run_conditions:
+            total_pressure_as_published: '1 atm (Section 2.2); the preceding methods text says 1-bar gas-mixing vertical tube furnace'
+            run_specific_pressure: unstated
+            locator: {page: 3, published_page: 2624, pdf_page_index: 2, section: '2.2 Experimental protocol'}
+          points:
+            - ['DT1-5L', '1473', '', '', '1.0', 'H2', '5', '16', 'gl + sp + mel', 'Mel rim', 'Ak5-10', '']
+            - ['DT1-4OO', '1422', '', '', '2.0', 'H2', '5', '12', 'gl + sp + mel', 'Mel rim', '', '']
+            - ['DT1-4FFᵃ', '1422', '', '', '15.2', 'H2', '5', '18', 'gl + sp + mel + gros', 'Mel rim', 'Ak5-24 (11±3)', '']
+            - ['DT1-4GGᵃ', '1422', '', '', '22.0', 'H2', '5', '18', 'gl + sp + mel + gross + hib', 'Mel rim', 'Ak4-22 (8±4)', '']
+            - ['DT1-4I', '1382', '', '', '6.8', 'H2', '5', '8', 'gl + sp + mel', 'Incomp. mel rim', 'Ak18-24', '']
+            - ['DT1-4Kᵃ', '1382', '', '', '17.8', 'H2', '5', '10', 'gl + sp + mel', 'Mel rim', 'Ak13-26 (19±3)', 'sp Mg0.52Al2.32O4']
+            - ['DT1-4P', '1373', '', '', '2.0', 'H2', '5', '9', 'gl + sp + mel', 'Mel rim', '', '']
+            - ['DT1-4Eᵃ', '1351', '', '', '8.3', 'H2', '5', '6', 'gl + sp + mel', 'Mel rim', 'Ak22-44 (30±6)', 'sp Mg0.84Al2.11O4']
+            - ['DT1-4G', '1351', '', '', '24.6', 'H2', '5', '10', 'gl + sp + mel', 'Mel rim', 'Ak21-29', '']
+            - ['DT1-4J', '1348', '', '', '34.8', 'H2', '5', '8', 'gl + sp + mel', 'Incomp. mel rim', 'Ak22-29', '']
+            - ['DT1-5O', '1472', '', '', '2.3', 'IW-8', '5', '24', 'gl + sp + mel', 'Mel rim', 'Ak2-6', '']
+            - ['DT1-4Tᵃ', '1385', '', '', '18.6', 'IW-6', '1', '13', 'gl + sp + mel', 'Incomp. mel rim', 'Ak10-23', 'sp Mg0.95Al2.03O4']
+            - ['DT1-4HHᵃ', '1421', '1265', '10', '15.6', 'H2', '5', '16', 'gl + sp + mel + grossite?', 'Mel rim', 'Ak8-34 (13±3)', '']
+            - ['DT1-4Lᵃ', '1380', '1249', '10', '13.1', 'H2', '5', '6', 'gl + sp + mel', 'Mel rim', 'Ak35-62 (45±3, 60±4)', 'sp Mg0.96Al2.03O4']
+            - ['DT1-4Oᵃ', '1380', '1278', '5', '20.4', 'H2', '5', '9', 'gl + sp + mel', 'Mel rim', 'Ak19-43 (23±2)', 'sp Mg0.95Al2.03O4']
+            - ['DT1-4Sᵃ', '1380', '1135', '5', '49.0', 'H2', '5', '10', 'sp + mel + px + an + hib', 'Mel rim', 'Ak10-76 (21±3, 69±5)', 'sp Mg0.86Al2.09O4']
+            - ['DT1-4Qᵃ', '1380', '1128', '5', '50.4', 'H2', '5', '9', 'sp + mel + px + an', 'Mel rim', 'Ak20-90 (25±2, 58±10, 87±3)', 'sp Mg0.94Al2.04O4']
+            - ['DT1-4Rᵃ', '1380', '1250', '2', '65.0', 'H2', '5', '10', 'gl + sp + mel + an + hib', 'Mel rim', 'Ak9-77', 'sp Mg0.86Al2.09O4']
+            - ['DT1-5M', '1470', '1430', '5', '8.6', 'IW-6', '1', '16', 'gl + sp + mel', 'Mel rim', 'Ak5-8', '']
+            - ['DT1-5Cᵃ', '1470', '1258', '5', '42.4', 'IW-6', '5', '22', 'gl + sp + mel + an', 'Mel rim', 'Ak2-42 (6±3, 15±5)', '']
+            - ['DT1-4KK', '1425', '1232', '5', '38.4', 'IW-6', '1', '12', 'gl + sp + mel + an', 'Incomp. mel rim?', '', '']
+            - ['DT1-4LL', '1425', '1251', '5', '34.0', 'IW-6', '5', '12', 'gl + sp + mel', 'Incomp. mel rim?', '', '']
+            - ['DT1-4Wᵃ', '1383', '1152', '5', '45.6', 'IW-6', '1', '13', 'sp + mel + px + an', 'Mel rim', 'Ak27-76 (46±3, 70±6)', 'sp Mg0.95Al2.03O4']
+            - ['DT1-4Xᵃ', '1383', '1156', '2', '112.0', 'IW-6', '', '7', 'sp + mel + px + an', 'Incomp. mel rim?', 'Ak28-91', 'sp Mg0.95Al2.03O4']
+            - ['DT1-4BB', '1377', '1248', '2', '65.5', 'IW-6', '1', '12', 'gl + sp + mel', 'Incomp. mel rim', '', '']
+            - ['DT1-4CC', '1375', '1237', '5', '28.0', 'IW-6', '1', '25', 'gl + sp + mel', 'B2-like?', '', '']
+            - ['DT1-4Z', '1375', '1228', '10', '14.7', 'IW-6', '1', '2', 'gl + sp + mel', 'B2-like', '', '']
+            - ['DT1-5R', '1471', '1182', '25', '11.6', 'IW-5', '1', '7', '', 'dendritic', '', '']
+            - ['DT1-4JJ', '1425', '1229', '5', '39.0', 'IW-5', '1', '8', 'gl + sp + mel', 'B2-like', '', '']
+            - ['DT1-5Q', '1425', '1228', '10', '19.4', 'IW-5', '1', '5', 'gl + sp + mel', 'B2-like', '', '']
+            - ['DT1-4II', '1425', '1240', '5', '37.0', 'IW-4', '1', '3', 'gl + sp + mel', 'B2-like', '', '']
+            - ['DT1-4EE', '1379', '1229', '2', '75.0', 'IW-4', '1', '2', 'gl + sp + mel', 'B2-like', '', '']
+            - ['DT1-4AA', '1384', '1211', '5', '34.6', 'IW', '1', '0', 'gl + sp + mel', 'B2-like', '', '']
+            - ['DT1-3Bᵃ', '1421', '1301', '10', '12.0', 'Air', '1', '0', 'gl + sp + mel', 'B2-like', 'Ak58-69', '']
+            - ['DT1-3Aᵃ', '1351', '1301', '10', '5.0', 'Air', '1', '0', 'gl + sp + mel', 'B2-like', 'Ak58-68', '']
+          columns_as_published: [run, initial_temperature_C, final_temperature_C, cooling_rate_C_per_h, run_duration_h, gas_composition, gas_flow_rate_cm_per_s, weight_loss_percent, phases_identified, texture, melilite_composition, notes]
+          row_groups_as_published: [isothermal_experiments, cooling_experiments]
+          footnotes:
+            a: Detailed X-ray maps of selected area were obtained.
+            b: Melilite composition ranges are from detailed X-ray maps; parenthesized peaks have errors equal to the half-height width of the Ak histograms.
+      - observation_id: mendybaev_2006_table6_dt1_short_isothermal_runs
+        type: mass_loss
+        locator: {page: 14, published_page: 2635, pdf_page_index: 13, table: '6', row: 'all short isothermal DT1 evaporation experiments'}
+        phase: condensed_melt
+        units: percent weight loss; MgO mass percent in glass
+        values:
+          quantity: short_duration_evaporation_results
+          method_class: measured_direct
+          temperature_basis: degrees Celsius as printed
+          run_duration_basis: hours as printed
+          gas_flow_basis: cm s^-1 as printed
+          shared_run_conditions:
+            total_pressure_as_published: '1 atm (Section 2.2); the preceding methods text says 1-bar gas-mixing vertical tube furnace'
+            run_specific_pressure: unstated
+            locator: {page: 3, published_page: 2624, pdf_page_index: 2, section: '2.2 Experimental protocol'}
+          points:
+            - ['DT1-5A', '1422', '0.5', 'H2', '5', '4', 'gl + sp', '8.0-9.5']
+            - ['DT1-5I', '1422', '1.0', 'H2', '5', '11', 'gl + sp', '6.5-6.8']
+            - ['DT1-5B', '1425', '0.5', 'IW-8', '5', '2', 'gl + sp', '9.5-10']
+            - ['DT1-5J', '1425', '2.1', 'IW-8', '5', '7', 'gl + sp', '8.0-8.8']
+            - ['DT1-5S', '1425', '3.1', 'IW-7', '5', '4', 'gl + sp', '8.0-9.0']
+            - ['DT1-6H', '1414', '3.0', 'IW-7', '5', '19', 'gl + sp', '9.0-10.1']
+            - ['DT1-6P', '1375', '1.0', 'IW-7', '5', '1', 'gl + sp', '10.0-10.7']
+            - ['DT1-6J', '1375', '1.0', 'IW-7', '5', '1', 'gl + sp', '10.2-10.7']
+            - ['DT1-6Q', '1375', '2.0', 'IW-7', '5', '1', 'gl + sp', '9.9-10.7']
+            - ['DT1-6R', '1375', '2.0', 'IW-7', '1', '1', 'gl + sp', '9.9-10.5']
+            - ['DT1-6M', '1375', '2.5', 'IW-7', '5', '1', 'gl + sp', '9.7-10.5']
+            - ['DT1-5K', '1475', '2.0', 'IW-6', '5', '10', 'gl + sp', '7.0-7.9']
+            - ['DT1-5N', '1475', '2.7', 'IW-6', '1', '13', 'gl + sp', '5.6-6.5']
+            - ['DT1-4NN', '1425', '2.0', 'IW-6', '1', '3', 'gl + sp', '~9.5']
+            - ['DT1-6D', '1425', '3.0', 'IW-6', '1', '1', 'gl + sp', '9.6-10.8']
+            - ['DT1-5E', '1425', '2.0', 'IW-6', '5', '4', 'gl + sp', '~9.0']
+            - ['DT1-5Uᵃ', '1377', '5.1', 'IW-6', '5', '1', 'gl + sp', '10.2-10.8']
+            - ['DT1-4MM', '1425', '0.5', 'IW-5', '1', '1', 'gl + sp', '~10.7']
+          columns_as_published: [run, temperature_C, run_duration_h, gas_composition, gas_flow_rate_cm_per_s, weight_loss_percent, phases_identified, MgO_in_glass_wt_percent]
+          footnotes:
+            a: Detailed X-ray maps of selected area were obtained.
+    context:
+      - observation_id: mendybaev_2006_table1_starting_compositions
+        type: table_context
+        locator: {page: 3, published_page: 2624, pdf_page_index: 2, table: '1', rows: 'CAIB-R, DT1, DT2'}
+        units: wt% as printed
+        values:
+          quantity: starting_material_compositions
+          basis_as_published: wt%
+          columns_as_published: [composition, CaO, MgO, Al2O3, SiO2]
+          rows:
+            - ['CAIB-R', '30.4', '9.6', '28.6', '31.4']
+            - ['DT1', '25.7', '13.5', '30.2', '30.6']
+            - ['DT2', '27.0', '11.7', '33.0', '28.3']
+      - observation_id: mendybaev_2006_table2_caib_crystallization
+        type: table_context
+        locator: {page: 5, published_page: 2626, pdf_page_index: 4, table: '2', rows: 'all CAIB crystallization experiments'}
+        units: degrees Celsius, hours, vol%, melilite composition as printed
+        values:
+          quantity: crystallization_conditions_and_results
+          columns_as_published: [run, temperature_C, duration_h, phases_identified, melilite_composition, glass_vol_percent, spinel_vol_percent, melilite_vol_percent, notes]
+          rows:
+            - ['CAIB-R2', '1436', '19.0', 'gl + sp', '', '', '', '', '']
+            - ['CAIB-R16', '1418', '26.9', 'gl + sp', '', '', '', '', '3 h at 1433 C, cooled at 10 C/h to 1418 C, held 26.9 h']
+            - ['CAIB-R15', '1411', '45.8', 'gl + sp', '', '', '', '', '']
+            - ['CAIB-R4', '1410', '16.8', 'gl + sp + mel', 'Ak19±3', '', '', '5', '']
+            - ['CAIB-R14', '1400', '23.0', 'gl + spᶜ', '', '', '', '', '3 h at 1435 C, cooled at 10 C/h to 1400 C, held 23.0 h']
+            - ['CAIB-R18', '1394', '43.0', 'gl + sp + mel', 'Ak21±3', '', '', '3', '3 h at 1433 C, cooled at 10 C/h to 1394 C, held 43.0 h']
+            - ['CAIB-R17', '1360', '47.8', 'gl + sp + mel', 'Ak23±3', '', '', '10', '']
+            - ['CAIB-R11', '1351', '27.6', 'gl + sp + mel', 'Ak25±2', '', '', '16', '']
+            - ['CAIB-R7', '1336', '23.8', 'gl + sp + mel', 'Ak27±2', '', '', '13', '']
+            - ['CAIB-R1ᵈ', '1310', '18.8', 'gl + sp + mel', 'Ak28±2', '', '', '21', '']
+            - ['CAIB-R3ᵈ', '1309', '20.9', 'gl + sp + mel', 'Ak29±1', '', '', '20', '3 h at 1000 C, heated at 400 C/h to 1309 C, held 20.9 h']
+            - ['CAIB-R6', '1306', '28.6', 'gl + sp + mel', 'Ak27±4; Ak36±4ᵉ; average Ak32±8', '', '', '35', '5 h at 1430 C, cooled at 10 C/h to 1306 C, held 28.6 h']
+            - ['CAIB-R10', '1299', '27.9', 'gl + sp + mel', 'Ak33±3', '', '', '15', '']
+            - ['CAIB-R8', '1275', '42.0', 'gl + sp + mel', 'Ak35±5', '', '', '23', '']
+            - ['CAIB-R9', '1245', '41.7', 'gl + sp + mel', 'Ak36±9', '', '', '34', 'Quenched in air']
+            - ['CAIB-R12', '1226', '138.0', 'sp + mel + an', 'Ak27-80 (31±4)ᶠ', '', '', '28', 'Quenched in air']
+            - ['CAIB-R13', '1195', '160.6', 'sp + mel + an', 'Ak24-86 (31±3)ᶠ', '', '', '24', '']
+          footnotes:
+            a: Average melilite compositions with 1 sigma standard deviation from central parts of at least 40 grains; CAIB-R18 and CAIB-R6 averages came from detailed X-ray maps.
+            b: Samples were brought directly into the furnace hot spot at the temperature of interest unless noted.
+            c: Melilite may not have appeared in the polished section because it missed the small number of crystals present.
+            d: CAIB-R1 and CAIB-R3 had similar texture and melilite compositions despite different thermal histories; the authors discuss insufficient growth time or re-equilibration of low-temperature seeds.
+            e: Bimodal distribution of melilite compositions.
+            f: Wide melilite-composition range with a distinct peak shown in parentheses.
+      - observation_id: mendybaev_2006_table3_dt1_crystallization
+        type: table_context
+        locator: {page: 8, published_page: 2629, pdf_page_index: 7, table: '3', rows: 'all DT1 crystallization experiments'}
+        units: degrees Celsius, hours, vol%, melilite composition as printed
+        values:
+          quantity: crystallization_conditions_and_results
+          columns_as_published: [run, temperature_C, duration_h, phases_identified, melilite_composition, glass_vol_percent, spinel_vol_percent, melilite_vol_percent, notes]
+          rows:
+            - ['DT1-1PP', '1646', '1.2', 'gl', '', '', '', '', 'Quenched in air']
+            - ['DT1-1(c)', '1594', '11', 'gl + sp', '', '', '', '', 'Quenched in air']
+            - ['DT1-1F', '1577', '19.5', 'gl + sp', '', '95', '5', '', '']
+            - ['DT1-1D', '1560', '13.6', 'gl + sp', '', '93', '7', '', '']
+            - ['DT1-1A', '1526', '16.7', 'gl + sp', '', '92', '8', '', '']
+            - ['DT1-1B', '1477', '14.7', 'gl + sp', '', '86', '14ᶜ', '', '5 h at 1526 C, cooled to 1477 C at 400 C/h']
+            - ['DT1-1_Ir8', '1473', '16.5', 'gl + sp', '', '86', '14ᶜ', '', '5 h at 1526 C, cooled to 1473 C at 100 C/h; IW; quenched in air']
+            - ['DT1-1_Pt3', '1461', '22.0', 'gl + sp', '', '85', '15ᶜ', '', '5 h at 1526 C, cooled to 1461 C at 65 C/h; quenched in air']
+            - ['DT1-1P', '1454', '27.2', 'gl + sp', '', '85', '15', '', '']
+            - ['DT1-1_Ir6', '1447', '42.0', 'gl + sp', '', '86', '14ᶜ', '', '3 h at 1526 C, cooled to 1447 C at 100 C/h; IW; quenched in air']
+            - ['DT1-1_Pt4', '1436', '15.5', 'gl + sp', '', '86', '14ᶜ', '', '5 h at 1526 C, cooled to 1436 C at 90 C/h; quenched in air']
+            - ['DT1-1O', '1431', '22.7', 'gl + sp', '', '', '', '', '']
+            - ['DT1-1C', '1428', '23.4', 'gl + sp', '', '', '', '', '5 h at 1514 C, cooled to 1428 C at 70 C/h']
+            - ['DT1-1E', '1427', '32', 'gl + sp', '', '', '', '', '5 h at 1526 C, cooled to 1427 C at 400 C/h']
+            - ['DT1-1Y', '1411', '74.8', 'gl + sp', '', '86', '14', '', '']
+            - ['DT1-1U', '1401', '40.3', 'gl + sp', '', '84', '16', '', '']
+            - ['DT1-1N', '1380', '33.6', 'gl + sp', '', '', '', '', '']
+            - ['DT1-1G', '1379', '21.7', 'gl + sp', '', '', '', '', '5 h at 1526 C, cooled to 1379 C at 400 C/h']
+            - ['DT1-1W', '1350', '40.3', 'gl + sp', '', '86', '14', '', '']
+            - ['DT1-1AA', '1349', '74.0', 'gl + sp', '', '87', '17', '', '']
+            - ['DT1-1Z', '1334', '35.1', 'gl + sp', '', '85', '15', '', '']
+            - ['DT1-1H', '1333', '39.3', 'gl + sp', '', '', '', '', '5 h at 1577 C, cooled to 1333 C at 245 C/h']
+            - ['DT1-1GG', '1329', '33.1', 'gl + sp', '', '86', '14', '', '6 h at 1349 C, cooled to 1329 C at 400 C/h']
+            - ['DT1-1DD', '1327', '27.4', 'gl + sp', '', '82', '18', '', 'Quenched in air']
+            - ['DT1-1II', '1322', '32.4', 'gl + sp', '', '', '', '', '6 h at 1349 C, cooled to 1329 C at 400 C/h (note temperature retained as printed)']
+            - ['DT1-1FF', '1320', '42.2', 'gl + sp', '', '85', '15', '', 'Quenched in air']
+            - ['DT1-1CC', '1315', '38.8', 'gl + sp + mel', 'Ak57±4', '81', '17', '2', '']
+            - ['DT1-1LL', '1312', '17.1', 'gl + sp + mel', 'Ak60±2', '84', '14', '2', '6 h at 1332 C, cooled to 1312 C at 120 C/h']
+            - ['DT1-1MM', '1308', '23.7', 'gl + sp + mel', 'Ak61±3', '80', '16', '4', '6 h at 1327 C, cooled to 1308 C at 120 C/h']
+            - ['DT1-3A', '1301', '45.6', 'gl + sp + mel', 'Ak57-67', '', '', '15', '5 h at 1351 C, cooled to 1301 C at 10 C/h']
+            - ['DT1-3B', '1301', '30.0', 'gl + sp + mel', '', '', '', '', '5 h at 1420 C, cooled to 1301 C at 10 C/h']
+            - ['DT1-1BB', '1300', '48.2', 'gl + sp + mel', 'Ak58±6', '70', '15', '15', '']
+            - ['DT1-1Q', '1281', '31.9', 'gl + sp + mel', 'Ak63±6', '65', '15', '20', '']
+            - ['DT1-1S', '1258', '29.9', 'gl + sp + mel', 'Ak67±7', '', '', '19', '']
+            - ['DT1-1V', '1246', '46.7', 'gl + sp + mel', 'Ak71±5', '58', '18', '24', '']
+            - ['DT1-1KK', '1242', '62.7', 'gl + sp + mel', 'Ak69±5', '55', '20', '25', '']
+            - ['DT1-1X', '1238', '43.7', 'gl + sp + mel + an', 'Ak80±5', '', '', '29', '']
+            - ['DT1-1R', '1229', '44.2', 'gl + sp + mel + an', 'Ak70±9', '', '', '15', '']
+            - ['DT1-1T', '1210', '40.3', 'sp + mel + an + px', 'Ak49±6', '', '', '19', '']
+            - ['DT1-1JJ', '1200', '56.6', 'sp + mel + an + px', 'Ak47±6', '', '', '33', '']
+            - ['DT1-1HH', '1179', '58.6', 'sp + mel + an + px', 'Ak47±5', '', '', '39', '']
+            - ['DT1-1EE', '1149', '53.2', 'sp + mel + an + px', 'Ak47±5', '', '', '30', 'Quenched in air']
+            - ['DT1-1J', '1279', '34.3', 'gl + sp', '', '', '', '', '5 h at 1577 C, cooled to 1279 C at 295 C/h; quenched in air']
+            - ['DT1-1I', '1230', '40.0', 'gl + sp', '', '', '', '', '5 h at 1577 C, cooled to 1230 C at 245 C/h']
+            - ['DT1-1L', '1207', '34.8', 'gl + sp + mel + pxᵈ', 'Ak≈60', '', '', '', '5 h at 1578 C, cooled to 1207 C at 245 C/h']
+            - ['DT1-1K', '1157', '41.0', 'sp + mel + pxᵈ', 'Ak50-67', '', '', '', '5 h at 1578 C, cooled to 1157 C at 263 C/h']
+            - ['DT1-1M', '1124', '43.8', 'sp + mel + px + anᵈ', 'Ak55-60', '', '', '', '5 h at 1578 C, cooled to 1124 C at 297 C/h; quenched in air']
+          footnotes:
+            a: Melilite composition averages with 1 sigma standard deviation from central parts of at least 40 grains.
+            b: Samples were brought directly into the furnace hot spot at the temperature of interest unless noted.
+            c: Bimodal spinel grain size distribution, approximately 10 and 50-100 micrometres.
+            d: Dendritic melilite.
+      - observation_id: mendybaev_2006_table4_dt2_crystallization
+        type: table_context
+        locator: {page: 11, published_page: 2632, pdf_page_index: 10, table: '4', rows: 'all DT2 crystallization experiments'}
+        units: degrees Celsius, hours, vol%, melilite composition as printed
+        values:
+          quantity: crystallization_conditions_and_results
+          columns_as_published: [run, temperature_C, duration_h, phases_identified, melilite_composition, glass_vol_percent, spinel_vol_percent, melilite_vol_percent, notes]
+          rows:
+            - ['DT2-A', '1646', '1.2', 'gl', '', '100', '', '', 'Quenched in air']
+            - ['DT2-H', '1450', '22.5', 'gl + sp', '', '88', '12', '', '']
+            - ['DT2-E', '1421', '20.5', 'gl + sp', '', '82', '18', '', '']
+            - ['DT2-B', '1400', '19.5', 'gl + sp', '', '87', '13', '', 'Quenched in air']
+            - ['DT2-K', '1395', '39.5', 'gl + sp + mel', 'Ak19±2', '81', '15', '4', '']
+            - ['DT2-M', '1389', '35.5', 'gl + sp', '', '88', '12', '', 'Quenched in air']
+            - ['DT2-N', '1385', '35.4', 'gl + sp + mel', 'Ak19±2', '77', '17', '6', '']
+            - ['DT2-L', '1380', '40.6', 'gl + sp + mel', 'Ak16-49 (18±2 and 46±3)ᶜ', '84', '13', '3', 'Quenched in air']
+            - ['DT2-G', '1375', '23.0', 'gl + sp + mel', 'Ak21±3', '75', '15', '10', '']
+            - ['DT2-J', '1365', '32.8', 'gl + sp + mel', 'Ak20±2', '70', '17', '13', '']
+            - ['DT2-C', '1358', '19.5', 'gl + sp + mel', 'Ak22±3', '71', '15', '14', '']
+            - ['DT2-I', '1345', '37.0', 'gl + sp + mel', 'Ak22±2', '56', '18', '26', 'Quenched in air']
+            - ['DT2-D', '1322', '20.9', 'gl + sp + mel', 'Ak25±4', '59', '12', '29', 'Quenched in air']
+            - ['DT2-F', '1299', '64.1', 'gl + sp + mel', 'Ak28±6', '52', '16', '32', 'Quenched in air']
+          footnotes:
+            a: Melilite composition averages with 1 sigma standard deviation from central parts of at least 40 grains about 10-20 micrometres in size.
+            b: Samples were heated at 1000 C for 3 h, then raised at 300 C/h; quenched in H2O unless noted.
+            c: Wide melilite-composition range with two distinct peaks shown in parentheses.
+      - observation_id: mendybaev_2006_figure5_caption_fit
+        type: figure_caption_context
+        locator: {page: 11, published_page: 2632, pdf_page_index: 10, figure: '5', section: caption}
+        units: equation as printed
+        values:
+          quantity: fitted_melilite_crystallization_temperature_relation
+          equation_as_printed: y = 1699.7 - 606.5x + 811.5x^2 - 531.4x^3
+          x_axis_as_printed: molar (MgO+SiO2)/(Al2O3+CaO)
+          y_axis_as_printed: Temperature, C
+          note: Figure caption identifies this as a best fit through experimental data; no graph coordinates were digitized.
+      - observation_id: mendybaev_2006_figure6_caption_edge_spinel_composition
+        type: figure_caption_context
+        locator: {page: 14, published_page: 2635, pdf_page_index: 13, figure: '6', section: caption}
+        units: wt% as printed
+        values:
+          quantity: edge_spinel_composition_limits
+          MgO_as_printed: 'as low as 16 wt%'
+          Al2O3_as_printed: 'up to 84 wt%'
+          note: Figure caption values retained as text; map pixels were not digitized.
