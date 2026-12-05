@@ -217,9 +217,24 @@ CCO_OUT_OF_BAND_NOTICE = "cco_fit_out_of_band_ideal_gas_used"
 CCO_IN_CALIBRATION_VALIDITY = "inside_cco_jakobsson_oskarsson_calibration"
 # Flowing graphite + CO at a stated pressure is not the JO1994 CCO fit.
 # The fit's 1 bar evaluation is about -9.53 at 1573.15 K; this regime is not that.
-STATED_CO_REGIME_NOTICE = (
-    "regime=stated_pCO_equals_P_bar; reaction=C(gr)+1/2O2=CO; not_JO1994_CCO_fit"
-)
+STATED_CO_REACTION_NOTICE = "reaction=C(gr)+1/2O2=CO; not_JO1994_CCO_fit"
+
+
+def stated_co_regime_notice(*, used_total_pressure: bool) -> str:
+    """Name the pressure the stated-CO equilibrium actually used.
+
+    A printed CO partial, pure or one mixture component, is
+    ``stated_pCO_partial``. ``stated_pCO_equals_total_P`` is only the
+    branch that passed total pressure because no CO partial was printed.
+    The JO1994 fit is neither branch.
+    """
+
+    regime = (
+        "regime=stated_pCO_equals_total_P"
+        if used_total_pressure
+        else "regime=stated_pCO_partial"
+    )
+    return f"{regime}; {STATED_CO_REACTION_NOTICE}"
 QFM_REFERENCE_SOURCE = "O'Neill 1987 QFM fit used by MAGEMin adapter"
 
 

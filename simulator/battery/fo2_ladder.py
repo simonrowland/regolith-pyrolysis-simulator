@@ -65,7 +65,7 @@ from simulator.battery.waypoints import (
     WaypointResult,
     oxygen_condition,
 )
-from simulator.oxygen_buffers import STATED_CO_REGIME_NOTICE, log10_fo2_c_co_bar
+from simulator.oxygen_buffers import log10_fo2_c_co_bar, stated_co_regime_notice
 from simulator.physical_constants import PA_PER_BAR
 
 _TIER1_DIRECT_ROUTES = frozenset({
@@ -121,9 +121,11 @@ def fo2_tier_notice(quantity: Quantity, resolved: ResolvedFo2) -> Notice:
             f"; physics_rung={resolved.physics_rung}:"
             f"{_PHYSICS_RUNG_LABELS[resolved.physics_rung]}"
         )
-    reason += f"; route={resolved.route}"
+    # Regime text sits before route= so score.py's route=(.+) capture
+    # stays equal to ResolvedFo2.route.
     if resolved.notice:
         reason += f"; {resolved.notice}"
+    reason += f"; route={resolved.route}"
     if resolved.borrowed:
         reason += "; borrowed"
     if resolved.route.endswith("rys_pO2_calculated_from_pNa_not_independent"):
@@ -344,14 +346,15 @@ def resolve_row_fo2(
                 # CO pressure is the row's total pressure. Its observed pNa is
                 # the target and does not enter this source condition.
                 # Same owner as graphite_c_co_buffer; this fallback runs only
-                # when that waypoint was not built.
+                # when that waypoint was not built. It uses the row's total
+                # pressure, so the regime is the total-P branch.
                 return ResolvedFo2(
                     log10_fo2_c_co_bar(temperature, p_co_bar),
                     3,
                     "rego_c_co_two_species_approximation",
                     False,
                     physics_rung=1,
-                    notice=STATED_CO_REGIME_NOTICE,
+                    notice=stated_co_regime_notice(used_total_pressure=True),
                 )
     if knudsen_vapour and (temperature is None or not weights):
         return None

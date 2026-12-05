@@ -14,7 +14,8 @@ from pathlib import Path
 
 import pytest
 
-from simulator.battery.enums import Engine, Quantity
+from simulator.battery.enums import Engine, ExecutionState, Quantity
+from simulator.battery.fo2_ladder import resolve_row_fo2
 from simulator.battery.identity import Identity, quantity_token
 from simulator.battery.migrate import (
     bench_from_plain,
@@ -22,8 +23,12 @@ from simulator.battery.migrate import (
     load_yaml,
     observation_from_plain,
 )
-from simulator.battery.records import Composition, nominal_pressure_pa
-from simulator.battery.score import _oxygen_input_request
+from simulator.battery.records import Composition, Execution, nominal_pressure_pa
+from simulator.battery.score import (
+    EnginePrediction,
+    _oxygen_input_request,
+    _selected_shared_ladder_oxygen,
+)
 from simulator.oxygen_buffers import (
     CCO_IN_CALIBRATION_VALIDITY,
     CCO_OUT_OF_BAND_NOTICE,
@@ -40,8 +45,14 @@ EXTRACT_V2 = ROOT / "data/literature/extracts-v2" / f"{SOURCE}.yaml"
 # not from the JO1994 coefficients.
 ATM_BAR = 1.01325
 JANAF_LOG_FO2_AT_1_ATM = {1573.15: -16.590, 1673.15: -16.129}
-REGIME = "regime=stated_pCO_equals_P_bar"
+# Rego prints no CO partial. The waypoint uses total P. This literal is the
+# pre-existing run-01 pin, not a copy of the stated-CO formula.
+RUN_01_ID = "rego_1985_table1_run_01_pna_eq4"
+RUN_01_LOG10_FO2 = -16.576568296481874
+TOTAL_P_REGIME = "regime=stated_pCO_equals_total_P"
+PARTIAL_REGIME = "regime=stated_pCO_partial"
 NOT_THE_FIT = "not_JO1994_CCO_fit"
+GRAPHITE_ROUTE = "graphite_c_co_buffer"
 
 
 def _rego_bundle():
@@ -74,6 +85,7 @@ def test_scorer_commands_stated_co_janaf_on_rego_partial_pressure_rows() -> None
     experiments, benches, observations = _rego_bundle()
     matched = {temperature: 0 for temperature in JANAF_LOG_FO2_AT_1_ATM}
     anchor_hits = {temperature: 0 for temperature in JANAF_LOG_FO2_AT_1_ATM}
+    saw_run_01 = False
     for observation in observations:
         identity = observation.identity
         if not isinstance(identity, Identity):
@@ -129,16 +141,47 @@ def test_scorer_commands_stated_co_janaf_on_rego_partial_pressure_rows() -> None
         assert decision.mode == "commanded"
         assert decision.po2_bar is not None and decision.po2_bar > 0.0
         scorer_log = math.log10(decision.po2_bar)
+        # log10(fO2/bar) = 2*(log10(p_CO/bar) - log10(K_CO)), JANAF C-093.
         expected = log10_fo2_c_co_bar(temperature, p_co_bar)
-        assert scorer_log == pytest.approx(expected, abs=0.005)
+        assert scorer_log == pytest.approx(expected, abs=1e-9)
         assert scorer_log < -16.0
-        assert any(
-            REGIME in notice.reason and NOT_THE_FIT in notice.reason
-            for notice in notices
+        resolved = resolve_row_fo2(
+            experiment,
+            bench,
+            observation,
+            composition=composition,
+            temperature_K=temperature,
+            quantity=Quantity.P_PARTIAL,
         )
+        assert resolved is not None
+        assert resolved.route == GRAPHITE_ROUTE
+        ladder_notice = next(
+            notice for notice in notices if notice.origin == "fo2_ladder"
+        )
+        assert TOTAL_P_REGIME in ladder_notice.reason
+        assert PARTIAL_REGIME not in ladder_notice.reason
+        assert NOT_THE_FIT in ladder_notice.reason
+        assert ladder_notice.reason.index(TOTAL_P_REGIME) < ladder_notice.reason.index(
+            f"route={GRAPHITE_ROUTE}"
+        )
+        parsed = _selected_shared_ladder_oxygen(
+            EnginePrediction(
+                engine=Engine.INTERNAL_ANALYTICAL,
+                channel="internal-analytical",
+                execution=Execution(state=ExecutionState.PRODUCED),
+                notices=tuple(notices),
+                identity=identity,
+            )
+        )
+        assert parsed is not None
+        assert parsed[3] == GRAPHITE_ROUTE
+        if RUN_01_ID in observation.observation_id:
+            assert scorer_log == pytest.approx(RUN_01_LOG10_FO2, abs=1e-9)
+            saw_run_01 = True
         matched[anchor_T] += 1
         if abs(scorer_log - JANAF_LOG_FO2_AT_1_ATM[anchor_T]) <= 0.005:
             anchor_hits[anchor_T] += 1
+    assert saw_run_01
     assert matched == {1573.15: 15, 1673.15: 16}
     assert anchor_hits[1573.15] >= 1
     assert anchor_hits[1673.15] >= 1

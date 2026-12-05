@@ -8906,8 +8906,10 @@ def _selected_shared_ladder_oxygen(
             or notice.fo2_mode is not Fo2Mode.SHARED_LADDER
         ):
             continue
+        # Segments before route= are regime text. The capture stays the
+        # route id, including a route that itself contains semicolons.
         match = re.fullmatch(
-            r"fo2_tier=(\d+);(?: physics_rung=(\d+):[^;]+;)? route=(.+)",
+            r"fo2_tier=(\d+);(?: physics_rung=(\d+):[^;]+;)?(?: [^;]*;)*? route=(.+)",
             notice.reason,
         )
         if match is None:
