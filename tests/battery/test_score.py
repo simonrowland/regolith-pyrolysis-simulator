@@ -5883,6 +5883,7 @@ def test_published_typed_activity_and_coefficient_flags_pressure(
         )
         assert flagged.status is ResidualStatus.NO_BAND
         assert flagged.numeric is not None
+        assert flagged.numeric.value == Decimal("0")
         assert flagged.score_eligible is False
         notice = next(
             item
