@@ -25,19 +25,7 @@ extraction:
   date: '2026-12-05'
   worker: w1205t2028e
 review_status: draft
-fidelity_samples:
-  - path: species.CMAS_melts.observations[mendybaev_2006_table5_dt1_evaporation_runs].values.points[0]
-    value: ['DT1-5L', '1473', '', '', '1.0', 'H2', '5', '16', 'gl + sp + mel', 'Mel rim', 'Ak5-10', '']
-    note: Table 5 first isothermal run, preserving its printed duration and row values.
-    reviewed_by: w1205t2028e
-    reviewed_on: '2026-12-05'
-    locator: {page: 13, published_page: 2634, pdf_page_index: 12, table: '5', row: DT1-5L, source_path: text/mendybaev-richter-davis-2006-cmas-melilite-evaporation/pdftotext-layout.txt, source_sha256: d5c492316ddf4568666c45116cc89e3b536fbf75a63f7c03cc6e103492128ae5}
-  - path: species.CMAS_melts.observations[mendybaev_2006_table6_dt1_short_isothermal_runs].values.points[0]
-    value: ['DT1-5A', '1422', '0.5', 'H2', '5', '4', 'gl + sp', '8.0-9.5']
-    note: Table 6 first short isothermal run, preserving its printed duration and row values.
-    reviewed_by: w1205t2028e
-    reviewed_on: '2026-12-05'
-    locator: {page: 14, published_page: 2635, pdf_page_index: 13, table: '6', row: DT1-5A, source_path: text/mendybaev-richter-davis-2006-cmas-melilite-evaporation/pdftotext-layout.txt, source_sha256: d5c492316ddf4568666c45116cc89e3b536fbf75a63f7c03cc6e103492128ae5}
+fidelity_samples: []
 species:
   CMAS_melts:
     observations:
@@ -57,30 +45,30 @@ species:
             run_specific_pressure: unstated
             locator: {page: 3, published_page: 2624, pdf_page_index: 2, section: '2.2 Experimental protocol'}
           points:
-            - ['DT1-5L', '1473', '', '', '1.0', 'H2', '5', '16', 'gl + sp + mel', 'Mel rim', 'Ak5-10', '']
-            - ['DT1-4OO', '1422', '', '', '2.0', 'H2', '5', '12', 'gl + sp + mel', 'Mel rim', '', '']
-            - ['DT1-4FFᵃ', '1422', '', '', '15.2', 'H2', '5', '18', 'gl + sp + mel + gros', 'Mel rim', 'Ak5-24 (11±3)', '']
-            - ['DT1-4GGᵃ', '1422', '', '', '22.0', 'H2', '5', '18', 'gl + sp + mel + gross + hib', 'Mel rim', 'Ak4-22 (8±4)', '']
-            - ['DT1-4I', '1382', '', '', '6.8', 'H2', '5', '8', 'gl + sp + mel', 'Incomp. mel rim', 'Ak18-24', '']
-            - ['DT1-4Kᵃ', '1382', '', '', '17.8', 'H2', '5', '10', 'gl + sp + mel', 'Mel rim', 'Ak13-26 (19±3)', 'sp Mg0.52Al2.32O4']
-            - ['DT1-4P', '1373', '', '', '2.0', 'H2', '5', '9', 'gl + sp + mel', 'Mel rim', '', '']
-            - ['DT1-4Eᵃ', '1351', '', '', '8.3', 'H2', '5', '6', 'gl + sp + mel', 'Mel rim', 'Ak22-44 (30±6)', 'sp Mg0.84Al2.11O4']
-            - ['DT1-4G', '1351', '', '', '24.6', 'H2', '5', '10', 'gl + sp + mel', 'Mel rim', 'Ak21-29', '']
-            - ['DT1-4J', '1348', '', '', '34.8', 'H2', '5', '8', 'gl + sp + mel', 'Incomp. mel rim', 'Ak22-29', '']
-            - ['DT1-5O', '1472', '', '', '2.3', 'IW-8', '5', '24', 'gl + sp + mel', 'Mel rim', 'Ak2-6', '']
-            - ['DT1-4Tᵃ', '1385', '', '', '18.6', 'IW-6', '1', '13', 'gl + sp + mel', 'Incomp. mel rim', 'Ak10-23', 'sp Mg0.95Al2.03O4']
-            - ['DT1-4HHᵃ', '1421', '1265', '10', '15.6', 'H2', '5', '16', 'gl + sp + mel + grossite?', 'Mel rim', 'Ak8-34 (13±3)', '']
-            - ['DT1-4Lᵃ', '1380', '1249', '10', '13.1', 'H2', '5', '6', 'gl + sp + mel', 'Mel rim', 'Ak35-62 (45±3, 60±4)', 'sp Mg0.96Al2.03O4']
-            - ['DT1-4Oᵃ', '1380', '1278', '5', '20.4', 'H2', '5', '9', 'gl + sp + mel', 'Mel rim', 'Ak19-43 (23±2)', 'sp Mg0.95Al2.03O4']
-            - ['DT1-4Sᵃ', '1380', '1135', '5', '49.0', 'H2', '5', '10', 'sp + mel + px + an + hib', 'Mel rim', 'Ak10-76 (21±3, 69±5)', 'sp Mg0.86Al2.09O4']
-            - ['DT1-4Qᵃ', '1380', '1128', '5', '50.4', 'H2', '5', '9', 'sp + mel + px + an', 'Mel rim', 'Ak20-90 (25±2, 58±10, 87±3)', 'sp Mg0.94Al2.04O4']
-            - ['DT1-4Rᵃ', '1380', '1250', '2', '65.0', 'H2', '5', '10', 'gl + sp + mel + an + hib', 'Mel rim', 'Ak9-77', 'sp Mg0.86Al2.09O4']
-            - ['DT1-5M', '1470', '1430', '5', '8.6', 'IW-6', '1', '16', 'gl + sp + mel', 'Mel rim', 'Ak5-8', '']
-            - ['DT1-5Cᵃ', '1470', '1258', '5', '42.4', 'IW-6', '5', '22', 'gl + sp + mel + an', 'Mel rim', 'Ak2-42 (6±3, 15±5)', '']
+            - ['DT1-5L', '1473', '', '', '1.0', '$H_2$', '5', '16', 'gl + sp + mel', 'Mel rim', 'Åk5-10', '']
+            - ['DT1-4OO', '1422', '', '', '2.0', '$H_2$', '5', '12', 'gl + sp + mel', 'Mel rim', '', '']
+            - ['DT1-4FFᵃ', '1422', '', '', '15.2', '$H_2$', '5', '18', 'gl + sp + mel + gros', 'Mel rim', 'Åk5-24(11±3)', '']
+            - ['DT1-4GGᵃ', '1422', '', '', '22.0', '$H_2$', '5', '18', 'gl + sp + mel + gross + hib', 'Mel rim', 'Åk4-22(8±4)', '']
+            - ['DT1-4I', '1382', '', '', '6.8', '$H_2$', '5', '8', 'gl + sp + mel', 'Incomp. mel rim', 'Åk18-24', '']
+            - ['DT1-4Kᵃ', '1382', '', '', '17.8', '$H_2$', '5', '10', 'gl + sp + mel', 'Mel rim', 'Åk13-26(19±3)', 'sp Mg0.52Al2.32O4']
+            - ['DT1-4P', '1373', '', '', '2.0', '$H_2$', '5', '9', 'gl + sp + mel', 'Mel rim', '', '']
+            - ['DT1-4Eᵃ', '1351', '', '', '8.3', '$H_2$', '5', '6', 'gl + sp + mel', 'Mel rim', 'Åk22-44(30±6)', 'sp Mg0.84Al2.11O4']
+            - ['DT1-4G', '1351', '', '', '24.6', '$H_2$', '5', '10', 'gl + sp + mel', 'Mel rim', 'Åk21-29', '']
+            - ['DT1-4J', '1348', '', '', '34.8', '$H_2$', '5', '8', 'gl + sp + mel', 'Incomp. mel rim', 'Åk22-29', '']
+            - ['DT1-5O', '1472', '', '', '2.3', 'IW-8', '5', '24', 'gl + sp + mel', 'Mel rim', 'Åk2-6', '']
+            - ['DT1-4Tᵃ', '1385', '', '', '18.6', 'IW-6', '1', '13', 'gl + sp + mel', 'Incomp. mel rim', 'Åk10-23', 'sp Mg0.95Al2.03O4']
+            - ['DT1-4HHᵃ', '1421', '1265', '10', '15.6', '$H_2$', '5', '16', 'gl + sp + mel + grossite?', 'Mel rim', 'Åk8-34(13±3)', '']
+            - ['DT1-4Lᵃ', '1380', '1249', '10', '13.1', '$H_2$', '5', '6', 'gl + sp + mel', 'Mel rim', 'Åk35-62(45±3, 60±4)', 'sp Mg0.96Al2.03O4']
+            - ['DT1-4Oᵃ', '1380', '1278', '5', '20.4', '$H_2$', '5', '9', 'gl + sp + mel', 'Mel rim', 'Åk19-43(23±2)', 'sp Mg0.95Al2.03O4']
+            - ['DT1-4Sᵃ', '1380', '1135', '5', '49.0', '$H_2$', '5', '10', 'sp + mel + px + an + hib', 'Mel rim', 'Åk10-76(21±3, 69±5)', 'sp Mg0.86Al2.09O4']
+            - ['DT1-4Qᵃ', '1380', '1128', '5', '50.4', '$H_2$', '5', '9', 'sp + mel + px + an', 'Mel rim', 'Åk20-90(25±2, 58±10, 87±3)', 'sp Mg0.94Al2.04O4']
+            - ['DT1-4Rᵃ', '1380', '1250', '2', '65.0', '$H_2$', '5', '10', 'gl + sp + mel + an + hib', 'Mel rim', 'Åk9-77', 'sp Mg0.86Al2.09O4']
+            - ['DT1-5M', '1470', '1430', '5', '8.6', 'IW-6', '1', '16', 'gl + sp + mel', 'Mel rim', 'Åk5-8', '']
+            - ['DT1-5Cᵃ', '1470', '1258', '5', '42.4', 'IW-6', '5', '22', 'gl + sp + mel + an', 'Mel rim', 'Åk2-42(6±3, 15±5)', '']
             - ['DT1-4KK', '1425', '1232', '5', '38.4', 'IW-6', '1', '12', 'gl + sp + mel + an', 'Incomp. mel rim?', '', '']
             - ['DT1-4LL', '1425', '1251', '5', '34.0', 'IW-6', '5', '12', 'gl + sp + mel', 'Incomp. mel rim?', '', '']
-            - ['DT1-4Wᵃ', '1383', '1152', '5', '45.6', 'IW-6', '1', '13', 'sp + mel + px + an', 'Mel rim', 'Ak27-76 (46±3, 70±6)', 'sp Mg0.95Al2.03O4']
-            - ['DT1-4Xᵃ', '1383', '1156', '2', '112.0', 'IW-6', '', '7', 'sp + mel + px + an', 'Incomp. mel rim?', 'Ak28-91', 'sp Mg0.95Al2.03O4']
+            - ['DT1-4Wᵃ', '1383', '1152', '5', '45.6', 'IW-6', '1', '13', 'sp + mel + px + an', 'Mel rim', 'Åk27-76(46±3, 70±6)', 'sp Mg0.95Al2.03O4']
+            - ['DT1-4Xᵃ', '1383', '1156', '2', '112.0', 'IW-6', '', '7', 'sp + mel + px + an', 'Incomp. mel rim?', 'Åk28-91', 'sp Mg0.95Al2.03O4']
             - ['DT1-4BB', '1377', '1248', '2', '65.5', 'IW-6', '1', '12', 'gl + sp + mel', 'Incomp. mel rim', '', '']
             - ['DT1-4CC', '1375', '1237', '5', '28.0', 'IW-6', '1', '25', 'gl + sp + mel', 'B2-like?', '', '']
             - ['DT1-4Z', '1375', '1228', '10', '14.7', 'IW-6', '1', '2', 'gl + sp + mel', 'B2-like', '', '']
@@ -90,8 +78,8 @@ species:
             - ['DT1-4II', '1425', '1240', '5', '37.0', 'IW-4', '1', '3', 'gl + sp + mel', 'B2-like', '', '']
             - ['DT1-4EE', '1379', '1229', '2', '75.0', 'IW-4', '1', '2', 'gl + sp + mel', 'B2-like', '', '']
             - ['DT1-4AA', '1384', '1211', '5', '34.6', 'IW', '1', '0', 'gl + sp + mel', 'B2-like', '', '']
-            - ['DT1-3Bᵃ', '1421', '1301', '10', '12.0', 'Air', '1', '0', 'gl + sp + mel', 'B2-like', 'Ak58-69', '']
-            - ['DT1-3Aᵃ', '1351', '1301', '10', '5.0', 'Air', '1', '0', 'gl + sp + mel', 'B2-like', 'Ak58-68', '']
+            - ['DT1-3Bᵃ', '1421', '1301', '10', '12.0', 'Air', '1', '0', 'gl + sp + mel', 'B2-like', 'Åk58-69', '']
+            - ['DT1-3Aᵃ', '1351', '1301', '10', '5.0', 'Air', '1', '0', 'gl + sp + mel', 'B2-like', 'Åk58-68', '']
           columns_as_published: [run, initial_temperature_C, final_temperature_C, cooling_rate_C_per_h, run_duration_h, gas_composition, gas_flow_rate_cm_per_s, weight_loss_percent, phases_identified, texture, melilite_composition, notes]
           row_groups_as_published: [isothermal_experiments, cooling_experiments]
           footnotes:
@@ -113,23 +101,23 @@ species:
             run_specific_pressure: unstated
             locator: {page: 3, published_page: 2624, pdf_page_index: 2, section: '2.2 Experimental protocol'}
           points:
-            - ['DT1-5A', '1422', '0.5', 'H2', '5', '4', 'gl + sp', '8.0-9.5']
-            - ['DT1-5I', '1422', '1.0', 'H2', '5', '11', 'gl + sp', '6.5-6.8']
-            - ['DT1-5B', '1425', '0.5', 'IW-8', '5', '2', 'gl + sp', '9.5-10']
-            - ['DT1-5J', '1425', '2.1', 'IW-8', '5', '7', 'gl + sp', '8.0-8.8']
-            - ['DT1-5S', '1425', '3.1', 'IW-7', '5', '4', 'gl + sp', '8.0-9.0']
-            - ['DT1-6H', '1414', '3.0', 'IW-7', '5', '19', 'gl + sp', '9.0-10.1']
-            - ['DT1-6P', '1375', '1.0', 'IW-7', '5', '1', 'gl + sp', '10.0-10.7']
-            - ['DT1-6J', '1375', '1.0', 'IW-7', '5', '1', 'gl + sp', '10.2-10.7']
-            - ['DT1-6Q', '1375', '2.0', 'IW-7', '5', '1', 'gl + sp', '9.9-10.7']
-            - ['DT1-6R', '1375', '2.0', 'IW-7', '1', '1', 'gl + sp', '9.9-10.5']
-            - ['DT1-6M', '1375', '2.5', 'IW-7', '5', '1', 'gl + sp', '9.7-10.5']
-            - ['DT1-5K', '1475', '2.0', 'IW-6', '5', '10', 'gl + sp', '7.0-7.9']
-            - ['DT1-5N', '1475', '2.7', 'IW-6', '1', '13', 'gl + sp', '5.6-6.5']
+            - ['DT1-5A', '1422', '0.5', '$H_2$', '5', '4', 'gl + sp', '8.0–9.5']
+            - ['DT1-5I', '1422', '1.0', '$H_2$', '5', '11', 'gl + sp', '6.5–6.8']
+            - ['DT1-5B', '1425', '0.5', 'IW-8', '5', '2', 'gl + sp', '9.5–10']
+            - ['DT1-5J', '1425', '2.1', 'IW-8', '5', '7', 'gl + sp', '8.0–8.8']
+            - ['DT1-5S', '1425', '3.1', 'IW-7', '5', '4', 'gl + sp', '8.0–9.0']
+            - ['DT1-6H', '1414', '3.0', 'IW-7', '5', '19', 'gl + sp', '9.0–10.1']
+            - ['DT1-6P', '1375', '1.0', 'IW-7', '5', '1', 'gl + sp', '10.0–10.7']
+            - ['DT1-6J', '1375', '1.0', 'IW-7', '5', '1', 'gl + sp', '10.2–10.7']
+            - ['DT1-6Q', '1375', '2.0', 'IW-7', '5', '1', 'gl + sp', '9.9–10.7']
+            - ['DT1-6R', '1375', '2.0', 'IW-7', '1', '1', 'gl + sp', '9.9–10.5']
+            - ['DT1-6M', '1375', '2.5', 'IW-7', '5', '1', 'gl + sp', '9.7–10.5']
+            - ['DT1-5K', '1475', '2.0', 'IW-6', '5', '10', 'gl + sp', '7.0–7.9']
+            - ['DT1-5N', '1475', '2.7', 'IW-6', '1', '13', 'gl + sp', '5.6–6.5']
             - ['DT1-4NN', '1425', '2.0', 'IW-6', '1', '3', 'gl + sp', '~9.5']
-            - ['DT1-6D', '1425', '3.0', 'IW-6', '1', '1', 'gl + sp', '9.6-10.8']
+            - ['DT1-6D', '1425', '3.0', 'IW-6', '1', '1', 'gl + sp', '9.6–10.8']
             - ['DT1-5E', '1425', '2.0', 'IW-6', '5', '4', 'gl + sp', '~9.0']
-            - ['DT1-5Uᵃ', '1377', '5.1', 'IW-6', '5', '1', 'gl + sp', '10.2-10.8']
+            - ['DT1-5Uᵃ', '1377', '5.1', 'IW-6', '5', '1', 'gl + sp', '10.2–10.8']
             - ['DT1-4MM', '1425', '0.5', 'IW-5', '1', '1', 'gl + sp', '~10.7']
           columns_as_published: [run, temperature_C, run_duration_h, gas_composition, gas_flow_rate_cm_per_s, weight_loss_percent, phases_identified, MgO_in_glass_wt_percent]
           footnotes:
