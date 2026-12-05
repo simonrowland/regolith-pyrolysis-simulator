@@ -59,7 +59,6 @@ from simulator.battery.records import (
     Notice,
     Observation,
     Reaction,
-    ReactionTerm,
     Species,
     State,
     Uncertainty,
