@@ -134,6 +134,89 @@ def test_pre_rekey_key_only_layout_is_accepted_by_prune_and_rekey(
     assert stored_corpus_version == target_corpus_version
 
 
+@pytest.mark.parametrize(
+    "payload_columns",
+    (
+        ("payload_bytes",),
+        ("payload_sha256",),
+        ("payload_bytes", "payload_sha256"),
+    ),
+    ids=("payload-bytes", "payload-sha256", "both-payload-columns"),
+)
+def test_payload_bearing_legacy_key_layout_without_artifact_is_refused(
+    tmp_path: Path,
+    target_corpus_version: str,
+    monkeypatch: pytest.MonkeyPatch,
+    payload_columns: tuple[str, ...],
+) -> None:
+    db_path = tmp_path / "payload-bearing-legacy-key-only.db"
+    key_bytes = rekey.canonical_json_bytes(
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        }
+    )
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    opaque_payload = b"opaque legacy payload"
+    payload_types = {"payload_bytes": "BLOB", "payload_sha256": "TEXT"}
+    columns = [
+        "key_hash TEXT PRIMARY KEY",
+        "key_sha256 TEXT",
+        "key_bytes BLOB",
+        "engine_version TEXT",
+    ]
+    columns.extend(f"{column} {payload_types[column]}" for column in payload_columns)
+    values: list[object] = [
+        key_hash,
+        key_hash,
+        sqlite3.Binary(key_bytes),
+        "one",
+    ]
+    for column in payload_columns:
+        values.append(
+            sqlite3.Binary(opaque_payload)
+            if column == "payload_bytes"
+            else hashlib.sha256(opaque_payload).hexdigest()
+        )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE} ({', '.join(columns)})"
+        )
+        placeholders = ", ".join("?" for _ in values)
+        conn.execute(
+            f"INSERT INTO {rekey.PT1_EQUILIBRIUM_TABLE} VALUES ({placeholders})",
+            tuple(values),
+        )
+
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    vacuum_calls: list[sqlite3.Connection] = []
+    monkeypatch.setattr(
+        rrd,
+        "_vacuum_pt1_cache",
+        lambda connection: vacuum_calls.append(connection),
+    )
+    for dry_run in (True, False):
+        with pytest.raises(
+            rrd.PT1PersistentStoreCorrupt,
+            match="unrecognized equilibrium table layout",
+        ):
+            rekey.rekey_cache(
+                db_path,
+                target_corpus_version=target_corpus_version,
+                dry_run=dry_run,
+            )
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+    for apply in (False, True):
+        with pytest.raises(
+            rrd.PT1PersistentStoreCorrupt,
+            match="unrecognized equilibrium table layout",
+        ):
+            rrd._prune_pt1_payload_codec_rows(db_path, apply=apply)
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+    assert vacuum_calls == []
+    assert not list(tmp_path.glob(f"{db_path.name}.backup-*"))
+
+
 def test_rekey_scans_past_first_batch_for_corrupt_schema_stamp(
     tmp_path: Path,
     target_corpus_version: str,

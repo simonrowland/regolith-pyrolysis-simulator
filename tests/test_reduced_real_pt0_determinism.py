@@ -10698,6 +10698,19 @@ def test_pt0_exact_and_optional_paths_check_codec_before_invalid_controls(
             capture.cached_equilibrium(sim)
 
 
+def test_optional_controls_none_exact_miss_returns_miss_without_bucket_key() -> None:
+    key = _freeze_gate_key()
+    key["controls"] = None
+    assert isinstance(rrd._ladder_indexability(key), rrd.UncacheableKey)
+    assert not rrd._pt1_exact_query_is_unindexable(key)
+
+    store = PT0DeterminismStore("capture")
+    store.last_cache_state = "cached_exact"
+    assert store._lookup_optional("freeze_gate_curve", key) is None
+    assert store.last_cache_state is None
+    assert store.replay_sequence == []
+
+
 @pytest.mark.parametrize("lookup_path", ("exact", "optional"))
 def test_pt0_exact_and_optional_lookup_refuse_corrupt_codec_stamp(
     tmp_path: Path,

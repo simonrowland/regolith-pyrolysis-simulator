@@ -2534,14 +2534,21 @@ class PT0DeterminismStore:
                 return_decoded=True,
             )
             cache_state = "cached_exact"
-            candidate_physics_bucket_key = (
-                physics_bucket_key
-                if candidate_key == key and physics_bucket_key is not None
-                else canonical_physics_bucket_key_from_replay_key(candidate_key)
-            )
+            candidate_physics_bucket_key = None
             physics_bucket_hash: str | None = None
             physics_bucket_rung: str | None = None
             if entry is None and tier_ceiling != "cached_exact":
+                try:
+                    candidate_physics_bucket_key = (
+                        physics_bucket_key
+                        if candidate_key == key and physics_bucket_key is not None
+                        else canonical_physics_bucket_key_from_replay_key(
+                            candidate_key
+                        )
+                    )
+                except UncacheableKey:
+                    self.last_cache_state = None
+                    return None
                 bucket_hit = self._entry_for_physics_bucket(
                     artifact,
                     candidate_physics_bucket_key,
@@ -3766,7 +3773,13 @@ def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
     signature = frozenset(columns)
     if (
         "artifact" not in signature
-        and {"payload_codec_version", "store_schema_version"} & signature
+        and {
+            "payload_codec_version",
+            "store_schema_version",
+            "payload_bytes",
+            "payload_sha256",
+        }
+        & signature
     ):
         raise PT1PersistentStoreCorrupt(
             "PT-1 persistent store has an unrecognized equilibrium table layout"
