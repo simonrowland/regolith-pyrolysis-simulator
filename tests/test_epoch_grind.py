@@ -16,8 +16,12 @@ import pytest
 from scripts import epoch_grind
 from scripts.seed_reduced_real_cache import payload_count
 from simulator.corpus_version import current_corpus_version
+import simulator.reduced_real_determinism as rrd
+from simulator.optimize.results_store import _encode_result_payload
 from simulator.reduced_real_determinism import (
+    PT0_GATE_CURVE_CODEC_VERSION,
     PT1PersistentEquilibriumStore,
+    PT1PersistentStoreCorrupt,
     canonical_json_bytes,
 )
 from tests._plugins.time_isolation import patch_module_time
@@ -143,6 +147,20 @@ def _pt1_cache_point_id(tag: str, **kwargs: object) -> str:
     return hashlib.sha256(canonical_json_bytes(_pt1_cache_key(tag, **kwargs))).hexdigest()
 
 
+def _pt1_gate_payload(tag: str) -> dict[str, object]:
+    return {
+        "curve": rrd._curve_payload(
+            {
+                "source": f"unit-test:epoch:{tag}",
+                "solidus_T_C": 1200.0,
+                "liquidus_T_C": 1300.0,
+                "path": ((1200.0, 0.0), (1300.0, 1.0)),
+                "is_liquidus_floor": False,
+            }
+        )
+    }
+
+
 def _put_pt1_cache_row(db_path: Path, tag: str, **kwargs: object) -> str:
     key = _pt1_cache_key(tag, **kwargs)
     payload = {"curve": {"status": "in_range", "tag": tag}}
@@ -159,6 +177,60 @@ def _put_pt1_cache_row(db_path: Path, tag: str, **kwargs: object) -> str:
         payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
     )
     return key_hash
+
+
+def test_epoch_gate_curve_write_passes_artifact_decoder(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    gate_rows: list[dict[str, object]] = []
+    decoded_payloads: list[object] = []
+    original_gate = rrd._gate_row_for_write
+    original_decode = rrd._decode_payload_for_admission
+
+    def record_gate(row):
+        admitted_row = original_gate(row)
+        if row.get("artifact") == "freeze_gate_curve":
+            gate_rows.append(admitted_row)
+        return admitted_row
+
+    def record_decode(artifact, payload, **kwargs):
+        decoded = original_decode(artifact, payload, **kwargs)
+        if artifact == "freeze_gate_curve":
+            decoded_payloads.append(decoded)
+        return decoded
+
+    monkeypatch.setattr(rrd, "_gate_row_for_write", record_gate)
+    monkeypatch.setattr(rrd, "_decode_payload_for_admission", record_decode)
+
+    db_path = tmp_path / "epoch-gate-write-gate.sqlite"
+    key = _pt1_cache_key("write-gate-trace")
+    payload = _pt1_gate_payload("write-gate-trace")
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    store = PT1PersistentEquilibriumStore(db_path)
+    store.put(
+        artifact="freeze_gate_curve",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+        law_disclosures=[],
+    )
+
+    assert gate_rows
+    assert decoded_payloads == []
+    assert gate_rows[-1]["artifact"] == "freeze_gate_curve"
+    assert store.get(
+        artifact="freeze_gate_curve",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+    ) is not None
+    assert any(decoded is not None for decoded in decoded_payloads)
 
 
 def test_control_quantization_cli_parse_and_epoch_profile_overlay(
@@ -1394,6 +1466,222 @@ def test_merge_epoch_shards_preserves_seed_source_labels_in_base_cache(tmp_path:
 
 
 @pytest.mark.parametrize(
+    "base_layout",
+    ("fresh", "migrated", "unmigrated"),
+)
+def test_epoch_seed_carries_codec_stamp_across_pt1_column_layouts(
+    tmp_path: Path,
+    base_layout: str,
+) -> None:
+    base = tmp_path / f"{base_layout}-base.sqlite"
+    point_id = _put_pt1_cache_row(base, f"codec-{base_layout}")
+    if base_layout != "fresh":
+        with sqlite3.connect(base) as conn:
+            conn.execute(
+                f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "DROP COLUMN payload_codec_version"
+            )
+        if base_layout == "migrated":
+            PT1PersistentEquilibriumStore(base)
+
+    shard = tmp_path / base_layout / "shards" / "job-a.sqlite"
+    summary = epoch_grind.seed_job_cache(
+        shard,
+        base,
+        point_sources=[{"point_id": point_id, "source": "ladder_polish"}],
+        job_id="job-a",
+    )
+
+    with sqlite3.connect(shard) as conn:
+        (stored_version,) = conn.execute(
+            f"SELECT payload_codec_version FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (point_id,),
+        ).fetchone()
+    expected_version = (
+        PT0_GATE_CURVE_CODEC_VERSION if base_layout == "fresh" else None
+    )
+    assert summary["seed_rows"] == 1
+    assert stored_version == expected_version
+
+
+def test_epoch_seed_accepts_v2_source_without_repair_notices(
+    tmp_path: Path,
+) -> None:
+    base = tmp_path / "legacy-v2-base.sqlite"
+    point_id = _put_pt1_cache_row(base, "legacy-v2")
+    with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "SET store_schema_version = ?",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"UPDATE {rrd.PT1_METADATA_TABLE} "
+            "SET value = ? WHERE key = 'store_schema_version'",
+            (rrd.PT1_LEGACY_STORE_SCHEMA_VERSION,),
+        )
+        conn.execute(
+            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN repair_notices_json"
+        )
+
+    shard = tmp_path / "legacy-v2-shard.sqlite"
+    summary = epoch_grind.seed_job_cache(
+        shard,
+        base,
+        point_sources=[{"point_id": point_id, "source": "ladder_polish"}],
+        job_id="legacy-v2",
+    )
+
+    with sqlite3.connect(shard) as conn:
+        stored_version, repair_notices = conn.execute(
+            f"SELECT store_schema_version, repair_notices_json "
+            f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (point_id,),
+        ).fetchone()
+    assert summary["seed_rows"] == 1
+    assert stored_version == rrd.PT1_STORE_SCHEMA_VERSION
+    assert repair_notices is None
+
+
+@pytest.mark.parametrize(
+    "source_layout",
+    ("missing-table", "generated-codec"),
+    ids=("missing-pt1-table", "generated-codec-column"),
+)
+@pytest.mark.parametrize(
+    "shard_state",
+    ("absent", "existing"),
+    ids=("shard-absent", "shard-existing"),
+)
+def test_epoch_seed_refuses_invalid_source_before_mutating_shard(
+    tmp_path: Path,
+    source_layout: str,
+    shard_state: str,
+) -> None:
+    base = tmp_path / f"{source_layout}-base.sqlite"
+    shard = tmp_path / f"{source_layout}-{shard_state}-shard.sqlite"
+    if source_layout == "missing-table":
+        with sqlite3.connect(base) as conn:
+            conn.execute("CREATE TABLE unrelated (value TEXT)")
+        point_id = "missing-source-row"
+        error_match = "unrecognized equilibrium table layout"
+    else:
+        point_id = _put_pt1_cache_row(base, "generated-codec")
+        codec_version = rrd._payload_codec_version("freeze_gate_curve")
+        assert codec_version is not None
+        with sqlite3.connect(base) as conn:
+            conn.execute(
+                f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "DROP COLUMN payload_codec_version"
+            )
+            conn.execute(
+                f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "ADD COLUMN payload_codec_version INTEGER "
+                f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+            )
+            (stored_version,) = conn.execute(
+                f"SELECT payload_codec_version "
+                f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (point_id,),
+            ).fetchone()
+        assert stored_version == codec_version
+        error_match = "hidden or generated column"
+
+    if shard_state == "existing":
+        shard.write_bytes(b"preserve this shard")
+    shard_before = shard.read_bytes() if shard.exists() else None
+
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match=error_match,
+    ):
+        epoch_grind.seed_job_cache(
+            shard,
+            base,
+            point_sources=[{"point_id": point_id, "source": "ladder_polish"}],
+            job_id="generated-codec",
+        )
+
+    if shard_before is None:
+        assert not shard.exists()
+    else:
+        assert shard.read_bytes() == shard_before
+
+
+def test_epoch_seed_key_decode_uses_stored_row_admission(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    base = tmp_path / "deep-key-base.sqlite"
+    original_hash = _put_pt1_cache_row(base, "deep-key")
+    with sqlite3.connect(base) as conn:
+        (original_key_bytes,) = conn.execute(
+            f"SELECT key_bytes FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (original_hash,),
+        ).fetchone()
+        deep_key_bytes = (
+            bytes(original_key_bytes)[:-1]
+            + b',"unread":'
+            + b"[" * 1100
+            + b"0"
+            + b"]" * 1100
+            + b"}"
+        )
+        point_id = hashlib.sha256(deep_key_bytes).hexdigest()
+        conn.execute(
+            f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "SET key_hash = ?, key_sha256 = ?, key_bytes = ? WHERE key_hash = ?",
+            (
+                point_id,
+                point_id,
+                sqlite3.Binary(deep_key_bytes),
+                original_hash,
+            ),
+        )
+
+    admission_calls: list[dict[str, object]] = []
+    original_admission = epoch_grind._admit_stored_row
+
+    def record_admission(row: object, **kwargs: object) -> object:
+        admission_calls.append(dict(kwargs))
+        return original_admission(row, **kwargs)  # type: ignore[arg-type]
+
+    monkeypatch.setattr(epoch_grind, "_admit_stored_row", record_admission)
+    with pytest.raises(PT1PersistentStoreCorrupt):
+        epoch_grind.seed_job_cache(
+            tmp_path / "deep-key-shard.sqlite",
+            base,
+            point_sources=[{"point_id": point_id, "source": "ladder_polish"}],
+            job_id="job-deep-key",
+        )
+    assert admission_calls
+    assert admission_calls[0]["store_kind"] == "pt1"
+    assert "strict_source_validation" not in admission_calls[0]
+
+
+def test_epoch_merge_preserves_payload_codec_stamp(tmp_path: Path) -> None:
+    base = tmp_path / "merge-codec-base.sqlite"
+    shard = tmp_path / "merge-codec-shard.sqlite"
+    PT1PersistentEquilibriumStore(base)
+    point_id = _put_pt1_cache_row(shard, "merge-codec")
+
+    summary = epoch_grind.merge_epoch_shards(base, [shard])
+
+    with sqlite3.connect(base) as conn:
+        (stored_version,) = conn.execute(
+            f"SELECT payload_codec_version FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            "WHERE key_hash = ?",
+            (point_id,),
+        ).fetchone()
+    assert summary["inserted_rows"] == 1
+    assert stored_version == PT0_GATE_CURVE_CODEC_VERSION
+
+
+@pytest.mark.parametrize(
     "repair_notices_json",
     ['[{"kind":"epoch_repair"}]', "[]", None],
 )
@@ -1517,6 +1805,136 @@ def test_seed_job_cache_rejects_stale_epoch_seed_without_counting_coverage(
     finally:
         con.close()
     assert rows == [(current_id, "ladder_polish")]
+
+
+@pytest.mark.parametrize(
+    "corruption",
+    ("payload_checksum", "embedded_artifact", "missing_payload"),
+)
+def test_epoch_seed_checks_source_integrity_before_stale_classification(
+    tmp_path: Path,
+    corruption: str,
+) -> None:
+    base = tmp_path / f"{corruption}-base.sqlite"
+    stale_id = _put_pt1_cache_row(
+        base,
+        f"stale-{corruption}",
+        allowlist_version="allowlist-old",
+    )
+    original_stale_id = stale_id
+    if corruption == "payload_checksum":
+        with sqlite3.connect(base) as conn:
+            conn.execute(
+                f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_sha256 = ? WHERE key_hash = ?",
+                ("0" * 64, stale_id),
+            )
+    elif corruption == "missing_payload":
+        with sqlite3.connect(base) as conn:
+            columns = tuple(
+                str(row[1])
+                for row in conn.execute(
+                    f"PRAGMA table_info({epoch_grind.PT1_EQUILIBRIUM_TABLE})"
+                )
+            )
+            projection = ", ".join(f'"{column}"' for column in columns)
+            conn.execute(
+                f"CREATE TABLE legacy_payloads AS SELECT {projection} "
+                f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE}"
+            )
+            conn.execute(f"DROP TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE}")
+            conn.execute(
+                f"ALTER TABLE legacy_payloads "
+                f"RENAME TO {epoch_grind.PT1_EQUILIBRIUM_TABLE}"
+            )
+            conn.execute(
+                f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_bytes = NULL, payload_sha256 = NULL, "
+                "store_schema_version = 'pt1' WHERE key_hash = ?",
+                (stale_id,),
+            )
+    else:
+        with sqlite3.connect(base) as conn:
+            (stored_key_bytes,) = conn.execute(
+                f"SELECT key_bytes FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (stale_id,),
+            ).fetchone()
+            stored_key = json.loads(bytes(stored_key_bytes).decode("utf-8"))
+            stored_key["artifact"] = "equilibrium_post_record"
+            corrupt_key_bytes = canonical_json_bytes(stored_key)
+            stale_id = hashlib.sha256(corrupt_key_bytes).hexdigest()
+            conn.execute(
+                f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "SET key_hash = ?, key_sha256 = ?, key_bytes = ? "
+                "WHERE key_hash = ?",
+                (
+                    stale_id,
+                    stale_id,
+                    sqlite3.Binary(corrupt_key_bytes),
+                    original_stale_id,
+                ),
+            )
+
+    corruption_match = (
+        "invalid payload bytes" if corruption == "missing_payload" else None
+    )
+    with pytest.raises(PT1PersistentStoreCorrupt, match=corruption_match):
+        epoch_grind.seed_job_cache(
+            tmp_path / f"{corruption}-shard.sqlite",
+            base,
+            point_sources=[
+                {"point_id": stale_id, "source": "calibration_uniform"}
+            ],
+            job_id=f"job-{corruption}",
+            expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+        )
+
+
+@pytest.mark.parametrize("strict_source_validation", (False, True))
+@pytest.mark.parametrize(
+    ("corrupt_field", "corrupt_value", "expected_error"),
+    (
+        ("store_schema_version", "pt1-unknown", "store schema version drift"),
+        (
+            "payload_codec_version",
+            "not-an-integer",
+            "fields=payload_codec_version",
+        ),
+        ("created_at", "not-a-timestamp", "fields=created_at"),
+    ),
+)
+def test_epoch_seed_rejects_corrupt_metadata_before_stale_classification(
+    tmp_path: Path,
+    strict_source_validation: bool,
+    corrupt_field: str,
+    corrupt_value: str,
+    expected_error: str,
+) -> None:
+    base = tmp_path / f"corrupt-{corrupt_field}-{strict_source_validation}.sqlite"
+    stale_id = _put_pt1_cache_row(
+        base,
+        f"stale-{corrupt_field}",
+        allowlist_version="allowlist-old",
+    )
+    with sqlite3.connect(base) as conn:
+        conn.execute(
+            f"UPDATE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+            f"SET {corrupt_field} = ? WHERE key_hash = ?",
+            (corrupt_value, stale_id),
+        )
+
+    with pytest.raises(PT1PersistentStoreCorrupt, match=expected_error):
+        epoch_grind.seed_job_cache(
+            tmp_path / f"corrupt-{corrupt_field}-shard.sqlite",
+            base,
+            point_sources=[
+                {"point_id": stale_id, "source": "calibration_uniform"}
+            ],
+            job_id=f"job-{corrupt_field}",
+            expected_seed_epoch=epoch_grind._current_seed_epoch_identity(),
+            strict_vapor_gate=strict_source_validation,
+        )
 
 
 def test_schema_gate_passthrough_from_merge(tmp_path: Path) -> None:
@@ -1676,6 +2094,71 @@ def test_epoch_child_cache_gate_receives_profile_strict_vapor_flag(
             "strict_vapor_gate": True,
         }
     ]
+
+
+def test_epoch_strict_vapor_gate_defaults_to_production_decoder(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "cache.sqlite"
+    eval_spec = {
+        "campaign": "C2A_continuous",
+        "vapor_pressure_provider_id": "builtin-vapor-pressure",
+        "allow_fallback_vapor": False,
+        "force_builtin_vapor_pressure": False,
+    }
+    source_report = {
+        "species": {"Na": "builtin_fallback"},
+        "summary": {"builtin_fallback": {"count": 1, "percentage": 100.0}},
+        "total_species": 1,
+    }
+    _margins, encoded_result_blob = _encode_result_payload(
+        {},
+        {"vapor_pressure_source_report": source_report},
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            """
+            CREATE TABLE results (
+                cache_key TEXT PRIMARY KEY,
+                eval_spec TEXT NOT NULL,
+                result_blob TEXT NOT NULL,
+                notes TEXT NOT NULL
+            )
+            """
+        )
+        conn.execute(
+            """
+            INSERT INTO results (cache_key, eval_spec, result_blob, notes)
+            VALUES (?, ?, ?, ?)
+            """,
+            (
+                "row-1",
+                json.dumps(eval_spec),
+                json.dumps(encoded_result_blob),
+                "[]",
+            ),
+        )
+
+    with pytest.raises(epoch_grind.GrindSourceGateError, match="builtin_fallback"):
+        epoch_grind.assert_strict_vapor_result_store(
+            db_path,
+            strict_vapor_gate=True,
+        )
+
+
+def test_epoch_strict_vapor_gate_real_partial_uses_cache_path_first(
+    tmp_path: Path,
+) -> None:
+    missing_cache = tmp_path / "missing-cache.sqlite"
+
+    assert epoch_grind.assert_strict_vapor_result_store(
+        missing_cache,
+        epoch_grind._decode_result_payload,
+    ) == {
+        "rows": 0,
+        "vapor_active_rows": 0,
+        "source_reports": 0,
+    }
 
 
 def test_seed_job_cache_removes_stale_sqlite_sidecars(tmp_path: Path) -> None:
