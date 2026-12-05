@@ -39,6 +39,7 @@ from simulator.battery.records import (
     ApproxPressure,
     BandBasis,
     FO2Control,
+    Located,
     State,
     Value,
 )
@@ -181,7 +182,7 @@ def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
         method=State.of(MethodToken.TABULATION),
         pressure_environment=replace(
             experiment.pressure_environment,
-            total_pressure_Pa=State.unknown("not printed"),
+            total_pressure_Pa=Located(State.unknown("not printed")),
         ),
     )
     low_pressure_observation = replace(
@@ -347,7 +348,7 @@ def test_mutation_ignoring_identity_pressure_fails_commanded_po2_cap(
         method=State.of(MethodToken.TABULATION),
         pressure_environment=replace(
             experiment.pressure_environment,
-            total_pressure_Pa=State.unknown("not printed"),
+            total_pressure_Pa=Located(State.unknown("not printed")),
         ),
     )
     total_pressure_pa = Decimal("1e-6")
