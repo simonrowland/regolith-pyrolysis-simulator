@@ -74,7 +74,7 @@ from simulator.battery.waypoints import (
     oxygen_condition,
 )
 from simulator.oxygen_buffers import log10_fo2_c_co_bar, stated_co_regime_notice
-from simulator.physical_constants import PA_PER_BAR, PA_PER_BAR_DEC
+from simulator.physical_constants import BAR_PA_DECIMAL, PA_PER_BAR
 
 _TIER1_DIRECT_ROUTES = frozenset({
     "oxygen_partial_pressure_to_log_fO2",
@@ -683,7 +683,7 @@ def _ambient_air_default() -> ResolvedFo2 | None:
     po2_bar = oxygen_fraction * total_pressure_bar
     if not po2_bar.is_finite() or po2_bar <= 0:
         return None
-    po2_pa = po2_bar * PA_PER_BAR_DEC
+    po2_pa = po2_bar * BAR_PA_DECIMAL
     return ResolvedFo2(
         float(po2_bar.log10()),
         4,
