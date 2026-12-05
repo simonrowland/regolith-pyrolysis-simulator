@@ -762,6 +762,10 @@ def test_tier_notice_reaches_the_residual() -> None:
     experiment, bench, observation = _feo_case(
         pressure=Value.point_of(Decimal("1e-6")),
     )
+    bench = replace(
+        bench,
+        pumping_type=F.located("vacuum pump", page=1, section="apparatus"),
+    )
     experiment = replace(
         experiment,
         method=F.State.of(MethodToken.TABULATION),

@@ -12120,7 +12120,7 @@ def _phase_fo2_input(
     *,
     quantity: Quantity,
     temperature_K: float,
-) -> tuple[float, Identity, Notice] | None:
+) -> tuple[float, Identity, Notice | None] | None:
     """Translate the shared ladder decision for the phase assemblage engine."""
 
     from simulator.battery.fo2_ladder import fo2_tier_notice, resolve_row_fo2
@@ -12173,11 +12173,17 @@ def _phase_fo2_input(
         po2_bar,
         preserve_existing=preserve_existing,
     )
-    return (
-        fo2_log,
-        prediction_identity,
-        fo2_tier_notice(quantity, resolved),
+    notice = (
+        None
+        if resolved.route
+        in {
+            "identity_fO2_Pa",
+            "observation_fO2_log",
+            "observation_fO2_Pa_to_log_fO2",
+        }
+        else fo2_tier_notice(quantity, resolved)
     )
+    return fo2_log, prediction_identity, notice
 
 
 def _oxygen_input_request(
@@ -13721,7 +13727,8 @@ def _predict_element_mass_fraction_phase(
                 notices=notices,
             )
         fo2_log, prediction_identity, fo2_notice = fo2_input
-        notices = union_notices(notices, (fo2_notice,))
+        if fo2_notice is not None:
+            notices = union_notices(notices, (fo2_notice,))
         weights = _feo_t_wt_percent(decision)
     else:
         from simulator.melt_backend.base import REDOX_MODE_NOT_AN_INPUT
@@ -14146,7 +14153,8 @@ def _predict_phase_row(
             notices=exclusion_notices,
         )
     fo2_log, prediction_identity, fo2_notice = fo2_input
-    exclusion_notices = union_notices(exclusion_notices, (fo2_notice,))
+    if fo2_notice is not None:
+        exclusion_notices = union_notices(exclusion_notices, (fo2_notice,))
     anion_pa: Decimal | None = None
     law: _CapacityLaw | None = None
     if solute is not None:
