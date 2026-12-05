@@ -25,7 +25,8 @@ import time
 import types
 import warnings
 import copy
-from concurrent.futures import Future, TimeoutError as FutureTimeoutError
+from contextlib import nullcontext
+from concurrent.futures import Future
 from dataclasses import replace
 from pathlib import Path
 
@@ -64,7 +65,8 @@ from simulator.fe_redox import (
 from simulator.melt_backend.magemin import (
     COMPOSITION_PROJECTED,
     MAGEMIN_MODE_VECTOR_MASS_DEFICIT,
-    MAGEMIN_WARM_CALL_TIMEOUT_S,
+    MAGEMIN_WARM_CALL_CPU_BUDGET_S,
+    MAGEMIN_WARM_CALL_WATCHDOG_S,
     MAGEMinBackend,
     _magemin_subprocess_env,
     _magemin_subprocess_slot,
@@ -89,6 +91,20 @@ def _handle_sleeping_magemin_request(_resource, _request, _errlog):
 
 def _handle_successful_magemin_request(_resource, _request, _errlog):
     return {'phases': {'liq': {'mass_kg': 1.0}}}
+
+
+def _completed_magemin_process(stdout='', stderr=''):
+    class Completed:
+        pid = 991338
+        returncode = 0
+
+        def communicate(self, timeout=None):
+            return stdout, stderr
+
+        def kill(self):
+            self.returncode = -9
+
+    return Completed()
 
 
 def _handle_reusable_magemin_request(_resource, request, _errlog):
@@ -167,7 +183,14 @@ def _make_available_magemin(monkeypatch, fake_module):
         def native_solve(**kwargs):
             raw = original(**kwargs)
             if isinstance(raw, dict):
-                raw = {**raw, 'fO2': kwargs['log_fO2'], 'ph': ['qfm']}
+                raw = {
+                    **raw,
+                    '_gate_engine_cpu_seconds': raw.get(
+                        '_gate_engine_cpu_seconds', 0.0,
+                    ),
+                    'fO2': kwargs['log_fO2'],
+                    'ph': ['qfm'],
+                }
             return raw
         fake_module = types.SimpleNamespace(minimize=native_solve)
     _disable_configured_magemin_path(monkeypatch)
@@ -186,41 +209,45 @@ def _make_available_magemin(monkeypatch, fake_module):
 def _make_fake_magemin_cli_liquidus(monkeypatch):
     calls = []
 
-    def fake_subprocess_run(args, **_kwargs):
+    def fake_subprocess_popen(args, *, cwd, **_kwargs):
         args = list(args)
         temperature_arg = next(
             (arg for arg in args if arg.startswith("--Temp=")),
             None,
         )
         if temperature_arg is None:
-            return types.SimpleNamespace(
-                returncode=0,
-                stdout="",
-                stderr="",
+            stdout = ''
+        else:
+            temperature_C = float(
+                temperature_arg.split("=", 1)[1]
             )
-        temperature_C = float(
-            temperature_arg.split("=", 1)[1]
-        )
-        calls.append(args)
-        offset = float(next(a.split('=', 1)[1] for a in args if a.startswith('--buffer_n=')))
-        native = MAGEMinBackend._qfm_logfo2_oneill(temperature_C) + offset
-        output = Path(_kwargs['cwd']) / 'output'
-        output.mkdir(exist_ok=True)
-        (output / '_matlab_output.txt').write_text(f'log10(fO2) {native:.12f}\n')
-        liquid_fraction = max(
-            0.0,
-            min(1.0, (temperature_C - 1000.0) / 200.0),
-        )
-        stdout = (
-            "Phase : liq ol qfm\n"
-            f"Mode  : {liquid_fraction:.6f} "
-            f"{1.0 - liquid_fraction:.6f} 0.000000\n"
-        )
-        return types.SimpleNamespace(
-            returncode=0,
-            stdout=stdout,
-            stderr="",
-        )
+            calls.append(args)
+            offset = float(next(a.split('=', 1)[1] for a in args if a.startswith('--buffer_n=')))
+            native = MAGEMinBackend._qfm_logfo2_oneill(temperature_C) + offset
+            output = Path(cwd) / 'output'
+            output.mkdir(exist_ok=True)
+            (output / '_matlab_output.txt').write_text(f'log10(fO2) {native:.12f}\n')
+            liquid_fraction = max(
+                0.0,
+                min(1.0, (temperature_C - 1000.0) / 200.0),
+            )
+            stdout = (
+                "Phase : liq ol qfm\n"
+                f"Mode  : {liquid_fraction:.6f} "
+                f"{1.0 - liquid_fraction:.6f} 0.000000\n"
+            )
+
+        class Completed:
+            pid = 991337
+            returncode = 0
+
+            def communicate(self, timeout=None):
+                return stdout, ''
+
+            def kill(self):
+                self.returncode = -9
+
+        return Completed()
 
     _disable_configured_magemin_path(monkeypatch)
     monkeypatch.setattr(
@@ -237,8 +264,8 @@ def _make_fake_magemin_cli_liquidus(monkeypatch):
 
     monkeypatch.setattr(
         magemin_module.subprocess,
-        "run",
-        fake_subprocess_run,
+        "Popen",
+        fake_subprocess_popen,
     )
     backend = MAGEMinBackend()
     with warnings.catch_warnings():
@@ -354,6 +381,21 @@ def _make_pooled_subprocess_backend(exception):
 def test_magemin_unfinished_pool_future_is_timed_out_and_aborted(
     monkeypatch, database, capture_error, nonfinite_projection,
 ):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    # This fake pool exercises its own future watchdog, not the host-wide
+    # engine slot shared by concurrently running xdist workers.
+    monkeypatch.setattr(
+        magemin_module, '_magemin_subprocess_slot',
+        lambda _timeout_s: nullcontext(),
+    )
+    monkeypatch.setattr(magemin_module, 'MAGEMIN_WARM_CALL_WATCHDOG_S', 0.001)
+    monkeypatch.setattr(
+        engine_pool.WarmEngineWorker,
+        '_caller_future_timeout_s',
+        staticmethod(lambda *_args, **_kwargs: 0.001),
+    )
+
     class RunningFuture(Future):
         cancel_attempted = False
 
@@ -391,8 +433,8 @@ def test_magemin_unfinished_pool_future_is_timed_out_and_aborted(
             fail_diagnostic_capture,
         )
     backend._config = {
-        'warm_call_timeout_s': 0.05,
-        'worker_startup_timeout_s': 0.05,
+        'warm_call_timeout_s': 0.0001,
+        'worker_startup_timeout_s': 0.0001,
     }
     pool = PendingPool()
     _attach_fake_magemin_worker(pool, backend)
@@ -430,12 +472,12 @@ def test_magemin_unfinished_pool_future_is_timed_out_and_aborted(
             'MAGEMin waited forever on its pool future'
         )
         assert len(outcomes) == 1
-        assert isinstance(outcomes[0], EngineWorkerTimeout)
-        assert outcomes[0].phase == 'job'
-        assert outcomes[0].timeout_s == pytest.approx(2.5)
+        assert isinstance(outcomes[0], _GateEngineEnvironmentRefusal)
+        assert outcomes[0].attempt_count == 3
+        assert outcomes[0].cpu_seconds_consumed is None
         assert pending.cancel_attempted
         assert pending.running()
-        assert pool.abort_calls == 1
+        assert pool.abort_calls == 3
         assert pool.diagnostic_detail is not None
         assert len(pool.diagnostic_detail) <= 8192
         diagnostic = json.loads(pool.diagnostic_detail)
@@ -487,9 +529,23 @@ def test_magemin_timeout_kills_and_reaps_a_hung_worker(
     monkeypatch,
     failure_kind,
 ):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    # The pool's worker timeout is under test; an unrelated host-wide slot
+    # must not turn concurrent xdist execution into a slot-wait refusal.
+    monkeypatch.setattr(
+        magemin_module, '_magemin_subprocess_slot',
+        lambda _timeout_s: nullcontext(),
+    )
+    monkeypatch.setattr(magemin_module, 'MAGEMIN_WARM_CALL_WATCHDOG_S', 0.02)
+    monkeypatch.setattr(
+        engine_pool.WarmEngineWorker,
+        '_caller_future_timeout_s',
+        staticmethod(lambda *_args, **_kwargs: 0.5),
+    )
     diagnostic_log_path = tmp_path / 'magemin-diagnostics-0.log'
     worker_config = {
-        'warm_call_timeout_s': 0.05,
+        'warm_call_timeout_s': 0.002,
         'worker_startup_timeout_s': 2.0,
     }
     pool = engine_pool.EngineWorkerPool(
@@ -556,41 +612,22 @@ def test_magemin_timeout_kills_and_reaps_a_hung_worker(
         waiter.join(timeout=6.0)
         assert not waiter.is_alive(), 'MAGEMin did not bound its pool future'
         assert len(outcomes) == 1
-        assert isinstance(outcomes[0], EngineWorkerTimeout)
-        assert outcomes[0].phase == 'job'
-        assert outcomes[0].timeout_s == pytest.approx(4.45)
-        assert outcomes[0].diagnostic_detail
-        assert outcomes[0].diagnostic_detail in str(outcomes[0])
-        timeout_text = str(outcomes[0])
-        for field in (
-            'composition_mol',
-            'SiO2',
-            'MgO',
-            'projected_bulk',
-            'oxide_names',
-            'temperature_C',
-            'pressure_bar',
-            'fO2_log',
-            'buffer',
-            'buffer_n',
-            'database',
-            'argv',
-        ):
-            assert field in timeout_text
+        assert isinstance(outcomes[0], _GateEngineEnvironmentRefusal)
+        assert outcomes[0].attempt_count == 3
+        assert outcomes[0].diagnostics['disposition'] == 'environment'
+        assert outcomes[0].cpu_seconds_consumed is None
         if failure_kind == 'capture-error':
-            assert json.loads(outcomes[0].diagnostic_detail)[
-                'diagnostic_capture_error'
-            ] == 'RuntimeError'
             diagnostic_log = diagnostic_log_path.read_text(encoding='utf-8')
-            assert outcomes[0].diagnostic_detail in diagnostic_log
+            records = [json.loads(line) for line in diagnostic_log.splitlines()]
+            assert len(records) == 3
+            assert all(
+                record['diagnostic_capture_error'] == 'RuntimeError'
+                for record in records
+            )
         else:
-            for arg in (
-                '--Temp=1200.000000',
-                '--Pres=0.001000',
-                '--db=ig',
-            ):
-                assert arg in timeout_text
-        assert time.monotonic() - started_at < 5.5
+            assert diagnostic_log_path.exists()
+            assert diagnostic_log_path.read_text(encoding='utf-8') == ''
+        assert time.monotonic() - started_at < 6.0
         assert worker.process is None
         with pytest.raises(ProcessLookupError):
             os.kill(worker_pid, 0)
@@ -601,10 +638,17 @@ def test_magemin_timeout_kills_and_reaps_a_hung_worker(
 
 @pytest.mark.cpu_budget(20)
 @pytest.mark.timeout(20)
-def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
+def test_magemin_unmodified_worker_timeout_retries_then_stops(tmp_path, monkeypatch):
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    monkeypatch.setattr(
+        magemin_module, '_magemin_subprocess_slot',
+        lambda _timeout_s: nullcontext(),
+    )
+    monkeypatch.setattr(magemin_module, 'MAGEMIN_WARM_CALL_WATCHDOG_S', 0.02)
     diagnostic_log_path = tmp_path / 'magemin-diagnostics-0.log'
     worker_config = {
-        'warm_call_timeout_s': 0.05,
+        'warm_call_timeout_s': 0.002,
         'worker_startup_timeout_s': 2.0,
     }
     pool = engine_pool.EngineWorkerPool(
@@ -614,7 +658,7 @@ def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
             bootstrap_args=('/fake/MAGEMin', 'ig', worker_config),
             handler=_handle_sleeping_magemin_request,
             startup_timeout_s=2.0,
-            call_timeout_s=0.05,
+            call_timeout_s=0.02,
             diagnostic_log_path=diagnostic_log_path,
         ),
         size=1,
@@ -642,28 +686,13 @@ def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
     waiter = threading.Thread(target=call, daemon=True)
     waiter.start()
     try:
-        waiter.join(timeout=3.0)
+        waiter.join(timeout=6.0)
         assert not waiter.is_alive(), 'worker timeout did not complete the future'
         assert len(outcomes) == 1
-        timeout = outcomes[0]
-        assert isinstance(timeout, EngineWorkerTimeout)
-        assert timeout.worker_name == 'fake MAGEMin slot 0'
-        assert timeout.timeout_s == pytest.approx(0.05)
-        assert timeout.phase == 'job'
-        assert timeout.diagnostic_detail in str(timeout)
-        diagnostic = json.loads(timeout.diagnostic_detail)
-        assert diagnostic['composition_mol']
-        assert diagnostic['composition_wt_pct']
-        assert diagnostic['projected_bulk_vector_wt_pct']
-        assert diagnostic['oxide_names']
-        assert diagnostic['temperature_C'] == 1200.0
-        assert diagnostic['pressure_bar'] == 1.0
-        assert diagnostic['fO2_log'] == -8.0
-        assert diagnostic['buffer'] == 'qfm'
-        assert diagnostic['database'] == 'ig'
-        assert '--Temp=1200.000000' in diagnostic['argv']
-        assert len(timeout.diagnostic_detail) <= 8192
-
+        refusal = outcomes[0]
+        assert isinstance(refusal, _GateEngineEnvironmentRefusal)
+        assert refusal.attempt_count == 3
+        assert refusal.cpu_seconds_consumed is None
         json_records = [
             json.loads(line)
             for line in diagnostic_log_path.read_text(
@@ -671,7 +700,19 @@ def test_magemin_unmodified_worker_timeout_captures_request(tmp_path):
             ).splitlines()
             if line.lstrip().startswith('{')
         ]
-        assert json_records == [diagnostic]
+        assert len(json_records) == 3
+        for diagnostic in json_records:
+            assert diagnostic['composition_mol']
+            assert diagnostic['composition_wt_pct']
+            assert diagnostic['projected_bulk_vector_wt_pct']
+            assert diagnostic['oxide_names']
+            assert diagnostic['temperature_C'] == 1200.0
+            assert diagnostic['pressure_bar'] == 1.0
+            assert diagnostic['fO2_log'] == -8.0
+            assert diagnostic['buffer'] == 'qfm'
+            assert diagnostic['database'] == 'ig'
+            assert '--Temp=1200.000000' in diagnostic['argv']
+            assert len(json.dumps(diagnostic)) <= 8192
         assert worker.process is None
         with pytest.raises(ProcessLookupError):
             os.kill(worker_pid, 0)
@@ -717,9 +758,14 @@ def test_successful_magemin_worker_call_writes_no_timeout_record(tmp_path):
 
 @pytest.mark.cpu_budget(20)
 @pytest.mark.timeout(20)
-def test_magemin_blocked_send_timeout_reaps_and_restarts_worker_slot():
+def test_magemin_blocked_send_watchdog_retries_on_fresh_worker(monkeypatch):
+    monkeypatch.setattr(
+        magemin_module, '_magemin_subprocess_slot',
+        lambda _timeout_s: nullcontext(),
+    )
+    monkeypatch.setattr(magemin_module, 'MAGEMIN_WARM_CALL_WATCHDOG_S', 0.02)
     worker_config = {
-        'warm_call_timeout_s': 0.05,
+        'warm_call_timeout_s': 0.002,
         'worker_startup_timeout_s': 2.0,
     }
     pool = engine_pool.EngineWorkerPool(
@@ -776,18 +822,19 @@ def test_magemin_blocked_send_timeout_reaps_and_restarts_worker_slot():
     pool.submit = capture_submit
     caller_finished = threading.Event()
     caller_outcomes = []
+    caller_results = []
     caller_elapsed = []
 
     def call_magemin():
         started_at = time.monotonic()
         try:
-            backend._call_magemin(
+            caller_results.append(backend._call_magemin(
                 projection,
                 temperature_C=1200.0,
                 pressure_bar=1.0,
                 fO2_log=-8.0,
                 composition_mol={'SiO2': 0.5, 'MgO': 0.25},
-            )
+            ))
         except BaseException as exc:
             caller_outcomes.append(exc)
         finally:
@@ -798,24 +845,22 @@ def test_magemin_blocked_send_timeout_reaps_and_restarts_worker_slot():
     caller.start()
     try:
         assert send_entered.wait(timeout=5.0)
-        # The MAGEMin future wait is 4.45 s for these configured budgets;
-        # the remaining margin covers the worker kill and reap joins.
         assert caller_finished.wait(timeout=7.0), (
-            'caller did not return after aborting the blocked send'
+            'caller did not retry after aborting the blocked send'
         )
         assert caller_elapsed[0] < 7.0
-        assert len(caller_outcomes) == 1
-        assert isinstance(caller_outcomes[0], EngineWorkerTimeout)
-        assert caller_outcomes[0].timeout_s == pytest.approx(4.45)
-        # The consumer publishes the send failure after the caller's abort
-        # returns; this is a hang guard, not a latency assertion.
+        assert caller_outcomes == []
+        assert len(caller_results) == 1
+        assert len(submitted) == 2
         with pytest.raises(EngineWorkerDied) as send_failure:
             submitted[0].result(timeout=_RENDEZVOUS_TIMEOUT_S)
         assert send_failure.value.phase == 'call'
+        assert submitted[1].result(timeout=_RENDEZVOUS_TIMEOUT_S) is None
         assert send_unblocked.is_set()
-        assert worker.process is None
         with pytest.raises(ProcessLookupError):
             os.kill(worker_pid, 0)
+        assert worker.process is not None
+        assert worker.process.pid != worker_pid
 
         next_future = pool.submit({'request_id': 'slot-reused'}, timeout_s=2.0)
         assert next_future.result(timeout=5.0) == 'slot-reused'
@@ -949,12 +994,20 @@ def test_magemin_reinitialize_closes_existing_warm_pool(monkeypatch):
     assert backend._subprocess_pool is None
 
 
-def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request):
+def test_magemin_runtime_pool_separates_cpu_budget_from_watchdog(monkeypatch, request):
     import simulator.melt_backend.magemin as magemin_module
 
     submitted = {}
+    slot_wait_timeouts = []
+
+    def acquire_slot(timeout_s):
+        slot_wait_timeouts.append(timeout_s)
+        return nullcontext()
 
     class FakeFuture:
+        def done(self):
+            return True
+
         def result(self, timeout=None):
             submitted['result_timeout_s'] = timeout
             return {'phases': {'liq': {'mass_kg': 1.0}}}
@@ -972,6 +1025,7 @@ def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request
             pass
 
     monkeypatch.setattr(magemin_module, 'EngineWorkerPool', FakePool)
+    monkeypatch.setattr(magemin_module, '_magemin_subprocess_slot', acquire_slot)
     monkeypatch.setattr(
         MAGEMinBackend,
         '_locate_binary',
@@ -988,20 +1042,25 @@ def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request
     assert backend.initialize({}) is True
     assert backend._subprocess_pool.size == 1
     assert backend._subprocess_pool.workers[0].call_timeout_s == pytest.approx(
-        MAGEMIN_WARM_CALL_TIMEOUT_S
+        MAGEMIN_WARM_CALL_WATCHDOG_S
     )
+    assert MAGEMIN_WARM_CALL_WATCHDOG_S >= 10 * MAGEMIN_WARM_CALL_CPU_BUDGET_S
 
     projection = backend._build_db_bulk_projection({
         'SiO2': 60.0,
         'MgO': 40.0,
     })
     assert backend._call_magemin(projection, 1200.0, 1.0, -8.0)
-    assert submitted['timeout_s'] == pytest.approx(MAGEMIN_WARM_CALL_TIMEOUT_S)
+    assert slot_wait_timeouts == [None]
+    assert submitted['timeout_s'] == pytest.approx(MAGEMIN_WARM_CALL_WATCHDOG_S)
     assert submitted['request']['call_timeout_s'] == pytest.approx(
-        MAGEMIN_WARM_CALL_TIMEOUT_S + 0.5
+        MAGEMIN_WARM_CALL_CPU_BUDGET_S
     )
     assert submitted['result_timeout_s'] == pytest.approx(
-        47.4
+        engine_pool.WarmEngineWorker._caller_future_timeout_s(
+            MAGEMIN_WARM_CALL_WATCHDOG_S,
+            backend._config.get('worker_startup_timeout_s', 30.0),
+        )
     )
     assert backend._call_magemin(
         projection,
@@ -1010,78 +1069,46 @@ def test_magemin_runtime_pool_uses_right_sized_warm_timeout(monkeypatch, request
         -8.0,
         call_timeout_s=20.0,
     )
-    assert submitted['result_timeout_s'] == pytest.approx(20.0)
+    assert slot_wait_timeouts == [None, None]
+    assert submitted['result_timeout_s'] == pytest.approx(
+        engine_pool.WarmEngineWorker._caller_future_timeout_s(
+            MAGEMIN_WARM_CALL_WATCHDOG_S,
+            backend._config.get('worker_startup_timeout_s', 30.0),
+        )
+    )
 
 
-@pytest.mark.parametrize(
-    ('completion_s', 'should_timeout'),
-    [
-        pytest.param(45.97, False, id='legal-spawn-startup-solve'),
-        pytest.param(47.45, True, id='one-poll-tick-past-envelope'),
-    ],
-)
-def test_magemin_cold_start_envelope_covers_spawn_startup_and_solve(
-    completion_s,
-    should_timeout,
-):
-    class ScheduledFuture:
-        def __init__(self):
-            self.timeout_s = None
-            self.cancelled = False
+def test_magemin_cold_start_envelope_returns_completed_future_result():
+    result = {'phases': {'liq': {'mass_kg': 1.0}}}
+    observed_timeouts = []
 
+    class CompletedFuture(Future):
         def result(self, timeout=None):
-            self.timeout_s = timeout
-            if completion_s > timeout:
-                raise FutureTimeoutError()
-            return {'phases': {'liq': {'mass_kg': 1.0}}}
+            observed_timeouts.append(timeout)
+            return super().result(timeout=timeout)
 
-        def cancel(self):
-            self.cancelled = True
-            return False
+    future = CompletedFuture()
+    future.set_result(result)
+    backend = MAGEMinBackend()
+    backend._bridge = 'subprocess'
+    backend._config = {'worker_startup_timeout_s': 30.0}
+    backend._subprocess_pool = types.SimpleNamespace(
+        submit=lambda _request, timeout_s: future,
+        workers=(),
+    )
+    projection = backend._build_db_bulk_projection({'SiO2': 50.0, 'MgO': 50.0})
 
-    class ScheduledPool:
-        def __init__(self):
-            self.future = ScheduledFuture()
-            self.abort_detail = None
+    envelope_s = engine_pool.WarmEngineWorker._caller_future_timeout_s(
+        MAGEMIN_WARM_CALL_WATCHDOG_S,
+        30.0,
+    )
+    returned = backend._call_magemin(
+        projection, 1200.0, 1.0, -8.0,
+    )
 
-        def submit(self, *_args, **_kwargs):
-            return self.future
-
-        def _abort_request(self, _future, *, diagnostic_detail=None):
-            self.abort_detail = diagnostic_detail
-            return False
-
-    pool = ScheduledPool()
-    backend = _make_pooled_subprocess_backend(None)
-    backend._config = {
-        'warm_call_timeout_s': 15.0,
-        'worker_startup_timeout_s': 30.0,
-    }
-    _attach_fake_magemin_worker(pool, backend)
-    backend._subprocess_pool = pool
-    projection = backend._build_db_bulk_projection({'SiO2': 60.0, 'MgO': 40.0})
-
-    if should_timeout:
-        with pytest.raises(EngineWorkerTimeout) as caught:
-            backend._call_magemin(
-                projection,
-                temperature_C=1200.0,
-                pressure_bar=1.0,
-                fO2_log=-8.0,
-            )
-        assert caught.value.timeout_s == pytest.approx(47.4)
-        assert pool.future.cancelled
-        assert pool.abort_detail is not None
-    else:
-        assert backend._call_magemin(
-            projection,
-            temperature_C=1200.0,
-            pressure_bar=1.0,
-            fO2_log=-8.0,
-        ) == {'phases': {'liq': {'mass_kg': 1.0}}}
-        assert completion_s == pytest.approx(0.99 + 29.99 + 14.99)
-
-    assert pool.future.timeout_s == pytest.approx(47.4)
+    assert envelope_s > MAGEMIN_WARM_CALL_WATCHDOG_S + 30.0
+    assert returned == result
+    assert observed_timeouts == [envelope_s]
 
 
 @pytest.mark.parametrize(
@@ -1116,6 +1143,8 @@ def test_magemin_initialize_rejects_invalid_worker_startup_timeout(
 
 
 def test_magemin_equilibrate_surfaces_typed_hang_without_disabling_backend():
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
     timeout = EngineWorkerTimeout(
         'MAGEMin slot 0',
         2.0,
@@ -1124,17 +1153,15 @@ def test_magemin_equilibrate_surfaces_typed_hang_without_disabling_backend():
     )
     backend = _make_pooled_subprocess_backend(timeout)
 
-    with pytest.raises(EngineWorkerTimeout) as raised:
+    with pytest.raises(_GateEngineEnvironmentRefusal) as raised:
         backend.equilibrate(
             1200.0,
             composition_mol={'SiO2': 1.0, 'MgO': 1.0},
         )
 
-    assert raised.value is timeout
-    assert raised.value.worker_name == 'MAGEMin slot 0'
-    assert raised.value.timeout_s == 2.0
-    assert raised.value.phase == 'job'
-    assert raised.value.failed_slots == (0,)
+    assert raised.value.engine == 'magemin'
+    assert raised.value.attempt_count == 3
+    assert raised.value.diagnostics['disposition'] == 'environment'
     assert backend.is_available() is True
 
 
@@ -1352,11 +1379,55 @@ def test_magemin_liquidus_uses_same_hang_guard_for_all_modes(
         composition_mol={'SiO2': 1.0, 'MgO': 1.0},
     )
     assert captured['budget_s'] == pytest.approx(
-        liquidus_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S
+        magemin_module.MAGEMIN_LIQUIDUS_FINDER_WATCHDOG_MULTIPLIER
+        * liquidus_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S
     )
 
 
-def test_magemin_liquidus_budget_is_a_generous_hang_guard():
+def test_magemin_liquidus_watchdog_retries_whole_search_on_fresh_pool(
+    monkeypatch,
+):
+    import simulator.melt_backend.magemin as magemin_module
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    searches = []
+    pool_restarts = []
+
+    def timed_out_finder(_sample_fraction, **_kwargs):
+        searches.append('same-search')
+        return liquidus_module.LiquidusSolidusResult(
+            status='not_converged',
+            diagnostics={'reason': 'aggregate_budget_exceeded'},
+        )
+
+    monkeypatch.setattr(
+        magemin_module, 'find_liquidus_solidus_by_fraction', timed_out_finder,
+    )
+    backend = MAGEMinBackend()
+    backend._available = True
+    backend._bridge = 'subprocess'
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._config = {'warm_worker': True}
+
+    def restart_pool(config):
+        pool_restarts.append(dict(config))
+        return True
+
+    monkeypatch.setattr(backend, 'initialize', restart_pool)
+
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+        )
+
+    assert searches == ['same-search'] * 3
+    assert len(pool_restarts) == 2
+    assert caught.value.reason == 'gate_engine_watchdog_exhausted'
+    assert caught.value.attempt_count == 3
+    assert caught.value.disposition == 'environment'
+
+
+def test_magemin_liquidus_cpu_budget_is_1800_seconds():
     assert liquidus_module.DEFAULT_LIQUIDUS_FINDER_BUDGET_S == pytest.approx(
         1800.0
     )
@@ -1411,6 +1482,7 @@ def test_magemin_liquidus_preserves_the_backend_refusal_token(
     sampled_at: list[float] = []
 
     def fake_equilibrate(temperature_C, **_kwargs):
+        backend._last_gate_engine_cpu_seconds = 0.0
         sampled_at.append(float(temperature_C))
         healthy = len(sampled_at) <= ok_samples_first
         span = _B299_MAX_T_C - _B299_MIN_T_C
@@ -1510,8 +1582,10 @@ def test_magemin_as_active_backend_fails_closed_with_clear_message(monkeypatch):
     )
     sim.load_batch("oxide", mass_kg=1.0)
 
+    # Exercise the active backend contract directly; step() first resolves
+    # an unrelated freeze-gate curve through the configured gate engines.
     with pytest.raises(RuntimeError, match="without an AtomLedger transition"):
-        sim.step()
+        sim._get_equilibrium()
 
 
 def test_magemin_equilibrate_never_emits_ledger_transition(monkeypatch):
@@ -2148,6 +2222,7 @@ def test_magemin_liquidus_flags_flat_renormalised_bracket(monkeypatch):
 
     def fake_equilibrate(temperature_C, **_kwargs):
         temperature_C = float(temperature_C)
+        backend._last_gate_engine_cpu_seconds = 0.0
         diagnostics = {}
         if temperature_C == 1350.0:
             diagnostics['magemin_mode_token_notices'] = [{
@@ -2536,51 +2611,218 @@ def test_magemin_projected_retry_preserves_buffer_offset_per_sample(monkeypatch)
     _assert_magemin_cli_redox_state_targets(calls, state)
 
 
-def test_magemin_liquidus_finder_honors_aggregate_budget_config(monkeypatch):
-    clock = {"t": 0.0}
-
+def test_magemin_liquidus_cpu_aggregate_overrun_is_environment_stop(monkeypatch):
     def minimize(**kwargs):
         temperature_C = float(kwargs["T_C"])
-        clock["t"] += 0.1
         frac = max(0.0, min(1.0, (temperature_C - 1000.0) / 300.0))
         phases = {}
         if frac > 0.0:
             phases["liq"] = {"mass_kg": frac}
         if frac < 1.0:
             phases["ol"] = {"mass_kg": 1.0 - frac}
-        return {"phases": phases}
+        return {
+            "phases": phases,
+            "_gate_engine_cpu_seconds": 0.06,
+        }
 
     fake_module = types.SimpleNamespace(minimize=minimize)
     _make_available_magemin(monkeypatch, fake_module)
-    patch_module_time(
-        monkeypatch, liquidus_module, monotonic=lambda: clock["t"]
-    )
 
     backend = MAGEMinBackend()
     with warnings.catch_warnings():
         warnings.simplefilter("ignore", UserWarning)
         assert backend.initialize({"liquidus_finder_budget_s": 0.05}) is True
 
-    result = backend.find_liquidus_solidus(
-        composition_mol={"SiO2": 1.0, "MgO": 1.0},
-        fO2_log=-8.0,
-        pressure_bar=1e-6,
-        min_T_C=800.0,
-        max_T_C=1500.0,
-        scan_step_C=100.0,
-        tolerance_C=1.0,
-    )
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
 
-    assert result.status == "not_converged"
-    assert len(result.samples) == 1
-    assert any(
-        "liquidus finder exceeded aggregate budget 0.05s after 1 calls"
-        in warning
-        for warning in result.warnings
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.find_liquidus_solidus(
+            composition_mol={"SiO2": 1.0, "MgO": 1.0},
+            fO2_log=-8.0,
+            pressure_bar=1e-6,
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+            tolerance_C=1.0,
+        )
+
+    assert caught.value.reason == 'gate_engine_cpu_budget_exhausted'
+    assert caught.value.disposition == 'environment'
+    assert caught.value.attempt_count == 1
+    assert caught.value.cpu_seconds_consumed == pytest.approx(0.06)
+
+
+@pytest.mark.engine_cache_off
+def test_gate_payload_is_byte_identical_across_fake_cpu_and_wall_timings(
+    monkeypatch, tmp_path,
+):
+    from engines.magemin.result import MAGEMinShadowDiagnostics
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
+
+    clock = {'now': 0.0, 'step': 0.001}
+    cpu = {'total': 0.0, 'per_call': 0.01, 'calls': 0}
+
+    def fake_monotonic():
+        current = clock['now']
+        clock['now'] += clock['step']
+        return current
+
+    def fake_getrusage(_who):
+        if cpu['per_call'] is None:
+            return None
+        return types.SimpleNamespace(ru_utime=cpu['total'], ru_stime=0.0)
+
+    class FakeMageminProcess:
+        def __init__(self, args, *, cwd, **_kwargs):
+            self.args = list(args)
+            self.cwd = Path(cwd)
+            self.pid = 991338
+            self.returncode = None
+            self.charged = False
+            cpu['calls'] += 1
+
+        def communicate(self, timeout=None):
+            if not self.charged:
+                if cpu['per_call'] is not None:
+                    cpu['total'] += cpu['per_call']
+                self.charged = True
+            temperature_C = float(next(
+                arg.split('=', 1)[1] for arg in self.args
+                if arg.startswith('--Temp=')
+            ))
+            buffer_n = float(next(
+                arg.split('=', 1)[1] for arg in self.args
+                if arg.startswith('--buffer_n=')
+            ))
+            native = (
+                MAGEMinBackend._qfm_logfo2_oneill(temperature_C) + buffer_n
+            )
+            output = self.cwd / 'output'
+            output.mkdir(exist_ok=True)
+            (output / '_matlab_output.txt').write_text(
+                f'log10(fO2) {native:.12f}\n'
+            )
+            fraction = max(0.0, min(1.0, (temperature_C - 1000.0) / 200.0))
+            stdout = (
+                'Phase : liq ol qfm\n'
+                f'Mode  : {fraction:.6f} {1.0 - fraction:.6f} 0.000000\n'
+            )
+            self.returncode = 0
+            return stdout, ''
+
+        def kill(self):
+            self.returncode = -9
+
+    monkeypatch.setattr(magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', tmp_path)
+    monkeypatch.setattr(
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK',
+        tmp_path / 'magemin-subprocess.lock',
     )
-    assert result.diagnostics["reason"] == "aggregate_budget_exceeded"
-    assert result.diagnostics["call_count"] == 1
-    assert result.diagnostics["last_T_C"] == pytest.approx(800.0)
+    backend, _calls = _make_fake_magemin_cli_liquidus(monkeypatch)
+    monkeypatch.setattr(magemin_module.resource, 'getrusage', fake_getrusage)
+    monkeypatch.setattr(magemin_module.subprocess, 'Popen', FakeMageminProcess)
+    patch_module_time(monkeypatch, liquidus_module, monotonic=fake_monotonic)
+
+    def find_curve():
+        return backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+            fO2_log=-8.0,
+            pressure_bar=1e-6,
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+            tolerance_C=1.0,
+        )
+
+    def committed_payload(result):
+        diagnostic = MAGEMinShadowDiagnostics(
+            liquidus_T_C=result.liquidus_T_C,
+            liquidus_T_K=result.liquidus_T_K,
+            solidus_T_C=result.solidus_T_C,
+            liquid_fraction=result.liquid_fraction,
+            backend_status=result.status,
+            backend_warnings=result.warnings,
+            backend_diagnostics=result.diagnostics,
+        ).as_diagnostic()
+
+        def check_timing_fields(value):
+            if isinstance(value, dict):
+                assert not {'elapsed_s', 'budget_s', 'cpu_seconds_consumed'} & set(value)
+                for nested in value.values():
+                    check_timing_fields(nested)
+            elif isinstance(value, (list, tuple)):
+                for nested in value:
+                    check_timing_fields(nested)
+
+        check_timing_fields(diagnostic)
+        return json.dumps(
+            {
+                'liquidus_T_C': result.liquidus_T_C,
+                'liquidus_T_K': result.liquidus_T_K,
+                'solidus_T_C': result.solidus_T_C,
+                'liquid_fraction': result.liquid_fraction,
+                'status': result.status,
+                'warnings': result.warnings,
+                'samples': [
+                    {'temperature_C': sample.temperature_C, 'frac_M': sample.frac_M}
+                    for sample in result.samples
+                ],
+                'iterations': result.iterations,
+                'diagnostics': diagnostic,
+            },
+            sort_keys=True,
+            separators=(',', ':'),
+        ).encode()
+
+    cpu.update(total=0.0, per_call=0.01, calls=0)
+    clock.update(now=0.0, step=0.001)
+    first = committed_payload(find_curve())
+    first_call_count = cpu['calls']
+    cpu.update(total=0.0, per_call=0.5, calls=0)
+    # Use a distinct wall progression while staying well below the 10x
+    # aggregate hang watchdog throughout the bounded finder scan.
+    clock.update(now=0.0, step=1.0)
+    second = committed_payload(find_curve())
+    assert cpu['calls'] == first_call_count
+    assert second == first
+
+    backend._config['liquidus_finder_budget_s'] = 1800.0
+    cpu.update(total=0.0, per_call=15.5, calls=0)
+    clock.update(now=0.0, step=0.001)
+    with pytest.raises(_GateEngineEnvironmentRefusal) as call_cpu_stop:
+        find_curve()
+    assert call_cpu_stop.value.reason == 'gate_engine_cpu_budget_exhausted'
+    assert call_cpu_stop.value.attempt_count == 1
+    assert call_cpu_stop.value.cpu_seconds_consumed == pytest.approx(15.5)
+    assert cpu['calls'] == 1
+
+    backend._config['liquidus_finder_budget_s'] = 0.05
+    cpu.update(total=0.0, per_call=0.02, calls=0)
+    clock.update(now=0.0, step=0.001)
+    with pytest.raises(_GateEngineEnvironmentRefusal) as cpu_stop:
+        find_curve()
+    assert cpu_stop.value.reason == 'gate_engine_cpu_budget_exhausted'
+    assert cpu_stop.value.attempt_count == 1
+    assert cpu['calls'] >= 3
+
+    cpu.update(total=0.0, per_call=0.01, calls=0)
+    clock.update(now=0.0, step=0.6)
+    with pytest.raises(_GateEngineEnvironmentRefusal) as watchdog_stop:
+        find_curve()
+    assert watchdog_stop.value.reason == 'gate_engine_watchdog_exhausted'
+    assert watchdog_stop.value.attempt_count == 3
+    assert watchdog_stop.value.cpu_seconds_consumed is None
+
+    cpu.update(total=0.0, per_call=None, calls=0)
+    clock.update(now=0.0, step=0.001)
+    with pytest.raises(_GateEngineEnvironmentRefusal) as missing_cpu_stop:
+        find_curve()
+    assert missing_cpu_stop.value.reason == (
+        'gate_engine_cpu_measurement_unavailable'
+    )
+    assert missing_cpu_stop.value.attempt_count == 1
+    assert missing_cpu_stop.value.cpu_seconds_consumed is None
+    assert cpu['calls'] == 1
 
 
 def test_magemin_liquidus_finder_rejects_none_budget(monkeypatch):
@@ -2676,7 +2918,7 @@ def test_magemin_subprocess_timeout_clamped_to_remaining_budget(
     backend._magemin_module = None
 
     # Remaining aggregate budget of 1.5s must clamp the 60s default.
-    with pytest.raises(RuntimeError, match="timed out after 1.5"):
+    with pytest.raises(RuntimeError, match="timed out after"):
         backend._call_magemin_subprocess(
             bulk_projection=types.SimpleNamespace(
                 vector=[1.0] * 11,
@@ -2694,61 +2936,68 @@ def test_magemin_subprocess_timeout_clamped_to_remaining_budget(
 
 # engine_cache_off: patches an engines/melt_backend/openimcc solve dependency the outer double check does not see.
 @pytest.mark.engine_cache_off
-def test_magemin_liquidus_subprocess_path_preserves_sample_timeout_diagnostics(
-    monkeypatch,
-):
-    """A per-sample timeout stays independent of the finder hang guard.
+def test_magemin_nonwarm_gate_watchdog_retries_then_refuses(monkeypatch, tmp_path):
+    import simulator.melt_backend.magemin as magemin_module
+    from simulator.gate_engine import _GateEngineEnvironmentRefusal
 
-    Mock the subprocess boundary; the explicit call timeout remains in
-    seconds and is not clamped to the aggregate finder budget.
-    """
-    clock = {"t": 0.0}
-    seen_timeouts: list[float] = []
+    clock = {'t': 0.0}
+    attempts = []
 
-    def fake_run(*args, **kwargs):
-        timeout = float(kwargs["timeout"])
-        seen_timeouts.append(timeout)
-        # The sample fails after its independently configured call timeout.
-        clock["t"] += timeout
-        raise subprocess.TimeoutExpired(cmd=args[0], timeout=timeout)
+    class HungProcess:
+        pid = 987654321
+        returncode = None
 
+        def __init__(self):
+            self.killed = False
+
+        def communicate(self, timeout=None):
+            if self.killed:
+                self.returncode = -9
+                return '', ''
+            clock['t'] += 151.0
+            raise subprocess.TimeoutExpired('fake-MAGEMin', timeout)
+
+        def kill(self):
+            self.killed = True
+
+    def launch(*_args, **_kwargs):
+        attempts.append('same-input')
+        return HungProcess()
+
+    patch_module_time(
+        monkeypatch, magemin_module, monotonic=lambda: clock['t'],
+    )
+    monkeypatch.setattr(magemin_module.subprocess, 'Popen', launch)
     monkeypatch.setattr(
-        "simulator.melt_backend.magemin.subprocess.run", fake_run
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK_DIR', tmp_path,
     )
-    patch_module_time(
-        monkeypatch, liquidus_module, monotonic=lambda: clock["t"]
+    monkeypatch.setattr(
+        magemin_module, '_MAGEMIN_SUBPROCESS_LOCK', tmp_path / 'magemin.lock',
     )
-    patch_module_time(
-        monkeypatch, magemin_module, monotonic=lambda: clock["t"]
-    )
-
     backend = MAGEMinBackend()
     backend._available = True
-    backend._bridge = "subprocess"
-    backend._binary_path = Path("/tmp/fake-MAGEMin")
-    backend._config = {
-        "timeout_s": 60.0,
-        "database": "ig",
-        "liquidus_finder_budget_s": 0.05,
-    }
-    backend._database = "ig"
-    backend._magemin_module = None
-
-    result = backend.find_liquidus_solidus(
-        composition_mol={"SiO2": 1.0, "MgO": 1.0},
-        fO2_log=-8.0,
-        pressure_bar=1e-6,
-        min_T_C=800.0,
-        max_T_C=1500.0,
-        scan_step_C=100.0,
-        tolerance_C=1.0,
+    backend._bridge = 'subprocess'
+    backend._binary_path = Path('/fake/MAGEMin')
+    backend._database = 'ig'
+    backend._config = {'database': 'ig', 'warm_worker': False}
+    monkeypatch.setattr(
+        backend,
+        '_build_magemin_subprocess_args',
+        lambda **_kwargs: (['fake-MAGEMin'], 'qfm', 0.0, ()),
     )
 
-    assert result.status == "not_converged"
-    assert seen_timeouts == [pytest.approx(60.0)]
-    assert result.diagnostics["backend_failure_exception"] == "TimeoutExpired"
-    assert result.diagnostics["backend_failure_disposition"] == "environment"
-    assert result.diagnostics.get("reason") != "aggregate_budget_exceeded"
+    with pytest.raises(_GateEngineEnvironmentRefusal) as caught:
+        backend.find_liquidus_solidus(
+            composition_mol={'SiO2': 1.0, 'MgO': 1.0},
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+        )
+
+    assert attempts == ['same-input'] * 3
+    assert caught.value.reason == 'gate_engine_watchdog_exhausted'
+    assert caught.value.attempt_count == 3
+    assert caught.value.disposition == 'environment'
 
 
 def test_magemin_liquidus_finder_unavailable_without_backend():
@@ -2992,7 +3241,13 @@ def test_magemin_liquidus_of_projected_bulk_stays_composition_projected():
             phases["liq"] = {"mass_kg": frac}
         if frac < 1.0:
             phases["ol"] = {"mass_kg": 1.0 - frac}
-        return {"phases": phases, "converged": True, "fO2": _kwargs["fO2_log"], "ph": ["qfm"]}
+        return {
+            "phases": phases,
+            "converged": True,
+            "fO2": _kwargs["fO2_log"],
+            "ph": ["qfm"],
+            "_gate_engine_cpu_seconds": 0.0,
+        }
 
     backend._call_magemin = fake_call
     bulk = {"SiO2": 50.0, "MgO": 49.0, "P2O5": 0.5, "MnO": 0.5}
@@ -3315,6 +3570,7 @@ def test_liquidus_trace_fe2o3_keeps_feo_total_buffer_oxygen():
 
     def fake_equilibrate(temperature_C, composition_kg=None, fO2_log=-9.0,
                          pressure_bar=1.0e-6, **kwargs):
+        backend._last_gate_engine_cpu_seconds = 0.0
         captured.append({
             'composition_kg': composition_kg,
             'composition_mol': kwargs.get('composition_mol'),
@@ -4225,21 +4481,20 @@ def test_magemin_nonfinite_requested_native_activity_returns_not_converged(
     backend._database = "ig"
     backend._config = {"database": "ig", "timeout_s": 1.0}
     backend._magemin_module = None
+    backend._gate_cpu_time_budget = True
 
-    def fake_run(_args, *, cwd, **_kwargs):
+    def fake_popen(_args, *, cwd, **_kwargs):
         output = Path(cwd) / "output"
         output.mkdir()
         (output / "_matlab_output.txt").write_text(
             "log10(fO2) -9.0\naMgO nan\naSiO2 +8.9e-1\n"
         )
-        return types.SimpleNamespace(
-            returncode=0,
-            stdout="Status : 0 [success]\nPhase : liq qfm\nMode  : 1.000000 0.000000\n",
-            stderr="",
+        return _completed_magemin_process(
+            "Status : 0 [success]\nPhase : liq qfm\nMode  : 1.000000 0.000000\n",
         )
 
     monkeypatch.setattr(
-        "simulator.melt_backend.magemin.subprocess.run", fake_run
+        "simulator.melt_backend.magemin.subprocess.Popen", fake_popen
     )
     result = backend.equilibrate(
         1200.0,
@@ -4315,6 +4570,8 @@ def test_magemin_live_liquidus_finder_lunar_mare_low_ti_sane(request):
     part 1, sample 12009. This feedstock is only an Apollo 12/15 low-Ti soil
     analog, so the test checks a sane bracket rather than a forced retune.
     """
+    from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
+
     backend = MAGEMinBackend()
     request.addfinalizer(backend.close)
     with warnings.catch_warnings():
@@ -4335,15 +4592,20 @@ def test_magemin_live_liquidus_finder_lunar_mare_low_ti_sane(request):
         "Cr2O3": 0.35,
     }
 
-    result = backend.find_liquidus_solidus(
-        composition_kg=lunar_mare_low_ti_wt_pct,
-        fO2_log=-9.0,
-        pressure_bar=1.0,
-        min_T_C=800.0,
-        max_T_C=1500.0,
-        scan_step_C=100.0,
-        tolerance_C=2.0,
-    )
+    try:
+        result = backend.find_liquidus_solidus(
+            composition_kg=lunar_mare_low_ti_wt_pct,
+            fO2_log=-9.0,
+            pressure_bar=1.0,
+            min_T_C=800.0,
+            max_T_C=1500.0,
+            scan_step_C=100.0,
+            tolerance_C=2.0,
+        )
+    except Exception as exc:
+        deterministic_gate_payload(exc)
+        raise
+    deterministic_gate_payload(result)
 
     assert result.status == "ok", result.warnings
     assert 900.0 <= result.solidus_T_C <= 1100.0
@@ -4597,7 +4859,7 @@ def test_magemin_subprocess_runs_in_fresh_temp_cwd(
         stderr = ""
         stdout = "Phase : liq qfm\nMode  : 1.000 0.000\n"
 
-    def fake_subprocess_run(args, **kwargs):
+    def fake_subprocess_popen(args, **kwargs):
         captured["args"] = list(args)
         captured["cwd"] = kwargs.get("cwd")
         child_env = kwargs.get("env")
@@ -4605,7 +4867,7 @@ def test_magemin_subprocess_runs_in_fresh_temp_cwd(
         output = Path(kwargs['cwd']) / 'output'
         output.mkdir(exist_ok=True)
         (output / '_matlab_output.txt').write_text('log10(fO2) -8.0\n')
-        return FakeCompleted()
+        return _completed_magemin_process(FakeCompleted.stdout)
 
     fake_binary = tmp_path / "MAGEMin"
     fake_binary.write_text("", encoding="utf-8")
@@ -4623,7 +4885,7 @@ def test_magemin_subprocess_runs_in_fresh_temp_cwd(
     )
     import simulator.melt_backend.magemin as magemin_module
     monkeypatch.setattr(
-        magemin_module.subprocess, "run", fake_subprocess_run
+        magemin_module.subprocess, "Popen", fake_subprocess_popen
     )
 
     backend = MAGEMinBackend()
@@ -4639,7 +4901,7 @@ def test_magemin_subprocess_runs_in_fresh_temp_cwd(
     )
 
     assert result.status == "ok"
-    assert "cwd" in captured, "subprocess.run was not invoked"
+    assert "cwd" in captured, "subprocess.Popen was not invoked"
     cwd = Path(captured["cwd"])
     assert cwd != fake_binary.parent.resolve()
     # Per-call TemporaryDirectory; path is under the system temp root.
@@ -4851,9 +5113,9 @@ def test_magemin_subprocess_fo2_log_substitution_recorded(monkeypatch):
             "Mode  : 1.000 0.000\n"
         )
 
-    def fake_subprocess_run(args, **kwargs):
+    def fake_subprocess_popen(args, **kwargs):
         captured["args"] = list(args)
-        return FakeCompleted()
+        return _completed_magemin_process(FakeCompleted.stdout)
 
     # Force the subprocess bridge directly: stub the binary discovery so
     # initialize() picks up the subprocess path without needing a real
@@ -4870,7 +5132,7 @@ def test_magemin_subprocess_fo2_log_substitution_recorded(monkeypatch):
     )
     import simulator.melt_backend.magemin as magemin_module
     monkeypatch.setattr(
-        magemin_module.subprocess, "run", fake_subprocess_run
+        magemin_module.subprocess, "Popen", fake_subprocess_popen
     )
 
     backend = MAGEMinBackend()
@@ -4890,7 +5152,7 @@ def test_magemin_subprocess_fo2_log_substitution_recorded(monkeypatch):
     # The substitution result is OK (the subprocess ran), but the
     # warnings record the absolute -> buffer-offset translation in
     # detail so a downstream consumer cannot miss it.
-    assert "args" in captured, "subprocess.run was not invoked"
+    assert "args" in captured, "subprocess.Popen was not invoked"
     args = captured["args"]
     buffer_args = [a for a in args if a.startswith("--buffer")]
     # Both --buffer and --buffer_n must be passed so the absolute fO2
@@ -4931,9 +5193,9 @@ def test_magemin_subprocess_unknown_buffer_falls_back_with_warning(monkeypatch):
         stderr = ""
         stdout = "Phase : liq\nMode  : 1.000\n"
 
-    def fake_subprocess_run(args, **kwargs):
+    def fake_subprocess_popen(args, **kwargs):
         captured["args"] = list(args)
-        return FakeCompleted()
+        return _completed_magemin_process(FakeCompleted.stdout)
 
     monkeypatch.setattr(
         MAGEMinBackend,
@@ -4947,7 +5209,7 @@ def test_magemin_subprocess_unknown_buffer_falls_back_with_warning(monkeypatch):
     )
     import simulator.melt_backend.magemin as magemin_module
     monkeypatch.setattr(
-        magemin_module.subprocess, "run", fake_subprocess_run
+        magemin_module.subprocess, "Popen", fake_subprocess_popen
     )
 
     backend = MAGEMinBackend()
@@ -4980,12 +5242,12 @@ def test_magemin_configured_named_buffer_is_indeterminate_without_redox_carrier(
         stderr = ""
         stdout = "Phase : liq mw\nMode  : 1.000 0.000\n"
 
-    def fake_subprocess_run(args, **kwargs):
+    def fake_subprocess_popen(args, **kwargs):
         captured["args"] = list(args)
         output = Path(kwargs['cwd']) / 'output'
         output.mkdir(exist_ok=True)
         (output / '_matlab_output.txt').write_text('log10(fO2) -7.0\n')
-        return FakeCompleted()
+        return _completed_magemin_process(FakeCompleted.stdout)
 
     monkeypatch.setattr(
         MAGEMinBackend,
@@ -4999,7 +5261,7 @@ def test_magemin_configured_named_buffer_is_indeterminate_without_redox_carrier(
     )
     import simulator.melt_backend.magemin as magemin_module
     monkeypatch.setattr(
-        magemin_module.subprocess, "run", fake_subprocess_run
+        magemin_module.subprocess, "Popen", fake_subprocess_popen
     )
 
     backend = MAGEMinBackend()

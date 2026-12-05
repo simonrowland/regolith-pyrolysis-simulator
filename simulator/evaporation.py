@@ -3377,30 +3377,6 @@ class EvaporationMixin:
         if repair_notices is not None and notice not in repair_notices:
             repair_notices.append(notice)
 
-    def _record_freeze_gate_magemin_timeout_fallback_notice(
-        self,
-        curve: dict[str, Any],
-        *,
-        timeout_reason: str | None,
-    ) -> dict[str, Any]:
-        if (
-            self._liquid_fraction_provider != 'magemin'
-            or timeout_reason != 'engine_worker_timeout'
-        ):
-            return curve
-
-        notice = {
-            'type': 'typed_notice',
-            'kind': 'freeze_gate_magemin_source_fallback',
-            'reason': timeout_reason,
-            'attempted_source': 'magemin',
-            'source_used': str(curve.get('source') or ''),
-        }
-        refusal = dict(curve.get('gate_provider_refusal') or {})
-        refusal['availability_notice'] = notice
-        curve['gate_provider_refusal'] = refusal
-        return curve
-
     def _stash_invalid_projected_liquidus_notice(
         self,
         notice: Mapping[str, Any],
@@ -3564,7 +3540,7 @@ class EvaporationMixin:
         return curve
 
     def _hold_freeze_gate_provider_curve(
-        self, failure: Mapping[str, Any], *, timeout_reason: str | None = None,
+        self, failure: Mapping[str, Any],
     ) -> dict[str, Any] | None:
         from simulator.reduced_real_determinism import _identity_gate_curve
 
@@ -3589,15 +3565,13 @@ class EvaporationMixin:
             abs(composition.get(oxide, 0.0) - previous_composition.get(oxide, 0.0))
             for oxide in sorted(composition.keys() | previous_composition.keys())
         )
-        # Identity of the solved curve. Callers attach this hour's own
-        # environment record when this dispatch retried.
+        # Reuse the identity of the last solved curve after a physics failure.
         curve = copy.deepcopy(_identity_gate_curve(previous['curve']))
         diagnostic = failure['provider_diagnostic']
         curve['gate_provider_refusal'] = {
             **failure,
             'reason': (
-                timeout_reason
-                or diagnostic.get('backend_status_reason')
+                diagnostic.get('backend_status_reason')
                 or diagnostic.get('reason')
                 or failure['reason']
             ),
@@ -4253,58 +4227,6 @@ class EvaporationMixin:
             amount_kg=sum(mass_by_species.values()),
         )
 
-    def _abandoned_gate_environment_record(
-        self,
-        diagnostic: Mapping[str, Any],
-        status: str,
-        timeout_reason: str,
-    ) -> dict[str, Any]:
-        """One visible record for the dispatch the retry abandoned.
-
-        Includes every row and notice from that dispatch, physics rows
-        included. A timeout that leaves ``_dispatch_only`` has no planner
-        step-down; the row is synthesized here so the retry does not drop it.
-        """
-
-        from simulator.reduced_real_determinism import (
-            failed_provider_attempt_is_environment,
-            gate_curve_provider_diagnostic_reasons,
-        )
-
-        owned = dict(diagnostic)
-        step_down = owned.get('gate_provider_step_down')
-        failed = list(step_down.get('failed_providers', ())) if isinstance(
-            step_down, Mapping,
-        ) else []
-        if not failed:
-            reasons = gate_curve_provider_diagnostic_reasons(diagnostic)
-            attempt = {
-                'provider': (
-                    diagnostic.get('kernel_fallback_used')
-                    or self._liquid_fraction_provider
-                ),
-                'status': status,
-                'reason': '; '.join(reasons) or str(
-                    diagnostic.get('reason') or status
-                ),
-                'diagnostic': dict(diagnostic),
-            }
-            if failed_provider_attempt_is_environment(attempt):
-                attempt['disposition'] = 'environment'
-            step_down = {
-                'failed_providers': [attempt],
-                'realized_provider': None,
-            }
-            owned['gate_provider_step_down'] = step_down
-        record = {
-            'disposition': 'environment',
-            'reason': timeout_reason,
-            'status': status,
-            'hour': int(self.melt.hour),
-        }
-        record.update(gate_dispatch_curve_notices(owned))
-        return record
-
     def _freeze_gate_curve_from_gate_dispatch(
         self,
         reasons: list[str],
@@ -4314,7 +4236,6 @@ class EvaporationMixin:
         redox_state: RedoxState | None = None,
     ) -> dict[str, Any] | None:
         from simulator.reduced_real_determinism import (
-            ENVIRONMENT_RETRIES_KEY,
             GateCurveProviderOutcome,
             gate_curve_provider_outcome_for_status,
             gate_curve_provider_outcome_token,
@@ -4322,6 +4243,7 @@ class EvaporationMixin:
             mark_uncacheable_replay_disposition,
             record_gate_curve_provider_outcome,
         )
+        from simulator.gate_engine import _GateEngineEnvironmentRefusal
 
         fO2_log, redox_state = normalize_redox_state(
             fO2_log,
@@ -4345,49 +4267,54 @@ class EvaporationMixin:
                     f'gate provider registration failed: {type(exc).__name__}',
                 )
                 reasons.append(f'gate provider registration failed: {exc}')
-        timeout_reason = None
-        # The final dispatch is published as that dispatch produced it.
-        # The abandoned dispatch, including its non-timeout rows and
-        # notices, is one environment record. A second timeout still
-        # publishes the final dispatch, so hold-last-good still sees
-        # alphamelts. d-298/d-299's hold decision is unchanged.
-        abandoned_environment = None
-        for attempt_index in range(2):
-            try:
-                result = self._dispatch_only(
-                    ChemistryIntent.GATE_LIQUID_FRACTION,
-                    control_inputs={},
-                    fO2_log=fO2_log,
-                    redox_state=redox_state,
-                    fe_redox_policy='intrinsic',
-                )
-            except (
-                ProviderUnavailableError, LiquidusSampleError, EngineWorkerTimeout,
-            ) as exc:
-                diagnostic = dict(getattr(exc, 'diagnostics', {}) or {})
-                if isinstance(exc, EngineWorkerTimeout):
-                    diagnostic['reason'] = 'engine_worker_timeout'
-                diagnostic['exception_class'] = type(exc).__name__
-                diagnostic['exception_message'] = str(exc)
-                status = str(getattr(exc, 'status', 'unavailable'))
-                warnings = list(getattr(exc, 'warnings', ()) or ())
-            else:
-                diagnostic = dict(getattr(result, 'diagnostic', None) or {})
-                status = str(
-                    getattr(result, 'status', None)
-                    or diagnostic.get('backend_status')
-                    or 'unavailable'
-                )
-                warnings = list(getattr(result, 'warnings', ()) or ())
-            timeout_reason = gate_curve_provider_timeout_reason(diagnostic)
-            if timeout_reason is not None and attempt_index == 0:
-                abandoned_environment = self._abandoned_gate_environment_record(
-                    diagnostic,
-                    status,
-                    timeout_reason,
-                )
-                continue
-            break
+        try:
+            result = self._dispatch_only(
+                ChemistryIntent.GATE_LIQUID_FRACTION,
+                control_inputs={},
+                fO2_log=fO2_log,
+                redox_state=redox_state,
+                fe_redox_policy='intrinsic',
+            )
+        except _GateEngineEnvironmentRefusal as exc:
+            raise EvaporationFluxRefusal(
+                'gate_engine_environment_refusal',
+                dict(exc.diagnostics),
+            ) from exc
+        except (
+            ProviderUnavailableError, LiquidusSampleError, EngineWorkerTimeout,
+        ) as exc:
+            diagnostic = dict(getattr(exc, 'diagnostics', {}) or {})
+            if isinstance(exc, EngineWorkerTimeout):
+                diagnostic.update({
+                    'reason': 'engine_worker_timeout',
+                    'disposition': 'environment',
+                    'backend_failure_disposition': 'environment',
+                    'attempt_count': 1,
+                })
+            diagnostic['exception_class'] = type(exc).__name__
+            diagnostic['exception_message'] = str(exc)
+            status = str(getattr(exc, 'status', 'unavailable'))
+            warnings = list(getattr(exc, 'warnings', ()) or ())
+        else:
+            diagnostic = dict(getattr(result, 'diagnostic', None) or {})
+            status = str(
+                getattr(result, 'status', None)
+                or diagnostic.get('backend_status')
+                or 'unavailable'
+            )
+            warnings = list(getattr(result, 'warnings', ()) or ())
+        timeout_reason = gate_curve_provider_timeout_reason(diagnostic)
+        if timeout_reason is not None:
+            raise EvaporationFluxRefusal(
+                'gate_engine_environment_refusal',
+                {
+                    **diagnostic,
+                    'reason': timeout_reason,
+                    'disposition': 'environment',
+                    'backend_failure_disposition': 'environment',
+                    'attempt_count': int(diagnostic.get('attempt_count', 1)),
+                },
+            )
 
         path = tuple(diagnostic.get('liquid_fraction_path') or ())
         source = 'gate_liquid_fraction'
@@ -4395,8 +4322,6 @@ class EvaporationMixin:
         if fallback_provider:
             source = f'gate_liquid_fraction:fallback:{fallback_provider}'
         notices = gate_dispatch_curve_notices(diagnostic)
-        if abandoned_environment is not None:
-            notices[ENVIRONMENT_RETRIES_KEY] = abandoned_environment
         status_outcome = gate_curve_provider_outcome_for_status(
             status,
             diagnostic,
@@ -4408,31 +4333,23 @@ class EvaporationMixin:
         ):
             failure = {
                 'provider': self._liquid_fraction_provider,
-                'reason': timeout_reason or 'liquid_fraction_provider_failed',
+                'reason': 'liquid_fraction_provider_failed',
                 'outcome': gate_curve_provider_outcome_token(status_outcome),
                 'provider_diagnostic': diagnostic,
                 'status': status,
                 'warnings': warnings,
-                **({
-                    'backend_failure_disposition': 'environment',
-                    'disposition': 'environment',
-                } if timeout_reason is not None else {}),
                 **({'detail': diagnostic['exception_message']}
                    if diagnostic.get('exception_message') else {}),
             }
             if (
                 status_outcome is GateCurveProviderOutcome.NUMERICAL_FAILURE
-                or timeout_reason is not None
             ):
                 held = self._hold_freeze_gate_provider_curve(
                     failure,
-                    timeout_reason=timeout_reason,
                 )
                 if held is not None:
                     if 'gate_provider_step_down' in notices:
                         held['gate_provider_step_down'] = notices['gate_provider_step_down']
-                    if ENVIRONMENT_RETRIES_KEY in notices:
-                        held[ENVIRONMENT_RETRIES_KEY] = notices[ENVIRONMENT_RETRIES_KEY]
                     if 'gate_provider_step_down' in held:
                         held['gate_provider_step_down'] = {
                             **held['gate_provider_step_down'],
@@ -4440,17 +4357,13 @@ class EvaporationMixin:
                             'realized_provider': (self._freeze_gate_last_good_curve or {}).get('realized_provider')
                             or self._liquid_fraction_provider,
                         }
-                    return self._record_freeze_gate_magemin_timeout_fallback_notice(
-                        held,
-                        timeout_reason=timeout_reason,
-                    )
+                    return held
                 curve = self._freeze_gate_kress_floor_curve(None, reasons)
                 if curve is not None:
                     curve['gate_provider_refusal'] = {
                         **failure,
                         'reason': (
-                            timeout_reason
-                            or diagnostic.get('backend_status_reason')
+                            diagnostic.get('backend_status_reason')
                             or diagnostic.get('reason')
                             or failure['reason']
                         ),
@@ -4468,10 +4381,7 @@ class EvaporationMixin:
                         curve['gate_provider_step_down'] = {
                             **curve['gate_provider_step_down'], 'prediction': 'kress91_floor',
                         }
-                    return self._record_freeze_gate_magemin_timeout_fallback_notice(
-                        curve,
-                        timeout_reason=timeout_reason,
-                    )
+                    return curve
             if diagnostic.get('exception_class'):
                 mark_uncacheable_replay_disposition(
                     self,
@@ -4511,8 +4421,6 @@ class EvaporationMixin:
                             invalid_notice, bounds_source=str(held['source']),
                         )
                     )
-                    if ENVIRONMENT_RETRIES_KEY in notices:
-                        held[ENVIRONMENT_RETRIES_KEY] = notices[ENVIRONMENT_RETRIES_KEY]
                     return held
             if _diagnostic_names_composition_projected(diagnostic):
                 if not any(

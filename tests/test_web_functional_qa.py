@@ -217,6 +217,7 @@ def test_current_web_and_runner_product_story_pins_shipped_scenarios(
     from simulator.run_executor import RunExecutor
     from simulator.runner import PyrolysisRun
     from simulator.three_product_report import classify_products
+    from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
     execution = RunExecutor().execute(
         PyrolysisRun(
@@ -226,6 +227,7 @@ def test_current_web_and_runner_product_story_pins_shipped_scenarios(
             additives_kg=additives_kg,
         )._session_config()
     )
+    deterministic_gate_payload(execution)
     assert execution.status == "ok"
     sim = execution.simulator
     assert sim.melt.hour == hours
@@ -934,13 +936,16 @@ def test_headless_full_run_ledgers_and_product_story_match_runner(
     from simulator.accounting.queries import TERMINAL_RUMP_ACCOUNTS
     from simulator.run_executor import RunExecutor
     from simulator.runner import _product_classification_report
+    from tests.chemistry.test_condensation_green_pins import deterministic_gate_payload
 
     test_started_cpu = time.process_time()
     test_started_wall = time.monotonic()
     state = headless_full_run_product_story["state"]
     decisions = headless_full_run_product_story["decisions"]
     completion = headless_full_run_product_story["completion"]
+    deterministic_gate_payload(completion)
     sim = state["session"].simulator
+    deterministic_gate_payload(sim)
     story = completion["product_story"]
 
     # Replay the same inputs through a fresh AUTO_APPLY runner session. The
@@ -957,6 +962,7 @@ def test_headless_full_run_ledgers_and_product_story_match_runner(
     )
     runner_cpu = time.process_time() - runner_started_cpu
     runner_wall = time.monotonic() - runner_started_wall
+    deterministic_gate_payload(runner_execution)
     assert runner_execution.status == "ok"
     assert [
         (row["decision_type"], row["choice"])

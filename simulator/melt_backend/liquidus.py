@@ -15,11 +15,11 @@ from simulator.scalar_boundary import is_declared_real_scalar
 from simulator.melt_regime import liquid_fraction_invalidity
 
 
-# MAGEMin-facing wall guard only. The solver's work bound is the deterministic
-# sample count below; this guard refuses a hung run and never selects a
-# different curve based on ordinary load. The documented cold gate search is
-# about 163 s. Ten times that is 1630 s, rounded up to 1800 s (30 minutes) to
-# leave normal runs ample headroom. Unit check: 163 s * 10 is seconds.
+# Default MAGEMin aggregate engine CPU resource guard. The finder itself also
+# accepts ``budget_s`` as a caller wall watchdog; MAGEMin supplies 10x this
+# CPU budget there. The documented cold gate search is about 163 s of work;
+# 1800 CPU seconds leaves normal runs ample headroom. Units are CPU seconds;
+# on a quiet single-threaded run wall ~= CPU, preserving the existing limit.
 DEFAULT_LIQUIDUS_FINDER_BUDGET_S = 1800.0
 MAX_LIQUIDUS_SCAN_POINTS = 100_000
 # frac_M >= 1 - LIQUIDUS_LIQUID_EPSILON is liquid. This is the finder's
@@ -370,10 +370,10 @@ def find_liquidus_solidus_by_fraction(
 ) -> LiquidusSolidusResult:
     """Bracket and bisect solidus/liquidus on monotone melt fraction.
 
-    ``budget_s`` defaults to ``None``. A finite value is a generous hang
-    guard, checked between samples; its residual is never passed to the
-    engine. The search work is bounded by the scan grid and the two
-    tolerance-bounded bisections.
+    ``budget_s`` defaults to ``None``. A finite value is a wall watchdog,
+    checked between samples; its residual is never passed to the engine. The
+    search work is bounded by the scan grid and two tolerance-bounded
+    bisections.
     """
     from engines.alphamelts.thermoengine import (
         DECLARED_THERMOENGINE_FAILURE_TYPES,
@@ -455,24 +455,17 @@ def find_liquidus_solidus_by_fraction(
     deadline = start_time + budget if budget is not None else None
     last_T_C: Optional[float] = None
 
-    def _elapsed_s() -> float:
-        return max(0.0, time.monotonic() - start_time)
-
     def _budget_diagnostics() -> dict[str, Any]:
-        assert budget is not None
         return {
             'reason': 'aggregate_budget_exceeded',
-            'elapsed_s': _elapsed_s(),
             'call_count': len(samples),
             'last_T_C': last_T_C,
-            'budget_s': float(budget),
         }
 
     def budget_warning() -> str:
-        assert budget is not None
         return (
-            f'liquidus finder exceeded aggregate budget {budget:g}s '
-            f'after {len(samples)} calls'
+            f'liquidus finder aggregate watchdog stopped after '
+            f'{len(samples)} calls'
         )
 
     def check_budget() -> None:
