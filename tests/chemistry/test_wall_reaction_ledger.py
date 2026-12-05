@@ -1484,10 +1484,9 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
     opening_o2_mol = float(
         sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0) or 0.0
     )
-    available_o2_mol = (
-        raw_draws_mol["CrO2"]
-        + 0.5 * raw_draws_mol["CrO3"]
-    )
+    # Keep the later TiO wall consumer supply-limited while leaving enough
+    # live O2 for CrO3's scaled evaporation to clear its transition floor.
+    available_o2_mol = 0.1
     assert opening_o2_mol < available_o2_mol
     sim.atom_ledger.load_external_mol(
         _OVERHEAD,
@@ -1616,6 +1615,7 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
         by_name["evaporate_CrO3"], "debits",
     )
     actual_tio_draw = _transition_o2_mol(by_name["condense_TiO"], "debits")
+    assert live_before_cr3["CrO3"] > 0.0
     assert 0.0 < actual_cr3_draw < live_before_cr3["CrO3"]
     assert actual_tio_draw > 0.0
     cr3_consumer = next(

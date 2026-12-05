@@ -2875,10 +2875,52 @@ class CondensationRouteResult:
         """Build a reservation, optionally reconstructing source O2 at f."""
 
         def store(reservation: Dict[str, Any]) -> Dict[str, Any]:
+            if roundoff_zeroed is not None:
+                reservation["o2_roundoff_flag"] = dict(roundoff_zeroed)
             object.__setattr__(self, "overhead_o2_reservation", reservation)
             return reservation
 
         available = float(available_mol)
+        existing = self.overhead_o2_reservation
+        roundoff_zeroed = None
+        if math.isfinite(available) and available < 0.0 and isinstance(
+            existing, Mapping,
+        ):
+            prior_draw_flag = existing.get("o2_supply_flag")
+            prior_draw_available = (
+                prior_draw_flag.get("available_mol")
+                if isinstance(prior_draw_flag, Mapping)
+                else None
+            )
+            if prior_draw_available is None:
+                roundoff_flag = existing.get("o2_roundoff_flag")
+                prior_draw_available = (
+                    roundoff_flag.get("available_mol")
+                    if isinstance(roundoff_flag, Mapping)
+                    else existing.get("available_mol")
+                )
+            try:
+                prior_draw_available = float(prior_draw_available)
+            except (TypeError, ValueError, OverflowError):
+                prior_draw_available = math.nan
+            if math.isfinite(prior_draw_available) and prior_draw_available > 0.0:
+                # The preceding fsum draw reserved n consumers summing to A;
+                # sequential ledger subtraction accumulates about n*eps*A
+                # error. 16*eps (eps=2.22e-16) provides margin in mol and
+                # covers the captured 6.6e-17*A and 7.7e-17*A residues, while
+                # a 1e-12*A overdraw remains a typed invalid balance.
+                roundoff_bound_mol = 16.0 * math.ulp(1.0) * max(
+                    prior_draw_available,
+                    abs(available),
+                )
+                if -available <= roundoff_bound_mol:
+                    roundoff_zeroed = {
+                        "code": "overhead_o2_roundoff_zeroed",
+                        "residue_mol": available,
+                        "available_mol": prior_draw_available,
+                        "bound_mol": roundoff_bound_mol,
+                    }
+                    available = 0.0
         pre_batch_available = available
         if not math.isfinite(available) or available < 0.0:
             return store({
@@ -2939,10 +2981,12 @@ class CondensationRouteResult:
         # Keep the common batch extent while this carrier's reserved debit
         # still fits. A stale refresh replaces it with a single-carrier plan,
         # so a later O2 consumer missing from that plan is refreshed as well.
-        existing = self.overhead_o2_reservation
         if isinstance(existing, Mapping):
             if existing.get("status") != "ok":
                 return existing
+            if roundoff_zeroed is not None:
+                existing["o2_roundoff_flag"] = dict(roundoff_zeroed)
+                existing["available_mol"] = available
             already_committed_evaporation = {
                 str(species)
                 for species in existing.get("committed_evaporation_species", ())
@@ -3045,6 +3089,10 @@ class CondensationRouteResult:
                         ),
                     )
                     if refreshed.get("status") == "ok":
+                        if roundoff_zeroed is not None:
+                            refreshed["o2_roundoff_flag"] = dict(
+                                roundoff_zeroed,
+                            )
                         refreshed["committed_condensation_species"] = tuple(
                             sorted(committed_condensation)
                         )
@@ -3069,6 +3117,8 @@ class CondensationRouteResult:
                     if remaining_net > available:
                         allocation_fits = False
                     else:
+                        if remaining_net == 0.0:
+                            existing["f"] = 1.0
                         # The caller supplies this species only after its
                         # EVAPORATION_TRANSITION has committed. Store that
                         # fact before the route commit so its post-commit
