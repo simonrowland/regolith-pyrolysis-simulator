@@ -305,9 +305,12 @@ def _point_condition(
 
 
 _VACUUM_PRESSURE_THRESHOLD_PA = Decimal("1")
+# Free-text evidence is limited to explicit method/apparatus terms. Words such
+# as "residual", "chamber pressure", and "during evaporation" stay attached
+# to a qualifying pressure locator; a validated total-pressure value at or
+# below the threshold above is the vacuum evidence for those rows.
 _VACUUM_TEXT = re.compile(
-    r"(?<!\w)(?:vacuum|evacuat\w*|pump(?:s|ed|ing)?|knudsen|residual|"
-    r"chamber\s+pressure|during\s+evaporation)(?!\w)",
+    r"(?<!\w)(?:vacuum|evacuat\w*|pump(?:s|ed|ing)?|knudsen)(?!\w)",
     re.IGNORECASE,
 )
 _VACUUM_NEGATION = re.compile(
@@ -374,6 +377,21 @@ def _printed_total_pressure_values_pa(
     )
 
 
+def _printed_total_pressure_upper_bound_pa(pressure: Value | None) -> Decimal | None:
+    """Return the admitted total-pressure ceiling for a point or upper bound."""
+
+    if pressure is None:
+        return None
+    if pressure.kind is ValueKind.POINT:
+        return nominal_pressure_pa(pressure)
+    if (
+        pressure.kind is ValueKind.BOUND
+        and pressure.bound_operator in {"<", "<=", "≤"}
+    ):
+        return pressure.bound_value
+    return None
+
+
 def _has_unnegated_vacuum_text(text: str) -> bool:
     normalized = text.replace("_", " ")
     for clause in re.split(r"[.!?;,:]+|\b(?:but|however|although)\b", normalized):
@@ -407,12 +425,7 @@ def _is_vacuum_study(
         None, experiment, observation
     )
     for pressure in pressure_values:
-        pressure_pa = pressure.point if pressure.kind is ValueKind.POINT else None
-        if (
-            pressure.kind is ValueKind.BOUND
-            and pressure.bound_operator in {"<", "<=", "≤"}
-        ):
-            pressure_pa = pressure.bound_value
+        pressure_pa = _printed_total_pressure_upper_bound_pa(pressure)
         if pressure_pa is not None and pressure_pa <= _VACUUM_PRESSURE_THRESHOLD_PA:
             return True
 
@@ -2243,47 +2256,83 @@ def oxygen_condition(
     # extrapolation notice. The bound is method_class calculated, never printed:
     # pO2 [bar] <= P_total [Pa] / 100000 Pa/bar, so log10(fO2/bar) <= log10(...).
     # Sanity: P_total=1e-4 Pa=1e-9 bar gives log10(fO2/bar) <= -9.
-    # Only the run pressure waypoint is inspected. Apparatus ultimate vacuum is
+    # A qualifying total-pressure record can be run pressure, a row point
+    # condition, or the identity pressure. Apparatus ultimate vacuum is
     # deliberately absent from pressure_boundary and cannot create this route.
     boundary = _prediction_pressure_waypoint(
         pressure_boundary(experiment, bench, observation), experiment.method
     )
-    if boundary is not None and boundary.route in {"printed_run_pressure", "observation_total_pressure_Pa"}:
+    pressure: Value | None = None
+    pressure_inputs: tuple[str, ...] = ()
+    locator_text: str | None = None
+    if boundary is not None and boundary.route in {
+        "printed_run_pressure",
+        "observation_total_pressure_Pa",
+    }:
         located_pressure = experiment.pressure_environment.total_pressure_Pa
         if boundary.route == "observation_total_pressure_Pa" and observation is not None:
             located_pressure = (observation.point_conditions or {}).get("total_pressure_Pa")
         pressure = _printed_pressure_value(located_pressure)
-        vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
-        upper_pa: Decimal | None = None
-        if pressure is not None and pressure.kind is ValueKind.POINT:
-            upper_pa = nominal_pressure_pa(pressure)
-        elif (pressure is not None and pressure.kind is ValueKind.BOUND
-              and pressure.bound_operator in {"<", "<=", "≤"}):
-            upper_pa = pressure.bound_value
-        if (
-            vacuum_evidence
-            and upper_pa is not None
-            and upper_pa >= 0
-            and upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
-        ):
-            locator = experiment.pressure_environment.total_pressure_Pa.locator
-            locator_text = repr(locator) if locator is not None else boundary.inputs[0]
-            if boundary.route == "observation_total_pressure_Pa" and observation is not None:
-                located = (observation.point_conditions or {}).get("total_pressure_Pa")
-                locator_text = repr(located.locator) if located is not None and located.locator is not None else boundary.inputs[0]
-            value = _log_pressure(
-                Value(ValueKind.POINT, point=upper_pa, approximate=pressure.approximate)
-            )
-            if value is not None:
-                qualification = "approximate " if pressure.approximate else ""
-                routes.append(Waypoint(
-                    "oxygen_condition",
-                    value,
-                    "vacuum_total_pressure_upper_bound",
-                    WaypointAuthority.EXTRAPOLATED,
-                    (*boundary.inputs, "Dalton: pO2 <= P_total"),
-                    notice=f"{qualification}upper bound from printed vacuum {upper_pa} Pa, {locator_text}; bound, not a measurement",
-                ))
+        pressure_inputs = boundary.inputs
+        locator = getattr(located_pressure, "locator", None)
+        locator_text = repr(locator) if locator is not None else boundary.inputs[0]
+
+    upper_pa = _printed_total_pressure_upper_bound_pa(pressure)
+
+    # The identity is also printed row-level total-pressure evidence. It is
+    # not a pressure_boundary waypoint, so use the same validated value helper
+    # directly and let a qualifying tighter bound cap the commanded pO2.
+    identity_pressure = (
+        getattr(observation.identity, "total_pressure_Pa", None)
+        if observation is not None
+        else None
+    )
+    identity_values = _printed_total_pressure_values_pa(
+        observation.identity if observation is not None else None,
+        None,
+        None,
+    )
+    identity_value = identity_values[0] if identity_values else None
+    identity_upper_pa = _printed_total_pressure_upper_bound_pa(identity_value)
+    if (
+        identity_value is not None
+        and identity_upper_pa is not None
+        and identity_upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
+        and (upper_pa is None or identity_upper_pa < upper_pa)
+    ):
+        pressure = identity_value
+        upper_pa = identity_upper_pa
+        pressure_inputs = ("observation.identity.total_pressure_Pa",)
+        locator = getattr(identity_pressure, "locator", None)
+        locator_text = (
+            repr(locator)
+            if locator is not None
+            else "observation.identity.total_pressure_Pa"
+        )
+
+    vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
+    if (
+        vacuum_evidence
+        and pressure is not None
+        and upper_pa is not None
+        and 0 <= upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
+    ):
+        value = _log_pressure(
+            Value(ValueKind.POINT, point=upper_pa, approximate=pressure.approximate)
+        )
+        if value is not None:
+            qualification = "approximate " if pressure.approximate else ""
+            routes.append(Waypoint(
+                "oxygen_condition",
+                value,
+                "vacuum_total_pressure_upper_bound",
+                WaypointAuthority.EXTRAPOLATED,
+                (*pressure_inputs, "Dalton: pO2 <= P_total"),
+                notice=(
+                    f"{qualification}upper bound from printed vacuum {upper_pa} Pa, "
+                    f"{locator_text or 'printed total-pressure value'}; bound, not a measurement"
+                ),
+            ))
     if routes:
         # A fired route is the decision. The OR-set is consulted only for the gap text.
         return _result(
