@@ -199,6 +199,9 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
         stage.collected_kg.get("Cr2O3", 0.0) for stage in sim.train.stages
     )
     assert stage_cr2o3 == pytest.approx(terminal_chromia["Cr2O3"])
+    # Prove atom closure before checking the measured stage-value pins below.
+    assert _total_chromium_mol(sim) == pytest.approx(initial_cr_mol, abs=1e-9)
+    assert max(closures) <= 5e-12
     # CrO2 reacts into chromia. d-402's solid-standard-state wall equilibrium
     # also carries elemental Cr onto colder collectors: 1.03396984e-5 kg on
     # Stage 1 as an impurity, 1.30930814e-7 kg on Stage 2, and 5.82146862e-5 kg
@@ -220,7 +223,3 @@ def test_lunar_mare_c2a_hot_cro2_trace_closes_chromium_atoms():
     cr_outcomes = sim.condensation_model.last_condensation_refusals_by_species["Cr"]["stage_outcomes"]
     assert any(item["stage_number"] == 2 and item["reason"] == "no_supersaturation"
                and item["eta"] == 0.0 for item in cr_outcomes)
-    # The multi-carrier chromium rail may redistribute Cr among melt, vapour,
-    # and its designated stage, but cannot create or destroy chromium atoms.
-    assert _total_chromium_mol(sim) == pytest.approx(initial_cr_mol, abs=1e-9)
-    assert max(closures) <= 5e-12

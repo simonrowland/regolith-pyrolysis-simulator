@@ -163,6 +163,7 @@ def _competing_carrier_case(
 
 
 def _commit_competing_carriers(sim, demands, vapor_mol, route, *, per_carrier=False):
+    precommit_balances_by_account = None
     for species, (oxide, _oxygen_debit) in demands.items():
         if per_carrier:
             # Mutation: restore first-come-first-served reservations. Each
@@ -172,6 +173,8 @@ def _commit_competing_carriers(sim, demands, vapor_mol, route, *, per_carrier=Fa
             route.reserve_overhead_oxygen(
                 available, species_order=(species,),
             )
+        if species == "K":
+            precommit_balances_by_account = sim.atom_ledger.mol_by_account()
         mass = resolve_species_formula(
             species, sim.species_formula_registry,
         ).molar_mass_kg_per_mol()
@@ -179,11 +182,12 @@ def _commit_competing_carriers(sim, demands, vapor_mol, route, *, per_carrier=Fa
             species, vapor_mol[species] * mass, {}, route,
         )
 
-    return {
+    transitions = {
         transition.name: transition
         for transition in sim.atom_ledger.transitions
         if transition.name in {"condense_Na", "condense_K"}
     }
+    return transitions, precommit_balances_by_account
 
 
 def test_competing_carriers_use_one_precomputed_extent(
@@ -192,25 +196,51 @@ def test_competing_carriers_use_one_precomputed_extent(
     sim, demands, vapor_mol, route = _competing_carrier_case(
         vapor_pressure_data, feedstocks_data, setpoints_data,
     )
-    transitions = _commit_competing_carriers(sim, demands, vapor_mol, route)
+    transitions, precommit_balances = _commit_competing_carriers(
+        sim, demands, vapor_mol, route,
+    )
+    assert precommit_balances is not None
 
     assert next(
         lot for lot in transitions["condense_Na"].debits
         if lot.account == OVERHEAD
     ).species_moles_for()["O2"] == 0.05
-    assert next(
+    k_transition = transitions["condense_K"]
+    k_o2_debit = next(
         lot for lot in transitions["condense_K"].debits
         if lot.account == OVERHEAD
-    ).species_moles_for()["O2"] == 0.15
+    ).species_moles_for()["O2"]
+    assert k_o2_debit == precommit_balances[OVERHEAD]["O2"]
+    assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) == 0.0
     assert next(
         lot for lot in transitions["condense_Na"].credits
         if lot.account == "process.condensation_train"
     ).species_moles_for()["Na2O"] == 0.1
     assert next(
-        lot for lot in transitions["condense_K"].credits
+        lot for lot in k_transition.credits
         if lot.account == "process.condensation_train"
-    ).species_moles_for()["K2O"] == 0.3
-    assert sim.atom_ledger.mol_by_account(OVERHEAD).get("O2", 0.0) >= 0.0
+    ).species_moles_for()["K2O"] == 2.0 * k_o2_debit
+    touched_accounts = {
+        lot.account for lot in (*k_transition.debits, *k_transition.credits)
+    }
+    remaining = sim.atom_ledger.mol_by_account()
+    negative_balances = {
+        account: {
+            species: amount
+            for species, amount in remaining.get(account, {}).items()
+            if amount < 0.0
+        }
+        for account in touched_accounts
+    }
+    negative_balances = {
+        account: amounts
+        for account, amounts in negative_balances.items()
+        if amounts
+    }
+    assert not negative_balances, (
+        "limiting-reagent extent must keep all touched accounts non-negative: "
+        f"{negative_balances}"
+    )
 
 
 @pytest.mark.usefixtures("production_configured_condensation_route")
