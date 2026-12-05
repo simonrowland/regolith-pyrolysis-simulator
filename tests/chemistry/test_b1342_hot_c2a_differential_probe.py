@@ -219,7 +219,9 @@ def _overhead_cr_species_moles(sim):
     }
 
 
-def test_hot_c2a_fe_redox_and_chromium_hourly_differential_probe(monkeypatch):
+def test_hot_c2a_fe_redox_and_chromium_hourly_differential_probe(
+    monkeypatch, capsys,
+):
     setpoints = copy.deepcopy(_load_yaml("setpoints.yaml"))
     setpoints.setdefault("chemistry_kernel", {})["allow_fallback_vapor"] = True
     setpoints["chemistry_kernel"]["allow_unmeasured_alpha_fallback"] = True
@@ -333,7 +335,7 @@ def test_hot_c2a_fe_redox_and_chromium_hourly_differential_probe(monkeypatch):
         feo_mol = float(melt.get("FeO", 0.0))
         fe2o3_mol = float(melt.get("Fe2O3", 0.0))
         vapour_report = sim._last_vapour_batch_report or {}
-        print("B1342_C2A_DIFF " + json.dumps({
+        output = "B1342_C2A_DIFF " + json.dumps({
             "hour": hour,
             "overhead_O2_start_mol": o2_start,
             "overhead_O2_end_mol": o2_end,
@@ -396,4 +398,6 @@ def test_hot_c2a_fe_redox_and_chromium_hourly_differential_probe(monkeypatch):
             "cr_transition_ledger": _chromium_transition_rows(
                 new_transitions, registry,
             ),
-        }, sort_keys=True), flush=True)
+        }, sort_keys=True)
+        with capsys.disabled():
+            print(output, flush=True)
