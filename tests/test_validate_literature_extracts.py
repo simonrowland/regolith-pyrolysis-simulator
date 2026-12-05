@@ -34,3 +34,240 @@ def test_existing_path_pins_resolve_to_their_golden_values(
     assert len(samples) == expected_pin_count
     for sample in samples:
         assert validator.resolve_fidelity_sample(extract, sample) == sample["value"]
+
+
+def _inline_path_pin(
+    field_path: str, value: object, units: str | None = None
+) -> tuple[dict, dict, validator._PinnedLeaf]:
+    observation_id = "inline-row"
+    values: dict = {}
+    current = values
+    keys = field_path.split(".")
+    for key in keys[:-1]:
+        current[key] = {}
+        current = current[key]
+    current[keys[-1]] = value
+    observation = {
+        "observation_id": observation_id,
+        "type": "alpha",
+        "values": values,
+    }
+    if units is not None:
+        observation["units"] = units
+    doc = {"species": {"Fe": {"observations": [observation]}}}
+    path = f"species.Fe.observations[{observation_id}].values.{field_path}"
+    sample = {"path": path, "value": value}
+    leaves, error = validator._certification_scalar_leaves(sample, doc)
+    assert error is None
+    return doc, sample, leaves[0]
+
+
+def _composite_cell_matches(leaf: validator._PinnedLeaf, cell: str) -> bool:
+    return validator._pinned_leaf_certifies(
+        leaf, cell, (cell,), allow_composite=True
+    )
+
+
+_LIAO_TABLE_II_CELLS = (
+    ("1235 (± 10)", 1235, 10),
+    ("1390 (± 5)", 1390, 5),
+    ("1295 (± 3)", 1295, 3),
+    ("1485 (± 5)", 1485, 5),
+)
+
+
+@pytest.mark.parametrize("cell,value,uncertainty", _LIAO_TABLE_II_CELLS)
+def test_liao_parenthetical_cell_certifies_value_uncertainty_and_whole_text(
+    cell: str, value: int, uncertainty: int
+) -> None:
+    """The 2023 Table II cell carries value, uncertainty, and its exact spelling."""
+    _, _, value_leaf = _inline_path_pin("T_C", value, "°C")
+    _, _, uncertainty_leaf = _inline_path_pin("uncertainty.value", uncertainty, "°C")
+    _, _, printed_leaf = _inline_path_pin("uncertainty_as_printed", cell)
+
+    assert _composite_cell_matches(value_leaf, cell)
+    assert _composite_cell_matches(uncertainty_leaf, cell)
+    assert _composite_cell_matches(printed_leaf, cell)
+
+
+@pytest.mark.parametrize(
+    "cell,value",
+    (("1500℃", 1500), ("1520℃", 1520), ("1540℃", 1540), ("1600℃", 1600)),
+)
+def test_zheng_hu_attached_celsius_cells(cell: str, value: int) -> None:
+    """CN108344838A's attached Celsius token certifies the T_C value role."""
+    _, _, leaf = _inline_path_pin("T_C", value, "°C")
+
+    assert _composite_cell_matches(leaf, cell)
+
+
+@pytest.mark.parametrize(
+    ("cell", "field", "value", "units"),
+    (("1500°C", "T_C", 1500, "℃"), ("1500K", "T_K", 1500, "K")),
+)
+def test_attached_unit_tokens_include_degree_c_and_kelvin(
+    cell: str, field: str, value: int, units: str
+) -> None:
+    _, _, leaf = _inline_path_pin(field, value, units)
+
+    assert _composite_cell_matches(leaf, cell)
+
+
+def test_field_unit_precedes_unrelated_unit_in_observation_description() -> None:
+    _, _, leaf = _inline_path_pin("T_C", 1500, "degrees Celsius, K/minute")
+
+    assert _composite_cell_matches(leaf, "1500℃")
+
+
+def test_as_printed_string_requires_the_whole_cell() -> None:
+    _, _, leaf = _inline_path_pin("uncertainty_as_printed", "10")
+
+    assert not _composite_cell_matches(leaf, "1235 (± 10)")
+
+
+def test_zheng_2021_paired_unit_cell_certifies_both_roles() -> None:
+    cell = "1600℃±2℃"
+    _, _, value_leaf = _inline_path_pin("T_C", 1600, "°C")
+    _, _, uncertainty_leaf = _inline_path_pin("uncertainty.value", 2, "°C")
+
+    assert _composite_cell_matches(value_leaf, cell)
+    assert _composite_cell_matches(uncertainty_leaf, cell)
+
+
+@pytest.mark.parametrize(
+    ("field_path", "value", "units", "cell"),
+    (
+        ("T_C", 10, "°C", "1235 (± 10)"),
+        ("T_C", 1500, "K", "1500℃"),
+        ("T_C", 1235, "°C", "1235 (± 10) a"),
+        ("T_K", 1508.15, "K", "1235℃"),
+        ("T_C", 1235, "°C", "1235 ± 10"),
+    ),
+    ids=(
+        "uncertainty-is-not-value",
+        "unit-mismatch",
+        "extra-text",
+        "no-kelvin-conversion",
+        "non-grammar",
+    ),
+)
+def test_composite_cells_refuse_role_unit_and_grammar_mismatches(
+    field_path: str, value: object, units: str, cell: str
+) -> None:
+    _, _, leaf = _inline_path_pin(field_path, value, units)
+
+    assert not _composite_cell_matches(leaf, cell)
+
+
+def _html_source_document(
+    tmp_path: Path,
+    field_path: str,
+    value: object,
+    cell: str,
+    units: str,
+) -> dict:
+    doc, sample, _leaf = _inline_path_pin(field_path, value, units)
+    table_path = tmp_path / "tables" / "inline.md"
+    table_path.parent.mkdir(parents=True, exist_ok=True)
+    table_path.write_text(
+        f"<table><tr><td>{cell}</td></tr></table>\n", encoding="utf-8"
+    )
+    sample.update(
+        {
+            "reviewed_by": "inline fixture reviewer",
+            "reviewed_on": "2026-12-05",
+            "locator": {
+                "quotes_path": "tables/inline.md",
+                "page": 1,
+                "table_row": 1,
+                "table_column": 1,
+            },
+        }
+    )
+    doc["fidelity_samples"] = [sample]
+    return doc
+
+
+def test_addressed_html_cell_certifies_composite_through_source_gate(
+    tmp_path: Path,
+) -> None:
+    doc = _html_source_document(tmp_path, "T_C", 1235, "1235 (± 10)", "°C")
+
+    assert validator.fidelity_source_warnings(doc, artifact_root=tmp_path) == []
+
+
+def test_role_guard_mutation_would_fail_the_composite_invariant(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    cell = "1235 (± 10)"
+    _, _, value_leaf = _inline_path_pin("T_C", 10, "°C")
+
+    def roleless_mutant(leaf: validator._PinnedLeaf, text: str) -> bool:
+        components = validator._composite_cell_components(text)
+        if components is None:
+            return False
+        value_text, uncertainty_text, _unit, _uncertainty_unit = components
+        return any(
+            validator._composite_component_matches(leaf.value, number)
+            for number in (value_text, uncertainty_text)
+            if number is not None
+        )
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(validator, "_composite_cell_certifies_leaf", roleless_mutant)
+        with pytest.raises(AssertionError):
+            assert not _composite_cell_matches(value_leaf, cell)
+
+
+def _nested_path_doc() -> dict:
+    return {
+        "species": {
+            "Fe": {
+                "observations": [
+                    {
+                        "observation_id": "series",
+                        "values": {"points": [[10, 11, 12], [20, 21, 22]]},
+                    }
+                ]
+            }
+        }
+    }
+
+
+@pytest.mark.parametrize(
+    ("path", "value", "address"),
+    (
+        (
+            "species.Fe.observations[series].values.points[0][0]",
+            10,
+            ("values", "points", 0, 0),
+        ),
+        (
+            "species.Fe.observations[series].values.points[1][2]",
+            22,
+            ("values", "points", 1, 2),
+        ),
+    ),
+)
+def test_repeated_brackets_resolve_nested_list_values_and_addresses(
+    path: str, value: int, address: tuple[object, ...]
+) -> None:
+    doc = _nested_path_doc()
+    sample = {"path": path, "value": value}
+
+    assert validator.resolve_field_path(doc, path) == value
+    assert validator.resolve_fidelity_sample(doc, sample) == value
+    assert validator._path_is_observation_evidence(path)
+    assert validator._path_evidence_address(doc, path) == address
+
+
+@pytest.mark.parametrize(
+    "tail",
+    ("points[a]", "points[0", "points[-1]", "points[2][0]"),
+    ids=("non-integer", "missing-close", "negative-index", "out-of-range"),
+)
+def test_malformed_and_out_of_range_nested_paths_raise_typed_errors(tail: str) -> None:
+    path = f"species.Fe.observations[series].values.{tail}"
+
+    with pytest.raises(KeyError):
+        validator.resolve_field_path(_nested_path_doc(), path)
