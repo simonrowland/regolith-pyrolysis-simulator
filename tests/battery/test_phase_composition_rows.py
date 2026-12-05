@@ -1098,6 +1098,45 @@ def test_mutation_dropping_vacuum_text_detection_breaks_both_defaults(
         assert pressure_input[0] == Decimal("1")
 
 
+def test_mutation_using_one_bar_for_non_vacuum_pressure_breaks_default(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.score as scoring
+
+    experiment = _without_experiment_pressure(
+        F.tabulation_experiment(method=MethodToken.TABULATION)
+    )
+    identity = _phase_identity(
+        "SiO2",
+        Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        role=PhaseRole.MELT,
+        fO2_Pa=None,
+        total_pressure_Pa=None,
+    )
+    observation = F.observation(
+        "sio2-mutated-pressure-default",
+        experiment.experiment_id,
+        identity,
+        Decimal("5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-phase-source",
+    )
+
+    monkeypatch.setattr(scoring, "ATM_PA_DECIMAL", scoring.BAR_PA_DECIMAL)
+    mutated = _phase_total_pressure_input(
+        identity,
+        observation,
+        experiment,
+        None,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert mutated is not None
+    assert mutated[0] == Decimal("1")
+    with pytest.raises(AssertionError):
+        assert mutated[0] == Decimal("1.01325")
+
+
 def test_vacuum_pressure_route_supplies_the_phase_pressure_bound(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:

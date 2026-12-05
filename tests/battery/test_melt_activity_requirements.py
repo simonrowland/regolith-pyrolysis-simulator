@@ -714,7 +714,7 @@ def test_non_vacuum_iron_without_oxygen_uses_flagged_ambient_default():
         default_flag = next(
             flag
             for flag in item.readiness.flags
-            if flag["waypoint"] == "fO2_log"
+            if flag["flag_id"] == "fO2_log"
         )
         assert default_flag["authority"] == "extrapolated"
         assert "original_reason=" in default_flag["notice"]
