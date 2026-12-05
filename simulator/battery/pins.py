@@ -156,8 +156,7 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
 
     from simulator.battery.score import _residual_key_parts
     from simulator.battery.stable_ids import (
-        AmbiguousSeriesPointId,
-        parse_series_point_id,
+        _identity_interpretations,
         temperature_identity_parts,
     )
 
@@ -172,19 +171,9 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
             continue
         if key not in identities:
             identities.append(key)
-        store_parts = parse_series_point_id(key)
-        store_candidates = (
-            store_parts.candidates
-            if isinstance(store_parts, AmbiguousSeriesPointId)
-            else (store_parts,) if store_parts is not None else ()
-        )
-        for source, record_id, _temperature, _row, _digest in store_candidates:
-            for identity in (
-                f"{source}::{record_id}" if source else record_id,
-                record_id,
-            ):
-                if identity and identity not in identities:
-                    identities.append(identity)
+        for identity in _identity_interpretations(key):
+            if identity and identity not in identities:
+                identities.append(identity)
         parsed = _residual_key_parts(key)
         if parsed is None:
             continue
@@ -196,14 +185,6 @@ def _pin_reference_identities(record: PinBandRecord | str) -> tuple[str, ...]:
             record_reference = temperature_parts[0]
             if record_reference and record_reference not in identities:
                 identities.append(record_reference)
-            store_parts = parse_series_point_id(reference)
-            bare_record_id = (
-                store_parts[1]
-                if isinstance(store_parts, tuple)
-                else ""
-            )
-            if bare_record_id and bare_record_id not in identities:
-                identities.append(bare_record_id)
     return tuple(identities)
 
 

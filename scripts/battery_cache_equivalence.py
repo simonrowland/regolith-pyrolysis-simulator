@@ -22,6 +22,10 @@ if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
 from simulator.battery.migrate import canonicalize_rail  # noqa: E402
+from simulator.battery.compilation_tier import _load_compilation_comparison_rows  # noqa: E402
+from simulator.battery.reality_panel import (  # noqa: E402
+    _build_reality_panel_identity_inputs,
+)
 from simulator.battery.score import (  # noqa: E402
     SCORE_ENGINE_SET,
     _score_store_to_jsonl,
@@ -97,6 +101,7 @@ def _run_slice(
     limit: int,
     workers: int,
     cache_path: Path | None,
+    identity_inputs,
 ) -> tuple[list[str], dict[str, dict[str, Any]]]:
     with _engine_cache_path_scope(cache_path):
         _row_count, metadata = _score_store_to_jsonl(
@@ -109,6 +114,7 @@ def _run_slice(
             work_id=work,
             limit=limit,
             workers=workers,
+            identity_inputs=identity_inputs,
         )
     residuals_path = output_path.with_name(output_path.name + ".partial")
     return _canonical_rows(residuals_path), dict(metadata.engine_cache_counters or {})
@@ -145,6 +151,14 @@ def main(argv: list[str] | None = None) -> int:
         parser.error("slice spec workers must be at least 1")
 
     context = load_score_context(root)
+    identity_inputs = _build_reality_panel_identity_inputs(
+        context.observations,
+        catalog=context.observations,
+        comparison_rows=_load_compilation_comparison_rows(
+            root / "data" / "battery" / "compilation-comparisons.jsonl"
+        ),
+        identity_index=context._reality_panel_identity_index,
+    )
     tmp_parent = _dispatch_scratch_directory()
     if not tmp_parent:
         parser.error("TMPDIR must name the dispatch scratch directory")
@@ -174,6 +188,7 @@ def main(argv: list[str] | None = None) -> int:
                 limit=limit,
                 workers=run_workers,
                 cache_path=cache_paths[cache_group] if use_cache else None,
+                identity_inputs=identity_inputs,
             )
             outputs[name] = rows
             counters[name] = counts

@@ -1228,6 +1228,7 @@ def _score_store_to_jsonl(
     workers: int = 1,
     compact_static_refusals: bool = False,
     comparison_rows: Sequence[Mapping[str, object]] | None = None,
+    identity_inputs=None,
     _build_reality_panel: bool = True,
 ) -> tuple[int, _ResidualReportMetadata]:
     """Score directly to a sorted ``.partial`` JSONL without retaining rows."""
@@ -1250,13 +1251,13 @@ def _score_store_to_jsonl(
         raise ValueError("workers must be at least 1")
     if workers > 1 and handles:
         raise ValueError("spawned score workers open their own engine handles")
-    identity_inputs = _build_reality_panel_identity_inputs(
-        context.observations,
-        catalog=catalog,
-        comparison_rows=comparison_rows,
-        identity_index=context._reality_panel_identity_index,
-        root=root or context.root,
-    )
+    if identity_inputs is None:
+        identity_inputs = _build_reality_panel_identity_inputs(
+            context.observations,
+            catalog=catalog,
+            comparison_rows=comparison_rows,
+            identity_index=context._reality_panel_identity_index,
+        )
     stream = _ResidualJsonlStream(
         path,
         root=root,

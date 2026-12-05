@@ -19,6 +19,9 @@ _SERIES_POINT_SUFFIX_PATTERN = re.compile(
     r"^(?P<temperature>[^:]+)(?::row=(?P<row>[^:]*))?"
     r"(?::h=(?P<digest>[^:]+))?$"
 )
+_LEGACY_WRAPPED_REFERENCE_PATTERN = re.compile(
+    r"^(?P<prefix>[^:]+)::(?P<reference>[^:]+)::(?P<engine>[^:]+)$"
+)
 SeriesPointIdParts = tuple[str, str, str, str, str]
 
 
@@ -53,6 +56,49 @@ def parse_series_point_id(
         return source_stripped
     source_prefixed = (source, record, *tail)
     return AmbiguousSeriesPointId((source_stripped, source_prefixed))
+
+
+def _identity_interpretations(value: object) -> tuple[str, ...]:
+    """Return identities carried by supported scorer and legacy id wrappers."""
+
+    if not isinstance(value, str):
+        return ()
+    if value.startswith("engine:"):
+        marker, separator, suffix = value.partition(":")
+        engine, separator, reference = suffix.partition(":")
+        if marker == "engine" and separator and engine and reference:
+            return (reference,)
+    wrapped = _LEGACY_WRAPPED_REFERENCE_PATTERN.fullmatch(value)
+    if wrapped is not None:
+        return (wrapped.group("reference"),)
+
+    point_id = value
+    if residual_temperature(value) is not None:
+        point_id = value.rpartition(":T=")[0]
+    parsed = parse_series_point_id(point_id)
+    if isinstance(parsed, AmbiguousSeriesPointId):
+        candidates = parsed.candidates
+    elif parsed is not None:
+        candidates = (parsed,)
+    else:
+        return ()
+    identities: list[str] = []
+    for source, record, _temperature, _row, _digest in candidates:
+        for identity in (f"{source}::{record}" if source else record, record):
+            if identity and identity not in identities:
+                identities.append(identity)
+    return tuple(identities)
+
+
+def _is_ambiguous_series_point_identity(value: object) -> bool:
+    """Check a point identity, including a residual temperature suffix."""
+
+    if not isinstance(value, str):
+        return False
+    point_id = value
+    if residual_temperature(value) is not None:
+        point_id = value.rpartition(":T=")[0]
+    return isinstance(parse_series_point_id(point_id), AmbiguousSeriesPointId)
 
 
 def temperature_identity_parts(value: str) -> tuple[str, str] | None:

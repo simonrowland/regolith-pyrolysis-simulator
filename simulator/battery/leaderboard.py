@@ -53,20 +53,16 @@ def _default_panel_identity_resolver(
     catalog: Mapping[str, Any] | None = None,
     comparison_rows: Iterable[Mapping[str, object]] | None = None,
 ) -> _RealityPanelIdentityResolver:
+    from simulator.battery.compilation_tier import _load_compilation_comparison_rows
+
     if catalog is None:
         observations, identity_index = _load_reality_panel_observation_index(ROOT)
     else:
         observations = catalog
         identity_index = _observation_source_index(catalog)
     if comparison_rows is None:
-        from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
-
         comparison_path = ROOT / "data" / "battery" / "compilation-comparisons.jsonl"
-        comparison_rows = (
-            tuple(iter_compilation_comparisons_jsonl(comparison_path))
-            if comparison_path.is_file()
-            else ()
-        )
+        comparison_rows = _load_compilation_comparison_rows(comparison_path)
     return _build_identity_resolver(
         observations,
         comparison_rows=comparison_rows,

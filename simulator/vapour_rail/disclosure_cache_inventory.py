@@ -259,7 +259,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/reality_panel.py:_load_reality_panel_observation_index': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 524,
+        "line": 526,
         "kind": 'lru',
         "name": '_load_reality_panel_observation_index',
         "carries_disclosure": False,
@@ -267,7 +267,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/reality_panel.py:_independent_identity_registry': {
         "path": 'simulator/battery/reality_panel.py',
-        "line": 462,
+        "line": 468,
         "kind": 'lru',
         "name": '_independent_identity_registry',
         "carries_disclosure": False,
@@ -331,7 +331,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/compilation_tier.py:fit_evaluation_cache': {
         "path": 'simulator/battery/compilation_tier.py',
-        "line": 4854,
+        "line": 4860,
         "kind": 'store',
         "name": 'fit_evaluation_cache',
         "carries_disclosure": False,
@@ -491,7 +491,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'lru:simulator/battery/score.py:_e15_binding_log10_k': {
         "path": 'simulator/battery/score.py',
-        "line": 20839,
+        "line": 20843,
         "kind": 'lru',
         "name": '_e15_binding_log10_k',
         "carries_disclosure": False,
@@ -891,7 +891,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/battery/score.py:_row_metadata_cache': {
         "path": 'simulator/battery/score.py',
-        "line": 25575,
+        "line": 25574,
         "kind": 'store',
         "name": '_row_metadata_cache',
         "carries_disclosure": False,

@@ -14,7 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 if str(ROOT) not in sys.path:
     sys.path.insert(0, str(ROOT))
 
-from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
+from simulator.battery.compilation_tier import _load_compilation_comparison_rows
 from simulator.battery.pins import (
     PIN_COMPILATION_CHANNEL_ENGINES,
     _UNATTRIBUTED_PIN_COUNT_FIELD,
@@ -59,7 +59,7 @@ def main(argv: list[str] | None = None) -> int:
         parser.error(f"compilation comparison sidecar does not exist: {sidecar}")
 
     loaded = load_pins(args.pins)
-    comparison_rows = tuple(iter_compilation_comparisons_jsonl(sidecar))
+    comparison_rows = _load_compilation_comparison_rows(sidecar)
     observations, identity_index = _load_reality_panel_observation_index(ROOT)
     resolver = _build_identity_resolver(
         observations,

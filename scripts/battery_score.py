@@ -36,7 +36,7 @@ from simulator.battery.migrate import (  # noqa: E402
     iter_observation_store_paths,
 )
 from simulator.battery.compilation_tier import (  # noqa: E402
-    iter_compilation_comparisons_jsonl,
+    _load_compilation_comparison_rows,
     _write_compilation_comparisons_jsonl,
 )
 from simulator.battery.pins import (  # noqa: E402
@@ -67,6 +67,7 @@ from simulator.battery.score import (  # noqa: E402
     measured_engine_rail_records,
 )
 from simulator.battery.reality_panel import (  # noqa: E402
+    _build_reality_panel_identity_inputs,
     _build_identity_resolver,
     _write_reality_panel_report_for_ledger,
     _reality_panel_sidecar_path,
@@ -258,6 +259,20 @@ def _run_measured_headline(
     started_cpu = time.process_time()
     print("loading measured-tier score context", flush=True)
     context = context or load_score_context(root)
+    with tempfile.TemporaryDirectory(prefix="battery-measured-comparisons-") as directory:
+        comparison_path = Path(directory) / "compilation-comparisons.jsonl"
+        _write_compilation_comparisons_jsonl(
+            context,
+            comparison_path,
+            engines=engines,
+            invoke_pure_phase=True,
+        )
+        identity_inputs = _build_reality_panel_identity_inputs(
+            context.observations,
+            catalog=context.observations,
+            comparison_rows=_load_compilation_comparison_rows(comparison_path),
+            identity_index=context._reality_panel_identity_index,
+        )
     battery = root / "data" / "battery"
     residuals_path = battery / "residuals.jsonl"
     residuals_partial = residuals_path.with_name(residuals_path.name + ".partial")
@@ -307,6 +322,7 @@ def _run_measured_headline(
                 measured_only=True,
                 handles=score_handles,
                 workers=workers,
+                identity_inputs=identity_inputs,
             )
         reality_panel = (
             None
@@ -760,10 +776,8 @@ def main(argv: list[str] | None = None) -> int:
         payloads = tuple(_ResidualJsonlRows(residuals_path))
         context = load_score_context(args.root)
         old_rows = tuple(load_legacy_score_rows(args.root))
-        comparison_rows = tuple(
-            iter_compilation_comparisons_jsonl(compilation_comparisons_path)
-            if compilation_comparisons_path.is_file()
-            else ()
+        comparison_rows = _load_compilation_comparison_rows(
+            compilation_comparisons_path
         )
         resolver = _build_identity_resolver(
             context.observations,
@@ -957,22 +971,27 @@ def main(argv: list[str] | None = None) -> int:
                 else {}
             ),
         )
-        full_comparison_rows = tuple(
-            iter_compilation_comparisons_jsonl(full_comparisons_path)
+        full_comparison_rows = _load_compilation_comparison_rows(
+            full_comparisons_path
         )
         if studio_comparisons_path is not None:
             try:
                 full_comparison_rows += tuple(
                     row
-                    for row in iter_compilation_comparisons_jsonl(
-                        studio_comparisons_path
-                    )
+                    for row in _load_compilation_comparison_rows(studio_comparisons_path)
                     if str(row.get("comparison_channel") or "").startswith(
                         "nasa9_fit:"
                     )
                 )
             finally:
                 studio_comparisons_path.unlink(missing_ok=True)
+
+    identity_inputs = _build_reality_panel_identity_inputs(
+        context.observations,
+        catalog=context.observations,
+        comparison_rows=full_comparison_rows,
+        identity_index=context._reality_panel_identity_index,
+    )
 
     with _engine_cache_path_scope(engine_cache_path):
         written, metadata = _score_store_to_jsonl(
@@ -986,7 +1005,7 @@ def main(argv: list[str] | None = None) -> int:
             work_id=args.work,
             limit=args.limit,
             workers=args.workers,
-            comparison_rows=full_comparison_rows,
+            identity_inputs=identity_inputs,
             _build_reality_panel=not studio_routed,
         )
     partial_path = residuals_path.with_name(residuals_path.name + ".partial")
@@ -1020,11 +1039,7 @@ def main(argv: list[str] | None = None) -> int:
             report_aggregate.reality_panel,
             ledger_path=partial_path,
         )
-        resolver = _build_identity_resolver(
-            context.observations,
-            comparison_rows=full_comparison_rows,
-            identity_index=context._reality_panel_identity_index,
-        )
+        resolver = identity_inputs.resolver
         full_residual_rows = (
             *tuple(payloads),
             *getattr(metadata, "held_out_panel_rows", ()),
@@ -1085,7 +1100,9 @@ def main(argv: list[str] | None = None) -> int:
         report = format_nasa9_fit_comparison_stratum(
             report,
             nasa9_fit_comparison_report_data(
-                iter_compilation_comparisons_jsonl(compilation_comparisons_partial_path)
+                _load_compilation_comparison_rows(
+                    compilation_comparisons_partial_path
+                )
             ),
         )
         summary_options = (

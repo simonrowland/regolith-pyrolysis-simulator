@@ -20145,6 +20145,7 @@ def write_residuals_jsonl(
 ) -> None:
     """Write residuals, fail-closed when the full store ``catalog`` is supplied."""
 
+    from simulator.battery.compilation_tier import _load_compilation_comparison_rows
     from simulator.battery.reality_panel import (
         _build_reality_panel_identity_inputs,
         partition_panel_rows,
@@ -20160,10 +20161,13 @@ def write_residuals_jsonl(
     ]
     store_root = root or REPO_ROOT
     observations = candidates if catalog is None else catalog
+    comparison_rows = _load_compilation_comparison_rows(
+        store_root / "data" / "battery" / "compilation-comparisons.jsonl"
+    )
     identity_inputs = _build_reality_panel_identity_inputs(
         observations,
         catalog=catalog,
-        root=store_root,
+        comparison_rows=comparison_rows,
     )
     visible_rows, _held_out_rows = partition_panel_rows(
         rows, resolver=identity_inputs.resolver, catalog=identity_inputs.catalog
@@ -24123,15 +24127,11 @@ def _score_report_identity_resolver(
     output_directory: Path,
     identity_index: Mapping[str, tuple[str, ...]],
 ):
-    from simulator.battery.compilation_tier import iter_compilation_comparisons_jsonl
+    from simulator.battery.compilation_tier import _load_compilation_comparison_rows
     from simulator.battery.reality_panel import _build_identity_resolver
 
     comparison_path = output_directory / "compilation-comparisons.jsonl"
-    comparisons = (
-        tuple(iter_compilation_comparisons_jsonl(comparison_path))
-        if comparison_path.is_file()
-        else ()
-    )
+    comparisons = _load_compilation_comparison_rows(comparison_path)
     return _build_identity_resolver(
         observations,
         comparison_rows=comparisons,
@@ -24832,7 +24832,6 @@ class _ResidualJsonlStream:
                     catalog=catalog,
                     comparison_rows=comparison_rows,
                     identity_index=identity_index,
-                    root=self.root,
                 )
             self.catalog = identity_inputs.catalog
             self.observations = identity_inputs.observations

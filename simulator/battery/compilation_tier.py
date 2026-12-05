@@ -4645,6 +4645,12 @@ def iter_compilation_comparisons_jsonl(path: Path) -> Iterable[dict[str, object]
         yield from _iter_compilation_comparisons_jsonl(stream)
 
 
+def _load_compilation_comparison_rows(path: Path) -> tuple[dict[str, object], ...]:
+    """Load one committed comparison sidecar for report-only consumers."""
+
+    return tuple(iter_compilation_comparisons_jsonl(path))
+
+
 def _iter_compilation_comparisons_jsonl(
     lines: Iterable[str | bytes],
 ) -> Iterable[dict[str, object]]:
