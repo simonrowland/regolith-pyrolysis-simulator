@@ -21,6 +21,7 @@ from simulator.battery.enums import (
     PerBasis,
     Phase,
     Quantity,
+    RefusalReason,
     ResidualStatus,
 )
 from simulator.battery.identity import Identity, SweepIdentity, WallIdentity
@@ -399,7 +400,8 @@ def test_predictor_refusals_are_counted_not_dropped(tmp_path) -> None:
     scored = {residual.reference for residual in residuals}
     assert {row.observation_id for row in result.observations.values()} <= scored
     assert refusal_census(residuals) == {
-        "unsupported:antoine_data_unavailable": 5,
+        "underdetermined_apparatus:wall_flux_inputs_unprinted": 4,
+        "unsupported:antoine_data_unavailable": 1,
         "unsupported:particulate_carryover_out_of_model_scope": 1,
     }
     dew = next(
@@ -475,7 +477,7 @@ def _admit_all(monkeypatch) -> None:
     )
 
 
-def test_wall_pressure_gate_baseline_hides_missing_flux_inputs() -> None:
+def test_missing_flux_inputs_precede_unresolved_vapor_pressure() -> None:
     row = _areal_observation(
         formula="Na2SO4",
         diameter=None,
@@ -485,21 +487,45 @@ def test_wall_pressure_gate_baseline_hides_missing_flux_inputs() -> None:
 
     prediction = predict_with_engine(Engine.INTERNAL_ANALYTICAL, row)
 
-    assert prediction.refusal_detail["reason"] == "antoine_data_unavailable"
+    assert prediction.refusal_reason is RefusalReason.UNDERDETERMINED_APPARATUS
+    assert prediction.refusal_detail["reason"] == "wall_flux_inputs_unprinted"
+    assert "pipe_diameter_m" in prediction.refusal_detail["missing"]
+    assert "sticking_coefficient" in prediction.refusal_detail["missing"]
 
 
-def test_out_of_band_wall_pressure_baseline_keeps_numeric_flux() -> None:
+def test_out_of_band_wall_pressure_forwards_extrapolation_notice() -> None:
+    from simulator.condensation import _wall_deposition_driving_pressure_pa
+
     row = _areal_observation(
         formula="Mg",
         wall_temperature_K="700",
         observation_id="mg-below-source-band-baseline",
     )
+    source_diagnostic: dict[str, object] = {}
+    _wall_deposition_driving_pressure_pa(
+        "Mg", 1.0, 700.0, diagnostic_out=source_diagnostic
+    )
 
     prediction = predict_with_engine(Engine.INTERNAL_ANALYTICAL, row)
+    source_notice = source_diagnostic["wall_saturation_pressure_notice"]
+    assert isinstance(source_notice, dict)
+    low, high = source_notice["valid_range_K"]
+    band = f"[{low:g}, {high:g}] K"
+    notice = next(
+        item
+        for item in prediction.notices
+        if item.kind is NoticeKind.OUT_OF_CERTIFIED_BAND
+    )
 
+    # Golden output from the production predictor before notice routing changed.
     assert prediction.value == Decimal("3.51361536346336377435E-7")
-    assert prediction.authority is Authority.BRIDGE
-    assert prediction.notices == ()
+    assert prediction.authority is Authority.EXTRAPOLATED
+    assert notice.reason == (
+        f"{source_notice['reason']}; authority_level=extrapolated; "
+        f"certified_band_K={band}"
+    )
+    assert notice.band == band
+    assert notice.authority is Authority.EXTRAPOLATED
 
 
 def test_areal_rate_calls_the_existing_wall_flux(monkeypatch) -> None:

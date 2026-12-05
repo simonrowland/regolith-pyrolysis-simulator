@@ -15208,18 +15208,40 @@ def _wall_areal_rate_from_existing_flux(
     mass_flux = Decimal(str(molar_flux)) * Decimal(str(molar_mass))
     p_bulk = fraction * pressure
     p_sat = _finite_diagnostic_decimal(diagnostic.get("wall_saturation_pressure_pa"))
-    notices: tuple[Notice, ...] = ()
+    notices: list[Notice] = []
+    authority = Authority.BRIDGE
+    pressure_notice = diagnostic.get("wall_saturation_pressure_notice")
+    if (
+        isinstance(pressure_notice, Mapping)
+        and pressure_notice.get("authority_level") == "extrapolated"
+    ):
+        valid_range = pressure_notice["valid_range_K"]
+        band = f"[{valid_range[0]:g}, {valid_range[1]:g}] K"
+        notices.append(
+            Notice(
+                kind=NoticeKind.OUT_OF_CERTIFIED_BAND,
+                affected_quantities=(Quantity.WALL_DEPOSIT_AREAL_RATE,),
+                reason=(
+                    f"{pressure_notice['reason']}; authority_level=extrapolated; "
+                    f"certified_band_K={band}"
+                ),
+                origin=observation.observation_id,
+                band=band,
+                authority=Authority.EXTRAPOLATED,
+            )
+        )
+        authority = Authority.EXTRAPOLATED
     # Strictly below saturation. Equality is equilibrium, and a zero from
     # alpha_s == 0 never writes p_sat, so it does not take this notice.
     if p_sat is not None and p_bulk < p_sat:
         mass_flux = Decimal(0)
-        notices = (
+        notices.append(
             Notice(
                 kind=NoticeKind.UNDERSATURATED_WALL_NET_EVAPORATION,
                 affected_quantities=(Quantity.WALL_DEPOSIT_AREAL_RATE,),
                 reason=f"p_bulk_Pa={p_bulk}; p_sat_T_wall_Pa={p_sat}",
                 origin=observation.observation_id,
-            ),
+            )
         )
     elif mass_flux < 0:
         mass_flux = Decimal(0)
@@ -15229,8 +15251,8 @@ def _wall_areal_rate_from_existing_flux(
         execution=Execution(state=ExecutionState.PRODUCED),
         value=mass_flux,
         unit=QUANTITY_UNITS[Quantity.WALL_DEPOSIT_AREAL_RATE],
-        authority=Authority.BRIDGE,
-        notices=notices,
+        authority=authority,
+        notices=tuple(notices),
         coefficient_sources=sources,
         lineage_complete=False,
         identity=identity,
@@ -15247,9 +15269,8 @@ def _wall_deposition_quantity_prediction(
 ) -> EnginePrediction | None:
     """Dew point and areal wall flux. Other quantities fall through.
 
-    Gas thermo is checked before any temperature or pipe diameter is read.
-    A Na2SO4 dew point also needs NaOH, its equilibrium partner. An areal
-    rate checks only the depositing species.
+    A Na2SO4 dew point also needs NaOH, its equilibrium partner. Areal rates
+    validate their required flux inputs before the flux owner resolves P_sat.
     """
 
     formula = identity.species.formula if identity.species is not None else ""
@@ -15269,9 +15290,6 @@ def _wall_deposition_quantity_prediction(
         return _gas_thermo_refusal(engine, identity, channel, sources, partners)
     if quantity is not Quantity.WALL_DEPOSIT_AREAL_RATE:
         return None
-    refusal = _gas_thermo_refusal(engine, identity, channel, sources, (formula,))
-    if refusal is not None:
-        return refusal
     return _wall_areal_rate_from_existing_flux(
         engine, observation, identity, channel, sources, formula
     )
