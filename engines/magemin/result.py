@@ -115,8 +115,8 @@ class MAGEMinShadowDiagnostics:
     def as_diagnostic(self) -> Dict[str, Any]:
         """Plain-dict projection for the kernel's ``IntentResult.diagnostic``.
 
-        Structured finder fields (``reason`` / ``elapsed_s`` / ``call_count`` /
-        ``last_T_C`` / ``budget_s``) are promoted from
+        Structured finder fields (``reason`` / ``call_count`` /
+        ``last_T_C``) are promoted from
         ``backend_diagnostics`` to the top level so budget exhaustion stays
         equally legible on the provider path as on the in-process
         ``LiquidusSolidusResult.diagnostics`` shape.
@@ -125,10 +125,8 @@ class MAGEMinShadowDiagnostics:
         backend = dict(payload.get('backend_diagnostics') or {})
         for key in (
             'reason',
-            'elapsed_s',
             'call_count',
             'last_T_C',
-            'budget_s',
         ):
             if key in backend and key not in payload:
                 payload[key] = backend[key]
