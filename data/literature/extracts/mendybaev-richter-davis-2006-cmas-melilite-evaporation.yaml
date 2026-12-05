@@ -29,11 +29,15 @@ fidelity_samples:
   - path: species.CMAS_melts.observations[mendybaev_2006_table5_dt1_evaporation_runs].values.points[0]
     value: ['DT1-5L', '1473', '', '', '1.0', 'H2', '5', '16', 'gl + sp + mel', 'Mel rim', 'Ak5-10', '']
     note: Table 5 first isothermal run, preserving its printed duration and row values.
-    locator: {page: 13, published_page: 2634, pdf_page_index: 12, table: '5', row: DT1-5L}
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    locator: {page: 13, published_page: 2634, pdf_page_index: 12, table: '5', row: DT1-5L, source_path: text/mendybaev-richter-davis-2006-cmas-melilite-evaporation/pdftotext-layout.txt, source_sha256: d5c492316ddf4568666c45116cc89e3b536fbf75a63f7c03cc6e103492128ae5}
   - path: species.CMAS_melts.observations[mendybaev_2006_table6_dt1_short_isothermal_runs].values.points[0]
     value: ['DT1-5A', '1422', '0.5', 'H2', '5', '4', 'gl + sp', '8.0-9.5']
     note: Table 6 first short isothermal run, preserving its printed duration and row values.
-    locator: {page: 14, published_page: 2635, pdf_page_index: 13, table: '6', row: DT1-5A}
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    locator: {page: 14, published_page: 2635, pdf_page_index: 13, table: '6', row: DT1-5A, source_path: text/mendybaev-richter-davis-2006-cmas-melilite-evaporation/pdftotext-layout.txt, source_sha256: d5c492316ddf4568666c45116cc89e3b536fbf75a63f7c03cc6e103492128ae5}
 species:
   CMAS_melts:
     observations:

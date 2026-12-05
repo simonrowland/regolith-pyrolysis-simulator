@@ -23,7 +23,7 @@ extraction:
     language was extracted. Table 1 activities and the two printed Sn mole
     fractions are retained as published.
   date: '2026-12-05'
-  temperature_conversion: T_range_K endpoints are converted from the printed 1600 ± 2 °C by adding 273.15; temperature_C_as_published is retained.
+  temperature_conversion: T_C is the printed central Celsius value; the ±2 °C interval is retained in temperature_C_as_published, and no Kelvin range is stored.
   worker: w1205t2028e
 review_status: draft
 experiments:
@@ -148,22 +148,30 @@ fidelity_samples:
       X_Mg_basis: mole_fraction_of_Mg_in_Sn
     note: Table 1 row 实施例4, activity and measured Sn mole fractions.
     locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 4', patent_number: CN113189086A}
-  - path: species.MgO.observations[zheng_2021_example_1_table1_activity].T_range_K
-    value: [1871.15, 1875.15]
-    note: Kelvin conversion from the printed example temperature 1600 ± 2 °C; not printed in Kelvin.
-    locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0088]'}
-  - path: species.MgO.observations[zheng_2021_example_2_table1_activity].T_range_K
-    value: [1871.15, 1875.15]
-    note: Kelvin conversion from the printed example temperature 1600 ± 2 °C; not printed in Kelvin.
-    locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0098]'}
-  - path: species.MgO.observations[zheng_2021_example_3_table1_activity].T_range_K
-    value: [1871.15, 1875.15]
-    note: Kelvin conversion from the printed example temperature 1600 ± 2 °C; not printed in Kelvin.
-    locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0108]'}
-  - path: species.MgO.observations[zheng_2021_example_4_table1_activity].T_range_K
-    value: [1871.15, 1875.15]
-    note: Kelvin conversion from the printed example temperature 1600 ± 2 °C; not printed in Kelvin.
-    locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0118]'}
+  - path: species.MgO.observations[zheng_2021_example_1_table1_activity].T_C
+    value: 1600
+    note: Printed central Celsius temperature; the ±2 °C interval remains in the observation.
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0088]', source_path: text/zheng-2021-magnesia-activity-cn113189086a/pdftotext-layout.txt, source_sha256: 9ad0faadb929ad07fe351f51ba640df097970dbe7f780fc9f54844319dbb8aed}
+  - path: species.MgO.observations[zheng_2021_example_2_table1_activity].T_C
+    value: 1600
+    note: Printed central Celsius temperature; the ±2 °C interval remains in the observation.
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0098]', source_path: text/zheng-2021-magnesia-activity-cn113189086a/pdftotext-layout.txt, source_sha256: 9ad0faadb929ad07fe351f51ba640df097970dbe7f780fc9f54844319dbb8aed}
+  - path: species.MgO.observations[zheng_2021_example_3_table1_activity].T_C
+    value: 1600
+    note: Printed central Celsius temperature; the ±2 °C interval remains in the observation.
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0108]', source_path: text/zheng-2021-magnesia-activity-cn113189086a/pdftotext-layout.txt, source_sha256: 9ad0faadb929ad07fe351f51ba640df097970dbe7f780fc9f54844319dbb8aed}
+  - path: species.MgO.observations[zheng_2021_example_4_table1_activity].T_C
+    value: 1600
+    note: Printed central Celsius temperature; the ±2 °C interval remains in the observation.
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0118]', source_path: text/zheng-2021-magnesia-activity-cn113189086a/pdftotext-layout.txt, source_sha256: 9ad0faadb929ad07fe351f51ba640df097970dbe7f780fc9f54844319dbb8aed}
 species:
   MgO:
     observations:
@@ -171,7 +179,7 @@ species:
         experiment: zheng_2021_example_1
         type: activity_coefficient
         locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 1', example_number: '1', patent_number: CN113189086A}
-        T_range_K: [1871.15, 1875.15]
+        T_C: 1600
         temperature_C_as_published: '1600 ± 2'
         phase: slag
         standard_state:
@@ -197,7 +205,7 @@ species:
         experiment: zheng_2021_example_2
         type: activity_coefficient
         locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 2', example_number: '2', patent_number: CN113189086A}
-        T_range_K: [1871.15, 1875.15]
+        T_C: 1600
         temperature_C_as_published: '1600 ± 2'
         phase: slag
         standard_state:
@@ -223,7 +231,7 @@ species:
         experiment: zheng_2021_example_3
         type: activity_coefficient
         locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 3', example_number: '3', patent_number: CN113189086A}
-        T_range_K: [1871.15, 1875.15]
+        T_C: 1600
         temperature_C_as_published: '1600 ± 2'
         phase: slag
         standard_state:
@@ -249,7 +257,7 @@ species:
         experiment: zheng_2021_example_4
         type: activity_coefficient
         locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 4', example_number: '4', patent_number: CN113189086A}
-        T_range_K: [1871.15, 1875.15]
+        T_C: 1600
         temperature_C_as_published: '1600 ± 2'
         phase: slag
         standard_state:
