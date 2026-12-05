@@ -1,0 +1,29 @@
+source_id: chang-derge-1947-trans-aime-172-90-cao-sio2-emf
+method: Page render plus MinerU table text. The seed CSV is a checklist. Disagreements are resolved by
+  the page.
+printed_tables:
+- label: '14'
+  pdf_page: 25
+  published_page: 114
+  row_count: 20
+  destination: SiO2 observations
+  scope: binary slag relative activities
+- label: 14 pure beta-cristobalite
+  pdf_page: 25
+  published_page: 114
+  row_count: 5
+  destination: context
+  scope: reference row, not a slag
+- label: apparent activity key
+  pdf_page: 23
+  published_page: 112
+  row_count: 5
+  destination: context
+  scope: printed mV to apparent activity
+- label: '28'
+  pdf_page: 22
+  published_page: 111
+  row_count: 0
+  destination: excluded
+  scope: contour stations not within 2 wt%
+audit: Figure 28 stations excluded. Table 14 slag activities agree with the seed checklist.

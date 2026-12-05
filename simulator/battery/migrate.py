@@ -10830,6 +10830,37 @@ def _mapping_flag(node: object, names: frozenset[str]) -> str | None:
     return None
 
 
+def _source_value_flag_notices(
+    values: Mapping[str, Any], *, quantity: Quantity | None, origin: str
+) -> tuple[Notice, ...]:
+    """Keep value-level extract qualifications on the existing notice path."""
+
+    if not isinstance(quantity, Quantity):
+        return ()
+    flags: list[str] = []
+    raw_value_flag = values.get("flag")
+    if isinstance(raw_value_flag, str) and raw_value_flag.strip():
+        flags.append(f"flag={raw_value_flag.strip()}")
+    table3_flag = values.get("table3_flag")
+    fit_status = values.get("fit_status_as_printed")
+    if (
+        isinstance(table3_flag, str)
+        and table3_flag.strip()
+        and isinstance(fit_status, str)
+        and fit_status.startswith("excluded from authors’ fit")
+    ):
+        flags.append(f"table3_flag={table3_flag.strip()}")
+    return tuple(
+        Notice(
+            kind=NoticeKind.SOURCE_DISAGREEMENT,
+            affected_quantities=(quantity,),
+            reason=f"source_flagged_less_reliable: {flag}",
+            origin=origin,
+        )
+        for flag in dict.fromkeys(flags)
+    )
+
+
 def _mapping_key(node: object, names: frozenset[str]) -> str | None:
     if isinstance(node, Mapping):
         for key, value in node.items():
@@ -29998,6 +30029,9 @@ class Migrator:
         observation_notices.extend(
             _notice_from_plain(notice) for notice in (obs.get("notices") or ())
         )
+        observation_notices.extend(
+            _source_value_flag_notices(values, quantity=q_token, origin=obs_id)
+        )
         if ambient_pressure_notice is not None:
             observation_notices.append(ambient_pressure_notice)
         if obs.get("standard_pressure") == "not_printed":
@@ -32298,6 +32332,12 @@ class Migrator:
             if oxygen_applied and refreshed_oxygen.state.is_value:
                 identity = replace(identity, fO2_Pa=refreshed_oxygen.state)
         child_notices = list(notices)
+        if isinstance(raw_item, Mapping):
+            child_notices.extend(
+                _source_value_flag_notices(
+                    raw_item, quantity=q_token_point, origin=point_id
+                )
+            )
         if gas_volume_bases and isinstance(q_token_point, Quantity):
             child_notices.append(
                 Notice(

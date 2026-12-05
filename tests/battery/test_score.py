@@ -9617,6 +9617,90 @@ def test_flagged_stratum_classifiers_pin_order_and_combined_output() -> None:
     )
 
 
+def test_chang_derived_value_flag_is_reported_but_excluded_from_unflagged_headline(
+    tmp_path: Path,
+) -> None:
+    from copy import deepcopy
+
+    from simulator.battery.score import (
+        FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE,
+        flagged_strata,
+    )
+    from tests.battery.test_migrate import _migrate_real_extract
+
+    name = "chang-derge-1947-trans-aime-172-90-cao-sio2-emf.yaml"
+    extract_path = Path(__file__).parents[2] / "data/literature/extracts" / name
+    document = yaml.safe_load(extract_path.read_text(encoding="utf-8"))
+    rows = document["species"]["SiO2"]["observations"]
+    chang_row = next(
+        row
+        for row in rows
+        if row["observation_id"] == "chang_derge_1947_t14_0045_1575"
+    )
+    synthetic_row = deepcopy(chang_row)
+    synthetic_row["observation_id"] = "synthetic_flagged_activity"
+    synthetic_row["values"]["flag"] = "synthetic_derived_activity_flag"
+    rows.append(synthetic_row)
+    migrated = _migrate_real_extract(tmp_path, name, extract_doc=document)
+
+    context = ScoreContext(
+        works=migrated.works,
+        experiments=migrated.experiments,
+        observations=migrated.observations,
+        benches=migrated.benches,
+        extract_review={"chang-derge-1947-trans-aime-172-90-cao-sio2-emf": "reviewed"},
+    )
+    cases = (
+        (
+            "chang_derge_1947_t14_0045_1575",
+            "source_flagged_less_reliable: flag=activity_reference_temperature_assumed",
+        ),
+        (
+            "synthetic_flagged_activity",
+            "source_flagged_less_reliable: flag=synthetic_derived_activity_flag",
+        ),
+    )
+    for suffix, expected_reason in cases:
+        reference = next(
+            row
+            for row in migrated.observations.values()
+            if row.observation_id.endswith(f"::{suffix}")
+        )
+        residual, _ = compile_residual(
+            reference, Engine.INTERNAL_ANALYTICAL, context=context
+        )
+        assert any(notice.reason == expected_reason for notice in residual.notices), (
+            expected_reason
+        )
+        assert FLAGGED_STRATUM_SOURCE_FLAGGED_LESS_RELIABLE in flagged_strata(
+            residual.notices
+        )
+        assert residual.status is not ResidualStatus.REFUSED
+        assert residual.numeric is not None
+        unflagged_headline = score_mod._measured_residuals([residual], context)
+        assert residual not in unflagged_headline
+        assert len(unflagged_headline) == 0
+
+
+def test_chang_flag_score_pin_detects_removed_migration_carry_through(
+    tmp_path: Path, monkeypatch
+) -> None:
+    import simulator.battery.migrate as migrate_mod
+
+    monkeypatch.setattr(
+        migrate_mod,
+        "_source_value_flag_notices",
+        lambda *_args, **_kwargs: (),
+    )
+    with pytest.raises(
+        AssertionError,
+        match="source_flagged_less_reliable: flag=activity_reference_temperature_assumed",
+    ):
+        test_chang_derived_value_flag_is_reported_but_excluded_from_unflagged_headline(
+            tmp_path
+        )
+
+
 def test_knudsen_absolute_flux_requires_orifice_area() -> None:
     exp = F.kems_experiment(orifice_area=None, clausing=None)
     assert exp.apparatus is not None

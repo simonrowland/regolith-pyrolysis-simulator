@@ -5798,9 +5798,20 @@ def test_aithala_locators_resolve_to_their_pdf_asset():
 # uncovered observations, 1 uncovered extract, and 9 unattested samples. The
 # full recount is 52258 / 644 / 3416; observation and extract ceilings still
 # hold at 52292 / 645, while the sample ceiling rises from 3409 to 3416.
+# 2026-12-04 t-2019 Kay, Chang & Derge, and Sawamura: path pins cover every
+# scored Kay and Chang leaf, including the four pure-row divisor parents.
+# Sawamura has no scored observation. The recount is 52258 / 644 / 3794.
+# Observation and extract ceilings stay 52292 / 645. The sample ceiling rises
+# from 3416 to 3794 because those pins are unattested and the previous recount
+# had no sample headroom: Kay 328, Chang & Derge 47, Sawamura 3.
+# 2026-12-04 t-2020 Sawamura activities: 42 derived a(CaO) rows and one
+# typed-refusal 483 mV reference parent. Path pins cover every scored leaf,
+# so uncovered observations stay 52258 and uncovered extracts stay 644.
+# The new pins are unattested. This extract's unattested count goes from 3
+# to 88, and the sample ceiling rises from 3794 to 3879.
 _UNCOVERED_OBSERVATIONS_CEILING = 52292
 _UNCOVERED_EXTRACTS_CEILING = 645
-_UNATTESTED_SAMPLES_CEILING = 3416
+_UNATTESTED_SAMPLES_CEILING = 3879
 _PILOT_PIN_EXTRACTS_CEILING = 57
 # The warning count, not the number of extracts that have at least one.
 # A second pilot pin inside an already-affected extract must still fail.
