@@ -10635,8 +10635,11 @@ def test_corrupt_repair_notices_raise_before_stale_codec_miss(
         reader._lookup(artifact, key, sim=sim)
 
 
-def test_pt0_exact_lookup_refuses_corrupt_codec_before_invalid_controls_miss(
+@pytest.mark.parametrize("lookup_path", ("exact", "optional"))
+def test_pt0_exact_and_optional_paths_check_codec_before_invalid_controls(
     tmp_path: Path,
+    lookup_path: str,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db_path = tmp_path / "pt0-invalid-controls-corrupt-codec.sqlite"
     capture = PT0DeterminismStore("capture", db_path=db_path)
@@ -10684,7 +10687,15 @@ def test_pt0_exact_lookup_refuses_corrupt_codec_before_invalid_controls_miss(
         PT1PersistentStoreCorrupt,
         match="payload codec stamp is unknown: -1",
     ):
-        replay._lookup(artifact, invalid_controls_key)
+        if lookup_path == "exact":
+            replay._lookup(artifact, invalid_controls_key)
+        else:
+            monkeypatch.setattr(
+                capture,
+                "_equilibrium_key",
+                lambda _sim: invalid_controls_key,
+            )
+            capture.cached_equilibrium(sim)
 
 
 @pytest.mark.parametrize("lookup_path", ("exact", "optional"))

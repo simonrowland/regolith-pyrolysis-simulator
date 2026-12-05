@@ -80,6 +80,60 @@ def test_legacy_key_only_admission_accepts_absent_artifact_column(
     assert admitted.entry["key"]["engine_version"] == "one"
 
 
+def test_pre_rekey_key_only_layout_is_accepted_by_prune_and_rekey(
+    tmp_path: Path,
+    target_corpus_version: str,
+) -> None:
+    db_path = tmp_path / "legacy-pre-rekey-key-only.db"
+    key_bytes = rekey.canonical_json_bytes(
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        }
+    )
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"CREATE TABLE {rekey.PT1_EQUILIBRIUM_TABLE} ("
+            "key_hash TEXT PRIMARY KEY, key_sha256 TEXT, key_bytes BLOB, "
+            "engine_version TEXT)"
+        )
+        conn.execute(
+            f"INSERT INTO {rekey.PT1_EQUILIBRIUM_TABLE} VALUES (?, ?, ?, ?)",
+            (key_hash, key_hash, key_bytes, "one"),
+        )
+
+    preview = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+        dry_run=True,
+    )
+    assert preview.rows_before == 1
+    prune_preview = rrd._prune_pt1_payload_codec_rows(db_path)
+    assert sum(prune_preview["rows_by_artifact"].values()) == 0
+    prune_applied = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+    assert prune_applied["vacuumed"]
+
+    applied = rekey.rekey_cache(
+        db_path,
+        target_corpus_version=target_corpus_version,
+    )
+    assert applied.rows_before == 1
+    assert applied.rows_updated == 1
+    with sqlite3.connect(db_path) as conn:
+        columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+        assert "corpus_version" in columns
+        (stored_corpus_version,) = conn.execute(
+            f"SELECT corpus_version FROM {rekey.PT1_EQUILIBRIUM_TABLE}"
+        ).fetchone()
+    assert stored_corpus_version == target_corpus_version
+
+
 def test_rekey_scans_past_first_batch_for_corrupt_schema_stamp(
     tmp_path: Path,
     target_corpus_version: str,

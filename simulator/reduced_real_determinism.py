@@ -1743,8 +1743,16 @@ class PT0DeterminismStore:
             self._mark_uncacheable_capture(sim)
             return None
         key = self._equilibrium_key(sim)
+        if _pt1_exact_query_is_unindexable(key):
+            self.last_cache_state = None
+            return None
+        physics_bucket_key = None
         try:
             physics_bucket_key = canonical_physics_bucket_key_from_replay_key(key)
+        except UncacheableKey:
+            # controls=None remains eligible for an exact-key integrity read.
+            pass
+        try:
             payload = self._lookup_optional(
                 "equilibrium_post_record",
                 key,
@@ -2509,7 +2517,7 @@ class PT0DeterminismStore:
         sim: Any | None = None,
         return_decoded: bool = False,
     ) -> Any | None:
-        if _ladder_indexability(key) is not None:
+        if _pt1_exact_query_is_unindexable(key):
             self.last_cache_state = None
             return None
         tier_ceiling = str(
@@ -3697,6 +3705,7 @@ _PT1_LEGACY_REKEY_COLUMNS = frozenset(
     }
 )
 _PT1_NAMED_TABLE_LAYOUTS = {
+    "legacy_key_only_pre_rekey": _PT1_LEGACY_PRE_REKEY_COLUMNS,
     "legacy_key_only": _PT1_LEGACY_KEY_ONLY_COLUMNS,
     "legacy_key_only_replay_scope": (
         _PT1_LEGACY_KEY_ONLY_COLUMNS
@@ -3759,7 +3768,9 @@ def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
         "artifact" not in signature
         and {"payload_codec_version", "store_schema_version"} & signature
     ):
-        return None
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 persistent store has an unrecognized equilibrium table layout"
+        )
     matches = [
         (name, required_columns)
         for name, required_columns in _PT1_NAMED_TABLE_LAYOUTS.items()

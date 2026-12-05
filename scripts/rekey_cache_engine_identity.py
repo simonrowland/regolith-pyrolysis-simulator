@@ -139,13 +139,8 @@ def _iter_rekey_rows(
 ):
     layout = _pt1_classify_table_layout(table_columns)
     if layout is None:
-        layout_markers = {"payload_codec_version", "store_schema_version"}
         if (
             "engine_version" in table_columns
-            or (
-                "artifact" not in table_columns
-                and layout_markers & table_columns
-            )
             or conn.execute(
                 f"SELECT 1 FROM {PT1_EQUILIBRIUM_TABLE} LIMIT 1"
             ).fetchone()
