@@ -556,7 +556,6 @@ def _strict_vapor_pt1_store_summary(
             _pt1_table_columns(
                 conn,
                 _PT1_EQUILIBRIUM_TABLE,
-                include_hidden=True,
             )
         )
         _pt1_classify_table_layout(table_columns)
