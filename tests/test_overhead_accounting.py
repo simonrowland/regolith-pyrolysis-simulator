@@ -2913,6 +2913,125 @@ def test_crown_facing_plate_flux_clips_and_duct_keeps_series():
     assert "crown_flux_clipped" not in duct["state"]["flags"]
 
 
+def test_crown_clip_survives_depletion_of_another_species(monkeypatch):
+    """A clipped crown species stays flagged when another species depletes.
+
+    The radiosity clip is decided before inventory depletion. The
+    mismatch republish rebuilds the crown partials from the committed
+    flux and would otherwise drop ``crown_flux_clipped``. The flag is
+    the radiosity floor, not a degraded-path key.
+    """
+
+    from simulator.core import DEGRADED_PATH_ENGAGEMENT_KEYS
+
+    assert "crown_flux_clipped" not in DEGRADED_PATH_ENGAGEMENT_KEYS
+    sim = _c4_crown_simulator()
+    sim.melt.temperature_C = 1500.0
+    sim.melt.pO2_mbar = 0.2
+    _install_passthrough_vapour_batch(sim)
+    area_m2 = float(sim.melt.melt_surface_area_m2)
+    surface_k = 5.0e-6
+    temperature_melt_k = 1500.0 + 273.15
+    temperature_crown_k = 550.0
+    # Na P_eq is below the Browning crown emission, so that species
+    # clips. K P_eq is above the Fiock crown emission, so it flows
+    # and the depletion seam can cut it.
+    equilibrium_pa = {"Na": 0.1, "K": 100.0}
+    browning_na_pa = 1.0e6 * math.exp(
+        11.9463
+        - 12633.73 / temperature_crown_k
+        - 0.4672 * math.log(temperature_crown_k)
+    )
+    potassium_pa = 10.0 ** (
+        9.45718 - 4691.58 / (temperature_crown_k + 24.195)
+    )
+    thermal = math.sqrt(temperature_melt_k / temperature_crown_k)
+    assert equilibrium_pa["Na"] - browning_na_pa * thermal < 0.0
+    assert equilibrium_pa["K"] - potassium_pa * thermal > 0.0
+
+    def _resistance(species):
+        molar_mass = MOLAR_MASS[species] / 1000.0
+        return area_m2 / (surface_k * molar_mass), molar_mass
+
+    def _dispatch(_intent, *, control_inputs, redox_state=None):
+        del redox_state
+        partials = dict(control_inputs["overhead_partials_Pa"])
+        rates = {}
+        series = {}
+        for species, equilibrium in equilibrium_pa.items():
+            resistance, molar_mass = _resistance(species)
+            pressure = float(partials.get(species, 0.0))
+            rates[species] = (
+                surface_k
+                * max(0.0, equilibrium - pressure)
+                * molar_mass
+                * 3600.0
+            )
+            series[species] = {
+                "P_eq_Pa": equilibrium,
+                "P_bulk_Pa": pressure,
+                "r_interface": resistance,
+                "r_gas": 0.0,
+                "r_melt": 0.0,
+            }
+        return types.SimpleNamespace(
+            status="ok",
+            diagnostic={
+                "evaporation_flux_kg_hr": rates,
+                "evaporation_series_resistance": series,
+            },
+        )
+
+    def _halve_potassium(raw_rates, **kwargs):
+        supply_out = kwargs.get("supply_out")
+        depleted = {}
+        for species, rate in raw_rates.items():
+            value = max(0.0, float(rate))
+            if str(species) == "K":
+                value *= 0.5
+            depleted[str(species)] = value
+            if isinstance(supply_out, dict):
+                supply_out[str(species)] = value
+        return depleted
+
+    monkeypatch.setattr(
+        sim, "_analytic_evaporation_depletion_rates", _halve_potassium
+    )
+    sim._dispatch_only = _dispatch
+    equilibrium = types.SimpleNamespace(
+        vapor_pressures_Pa=dict(equilibrium_pa),
+        vapor_pressures_source={},
+        activity_coefficients={},
+        diagnostics={},
+        liquid_fraction=1.0,
+    )
+    try:
+        flux = evaporation_module.EvaporationMixin._calculate_surface_closed_evaporation(
+            sim, equilibrium
+        )
+    except evaporation_module.EvaporationFluxRefusal as exc:
+        state = dict(exc.diagnostic.get("surface_backpressure", {}) or {})
+        pytest.fail(
+            f"{exc.reason}: detail={exc.diagnostic.get('detail')!r}, "
+            f"partials={state.get('partial_pressures_Pa')!r}, "
+            f"flags={state.get('flags')!r}"
+        )
+    diagnostic = sim._surface_backpressure_diagnostic
+    sink_k = diagnostic["sink_pressures_Pa"]["K"]
+    molar_k = MOLAR_MASS["K"] / 1000.0
+    raw_k = (
+        surface_k
+        * (equilibrium_pa["K"] - sink_k * thermal)
+        * molar_k
+        * 3600.0
+    )
+    assert diagnostic["committed_flux_balance"] is True
+    assert diagnostic["regime"] == "crown_capture"
+    assert flux.species_kg_hr["K"] == pytest.approx(0.5 * raw_k, rel=1.0e-9)
+    assert float(flux.species_kg_hr.get("Na", 0.0)) == pytest.approx(0.0)
+    assert "crown_flux_clipped" in diagnostic["flags"]
+
+
 def test_sio_balance_solves_o2_coproduct_with_film_and_stored_vector(
     monkeypatch,
 ):

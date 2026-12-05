@@ -2207,6 +2207,18 @@ class EvaporationMixin:
                 **self._surface_backpressure_diagnostic,
                 'committed_flux_balance': True,
             }
+            # The fixed-flux republish rebuilds crown partials from the
+            # committed rates and does not recompute the radiosity clip.
+            # Keep that hour flag, the same union as the matching branch.
+            # It is not a degraded-path key.
+            solved_flags = list(
+                (solved.get('conductance_state') or {}).get('flags') or []
+            )
+            if 'crown_flux_clipped' in solved_flags:
+                replaced['flags'] = list(dict.fromkeys([
+                    *list(replaced.get('flags') or []),
+                    'crown_flux_clipped',
+                ]))
             if closed_terms:
                 replaced['closed_form_terms'] = closed_terms
             self._surface_backpressure_diagnostic = replaced
