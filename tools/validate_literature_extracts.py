@@ -51,9 +51,10 @@ Fail-loud rules (non-exhaustive; see data/literature/extracts/SCHEMA.md):
   A MinerU markdown table is one ``<table>`` line, so a line_range cannot
   isolate a row. ``table_row`` and ``table_column`` (the same indexes as
   ``table_row_number`` and ``table_column_number``) select one cell after
-  the HTML table is parsed, rowspan and colspan included. The stored
-  number must be that whole trimmed cell. A cited span that includes a
-  line of an HTML table and has no ``table_row`` or ``table_column``
+  the HTML table is parsed, rowspan and colspan included. A stored numeric
+  leaf may match its role's composite component; an ``*_as_printed`` string
+  must still equal the whole trimmed cell. A cited span that includes an
+  HTML table line and has no ``table_row`` or ``table_column``
   refuses with ``html_table_requires_cell_address``. A value on a prose
   line in that span still certifies. A value present only in the table
   does not. A superscript cell certifies only when that cell is a
@@ -831,7 +832,10 @@ _TEMPERATURE_FIELD_UNIT_SUFFIXES = (
     ("temp_K", "kelvin"),
     ("T_range_K", "kelvin"),
 )
-_COMPOSITE_NUMBER_PATTERN = r"[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?"
+_COMPOSITE_NUMBER_PATTERN = (
+    r"[-+\u2212]?(?:\d+(?:\.\d*)?|\.\d+)"
+    r"(?:[eE][-+\u2212]?\d+)?"
+)
 _COMPOSITE_UNIT_PATTERN = "(?:" + "|".join(
     re.escape(unit)
     for unit in sorted(_COMPOSITE_UNIT_CANONICAL, key=len, reverse=True)
@@ -857,19 +861,24 @@ def _composite_cell_components(
         return None
     if match.group("parenthetical_value") is not None:
         return (
-            match.group("parenthetical_value"),
-            match.group("parenthetical_uncertainty"),
+            _fold_numeric_signs(match.group("parenthetical_value")),
+            _fold_numeric_signs(match.group("parenthetical_uncertainty")),
             None,
             None,
         )
     if match.group("paired_value") is not None:
         return (
-            match.group("paired_value"),
-            match.group("paired_uncertainty"),
+            _fold_numeric_signs(match.group("paired_value")),
+            _fold_numeric_signs(match.group("paired_uncertainty")),
             match.group("paired_unit"),
             match.group("paired_uncertainty_unit"),
         )
-    return match.group("unit_value"), None, match.group("unit_token"), None
+    return (
+        _fold_numeric_signs(match.group("unit_value")),
+        None,
+        match.group("unit_token"),
+        None,
+    )
 
 
 def _stored_number_decimal(leaf: int | float) -> Decimal | None:
@@ -3407,25 +3416,16 @@ def _stored_unit_for_path(field_path: tuple[str, ...], stored_units: Any) -> str
         None,
     )
     if isinstance(stored_units, Mapping):
-        if (
-            leaf_field is not None
-            and leaf_field in stored_units
-            and stored_units[leaf_field] is not None
-        ):
-            explicit = _unit_from_stored_description(stored_units[leaf_field])
-            if explicit is None:
-                return inferred
-            if not explicit or (inferred is not None and explicit != inferred):
-                return ""
-            return explicit
-        return inferred
+        stored_units = (
+            stored_units.get(leaf_field) if leaf_field is not None else None
+        )
     explicit = _unit_from_stored_description(stored_units)
     if explicit is None:
         return inferred
-    if not explicit:
-        return ""
-    if inferred is not None and explicit != inferred:
-        return ""
+    if inferred is not None:
+        if explicit in {"celsius", "kelvin"} and explicit != inferred:
+            return ""
+        return inferred
     return explicit
 
 
