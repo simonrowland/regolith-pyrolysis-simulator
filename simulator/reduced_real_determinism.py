@@ -249,6 +249,8 @@ class _PT1StructuralIntegrity:
     store_schema_version: Any
     current_layout: bool
     payload_codec_version: Any
+    payload_codec_status: str
+    payload_codec_matches: bool
     payload_codec_is_current: bool
     byte_integrity: _PT1RowByteIntegrity
     key: Mapping[str, Any]
@@ -358,27 +360,29 @@ def _pt1_store_schema_metadata_version(metadata: sqlite3.Row | None) -> Any:
 
 
 def _pt1_classify_payload_codec_stamp(
-    expected_version: int | None,
+    artifact: Any,
     payload_codec_version: Any,
-    *,
-    unversioned_matches_any: bool = False,
-) -> tuple[str, str | None]:
-    """Classify a PT-1 codec stamp as stale, current, or corrupt."""
+) -> tuple[str, str | None, bool]:
+    """Classify a PT-1 stamp and report current-codec match semantics."""
 
-    if unversioned_matches_any and expected_version is None:
-        return "current", None
+    if not isinstance(artifact, str):
+        return "corrupt", "unknown", False
+    expected_version = _payload_codec_version(artifact)
+    if expected_version is not None and type(expected_version) is not int:
+        return "corrupt", "unknown", False
+    matches = expected_version is None
     if payload_codec_version is None:
-        return "stale", None
+        return "stale", None, matches
     if type(payload_codec_version) is not int:
-        return "corrupt", "type"
+        return "corrupt", "type", matches
 
     if expected_version is None or payload_codec_version < 0:
-        return "corrupt", "unknown"
+        return "corrupt", "unknown", matches
     if payload_codec_version > expected_version:
-        return "corrupt", "newer"
+        return "corrupt", "newer", matches
     if payload_codec_version == expected_version:
-        return "current", None
-    return "stale", None
+        return "current", None, True
+    return "stale", None, matches
 
 
 def _sqlite_readonly_uri(path: Path) -> str:
@@ -478,11 +482,11 @@ def _prune_pt1_payload_codec_rows(
                     "PT-1 row store schema version drift: "
                     f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}"
                 )
-            codec_status, codec_error = _pt1_classify_payload_codec_stamp(
-                _payload_codec_version(artifact_value)
-                if isinstance(artifact_value, str)
-                else None,
-                payload_codec_version,
+            codec_status, codec_error, _codec_matches = (
+                _pt1_classify_payload_codec_stamp(
+                    artifact_value,
+                    payload_codec_version,
+                )
             )
             if codec_status == "stale" and artifact in stale_rowids_by_artifact:
                 stale_rowids_by_artifact[artifact].append(int(rowid))
@@ -543,18 +547,6 @@ def _prune_pt1_payload_codec_rows(
         "vacuumed": bool(apply and vacuum_error is None),
         "vacuum_error": vacuum_error,
     }
-
-
-def _payload_codec_stamp_matches(
-    expected_version: int | None,
-    stored_version: Any,
-) -> bool:
-    status, _ = _pt1_classify_payload_codec_stamp(
-        expected_version,
-        stored_version,
-        unversioned_matches_any=True,
-    )
-    return status == "current"
 
 
 def _is_finite_cache_number(value: Any) -> bool:
@@ -650,10 +642,15 @@ def _admission_rejection(
     keys: Sequence[Mapping[str, Any]] = (),
     interpolation_synthesized: bool = False,
 ) -> str | None:
-    expected_version = _payload_codec_version(artifact)
-    if expected_version is None:
+    codec_status, _codec_error, codec_matches = (
+        _pt1_classify_payload_codec_stamp(
+            artifact,
+            payload_codec_version,
+        )
+    )
+    if codec_matches and codec_status != "current":
         return None
-    if not _payload_codec_stamp_matches(expected_version, payload_codec_version):
+    if not codec_matches:
         return "payload.codec_version"
     if not isinstance(payload, Mapping):
         return "payload.type"
@@ -3870,9 +3867,12 @@ def _validate_pt1_structural_integrity(
     schema_is_current = _pt1_store_schema_version_is_supported(
         store_schema_version
     )
-    payload_codec_status, payload_codec_error = _pt1_classify_payload_codec_stamp(
-        _payload_codec_version(row_artifact),
-        payload_codec_version,
+    (
+        payload_codec_status,
+        payload_codec_error,
+        payload_codec_matches,
+    ) = _pt1_classify_payload_codec_stamp(
+        row_artifact, payload_codec_version
     )
     payload_codec_is_current = payload_codec_status == "current"
     opaque_payloads = scope == "key" and not payload_codec_is_current
@@ -3992,6 +3992,8 @@ def _validate_pt1_structural_integrity(
         store_schema_version=store_schema_version,
         current_layout=current_layout,
         payload_codec_version=payload_codec_version,
+        payload_codec_status=payload_codec_status,
+        payload_codec_matches=payload_codec_matches,
         payload_codec_is_current=payload_codec_is_current,
         byte_integrity=byte_integrity,
         key=row_key,
@@ -4068,11 +4070,6 @@ def _admit_stored_row(
         )
         try:
             stored_artifact = raw_row.get("artifact")
-            expected_codec_version = (
-                _payload_codec_version(stored_artifact)
-                if isinstance(stored_artifact, str)
-                else None
-            )
             if artifact is not None and stored_artifact != artifact:
                 if physics_bucket_hash is not None:
                     return None
@@ -4178,10 +4175,13 @@ def _admit_stored_row(
             or _sha256(stored_bucket_bytes) != physics_bucket_hash
         ):
             return None
-        if not _payload_codec_stamp_matches(
-            expected_codec_version,
-            raw_row.get("payload_codec_version"),
-        ):
+        _payload_codec_status, _payload_codec_error, payload_codec_matches = (
+            _pt1_classify_payload_codec_stamp(
+                stored_artifact,
+                raw_row.get("payload_codec_version"),
+            )
+        )
+        if not payload_codec_matches:
             return _AdmittedStoredRow(
                 dict(raw_row), None, stale_payload_codec=True
             )
@@ -4233,10 +4233,11 @@ def _admit_stored_row(
         physical_row_columns = set(row)
         row_hash = structural.row_hash
         row_artifact = structural.artifact
-        expected_codec_version = _payload_codec_version(row_artifact)
         store_schema_version = structural.store_schema_version
         current_layout = structural.current_layout
         payload_codec_version = structural.payload_codec_version
+        payload_codec_status = structural.payload_codec_status
+        payload_codec_matches = structural.payload_codec_matches
         payload_codec_is_current = structural.payload_codec_is_current
         key_scope = scope == "key" and not payload_codec_is_current
         byte_integrity = structural.byte_integrity
@@ -4373,7 +4374,7 @@ def _admit_stored_row(
                 approved_sources=approved_sources,
             )
 
-        if not payload_codec_is_current and expected_codec_version is not None:
+        if payload_codec_status == "stale" and not payload_codec_matches:
             return _AdmittedStoredRow(
                 {
                     "artifact": row_artifact,
@@ -4526,12 +4527,15 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
     artifact = row.get("artifact")
     artifact_name = artifact if isinstance(artifact, str) else "unknown"
     row_columns = set(row)
-    legacy_layout = (
-        row.get("store_schema_version") != PT1_STORE_SCHEMA_VERSION
-        or not _payload_codec_stamp_matches(
-            _payload_codec_version(artifact_name),
+    _codec_status, _codec_error, codec_matches = (
+        _pt1_classify_payload_codec_stamp(
+            artifact_name,
             row.get("payload_codec_version"),
         )
+    )
+    legacy_layout = (
+        row.get("store_schema_version") != PT1_STORE_SCHEMA_VERSION
+        or not codec_matches
     )
     try:
         key_hash = str(row.get("key_hash", ""))

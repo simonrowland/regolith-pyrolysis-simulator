@@ -170,9 +170,11 @@ def _iter_rekey_rows(
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 rekey source row has invalid key_hash storage type"
                 )
-            codec_status, _codec_error = _pt1_classify_payload_codec_stamp(
-                stamp["artifact"],
-                stamp["payload_codec_version"],
+            codec_status, _codec_error, _codec_matches = (
+                _pt1_classify_payload_codec_stamp(
+                    stamp["artifact"],
+                    stamp["payload_codec_version"],
+                )
             )
             grouped_hashes[codec_status == "current"].append(key_hash)
         for current_codec, key_hashes in grouped_hashes.items():
