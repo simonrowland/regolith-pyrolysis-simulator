@@ -3,6 +3,7 @@ from __future__ import annotations
 from collections.abc import Mapping
 from dataclasses import replace
 from decimal import Decimal
+import re
 from types import SimpleNamespace
 
 import pytest
@@ -788,6 +789,149 @@ def test_shults_converted_pressure_widths_migrate_and_score_with_pa_units() -> N
         assert result.refusal is None, observation.observation_id
         assert result.band is not None, observation.observation_id
         assert result.band.unit == "dimensionless"
+
+
+def test_converted_uncertainty_basis_units_do_not_conflict_with_point_input() -> None:
+    from simulator.battery.migrate import (
+        EXTRACTS_V2_DIR,
+        Migrator,
+        REPO_ROOT,
+        iter_observation_store_paths,
+        load_yaml,
+        observation_from_plain,
+    )
+
+    basis_claim = re.compile(
+        r"\bconverted\b|\buncertaint(?:y|ies)\b.*?\bin\s+[^\s,;.)]+",
+        re.IGNORECASE,
+    )
+    basis_unit = re.compile(
+        r"\buncertainty\b.*?\bin\s+([^\s,;.)]+)",
+        re.IGNORECASE,
+    )
+    offenders = []
+
+    def may_contain_basis_claim(path) -> bool:
+        text = path.read_text(encoding="utf-8").casefold()
+        return "converted" in text or (
+            "uncertainty" in text and re.search(r"\bin\b", text) is not None
+        )
+
+    def inspect_observation(observation, raw_uncertainty) -> None:
+        uncertainty = observation.uncertainty
+        quantity_state = observation.identity.quantity
+        if (
+            uncertainty is None
+            or uncertainty.kind is not UncertaintyKind.PRINTED
+            or observation.derivation is None
+            or not quantity_state.is_value
+            or quantity_state.value
+            not in score_module._CONVERTED_PRINTED_UNIT_QUANTITIES
+        ):
+            return
+        quantity = quantity_state.value
+        conversion, _claims_conversion = score_module._point_conversion_metadata(
+            observation.derivation,
+            expected_unit=QUANTITY_UNITS[quantity],
+        )
+        if conversion is None:
+            return
+
+        raw_mappings = []
+        for raw in (raw_uncertainty, uncertainty.verbatim):
+            if isinstance(raw, Mapping):
+                raw_mappings.append(raw)
+                nested = raw.get("verbatim")
+                if isinstance(nested, Mapping):
+                    raw_mappings.append(nested)
+        basis_texts = []
+        if isinstance(uncertainty.basis, str):
+            basis_texts.append(uncertainty.basis)
+        for raw in raw_mappings:
+            basis = next(
+                (
+                    value
+                    for key, value in raw.items()
+                    if str(key).casefold() == "basis"
+                    and isinstance(value, str)
+                ),
+                None,
+            )
+            if basis is not None:
+                basis_texts.append(basis)
+        if not any(basis_claim.search(text) for text in basis_texts):
+            return
+
+        has_explicit_unit = any(
+            str(key).casefold() in {"unit", "units", "basis_unit"}
+            and isinstance(value, str)
+            and value.strip()
+            for raw in raw_mappings
+            for key, value in raw.items()
+        )
+        if has_explicit_unit:
+            return
+        basis = next((text for text in basis_texts if basis_claim.search(text)), "")
+        unit_match = basis_unit.search(basis)
+        if unit_match is None:
+            return
+        width_unit = score_module._explicit_uncertainty_unit(unit_match.group(1))
+        if width_unit is None:
+            return
+        point_input_unit = conversion[3]
+        width_as_canonical, width_canonical_unit = (
+            score_module._convert_uncertainty_width(
+                quantity,
+                Decimal(1),
+                width_unit,
+                source_observation=observation,
+            )
+        )
+        input_as_canonical, input_canonical_unit = (
+            score_module._convert_uncertainty_width(
+                quantity,
+                Decimal(1),
+                point_input_unit,
+                source_observation=observation,
+            )
+        )
+        same_unit = (
+            width_as_canonical is not None
+            and input_as_canonical is not None
+            and width_canonical_unit == input_canonical_unit
+            and width_as_canonical == input_as_canonical
+        )
+        if same_unit:
+            return
+        offenders.append(
+            f"{observation.source_id or '<unknown>'}::{observation.observation_id} "
+            f"U={width_unit!r} V={point_input_unit!r} basis={basis!r}"
+        )
+
+    migrator = Migrator(root=REPO_ROOT)
+    legacy_extracts = REPO_ROOT / "data" / "literature" / "extracts"
+    for extract_path in sorted(legacy_extracts.glob("*.yaml")):
+        if may_contain_basis_claim(extract_path):
+            migrator._migrate_extract(extract_path)
+    migrator.finalize()
+    for observation in migrator.result.observations.values():
+        inspect_observation(observation, observation.uncertainty.verbatim)
+
+    for extract_path in iter_observation_store_paths(EXTRACTS_V2_DIR):
+        if not may_contain_basis_claim(extract_path):
+            continue
+        document = load_yaml(extract_path)
+        if not isinstance(document, Mapping):
+            continue
+        for raw_observation in document.get("observations") or ():
+            if not isinstance(raw_observation, Mapping):
+                continue
+            observation = observation_from_plain(raw_observation)
+            inspect_observation(observation, raw_observation.get("uncertainty"))
+
+    assert offenders == [], "converted uncertainty units are missing:\n" + "\n".join(
+        offenders
+    )
 
 
 @pytest.mark.parametrize(
