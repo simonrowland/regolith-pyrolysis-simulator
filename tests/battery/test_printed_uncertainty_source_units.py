@@ -760,6 +760,36 @@ def test_green_scored_converted_width_rows_keep_their_band(
     assert result.band.unit == expected_unit
 
 
+def test_shults_converted_pressure_widths_migrate_and_score_with_pa_units() -> None:
+    observations = _extract_rows("shults-1994-mullite-evaporation")
+    converted_width_rows = []
+    for observation in observations:
+        uncertainty = observation.uncertainty
+        derivation = observation.derivation
+        quantity_state = observation.identity.quantity
+        if (
+            uncertainty is None
+            or uncertainty.kind is not UncertaintyKind.PRINTED
+            or derivation is None
+            or not quantity_state.is_value
+            or quantity_state.value is not Quantity.P_PARTIAL
+        ):
+            continue
+        conversion, _claims_conversion = score_module._point_conversion_metadata(
+            derivation,
+            expected_unit=QUANTITY_UNITS[Quantity.P_PARTIAL],
+        )
+        if conversion is not None:
+            converted_width_rows.append(observation)
+
+    assert len(converted_width_rows) == 37
+    for observation in converted_width_rows:
+        result = _band(observation, Quantity.P_PARTIAL)
+        assert result.refusal is None, observation.observation_id
+        assert result.band is not None, observation.observation_id
+        assert result.band.unit == "dimensionless"
+
+
 @pytest.mark.parametrize(
     ("id_part", "quantity", "verbatim", "expected_band", "expected_unit"),
     (

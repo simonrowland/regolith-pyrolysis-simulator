@@ -7217,6 +7217,22 @@ def _uncertainty_unit(
     if unsupported_explicit_unit is not None:
         return unsupported_explicit_unit
     if point_conversion is not None:
+        # A basis such as "absolute pressure uncertainty in Pa" names the
+        # stored width unit even when the verbatim text preserves a scaled
+        # printed coefficient in the point's input unit.
+        for basis_text in (uncertainty.basis, mapped_unit):
+            if not isinstance(basis_text, str):
+                continue
+            basis_unit_match = re.search(
+                r"\bin\s+([^\s,;.)]+)",
+                basis_text,
+                flags=re.IGNORECASE,
+            )
+            if basis_unit_match is None:
+                continue
+            basis_unit = _explicit_uncertainty_unit(basis_unit_match.group(1))
+            if basis_unit is not None and has_supported_conversion(basis_unit):
+                return basis_unit
         # For a printed ± in unit u, if the point used factor k from u to the
         # canonical unit, convert the width by the same ±·k. With no point
         # conversion k = 1. Shornikov 2005 sanity: ± in atm × 101325 Pa/atm.
