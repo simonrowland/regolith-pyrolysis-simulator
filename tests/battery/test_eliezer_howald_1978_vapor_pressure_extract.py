@@ -17,6 +17,7 @@ from simulator.battery.enums import (
     EvidenceClass,
     ExecutionState,
     Fo2Mode,
+    MethodToken,
     NoticeKind,
     Phase,
     QUANTITY_UNITS,
@@ -567,7 +568,11 @@ def test_eliezer_figure1_score_preset_produces_flagged_numeric_residuals():
         assert row.identity.species.formula == "K"
         assert row.identity.species.phase.value is Phase.G
         assert row.uncertainty.kind.value == "printed"
-        assert row.provenance["defaulted_fields"] == ("unit", "log base")
+        assert row.provenance["defaulted_fields"] == ("method", "unit", "log base")
+        assert (
+            context.experiments[row.experiment_id].method.value
+            is MethodToken.STATIC_EQUILIBRIUM
+        )
         predicted_pa = (
             Decimal("10")
             if row.provenance["source_context_id"].endswith("point01_context")
@@ -597,9 +602,19 @@ def test_eliezer_figure1_score_preset_produces_flagged_numeric_residuals():
             notice
             for notice in residual.notices
             if notice.kind is NoticeKind.FIGURE_ONLY
-            and "defaulted fields=unit, log base" in notice.reason
+            and "defaulted fields=method, unit, log base" in notice.reason
         )
         assert "unprinted in source; default per d-460" in default_notice.reason
+        assert "default=method=STATIC_EQUILIBRIUM" in default_notice.reason
+        assert (
+            "vapour-rail equilibrium-comparison convention only"
+            in default_notice.reason
+        )
+        assert "atomic absorption through an orifice" in default_notice.reason
+        assert (
+            "methods locator=text/eliezer-howald-1978-potassium-silicate-vapor-pressure/"
+            "pdftotext-layout.txt:93-97"
+        ) in default_notice.reason
         assert "authority=extrapolated" in default_notice.reason
         assert default_notice.authority is Authority.EXTRAPOLATED
         if row.provenance["source_context_id"].endswith("point01_context"):

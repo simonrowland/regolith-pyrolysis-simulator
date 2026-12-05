@@ -26244,9 +26244,9 @@ def _eliezer_howald_figure1_scoring_preset(
         section="Potassium vapor pressure measurements",
     )
     figure_experiment_id = f"{source_id}::score::figure1"
-    # The source reports equilibrium potassium vapor pressures from a melt.
-    # STATIC_EQUILIBRIUM is the existing vapour-rail method token for that
-    # thermodynamic comparison; the source apparatus remains otherwise unknown.
+    # The source measures vapor by atomic absorption through an orifice,
+    # calibrated against Plante equilibrium vapor pressures. STATIC_EQUILIBRIUM
+    # is only the vapour-rail equilibrium-comparison convention, not its method.
     figure_experiment = replace(
         source_experiment,
         experiment_id=figure_experiment_id,
@@ -26274,11 +26274,15 @@ def _eliezer_howald_figure1_scoring_preset(
     # 10^4 K/T, so T = 10000 K / x; x=5.33 gives 1876.17 K.
     reason = (
         "figure_only: unprinted in source; default per d-460; "
-        "defaulted fields=unit, log base; "
+        "defaulted fields=method, unit, log base; "
+        "default=method=STATIC_EQUILIBRIUM (vapour-rail equilibrium-comparison "
+        "convention only); "
         f"defaults=pressure unit {_ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT}, "
         f"logarithm base {_ELIEZER_FIGURE1_DEFAULT_LOG_BASE}; "
         "authority=extrapolated; "
-        f"Plante calibration basis; source locator={corpus_locator}"
+        "printed method=atomic absorption through an orifice; "
+        "calibrated against Plante equilibrium vapor pressures; "
+        f"methods locator={corpus_locator}"
     )
 
     score_observations: dict[str, Observation] = {}
@@ -26383,7 +26387,7 @@ def _eliezer_howald_figure1_scoring_preset(
             provenance={
                 "score_preset": "eliezer_howald_1978_figure1",
                 "source_context_id": raw_id,
-                "defaulted_fields": ("unit", "log base"),
+                "defaulted_fields": ("method", "unit", "log base"),
                 "defaulted_pressure_unit": _ELIEZER_FIGURE1_DEFAULT_PRESSURE_UNIT,
                 "defaulted_log_base": _ELIEZER_FIGURE1_DEFAULT_LOG_BASE,
                 "ten4_over_T_digitisation_tolerance": str(ten4_over_t_tolerance),
