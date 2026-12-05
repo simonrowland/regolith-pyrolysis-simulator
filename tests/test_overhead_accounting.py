@@ -2731,8 +2731,10 @@ def test_c0_known_zero_wall_po2_books_cro2_off_the_gas():
     at stage_0_hot_duct. Stage 0 has no capture surface, so the
     router's saturation test books the release on the hot-duct liner.
     The overhead residual of that capture is zero and the route mass
-    closes. An unavailable setpoint does not insert the key. A
-    partial the balance already stored is not replaced by 0.0.
+    closes. The deposit leg carries the crown zero-limit row and names
+    b-588: the wall's own released O2 is not modelled. An unavailable
+    setpoint does not insert the key. A partial the balance already
+    stored is not replaced by 0.0.
     """
 
     from simulator.condensation_routing import pipe_segment_name
@@ -2802,6 +2804,46 @@ def test_c0_known_zero_wall_po2_books_cro2_off_the_gas():
     assert result.condensed_by_stage_species.get(
         "stage_0_hot_duct", {},
     ).get("CrO2", 0.0) == 0.0
+    booking = result.wall_reaction_booking_by_species["CrO2"]
+    wall_legs = [
+        leg for leg in booking["reaction_legs"]
+        if leg["surface"] == "wall" and leg["account"] == account
+    ]
+    assert len(wall_legs) == 1
+    deposit_leg = wall_legs[0]
+    zero_rows = [
+        notice for notice in deposit_leg["notices"]
+        if isinstance(notice, dict)
+    ]
+    assert len(zero_rows) == 1
+    assert zero_rows[0]["species"] == "CrO2"
+    assert zero_rows[0]["reaction_id"] == "reductive"
+    assert zero_rows[0]["oxygen_stoichiometry"] == pytest.approx(-0.25)
+    assert zero_rows[0]["outcome"] == "full_capture"
+    assert (
+        "the wall's own released O2 is not modelled (b-588)"
+        in deposit_leg["notices"]
+    )
+    judgements = [
+        item for item in sim.condensation_model.last_cold_spot_diagnostic[
+            "upstream_hot_wall_judgements"
+        ]
+        if item.get("species") == "CrO2" and item.get("segment") == segment
+    ]
+    assert len(judgements) == 1
+    assert judgements[0]["saturation_pressure_pa"] == 0.0
+    assert judgements[0]["crown_wall_pO2_zero_limit"] == zero_rows[0]
+    findings = [
+        finding for finding in sim.condensation_model.last_cold_spot_diagnostic[
+            "upstream_hot_wall_findings"
+        ]
+        if finding.get("species") == "CrO2" and finding.get("segment") == segment
+    ]
+    assert len(findings) == 1
+    assert (
+        "the wall's own released O2 is not modelled (b-588)"
+        in findings[0]["warning"]
+    )
 
     sim.melt.pO2_mbar = None
     sim._configure_condensation_operating_conditions(

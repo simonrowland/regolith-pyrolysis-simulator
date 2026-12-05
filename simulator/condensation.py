@@ -8766,6 +8766,87 @@ def _empty_wall_reaction_booking() -> dict[str, Any]:
     }
 
 
+# The law returns Psat 0 with an empty notices tuple. The deposit
+# carries the crown's existing row instead of a second flag name.
+_EXACT_ZERO_WALL_RELEASE_NOTICE = (
+    "the wall's own released O2 is not modelled (b-588)"
+)
+
+
+def _exact_zero_wall_release_row(
+    species: str,
+    reaction_id: str,
+    oxygen_stoichiometry: float,
+) -> dict[str, Any]:
+    """Crown ``crown_wall_pO2_zero_limit`` row for a release at pO2 = 0.
+
+    The keys are the hour row's: species, reaction id, the declared
+    oxygen coefficient, and ``full_capture``. b-588, the wall's own
+    released oxygen, is not this partial and is left unimplemented.
+    """
+
+    from simulator.overhead import _crown_record_zero_pO2_limit
+
+    rows: list[dict[str, Any]] = []
+    _crown_record_zero_pO2_limit(
+        rows,
+        species=str(species),
+        reaction_id=str(reaction_id),
+        oxygen_stoichiometry=float(oxygen_stoichiometry),
+        outcome="full_capture",
+    )
+    return rows[0]
+
+
+def _operative_exact_zero_release_row(
+    species: str,
+    T_K: float,
+    *,
+    vapor_pressure_data: Mapping[str, Any] | None,
+    pO2_Pa: float | None,
+) -> dict[str, Any] | None:
+    """That crown row when the operative reaction is the zero release.
+
+    pO2 of exactly 0 and a release (ν_O2 < 0) make Psat 0. A free
+    route and a consume are not that limit. None means this
+    judgement is not the commanded-zero idealisation.
+    """
+
+    if pO2_Pa != 0.0:
+        return None
+    from simulator.vapour_rail.nasa_cea import WallSaturationLawRefusal
+    from simulator.vapour_rail.wall_saturation import (
+        resolve_wall_saturation,
+        wall_reactions_declaration,
+    )
+
+    data = _species_vapor_data(
+        species, vapor_pressure_data=vapor_pressure_data,
+    )
+    try:
+        declaration = wall_reactions_declaration(data)
+    except WallSaturationLawRefusal:
+        return None
+    if declaration is None:
+        return None
+    resolved = resolve_wall_saturation(
+        data,
+        species_id=species,
+        T_K=float(T_K),
+        pO2_Pa=pO2_Pa,
+    )
+    if (
+        float(resolved.nu_O2) < 0.0
+        and float(resolved.pressure_Pa) == 0.0
+    ):
+        return _exact_zero_wall_release_row(
+            species,
+            str(resolved.reaction_id),
+            float(resolved.nu_O2),
+        )
+    return None
+
+
 def _assign_declared_wall_capture(
     species: str,
     captured_mol: float,
@@ -8873,9 +8954,24 @@ def _assign_declared_wall_capture(
             for product, ratio in reaction.products_mol_per_mol_vapour
             if take * float(ratio) > 0.0
         }
+        notices: tuple[Any, ...] = tuple(reaction.notices)
+        if (
+            pO2_Pa == 0.0
+            and float(reaction.nu_O2) < 0.0
+            and float(reaction.pressure_Pa) == 0.0
+        ):
+            notices = (
+                *notices,
+                _exact_zero_wall_release_row(
+                    species,
+                    str(reaction.reaction_id),
+                    float(reaction.nu_O2),
+                ),
+                _EXACT_ZERO_WALL_RELEASE_NOTICE,
+            )
         legs.append({
             "reaction_id": reaction.reaction_id,
-            "notices": reaction.notices,
+            "notices": notices,
             "products_mol": products,
             "oxygen_debit_mol": debit,
             "oxygen_credit_mol": credit,
@@ -11458,6 +11554,14 @@ def cold_spot_diagnostic(
                         })
                     else:
                         violated = p_local_pa > P_sat_pa
+                        zero_limit = None
+                        if wall_pO2_pa == 0.0 and P_sat_pa == 0.0:
+                            zero_limit = _operative_exact_zero_release_row(
+                                species_name,
+                                wall_T_K,
+                                vapor_pressure_data=vapor_pressure_data,
+                                pO2_Pa=wall_pO2_pa,
+                            )
                         judgement = {
                             'segment': segment.name,
                             'account': segment.wall_deposit_account,
@@ -11470,8 +11574,20 @@ def cold_spot_diagnostic(
                             'saturation_pressure_pa': P_sat_pa,
                             'extrapolations': extrapolations,
                         }
+                        if zero_limit is not None:
+                            judgement['crown_wall_pO2_zero_limit'] = zero_limit
                         upstream_hot_wall_judgements.append(judgement)
                         if violated:
+                            warning = (
+                                f'upstream hot-wall violation {segment.name}: '
+                                f'{species} local pressure exceeds wall '
+                                f'saturation at {wall_T_C:.1f} C before stage '
+                                f'{target_stage_number}'
+                            )
+                            if zero_limit is not None:
+                                warning = (
+                                    f'{warning}; {_EXACT_ZERO_WALL_RELEASE_NOTICE}'
+                                )
                             finding = {
                                 'segment': segment.name,
                                 'account': segment.wall_deposit_account,
@@ -11479,12 +11595,7 @@ def cold_spot_diagnostic(
                                 'kg_hr': judged_kg_hr,
                                 'wall_temperature_C': wall_T_C,
                                 'target_stage_number': target_stage_number,
-                                'warning': (
-                                    f'upstream hot-wall violation {segment.name}: '
-                                    f'{species} local pressure exceeds wall '
-                                    f'saturation at {wall_T_C:.1f} C before stage '
-                                    f'{target_stage_number}'
-                                ),
+                                'warning': warning,
                             }
                             if extrapolations:
                                 finding['partial_pressure_pa'] = p_local_pa
