@@ -21970,7 +21970,7 @@ def test_magemin_nonfinite_native_activity_is_one_typed_unavailable_prediction(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             payload={
                 "composition_mol": {
@@ -22063,7 +22063,7 @@ def test_magemin_native_activity_failure_keeps_typed_cause(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             payload={
                 "composition_mol": {
@@ -22176,7 +22176,7 @@ def test_magemin_worker_lifecycle_result_is_transport_refusal_for_activity(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             payload={
                 "composition_mol": {
@@ -22254,7 +22254,7 @@ def test_magemin_composition_gate_is_a_typed_out_of_domain_refusal(
     )
     monkeypatch.setattr(
         bench_module,
-        "activity_request_for_engine",
+        "_activity_request_for_engine_with_bench",
         lambda *_args, **_kwargs: SimpleNamespace(
             # Positive SiO2 beyond the calibration window is extrapolated
             # with a notice; zero silica remains a typed domain refusal.
