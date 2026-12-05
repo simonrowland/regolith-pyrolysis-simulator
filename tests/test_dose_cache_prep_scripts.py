@@ -655,20 +655,41 @@ def test_reduced_real_prune_refuses_null_schema_metadata_without_changes(
         assert hashlib.sha256(db_path.read_bytes()).hexdigest() == sha_before
 
 
-def test_reduced_real_prune_refuses_unversioned_corrupt_stamp_without_changes(
+@pytest.mark.parametrize(
+    ("invalid_codec_stamp", "expected_error"),
+    (
+        (0, "PT-1 row payload codec stamp is unknown: 0"),
+        (
+            1.5,
+            "PT-1 cache source row invalid storage types: "
+            "fields=payload_codec_version",
+        ),
+    ),
+)
+def test_reduced_real_unversioned_corrupt_stamp_refused_across_paths(
     tmp_path: Path,
     capsys,
+    invalid_codec_stamp: int | float,
+    expected_error: str,
 ) -> None:
     db_path = tmp_path / "reduced-real-unversioned-corrupt-codec.sqlite"
     freeze_hash = _put_cache_row(db_path, tag="stale-freeze")
-    _put_equilibrium_result_cache_row(db_path)
+    (
+        key,
+        payload,
+        key_bytes,
+        equilibrium_hash,
+    ) = _put_unversioned_equilibrium_cache_row(
+        db_path,
+        tag="corrupt-stamp",
+    )
     current_freeze_version = rrd._payload_codec_version("freeze_gate_curve")
     assert current_freeze_version is not None
     with sqlite3.connect(db_path) as conn:
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
             "SET payload_codec_version = ? WHERE artifact = ?",
-            (0, "equilibrium_result"),
+            (invalid_codec_stamp, "equilibrium_result"),
         )
         conn.execute(
             f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
@@ -679,22 +700,105 @@ def test_reduced_real_prune_refuses_unversioned_corrupt_stamp_without_changes(
             f"SELECT artifact, payload_codec_version FROM "
             f"{PT1_EQUILIBRIUM_TABLE} ORDER BY artifact"
         ).fetchall()
+        conn.row_factory = sqlite3.Row
+        stored_row = conn.execute(
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (equilibrium_hash,),
+        ).fetchone()
+        table_columns = set(
+            rrd._pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE)
+        )
     assert rows_before == [
-        ("equilibrium_result", 0),
+        ("equilibrium_result", invalid_codec_stamp),
         ("freeze_gate_curve", current_freeze_version - 1),
     ]
+    assert stored_row is not None
+
+    def assert_refusal(action) -> None:
+        with pytest.raises(rrd.PT1PersistentStoreCorrupt) as exc_info:
+            action()
+        message = str(exc_info.value)
+        if invalid_codec_stamp == 0:
+            assert message.startswith(f"{expected_error}: ")
+            assert message.endswith(equilibrium_hash)
+        else:
+            assert message == expected_error
+
+    assert_refusal(
+        lambda: rrd._gate_row_for_write(
+            {
+                "artifact": "equilibrium_result",
+                "payload_codec_version": invalid_codec_stamp,
+                "key_hash": equilibrium_hash,
+            }
+        )
+    )
+
+    payload_bytes = canonical_json_bytes(payload)
+    assert_refusal(
+        lambda: rrd._admit_stored_row(
+            {
+                "artifact": "equilibrium_result",
+                "payload_codec_version": invalid_codec_stamp,
+                "key_hash": equilibrium_hash,
+                "key": key,
+                "key_bytes": key_bytes,
+                "payload": payload,
+                "payload_hash": hashlib.sha256(payload_bytes).hexdigest(),
+                "repair_notices_json": None,
+                "law_disclosures": None,
+            },
+            store_kind="pt0",
+            validate_physics_bucket_index=False,
+        )
+    )
+    assert_refusal(
+        lambda: rrd._admit_stored_row(
+            stored_row,
+            store_kind="pt1",
+            scope="key",
+            key_only=True,
+            table_columns=table_columns,
+        )
+    )
 
     sha_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
     for args in ((db_path,), (db_path, "--apply")):
         assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
         output = capsys.readouterr()
-        assert "payload codec stamp is unknown" in output.err
+        assert expected_error in output.err
         with sqlite3.connect(db_path) as conn:
             assert conn.execute(
                 f"SELECT artifact, payload_codec_version FROM "
                 f"{PT1_EQUILIBRIUM_TABLE} ORDER BY artifact"
             ).fetchall() == rows_before
         assert hashlib.sha256(db_path.read_bytes()).hexdigest() == sha_before
+
+
+def test_reduced_real_prune_accepts_legacy_key_only_layout(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "reduced-real-legacy-key-only.sqlite"
+    key_bytes = canonical_json_bytes({"artifact": "equilibrium_result"})
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} ("
+            "key_hash TEXT PRIMARY KEY, key_sha256 TEXT, key_bytes BLOB, "
+            "engine_version TEXT, corpus_version TEXT)"
+        )
+        conn.execute(
+            f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} VALUES (?, ?, ?, ?, ?)",
+            (key_hash, key_hash, key_bytes, "engine", None),
+        )
+
+    result = rrd._prune_pt1_payload_codec_rows(db_path)
+
+    assert not any(result["matched_by_artifact"].values())
+    with sqlite3.connect(db_path) as conn:
+        assert conn.execute(
+            f"SELECT key_hash, key_bytes FROM {PT1_EQUILIBRIUM_TABLE}"
+        ).fetchall() == [(key_hash, key_bytes)]
 
 
 @pytest.mark.parametrize("invalid_codec_stamp", (None, 1.5))

@@ -55,6 +55,31 @@ def _write_rekeyable_rows(
     conn.close()
 
 
+def test_legacy_key_only_admission_accepts_absent_artifact_column(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "legacy-key-only.db"
+    _write_rekeyable_rows(db_path, engine_versions=("one",))
+
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        table_columns = rekey._table_columns(conn)
+        row, _current_codec = next(
+            rekey._iter_rekey_rows(conn, table_columns=table_columns)
+        )
+
+    admitted = rrd._admit_stored_row(
+        row,
+        store_kind="pt1",
+        scope="key",
+        key_only=True,
+        table_columns=table_columns,
+    )
+
+    assert admitted is not None
+    assert admitted.entry["key"]["engine_version"] == "one"
+
+
 def test_failed_rekey_retry_reuses_content_addressed_backup(
     tmp_path: Path,
     target_corpus_version: str,

@@ -372,10 +372,10 @@ def _pt1_classify_payload_codec_stamp(
     if payload_codec_version is None:
         return "stale", None, matches
     if type(payload_codec_version) is not int:
-        return "corrupt", "type", matches
+        return "corrupt", "type", False
 
     if expected_version is None or payload_codec_version < 0:
-        return "corrupt", "unknown", matches
+        return "corrupt", "unknown", False
     if payload_codec_version > expected_version:
         return "corrupt", "newer", matches
     if payload_codec_version == expected_version:
@@ -472,7 +472,8 @@ def _prune_pt1_payload_codec_rows(
             else None
         )
         metadata_version = _pt1_store_schema_metadata_version(metadata)
-        if "store_schema_version" not in columns:
+        artifact_column_present = "artifact" in columns
+        if artifact_column_present and "store_schema_version" not in columns:
             raise PT1PersistentStoreCorrupt(
                 "PT-1 persistent store is missing store_schema_version column"
             )
@@ -482,24 +483,27 @@ def _prune_pt1_payload_codec_rows(
         matched_by_artifact = {artifact: 0 for artifact in artifacts}
         deleted_by_artifact = {artifact: 0 for artifact in artifacts}
         vacuum_error = None
-        artifact_parameters = ", ".join("?" for _ in artifacts)
-        for artifact, count in connection.execute(
-            f"SELECT artifact, count(*) FROM {PT1_EQUILIBRIUM_TABLE} "
-            f"WHERE artifact IN ({artifact_parameters}) GROUP BY artifact",
-            artifacts,
-        ):
-            rows_by_artifact[str(artifact)] = int(count)
+        if artifact_column_present:
+            artifact_parameters = ", ".join("?" for _ in artifacts)
+            for artifact, count in connection.execute(
+                f"SELECT artifact, count(*) FROM {PT1_EQUILIBRIUM_TABLE} "
+                f"WHERE artifact IN ({artifact_parameters}) GROUP BY artifact",
+                artifacts,
+            ):
+                rows_by_artifact[str(artifact)] = int(count)
 
-        codec_version_column = (
-            "payload_codec_version"
-            if "payload_codec_version" in columns
-            else "NULL"
-        )
-        candidate_rows = connection.execute(
-            f"SELECT rowid, artifact, store_schema_version, "
-            f"{codec_version_column} "
-            f"FROM {PT1_EQUILIBRIUM_TABLE}"
-        ).fetchall()
+            codec_version_column = (
+                "payload_codec_version"
+                if "payload_codec_version" in columns
+                else "NULL"
+            )
+            candidate_rows = connection.execute(
+                f"SELECT rowid, artifact, store_schema_version, "
+                f"{codec_version_column} "
+                f"FROM {PT1_EQUILIBRIUM_TABLE}"
+            ).fetchall()
+        else:
+            candidate_rows = []
         stale_rowids_by_artifact = {artifact: [] for artifact in artifacts}
         for (
             rowid,
@@ -508,9 +512,7 @@ def _prune_pt1_payload_codec_rows(
             payload_codec_version,
         ) in candidate_rows:
             artifact = str(artifact_value)
-            if artifact in stale_rowids_by_artifact and not (
-                _pt1_store_schema_version_is_supported(schema_version)
-            ):
+            if not _pt1_store_schema_version_is_supported(schema_version):
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 row store schema version drift: "
                     f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}"
@@ -672,6 +674,8 @@ def _admission_rejection(
             payload_codec_version,
         )
     )
+    if codec_status == "corrupt":
+        return "payload.codec_version"
     if codec_matches and codec_status != "current":
         return None
     if not codec_matches:
@@ -3849,13 +3853,16 @@ def _validate_pt1_structural_integrity(
             row.pop(_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN),
         )
     columns = None if table_columns is None else set(table_columns)
+    artifact_column_present = (
+        "artifact" in columns if columns is not None else "artifact" in row
+    )
     raw_key_hash = row.get("key_hash")
     row_hash = str(raw_key_hash) if raw_key_hash is not None else "unknown"
     row_artifact = row.get("artifact")
     store_schema_version = row.get("store_schema_version")
     payload_codec_version = row.get("payload_codec_version")
 
-    if "artifact" not in row and not key_only:
+    if not artifact_column_present and not key_only:
         raise PT1PersistentStoreCorrupt(
             f"PT-1 row is missing artifact: {row_hash}"
         )
@@ -3885,28 +3892,29 @@ def _validate_pt1_structural_integrity(
             f"fields={','.join(dict.fromkeys(invalid_types))}"
         )
 
-    codec_artifact = row_artifact if "artifact" in row else "unknown"
     row_artifact = row_artifact if isinstance(row_artifact, str) else "unknown"
     schema_is_current = _pt1_store_schema_version_is_supported(
         store_schema_version
     )
-    (
-        payload_codec_status,
-        payload_codec_error,
-        payload_codec_matches,
-    ) = _pt1_classify_payload_codec_stamp(
-        codec_artifact, payload_codec_version
-    )
-    if payload_codec_error == "artifact":
-        _pt1_raise_for_payload_codec_error(
-            codec_artifact,
-            payload_codec_version,
+    codec_artifact = row.get("artifact") if artifact_column_present else None
+    if artifact_column_present:
+        (
             payload_codec_status,
             payload_codec_error,
-            row_hash,
+            payload_codec_matches,
+        ) = _pt1_classify_payload_codec_stamp(
+            codec_artifact, payload_codec_version
+        )
+    else:
+        payload_codec_status, payload_codec_error, payload_codec_matches = (
+            "stale",
+            None,
+            True,
         )
     payload_codec_is_current = payload_codec_status == "current"
-    opaque_payloads = scope == "key" and not payload_codec_is_current
+    opaque_payloads = (
+        scope == "key" or (key_only and not artifact_column_present)
+    ) and not payload_codec_is_current
     current_layout = schema_is_current
     current_payload_layout = current_layout and not opaque_payloads
     if payload_codec_is_current and columns is not None:
@@ -3962,15 +3970,6 @@ def _validate_pt1_structural_integrity(
         key_hash=row_hash,
     )
     if (
-        "artifact" in row
-        and "artifact" in row_key
-        and row_key["artifact"] != row_artifact
-    ):
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 cache source row canonical/provenance mismatch: "
-            "fields=artifact"
-        )
-    if (
         opaque_payloads
         and columns is not None
         and "engine_version" not in columns
@@ -4001,17 +4000,28 @@ def _validate_pt1_structural_integrity(
             f"{store_schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: {row_hash}"
         )
 
-    repair_notices_json = _row_repair_notices(row)
-    decode_repair_notices_json(repair_notices_json)
-    law_disclosures = _law_disclosures_from_json(
-        row.get("law_disclosures_json"),
-    )
     _pt1_raise_for_payload_codec_error(
         codec_artifact,
         payload_codec_version,
         payload_codec_status,
         payload_codec_error,
         row_hash,
+    )
+    if (
+        artifact_column_present
+        and "artifact" in row
+        and "artifact" in row_key
+        and row_key["artifact"] != row_artifact
+    ):
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 cache source row canonical/provenance mismatch: "
+            "fields=artifact"
+        )
+
+    repair_notices_json = _row_repair_notices(row)
+    decode_repair_notices_json(repair_notices_json)
+    law_disclosures = _law_disclosures_from_json(
+        row.get("law_disclosures_json"),
     )
     return _PT1StructuralIntegrity(
         row=row,
@@ -4221,14 +4231,13 @@ def _admit_stored_row(
             or _sha256(stored_bucket_bytes) != physics_bucket_hash
         ):
             return None
-        if not codec_matches:
-            _pt1_raise_for_payload_codec_error(
-                stored_artifact,
-                raw_row.get("payload_codec_version"),
-                codec_status,
-                codec_error,
-                codec_row_identifier,
-            )
+        _pt1_raise_for_payload_codec_error(
+            stored_artifact,
+            raw_row.get("payload_codec_version"),
+            codec_status,
+            codec_error,
+            codec_row_identifier,
+        )
         if not codec_matches:
             return _AdmittedStoredRow(
                 dict(raw_row), None, stale_payload_codec=True
@@ -4575,16 +4584,6 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
     artifact = row.get("artifact")
     artifact_name = artifact if isinstance(artifact, str) else "unknown"
     row_columns = set(row)
-    codec_status, codec_error, codec_matches = (
-        _pt1_classify_payload_codec_stamp(
-            artifact,
-            row.get("payload_codec_version"),
-        )
-    )
-    legacy_layout = (
-        row.get("store_schema_version") != PT1_STORE_SCHEMA_VERSION
-        or not codec_matches
-    )
     try:
         key_hash = str(row.get("key_hash", ""))
     except Exception as exc:
@@ -4593,14 +4592,23 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
             "write_candidate_index",
         ) from exc
 
-    if not codec_matches:
-        _pt1_raise_for_payload_codec_error(
+    codec_status, codec_error, codec_matches = (
+        _pt1_classify_payload_codec_stamp(
             artifact,
             row.get("payload_codec_version"),
-            codec_status,
-            codec_error,
-            key_hash,
         )
+    )
+    _pt1_raise_for_payload_codec_error(
+        artifact,
+        row.get("payload_codec_version"),
+        codec_status,
+        codec_error,
+        key_hash,
+    )
+    legacy_layout = (
+        row.get("store_schema_version") != PT1_STORE_SCHEMA_VERSION
+        or not codec_matches
+    )
 
     try:
         if type(rebuild_indexes) is not bool:

@@ -12351,7 +12351,8 @@ def test_pt1_every_reader_uses_shared_admission_before_indexes(
     [
         pytest.param(defect, reader, id=f"{reader}-{defect}")
         for defect in (
-            "unknown-codec-integer",
+            "newer-codec-integer",
+            "negative-codec-integer",
             "unknown-schema-stamp",
             "malformed-repair-notices-json",
             "malformed-law-disclosures-json",
@@ -12419,7 +12420,8 @@ def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
     from scripts import rekey_cache_engine_identity
 
     error_pattern = {
-        "unknown-codec-integer": "payload codec stamp is unknown",
+        "newer-codec-integer": "payload codec stamp is newer than this checkout",
+        "negative-codec-integer": "payload codec stamp is unknown",
         "unknown-schema-stamp": "store schema version drift",
         "malformed-repair-notices-json": "repair_notices_json is invalid JSON",
         "noncanonical-key": "non-canonical request bytes",
@@ -12499,10 +12501,16 @@ def test_pt1_structural_corruption_refuses_in_every_reader_before_staleness(
             )
 
     with sqlite3.connect(db_path) as conn:
-        if defect == "unknown-codec-integer":
+        if defect == "newer-codec-integer":
             conn.execute(
                 f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
                 "SET payload_codec_version = 9999 WHERE key_hash = ?",
+                (key_hash,),
+            )
+        elif defect == "negative-codec-integer":
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_codec_version = -1 WHERE key_hash = ?",
                 (key_hash,),
             )
         elif defect == "unknown-schema-stamp":

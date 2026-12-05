@@ -23,6 +23,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _PT1_SOURCE_REQUIRED_TEXT_FIELDS,
     _PT1StoredRow,
     PT1_EQUILIBRIUM_TABLE,
+    PT1_STORE_SCHEMA_VERSION,
     PT1PersistentStoreCorrupt,
     UncacheableKey,
     _admit_stored_row,
@@ -154,6 +155,7 @@ def _iter_rekey_rows(
     stamp_columns = (
         "key_hash",
         "artifact",
+        "store_schema_version",
         "payload_codec_version",
     )
     stamp_projection = _pt1_sql_projection(
@@ -163,6 +165,9 @@ def _iter_rekey_rows(
     stamps = conn.execute(
         f"SELECT {stamp_projection} FROM {PT1_EQUILIBRIUM_TABLE}"
     )
+    artifact_column_present = "artifact" in table_columns
+    schema_column_present = "store_schema_version" in table_columns
+    current_layout = _has_current_layout(table_columns)
     while stamp_batch := stamps.fetchmany(900):
         grouped_hashes: dict[bool, list[str]] = {True: [], False: []}
         for stamp in stamp_batch:
@@ -171,19 +176,40 @@ def _iter_rekey_rows(
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 rekey source row has invalid key_hash storage type"
                 )
-            codec_status, codec_error, _codec_matches = (
-                _pt1_classify_payload_codec_stamp(
+            schema_version = stamp["store_schema_version"]
+            if schema_column_present and schema_version is not None and not (
+                _pt1_store_schema_version_is_supported(schema_version)
+                or schema_version == "pt1"
+            ):
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 row store schema version drift: "
+                    f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: "
+                    f"{key_hash}"
+                )
+            if current_layout and not _pt1_store_schema_version_is_supported(
+                schema_version
+            ):
+                raise PT1PersistentStoreCorrupt(
+                    "PT-1 row store schema version drift: "
+                    f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}: "
+                    f"{key_hash}"
+                )
+            if artifact_column_present:
+                codec_status, codec_error, _codec_matches = (
+                    _pt1_classify_payload_codec_stamp(
+                        stamp["artifact"],
+                        stamp["payload_codec_version"],
+                    )
+                )
+                _pt1_raise_for_payload_codec_error(
                     stamp["artifact"],
                     stamp["payload_codec_version"],
+                    codec_status,
+                    codec_error,
+                    key_hash,
                 )
-            )
-            _pt1_raise_for_payload_codec_error(
-                stamp["artifact"],
-                stamp["payload_codec_version"],
-                codec_status,
-                codec_error,
-                key_hash,
-            )
+            else:
+                codec_status = "stale"
             grouped_hashes[codec_status == "current"].append(key_hash)
         for current_codec, key_hashes in grouped_hashes.items():
             if not key_hashes:
