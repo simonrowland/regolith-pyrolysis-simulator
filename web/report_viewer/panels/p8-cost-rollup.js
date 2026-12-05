@@ -3,7 +3,7 @@
 (function registerCostRollupPanel(root) {
   const {
     fmtNum, prettySpecies, speciesColor, accountLabel, esc,
-    capacitySolveBoundSummary,
+    capacitySolveBoundSummary, CAPACITY_SOLVE_EXCLUSION_TOKEN,
   } = root.ReportLabels;
 
   const COST_VECTOR_FIELDS = [
@@ -351,9 +351,9 @@
     if (!isRecord(entry)) return structuredProblem(entry, path, "an object");
     const known = new Set(["quantity_kg", "accumulated_cost", "owner_ratify_money_projection"]);
     const flag = isRecord(entry.flag) ? entry.flag : null;
-    const capacityBounds = flag?.capacity_solve_excludes_unavailable_species;
+    const capacityBounds = flag?.[CAPACITY_SOLVE_EXCLUSION_TOKEN];
     const otherFlags = flag
-      ? Object.fromEntries(Object.entries(flag).filter(([key]) => key !== "capacity_solve_excludes_unavailable_species"))
+      ? Object.fromEntries(Object.entries(flag).filter(([key]) => key !== CAPACITY_SOLVE_EXCLUSION_TOKEN))
       : null;
     const extras = Object.fromEntries(Object.entries(entry).filter(([key]) => !known.has(key) && key !== "flag"));
     return `<details class="sec-p8-map-entry"><summary>${mapEntrySummary(rawKey)}</summary>` +

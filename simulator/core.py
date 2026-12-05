@@ -8212,6 +8212,19 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             else ()
         )
         flux_species = {str(species) for species in admitted_members}
+        initial_channel_states = batch_flux_overlay.get(
+            'batch_channel_states', {}
+        )
+        all_initial_channels_cap_proven_zero = (
+            bool(flux_species)
+            and isinstance(initial_channel_states, Mapping)
+            and isinstance(batch_flux_pressures, Mapping)
+            and all(
+                initial_channel_states.get(species) == 'zero_by_physics'
+                and batch_flux_pressures.get(species) == 0.0
+                for species in flux_species
+            )
+        )
         for species in pre_holdup:
             solver_molar_masses.setdefault(
                 species,
@@ -8282,6 +8295,9 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             ))
             if cache_key in rates_cache:
                 return dict(rates_cache[cache_key])
+            if all_initial_channels_cap_proven_zero:
+                rates_cache[cache_key] = {}
+                return {}
             iteration_overlay = copy.deepcopy(selection_flux_overlay)
             iteration_flux_pressures = batch_flux_pressures
             # The map in ``controls`` was closed on the partials at the
@@ -17258,6 +17274,8 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
             host=self,
         )
         capacity_result = None
+        capacity_overlay: Mapping[str, Any] = {}
+        capacity_cap_proven_zero_proofs: dict[str, dict[str, Any]] = {}
         if evaporation_campaign:
             try:
                 inspect.getattr_static(equilibrium, 'vapor_pressures_Pa')
@@ -17282,6 +17300,40 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     capacity_result = (
                         self._compute_capacity_coupling_shadow(equilibrium)
                     )
+                    capacity_overlay = (
+                        getattr(self, '_last_vapour_batch_flux_overlay', {})
+                        or {}
+                    )
+                    channel_states = capacity_overlay.get(
+                        'batch_channel_states', {}
+                    )
+                    driving_forces = capacity_overlay.get(
+                        'net_driving_force_by_species', {}
+                    )
+                    if (
+                        isinstance(channel_states, Mapping)
+                        and isinstance(driving_forces, Mapping)
+                    ):
+                        capacity_cap_proven_zero_proofs = {
+                            str(species): dict(force)
+                            for species, state in channel_states.items()
+                            if state == 'zero_by_physics'
+                            and isinstance(
+                                (force := driving_forces.get(species)), Mapping
+                            )
+                            and force.get('driving_force_sign')
+                            == 'non_positive'
+                            and isinstance(
+                                force.get('driving_force_Pa'), (int, float)
+                            )
+                            and not isinstance(
+                                force.get('driving_force_Pa'), bool
+                            )
+                            and math.isfinite(
+                                float(force['driving_force_Pa'])
+                            )
+                            and float(force['driving_force_Pa']) <= 0.0
+                        }
                     if isinstance(capacity_result, CapacityShadowRefusal):
                         if (
                             capacity_result.reason
@@ -17295,12 +17347,34 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 capacity_bound_notice = getattr(
                     self, '_last_capacity_solve_exclusion_notice', None
                 )
+                channel_states = capacity_overlay.get(
+                    'batch_channel_states', {}
+                )
+                driving_forces = capacity_overlay.get(
+                    'net_driving_force_by_species', {}
+                )
+                all_non_debit_channels_cap_proven_or_refused = (
+                    isinstance(channel_states, Mapping)
+                    and bool(channel_states)
+                    and isinstance(driving_forces, Mapping)
+                    and not capacity_result.evaporation_flux_kg_hr
+                    and bool(capacity_cap_proven_zero_proofs)
+                    and set(driving_forces).issubset(channel_states)
+                    and all(
+                        state == 'refusal'
+                        or species in capacity_cap_proven_zero_proofs
+                        for species, state in channel_states.items()
+                    )
+                )
                 live_raw_flux = self._calculate_step_evaporation(
                     equilibrium,
                     overhead_partials_override_Pa=(
-                        capacity_result.partial_pressures_Pa
+                        None
+                        if all_non_debit_channels_cap_proven_or_refused
+                        else capacity_result.partial_pressures_Pa
                     ),
                     capacity_bound_notice=capacity_bound_notice,
+                    cap_proven_zero_proofs=capacity_cap_proven_zero_proofs,
                 )
                 live_effective_flux = (
                     self._apply_analytic_evaporation_depletion(live_raw_flux)
@@ -17346,7 +17420,10 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 )
                 evap_flux.update_totals()
             else:
-                evap_flux = self._calculate_step_evaporation(equilibrium)
+                evap_flux = self._calculate_step_evaporation(
+                    equilibrium,
+                    cap_proven_zero_proofs=capacity_cap_proven_zero_proofs,
+                )
                 evap_flux = self._apply_analytic_evaporation_depletion(
                     evap_flux
                 )

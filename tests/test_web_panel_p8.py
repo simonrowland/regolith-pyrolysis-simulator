@@ -275,6 +275,31 @@ def test_capacity_bound_on_product_price_is_visible() -> None:
     assert "lower" in products
 
 
+def test_capacity_solve_exclusion_token_matches_python_owner() -> None:
+    from simulator.evaporation import (
+        _CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES,
+    )
+
+    harness = r"""
+const fs = require("fs");
+const vm = require("vm");
+const context = {};
+context.globalThis = context;
+vm.createContext(context);
+vm.runInContext(fs.readFileSync(process.argv[2], "utf8"), context);
+process.stdout.write(context.ReportLabels.CAPACITY_SOLVE_EXCLUSION_TOKEN);
+"""
+    completed = subprocess.run(
+        ["node", "-", str(LABELS)],
+        input=harness,
+        text=True,
+        capture_output=True,
+        check=True,
+    )
+
+    assert completed.stdout == _CAPACITY_SOLVE_EXCLUDES_UNAVAILABLE_SPECIES
+
+
 def test_partial_product_allocations_render_status_and_exclusions() -> None:
     artifact = _full_artifact()
     allocation = artifact["terminal"]["run_metadata"][

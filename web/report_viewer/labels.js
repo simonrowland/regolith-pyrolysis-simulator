@@ -1,6 +1,7 @@
 "use strict";
 
 (function exposeReportLabels(root) {
+  const CAPACITY_SOLVE_EXCLUSION_TOKEN = "capacity_solve_excludes_unavailable_species";
   const SUBSCRIPTS = Object.freeze({
     0: "₀", 1: "₁", 2: "₂", 3: "₃", 4: "₄",
     5: "₅", 6: "₆", 7: "₇", 8: "₈", 9: "₉"
@@ -178,7 +179,7 @@
   function capacitySolveBoundSummary(notices, missing = "not reported") {
     if (!Array.isArray(notices)) return missing;
     const flags = notices
-      .filter((notice) => notice && notice.kind === "capacity_solve_excludes_unavailable_species")
+      .filter((notice) => notice && notice.kind === CAPACITY_SOLVE_EXCLUSION_TOKEN)
       .map((notice) => {
         const excluded = Array.isArray(notice.excluded_species)
           ? notice.excluded_species
@@ -252,6 +253,6 @@
     prettyChemText, speciesColor, hasNumber, exactValue, isHashLike,
     priceAuthority, priceAuthorityNote, stageMassQualifier,
     unresolvedVapourNoticeSummary, capacitySolveBoundSummary,
-    estimatedTransportParametersSummary, esc
+    estimatedTransportParametersSummary, esc, CAPACITY_SOLVE_EXCLUSION_TOKEN
   });
 }(globalThis));

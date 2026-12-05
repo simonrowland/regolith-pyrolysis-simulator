@@ -54,7 +54,6 @@ from simulator.vapour_rail.instrumentation import (
     EffectivePressureSource,
     TYPED_FAILURE_EFFECTIVE_PRESSURE_SPECIES_SET_MISMATCH,
     VAPOUR_CARRIER_AUTHORITY_AUTHORITATIVE,
-    _channel_is_typed_non_debit,
     compare_live_shadow_to_batch_flux,
     flux_pressures_from_batch,
     serialize_vapour_batch,
@@ -204,9 +203,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
     from simulator.vapour_rail.instrumentation import flux_pressures_from_batch
 
     def _capacity_step_requestable_species(state_by_species):
-        # Round 22 ruling 2: capacity and step request resolved, proven-zero,
-        # and provider-refusal carriers at path entry; see the consolidated
-        # spec's “A zero is a VALUE, not an exclusion” ruling.
+        # This records path-entry carriers before path-specific zero proofs
+        # determine which species need a provider request.
         requestable_states = {
             "resolved",
             "closure_proven_zero",
@@ -221,10 +219,9 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             if state in requestable_states
         )
 
-    def _live_requestable_species(state_by_species):
-        # The matrix state is the independent cap-proof input classification.
-        # A carrier declared closure-proven-zero must not be requested even if
-        # the dispatch overlay later fails to publish that zero proof.
+    def _provider_requestable_species(state_by_species):
+        # A cap-proven zero remains a resolved value in the solve, but it is
+        # not a species the provider needs to calculate.
         requestable = set(
             _capacity_step_requestable_species(state_by_species)
         )
@@ -235,8 +232,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         return frozenset(requestable)
 
     def _step_dispatch_expected(state_by_species, capacity_refusal=None):
-        # Keep cap-zero members executable when another channel is unresolved;
-        # terminal capacity refusals and typed all-zero outcomes stop dispatch.
+        # Cap-proven zeros remain values, but only requestable peers dispatch.
+        # Terminal capacity refusals and typed all-zero outcomes stop dispatch.
         no_debit_capacity_exit = (
             capacity_refusal is not None
             and capacity_refusal.reason
@@ -249,7 +246,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             and capacity_refusal.reason
             != "vapour_batch_no_debiting_pressure_outcome"
         )
-        return bool(_capacity_step_requestable_species(state_by_species)) and not (
+        return bool(_provider_requestable_species(state_by_species)) and not (
             capacity_refusal_stops_step
             or no_debit_capacity_exit
             or (
@@ -395,10 +392,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             _step_dispatch_expected(state_by_species)
         )
         requestable_by_path = {
-            "capacity": _capacity_step_requestable_species(state_by_species),
-            "live": _live_requestable_species(state_by_species),
-            "step_capacity": step_requestable_species,
-            "step": step_requestable_species,
+            "capacity": _provider_requestable_species(state_by_species),
+            "live": _provider_requestable_species(state_by_species),
+            "step_capacity": _provider_requestable_species(state_by_species),
+            "step": _provider_requestable_species(state_by_species),
         }
         sim = _real_capacity_sim()
         sim._liquid_fraction_provider = "analytical"
@@ -468,6 +465,12 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             "step": [],
         }
         provider_states_by_path = {
+            "capacity": [],
+            "live": [],
+            "step_capacity": [],
+            "step": [],
+        }
+        provider_driving_forces_by_path = {
             "capacity": [],
             "live": [],
             "step_capacity": [],
@@ -693,6 +696,13 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     overlay = controls.get("vapour_batch_flux_overlay", {})
                     provider_states_by_path[active_provider_path[0]].append(
                         dict(overlay.get("batch_channel_states", {}))
+                        if isinstance(overlay, Mapping)
+                        else {}
+                    )
+                    provider_driving_forces_by_path[
+                        active_provider_path[0]
+                    ].append(
+                        dict(overlay.get("net_driving_force_by_species", {}))
                         if isinstance(overlay, Mapping)
                         else {}
                     )
@@ -1016,6 +1026,125 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                         + float(lot.species_kg.get(species, 0.0))
                     )
 
+        if case_name == "provider_named_unavailable+resolved":
+            def si_only_control_sim():
+                control = _real_capacity_sim()
+                control._liquid_fraction_provider = "analytical"
+                control._predict_c0_exit = lambda **_kwargs: copy.deepcopy(
+                    baseline_c0_prediction
+                )
+                control.start_campaign(CampaignPhase.C0)
+                control.melt.temperature_C = 1600.0
+                control._last_vapor_pressure_diagnostic = copy.deepcopy(
+                    vapor_pressure_diagnostic
+                )
+                for key in (
+                    "vapor_pressures_Pa",
+                    "backend_vapor_pressures_Pa",
+                ):
+                    source = control._last_vapor_pressure_diagnostic.get(key)
+                    if isinstance(source, Mapping):
+                        control._last_vapor_pressure_diagnostic[key] = {
+                            "Si": source["Si"]
+                        }
+                catalog = control.vapour_rail_catalog
+                legacy_projection = catalog.legacy_view()
+                for rows in legacy_projection.values():
+                    if isinstance(rows, dict):
+                        for species in tuple(rows):
+                            if species != "Si":
+                                rows.pop(species, None)
+                control.vapour_rail_catalog = VapourRailCatalog(
+                    species={"Si": catalog.species["Si"]},
+                    legacy_projection=legacy_projection,
+                    request_rules=tuple(
+                        rule
+                        for rule in catalog.request_rules
+                        if rule.species_id == "Si"
+                    ),
+                    catalog_payload=control.vapor_pressure_catalog_data,
+                )
+                control_equilibrium = copy.deepcopy(case_equilibrium)
+                control_equilibrium.vapor_pressures_Pa = {
+                    "Si": control_equilibrium.vapor_pressures_Pa["Si"]
+                }
+                control._get_equilibrium = (
+                    lambda *args, **_kwargs: copy.deepcopy(control_equilibrium)
+                )
+                control._freeze_gate_enabled = lambda: False
+                control._cold_train_capacity_policy = lambda: (
+                    capacity,
+                    cold_train,
+                )
+                return control, control_equilibrium
+
+            control_live_sim, control_live_equilibrium = si_only_control_sim()
+            control_capacity_sim, control_capacity_equilibrium = (
+                si_only_control_sim()
+            )
+            control_live_flux = None
+            control_capacity_result = None
+            control_request_maps = []
+            from engines.builtin.evaporation_flux import (
+                BuiltinEvaporationFluxProvider,
+            )
+
+            real_control_dispatch = BuiltinEvaporationFluxProvider.dispatch
+
+            def dispatch_si_only_control(provider, request):
+                controls = dict(request.control_inputs)
+                requested = dict(
+                    controls.get("vapour_batch_flux_pressures_Pa", {}) or {}
+                )
+                control_request_maps.append(set(requested))
+                assert set(requested) == {"Si"}, requested
+                series_config = dict(
+                    controls.get("evaporation_series_resistance", {}) or {}
+                )
+                series_config["gas_resistance_enabled"] = True
+                controls.update({
+                    "evaporation_series_resistance": series_config,
+                    "overhead_pressure_pa": PA_PER_BAR,
+                    "commanded_pressure_pa": PA_PER_BAR,
+                    "overhead_partials_Pa": {
+                        species: 0.0 for species in requested
+                    },
+                })
+                return real_control_dispatch(
+                    provider,
+                    replace(request, control_inputs=controls),
+                )
+
+            with pytest.MonkeyPatch.context() as control_patch:
+                control_patch.setattr(
+                    BuiltinEvaporationFluxProvider,
+                    "dispatch",
+                    dispatch_si_only_control,
+                )
+                control_live_flux = control_live_sim._calculate_evaporation(
+                    control_live_equilibrium
+                )
+                control_capacity_result = (
+                    control_capacity_sim._compute_capacity_coupling_shadow_impl(
+                        control_capacity_equilibrium
+                    )
+                )
+            assert control_request_maps, case_name
+            assert all(request == {"Si"} for request in control_request_maps), (
+                case_name,
+                control_request_maps,
+            )
+            assert live_flux.species_kg_hr["Si"] == pytest.approx(
+                control_live_flux.species_kg_hr["Si"],
+                rel=1e-12,
+                abs=1e-15,
+            ), case_name
+            assert capacity_result.evaporation_flux_kg_hr["Si"] == pytest.approx(
+                control_capacity_result.evaporation_flux_kg_hr["Si"],
+                rel=1e-12,
+                abs=1e-15,
+            ), case_name
+
         unavailable = {
             species
             for species, state in state_by_species.items()
@@ -1027,6 +1156,8 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 "provider_named_unavailable",
             }
         }
+        if case_name == "selected_peer_omitted":
+            unavailable.add("Na")
         zero_by_physics = set(zero_species_ids)
         assert (live_refusal is not None) is case_live_should_refuse, (
             case_name,
@@ -1126,8 +1257,6 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
         ), (case_name, provider_request_maps_by_path)
         for provider_path, request_maps in provider_request_maps_by_path.items():
             requestable_species = requestable_by_path[provider_path]
-            if provider_path == "live":
-                requestable_species = _live_requestable_species(state_by_species)
             if provider_path == "step":
                 step_unavailable_at_dispatch = next(
                     (
@@ -1141,8 +1270,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     set(requestable_species) - step_unavailable_at_dispatch
                 )
             if provider_path == "step":
-                dispatch_expected = _step_dispatch_expected(
-                    state_by_species, capacity_refusal=capacity_refusal
+                dispatch_expected = bool(requestable_species) and (
+                    _step_dispatch_expected(
+                        state_by_species, capacity_refusal=capacity_refusal
+                    )
                 )
             elif provider_path == "step_capacity":
                 dispatch_expected = (
@@ -1221,13 +1352,47 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             assert capacity_refusal.reason == (
                 "vapour_batch_no_debiting_pressure_outcome"
             )
+            omitted_reason = "provider_omitted_requested_species"
+            live_na_authority = live_flux.carrier_authority_by_species.get(
+                "Na", {}
+            )
+            assert live_na_authority.get("flux") == {
+                "kind": "refusal",
+                "code": omitted_reason,
+                "detail": omitted_reason,
+            }, live_na_authority
+            capacity_refusal_overlay = capacity_refusal.diagnostic.get(
+                "vapour_batch_flux_overlay", capacity_overlay
+            )
+            step_diagnostic = step_sim._last_evaporation_flux_diagnostic
+            step_refusal_overlay = step_diagnostic.get(
+                "vapour_batch_flux_overlay", step_overlay
+            )
+            for overlay in (
+                live_overlay,
+                capacity_refusal_overlay,
+                step_refusal_overlay,
+            ):
+                assert any(
+                    notice.get("kind") == "vapour_batch_unresolved"
+                    and notice.get("species") == "Na"
+                    and notice.get("reason") == omitted_reason
+                    for notice in overlay.get("notices", ())
+                    if isinstance(notice, Mapping)
+                ), (case_name, overlay)
+                assert overlay.get("batch_channel_states", {}).get(
+                    "Na"
+                ) == "refusal", (case_name, overlay)
+                assert overlay.get("batch_channel_refusal_codes", {}).get(
+                    "Na"
+                ) == omitted_reason, (case_name, overlay)
             live_notices = {
                 str(notice.get("species"))
                 for notice in live_overlay.get("notices", ())
                 if isinstance(notice, Mapping)
                 and notice.get("kind") == "vapour_batch_unresolved"
             }
-            assert "Fe" in live_notices, case_name
+            assert {"Fe", "Na"} <= live_notices, case_name
 
         excluded_booking_species = set(unavailable)
         booked_excluded_species = sorted(
@@ -1451,7 +1616,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                     )
             if len(parent_species) < len(state_by_species):
                 assert len(provider_request_maps_by_path["live"]) == (
-                    1 if _live_requestable_species(state_by_species) else 0
+                    1 if _provider_requestable_species(state_by_species) else 0
                 ), (
                     case_name,
                     provider_request_maps_by_path,
@@ -1587,16 +1752,47 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             )
             # Provider stoichiometry follows the current trial request. The
             # frozen admission assertion above owns Picard solve membership.
-            assert provider_stoich_memberships, (case_name, provider_stoich_memberships)
-            assert provider_request_maps, (case_name, provider_request_maps)
-            assert provider_request_maps_by_path["capacity"], (
-                case_name,
-                provider_request_maps_by_path,
-            )
-            assert provider_states_by_path["capacity"], (
-                case_name,
-                provider_states_by_path,
-            )
+            if requestable_by_path["capacity"]:
+                assert provider_stoich_memberships, (
+                    case_name,
+                    provider_stoich_memberships,
+                )
+                assert provider_request_maps, (case_name, provider_request_maps)
+                assert provider_request_maps_by_path["capacity"], (
+                    case_name,
+                    provider_request_maps_by_path,
+                )
+                assert provider_states_by_path["capacity"], (
+                    case_name,
+                    provider_states_by_path,
+                )
+            else:
+                assert all(
+                    not requests
+                    for requests in provider_request_maps_by_path.values()
+                ), (case_name, provider_request_maps_by_path)
+            for provider_path, requests in provider_request_maps_by_path.items():
+                if provider_path == "step":
+                    continue
+                states_by_request = provider_states_by_path[provider_path]
+                assert len(states_by_request) == len(requests), (
+                    case_name,
+                    provider_path,
+                    requests,
+                    states_by_request,
+                )
+                assert all(
+                    state.get(zero_species) != "zero_by_physics"
+                    or zero_species not in request
+                    for request, state in zip(requests, states_by_request)
+                    for zero_species in zero_by_physics
+                ), (
+                    case_name,
+                    provider_path,
+                    requests,
+                    states_by_request,
+                    provider_driving_forces_by_path[provider_path],
+                )
             assert len(provider_request_maps_by_path["live"]) == len(
                 provider_rates_by_path["live"]
             ), (case_name, provider_request_maps_by_path, provider_rates_by_path)
@@ -1630,7 +1826,7 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                                 driving_forces.get(zero_species),
                             )
                         )
-            if _live_requestable_species(state_by_species):
+            if _provider_requestable_species(state_by_species):
                 assert provider_request_maps_by_path["live"], (
                     case_name,
                     provider_request_maps_by_path,
@@ -1668,14 +1864,10 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
             state == "closure_proven_zero"
             for state in state_by_species.values()
         ):
-            assert not provider_request_maps_by_path["step"], (
-                case_name,
-                provider_request_maps_by_path["step"],
-            )
-            assert not provider_request_maps_by_path["step_capacity"], (
-                case_name,
-                provider_request_maps_by_path["step_capacity"],
-            )
+            assert all(
+                not requests
+                for requests in provider_request_maps_by_path.values()
+            ), (case_name, provider_request_maps_by_path)
             assert not evaporated_amounts_by_species, (
                 case_name,
                 evaporated_amounts_by_species,
@@ -1693,20 +1885,21 @@ def test_b1318_two_carrier_state_matrix_keeps_peer_outcomes_independent():
                 step_diagnostic,
             )
             channel_states = step_diagnostic.get("batch_channel_states", {})
-            refusal_codes = step_diagnostic.get(
-                "batch_channel_refusal_codes", {}
+            driving_forces = step_diagnostic.get(
+                "net_driving_force_by_species", {}
             )
-            assert set(channel_states) == set(state_by_species), (
+            assert channel_states == {
+                species: "zero_by_physics" for species in state_by_species
+            }, (
                 case_name,
                 channel_states,
             )
             assert all(
-                _channel_is_typed_non_debit(
-                    state,
-                    refusal_codes.get(species),
-                )
-                for species, state in channel_states.items()
-            ), (case_name, channel_states, refusal_codes)
+                driving_forces.get(species, {}).get("driving_force_sign")
+                == "non_positive"
+                and driving_forces[species].get("driving_force_Pa", 1.0) <= 0.0
+                for species in state_by_species
+            ), (case_name, driving_forces)
         live_rates_by_case[case_name] = dict(live_flux.species_kg_hr)
         capacity_rates_by_case[case_name] = dict(
             capacity_result.evaporation_flux_kg_hr
