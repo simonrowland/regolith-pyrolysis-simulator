@@ -60,6 +60,7 @@ from simulator.battery.score import (
 from simulator.battery.migrate import (
     REPO_ROOT,
     _notice_from_plain,
+    _pressure_observation_temperature_K,
     DuplicateContextIdError,
     QUEUE_SCHEMA_VERSION,
     DuplicateObservationIdError,
@@ -5728,6 +5729,14 @@ def test_g01_sidecar_without_phase_is_unknown(tmp_path: Path) -> None:
     result = migrate(root, write=False)
     kems = result.observations["kems_no_phase"]
     assert kems.identity.species.phase.is_unknown
+
+
+def test_pressure_observation_celsius_conversion_keeps_exact_kelvin_value() -> None:
+    temperature = _pressure_observation_temperature_K(
+        {}, {"points": [{"T_C": Decimal("0")}]}
+    )
+
+    assert temperature == Decimal("273.15")
 
 
 def test_effusion_pressure_reservoir_requires_stated_phase_and_pressure() -> None:

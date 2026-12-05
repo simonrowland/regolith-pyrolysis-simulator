@@ -337,6 +337,8 @@ class NoticeKind(StrEnum):
     LOT_VARIABILITY = "lot_variability"
     IMCC_COMPLEX_SATURATION = "imcc_complex_saturation"
     REFERENCE_PHASE_BY_CONVENTION = "reference_phase_by_convention"
+    # d-460: phase inferred from a melting point when the source leaves it unstated.
+    STATED_DEFAULT_CONDENSED_PHASE = "stated_default_condensed_phase"
     # Extract omitted admission or said pending/pending_validation; d-056 admits by default, not a reviewer decision.
     ADMISSION_DEFAULTED = "admission_defaulted"
     # admission_status carried an evidence label. The reason names the legacy token.
