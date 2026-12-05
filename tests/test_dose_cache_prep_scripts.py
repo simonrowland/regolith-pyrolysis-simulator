@@ -11,6 +11,7 @@ import pytest
 
 from scripts import merge_grind_cache
 from scripts.analyze_dose_cache_study import load_provenance, summarize
+from scripts.prune_reduced_real_cache import main as prune_reduced_real_cache_main
 from scripts.seed_reduced_real_cache import (
     CacheMergeCollision,
     CacheSourceRowInvalid,
@@ -33,7 +34,7 @@ from simulator.reduced_real_determinism import (
 )
 
 
-def _put_cache_row(db_path: Path, *, tag: str) -> None:
+def _put_cache_row(db_path: Path, *, tag: str) -> str:
     key = {
         "artifact": "freeze_gate_curve",
         "code_version": "test",
@@ -57,15 +58,17 @@ def _put_cache_row(db_path: Path, *, tag: str) -> None:
     }
     key_bytes = canonical_json_bytes(key)
     payload_bytes = canonical_json_bytes(payload)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
     PT1PersistentEquilibriumStore(db_path).put(
         artifact="freeze_gate_curve",
         key=key,
         key_bytes=key_bytes,
-        key_hash=hashlib.sha256(key_bytes).hexdigest(),
+        key_hash=key_hash,
         payload=payload,
         payload_bytes=payload_bytes,
         payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
     )
+    return key_hash
 
 
 def _replace_gate_payload_with_null(db_path: Path) -> None:
@@ -157,6 +160,476 @@ def _put_equilibrium_result_cache_row(db_path: Path) -> None:
         payload_bytes=payload_bytes,
         payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
     )
+
+
+def _replayable_equilibrium_payload(*, tag: str | None = None):
+    from tests.test_reduced_real_pt0_determinism import (
+        _pt0_equilibrium_capture_context,
+    )
+
+    capture = rrd.PT0DeterminismStore("capture")
+    sim, result = _pt0_equilibrium_capture_context(capture)
+    sim._last_vapor_pressures_source = {"Na": "builtin_authoritative"}
+    key = capture._equilibrium_key(sim)
+    if tag is not None:
+        key["code_version"] = f"test:{tag}"
+    payload = rrd.equilibrium_payload(sim, result)
+    return key, payload
+
+
+def _put_replayable_equilibrium_cache_row(
+    db_path: Path,
+    *,
+    tag: str | None = None,
+) -> str:
+    """Persist a production-serialized equilibrium replay payload."""
+
+    key, payload = _replayable_equilibrium_payload(tag=tag)
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    PT1PersistentEquilibriumStore(db_path).put(
+        artifact="equilibrium_post_record",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=hashlib.sha256(payload_bytes).hexdigest(),
+    )
+    return key_hash
+
+
+def _put_unversioned_equilibrium_cache_row(db_path: Path, *, tag: str):
+    key = {
+        "namespace_id": "magemin:equilibrium-composite",
+        "artifact": "equilibrium_result",
+        "intent": "EQUILIBRIUM",
+        "vapor_pressure_provider_selection": "builtin-vapor-pressure",
+        "controls": {
+            "T_K": 1500.0,
+            "pressure_bar": 0.01,
+            "pO2_bar": 1.0e-6,
+        },
+        "composition_mol_fraction": [["SiO2", 0.45], ["FeO", 0.10]],
+        "tag": tag,
+    }
+    payload = {"tag": tag}
+    key_bytes = canonical_json_bytes(key)
+    payload_bytes = canonical_json_bytes(payload)
+    key_hash = hashlib.sha256(key_bytes).hexdigest()
+    payload_hash = hashlib.sha256(payload_bytes).hexdigest()
+    PT1PersistentEquilibriumStore(db_path).put(
+        artifact="equilibrium_result",
+        key=key,
+        key_bytes=key_bytes,
+        key_hash=key_hash,
+        payload=payload,
+        payload_bytes=payload_bytes,
+        payload_hash=payload_hash,
+    )
+    return key, payload, key_bytes, key_hash
+
+
+def _run_reduced_real_prune(capsys, *args: object) -> dict[str, object]:
+    assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 0
+    return json.loads(capsys.readouterr().out)
+
+
+def test_reduced_real_prune_is_dry_by_default_and_deletes_only_stale_codecs(
+    tmp_path: Path,
+    capsys,
+) -> None:
+    db_path = tmp_path / "reduced-real-prune.sqlite"
+    wal_connection = sqlite3.connect(db_path)
+    assert (
+        wal_connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+    )
+    freeze_artifact = "freeze_gate_curve"
+    equilibrium_artifact = "equilibrium_post_record"
+    freeze_version = rrd._payload_codec_version(freeze_artifact)
+    equilibrium_version = rrd._payload_codec_version(equilibrium_artifact)
+    assert freeze_version is not None
+    assert equilibrium_version is not None
+    rows = (
+        (freeze_artifact, "freeze-current", freeze_version),
+        (freeze_artifact, "freeze-missing", None),
+        (freeze_artifact, "freeze-stale", freeze_version - 1),
+        (equilibrium_artifact, "equilibrium-current", equilibrium_version),
+        (
+            equilibrium_artifact,
+            "equilibrium-current-undecodable",
+            equilibrium_version,
+        ),
+        (equilibrium_artifact, "equilibrium-missing", None),
+        (equilibrium_artifact, "equilibrium-stale", equilibrium_version - 1),
+    )
+    row_hashes: dict[tuple[str, str], str] = {}
+    for artifact, tag, _version in rows:
+        if artifact == "freeze_gate_curve":
+            row_hashes[(artifact, tag)] = _put_cache_row(db_path, tag=tag)
+        else:
+            row_hashes[(artifact, tag)] = _put_replayable_equilibrium_cache_row(
+                db_path, tag=tag
+            )
+    (
+        unversioned_key,
+        unversioned_payload,
+        unversioned_key_bytes,
+        unversioned_key_hash,
+    ) = _put_unversioned_equilibrium_cache_row(db_path, tag="unversioned")
+
+    with sqlite3.connect(db_path) as conn:
+        for artifact, tag, version in rows:
+            conn.execute(
+                f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+                "SET payload_codec_version = ? WHERE key_hash = ?",
+                (version, row_hashes[(artifact, tag)]),
+            )
+        malformed_payload_bytes = sqlite3.Binary(b"{")
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_bytes = ?, payload_sha256 = ? WHERE key_hash = ?",
+            (
+                malformed_payload_bytes,
+                hashlib.sha256(bytes(malformed_payload_bytes)).hexdigest(),
+                row_hashes[(equilibrium_artifact, "equilibrium-current-undecodable")],
+            ),
+        )
+
+    assert Path(f"{db_path}-wal").exists()
+    assert Path(f"{db_path}-shm").exists()
+    row_count_before = payload_count(db_path)
+    dry_run = _run_reduced_real_prune(capsys, db_path)
+    assert dry_run["dry_run"] is True
+    assert dry_run["rows_by_artifact"] == {
+        freeze_artifact: 3,
+        equilibrium_artifact: 4,
+    }
+    assert dry_run["matched_by_artifact"] == {
+        freeze_artifact: 2,
+        equilibrium_artifact: 2,
+    }
+    assert dry_run["deleted_by_artifact"] == {
+        freeze_artifact: 0,
+        equilibrium_artifact: 0,
+    }
+    assert payload_count(db_path) == row_count_before
+
+    applied = _run_reduced_real_prune(capsys, db_path, "--apply")
+    assert applied["apply"] is True
+    assert applied["deleted_by_artifact"] == {
+        freeze_artifact: 2,
+        equilibrium_artifact: 2,
+    }
+    assert applied["vacuumed"] is True
+    assert payload_count(db_path) == 4
+
+    store = PT1PersistentEquilibriumStore(db_path)
+    with sqlite3.connect(db_path) as conn:
+        remaining_hashes = {
+            str(row[0])
+            for row in conn.execute(
+                f"SELECT key_hash FROM {PT1_EQUILIBRIUM_TABLE}"
+            )
+        }
+        assert conn.execute(
+            f"SELECT count(*) FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE artifact = 'equilibrium_result'"
+        ).fetchone()[0] == 1
+    assert remaining_hashes == {
+        row_hashes[(freeze_artifact, "freeze-current")],
+        row_hashes[(equilibrium_artifact, "equilibrium-current")],
+        row_hashes[(equilibrium_artifact, "equilibrium-current-undecodable")],
+        unversioned_key_hash,
+    }
+    with sqlite3.connect(db_path) as conn:
+        undecodable_row = conn.execute(
+            f"SELECT key_bytes, payload_bytes, payload_codec_version "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+            (row_hashes[(equilibrium_artifact, "equilibrium-current-undecodable")],),
+        ).fetchone()
+    assert undecodable_row is not None
+    undecodable_key_bytes = bytes(undecodable_row[0])
+    assert bytes(undecodable_row[1]) == b"{"
+    assert undecodable_row[2] == equilibrium_version
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt):
+        store.get(
+            artifact=equilibrium_artifact,
+            key=json.loads(undecodable_key_bytes.decode("utf-8")),
+            key_bytes=undecodable_key_bytes,
+            key_hash=row_hashes[
+                (equilibrium_artifact, "equilibrium-current-undecodable")
+            ],
+        )
+    for artifact, tag in (
+        (freeze_artifact, "freeze-current"),
+        (equilibrium_artifact, "equilibrium-current"),
+    ):
+        with sqlite3.connect(db_path) as conn:
+            key_bytes = bytes(conn.execute(
+                f"SELECT key_bytes FROM {PT1_EQUILIBRIUM_TABLE} WHERE key_hash = ?",
+                (row_hashes[(artifact, tag)],),
+            ).fetchone()[0])
+        key = json.loads(key_bytes.decode("utf-8"))
+        entry = store.get(
+            artifact=artifact,
+            key=key,
+            key_bytes=key_bytes,
+            key_hash=row_hashes[(artifact, tag)],
+        )
+        assert entry is not None
+
+    unversioned_entry = store.get(
+        artifact="equilibrium_result",
+        key=unversioned_key,
+        key_bytes=unversioned_key_bytes,
+        key_hash=unversioned_key_hash,
+    )
+    assert unversioned_entry is not None
+    assert unversioned_entry["payload"] == unversioned_payload
+
+    conflicting_payload = {"tag": "conflicting-unversioned"}
+    conflicting_payload_bytes = canonical_json_bytes(conflicting_payload)
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="payload collision for equilibrium_result",
+    ):
+        store.put(
+            artifact="equilibrium_result",
+            key=unversioned_key,
+            key_bytes=unversioned_key_bytes,
+            key_hash=unversioned_key_hash,
+            payload=conflicting_payload,
+            payload_bytes=conflicting_payload_bytes,
+            payload_hash=hashlib.sha256(conflicting_payload_bytes).hexdigest(),
+        )
+    wal_connection.close()
+
+
+def test_reduced_real_prune_handles_pre_stamp_schema(
+    tmp_path: Path,
+    capsys,
+) -> None:
+    db_path = tmp_path / "reduced-real-pre-stamp.sqlite"
+    _put_cache_row(db_path, tag="pre-stamp-freeze")
+    _put_replayable_equilibrium_cache_row(
+        db_path,
+        tag="pre-stamp-equilibrium",
+    )
+    (
+        unversioned_key,
+        unversioned_payload,
+        unversioned_key_bytes,
+        unversioned_key_hash,
+    ) = _put_unversioned_equilibrium_cache_row(db_path, tag="pre-stamp-legacy")
+
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    assert "payload_codec_version" not in columns
+
+    dry_run = _run_reduced_real_prune(capsys, db_path)
+    assert dry_run["rows_by_artifact"] == {
+        "freeze_gate_curve": 1,
+        "equilibrium_post_record": 1,
+    }
+    assert dry_run["matched_by_artifact"] == {
+        "freeze_gate_curve": 1,
+        "equilibrium_post_record": 1,
+    }
+    assert dry_run["deleted_by_artifact"] == {
+        "freeze_gate_curve": 0,
+        "equilibrium_post_record": 0,
+    }
+
+    applied = _run_reduced_real_prune(capsys, db_path, "--apply")
+    assert applied["deleted_by_artifact"] == {
+        "freeze_gate_curve": 1,
+        "equilibrium_post_record": 1,
+    }
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        remaining = {
+            str(row["key_hash"]): str(row["artifact"])
+            for row in conn.execute(
+                f"SELECT key_hash, artifact FROM {PT1_EQUILIBRIUM_TABLE}"
+            )
+        }
+    assert remaining == {unversioned_key_hash: "equilibrium_result"}
+
+    store = PT1PersistentEquilibriumStore(db_path)
+    entry = store.get(
+        artifact="equilibrium_result",
+        key=unversioned_key,
+        key_bytes=unversioned_key_bytes,
+        key_hash=unversioned_key_hash,
+    )
+    assert entry is not None
+    assert entry["payload"] == unversioned_payload
+
+
+def test_reduced_real_prune_reports_delete_when_vacuum_fails_and_retries(
+    tmp_path: Path,
+    capsys,
+    monkeypatch,
+) -> None:
+    db_path = tmp_path / "reduced-real-vacuum-retry.sqlite"
+    _put_cache_row(db_path, tag="vacuum-retry")
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = NULL"
+        )
+
+    real_vacuum = rrd._vacuum_pt1_cache
+    vacuum_calls = 0
+
+    def fail_once(connection) -> None:
+        nonlocal vacuum_calls
+        vacuum_calls += 1
+        if vacuum_calls == 1:
+            raise sqlite3.OperationalError("disk full")
+        real_vacuum(connection)
+
+    monkeypatch.setattr(rrd, "_vacuum_pt1_cache", fail_once)
+
+    assert prune_reduced_real_cache_main([str(db_path), "--apply"]) == 1
+    failed_output = capsys.readouterr()
+    failed_summary = json.loads(failed_output.out)
+    assert failed_summary["deleted_by_artifact"]["freeze_gate_curve"] == 1
+    assert "deleted 1, vacuum failed: OperationalError: disk full" in (
+        failed_output.err
+    )
+    assert payload_count(db_path) == 0
+
+    assert prune_reduced_real_cache_main([str(db_path), "--apply"]) == 0
+    retry_summary = json.loads(capsys.readouterr().out)
+    assert vacuum_calls == 2
+    assert retry_summary["deleted_by_artifact"] == {
+        "freeze_gate_curve": 0,
+        "equilibrium_post_record": 0,
+    }
+    assert retry_summary["vacuumed"] is True
+
+
+def test_reduced_real_prune_dry_run_reads_one_snapshot(
+    tmp_path: Path,
+    monkeypatch,
+) -> None:
+    db_path = tmp_path / "reduced-real-read-snapshot.sqlite"
+    _put_cache_row(db_path, tag="read-snapshot")
+    real_connect = sqlite3.connect
+    read_transaction_states: list[bool] = []
+
+    class TrackingConnection(sqlite3.Connection):
+        def execute(self, sql, parameters=()):
+            if sql.lstrip().upper().startswith(("SELECT", "PRAGMA")):
+                read_transaction_states.append(self.in_transaction)
+            return super().execute(sql, parameters)
+
+    def tracking_connect(*args, **kwargs):
+        return real_connect(*args, factory=TrackingConnection, **kwargs)
+
+    monkeypatch.setattr(rrd.sqlite3, "connect", tracking_connect)
+
+    result = rrd._prune_pt1_payload_codec_rows(db_path)
+
+    assert result["dry_run"] is True
+    assert read_transaction_states
+    assert all(read_transaction_states)
+
+
+def test_reduced_real_prune_dry_run_does_not_checkpoint_leftover_wal(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "reduced-real-leftover-wal.sqlite"
+    _put_cache_row(db_path, tag="leftover-wal")
+
+    connection = sqlite3.connect(db_path)
+    assert connection.execute("PRAGMA journal_mode=WAL").fetchone()[0] == "wal"
+    connection.execute("PRAGMA wal_autocheckpoint=0")
+    connection.execute(
+        f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+        "SET payload_codec_version = NULL"
+    )
+    connection.commit()
+
+    wal_path = Path(f"{db_path}-wal")
+    shm_path = Path(f"{db_path}-shm")
+    database_before = db_path.read_bytes()
+    wal_before = wal_path.read_bytes()
+    shm_before = shm_path.read_bytes()
+    connection.close()
+
+    # Recreate a committed WAL state after the last connection closes, so the
+    # dry-run tool is the only connection that opens this database.
+    db_path.write_bytes(database_before)
+    wal_path.write_bytes(wal_before)
+    shm_path.write_bytes(shm_before)
+    assert wal_path.exists()
+
+    result = rrd._prune_pt1_payload_codec_rows(db_path)
+
+    assert result["matched_by_artifact"]["freeze_gate_curve"] == 1
+    assert db_path.read_bytes() == database_before
+    assert wal_path.read_bytes() == wal_before
+
+
+def test_reduced_real_prune_matches_admission_for_real_codec_stamp(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "reduced-real-real-codec-stamp.sqlite"
+    artifact = "equilibrium_post_record"
+    current_version = rrd._payload_codec_version(artifact)
+    assert current_version is not None
+    replay_key, replay_payload = _replayable_equilibrium_payload()
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "(artifact TEXT, payload_codec_version REAL)"
+        )
+        conn.execute(
+            f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} VALUES (?, ?)",
+            (artifact, float(current_version)),
+        )
+        storage_type = conn.execute(
+            f"SELECT typeof(payload_codec_version) "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} WHERE artifact = ?",
+            (artifact,),
+        ).fetchone()[0]
+    assert storage_type == "real"
+    assert rrd._decode_payload_for_admission(
+        artifact,
+        replay_payload,
+        payload_codec_version=current_version,
+        keys=(replay_key,),
+    ) is not None
+    assert rrd._decode_payload_for_admission(
+        artifact,
+        replay_payload,
+        payload_codec_version=float(current_version),
+        keys=(replay_key,),
+    ) is None
+
+    dry_run = rrd._prune_pt1_payload_codec_rows(db_path)
+    assert dry_run["matched_by_artifact"][artifact] == 1
+
+    applied = rrd._prune_pt1_payload_codec_rows(db_path, apply=True)
+    assert applied["deleted_by_artifact"][artifact] == 1
+    with sqlite3.connect(db_path) as conn:
+        assert conn.execute(
+            f"SELECT count(*) FROM {PT1_EQUILIBRIUM_TABLE} WHERE artifact = ?",
+            (artifact,),
+        ).fetchone()[0] == 0
 
 
 def _put_internal_analytical_cache_row(db_path: Path) -> None:

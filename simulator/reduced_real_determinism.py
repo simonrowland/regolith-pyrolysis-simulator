@@ -151,6 +151,10 @@ GATE_CURVE_IDENTITY_NOTICE_KEYS = tuple(
 GATE_CURVE_DOMAIN_KEYS = ('authority', 'certified_band')
 PT0_GATE_CURVE_CODEC_VERSION = 3
 PT1_EQUILIBRIUM_PAYLOAD_CODEC_VERSION = 2
+_PAYLOAD_CODEC_VERSION_BY_ARTIFACT = {
+    "freeze_gate_curve": PT0_GATE_CURVE_CODEC_VERSION,
+    "equilibrium_post_record": PT1_EQUILIBRIUM_PAYLOAD_CODEC_VERSION,
+}
 _EQUILIBRIUM_RESULT_FIELD_TYPES = get_type_hints(EquilibriumResult)
 _EQUILIBRIUM_RESULT_FIELDS_OMITTED_WHEN_NONE = frozenset(
     {"requested_fO2_log", "printed_fO2_echo_log"}
@@ -328,11 +332,124 @@ _SOURCE_MODULE_PATTERNS = (
 
 
 def _payload_codec_version(artifact: str) -> int | None:
-    if artifact == "freeze_gate_curve":
-        return PT0_GATE_CURVE_CODEC_VERSION
-    if artifact == "equilibrium_post_record":
-        return PT1_EQUILIBRIUM_PAYLOAD_CODEC_VERSION
-    return None
+    return _PAYLOAD_CODEC_VERSION_BY_ARTIFACT.get(artifact)
+
+
+def _sqlite_readonly_uri(path: Path) -> str:
+    return f"{path.resolve().as_uri()}?mode=ro"
+
+
+def _vacuum_pt1_cache(connection: sqlite3.Connection) -> None:
+    connection.execute("VACUUM")
+
+
+def _prune_pt1_payload_codec_rows(
+    db_path: str | Path,
+    *,
+    apply: bool = False,
+) -> dict[str, Any]:
+    """Report or delete PT-1 rows with absent or superseded payload codecs."""
+
+    path = Path(db_path).expanduser()
+    if not path.is_file():
+        raise FileNotFoundError(str(path))
+
+    connection_path = str(path)
+    connect_options: dict[str, Any] = {}
+    if not apply:
+        connection_path = _sqlite_readonly_uri(path)
+        connect_options["uri"] = True
+    connection = sqlite3.connect(
+        connection_path,
+        timeout=DEFAULT_SHARD_BUSY_TIMEOUT_MS / 1000,
+        **connect_options,
+    )
+    try:
+        connection.execute("BEGIN IMMEDIATE" if apply else "BEGIN")
+
+        table_exists = connection.execute(
+            "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
+            (PT1_EQUILIBRIUM_TABLE,),
+        ).fetchone()
+        if table_exists is None:
+            raise ValueError(f"not a PT-1 reduced-real cache: {path}")
+
+        columns = {
+            str(row[1])
+            for row in connection.execute(
+                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+        artifacts = tuple(_PAYLOAD_CODEC_VERSION_BY_ARTIFACT)
+        rows_by_artifact = {artifact: 0 for artifact in artifacts}
+        matched_by_artifact = {artifact: 0 for artifact in artifacts}
+        deleted_by_artifact = {artifact: 0 for artifact in artifacts}
+        vacuum_error = None
+        artifact_parameters = ", ".join("?" for _ in artifacts)
+        for artifact, count in connection.execute(
+            f"SELECT artifact, count(*) FROM {PT1_EQUILIBRIUM_TABLE} "
+            f"WHERE artifact IN ({artifact_parameters}) GROUP BY artifact",
+            artifacts,
+        ):
+            rows_by_artifact[str(artifact)] = int(count)
+
+        codec_version_column = (
+            "payload_codec_version" if "payload_codec_version" in columns else "NULL"
+        )
+        candidate_rows = connection.execute(
+            f"SELECT rowid, artifact, {codec_version_column} "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} "
+            f"WHERE artifact IN ({artifact_parameters})",
+            artifacts,
+        ).fetchall()
+        stale_rowids_by_artifact = {artifact: [] for artifact in artifacts}
+        for rowid, artifact_value, payload_codec_version in candidate_rows:
+            artifact = str(artifact_value)
+            if not _pt1_payload_codec_stamp_is_current(
+                artifact, payload_codec_version
+            ):
+                stale_rowids_by_artifact[artifact].append(int(rowid))
+
+        for artifact in artifacts:
+            stale_rowids = stale_rowids_by_artifact[artifact]
+            matched_by_artifact[artifact] = len(stale_rowids)
+            if apply and stale_rowids:
+                changes_before = connection.total_changes
+                connection.executemany(
+                    f"DELETE FROM {PT1_EQUILIBRIUM_TABLE} WHERE rowid = ?",
+                    [(rowid,) for rowid in stale_rowids],
+                )
+                deleted_by_artifact[artifact] = (
+                    connection.total_changes - changes_before
+                )
+
+        if apply:
+            connection.commit()
+            try:
+                # The connection sees existing WAL/SHM sidecars; SQLite manages
+                # them through commit, VACUUM, and close. Always vacuum on
+                # apply so a retry can finish compaction after a prior failure.
+                _vacuum_pt1_cache(connection)
+            except sqlite3.Error as exc:
+                vacuum_error = f"{type(exc).__name__}: {exc}"
+        else:
+            connection.commit()
+    except BaseException:
+        if connection.in_transaction:
+            connection.rollback()
+        raise
+    finally:
+        connection.close()
+
+    return {
+        "apply": bool(apply),
+        "dry_run": not apply,
+        "rows_by_artifact": rows_by_artifact,
+        "matched_by_artifact": matched_by_artifact,
+        "deleted_by_artifact": deleted_by_artifact,
+        "vacuumed": bool(apply and vacuum_error is None),
+        "vacuum_error": vacuum_error,
+    }
 
 
 def _payload_codec_stamp_matches(
@@ -433,7 +550,7 @@ def _admission_rejection(
     artifact: str,
     payload: Any,
     *,
-    payload_codec_version: int | None = None,
+    payload_codec_version: Any = None,
     keys: Sequence[Mapping[str, Any]] = (),
     interpolation_synthesized: bool = False,
 ) -> str | None:
@@ -5360,15 +5477,11 @@ class PT1PersistentEquilibriumStore:
                 self.read_only_base_db_path,
             )
             return
-        uri = self._sqlite_readonly_uri(self.read_only_base_db_path)
+        uri = _sqlite_readonly_uri(self.read_only_base_db_path)
         conn.execute(
             f"ATTACH DATABASE ? AS {PT1_READ_ONLY_BASE_ALIAS}",
             (uri,),
         )
-
-    @staticmethod
-    def _sqlite_readonly_uri(path: Path) -> str:
-        return f"{path.resolve().as_uri()}?mode=ro"
 
     def _read_only_equilibrium_table(self, conn: sqlite3.Connection) -> str | None:
         alias = PT1_READ_ONLY_BASE_ALIAS
@@ -5833,7 +5946,7 @@ def _copy_pt1_equilibrium_rows(
         source_summaries: list[dict[str, Any]] = []
 
         for source_path in sources:
-            source_uri = f"{source_path.resolve().as_uri()}?mode=ro"
+            source_uri = _sqlite_readonly_uri(source_path)
             source_conn = sqlite3.connect(source_uri, uri=True)
             source_conn.row_factory = sqlite3.Row
             try:
