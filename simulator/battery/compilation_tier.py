@@ -33,10 +33,9 @@ from typing import Callable, Iterable, Literal, Mapping, NamedTuple, Sequence
 
 from simulator.battery.decimal_tokens import decimal_token
 from simulator.battery.source_declarations import (
-    B1259_SOURCE_ID,
-    B1452_SOURCE_ID,
     B677_SOURCE_ID,
     SOURCE_DECLARATIONS,
+    source_rule_enabled,
 )
 from simulator.battery.enums import (
     EQUILIBRIUM_FIT_QUANTITIES,
@@ -1282,39 +1281,20 @@ def _definitional_reference_species(
 ) -> Species | None:
     """The source's elemental reference species at this temperature.
 
-    B1259 names its own species per temperature. B1452 stamps ``reference``
-    on the crystal (or returns the diatomic gas); the caller resolves that
-    stamp. Bulletin 677 calls ``_b677_formation_reactant``, the owner that
-    reads its printed element tables (and the diatomic gas for S, Se, and Te
-    compounds). When that owner names no species, and for every other source,
-    the species is the JANAF (ref) table. Compilation formation rows ask for
-    it at the source's cited pressure. ``None`` means the owner does not name
-    one species. A ``stated_default_janaf`` notice is not an input.
+    A source declaration may supply its resolver. Its handled flag preserves
+    the distinction between a source schedule that cannot resolve an element
+    and one that delegates to the JANAF (ref) fallback.
     """
 
-    if source_id == B1259_SOURCE_ID:
-        from simulator.battery.generators.usgs_b1259 import (
-            _element_reference_species as b1259_reference_species,
+    resolver_rule = SOURCE_DECLARATIONS.get(source_id or "", {}).get(
+        "element_reference_resolver"
+    )
+    if resolver_rule is not None:
+        handled, species = resolver_rule.value(
+            element, temperature_K, product_formula
         )
-
-        found = b1259_reference_species(element, temperature_K)
-        return None if found is None else found[0]
-    if source_id == B1452_SOURCE_ID:
-        from simulator.battery.generators.usgs_b1452 import (
-            _element_reference_species as b1452_reference_species,
-        )
-
-        return b1452_reference_species(element)
-    if source_id == B677_SOURCE_ID:
-        from simulator.battery.migrate import _b677_formation_reactant
-
-        reactant = _b677_formation_reactant(
-            element, product_formula or element, temperature_K
-        )
-        if reactant is not None and (reactant.unresolved or reactant.species is None):
-            return None
-        if reactant is not None and reactant.species is not None:
-            return reactant.species
+        if handled:
+            return species
     from simulator.battery.generators.janaf import _element_reference_state
     from simulator.battery.migrate import (
         _COMPILATION_FORMATION_SOURCES,
@@ -5013,7 +4993,8 @@ def predict_thermo_attempt(
             origin=origin,
             source_table_id=(
                 locator.table
-                if locator is not None and observation.source_id == "nist-janaf-4th"
+                if locator is not None
+                and source_rule_enabled(observation.source_id, "nasa_cea_table_id")
                 else None
             ),
         )

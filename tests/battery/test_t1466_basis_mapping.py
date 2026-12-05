@@ -14,6 +14,8 @@ from decimal import Decimal
 from fractions import Fraction
 from pathlib import Path
 
+import pytest
+
 from simulator.battery.compilation_tier import (
     _iter_compilation_series_cells,
     predict_thermo_attempt,
@@ -666,6 +668,44 @@ def test_b677_sodium_formation_uses_the_printed_element_table() -> None:
     # JANAF at this bulletin's 1 atm has already boiled sodium (about 1172.07 K).
     janaf = _element_reference_state("Na", Decimal("1173"), atm_to_pa(1))
     assert janaf.species.value.phase.value is Phase.G
+
+
+def test_b677_reactant_resolver_mutation_breaks_the_source_basis_pin(
+    monkeypatch,
+) -> None:
+    from simulator.battery import migrate as migrate_module
+
+    def assert_printed_b677_basis(formed) -> None:
+        assert formed is not None
+        assert formed.stated_default is False
+        terms = {
+            (term.species.formula, term.species.phase.value, term.coefficient)
+            for term in formed.reaction.value.terms
+        }
+        assert ("Na", Phase.L, Fraction(-2)) in terms
+
+    expected = compilation_formation_at_temperature(
+        B677,
+        "Na2O",
+        make_species("Na2O", State.of(Phase.CR)),
+        Decimal("1173"),
+    )
+    assert_printed_b677_basis(expected)
+
+    with monkeypatch.context() as mutation:
+        mutation.setattr(
+            migrate_module,
+            "_b677_formation_reactant",
+            lambda *_args, **_kwargs: None,
+        )
+        mutated = compilation_formation_at_temperature(
+            B677,
+            "Na2O",
+            make_species("Na2O", State.of(Phase.CR)),
+            Decimal("1173"),
+        )
+    with pytest.raises(AssertionError):
+        assert_printed_b677_basis(mutated)
 
 
 def test_defaulted_b689_row_flags_the_stated_janaf_schedule() -> None:

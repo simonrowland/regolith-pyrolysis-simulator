@@ -88,9 +88,13 @@ from simulator.battery.decimal_tokens import decimal_token as _dec_str
 from simulator.battery import schema_gap as sg
 from simulator.battery.source_declarations import (
     B677_SOURCE_ID,
+    B689_SOURCE_ID as _B689_SOURCE_ID,
+    B696_SOURCE_ID as _B696_SOURCE_ID,
     B2131_SOURCE_ID as _B2131_SOURCE_ID,
     KEMS_137_SOURCE_ID as _KEMS_137_SOURCE_ID,
     SOURCE_DECLARATIONS,
+    compilation_formation_basis_reason,
+    compilation_formation_pressure,
 )
 from simulator.source_ids import SOSSI_FEGLEY_SOURCE_ID
 from simulator.battery.oxygen_identity import (
@@ -25037,17 +25041,6 @@ _B677_GAS_BASIS_REASON = (
     "increment between T and 298.15 K. Table units are cal/mol·K and kcal/mol "
     "of the substance, not per mole of O2."
 )
-_B677_FORMATION_BASIS_REASON = (
-    "pankratz-1984-usbm-b677-p001-p040.md:175-179 prints Δ as formation from "
-    "the elements in their standard stable states; the MgO(c) example is "
-    "Mg(c)+0.5 O2(g)=MgO(c), one mole of MgO, not per mole of O2. :677 the "
-    "standard state is the pure stable element or compound at 1 atm, and for "
-    "gases an ideally behaving gas at 1 atm. :130 1 atm = 101325 pascals; "
-    ":137 mol = gram formula weight. The element phase changes with temperature "
-    "and the extracted table prints only the product. Where this bulletin prints "
-    "an element table, that table supplies the reference phase at T; otherwise "
-    "the phase is the Chase 1998 schedule at 1 atm."
-)
 # Kelley, K. K., and King, E. G., 1961, Contributions to the data on
 # theoretical metallurgy, XIV, USBM Bulletin 592.
 _B592_CP_BASIS_REASON = (
@@ -25088,40 +25081,6 @@ _NBS_1981_GAS_ENTROPY_PRESSURE_REASON = (
 _B2131_GAS_ENTROPY_PRESSURE_REASON = (
     "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:340-341 prints "
     "the reference pressure adopted for these tables as 1 bar (100000 Pa)."
-)
-# Robie, R. A., and Hemingway, B. S., 1995, Thermodynamic properties of
-# minerals and related substances, USGS Bulletin 2131. pdftotext-layout.txt.
-_B2131_FORMATION_BASIS_REASON = (
-    "robie-hemingway-1995-usgs-b2131 pdftotext-layout.txt:167-169 prints mol "
-    "as identical with the gram formula weight. :170-171 prints "
-    "\"One bar = 1OS Pascals\" and the standard atmosphere equal to "
-    "101325 Pascals. :187-188 the Gibbs energy of formation from the elements "
-    "in their reference states is in J per mol, and Kr is the equilibrium "
-    "constant of formation. :313-315 the reference states for ΔfG and log Kr "
-    "are the elements in their standard states at 1 bar. "
-    "pdftotext-layout.txt:340-341 prints the reference pressure adopted for "
-    "these tables as 1 bar, that is 1OS Pascals. "
-    "The table prints no element reference-state schedule, so the reference "
-    "phase at T is the Chase 1998 schedule at the cited 1 bar."
-)
-_B689_SOURCE_ID = "pankratz-1987-usbm-b689"
-_B696_SOURCE_ID = "pankratz-1994-usbm-b696"
-# Bulletin 689 headings name a formation equation and a combined element
-# phase (page-0003: "[Formation: Ag(c) + S(c,1) = AgS(g)]") and do not print
-# the temperature where that phase changes. The standard pressure is 1 atm,
-# the same standard state as Bulletin 677.
-_B689_FORMATION_BASIS_REASON = (
-    "pankratz-1987-usbm-b689 page-0003 source_heading_raw prints "
-    "[Formation: Ag(c) + S(c,1) = AgS(g)] with a combined element phase and "
-    "no transition temperature. The bulletin standard pressure is 1 atm = "
-    "101325 Pa. The element phase at T is the Chase 1998 schedule at that "
-    "pressure."
-)
-_B696_FORMATION_BASIS_REASON = (
-    "pankratz-1994-usbm-b696 monoxide tables follow the Bulletin 689 heading "
-    "and print a combined element phase with no transition temperature. "
-    "The standard pressure is 1 atm = 101325 Pa. The element phase at T is "
-    "the Chase 1998 schedule at that pressure."
 )
 _COMPILATION_FORMATION_QUANTITIES = frozenset(
     {Quantity.DELTA_FH, Quantity.DELTA_FG, Quantity.LOG10_KF}
@@ -25227,25 +25186,13 @@ class CompilationFormationWindow:
 
 
 def _compilation_cited_pressure_Pa(source_id: str) -> Decimal:
-    if source_id == _B2131_SOURCE_ID:
-        return bar_to_pa(1)
-    return atm_to_pa(1)
+    pressure_Pa, _pressure_basis = compilation_formation_pressure(source_id)
+    return pressure_Pa
 
 
 def _compilation_pressure_basis(source_id: str) -> str:
-    if source_id == _B2131_SOURCE_ID:
-        return f"1 bar = {PA_PER_BAR_DEC} Pa"
-    return f"1 atm = {PA_PER_ATM_DEC} Pa"
-
-
-def _formation_basis_reason(source_id: str) -> str:
-    if source_id == B677_SOURCE_ID:
-        return _B677_FORMATION_BASIS_REASON
-    if source_id == _B2131_SOURCE_ID:
-        return _B2131_FORMATION_BASIS_REASON
-    if source_id == _B689_SOURCE_ID:
-        return _B689_FORMATION_BASIS_REASON
-    return _B696_FORMATION_BASIS_REASON
+    pressure_Pa, pressure_basis = compilation_formation_pressure(source_id)
+    return f"{pressure_basis} = {pressure_Pa} Pa"
 
 
 def _b677_closed_formula(formula: str) -> str | None:
@@ -25628,9 +25575,12 @@ def compilation_formation_at_temperature(
     refusals: list[str] = []
     stated_default = False
     for element, amount in composition:
+        reactant_rule = SOURCE_DECLARATIONS.get(source_id, {}).get(
+            "formation_reactant_resolver"
+        )
         reactant = (
-            _b677_formation_reactant(element, formula, temperature)
-            if source_id == B677_SOURCE_ID
+            reactant_rule.value(element, formula, temperature)
+            if reactant_rule is not None
             else None
         )
         if reactant is not None and reactant.unresolved:
@@ -25786,7 +25736,7 @@ def compilation_formation_windows(
             key = ("unknown",)
         if not groups or groups[-1][0] != key:
             groups.append((key, formed))
-    reason = _formation_basis_reason(source_id)
+    reason = compilation_formation_basis_reason(source_id)
     per = _cited_state(PerBasis.MOL_SPECIES, reason)
     pressure_state = _cited_state(_compilation_cited_pressure_Pa(source_id), reason)
     temperatures = tuple(point[0] for point in points)
@@ -25913,9 +25863,12 @@ def _b2131_formation_basis(formula: str) -> dict[str, State]:
     """Formation columns are per mole of formula at the cited 1 bar."""
 
     del formula
+    reason = compilation_formation_basis_reason(_B2131_SOURCE_ID)
     return {
-        "per": _cited_state(PerBasis.MOL_SPECIES, _B2131_FORMATION_BASIS_REASON),
-        "standard_pressure_Pa": _cited_state(bar_to_pa(1), _B2131_FORMATION_BASIS_REASON),
+        "per": _cited_state(PerBasis.MOL_SPECIES, reason),
+        "standard_pressure_Pa": _cited_state(
+            _compilation_cited_pressure_Pa(_B2131_SOURCE_ID), reason
+        ),
     }
 
 
@@ -25923,9 +25876,12 @@ def _b677_formation_basis(formula: str) -> dict[str, State]:
     """Formation columns are per mole of formula at the cited 1 atm."""
 
     del formula
+    reason = compilation_formation_basis_reason(B677_SOURCE_ID)
     return {
-        "per": _cited_state(PerBasis.MOL_SPECIES, _B677_FORMATION_BASIS_REASON),
-        "standard_pressure_Pa": _cited_state(atm_to_pa(1), _B677_FORMATION_BASIS_REASON),
+        "per": _cited_state(PerBasis.MOL_SPECIES, reason),
+        "standard_pressure_Pa": _cited_state(
+            _compilation_cited_pressure_Pa(B677_SOURCE_ID), reason
+        ),
     }
 
 
