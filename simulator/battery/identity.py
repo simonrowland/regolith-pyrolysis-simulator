@@ -1478,6 +1478,10 @@ def _melt_activity_uncompared_axes(
         return frozenset()
 
     omitted: set[str] = set()
+    if any(identity.phase_role is not None for identity in identities):
+        # Preserve the source role for static-equilibrium admission without
+        # making it part of the thermodynamic activity comparison.
+        omitted.add("phase_role")
     if all(_composition_is_fixed_valence(identity) for identity in identities):
         omitted.add("fO2_Pa")
     pressure_is_nonfinite = any(

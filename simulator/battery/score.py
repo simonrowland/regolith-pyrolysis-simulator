@@ -19126,6 +19126,13 @@ def _compile_residual_with_lineage(
         and experiment.method.is_value
         and experiment.method.value is MethodToken.STATIC_EQUILIBRIUM
         and rail is not Rail.VAPOUR
+        and not (
+            rail is Rail.MELT_ACTIVITY
+            and quantity in MELT_ACTIVITY_QUANTITIES
+            and isinstance(identity, Identity)
+            and phase_token(identity.species) in {Phase.L, Phase.GLASS}
+            and _phase_role_value(identity, "phase_role") is not PhaseRole.METAL
+        )
     ):
         return _refused(
             RefusalReason.UNSUPPORTED,
