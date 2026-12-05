@@ -1508,19 +1508,31 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
     )
     assert ti_booking is not None
     assert ti_booking["wall_oxygen_debit_mol"] > 0.0
+    ti_condensed_mol = math.fsum(
+        float(leg.get("vapour_mol") or 0.0)
+        for leg in ti_booking["reaction_legs"]
+    )
+    ti_condensed_kg = ti_condensed_mol * resolve_species_formula(
+        "TiO", sim.species_formula_registry,
+    ).molar_mass_kg_per_mol()
     route = CondensationRouteResult(
         wall_route_species_order=("CrO2", "CrO3", "TiO"),
         remaining_by_species=dict(rates_kg_hr),
         wall_reaction_booking_by_species={"TiO": ti_booking},
     )
-    original_reserve = CondensationRouteResult.reserve_overhead_oxygen
+    original_reserve = CondensationRouteResult._reserve_overhead_oxygen
+    stale_plan_used = False
 
     def stale_batch_plan(result, available_mol, **kwargs):
-        return original_reserve(result, available_mol + 1.0, **kwargs)
+        nonlocal stale_plan_used
+        if not stale_plan_used:
+            stale_plan_used = True
+            return original_reserve(result, available_mol + 1.0, **kwargs)
+        return original_reserve(result, available_mol, **kwargs)
 
     monkeypatch.setattr(
         CondensationRouteResult,
-        "reserve_overhead_oxygen",
+        "_reserve_overhead_oxygen",
         stale_batch_plan,
     )
     monkeypatch.setattr(
@@ -1528,6 +1540,20 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
         "route",
         lambda _flux, _melt: route,
     )
+    original_dispatch = sim._dispatch_only
+    dispatch_outcomes = {}
+
+    def capture_dispatch(intent, *, control_inputs, **dispatch_context):
+        result = original_dispatch(
+            intent,
+            control_inputs=control_inputs,
+            **dispatch_context,
+        )
+        if intent is ChemistryIntent.CONDENSATION_ROUTE:
+            dispatch_outcomes[control_inputs["species"]] = result
+        return result
+
+    monkeypatch.setattr(sim, "_dispatch_only", capture_dispatch)
     live_before_cr3 = {}
     original_credit = sim._credit_evaporation_transition
 
@@ -1547,6 +1573,14 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
     sim._route_to_condensation(EvaporationFlux(
         species_kg_hr=rates_kg_hr,
     ))
+    sim.atom_ledger.load_external_mol(
+        _OVERHEAD,
+        {"TiO": ti_condensed_mol},
+        source="nonfinal evaporation consumer regression",
+        material_origin="reagent",
+    )
+    sim.atom_ledger.mark_amalgamated_pool(_OVERHEAD, ("Ti", "O"))
+    sim._dispatch_condensation_route("TiO", ti_condensed_kg, {}, route)
 
     transitions = sim.atom_ledger.transitions[transition_start:]
     by_name = {transition.name: transition for transition in transitions}
@@ -1555,10 +1589,35 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
     assert consumers[-1]["species"] == "TiO"
     assert consumers[-1]["consumer"] != "oxidative_evaporation"
     assert "evaporate_CrO3" in by_name
+    assert "condense_TiO" in by_name, (
+        (
+            dispatch_outcomes.get("TiO").status
+            if dispatch_outcomes.get("TiO") is not None else None,
+            getattr(
+                getattr(dispatch_outcomes.get("TiO"), "transition", None),
+                "name",
+                None,
+            ),
+            {
+                key: dispatch_outcomes["TiO"].diagnostic.get(key)
+                for key in (
+                    "reason",
+                    "reason_skipped",
+                    "credited_condensed_kg",
+                    "wall_reaction_booking",
+                    "flags",
+                )
+            } if dispatch_outcomes.get("TiO") is not None else None,
+        ),
+        route.overhead_o2_reservation,
+        sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0),
+    )
     actual_cr3_draw = _transition_o2_mol(
         by_name["evaporate_CrO3"], "debits",
     )
-    assert actual_cr3_draw == live_before_cr3["CrO3"]
+    actual_tio_draw = _transition_o2_mol(by_name["condense_TiO"], "debits")
+    assert 0.0 < actual_cr3_draw < live_before_cr3["CrO3"]
+    assert actual_tio_draw > 0.0
     cr3_consumer = next(
         row for row in consumers
         if row["consumer"] == "oxidative_evaporation"
@@ -1568,4 +1627,16 @@ def test_live_o2_clamp_runs_for_nonfinal_evaporation_consumer(
     assert reservation[
         "submitted_evaporation_o2_debit_mol_by_species"
     ]["CrO3"] == actual_cr3_draw
+    assert reservation[
+        "submitted_o2_debit_mol_by_species"
+    ]["TiO"] == actual_tio_draw
+    assert any(
+        flag.get("code") == "overhead_o2_supply_limited"
+        for flag in _transition_flags(by_name["condense_TiO"])
+    )
+    committed_o2_debits = math.fsum(
+        _transition_o2_mol(transition, "debits")
+        for transition in transitions
+    )
+    assert committed_o2_debits <= available_o2_mol
     assert sim.atom_ledger.mol_by_account(_OVERHEAD).get("O2", 0.0) >= 0.0

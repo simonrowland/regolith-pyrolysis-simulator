@@ -488,14 +488,28 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         if species_factor < 1.0 and has_booked_reaction_legs:
             # Evaporation has already scaled this source vapor lot when it is
             # listed in scaled_evaporation_species. The wall booking still
-            # carries the unscaled reaction extent, so scale its stoichiometric
-            # legs here without subtracting the unreacted vapor a second time.
+            # carries the unscaled reaction extent, so scale its products and
+            # vapor here without subtracting the unreacted vapor a second time.
+            # Positive O2 debits come from the reservation owner's reconstructed
+            # per-leg values; rebuilding them from raw debit * factor can differ
+            # by one ULP from the amount that the batch draw actually reserved.
+            reserved_wall_debit_by_leg = {
+                int(row["booking_leg_index"]): float(
+                    row.get("reserved_mol") or 0.0
+                )
+                for row in consumers_with_reservation
+                if row.get("species") == species
+                and row.get("booking_leg_index") is not None
+            }
             try:
                 booking, unreacted_booking_vapor = (
                     self._scale_wall_booking_for_o2_limited_chain(
                         booking,
                         species_factor,
                         whole_chain=source_vapor_already_scaled,
+                        reserved_debit_mol_by_leg=(
+                            reserved_wall_debit_by_leg
+                        ),
                     )
                 )
             except ValueError as exc:
@@ -1284,7 +1298,8 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         booking: Mapping[str, Any],
         factor: float,
         *,
-        whole_chain: bool = True,
+        whole_chain: bool,
+        reserved_debit_mol_by_leg: Mapping[int, float],
     ) -> tuple[dict[str, Any], dict[str, Any]]:
         """Scale oxygen-consuming legs or their linked vapor chain.
 
@@ -1297,7 +1312,9 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         O2; f is dimensionless. A condensation sibling with zero O2 debit
         keeps its own extent, while an upstream oxidative evaporation draw
         scales the whole linked vapor lot. At f=0, limited legs vanish; at
-        f=1, all legs retain their booked extent.
+        f=1, all legs retain their booked extent. For positive O2 debits, the
+        reservation's reconstructed per-leg mol value is authoritative; only
+        products, vapor, and credits are scaled here from the common extent.
         """
 
         raw_legs = booking.get("reaction_legs") or ()
@@ -1313,7 +1330,7 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
         wall_original_mol_by_account: dict[str, float] = {}
         wall_scaled_mol_by_account: dict[str, float] = {}
 
-        for raw_leg in raw_legs:
+        for leg_index, raw_leg in enumerate(raw_legs):
             if not isinstance(raw_leg, Mapping):
                 raise ValueError("O2 booking reaction leg is not a mapping")
             leg = dict(raw_leg)
@@ -1349,7 +1366,15 @@ class BuiltinCondensationRouteProvider(ChemistryProvider):
                 str(product): float(mol) * leg_factor
                 for product, mol in products.items()
             }
-            oxygen_debit *= leg_factor
+            if oxygen_debit > 0.0:
+                try:
+                    oxygen_debit = float(
+                        reserved_debit_mol_by_leg[leg_index]
+                    )
+                except (KeyError, TypeError, ValueError) as exc:
+                    raise ValueError(
+                        f"missing reserved O2 debit for wall leg {leg_index}"
+                    ) from exc
             oxygen_credit *= leg_factor
             leg["products_mol"] = products
             leg["oxygen_debit_mol"] = oxygen_debit

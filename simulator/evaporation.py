@@ -5872,6 +5872,41 @@ class EvaporationMixin:
                 evaporation_rates_for_reservation[species] = rate
         evaporation_o2_debit_mol_hr_by_species: dict[str, float] = {}
         evaporation_o2_credit_mol_hr_by_species: dict[str, float] = {}
+
+        def projected_evaporation_o2_debit_credit(
+            species: str, rate_kg_hr: float,
+        ) -> tuple[float, float]:
+            if rate_kg_hr == 0.0:
+                return 0.0, 0.0
+            stoich = stoich_by_species.get(species)
+            if not isinstance(stoich, Mapping):
+                raise EvaporationFluxRefusal(
+                    "missing_evaporation_stoich_for_o2_reservation",
+                    {"species": species},
+                )
+            debits: dict[str, float] = {}
+            credits: dict[str, float] = {}
+            self._project_evaporation_overhead_source_mol_hr(
+                {species: rate_kg_hr},
+                {species: stoich},
+                o2_debit_mol_hr_by_species=debits,
+                o2_credit_mol_hr_by_species=credits,
+            )
+            return (
+                float(debits.get(species, 0.0) or 0.0),
+                float(credits.get(species, 0.0) or 0.0),
+            )
+
+        def evaporation_o2_debit_credit_at_extent(
+            species: str, extent: float,
+        ) -> tuple[float, float]:
+            raw_rate = float(
+                evaporation_rates_for_reservation.get(species, 0.0) or 0.0
+            )
+            return projected_evaporation_o2_debit_credit(
+                species, raw_rate * extent,
+            )
+
         self._project_evaporation_overhead_source_mol_hr(
             evaporation_rates_for_reservation,
             stoich_by_species,
@@ -5927,7 +5962,6 @@ class EvaporationMixin:
         committed_species_kg_hr: dict[str, float] = {}
         evaporation_transitions = {}
         residual_species_kg_hr: dict[str, float] = {}
-        scaled_evaporation_draws: dict[str, dict[str, Any]] = {}
 
         def scale_routed_species(species: str, extent: float) -> None:
             if species in route_result.remaining_by_species:
@@ -5957,159 +5991,98 @@ class EvaporationMixin:
             *,
             transition_flags: tuple[Mapping[str, Any], ...] = (),
         ) -> None:
+            nonlocal reservation, factor
             if species not in evap_flux.species_kg_hr:
                 return
-            if (
-                species in scaled_evaporation_draws
-                and not scaled_evaporation_draws[species].get("applied")
-            ):
-                consumer = scaled_evaporation_draws[species]["consumer"]
-                raw_debit = float(consumer["demanded_mol"])
-                raw_rate = float(
-                    evaporation_rates_for_reservation.get(species, 0.0)
-                    or 0.0
+            raw_rate = float(
+                evaporation_rates_for_reservation.get(species, 0.0) or 0.0
+            )
+            if raw_rate > 0.0:
+                raw_debit, raw_credit = (
+                    projected_evaporation_o2_debit_credit(species, raw_rate)
                 )
-                live_balance = float(
-                    self.atom_ledger.mol_by_account(
-                        "process.overhead_gas"
-                    ).get("O2", 0.0)
-                    or 0.0
-                )
-                if not math.isfinite(live_balance) or live_balance < 0.0:
-                    raise EvaporationFluxRefusal(
-                        "invalid_overhead_o2_balance",
-                        {
-                            **reservation,
-                            "available_mol": live_balance,
-                        },
+                if raw_debit > raw_credit:
+                    live_balance = float(
+                        self.atom_ledger.mol_by_account(
+                            "process.overhead_gas"
+                        ).get("O2", 0.0)
+                        or 0.0
                     )
-                requested_debit = raw_debit * factor
-                planned_rate = raw_rate * factor
-
-                def projected_debit(rate: float) -> float:
-                    projected: dict[str, float] = {}
-                    self._project_evaporation_overhead_source_mol_hr(
-                        {species: rate},
-                        {species: stoich_by_species[species]},
-                        o2_debit_mol_hr_by_species=projected,
-                    )
-                    return float(projected.get(species, 0.0) or 0.0)
-
-                if (
-                    raw_debit > 0.0
-                    and raw_rate > 0.0
-                    and (
-                        requested_debit >= live_balance
-                        or projected_debit(planned_rate) > live_balance
-                    )
-                ):
-                    # Premise: earlier committed transitions can leave a
-                    # running balance that differs by an ULP from A minus
-                    # separately rounded reservations. Algebra: mol O2 ×
-                    # kg O2/mol O2 ÷ (kg O2/kg vapor) gives kg vapor; the
-                    # production projection maps that rate back to mol O2.
-                    # Use the live balance as the final draw and step down
-                    # only if that same projection rounds above it.
-                    exact_rate = min(
-                        planned_rate,
-                        raw_rate * (live_balance / raw_debit),
-                    )
-
-                    actual_debit = projected_debit(exact_rate)
-                    # Four rate ULPs cover equivalent arithmetic orderings;
-                    # a larger projection mismatch is not roundoff we can
-                    # safely reconcile against this reservation.
-                    for _ in range(4):
-                        if actual_debit <= live_balance or exact_rate <= 0.0:
-                            break
-                        exact_rate = math.nextafter(exact_rate, 0.0)
-                        actual_debit = projected_debit(exact_rate)
-                    if actual_debit > live_balance:
+                    if not math.isfinite(live_balance) or live_balance < 0.0:
                         raise EvaporationFluxRefusal(
-                            "overhead_o2_projection_roundoff_exceeded",
-                            {
-                                **reservation,
-                                "species": species,
-                                "available_mol": live_balance,
-                                "projected_debit_mol": actual_debit,
-                                "rate_ulps_adjusted": 4,
-                            },
+                            "invalid_overhead_o2_balance",
+                            {**reservation, "available_mol": live_balance},
                         )
-                    if actual_debit < live_balance:
-                        next_rate = math.nextafter(exact_rate, math.inf)
-                        next_debit = projected_debit(next_rate)
-                        if next_debit <= live_balance:
-                            exact_rate = next_rate
-                            actual_debit = next_debit
-
-                    relative_extent = (
-                        exact_rate / planned_rate
-                        if planned_rate > 0.0 else 0.0
+                    reserve_route = getattr(
+                        route_result, "_reserve_overhead_oxygen", None,
                     )
-                    scale_routed_species(species, relative_extent)
-                    booking_by_species = getattr(
-                        route_result, "wall_reaction_booking_by_species", None,
-                    )
-                    booking = (
-                        booking_by_species.get(species)
-                        if isinstance(booking_by_species, dict) else None
-                    )
-                    if isinstance(booking, Mapping) and relative_extent != 1.0:
-                        route_provider = self._chem_registry.authoritative_for(
-                            ChemistryIntent.CONDENSATION_ROUTE
+                    if not callable(reserve_route):
+                        raise EvaporationFluxRefusal(
+                            "overhead_o2_reservation_unavailable", reservation,
                         )
-                        booking, _ = (
-                            route_provider._scale_wall_booking_for_o2_limited_chain(
-                                booking,
-                                relative_extent,
-                                whole_chain=True,
+                    reserve_order = (
+                        (species,)
+                        if isinstance(
+                            getattr(route_result, "overhead_o2_reservation", None),
+                            Mapping,
+                        )
+                        else species_order
+                    )
+                    reservation = reserve_route(
+                        live_balance,
+                        species_order=reserve_order,
+                        evaporation_o2_debit_mol_by_species=(
+                            evaporation_o2_debit_mol_hr_by_species
+                        ),
+                        evaporation_o2_credit_mol_by_species=(
+                            evaporation_o2_credit_mol_hr_by_species
+                        ),
+                        condensation_o2_credit_mol_by_species=(
+                            condensation_o2_credit_mol_by_species
+                        ),
+                        _evaporation_o2_debit_credit_at_extent=(
+                            evaporation_o2_debit_credit_at_extent
+                        ),
+                    )
+                    if reservation.get("status") != "ok":
+                        raise EvaporationFluxRefusal(
+                            str(
+                                reservation.get("reason")
+                                or "invalid_overhead_o2_reservation"
+                            ),
+                            reservation,
+                        )
+                    factor = float(reservation.get("f", factor))
+                    if not math.isfinite(factor) or not 0.0 <= factor <= 1.0:
+                        raise EvaporationFluxRefusal(
+                            "invalid_overhead_o2_reservation_factor",
+                            reservation,
+                        )
+                    exact_rate = raw_rate * factor
+                    if exact_rate < rate_kg_hr:
+                        relative_extent = (
+                            exact_rate / rate_kg_hr
+                            if rate_kg_hr > 0.0 else 0.0
+                        )
+                        scale_routed_species(species, relative_extent)
+                        debit_species_kg_hr[species] *= relative_extent
+                        planned_residual_species_kg_hr[species] = exact_rate
+                        residual_species_kg_hr[species] = exact_rate
+                        rate_kg_hr = exact_rate
+                    o2_supply_flag = reservation.get("o2_supply_flag")
+                    if factor < 1.0:
+                        if not isinstance(o2_supply_flag, Mapping):
+                            raise EvaporationFluxRefusal(
+                                "missing_overhead_o2_supply_flag", reservation,
                             )
-                        )
-                        booking_by_species[species] = booking
-                    debit_species_kg_hr[species] *= relative_extent
-                    planned_residual_species_kg_hr[species] = exact_rate
-                    residual_species_kg_hr[species] = exact_rate
-                    rate_kg_hr = exact_rate
-
-                    for reserved_consumer in reservation.get("consumers", ()):
-                        if reserved_consumer.get("species") != species:
-                            continue
-                        if reserved_consumer.get("consumer") == "oxidative_evaporation":
-                            reserved_consumer["reserved_mol"] = actual_debit
-                        else:
-                            reserved_consumer["reserved_mol"] = (
-                                float(reserved_consumer["demanded_mol"])
-                                * factor
-                                * relative_extent
+                        transition_flags = tuple(
+                            flag for flag in transition_flags
+                            if not (
+                                isinstance(flag, Mapping)
+                                and flag.get("code")
+                                == "overhead_o2_supply_limited"
                             )
-                    submitted_evaporation = reservation.get(
-                        "submitted_evaporation_o2_debit_mol_by_species",
-                    )
-                    if isinstance(submitted_evaporation, dict):
-                        submitted_evaporation[species] = actual_debit
-                    submitted_route = reservation.get(
-                        "submitted_o2_debit_mol_by_species",
-                    )
-                    if isinstance(submitted_route, dict):
-                        submitted_route[species] = float(
-                            submitted_route.get(species, 0.0) or 0.0
-                        ) * relative_extent
-                    supply_flag = reservation.get("o2_supply_flag")
-                    if isinstance(supply_flag, dict):
-                        for flagged_consumer in supply_flag.get(
-                            "consumers", (),
-                        ):
-                            if flagged_consumer.get("species") != species:
-                                continue
-                            if flagged_consumer.get("consumer") == "oxidative_evaporation":
-                                flagged_consumer["reserved_mol"] = actual_debit
-                            else:
-                                flagged_consumer["reserved_mol"] = (
-                                    float(flagged_consumer["demanded_mol"])
-                                    * factor
-                                    * relative_extent
-                                )
-                scaled_evaporation_draws[species]["applied"] = True
+                        ) + (dict(o2_supply_flag),)
             overhead_before_kg = float(
                 self.atom_ledger.kg_by_account('process.overhead_gas').get(
                     species, 0.0,
@@ -6161,7 +6134,7 @@ class EvaporationMixin:
                 ).get('O2', 0.0) or 0.0
             )
         )
-        reservation = route_result.reserve_overhead_oxygen(
+        reservation = route_result._reserve_overhead_oxygen(
             overhead_o2_mol,
             species_order=species_order,
             evaporation_o2_debit_mol_by_species=(
@@ -6172,6 +6145,9 @@ class EvaporationMixin:
             ),
             condensation_o2_credit_mol_by_species=(
                 condensation_o2_credit_mol_by_species
+            ),
+            _evaporation_o2_debit_credit_at_extent=(
+                evaporation_o2_debit_credit_at_extent
             ),
         )
         if reservation.get('status') != 'ok':
@@ -6252,7 +6228,7 @@ class EvaporationMixin:
                 if species not in precommitted_credit_species
             }
             object.__setattr__(route_result, 'overhead_o2_reservation', None)
-            reservation = route_result.reserve_overhead_oxygen(
+            reservation = route_result._reserve_overhead_oxygen(
                 live_overhead_o2_mol,
                 species_order=species_order,
                 evaporation_o2_debit_mol_by_species=(
@@ -6263,6 +6239,9 @@ class EvaporationMixin:
                 ),
                 condensation_o2_credit_mol_by_species=(
                     remaining_condensation_credits
+                ),
+                _evaporation_o2_debit_credit_at_extent=(
+                    evaporation_o2_debit_credit_at_extent
                 ),
             )
             if reservation.get('status') != 'ok':
@@ -6306,16 +6285,6 @@ class EvaporationMixin:
         scale_by_species = {
             species: factor for species in scaled_source_species
         }
-        reservation_consumers = tuple(reservation.get('consumers') or ())
-        for consumer in reservation_consumers:
-            if consumer.get('consumer') != 'oxidative_evaporation':
-                continue
-            species = str(consumer.get('species') or '')
-            if species in evap_flux.species_kg_hr:
-                scaled_evaporation_draws[species] = {
-                    "consumer": consumer,
-                    "applied": False,
-                }
         for species in scaled_source_species:
             species_factor = scale_by_species[species]
             scale_routed_species(species, species_factor)
@@ -6691,6 +6660,11 @@ class EvaporationMixin:
                 species_order=(species,),
                 committed_evaporation_species=(species,),
             )
+        if isinstance(reserve, Mapping) and reserve.get('status') != 'ok':
+            reason = str(
+                reserve.get('reason') or 'invalid_overhead_o2_reservation'
+            )
+            raise EvaporationFluxRefusal(reason, copy.deepcopy(dict(reserve)))
         transition_meta = {
             'condensation_authority': dict(
                 getattr(route_result, 'condensation_authority_by_species', {})
@@ -6743,6 +6717,25 @@ class EvaporationMixin:
             control_inputs=control_inputs,
         )
         diagnostic = dict(kernel_result.diagnostic or {})
+        supply_flag = (
+            reserve.get("o2_supply_flag")
+            if (
+                isinstance(reserve, Mapping)
+                and species in set(reserve.get("scaled_species") or ())
+            ) else None
+        )
+        if isinstance(supply_flag, Mapping):
+            diagnostic_flags = tuple(diagnostic.get("flags") or ())
+            if not any(
+                isinstance(flag, Mapping)
+                and flag.get("code") == supply_flag.get("code")
+                and flag.get("f") == supply_flag.get("f")
+                for flag in diagnostic_flags
+            ):
+                diagnostic["flags"] = (
+                    *diagnostic_flags,
+                    copy.deepcopy(dict(supply_flag)),
+                )
         refresh_flag = (
             reserve.get('reservation_refreshed_unlisted_consumer')
             if isinstance(reserve, Mapping) else None
@@ -6787,6 +6780,13 @@ class EvaporationMixin:
                     ] = copy.deepcopy(flag_map)
         if kernel_result.transition is None:
             self._chem_no_op_dispatch_count += 1
+            if kernel_result.status == "refused":
+                reason = str(
+                    diagnostic.get("reason")
+                    or diagnostic.get("reason_refused")
+                    or "condensation_route_refused"
+                )
+                raise EvaporationFluxRefusal(reason, diagnostic)
             return 0.0
         committed_transition = self._commit_proposal(
             ChemistryIntent.CONDENSATION_ROUTE,

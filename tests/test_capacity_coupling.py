@@ -1869,7 +1869,11 @@ def test_default_off_c0_pipe_cap_preserves_hot_fe_redox_split_head_result(monkey
         for species, rate in snapshot.evap_flux.species_kg_hr.items()
         if float(rate) > 0.0
     }
-    assert released_kg_hr <= capacity_kg_hr + _NONTRIVIAL_FLUX_KG_HR
+    assert released_kg_hr == pytest.approx(
+        capacity_kg_hr,
+        rel=0.0,
+        abs=_NONTRIVIAL_FLUX_KG_HR,
+    )
     assert demand_kg_hr - capacity_kg_hr > _NONTRIVIAL_FLUX_KG_HR
 
     # Capture the batch plan while the production route runner applies it.
@@ -2085,9 +2089,11 @@ def test_default_off_c0_cover_does_not_apply_pipe_cap():
         assert owner_result["demand_kg_hr"] < owner_result["capacity_kg_hr"]
     bakeout = getattr(sim, "_last_subsolidus_bakeout", None) or {}
     assert "transport_cap" not in bakeout
-    assert snapshot.evap_flux.total_kg_hr <= max(
-        call["demand_kg_hr"] for call in transport_calls
-    ) + _NONTRIVIAL_FLUX_KG_HR
+    assert snapshot.evap_flux.total_kg_hr == pytest.approx(
+        max(call["demand_kg_hr"] for call in transport_calls),
+        rel=0.0,
+        abs=_NONTRIVIAL_FLUX_KG_HR,
+    )
 
 
 def test_hot_non_c0_campaign_keeps_analytical_ceiling_flux_species():
@@ -2169,8 +2175,10 @@ def test_unscaled_c0_commits_reversible_si_condensation():
         call["demand_kg_hr"] <= call["capacity_kg_hr"]
         for call in transport_calls
     )
-    assert snapshot.evap_flux.total_kg_hr <= owner_demand_kg_hr + (
-        _NONTRIVIAL_FLUX_KG_HR
+    assert snapshot.evap_flux.total_kg_hr == pytest.approx(
+        owner_demand_kg_hr,
+        rel=0.0,
+        abs=_NONTRIVIAL_FLUX_KG_HR,
     )
     bakeout = getattr(sim, "_last_subsolidus_bakeout", None) or {}
     assert "transport_cap" not in bakeout
