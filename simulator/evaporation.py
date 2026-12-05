@@ -412,6 +412,7 @@ class _VapourBatchResolutionOutcome(NamedTuple):
     reason: str | None
     evidence: Mapping[str, Any]
     refusal: EvaporationFluxRefusal | None
+    resolved_zero_species: frozenset[str] = frozenset()
 
 
 def evaporation_flux_refusal_from_configuration_error(
@@ -2647,6 +2648,7 @@ class EvaporationMixin:
         effective_pressure_zero_reason: str | None = None,
         surface_closure_failures: Mapping[str, str] | None = None,
         capacity_solve: bool = False,
+        headspace_partials_Pa: Mapping[str, float] | None = None,
     ) -> _VapourBatchResolutionOutcome:
         """Own the shared resolved, physical-zero, and refusal decision."""
         error = dict(resolve_error or {})
@@ -2655,6 +2657,12 @@ class EvaporationMixin:
             selector_overlay if selector_overlay is not None else overlay
         )
         pressures = flux_pressures if isinstance(flux_pressures, Mapping) else {}
+        requested = (
+            frozenset(str(species) for species in requested_species_ids)
+            if requested_species_ids is not None
+            else None
+        )
+        requested_species_ids = requested
         resolved_species = (
             frozenset(str(species) for species in resolved_provider_species)
             if resolved_provider_species is not None
@@ -2733,6 +2741,41 @@ class EvaporationMixin:
             'vapour_batch_flux_overlay': overlay,
             'provider_zero_reason': provider_zero_reason,
         }
+        driving_forces = evidence['net_driving_force_by_species']
+        resolved_zero_species: set[str] = set()
+        if isinstance(driving_forces, Mapping):
+            for species, state in channel_states.items():
+                species_id = str(species)
+                force = driving_forces.get(species_id)
+                if (
+                    state != 'zero_by_physics'
+                    or not isinstance(force, Mapping)
+                    or force.get('driving_force_sign') != 'non_positive'
+                ):
+                    continue
+                try:
+                    drive = float(force.get('driving_force_Pa'))
+                except (TypeError, ValueError):
+                    continue
+                if not math.isfinite(drive) or drive > 0.0:
+                    continue
+                if headspace_partials_Pa is not None:
+                    try:
+                        proof_partial = float(
+                            force.get('headspace_partial_pressure_Pa')
+                        )
+                        trial_partial = float(
+                            headspace_partials_Pa.get(species_id, math.nan)
+                        )
+                    except (TypeError, ValueError):
+                        continue
+                    if (
+                        not math.isfinite(proof_partial)
+                        or not math.isfinite(trial_partial)
+                        or proof_partial != trial_partial
+                    ):
+                        continue
+                resolved_zero_species.add(species_id)
         typed_non_debit_species = {
             str(species)
             for species, state in channel_states.items()
@@ -2741,11 +2784,6 @@ class EvaporationMixin:
             )
         }
         if not error:
-            requested = (
-                frozenset(str(species) for species in requested_species_ids)
-                if requested_species_ids is not None
-                else None
-            )
             liquid_state_admits_inventory_zero = liquid_fraction is None
             if isinstance(liquid_fraction, Real) and not isinstance(
                 liquid_fraction, bool
@@ -2894,9 +2932,24 @@ class EvaporationMixin:
                 evidence,
                 None,
             )
-        if capacity_solve and not error and not unavailable_species:
+        empty_requested_without_zero = (
+            not pressures and not resolved_zero_species
+        )
+        if (
+            capacity_solve
+            and not error
+            and not empty_requested_without_zero
+            and (
+                not unavailable_species
+                or (not pressures and bool(resolved_zero_species))
+            )
+        ):
             return _VapourBatchResolutionOutcome(
-                resolved_species, None, evidence, None
+                resolved_species,
+                None,
+                evidence,
+                None,
+                frozenset(resolved_zero_species),
             )
         from simulator.langmuir_surface_oxygen import (
             LANGMUIR_SURFACE_OXYGEN_BALANCE_NOT_CLOSED,
@@ -3117,6 +3170,7 @@ class EvaporationMixin:
             effective_pressure_zero_reason=effective_pressure_zero_reason,
             surface_closure_failures=closure_failures,
             capacity_solve=capacity_solve,
+            headspace_partials_Pa=overhead_partials_Pa,
         )
         return pressures, dict(closure_failures), outcome
 
@@ -3636,6 +3690,7 @@ class EvaporationMixin:
                     ),
                     surface_closure_failures=closure_failures,
                     capacity_solve=capacity_solve,
+                    headspace_partials_Pa=partials,
                 )
             )
             if not closure_failures:
@@ -3712,6 +3767,7 @@ class EvaporationMixin:
                         effective_pressure_source.physical_zero_reason
                     ),
                     capacity_solve=capacity_solve,
+                    headspace_partials_Pa=partials,
                 )
             )
         if langmuir_surface is not None and langmuir_surface.applied:
@@ -8220,9 +8276,6 @@ class EvaporationMixin:
             _condensed_cap,
         )
 
-        filmed_partials, filmed_pressure = EvaporationMixin._langmuir_film(
-            self, overhead_partials_Pa
-        )
         transport_sidecar = getattr(base_controls, 'transport_sidecar', {})
         if not isinstance(transport_sidecar, Mapping):
             transport_sidecar = {}
@@ -8284,6 +8337,52 @@ class EvaporationMixin:
                 surface_report.get('refusal_codes_by_species', {}),
             ) or {}
             driving_forces: dict[str, dict[str, Any]] = {}
+            from engines.builtin.evaporation_flux import (
+                resolve_gas_resistance_enabled,
+                species_drive_bulk_Pa,
+            )
+
+            if 'evaporation_series_resistance' in base_controls:
+                series_config = base_controls.get(
+                    'evaporation_series_resistance', {}
+                )
+                gas_resistance_enabled = resolve_gas_resistance_enabled(
+                    series_config if isinstance(series_config, Mapping) else {},
+                    base_controls,
+                )
+            else:
+                gas_resistance_enabled = (
+                    EvaporationMixin._evaporation_gas_resistance_enabled(self)
+                )
+            configured_hkl_species = base_controls.get(
+                'hkl_upper_bound_transport_species'
+            )
+            hkl_upper_bound_species = {
+                str(species)
+                for species in (configured_hkl_species or ())
+            }
+            eligibility = transport_sidecar.get(
+                'transport_eligibility_by_species'
+            )
+            if not isinstance(eligibility, Mapping):
+                availability = _current_vapour_batch_hour_availability(self)
+                eligibility = (
+                    availability.get('transport_eligibility_by_species', {})
+                    if isinstance(availability, Mapping)
+                    else {}
+                )
+            if isinstance(eligibility, Mapping):
+                hkl_upper_bound_species.update(
+                    str(species)
+                    for species, decision in eligibility.items()
+                    if decision == 'hkl_upper_bound'
+                )
+            if configured_hkl_species is None:
+                hkl_upper_bound_species.update(
+                    _load_hkl_upper_bound_transport_species(
+                        getattr(self, 'vapor_pressures', {}) or {}
+                    )
+                )
             if (
                 surface_report.get('applied', getattr(surface, 'applied', False))
                 and surface_report.get(
@@ -8321,25 +8420,37 @@ class EvaporationMixin:
                     )
                     if cap is None:
                         continue
-                    drive = float(cap) - float(headspace)
+                    bulk_backpressure = species_drive_bulk_Pa(
+                        species_id,
+                        float(headspace),
+                        gas_resistance_enabled=gas_resistance_enabled,
+                        hkl_upper_bound=(
+                            species_id in hkl_upper_bound_species
+                        ),
+                        surface_oxygen_bound=surface_oxygen_bound,
+                    )
+                    drive = float(cap) - bulk_backpressure
                     driving_forces[species_id] = {
                         'capped_equilibrium_pressure_Pa': float(cap),
                         'headspace_partial_pressure_Pa': float(headspace),
+                        'bulk_backpressure_Pa': float(bulk_backpressure),
                         'driving_force_Pa': drive,
                         'driving_force_sign': (
                             'non_positive' if drive <= 0.0 else 'positive'
                         ),
                         'closure_bracket_state': surface_report.get('warning'),
                     }
-                    # Premise: net condensation is disabled, so at the
-                    # pure-component cap the outward drive is no greater
-                    # than P_cap - P_headspace. Both terms and the drive
-                    # are Pa; equality gives the limiting zero drive.
+                    # The publisher law is net drive = P_cap - P_back,mode.
+                    # P_back,mode comes from species_drive_bulk_Pa: ordinary
+                    # carriers use their physical partial only with an active
+                    # gas film and no HKL upper bound; the helper also owns
+                    # the closed-root O2 exception. All pressures are Pa.
+                    # For Fe at P_cap=1000 and partial=1500, gas-off gives
+                    # +1000 Pa, gas-on gives -500 Pa, and HKL gives +1000 Pa
+                    # under either gas flag.
                     if drive <= 0.0:
                         states[species_id] = 'zero_by_physics'
                         refusal_codes.pop(species_id, None)
-                        if isinstance(flux_pressures, dict):
-                            flux_pressures[species_id] = 0.0
                         notices = overlay.get('notices')
                         if isinstance(notices, list):
                             overlay['notices'] = [
@@ -8359,6 +8470,22 @@ class EvaporationMixin:
             channel_states = states
         else:
             channel_states = {}
+        proven_zero_species = {
+            str(species)
+            for species, state in channel_states.items()
+            if state == 'zero_by_physics'
+        }
+        film_partials_input = {
+            str(species): pressure
+            for species, pressure in overhead_partials_Pa.items()
+            if str(species) not in proven_zero_species
+        }
+        excluded_zero_from_film = len(film_partials_input) != len(
+            overhead_partials_Pa
+        )
+        filmed_partials, filmed_pressure = EvaporationMixin._langmuir_film(
+            self, film_partials_input
+        )
         # A zero is retained as a typed value in the overlay/pressure map;
         # this same owner omits it from every provider request.
         request_pressures = {
@@ -8375,7 +8502,7 @@ class EvaporationMixin:
             'overhead_partials_Pa': filmed_partials,
             'overhead_pressure_pa': (
                 filmed_pressure
-                if overhead_pressure_pa is None
+                if overhead_pressure_pa is None or excluded_zero_from_film
                 else float(overhead_pressure_pa)
             ),
             'surface_oxygen_bound': bool(surface_oxygen_bound),

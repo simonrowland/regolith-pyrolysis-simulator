@@ -8393,33 +8393,12 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                     )
                 ),
                 capacity_solve=True,
+                headspace_partials_Pa=partials_Pa,
             )
             if not iteration_flux_pressures:
-                states = iteration_overlay.get('batch_channel_states', {})
-                driving_forces = iteration_overlay.get(
-                    'net_driving_force_by_species', {}
+                resolved_zero_species = set(
+                    trial_outcome.resolved_zero_species
                 )
-                resolved_zero_species = {
-                    str(species)
-                    for species, state in (
-                        states.items() if isinstance(states, Mapping) else ()
-                    )
-                    if state == 'zero_by_physics'
-                    and isinstance(driving_forces, Mapping)
-                    and isinstance(driving_forces.get(species), Mapping)
-                    and driving_forces[species].get(
-                        'headspace_partial_pressure_Pa'
-                    ) == float(partials_Pa.get(str(species), math.nan))
-                    and driving_forces[species].get('driving_force_sign')
-                    == 'non_positive'
-                    and isinstance(
-                        driving_forces[species].get('driving_force_Pa'),
-                        (int, float),
-                    )
-                    and float(
-                        driving_forces[species]['driving_force_Pa']
-                    ) <= 0.0
-                }
                 capacity_unavailable = (
                     _capacity_unavailable_species_from_notices(
                         self, iteration_overlay
@@ -8433,7 +8412,7 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                         unavailable_by_species=capacity_unavailable,
                     )
                 )
-                if trial_outcome.refusal is not None and not resolved_zero_species:
+                if trial_outcome.refusal is not None:
                     raise trial_outcome.refusal
                 capacity_flux_overlay = copy.deepcopy(iteration_overlay)
                 rates_cache[cache_key] = (

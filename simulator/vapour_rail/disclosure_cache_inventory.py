@@ -933,7 +933,7 @@ CACHE_SITES: dict[str, dict[str, Any]] = {
     },
     'store:simulator/core.py:rates_cache': {
         "path": 'simulator/core.py',
-        "line": 8274,
+        "line": 8272,
         "kind": 'store',
         "name": 'rates_cache',
         "carries_disclosure": False,
