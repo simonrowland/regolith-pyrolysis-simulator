@@ -1,4 +1,4 @@
-"""Hastie Fig. 4 evidence keeps typed refusals when method inputs are missing."""
+"""Hastie Fig. 4 evidence keeps gate facts visible on W1 priced estimates."""
 
 from __future__ import annotations
 
@@ -14,6 +14,7 @@ from simulator.battery.enums import (
     MethodToken,
     Phase,
     Quantity,
+    Rail,
     RefusalReason,
     ResidualStatus,
     UncertaintyKind,
@@ -287,7 +288,7 @@ def test_hastie_fig5_points_use_the_printed_initial_glass_proxy(tmp_path) -> Non
     assert all(components == proxy_compositions[0] for components in proxy_compositions)
 
 
-def test_hastie_fig4_rows_refuse_when_method_and_pressure_sum_are_missing(
+def test_hastie_fig4_rows_price_with_w1_notice_when_method_and_pressure_sum_are_missing(
     tmp_path,
 ) -> None:
     works, experiments, observations = _hastie_store(tmp_path)
@@ -351,6 +352,7 @@ def test_hastie_fig4_rows_refuse_when_method_and_pressure_sum_are_missing(
             apparatus_notices = _unverified_apparatus_notices(
                 row, experiment, gates
             )
+            assert apparatus_notices
             residual, _candidate = compile_residual(
                 row,
                 engine,
@@ -358,25 +360,47 @@ def test_hastie_fig4_rows_refuse_when_method_and_pressure_sum_are_missing(
                 prediction=prediction,
                 point_observations=point_observations,
             )
-            assert residual.status is ResidualStatus.REFUSED
-            assert residual.numeric is None
-            assert residual.refusal is not None
-            assert residual.refusal.reason is RefusalReason.METHOD_UNKNOWN
-            assert residual.refusal.detail["primary_check"] == (
-                "in_cell_partial_pressure_sum"
-            )
-            assert residual.refusal.detail["checks"] == [
-                "in_cell_partial_pressure_sum",
-                "method",
-            ]
-            assert residual.refusal.detail["missing_facts"] == {
-                "method": experiment.method.reason,
-                "in_cell_partial_pressure_sum": pressure_sum_check.detail["reason"],
+            assert residual.rail is Rail.SIO_EVOLUTION
+            assert residual.status in {
+                ResidualStatus.MATCH,
+                ResidualStatus.MISMATCH,
             }
-            assert not any(
-                notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-                for notice in apparatus_notices
-            ), (row.observation_id, gates.checks, apparatus_notices)
+            assert residual.numeric is not None
+            assert residual.refusal is None
+            assert residual.score_eligible is False
+            printed_band = _printed_hastie_band(row, experiment).band
+            assert printed_band is not None
+            assert printed_band.band_basis == "row_printed"
+            assert residual.numeric.decision_band == printed_band
+            assert all(notice in residual.notices for notice in apparatus_notices)
+            pressure_notice = next(
+                notice
+                for notice in residual.notices
+                if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                and notice.reason.startswith(
+                    "apparatus_unverified:in_cell_partial_pressure_sum;"
+                )
+            )
+            method_notice = next(
+                notice
+                for notice in residual.notices
+                if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+                and notice.reason.startswith("method_unknown:")
+            )
+            assert (
+                "original_reason=no admitted printed partial pressures at this exact point"
+                in pressure_notice.reason
+            )
+            assert pressure_notice.origin == row.observation_id
+            assert pressure_notice.authority is Authority.EXTRAPOLATED
+            assert pressure_notice.band is not None
+            assert (
+                f"original_reason={experiment.method.reason}"
+                in method_notice.reason
+            )
+            assert method_notice.origin == row.observation_id
+            assert method_notice.authority is Authority.EXTRAPOLATED
+            assert method_notice.band is None
             assert any(
                 notice.kind is NoticeKind.FIGURE_ONLY
                 for notice in residual.notices
@@ -386,13 +410,9 @@ def test_hastie_fig4_rows_refuse_when_method_and_pressure_sum_are_missing(
                 and INITIAL_CHARGE_ONLY_PROXY_NOTICE in notice.reason
                 for notice in residual.notices
             )
-            assert not any(
-                notice.kind is NoticeKind.UNVERIFIED_APPARATUS
-                for notice in residual.notices
-            )
 
 
-def test_hastie_evidence_unknown_pressure_keeps_method_unknown_refusal(
+def test_hastie_evidence_unknown_pressure_prices_with_w1_notice(
     tmp_path,
 ) -> None:
     works, experiments, observations = _hastie_store(tmp_path)
@@ -412,14 +432,85 @@ def test_hastie_evidence_unknown_pressure_keeps_method_unknown_refusal(
         extract_review={SOURCE_ID: "reviewed"},
         root=ROOT,
     )
+    point_observations = tuple(observations.values())
+    gates = run_validity_gates(
+        experiment, row, point_observations=point_observations
+    )
+    pressure_sum_check = next(
+        check
+        for check in gates.checks
+        if check.name == "in_cell_partial_pressure_sum"
+    )
+    method_check = next(check for check in gates.checks if check.name == "method")
+
+    assert not gates.passed
+    assert gates.reason is RefusalReason.METHOD_UNKNOWN
+    assert gates.primary_check == "in_cell_partial_pressure_sum"
+    assert [check.name for check in gates.checks if not check.passed] == [
+        "in_cell_partial_pressure_sum",
+        "method",
+    ]
+    assert method_check.detail["reason"] == experiment.method.reason
+    assert (
+        _missing_apparatus_fact(
+            method_check,
+            experiment=experiment,
+            allow_unknown_method=True,
+        )
+        == "method_unknown"
+    )
+    assert not pressure_sum_check.passed
+    assert (
+        pressure_sum_check.detail["reason"]
+        == "no admitted printed partial pressures at this exact point"
+    )
+    assert pressure_sum_check.detail.get("printed_partial_pressure_sum_Pa") is None
+    assert (
+        _missing_apparatus_fact(
+            pressure_sum_check,
+            experiment=experiment,
+        )
+        == "in_cell_partial_pressure_sum"
+    )
+    apparatus_notices = _unverified_apparatus_notices(row, experiment, gates)
+    assert apparatus_notices
 
     residual, _candidate = compile_residual(
         row,
         Engine.INTERNAL_ANALYTICAL,
         context=context,
-        point_observations=tuple(observations.values()),
+        point_observations=point_observations,
     )
 
-    assert residual.numeric is None
-    assert residual.refusal is not None
-    assert residual.refusal.reason is RefusalReason.METHOD_UNKNOWN
+    assert residual.rail is Rail.SIO_EVOLUTION
+    assert residual.status is ResidualStatus.NO_BAND
+    assert residual.numeric is not None
+    assert residual.refusal is None
+    assert residual.score_eligible is False
+    assert residual.numeric.decision_band is None
+    assert all(notice in residual.notices for notice in apparatus_notices)
+    pressure_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith(
+            "apparatus_unverified:in_cell_partial_pressure_sum;"
+        )
+    )
+    method_notice = next(
+        notice
+        for notice in residual.notices
+        if notice.kind is NoticeKind.UNVERIFIED_APPARATUS
+        and notice.reason.startswith("method_unknown:")
+    )
+    assert (
+        "original_reason=no admitted printed partial pressures at this exact point"
+        in pressure_notice.reason
+    )
+    assert pressure_notice.origin == row.observation_id
+    assert pressure_notice.authority is Authority.EXTRAPOLATED
+    assert pressure_notice.band is not None
+    assert f"original_reason={experiment.method.reason}" in method_notice.reason
+    assert method_notice.origin == row.observation_id
+    assert method_notice.authority is Authority.EXTRAPOLATED
+    assert method_notice.band is None
