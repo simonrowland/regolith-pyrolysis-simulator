@@ -9,6 +9,7 @@ from typing import Callable, Iterable, Mapping, NamedTuple
 
 from simulator.battery.compilation_tier import (
     is_nasa9_fit_row,
+    nasa9_fit_engine,
     nasa9_fit_refusal_code,
     nasa9_fit_refusal_detail,
     nasa9_fit_status,
@@ -273,14 +274,10 @@ def nasa9_fit_comparison_report_data(
     for row in comparisons:
         if not is_nasa9_fit_row(row):
             continue
-        channel = str(row.get("comparison_channel"))
-        engine = channel.partition(":")[2]
+        engine = nasa9_fit_engine(row.get("comparison_channel"))
         quantity = str(row.get("quantity") or "unknown")
-        count_only = not row.get("reference_id") and not row.get("comparison_key")
         status = nasa9_fit_status(row)
-        numeric = status is not ResidualStatus.REFUSED and (
-            row.get("value") is not None or count_only
-        )
+        numeric = status is not None and status is not ResidualStatus.REFUSED
         group = counts[(engine, quantity)]
         group[0] += 1
         group[1 if numeric else 2] += 1

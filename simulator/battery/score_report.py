@@ -31,23 +31,9 @@ def _pin_failure_report_lines(
 
     if not pin_failures:
         return ["None."]
-    detailed_failures = tuple(
-        failure
-        for failure in pin_failures
-        if _UNATTRIBUTED_PIN_COUNT_FIELD not in failure
-    )
-    if not detailed_failures:
-        return [
-            "None.",
-            *(
-                f"{failure.get('reason')}: "
-                f"{failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD)} unattributed"
-                for failure in pin_failures
-            ),
-        ]
     failure_count = sum(
         int(failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
-        for failure in detailed_failures
+        for failure in pin_failures
     )
     lines = [
         f"{failure_count} pin failures (coverage or outside pin_band). "
@@ -59,11 +45,11 @@ def _pin_failure_report_lines(
     visible_failures = 0
     omitted_count = 0
     for failure in pin_failures:
-        failure_count = int(failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
+        row_count = int(failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD) or 1)
         if visible_failures >= 50:
-            omitted_count += failure_count
+            omitted_count += row_count
             continue
-        visible_count = min(failure_count, 50 - visible_failures)
+        visible_count = min(row_count, 50 - visible_failures)
         unattributed_count = failure.get(_UNATTRIBUTED_PIN_COUNT_FIELD)
         if unattributed_count is not None:
             lines.append(
@@ -77,7 +63,7 @@ def _pin_failure_report_lines(
                 f"{failure.get('pin_band')} |"
             )
         visible_failures += visible_count
-        omitted_count += failure_count - visible_count
+        omitted_count += row_count - visible_count
     if omitted_count:
         lines.append(f"| … | {omitted_count} more | | | |")
     return lines

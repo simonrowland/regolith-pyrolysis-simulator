@@ -4436,11 +4436,45 @@ def nasa9_fit_status(row: object) -> ResidualStatus | None:
     return residual_status_token(status)
 
 
+def nasa9_fit_engine(channel: object) -> str:
+    if not isinstance(channel, str) or not channel.startswith(
+        NASA9_FIT_CHANNEL_PREFIX
+    ):
+        return ""
+    return channel[len(NASA9_FIT_CHANNEL_PREFIX) :]
+
+
 def nasa9_fit_refusal_code(value: object) -> str:
     try:
         return RefusalReason(str(value)).value
     except ValueError:
         return "untyped"
+
+
+def nasa9_fit_outcome(row: object) -> tuple[str, str | None]:
+    """Return the one status and refusal code used by comparison projections."""
+
+    status = nasa9_fit_status(row)
+    value = row.get("value") if isinstance(row, Mapping) else None
+    try:
+        finite_value = (
+            Decimal(str(value)).is_finite() if value is not None else False
+        )
+    except (ArithmeticError, TypeError, ValueError):
+        finite_value = False
+    if (
+        status is not None
+        and status is not ResidualStatus.REFUSED
+        and finite_value
+    ):
+        return status.value, None
+
+    reason = nasa9_fit_refusal_code(
+        row.get("refusal_reason") if isinstance(row, Mapping) else None
+    )
+    if reason == "untyped":
+        reason = RefusalReason.NOT_PROBED.value
+    return ResidualStatus.REFUSED.value, reason
 
 
 def nasa9_fit_refusal_detail(value: object) -> dict[str, str]:

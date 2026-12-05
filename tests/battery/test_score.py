@@ -14889,6 +14889,30 @@ def test_pin_failures_rejects_outside_band_live_value() -> None:
     assert failures[0]["source"] == "internal-analytical"
 
 
+def test_pin_failure_heading_counts_detailed_and_unattributed_failures() -> None:
+    from simulator.battery.score_report import _pin_failure_report_lines
+
+    mixed = _pin_failure_report_lines(
+        (
+            {"key": "public-pin", "reason": "outside_pin_band"},
+            {
+                "reason": "unresolved_pin_failure",
+                "unattributed_unmatched_count": 40,
+            },
+        )
+    )
+    unattributed = _pin_failure_report_lines(
+        ({"reason": "unresolved_pin_failure", "unattributed_unmatched_count": 40},)
+    )
+
+    assert mixed[0].startswith("41 pin failures")
+    assert any(
+        line.endswith("40 unattributed | — | — | — |") for line in mixed
+    )
+    assert unattributed[0].startswith("40 pin failures")
+    assert not any(line == "None." for line in unattributed)
+
+
 def _stamp(**overrides) -> dict:
     payload = {
         "kind": "battery_store_stamp",

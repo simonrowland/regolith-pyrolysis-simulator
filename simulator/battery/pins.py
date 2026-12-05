@@ -570,9 +570,13 @@ def _pin_failures_from_live(
             _pin_channel_engine(channel),
         )
 
+    pin_resolutions: dict[str, Any] = {}
+
     def pin_withheld_reason(record: PinBandRecord) -> str | None:
         references, quantity, channel, engine = pin_details(record)
-        source_class = identity_resolver.source_class(record)
+        pin_resolution = identity_resolver.resolve(record)
+        pin_resolutions[record.key] = pin_resolution
+        source_class = pin_resolution.source_class
         if source_class == "held-out":
             return "held_out_panel_pin"
         keys = pin_keys(record)
@@ -922,20 +926,57 @@ def _pin_failures_from_live(
     visible_failures: list[dict[str, Any]] = []
     counts_by_reason: dict[str, int] = dict(withheld_pin_counts)
 
-    def has_public_identity(*source_classes: str) -> bool:
-        return all(source_class == "public" for source_class in source_classes)
-
     for failure, matched_row in failures:
-        source_class = identity_resolver.source_class(failure)
-        matched_class = (
-            "public"
-            if matched_row is None
-            else identity_resolver.source_class(matched_row)
+        failure_resolution = identity_resolver.resolve(failure)
+        matched_resolution = (
+            None if matched_row is None else identity_resolver.resolve(matched_row)
         )
-        source_classes = (source_class, matched_class)
-        if not has_public_identity(*source_classes):
-            if "held-out" in source_classes:
+        if failure_resolution.source_class == "held-out" or (
+            matched_resolution is not None
+            and matched_resolution.source_class == "held-out"
+        ):
+            continue
+        pin_resolution = pin_resolutions.get(str(failure.get("key") or ""))
+        if (
+            matched_row is None
+            and pin_resolution is not None
+            and pin_resolution.source_class == "unresolvable"
+        ):
+            reason = str(failure.get("reason") or "unresolved_pin_failure")
+            counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
+            continue
+        attribution = matched_resolution or failure_resolution
+        if attribution.source_class == "unresolvable":
+            references: list[str] = []
+            if matched_row is not None:
+                reference = (
+                    matched_row.get("reference_id") or matched_row.get("reference")
+                    if isinstance(matched_row, Mapping)
+                    else getattr(matched_row, "reference", None)
+                )
+                if isinstance(reference, str) and reference:
+                    references.append(reference)
+            failure_reference = failure.get("reference")
+            if isinstance(failure_reference, str) and failure_reference:
+                references.append(failure_reference)
+            reference_resolutions = tuple(
+                identity_resolver.resolve({"reference": reference})
+                for reference in dict.fromkeys(references)
+            )
+            if any(
+                resolution.source_class == "held-out"
+                for resolution in reference_resolutions
+            ):
                 continue
+            attribution = next(
+                (
+                    resolution
+                    for resolution in reference_resolutions
+                    if resolution.source_class == "public"
+                ),
+                attribution,
+            )
+        if attribution.source_class != "public":
             reason = str(failure.get("reason") or "unresolved_pin_failure")
             counts_by_reason[reason] = counts_by_reason.get(reason, 0) + 1
             continue
@@ -956,11 +997,15 @@ def _pin_failures_from_live(
                 pin_resolution.source_class,
                 comparison_resolution.source_class,
             )
-            if not has_public_identity(*source_classes):
-                if "held-out" in source_classes:
+            if "held-out" in source_classes:
+                continue
+            if comparison_resolution.source_class == "unresolvable":
+                comparison_resolution = identity_resolver.resolve(
+                    {"reference": reference}
+                )
+                if comparison_resolution.source_class == "held-out":
                     continue
-                if "unresolvable" not in source_classes or catalog is None:
-                    continue
+            if comparison_resolution.source_class != "public":
                 reason = (
                     "unbanded_comparison"
                     if comparison.get("within_pin_band") not in {"true", "false"}

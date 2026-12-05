@@ -459,17 +459,28 @@ def _observation_source_index(
 def _independent_identity_registry() -> frozenset[str]:
     """Resolve and cache every committed identity that names an independent source."""
 
-    from simulator.battery.compilation_tier import _load_battery_compilation_comparisons
-    from simulator.battery.migrate import REPO_ROOT
+    from simulator.battery.migrate import REPO_ROOT, load_migrated_store
     from simulator.battery.pins import load_pins
 
     root = REPO_ROOT
-    observations, identity_index = _load_reality_panel_observation_index(root)
+    panel_sources = load_reality_panel()
+    source_ids = tuple(source.source_id for source in panel_sources)
     independent_sources = {
         source.source_id
-        for source in load_reality_panel()
+        for source in panel_sources
         if source.exposure_class == "independent"
     }
+    _, _, observations = load_migrated_store(root, sources=source_ids)
+    found_sources = {
+        getattr(observation, "source_id", None) for observation in observations.values()
+    }
+    missing_sources = set(source_ids) - found_sources
+    if missing_sources:
+        raise ValueError(
+            "reality-panel observation catalog is missing sources: "
+            + ", ".join(sorted(missing_sources))
+        )
+    identity_index = _observation_source_index(observations)
     identities: set[str] = set()
 
     def add(identity: object) -> None:
@@ -481,29 +492,15 @@ def _independent_identity_registry() -> frozenset[str]:
     for identity, source_ids in identity_index.items():
         if independent_sources.intersection(source_ids):
             add(identity)
-    comparison_rows = _load_battery_compilation_comparisons(
-        root / "data" / "battery"
-    )
-    resolver = _build_identity_resolver(
-        observations,
-        comparison_rows=(),
-        identity_index=identity_index,
-        registry_check=False,
-    )
-    for row in comparison_rows:
-        resolution = resolver.resolve(
-            row, comparison_links=False, registry_check=False
-        )
-        if independent_sources.intersection(resolution.source_ids):
-            for _form, value in _row_identifier_values(row):
-                add(value)
-
     pins = load_pins()
     for pin in pins["pin_band_records"]:
-        if independent_sources.intersection(
-            resolver._source_ids(pin, comparison_links=False, registry_check=False)
+        pin_identities = _row_identifier_values(pin)
+        if any(
+            independent_sources.intersection(identity_index.get(identity, ()))
+            for _form, value in pin_identities
+            for identity in _normalized_identity_values(value)
         ):
-            for _form, value in _row_identifier_values(pin):
+            for _form, value in pin_identities:
                 add(value)
     for alias, key in pins["key_map"].items():
         if key in identities or set(_normalized_identity_values(key)).intersection(
@@ -908,41 +905,62 @@ def partition_panel_rows(
 def _nasa9_fit_aggregate_rows(
     rows: Iterable[Mapping[str, object]],
     resolver: _RealityPanelIdentityResolver,
+    *,
+    report_rows: list[Mapping[str, object]] | None = None,
 ) -> tuple[Mapping[str, object], ...]:
     """Keep public rows and reduce unresolved NASA-9 rows to count-only data."""
 
     from simulator.battery.compilation_tier import (
         is_nasa9_fit_row,
-        nasa9_fit_refusal_code,
-        nasa9_fit_refusal_detail,
-        nasa9_fit_status,
+        nasa9_fit_outcome,
     )
-    from simulator.battery.enums import ResidualStatus
 
     aggregate_rows: list[Mapping[str, object]] = []
     for row in rows:
-        resolution = resolver.resolve(row)
+        comparison_key = row.get("comparison_key")
+        resolution = (
+            resolver.comparison_sources.get(comparison_key)
+            if isinstance(comparison_key, str)
+            else None
+        ) or resolver.resolve(row)
         if resolution.source_class == "held-out":
             continue
+        is_fit_row = is_nasa9_fit_row(row)
+        outcome, refusal_reason = (
+            nasa9_fit_outcome(row) if is_fit_row else (None, None)
+        )
         if resolution.source_class == "unresolvable":
-            if not is_nasa9_fit_row(row):
+            if not is_fit_row:
                 continue
             count_row: dict[str, object] = {
                 "comparison_channel": row.get("comparison_channel"),
                 "quantity": row.get("quantity"),
-                "status": row.get("status"),
-                "value": row.get("value"),
+                "status": outcome,
             }
-            if nasa9_fit_status(row) is ResidualStatus.REFUSED:
-                count_row["refusal_reason"] = nasa9_fit_refusal_code(
-                    row.get("refusal_reason")
-                )
-                count_row["refusal_detail"] = nasa9_fit_refusal_detail(
-                    row.get("refusal_detail")
-                )
+            if refusal_reason is not None:
+                count_row["refusal_reason"] = refusal_reason
             aggregate_rows.append(count_row)
+            if report_rows is not None:
+                report_rows.append(count_row)
             continue
-        aggregate_rows.append(row)
+        if is_fit_row and (
+            row.get("status") != outcome
+            or (
+                refusal_reason is not None
+                and row.get("refusal_reason") != refusal_reason
+            )
+        ):
+            normalized_row = dict(row)
+            normalized_row["status"] = outcome
+            if refusal_reason is None:
+                normalized_row.pop("refusal_reason", None)
+            else:
+                normalized_row["refusal_reason"] = refusal_reason
+            aggregate_rows.append(normalized_row)
+        else:
+            aggregate_rows.append(row)
+        if report_rows is not None:
+            report_rows.append(aggregate_rows[-1])
     return tuple(aggregate_rows)
 
 

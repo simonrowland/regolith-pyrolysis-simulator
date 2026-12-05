@@ -20157,27 +20157,6 @@ def write_residuals_jsonl(
         catalog=catalog,
         comparison_rows=(),
     )
-    _write_residuals_jsonl_with_identity_inputs(
-        residuals,
-        candidates,
-        path,
-        catalog=identity_inputs.catalog,
-        identity_inputs=identity_inputs,
-        store_stamp=store_stamp,
-    )
-
-
-def _write_residuals_jsonl_with_identity_inputs(
-    residuals: Sequence[Residual],
-    candidates: Mapping[str, Observation],
-    path: Path,
-    *,
-    catalog: Mapping[str, Observation] | None,
-    identity_inputs,
-    store_stamp: Mapping[str, object],
-) -> None:
-    """Write residuals using the catalog and comparison links for this run."""
-
     from simulator.battery.reality_panel import partition_panel_rows
 
     rows = [
@@ -24995,20 +24974,18 @@ class _ResidualJsonlStream:
         if self.sort_on_finalize:
             resolver = self.panel_identity_resolver
             assert resolver is not None
-            from simulator.battery.reality_panel import partition_panel_rows
-
-            public_rows, withheld_rows = partition_panel_rows(
-                (payload,),
-                resolver=resolver,
-                catalog=self.catalog,
+            resolution = resolver.resolve(payload)
+            withheld = resolution.source_class == "held-out" or (
+                self.catalog is not None
+                and resolution.source_class == "unresolvable"
             )
-            if withheld_rows:
+            if withheld:
                 self.panel_rows.append(payload)
                 return
-            if not public_rows:
-                return
-            source_ids = resolver.source_ids(payload)
-            if any(source_id in self.panel_exposures for source_id in source_ids):
+            if any(
+                source_id in self.panel_exposures
+                for source_id in resolution.source_ids
+            ):
                 self.panel_rows.append(payload)
         if static_key is not None:
             self.static_refusal_counts[static_key] += 1
