@@ -31,6 +31,7 @@ from simulator.battery.enums import (
 from simulator.battery.fo2_ladder import (
     ResolvedFo2,
     fo2_tier_notice,
+    is_vacuum_study,
     resolve_row_fo2,
 )
 from simulator.battery.records import (
@@ -153,6 +154,222 @@ def _feo_case(**kwargs):
         formula="SiO2",
         **kwargs,
     )
+
+
+def test_langmuir_method_and_subpascal_pressure_block_ambient_air() -> None:
+    experiment, bench, observation = _feo_case()
+    langmuir_experiment = replace(
+        experiment, method=State.of(MethodToken.LANGMUIR_FREE_EVAPORATION)
+    )
+    langmuir = resolve_row_fo2(
+        langmuir_experiment,
+        bench,
+        observation,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert langmuir is not None
+    assert langmuir.route != "ambient_air_default"
+
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    low_pressure_observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.of(Decimal("1e-6")),
+        ),
+    )
+    assert is_vacuum_study(experiment, bench, low_pressure_observation)
+    low_pressure = resolve_row_fo2(
+        experiment,
+        bench,
+        low_pressure_observation,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert low_pressure is not None
+    assert low_pressure.route != "ambient_air_default"
+
+
+def test_solar_vacuum_alias_is_vacuum_but_solar_furnace_is_not() -> None:
+    experiment, bench, observation = _feo_case()
+    solar_experiment = replace(
+        experiment, method=State.of(MethodToken.SOLAR_FURNACE_PYROLYSIS)
+    )
+    solar_observation = replace(
+        observation,
+        evidence=replace(
+            observation.evidence,
+            original_method_class="solar_vacuum_pyrolysis",
+        ),
+    )
+
+    assert not is_vacuum_study(solar_experiment, bench, observation)
+    assert is_vacuum_study(solar_experiment, bench, solar_observation)
+    alias_result = resolve_row_fo2(
+        solar_experiment,
+        bench,
+        solar_observation,
+        quantity=Quantity.ACTIVITY,
+    )
+    solar_result = resolve_row_fo2(
+        solar_experiment,
+        bench,
+        observation,
+        quantity=Quantity.ACTIVITY,
+    )
+    assert alias_result is not None
+    assert alias_result.route != "ambient_air_default"
+    assert solar_result is not None
+    assert solar_result.route == "ambient_air_default"
+
+
+@pytest.mark.parametrize("negated", ("not pumped", "not vacuum", "not evacuated"))
+def test_negated_vacuum_phrases_do_not_block_ambient_air(negated: str) -> None:
+    experiment, bench, observation = _feo_case()
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    bench = replace(bench, pumping_type=F.located(negated))
+
+    assert not is_vacuum_study(experiment, bench, observation)
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+    assert resolved is not None
+    assert resolved.route == "ambient_air_default"
+
+
+def test_ambient_air_uses_dalton_scaled_printed_total_pressure() -> None:
+    from simulator.battery.oxygen_identity import _atmosphere_kind
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    experiment, bench, observation = _feo_case()
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    total_pressure_pa = Decimal("100")
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.of(total_pressure_pa),
+        ),
+    )
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+
+    assert resolved is not None
+    assert resolved.route == "ambient_air_default"
+    assert resolved.po2_bar is not None
+    atmosphere = _atmosphere_kind("air at 1 atm")
+    assert atmosphere is not None
+    _name, oxygen_fraction, _pressure_bar = atmosphere
+    po2_pa = Decimal(str(resolved.po2_bar)) * BAR_PA_DECIMAL
+    assert po2_pa / total_pressure_pa == oxygen_fraction
+    assert po2_pa <= total_pressure_pa
+
+
+def test_mutation_old_detector_fails_langmuir_low_pressure_and_alias_pins(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.waypoints as waypoints
+
+    experiment, bench, observation = _feo_case()
+    cases = (
+        (
+            replace(experiment, method=State.of(MethodToken.LANGMUIR_FREE_EVAPORATION)),
+            observation,
+        ),
+        (
+            replace(experiment, method=State.of(MethodToken.TABULATION)),
+            replace(
+                observation,
+                identity=replace(
+                    observation.identity,
+                    total_pressure_Pa=State.of(Decimal("1e-6")),
+                ),
+            ),
+        ),
+        (
+            replace(experiment, method=State.of(MethodToken.SOLAR_FURNACE_PYROLYSIS)),
+            replace(
+                observation,
+                evidence=replace(
+                    observation.evidence,
+                    original_method_class="solar_vacuum_pyrolysis",
+                ),
+            ),
+        ),
+    )
+    monkeypatch.setattr(
+        waypoints,
+        "_is_vacuum_study",
+        lambda *_args, **_kwargs: False,
+    )
+
+    for changed_experiment, changed_observation in cases:
+        resolved = resolve_row_fo2(
+            changed_experiment,
+            bench,
+            changed_observation,
+            quantity=Quantity.ACTIVITY,
+        )
+        assert resolved is not None
+        with pytest.raises(AssertionError):
+            assert resolved.route != "ambient_air_default"
+
+
+def test_mutation_substring_vacuum_detector_fails_negation_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.waypoints as waypoints
+
+    experiment, bench, observation = _feo_case()
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    bench = replace(bench, pumping_type=F.located("not pumped"))
+    monkeypatch.setattr(
+        waypoints,
+        "_has_unnegated_vacuum_text",
+        lambda text: any(
+            marker in text.casefold()
+            for marker in ("vacuum", "evacuat", "pump", "knudsen")
+        ),
+    )
+
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+    assert resolved is not None
+    with pytest.raises(AssertionError):
+        assert resolved.route == "ambient_air_default"
+
+
+def test_mutation_unscaled_air_pressure_fails_dalton_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.fo2_ladder as ladder
+    from simulator.physical_constants import BAR_PA_DECIMAL
+
+    ambient_air_default = ladder._ambient_air_default
+
+    experiment, bench, observation = _feo_case()
+    experiment = replace(experiment, method=State.of(MethodToken.TABULATION))
+    total_pressure_pa = Decimal("100")
+    observation = replace(
+        observation,
+        identity=replace(
+            observation.identity,
+            total_pressure_Pa=State.of(total_pressure_pa),
+        ),
+    )
+    monkeypatch.setattr(
+        ladder,
+        "_ambient_air_default",
+        lambda _total_pressure_pa=None: ambient_air_default(),
+    )
+
+    resolved = resolve_row_fo2(
+        experiment, bench, observation, quantity=Quantity.ACTIVITY
+    )
+    assert resolved is not None and resolved.po2_bar is not None
+    with pytest.raises(AssertionError):
+        assert Decimal(str(resolved.po2_bar)) * BAR_PA_DECIMAL <= total_pressure_pa
 
 
 def test_comparison_path_shares_the_effusion_closure_condition() -> None:

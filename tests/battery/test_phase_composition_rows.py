@@ -831,6 +831,65 @@ def _vacuum_text_phase_case():
     return experiment, bench, observation
 
 
+def _unit_converted_pressure_phase_case(observation_id: str):
+    from simulator.battery.migrate import conversion_derivation
+
+    experiment = _without_experiment_pressure(
+        F.tabulation_experiment(method=MethodToken.TABULATION)
+    )
+    identity = _phase_identity(
+        "SiO2",
+        Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+        role=PhaseRole.MELT,
+        fO2_Pa=None,
+        total_pressure_Pa=None,
+    )
+    observation = F.observation(
+        observation_id,
+        experiment.experiment_id,
+        identity,
+        Decimal("5"),
+        evidence=EvidenceClass.MEASURED_DIRECT,
+        source_id="fixture-phase-source",
+    )
+    locator = F.loc(page=2, table="pressure")
+    pressure = Located(
+        State.of(Value.point_of(Decimal("200"))),
+        locator=locator,
+        inference=conversion_derivation("bar_to_Pa", Decimal("0.002"), locator),
+    )
+    observation = replace(
+        observation,
+        point_conditions={
+            **(observation.point_conditions or {}),
+            "total_pressure_Pa": pressure,
+        },
+    )
+    return experiment, identity, observation
+
+
+def _vacuum_upper_bound_phase_case():
+    experiment, bench, observation = _vacuum_text_phase_case()
+    pressure_bound = F.located(
+        Value(
+            ValueKind.BOUND,
+            bound_operator="<=",
+            bound_value=Decimal("100"),
+        ),
+        page=2,
+        section="vacuum pressure",
+        note="printed vacuum pressure <= 100 Pa",
+    )
+    experiment = replace(
+        experiment,
+        pressure_environment=replace(
+            experiment.pressure_environment,
+            total_pressure_Pa=pressure_bound,
+        ),
+    )
+    return experiment, bench, observation
+
+
 def _dex(candidate: Decimal, reference: Decimal) -> Decimal:
     produced = compute_metric(MetricOperation.DEX, candidate, reference)
     assert produced is not None
@@ -1058,7 +1117,7 @@ def test_vacuum_pump_text_without_bound_uses_one_bar_and_blocks_ambient(
         for notice in prediction.notices
         if "stated_default_total_pressure:" in notice.reason
     )
-    assert "vacuum study; no printed or bounded pressure" in pressure_notice.reason
+    assert "vacuum study; no printed total-pressure point or bound" in pressure_notice.reason
     assert "condensed-phase default" in pressure_notice.reason
     assert "default=1 bar = 100000 Pa" in pressure_notice.reason
     assert pressure_notice.authority is Authority.EXTRAPOLATED
@@ -1071,11 +1130,11 @@ def test_vacuum_pump_text_without_bound_uses_one_bar_and_blocks_ambient(
 def test_mutation_dropping_vacuum_text_detection_breaks_both_defaults(
     monkeypatch: pytest.MonkeyPatch,
 ) -> None:
-    import simulator.battery.fo2_ladder as ladder
+    import simulator.battery.waypoints as waypoints
     from simulator.battery.fo2_ladder import resolve_row_fo2
 
     experiment, bench, observation = _vacuum_text_phase_case()
-    monkeypatch.setattr(ladder, "is_vacuum_study", lambda *_args, **_kwargs: False)
+    monkeypatch.setattr(waypoints, "_is_vacuum_study", lambda *_args, **_kwargs: False)
     resolved = resolve_row_fo2(
         experiment,
         bench,
@@ -1096,6 +1155,104 @@ def test_mutation_dropping_vacuum_text_detection_breaks_both_defaults(
         assert resolved.route != "ambient_air_default"
     with pytest.raises(AssertionError):
         assert pressure_input[0] == Decimal("1")
+
+
+def test_unit_converted_printed_pressure_reaches_the_phase_scorer() -> None:
+    experiment, identity, observation = _unit_converted_pressure_phase_case(
+        "sio2-unit-converted-pressure"
+    )
+
+    resolved = _phase_total_pressure_input(
+        identity,
+        observation,
+        experiment,
+        None,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert resolved is not None
+    pressure_bar, pressure_identity, notice = resolved
+    assert pressure_bar == Decimal("0.002")
+    assert pressure_identity.total_pressure_Pa is not None
+    assert pressure_identity.total_pressure_Pa.value == Decimal("200")
+    assert notice is None
+
+
+def test_mutation_dropping_converted_pressure_breaks_printed_point_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.waypoints as waypoints
+    experiment, identity, observation = _unit_converted_pressure_phase_case(
+        "sio2-mutated-unit-converted-pressure"
+    )
+    monkeypatch.setattr(
+        waypoints, "_printed_total_pressure_values_pa", lambda *_args: ()
+    )
+
+    mutated = _phase_total_pressure_input(
+        identity,
+        observation,
+        experiment,
+        None,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert mutated is not None
+    with pytest.raises(AssertionError):
+        assert mutated[0] == Decimal("0.002")
+
+
+def test_vacuum_upper_bound_above_one_pa_is_the_flagged_engine_pressure() -> None:
+    experiment, bench, observation = _vacuum_upper_bound_phase_case()
+
+    resolved = _phase_total_pressure_input(
+        observation.identity,
+        observation,
+        experiment,
+        bench,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert resolved is not None
+    pressure_bar, pressure_identity, notice = resolved
+    assert pressure_bar == Decimal("0.001")
+    assert pressure_identity.total_pressure_Pa is not None
+    assert pressure_identity.total_pressure_Pa.value == Decimal("100")
+    assert notice is not None
+    assert "vacuum_total_pressure_upper_bound" in notice.reason
+    assert "printed vacuum total-pressure upper bound=100 Pa" in notice.reason
+    assert "default=printed vacuum total-pressure upper bound=100 Pa=0.001 bar" in notice.reason
+    assert notice.authority is Authority.EXTRAPOLATED
+
+
+def test_mutation_dropping_large_vacuum_bound_breaks_bound_pressure_pin(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    import simulator.battery.waypoints as waypoints
+
+    experiment, bench, observation = _vacuum_upper_bound_phase_case()
+    original = waypoints._printed_total_pressure_values_pa
+    monkeypatch.setattr(
+        waypoints,
+        "_printed_total_pressure_values_pa",
+        lambda *args: tuple(
+            value
+            for value in original(*args)
+            if value.kind is ValueKind.POINT
+        ),
+    )
+
+    mutated = _phase_total_pressure_input(
+        observation.identity,
+        observation,
+        experiment,
+        bench,
+        quantity=Quantity.EQUILIBRIUM_PHASE_COMPOSITION,
+    )
+
+    assert mutated is not None
+    with pytest.raises(AssertionError):
+        assert mutated[0] == Decimal("0.001")
 
 
 def test_mutation_using_one_bar_for_non_vacuum_pressure_breaks_default(

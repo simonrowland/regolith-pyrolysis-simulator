@@ -37,6 +37,8 @@ from collections.abc import Mapping
 from dataclasses import dataclass, replace
 from decimal import Decimal
 
+import simulator.battery.waypoints as _waypoints
+
 from simulator.battery.enums import (
     AmountBasis,
     Authority,
@@ -92,6 +94,9 @@ _EFFUSION_ROUTE = "effusion_oxygen_balance"
 _BLANK_CARRIER = frozenset({"", "none", "n/a", "na", "absent", "unknown", "null"})
 _TEMPERATURE_UNSET = object()
 _AMBIENT_DEFAULT_QUANTITIES = MELT_ACTIVITY_QUANTITIES | PHASE_COMPOSITION_QUANTITIES
+
+# Keep the existing ladder import path while waypoints owns the decision.
+is_vacuum_study = _waypoints._is_vacuum_study
 
 
 @dataclass(frozen=True)
@@ -401,10 +406,26 @@ def resolve_row_fo2(
         if log is not None:
             return ResolvedFo2(log, 3, vacuum_route.route, False)
     if quantity in _AMBIENT_DEFAULT_QUANTITIES:
-        if not is_vacuum_study(
+        if not _waypoints._is_vacuum_study(
             experiment, bench, observation, oxygen=oxygen
         ):
-            return _ambient_air_default()
+            total_pressure_pa = next(
+                (
+                    pressure.point
+                    if pressure.kind is ValueKind.POINT
+                    else pressure.bound_value
+                    for pressure in _waypoints._printed_total_pressure_values_pa(
+                        identity, experiment, observation
+                    )
+                    if pressure.kind is ValueKind.POINT
+                    or (
+                        pressure.kind is ValueKind.BOUND
+                        and pressure.bound_operator in {"<", "<=", "≤"}
+                    )
+                ),
+                None,
+            )
+            return _ambient_air_default(total_pressure_pa)
     if _knudsen_blocks_intrinsic(experiment, observation, quantity):
         return None
     return _tier4(weights, temperature)
@@ -562,128 +583,33 @@ def vacuum_pressure_route(
     )
 
 
-def is_vacuum_study(
-    experiment: Experiment | None,
-    bench: object | None,
-    observation: Observation | None,
-    *,
-    oxygen: WaypointResult | None = None,
-) -> bool:
-    """Use one vacuum decision for pressure-bound and text-evidence routes."""
-
-    if vacuum_pressure_route(
-        experiment, bench, observation, oxygen=oxygen
-    ) is not None:
-        return True
-    if _is_knudsen(experiment) or (
-        experiment is not None
-        and experiment.method.is_value
-        and experiment.method.value is MethodToken.VACUUM_CHAMBER_PYROLYSIS
-    ):
-        return True
-
-    texts: list[str] = []
-
-    def collect_text(evidence: object) -> None:
-        state = getattr(evidence, "state", None)
-        if state is not None and getattr(state, "is_value", False):
-            value = getattr(state, "value", None)
-        else:
-            value = evidence
-        if isinstance(value, str):
-            texts.append(value)
-        elif (
-            isinstance(value, Value)
-            and value.kind is ValueKind.CATEGORICAL
-            and value.categorical is not None
-        ):
-            texts.append(value.categorical)
-        note = getattr(evidence, "note", None)
-        if not isinstance(note, str):
-            note = getattr(getattr(evidence, "locator", None), "note", None)
-        if isinstance(note, str):
-            texts.append(note)
-
-    def collect_mapping(mapping: object) -> None:
-        if isinstance(mapping, Mapping):
-            for value in mapping.values():
-                collect_text(value)
-
-    if experiment is not None:
-        collect_text(experiment.method)
-        collect_text(experiment.locator)
-        collect_text(experiment.sample.form)
-        collect_text(experiment.sample.container)
-        collect_text(experiment.sample.pretreatment)
-        collect_mapping(experiment.conditions)
-        apparatus = experiment.apparatus
-        if apparatus is not None:
-            collect_text(apparatus.cell_material_and_liner)
-            for name in ("ionization", "calibration", "temperature_measurement", "wall"):
-                collect_mapping(getattr(apparatus, name, None))
-            if apparatus.geometry is not None:
-                collect_text(apparatus.geometry.orifice_shape)
-                collect_mapping(apparatus.geometry.cell_internal_dimensions)
-                collect_mapping(apparatus.geometry.chamber_dimensions)
-        pressure = experiment.pressure_environment
-        collect_text(pressure.total_pressure_Pa)
-        collect_text(pressure.pressure_profile)
-        collect_text(pressure.cell_internal_pressure_note)
-        collect_mapping(pressure.gauge)
-        collect_mapping(pressure.pumping)
-        sweep = pressure.sweep_gas.state
-        if sweep.is_value:
-            collect_text(sweep.value.species)
-            for component in sweep.value.components or ():
-                collect_text(component.species)
-            for alternative in sweep.value.alternatives or ():
-                collect_text(alternative.species)
-        control = experiment.fO2_control
-        if control is not None:
-            collect_text(control.buffer)
-    if bench is not None:
-        for name in (
-            "apparatus_family",
-            "method",
-            "cell_material_and_liner",
-            "pumping_type",
-            "detector",
-            "heating_method",
-            "pumping_speed_m3_s",
-        ):
-            collect_text(getattr(bench, name, None))
-        collect_mapping(getattr(bench, "gauges", None))
-        for name in ("ionization", "temperature_measurement", "temperature_calibration"):
-            collect_mapping(getattr(bench, name, None))
-        geometry = getattr(bench, "geometry", None)
-        if geometry is not None:
-            collect_text(geometry.orifice_shape)
-            collect_mapping(geometry.cell_internal_dimensions)
-            collect_mapping(geometry.chamber_dimensions)
-        for fact in getattr(bench, "other_facts", ()):
-            collect_text(getattr(fact, "name", None))
-            collect_text(getattr(fact, "value", None))
-    if observation is not None:
-        collect_text(observation.locator)
-        collect_mapping(observation.point_conditions)
-    return any(
-        marker in text.casefold()
-        for text in texts
-        for marker in ("vacuum", "evacuat", "pump", "knudsen")
-    )
-
-
-def _ambient_air_default() -> ResolvedFo2 | None:
+def _ambient_air_default(
+    total_pressure_pa: Decimal | None = None,
+) -> ResolvedFo2 | None:
     atmosphere = _atmosphere_kind("air at 1 atm")
     if atmosphere is None:
         return None
-    _name, oxygen_fraction, total_pressure_bar = atmosphere
-    if total_pressure_bar is None:
+    _name, oxygen_fraction, atmospheric_pressure_bar = atmosphere
+    if atmospheric_pressure_bar is None:
         return None
-    po2_bar = oxygen_fraction * total_pressure_bar
+    if total_pressure_pa is None:
+        total_pressure_pa = atmospheric_pressure_bar * BAR_PA_DECIMAL
+    if not total_pressure_pa.is_finite() or total_pressure_pa <= 0:
+        return None
+    # Dalton's law gives pO2 = xO2 * Ptotal; with xO2 below one this keeps
+    # the oxygen partial pressure at or below the printed total pressure.
+    # Convert Pa to bar with P_bar = P_Pa / (100000 Pa/bar).
+    po2_pa = oxygen_fraction * total_pressure_pa
+    if po2_pa > total_pressure_pa:
+        return None
+    po2_bar = po2_pa / BAR_PA_DECIMAL
     if not po2_bar.is_finite() or po2_bar <= 0:
         return None
-    po2_pa = po2_bar * BAR_PA_DECIMAL
+    default_text = (
+        "ambient air at 1 atm"
+        if total_pressure_pa == atmospheric_pressure_bar * BAR_PA_DECIMAL
+        else f"ambient air at printed total pressure={total_pressure_pa} Pa"
+    )
     return ResolvedFo2(
         float(po2_bar.log10()),
         4,
@@ -694,7 +620,7 @@ def _ambient_air_default() -> ResolvedFo2 | None:
             "stated_default_fo2: defaulted_fields=fO2_Pa; "
             "original_reason=no printed or admissible fO2 condition on a "
             "non-vacuum study; authority=extrapolated; "
-            f"default=ambient air at 1 atm (pO2={po2_pa} Pa)"
+            f"default={default_text} (pO2={po2_pa} Pa)"
         ),
         defaulted=True,
     )

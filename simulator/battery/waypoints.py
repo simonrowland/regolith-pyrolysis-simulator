@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import re
 from dataclasses import dataclass, replace
 from decimal import Decimal
 from enum import StrEnum
@@ -28,6 +29,7 @@ from simulator.battery.migrate import (
     _MASS_PERCENT_MAXIMUM_KEPT_SUM,
     _MASS_PERCENT_MINIMUM_KEPT_SUM,
     _MASS_PERCENT_RENORMALIZE_ABOVE,
+    _OPEN_SYSTEM_METHOD_TOKENS,
     _is_engine_oxide_component,
     _knudsen_effusion_chamber_background_not_for_identity,
     _mass_percent_kept_total,
@@ -300,6 +302,203 @@ def _point_condition(
         name, value, f"observation_{key}", WaypointAuthority.DERIVED if located.inference else WaypointAuthority.PRINTED,
         (f"observation[{observation.observation_id}].point_conditions.{key}",),
     )
+
+
+_VACUUM_PRESSURE_THRESHOLD_PA = Decimal("1")
+_VACUUM_TEXT = re.compile(
+    r"(?<!\w)(?:vacuum|evacuat\w*|pump(?:s|ed|ing)?|knudsen|residual|"
+    r"chamber\s+pressure|during\s+evaporation)(?!\w)",
+    re.IGNORECASE,
+)
+_VACUUM_NEGATION = re.compile(
+    r"\b(?:not|no|without|never)\b(?:\s+\w+){0,3}\s*$",
+    re.IGNORECASE,
+)
+
+
+def _printed_pressure_value(candidate: object) -> Value | None:
+    state = getattr(candidate, "state", candidate)
+    if not getattr(state, "is_value", False):
+        return None
+    if getattr(candidate, "inference", None) is not None:
+        from simulator.battery.source_oxygen import pressure_has_only_unit_conversion
+
+        if not pressure_has_only_unit_conversion(candidate):
+            return None
+    raw = getattr(state, "value", None)
+    if isinstance(raw, Value):
+        if raw.kind is ValueKind.POINT:
+            pressure_pa = raw.point
+        elif raw.kind is ValueKind.BOUND:
+            pressure_pa = raw.bound_value
+        else:
+            return None
+        if pressure_pa is None or not pressure_pa.is_finite() or pressure_pa <= 0:
+            return None
+        return raw
+    try:
+        pressure_pa = nominal_pressure_pa(candidate)
+    except (ArithmeticError, TypeError, ValueError):
+        return None
+    if pressure_pa is None or not pressure_pa.is_finite() or pressure_pa <= 0:
+        return None
+    return Value.point_of(pressure_pa)
+
+
+def _printed_total_pressure_values_pa(
+    identity: object | None,
+    experiment: Experiment | None,
+    observation: Observation | None,
+) -> tuple[Value, ...]:
+    """Return validated printed total-pressure points and bounds in Pa."""
+
+    if identity is None and observation is not None:
+        identity = observation.identity
+    candidates: list[object] = []
+    identity_pressure = getattr(identity, "total_pressure_Pa", None)
+    if identity_pressure is not None:
+        candidates.append(identity_pressure)
+    if observation is not None:
+        point_conditions = observation.point_conditions or {}
+        pressure = point_conditions.get("total_pressure_Pa")
+        if pressure is not None:
+            candidates.append(pressure)
+    if experiment is not None:
+        pressure = experiment.pressure_environment.total_pressure_Pa
+        if pressure is not None:
+            candidates.append(pressure)
+    return tuple(
+        value
+        for candidate in candidates
+        if (value := _printed_pressure_value(candidate)) is not None
+    )
+
+
+def _has_unnegated_vacuum_text(text: str) -> bool:
+    normalized = text.replace("_", " ")
+    for clause in re.split(r"[.!?;,:]+|\b(?:but|however|although)\b", normalized):
+        for match in _VACUUM_TEXT.finditer(clause):
+            if not _VACUUM_NEGATION.search(clause[: match.start()]):
+                return True
+    return False
+
+
+def _is_vacuum_study(
+    experiment: Experiment | None,
+    bench: object | None,
+    observation: Observation | None,
+    *,
+    oxygen: WaypointResult | None = None,
+) -> bool:
+    """Classify vacuum evidence once for oxygen and condensed-phase pressure."""
+
+    if oxygen is not None and any(
+        route.route == "vacuum_total_pressure_upper_bound" for route in oxygen.routes
+    ):
+        return True
+    if experiment is not None and experiment.method.is_value:
+        if (
+            experiment.method.value in _OPEN_SYSTEM_METHOD_TOKENS
+            and experiment.method.value is not MethodToken.SOLAR_FURNACE_PYROLYSIS
+        ):
+            return True
+
+    pressure_values = _printed_total_pressure_values_pa(
+        None, experiment, observation
+    )
+    for pressure in pressure_values:
+        pressure_pa = pressure.point if pressure.kind is ValueKind.POINT else None
+        if (
+            pressure.kind is ValueKind.BOUND
+            and pressure.bound_operator in {"<", "<=", "≤"}
+        ):
+            pressure_pa = pressure.bound_value
+        if pressure_pa is not None and pressure_pa <= _VACUUM_PRESSURE_THRESHOLD_PA:
+            return True
+
+    texts: list[str] = []
+
+    def collect_text(evidence: object) -> None:
+        state = getattr(evidence, "state", None)
+        value = getattr(state, "value", None) if getattr(state, "is_value", False) else evidence
+        if isinstance(value, str):
+            texts.append(value)
+        elif (
+            isinstance(value, Value)
+            and value.kind is ValueKind.CATEGORICAL
+            and value.categorical is not None
+        ):
+            texts.append(value.categorical)
+        note = getattr(evidence, "note", None)
+        if not isinstance(note, str):
+            note = getattr(getattr(evidence, "locator", None), "note", None)
+        if isinstance(note, str):
+            texts.append(note)
+
+    def collect_mapping(mapping: object) -> None:
+        if isinstance(mapping, Mapping):
+            for value in mapping.values():
+                collect_text(value)
+
+    if experiment is not None:
+        collect_text(experiment.method)
+        collect_text(experiment.locator)
+        collect_text(experiment.sample.form)
+        collect_text(experiment.sample.container)
+        collect_text(experiment.sample.pretreatment)
+        collect_mapping(experiment.conditions)
+        apparatus = experiment.apparatus
+        if apparatus is not None:
+            collect_text(apparatus.cell_material_and_liner)
+            for name in ("ionization", "calibration", "temperature_measurement", "wall"):
+                collect_mapping(getattr(apparatus, name, None))
+            if apparatus.geometry is not None:
+                collect_text(apparatus.geometry.orifice_shape)
+                collect_mapping(apparatus.geometry.cell_internal_dimensions)
+                collect_mapping(apparatus.geometry.chamber_dimensions)
+        pressure = experiment.pressure_environment
+        collect_text(pressure.total_pressure_Pa)
+        collect_text(pressure.pressure_profile)
+        collect_text(pressure.cell_internal_pressure_note)
+        collect_mapping(pressure.gauge)
+        collect_mapping(pressure.pumping)
+        sweep = pressure.sweep_gas.state
+        if sweep.is_value:
+            collect_text(sweep.value.species)
+            for component in sweep.value.components or ():
+                collect_text(component.species)
+            for alternative in sweep.value.alternatives or ():
+                collect_text(alternative.species)
+        control = experiment.fO2_control
+        if control is not None:
+            collect_text(control.buffer)
+    if bench is not None:
+        for name in (
+            "apparatus_family",
+            "method",
+            "cell_material_and_liner",
+            "pumping_type",
+            "detector",
+            "heating_method",
+            "pumping_speed_m3_s",
+        ):
+            collect_text(getattr(bench, name, None))
+        collect_mapping(getattr(bench, "gauges", None))
+        for name in ("ionization", "temperature_measurement", "temperature_calibration"):
+            collect_mapping(getattr(bench, name, None))
+        geometry = getattr(bench, "geometry", None)
+        if geometry is not None:
+            collect_text(geometry.orifice_shape)
+            collect_mapping(geometry.cell_internal_dimensions)
+            collect_mapping(geometry.chamber_dimensions)
+        for fact in getattr(bench, "other_facts", ()):
+            collect_text(getattr(fact, "name", None))
+            collect_text(getattr(fact, "value", None))
+    if observation is not None:
+        collect_text(observation.locator)
+        collect_text(observation.evidence.original_method_class)
+        collect_mapping(observation.point_conditions)
+    return any(_has_unnegated_vacuum_text(text) for text in texts)
 
 
 def _positive_range(value: Value) -> tuple[Decimal | None, Decimal | None]:
@@ -1880,19 +2079,6 @@ def _c_co_pressure_Pa(
     return None
 
 
-def _is_pressure_unit_conversion(inference: object) -> bool:
-    return (
-        inference is not None
-        and str(getattr(inference, "relation", "")).endswith("_to_Pa")
-        and any(
-            str(item).startswith("original_unit=")
-            for item in getattr(inference, "inputs", ())
-        )
-    )
-
-
-
-
 def oxygen_condition(
     experiment: Experiment, bench: Bench, observation: Observation | None = None
 ) -> WaypointResult:
@@ -2063,34 +2249,23 @@ def oxygen_condition(
         pressure_boundary(experiment, bench, observation), experiment.method
     )
     if boundary is not None and boundary.route in {"printed_run_pressure", "observation_total_pressure_Pa"}:
-        pressure = boundary.value
         located_pressure = experiment.pressure_environment.total_pressure_Pa
         if boundary.route == "observation_total_pressure_Pa" and observation is not None:
             located_pressure = (observation.point_conditions or {}).get("total_pressure_Pa")
-        locator_note = str(located_pressure.locator.note or "").lower() if located_pressure is not None and located_pressure.locator is not None else ""
-        vacuum_evidence = (
-            located_pressure is not None
-            and (
-                located_pressure.inference is None
-                or _is_pressure_unit_conversion(located_pressure.inference)
-            )
-            and any(
-                token in locator_note
-                for token in (
-                    "vacuum",
-                    "residual",
-                    "chamber pressure",
-                    "during evaporation",
-                )
-            )
-        )
+        pressure = _printed_pressure_value(located_pressure)
+        vacuum_evidence = _is_vacuum_study(experiment, bench, observation)
         upper_pa: Decimal | None = None
-        if pressure.kind is ValueKind.POINT:
+        if pressure is not None and pressure.kind is ValueKind.POINT:
             upper_pa = nominal_pressure_pa(pressure)
-        elif (pressure.kind is ValueKind.BOUND
+        elif (pressure is not None and pressure.kind is ValueKind.BOUND
               and pressure.bound_operator in {"<", "<=", "≤"}):
             upper_pa = pressure.bound_value
-        if vacuum_evidence and upper_pa is not None and upper_pa >= 0 and upper_pa <= Decimal("1"):
+        if (
+            vacuum_evidence
+            and upper_pa is not None
+            and upper_pa >= 0
+            and upper_pa <= _VACUUM_PRESSURE_THRESHOLD_PA
+        ):
             locator = experiment.pressure_environment.total_pressure_Pa.locator
             locator_text = repr(locator) if locator is not None else boundary.inputs[0]
             if boundary.route == "observation_total_pressure_Pa" and observation is not None:

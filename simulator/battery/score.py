@@ -12021,81 +12021,123 @@ def _phase_total_pressure_input(
 ) -> tuple[Decimal, Identity, Notice | None] | None:
     """Resolve pressure for a condensed phase prediction, flagging defaults."""
 
-    printed_bar = _printed_total_pressure_bar(identity, observation)
-    if printed_bar is not None:
-        return printed_bar, identity, None
-    for located_or_state in (
-        identity.total_pressure_Pa,
-        (observation.point_conditions or {}).get("total_pressure_Pa"),
-    ):
-        if located_or_state is None:
-            continue
-        state = getattr(located_or_state, "state", located_or_state)
-        if not state.is_value or state.value is None:
-            continue
-        raw_pressure = state.value
-        if isinstance(raw_pressure, Value) and raw_pressure.kind in {
-            ValueKind.BOUND,
-            ValueKind.INTERVAL,
-            ValueKind.SERIES,
-        }:
-            continue
-        if isinstance(raw_pressure, Value) and raw_pressure.kind is not ValueKind.POINT:
-            return None
-        pressure_pa = nominal_pressure_pa(located_or_state)
-        if pressure_pa is None or not pressure_pa.is_finite() or pressure_pa <= 0:
-            return None
-
-    from simulator.battery.fo2_ladder import (
-        is_vacuum_study,
-        vacuum_pressure_route,
+    from simulator.battery.waypoints import (
+        _is_vacuum_study,
+        _printed_total_pressure_values_pa,
     )
 
-    vacuum_route = vacuum_pressure_route(experiment, bench, observation)
+    pressure_values = _printed_total_pressure_values_pa(
+        identity, None, observation
+    )
+    if experiment is not None:
+        from simulator.battery.migrate import (
+            _knudsen_effusion_chamber_background_not_for_identity,
+        )
+
+        if not _knudsen_effusion_chamber_background_not_for_identity(
+            experiment.method
+        ):
+            pressure_values += _printed_total_pressure_values_pa(
+                None, experiment, None
+            )
+    printed_point_pa = next(
+        (
+            value.point
+            for value in pressure_values
+            if value.kind is ValueKind.POINT and value.point is not None
+        ),
+        None,
+    )
+    if printed_point_pa is not None:
+        identity_pressure_pa = (
+            nominal_pressure_pa(identity.total_pressure_Pa)
+            if identity.total_pressure_Pa is not None
+            else None
+        )
+        pressure_identity = (
+            identity
+            if identity_pressure_pa == printed_point_pa
+            else replace(
+                identity,
+                total_pressure_Pa=State.of(printed_point_pa),
+            )
+        )
+        return printed_point_pa / PA_PER_BAR_DEC, pressure_identity, None
+
+    printed_upper_bound_pa = next(
+        (
+            value.bound_value
+            for value in pressure_values
+            if value.kind is ValueKind.BOUND
+            and value.bound_operator in {"<", "<=", "≤"}
+            and value.bound_value is not None
+        ),
+        None,
+    )
+    printed_bound_pa = next(
+        (
+            value.bound_value
+            for value in pressure_values
+            if value.kind is ValueKind.BOUND and value.bound_value is not None
+        ),
+        None,
+    )
+    vacuum = _is_vacuum_study(experiment, bench, observation)
     pressure_bar: Decimal | None = None
     original_reason: str
     default_text: str
-    if vacuum_route is not None and vacuum_route.value.kind is ValueKind.POINT:
-        bound_log_bar = vacuum_route.value.point
-        try:
-            candidate_bar = Decimal(10) ** bound_log_bar
-        except (InvalidOperation, OverflowError, ValueError):
-            candidate_bar = Decimal(0)
-        if candidate_bar.is_finite() and candidate_bar > 0:
-            pressure_bar = candidate_bar
-            pressure_pa = pressure_bar * PA_PER_BAR_DEC
-            original_reason = (
-                "vacuum study has no printed point pressure; using the existing "
-                f"{vacuum_route.route} bound ({vacuum_route.notice or 'pressure upper bound'})"
-            )
-            default_text = (
-                f"vacuum pressure upper bound={pressure_pa} Pa="
-                f"{pressure_bar} bar; bound, not a measurement"
-            )
-
-    vacuum = vacuum_route is not None or is_vacuum_study(
-        experiment, bench, observation
-    )
+    if printed_upper_bound_pa is not None:
+        pressure_pa = printed_upper_bound_pa
+        pressure_bar = pressure_pa / PA_PER_BAR_DEC
+        study_kind = "vacuum" if vacuum else "non-vacuum"
+        bound_route = (
+            "vacuum_total_pressure_upper_bound"
+            if vacuum
+            else "printed_total_pressure_upper_bound"
+        )
+        original_reason = (
+            f"{study_kind} study has a printed total-pressure upper bound; "
+            "using the bound as the condensed-phase engine point "
+            f"({bound_route})"
+        )
+        pressure_label = "vacuum " if vacuum else ""
+        default_text = (
+            f"printed {pressure_label}total-pressure upper bound={pressure_pa} Pa="
+            f"{pressure_bar} bar; bound, not a measurement"
+        )
     if pressure_bar is None:
         # DP-010: “we live on Earth”, so a study with no vacuum evidence uses
         # 1 atm = 101325 Pa; P_bar = P_Pa / (100000 Pa/bar) = 1.01325 bar.
-        # A vacuum study uses the ladder's admitted run-pressure bound above;
-        # with no bound, condensed-phase equilibrium uses the reference 1 bar.
+        # A vacuum study uses its printed upper bound above; without one,
+        # condensed-phase equilibrium uses the reference 1 bar.
         # Its PV term is dG = dV*dP: 1e-5 m3/mol * 1e5 Pa = 1 J/mol, far below
         # RT ~= 1.4e4 J/mol at 1700 K. This default is not for vapour pressures.
         if vacuum:
             pressure_pa = BAR_PA_DECIMAL
             original_reason = (
-                "vacuum study; no printed or bounded pressure; "
+                "vacuum study; no printed total-pressure point or bound; "
                 "condensed-phase default"
+                if printed_bound_pa is None
+                else (
+                    "vacuum study; printed total-pressure bound="
+                    f"{printed_bound_pa} Pa is not an admissible upper bound; "
+                    "condensed-phase default"
+                )
             )
             default_text = "1 bar = 100000 Pa"
         else:
             pressure_pa = ATM_PA_DECIMAL
             original_reason = (
-                "no vacuum mention and no printed or bounded pressure; "
+                "no vacuum evidence; no printed total-pressure point or bound; "
                 "ambient Earth-pressure default"
+                if printed_bound_pa is None
+                else "no vacuum evidence; ambient Earth-pressure default"
             )
+            if printed_bound_pa is not None:
+                original_reason += (
+                    f"; printed total-pressure bound={printed_bound_pa} Pa "
+                    "does not identify an admitted call point"
+                )
             default_text = "1 atm = 101325 Pa = 1.01325 bar"
         pressure_bar = pressure_pa / PA_PER_BAR_DEC
 
@@ -13154,22 +13196,6 @@ def _phase_role_value(identity: Identity, name: str) -> PhaseRole | None:
     if isinstance(state.value, PhaseRole):
         return state.value
     return None
-
-
-def _printed_total_pressure_bar(
-    identity: Identity, observation: Observation
-) -> Decimal | None:
-    state = identity.total_pressure_Pa
-    if state is not None and state.is_value and state.value is not None:
-        pa = nominal_pressure_pa(state)
-    else:
-        located = (observation.point_conditions or {}).get("total_pressure_Pa")
-        if located is None or located.inference is not None or not located.state.is_value:
-            return None
-        pa = nominal_pressure_pa(located)
-    if pa is None or not pa.is_finite() or pa <= 0:
-        return None
-    return pa / PA_PER_BAR_DEC
 
 
 def _printed_fo2_log10_bar(identity: Identity) -> float | None:
