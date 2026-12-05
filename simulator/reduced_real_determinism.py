@@ -366,10 +366,8 @@ def _pt1_classify_payload_codec_stamp(
     """Classify a PT-1 stamp and report current-codec match semantics."""
 
     if not isinstance(artifact, str):
-        return "corrupt", "unknown", False
+        return "corrupt", "artifact", False
     expected_version = _payload_codec_version(artifact)
-    if expected_version is not None and type(expected_version) is not int:
-        return "corrupt", "unknown", False
     matches = expected_version is None
     if payload_codec_version is None:
         return "stale", None, matches
@@ -383,6 +381,41 @@ def _pt1_classify_payload_codec_stamp(
     if payload_codec_version == expected_version:
         return "current", None, True
     return "stale", None, matches
+
+
+def _pt1_raise_for_payload_codec_error(
+    artifact: Any,
+    payload_codec_version: Any,
+    status: str,
+    error: str | None,
+    row_identifier: Any,
+) -> None:
+    """Raise the shared corruption error for a classified PT-1 row stamp."""
+
+    if status != "corrupt":
+        return
+    if error == "artifact":
+        message = (
+            "PT-1 row artifact identity is invalid: "
+            f"{artifact!r}: {row_identifier}"
+        )
+    elif error == "type":
+        message = (
+            "PT-1 cache source row invalid storage types: "
+            "fields=payload_codec_version"
+        )
+    elif error == "newer":
+        current_version = _payload_codec_version(artifact)
+        message = (
+            "PT-1 row payload codec stamp is newer than this checkout: "
+            f"{payload_codec_version} > {current_version}: {row_identifier}"
+        )
+    else:
+        message = (
+            "PT-1 row payload codec stamp is unknown: "
+            f"{payload_codec_version!r}: {row_identifier}"
+        )
+    raise PT1PersistentStoreCorrupt(message)
 
 
 def _sqlite_readonly_uri(path: Path) -> str:
@@ -488,24 +521,15 @@ def _prune_pt1_payload_codec_rows(
                     payload_codec_version,
                 )
             )
+            _pt1_raise_for_payload_codec_error(
+                artifact_value,
+                payload_codec_version,
+                codec_status,
+                codec_error,
+                rowid,
+            )
             if codec_status == "stale" and artifact in stale_rowids_by_artifact:
                 stale_rowids_by_artifact[artifact].append(int(rowid))
-            elif codec_error == "type":
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 cache source row invalid storage types: "
-                    "fields=payload_codec_version"
-                )
-            elif codec_error == "unknown":
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 row payload codec stamp is unknown: "
-                    f"{payload_codec_version!r}: {rowid}"
-                )
-            elif codec_error == "newer":
-                current_codec_version = _payload_codec_version(artifact)
-                raise PT1PersistentStoreCorrupt(
-                    "PT-1 row payload codec stamp is newer than this checkout: "
-                    f"{payload_codec_version} > {current_codec_version}: {rowid}"
-                )
 
         for artifact in artifacts:
             stale_rowids = stale_rowids_by_artifact[artifact]
@@ -3839,8 +3863,6 @@ def _validate_pt1_structural_integrity(
     invalid_types: list[str] = []
     if not isinstance(raw_key_hash, str):
         invalid_types.append("key_hash")
-    if row_artifact is not None and not isinstance(row_artifact, str):
-        invalid_types.append("artifact")
     if store_schema_version is not None and not isinstance(
         store_schema_version, str
     ):
@@ -3863,6 +3885,7 @@ def _validate_pt1_structural_integrity(
             f"fields={','.join(dict.fromkeys(invalid_types))}"
         )
 
+    codec_artifact = row_artifact if "artifact" in row else "unknown"
     row_artifact = row_artifact if isinstance(row_artifact, str) else "unknown"
     schema_is_current = _pt1_store_schema_version_is_supported(
         store_schema_version
@@ -3872,8 +3895,16 @@ def _validate_pt1_structural_integrity(
         payload_codec_error,
         payload_codec_matches,
     ) = _pt1_classify_payload_codec_stamp(
-        row_artifact, payload_codec_version
+        codec_artifact, payload_codec_version
     )
+    if payload_codec_error == "artifact":
+        _pt1_raise_for_payload_codec_error(
+            codec_artifact,
+            payload_codec_version,
+            payload_codec_status,
+            payload_codec_error,
+            row_hash,
+        )
     payload_codec_is_current = payload_codec_status == "current"
     opaque_payloads = scope == "key" and not payload_codec_is_current
     current_layout = schema_is_current
@@ -3975,16 +4006,13 @@ def _validate_pt1_structural_integrity(
     law_disclosures = _law_disclosures_from_json(
         row.get("law_disclosures_json"),
     )
-    if payload_codec_status == "corrupt":
-        if payload_codec_error == "type":
-            raise PT1PersistentStoreCorrupt(
-                "PT-1 cache source row invalid storage types: "
-                "fields=payload_codec_version"
-            )
-        raise PT1PersistentStoreCorrupt(
-            "PT-1 row payload codec stamp is unknown: "
-            f"{payload_codec_version!r}: {row_hash}"
-        )
+    _pt1_raise_for_payload_codec_error(
+        codec_artifact,
+        payload_codec_version,
+        payload_codec_status,
+        payload_codec_error,
+        row_hash,
+    )
     return _PT1StructuralIntegrity(
         row=row,
         row_hash=row_hash,
@@ -4061,6 +4089,24 @@ def _admit_stored_row(
                 raise PT0CacheCollision(
                     f"PT-0 stored row envelope is missing {required_field}"
                 )
+        stored_artifact = raw_row.get("artifact")
+        codec_status, codec_error, codec_matches = (
+            _pt1_classify_payload_codec_stamp(
+                stored_artifact,
+                raw_row.get("payload_codec_version"),
+            )
+        )
+        codec_row_identifier = raw_row.get("key_hash")
+        if not isinstance(codec_row_identifier, str):
+            codec_row_identifier = key_hash if key_hash is not None else "unknown"
+        if codec_error == "artifact":
+            _pt1_raise_for_payload_codec_error(
+                stored_artifact,
+                raw_row.get("payload_codec_version"),
+                codec_status,
+                codec_error,
+                codec_row_identifier,
+            )
         # Memory admission must validate the sidecar before a stale codec can
         # turn the row into a replaceable miss. Keep this outside the memory
         # row's corruption-to-miss handler below.
@@ -4175,13 +4221,15 @@ def _admit_stored_row(
             or _sha256(stored_bucket_bytes) != physics_bucket_hash
         ):
             return None
-        _payload_codec_status, _payload_codec_error, payload_codec_matches = (
-            _pt1_classify_payload_codec_stamp(
+        if not codec_matches:
+            _pt1_raise_for_payload_codec_error(
                 stored_artifact,
                 raw_row.get("payload_codec_version"),
+                codec_status,
+                codec_error,
+                codec_row_identifier,
             )
-        )
-        if not payload_codec_matches:
+        if not codec_matches:
             return _AdmittedStoredRow(
                 dict(raw_row), None, stale_payload_codec=True
             )
@@ -4527,9 +4575,9 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
     artifact = row.get("artifact")
     artifact_name = artifact if isinstance(artifact, str) else "unknown"
     row_columns = set(row)
-    _codec_status, _codec_error, codec_matches = (
+    codec_status, codec_error, codec_matches = (
         _pt1_classify_payload_codec_stamp(
-            artifact_name,
+            artifact,
             row.get("payload_codec_version"),
         )
     )
@@ -4544,6 +4592,15 @@ def _gate_row_for_write(raw_row: Mapping[str, Any]) -> dict[str, Any]:
             PHYSICS_BUCKET_ALL_LADDER_RUNGS[0][0],
             "write_candidate_index",
         ) from exc
+
+    if not codec_matches:
+        _pt1_raise_for_payload_codec_error(
+            artifact,
+            row.get("payload_codec_version"),
+            codec_status,
+            codec_error,
+            key_hash,
+        )
 
     try:
         if type(rebuild_indexes) is not bool:

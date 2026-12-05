@@ -697,6 +697,68 @@ def test_reduced_real_prune_refuses_unversioned_corrupt_stamp_without_changes(
         assert hashlib.sha256(db_path.read_bytes()).hexdigest() == sha_before
 
 
+@pytest.mark.parametrize("invalid_codec_stamp", (None, 1.5))
+def test_reduced_real_prune_refuses_null_artifact_without_changes(
+    tmp_path: Path,
+    capsys,
+    invalid_codec_stamp: int | float | None,
+) -> None:
+    db_path = tmp_path / "reduced-real-null-artifact.sqlite"
+    freeze_hash = _put_cache_row(db_path, tag="stale-freeze")
+    _put_equilibrium_result_cache_row(db_path)
+    current_freeze_version = rrd._payload_codec_version("freeze_gate_curve")
+    assert current_freeze_version is not None
+    with sqlite3.connect(db_path) as conn:
+        invalid_hash = conn.execute(
+            f"SELECT key_hash FROM {PT1_EQUILIBRIUM_TABLE} "
+            "WHERE artifact = ?",
+            ("equilibrium_result",),
+        ).fetchone()[0]
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = ? WHERE key_hash = ?",
+            (current_freeze_version - 1, freeze_hash),
+        )
+        nullable_table = f"{PT1_EQUILIBRIUM_TABLE}_nullable"
+        conn.execute(
+            f"CREATE TABLE {nullable_table} AS "
+            f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(f"DROP TABLE {PT1_EQUILIBRIUM_TABLE}")
+        conn.execute(
+            f"ALTER TABLE {nullable_table} "
+            f"RENAME TO {PT1_EQUILIBRIUM_TABLE}"
+        )
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET artifact = NULL, payload_codec_version = ? "
+            "WHERE key_hash = ?",
+            (invalid_codec_stamp, invalid_hash),
+        )
+        rows_before = conn.execute(
+            f"SELECT rowid, key_hash, artifact, payload_codec_version "
+            f"FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY rowid"
+        ).fetchall()
+    invalid_rowid = next(row[0] for row in rows_before if row[1] == invalid_hash)
+    assert len(rows_before) == 2
+    assert (invalid_hash, None, invalid_codec_stamp) in [
+        row[1:] for row in rows_before
+    ]
+    sha_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+
+    for args in ((db_path,), (db_path, "--apply")):
+        assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
+        output = capsys.readouterr()
+        assert "PT-1 row artifact identity is invalid: None" in output.err
+        assert f": {invalid_rowid}" in output.err
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute(
+                f"SELECT rowid, key_hash, artifact, payload_codec_version "
+                f"FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY rowid"
+            ).fetchall() == rows_before
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == sha_before
+
+
 def test_reduced_real_prune_refuses_newer_codec_without_changes(
     tmp_path: Path,
     capsys,
@@ -738,6 +800,40 @@ def test_reduced_real_prune_refuses_newer_codec_without_changes(
             assert conn.execute(
                 f"SELECT * FROM {PT1_EQUILIBRIUM_TABLE} ORDER BY key_hash"
             ).fetchall() == rows_before
+
+
+def test_pt1_read_refuses_newer_codec_with_shared_error(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "reduced-real-read-newer-codec.sqlite"
+    key_hash = _put_replayable_equilibrium_cache_row(db_path)
+    artifact = "equilibrium_post_record"
+    current_version = rrd._payload_codec_version(artifact)
+    assert current_version is not None
+    with sqlite3.connect(db_path) as conn:
+        key_bytes = bytes(
+            conn.execute(
+                f"SELECT key_bytes FROM {PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (key_hash,),
+            ).fetchone()[0]
+        )
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = ? WHERE key_hash = ?",
+            (current_version + 1, key_hash),
+        )
+    with pytest.raises(rrd.PT1PersistentStoreCorrupt) as exc_info:
+        PT1PersistentEquilibriumStore(db_path).get(
+            artifact=artifact,
+            key=json.loads(key_bytes),
+            key_bytes=key_bytes,
+            key_hash=key_hash,
+        )
+    assert str(exc_info.value) == (
+        "PT-1 row payload codec stamp is newer than this checkout: "
+        f"{current_version + 1} > {current_version}: {key_hash}"
+    )
 
 
 def test_reduced_real_prune_refuses_non_integer_codec_stamp_in_real_store(

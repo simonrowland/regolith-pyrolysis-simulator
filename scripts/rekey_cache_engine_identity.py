@@ -31,6 +31,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _pt1_physics_index_columns,
     _pt1_missing_columns,
     _pt1_classify_payload_codec_stamp,
+    _pt1_raise_for_payload_codec_error,
     _pt1_sql_projection,
     _pt1_store_schema_version_is_supported,
     _validate_pt1_key_indexes,
@@ -170,11 +171,18 @@ def _iter_rekey_rows(
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 rekey source row has invalid key_hash storage type"
                 )
-            codec_status, _codec_error, _codec_matches = (
+            codec_status, codec_error, _codec_matches = (
                 _pt1_classify_payload_codec_stamp(
                     stamp["artifact"],
                     stamp["payload_codec_version"],
                 )
+            )
+            _pt1_raise_for_payload_codec_error(
+                stamp["artifact"],
+                stamp["payload_codec_version"],
+                codec_status,
+                codec_error,
+                key_hash,
             )
             grouped_hashes[codec_status == "current"].append(key_hash)
         for current_codec, key_hashes in grouped_hashes.items():
