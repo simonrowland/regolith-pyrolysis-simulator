@@ -113,12 +113,6 @@ def test_attached_unit_tokens_include_degree_c_and_kelvin(
     assert _composite_cell_matches(leaf, cell)
 
 
-def test_field_unit_precedes_unrelated_unit_in_observation_description() -> None:
-    _, _, leaf = _inline_path_pin("T_C", 1500, "degrees Celsius, K/minute")
-
-    assert _composite_cell_matches(leaf, "1500℃")
-
-
 def test_as_printed_string_requires_the_whole_cell() -> None:
     _, _, leaf = _inline_path_pin("uncertainty_as_printed", "10")
 
@@ -209,6 +203,26 @@ def test_addressed_html_cell_certifies_composite_through_source_gate(
             "degrees Celsius, K/minute",
             "1500K",
         ),
+        (
+            "RT_ln_gamma_J_mol_by_temperature_C",
+            -6279,
+            "J_mol^-1",
+            "-6279℃",
+        ),
+        (
+            "values_by_temperature_K.log10_K_star",
+            -4.25,
+            "log10 dimensionless (bar-based mass-action as published)",
+            "-4.25K",
+        ),
+        (
+            "log10_K_star_by_T_K",
+            -4.25,
+            "log10 dimensionless (bar-based mass-action as published)",
+            "-4.25K",
+        ),
+        ("T_C", 1500, "J_mol^-1", "1500℃"),
+        ("T_C", 1500, "degrees Celsius, K/minute", "1500℃"),
     ),
     ids=(
         "unitless-temperature-celsius-cell",
@@ -216,6 +230,11 @@ def test_addressed_html_cell_certifies_composite_through_source_gate(
         "heat-capacity-k-is-not-temperature-unit",
         "composition-c-is-not-temperature-unit",
         "compound-unit-description-is-not-exact-temperature-unit",
+        "thermodynamic-quantity-name-is-not-temperature-field",
+        "ancestor-temperature-path-is-not-leaf-unit",
+        "temperature-looking-quantity-suffix-is-not-leaf-unit",
+        "explicit-molar-unit-wins-over-temperature-field-name",
+        "compound-description-does-not-supply-temperature-unit",
     ),
 )
 def test_unit_bearing_cells_refuse_absent_or_unrelated_units(

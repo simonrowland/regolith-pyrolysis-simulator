@@ -819,8 +819,9 @@ def _whole_cell_number(cell: str) -> Decimal | None:
 # unit. This grammar is used only for an addressed MinerU HTML cell. A printed
 # unit requires a known matching leaf unit; no unit conversion occurs.
 _COMPOSITE_UNIT_CANONICAL = {"℃": "celsius", "°C": "celsius", "K": "kelvin"}
-# Only these declared temperature-field suffixes imply a unit. In particular,
-# a trailing ``_C`` or ``_K`` on an arbitrary quantity is not enough.
+# Only these declared temperature-field suffixes imply a unit. A field must
+# match the listed suffix exactly; an ancestor or longer quantity name is not
+# enough.
 _TEMPERATURE_FIELD_UNIT_SUFFIXES = (
     ("T_C", "celsius"),
     ("temperature_C", "celsius"),
@@ -3388,30 +3389,41 @@ def _unit_from_stored_description(value: Any) -> str | None:
 
 
 def _stored_unit_for_path(field_path: tuple[str, ...], stored_units: Any) -> str | None:
-    """Unit for one leaf from its field name and observation declaration."""
-    inferred = None
-    for field_name in reversed(field_path):
-        for suffix, unit in _TEMPERATURE_FIELD_UNIT_SUFFIXES:
-            if field_name == suffix or field_name.endswith("_" + suffix):
-                inferred = unit
-                break
-        if inferred is not None:
-            break
+    """Unit for one leaf, using only its field name and explicit declaration."""
+    leaf_field = next(
+        (
+            field_name
+            for field_name in reversed(field_path)
+            if not field_name.isdecimal()
+        ),
+        None,
+    )
+    inferred = next(
+        (
+            unit
+            for suffix, unit in _TEMPERATURE_FIELD_UNIT_SUFFIXES
+            if leaf_field == suffix
+        ),
+        None,
+    )
     if isinstance(stored_units, Mapping):
-        for field_name in reversed(field_path):
-            if field_name in stored_units and stored_units[field_name] is not None:
-                explicit = _unit_from_stored_description(stored_units[field_name])
-                if explicit is None:
-                    return inferred
-                if not explicit or (inferred is not None and explicit != inferred):
-                    return ""
-                return explicit
+        if (
+            leaf_field is not None
+            and leaf_field in stored_units
+            and stored_units[leaf_field] is not None
+        ):
+            explicit = _unit_from_stored_description(stored_units[leaf_field])
+            if explicit is None:
+                return inferred
+            if not explicit or (inferred is not None and explicit != inferred):
+                return ""
+            return explicit
         return inferred
     explicit = _unit_from_stored_description(stored_units)
     if explicit is None:
         return inferred
     if not explicit:
-        return inferred if inferred is not None else ""
+        return ""
     if inferred is not None and explicit != inferred:
         return ""
     return explicit
