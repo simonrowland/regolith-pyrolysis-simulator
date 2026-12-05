@@ -227,7 +227,7 @@ def test_addressed_html_cell_certifies_composite_through_source_gate(
     ids=(
         "unitless-temperature-celsius-cell",
         "unitless-temperature-kelvin-cell",
-        "heat-capacity-k-is-not-temperature-unit",
+        "entropy-k-is-not-temperature-unit",
         "composition-c-is-not-temperature-unit",
         "compound-unit-description-is-not-exact-temperature-unit",
         "thermodynamic-quantity-name-is-not-temperature-field",
