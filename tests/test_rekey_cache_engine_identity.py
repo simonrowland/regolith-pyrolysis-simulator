@@ -288,6 +288,54 @@ def test_noncanonical_current_layout_is_refused_by_rekey_and_prune(
     assert not list(tmp_path.glob(f"{db_path.name}.backup-*"))
 
 
+def test_rekey_apply_refuses_generated_codec_column_before_backup(
+    tmp_path: Path,
+    target_corpus_version: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "generated-codec-rekey.sqlite"
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    codec_version = rrd._payload_codec_version("freeze_gate_curve")
+    assert codec_version is not None
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+        )
+
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    backup_calls: list[Path] = []
+    monkeypatch.setattr(
+        rekey,
+        "_backup_db",
+        lambda _conn, path: backup_calls.append(path),
+    )
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        rekey.rekey_cache(
+            db_path,
+            target_corpus_version=target_corpus_version,
+        )
+
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+    assert backup_calls == []
+    assert not list(tmp_path.glob(f"{db_path.name}.backup-*"))
+
+
 def test_rekey_scans_past_first_batch_for_corrupt_schema_stamp(
     tmp_path: Path,
     target_corpus_version: str,

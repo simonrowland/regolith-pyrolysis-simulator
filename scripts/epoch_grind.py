@@ -1249,7 +1249,7 @@ def _seed_epoch_rejection(
 
 
 def _pt1_payload_columns(conn: sqlite3.Connection, table: str) -> list[str]:
-    columns = list(_pt1_table_columns(conn, table, include_hidden=True))
+    columns = list(_pt1_table_columns(conn, table))
     if not columns:
         raise ValueError(f"PT-1 payload table missing: {table}")
     _pt1_classify_table_layout(columns)

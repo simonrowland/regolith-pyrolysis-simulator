@@ -1505,12 +1505,14 @@ def test_epoch_seed_carries_codec_stamp_across_pt1_column_layouts(
     assert stored_version == expected_version
 
 
-def test_epoch_seed_refuses_generated_noncanonical_codec_column(
+def test_epoch_seed_refuses_generated_codec_column(
     tmp_path: Path,
 ) -> None:
     base = tmp_path / "generated-codec-base.sqlite"
     shard = tmp_path / "generated-codec-shard.sqlite"
     point_id = _put_pt1_cache_row(base, "generated-codec")
+    codec_version = rrd._payload_codec_version("freeze_gate_curve")
+    assert codec_version is not None
     with sqlite3.connect(base) as conn:
         conn.execute(
             f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
@@ -1518,8 +1520,8 @@ def test_epoch_seed_refuses_generated_noncanonical_codec_column(
         )
         conn.execute(
             f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
-            "ADD COLUMN PAYLOAD_CODEC_VERSION INTEGER "
-            "GENERATED ALWAYS AS (-1) VIRTUAL"
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
         )
         (stored_version,) = conn.execute(
             f"SELECT payload_codec_version "
@@ -1531,7 +1533,7 @@ def test_epoch_seed_refuses_generated_noncanonical_codec_column(
 
     with pytest.raises(
         rrd.PT1PersistentStoreCorrupt,
-        match="non-canonical column spelling",
+        match="hidden or generated column",
     ):
         epoch_grind.seed_job_cache(
             shard,

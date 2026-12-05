@@ -31,6 +31,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     _pt1_classify_table_layout,
     _pt1_require_table_layout,
     _pt1_sql_projection,
+    _pt1_table_columns,
     _pt1_store_schema_version_is_supported,
     _validate_pt1_key_indexes,
     _validate_pt1_structural_integrity,
@@ -126,10 +127,7 @@ def _ensure_corpus_column(conn: sqlite3.Connection) -> None:
 
 
 def _table_columns(conn: sqlite3.Connection) -> set[str]:
-    return {
-        str(row["name"])
-        for row in conn.execute(f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})")
-    }
+    return set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
 
 
 def _iter_rekey_rows(

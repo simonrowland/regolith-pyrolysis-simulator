@@ -33,6 +33,7 @@ from simulator.reduced_real_determinism import (  # noqa: E402
     canonical_json_bytes,
     canonical_physics_bucket_key_from_replay_key,
     physics_ladder_bucket_distance_from_replay_key,
+    _pt1_table_columns,
     validate_reduced_real_equilibrium_record_key,
 )
 
@@ -250,10 +251,7 @@ def _table_exists(conn: sqlite3.Connection) -> bool:
 
 
 def _table_columns(conn: sqlite3.Connection) -> set[str]:
-    return {
-        str(row["name"])
-        for row in conn.execute(f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})")
-    }
+    return set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
 
 
 def _ensure_backfill_columns(conn: sqlite3.Connection, columns: set[str]) -> None:

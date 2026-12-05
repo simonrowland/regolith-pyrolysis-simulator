@@ -16428,7 +16428,7 @@ def test_attached_full_legacy_pt1_stamp_remains_corrupt_for_exact_reader(
         replay._lookup("freeze_gate_curve", json.loads(key_bytes))
 
 
-def test_attached_exact_reader_refuses_generated_noncanonical_codec_column(
+def test_attached_exact_reader_refuses_generated_codec_column(
     tmp_path: Path,
 ) -> None:
     base_db = tmp_path / "attached-generated-codec.sqlite"
@@ -16439,6 +16439,8 @@ def test_attached_exact_reader_refuses_generated_noncanonical_codec_column(
     )
     key_hash = str(capture.capture_sequence[-1]["hash"])
     key = copy.deepcopy(capture.capture_sequence[-1]["key"])
+    codec_version = rrd._payload_codec_version("freeze_gate_curve")
+    assert codec_version is not None
     with sqlite3.connect(base_db) as conn:
         conn.execute(
             f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
@@ -16446,8 +16448,8 @@ def test_attached_exact_reader_refuses_generated_noncanonical_codec_column(
         )
         conn.execute(
             f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
-            "ADD COLUMN PAYLOAD_CODEC_VERSION INTEGER "
-            "GENERATED ALWAYS AS (-1) VIRTUAL"
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
         )
 
     replay = PT0DeterminismStore(
@@ -16458,7 +16460,7 @@ def test_attached_exact_reader_refuses_generated_noncanonical_codec_column(
 
     with pytest.raises(
         PT1PersistentStoreCorrupt,
-        match="non-canonical column spelling",
+        match="hidden or generated column",
     ):
         replay._lookup("freeze_gate_curve", key)
 

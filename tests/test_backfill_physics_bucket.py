@@ -153,6 +153,30 @@ def test_backfill_accepts_new_schema_equilibrium_authority(tmp_path):
     assert stats.rows_updated == 1
 
 
+def test_backfill_apply_refuses_generated_codec_column_before_mutation(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "generated-codec-backfill.sqlite"
+    _create_legacy_db(db_path)
+    codec_version = rrd._payload_codec_version("equilibrium_post_record")
+    assert codec_version is not None
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rrd.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+        )
+
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        backfill.run_backfill(db_path, dry_run=False)
+
+    assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+
+
 @pytest.mark.parametrize(
     "repair_notices_json",
     ['[{"kind":"backfill_repair"}]', "[]", None],

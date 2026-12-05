@@ -399,13 +399,7 @@ def _prune_pt1_payload_codec_rows(
         if table_exists is None:
             raise ValueError(f"not a PT-1 reduced-real cache: {path}")
 
-        columns = set(
-            _pt1_table_columns(
-                connection,
-                PT1_EQUILIBRIUM_TABLE,
-                include_hidden=True,
-            )
-        )
+        columns = set(_pt1_table_columns(connection, PT1_EQUILIBRIUM_TABLE))
         layout = _pt1_require_table_layout(columns)
         metadata_table_exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
@@ -3785,11 +3779,10 @@ _PT1_KNOWN_COLUMN_NAMES = frozenset(
 )
 
 
-def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
-    signature = frozenset(columns)
+def _pt1_require_canonical_column_names(columns: Iterable[str]) -> None:
     noncanonical_columns = sorted(
         column
-        for column in signature
+        for column in columns
         if column not in _PT1_KNOWN_COLUMN_NAMES
         and column.casefold() in _PT1_KNOWN_COLUMN_NAMES
     )
@@ -3798,6 +3791,11 @@ def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
             "PT-1 persistent store has non-canonical column spelling: "
             f"{', '.join(noncanonical_columns)}"
         )
+
+
+def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
+    signature = frozenset(columns)
+    _pt1_require_canonical_column_names(signature)
     if (
         "artifact" not in signature
         and {
@@ -3902,22 +3900,23 @@ def _pt1_raise_for_payload_codec_error(
 _PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN = "_law_disclosures_json_sqlite_type"
 
 
-def _pt1_table_columns(
-    conn: sqlite3.Connection,
-    table: str,
-    *,
-    include_hidden: bool = False,
-) -> tuple[str, ...]:
+def _pt1_table_columns(conn: sqlite3.Connection, table: str) -> tuple[str, ...]:
     if "." in table:
         schema, table_name = table.split(".", 1)
         table_info = conn.execute(f"PRAGMA {schema}.table_xinfo({table_name})")
     else:
         table_info = conn.execute(f"PRAGMA table_xinfo({table})")
-    return tuple(
-        str(info["name"])
-        for info in table_info
-        if include_hidden or int(info["hidden"]) == 0
-    )
+    columns: list[str] = []
+    for info in table_info:
+        name = str(info["name"])
+        if int(info["hidden"]) != 0:
+            raise PT1PersistentStoreCorrupt(
+                "PT-1 persistent store has hidden or generated column: "
+                f"{name}"
+            )
+        columns.append(name)
+    _pt1_require_canonical_column_names(columns)
+    return tuple(columns)
 
 
 def _pt1_missing_columns(
@@ -5939,10 +5938,7 @@ class PT1PersistentEquilibriumStore:
         )
 
     def _ensure_physics_bucket_columns(self, conn: sqlite3.Connection) -> None:
-        existing = {
-            str(row["name"])
-            for row in conn.execute(f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})")
-        }
+        existing = set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
         columns = {
             "corpus_version": "TEXT",
             "payload_codec_version": "INTEGER",
@@ -5971,12 +5967,7 @@ class PT1PersistentEquilibriumStore:
                 except sqlite3.OperationalError as exc:
                     if f"duplicate column name: {name}" not in str(exc).casefold():
                         raise
-                    existing = {
-                        str(row["name"])
-                        for row in conn.execute(
-                            f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-                        )
-                    }
+                    existing = set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
                     if name not in existing:
                         raise
                 else:
@@ -6045,16 +6036,7 @@ class PT1PersistentEquilibriumStore:
         if read_only_table is not None:
             tables.append(read_only_table)
         for table in tables:
-            is_attached = "." in table
-            table_columns = set(
-                _pt1_table_columns(
-                    conn,
-                    table,
-                    include_hidden=is_attached,
-                )
-            )
-            if is_attached:
-                _pt1_classify_table_layout(table_columns)
+            table_columns = set(_pt1_table_columns(conn, table))
             missing = _pt1_missing_columns(table_columns, ("key_hash",))
             if missing:
                 raise PT1PersistentStoreCorrupt(
@@ -6234,12 +6216,7 @@ def _copy_pt1_equilibrium_rows(
     selected_hashes = None if key_hashes is None else {str(item) for item in key_hashes}
     with target_store._connect() as target_conn:
         target_conn.execute("BEGIN IMMEDIATE")
-        target_columns = tuple(
-            str(row["name"])
-            for row in target_conn.execute(
-                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-            )
-        )
+        target_columns = _pt1_table_columns(target_conn, PT1_EQUILIBRIUM_TABLE)
         original_target_rows: dict[str, dict[str, Any]] = {}
         original_target_admission: dict[str, _AdmittedStoredRow] = {}
         for row in target_conn.execute(
@@ -6279,7 +6256,6 @@ def _copy_pt1_equilibrium_rows(
                 source_columns = _pt1_table_columns(
                     source_conn,
                     PT1_EQUILIBRIUM_TABLE,
-                    include_hidden=True,
                 )
                 _pt1_classify_table_layout(source_columns)
                 source_projection = _pt1_sql_projection(source_columns)

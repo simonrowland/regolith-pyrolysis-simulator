@@ -26,6 +26,7 @@ if str(REPO_ROOT) not in sys.path:
 
 from simulator.reduced_real_determinism import (
     PT1PersistentStoreCorrupt,
+    _pt1_table_columns,
     _pt1_row_payload_integrity,
     monotonic_repair_notices_json,
 )
@@ -3238,9 +3239,9 @@ def _source_rows(
     # This converter does not consume the sidecar; selecting invalid UTF-8
     # TEXT makes sqlite fail while decoding the result rows.
     columns = tuple(
-        str(info[1])
-        for info in connection.execute(f'PRAGMA table_info("{table}")')
-        if str(info[1]) != "law_disclosures_json"
+        column
+        for column in _pt1_table_columns(connection, table)
+        if column != "law_disclosures_json"
     )
     projection = ", ".join(
         '"' + column.replace('"', '""') + '"' for column in columns

@@ -914,6 +914,43 @@ def test_merge_cache_shard_rolls_back_mid_merge_error(tmp_path):
     assert driver._cache_row_summary(target_db)["rows"] == 0
 
 
+def test_merge_cache_shard_refuses_generated_codec_column_without_mutation(
+    tmp_path: Path,
+) -> None:
+    shard_db = tmp_path / "generated-codec-shard.sqlite"
+    target_db = tmp_path / "generated-codec-target.sqlite"
+    _write_equilibrium_post_record_row(
+        shard_db,
+        key=_strict_vapor_pt1_key("generated-codec"),
+        payload=_strict_vapor_pt1_payload(),
+    )
+    driver.PT1PersistentEquilibriumStore(target_db)
+    codec_version = rrd._payload_codec_version("equilibrium_post_record")
+    assert codec_version is not None
+    with sqlite3.connect(shard_db) as conn:
+        conn.execute(
+            f"ALTER TABLE {driver.PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        conn.execute(
+            f"ALTER TABLE {driver.PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+        )
+
+    shard_digest = hashlib.sha256(shard_db.read_bytes()).hexdigest()
+    target_digest = hashlib.sha256(target_db.read_bytes()).hexdigest()
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        driver._merge_cache_shard(shard_db, target_db)
+
+    assert hashlib.sha256(shard_db.read_bytes()).hexdigest() == shard_digest
+    assert hashlib.sha256(target_db.read_bytes()).hexdigest() == target_digest
+    assert driver._cache_row_summary(target_db)["rows"] == 0
+
+
 def test_merge_cache_shard_rejects_internal_analytical_equilibrium_post_record(tmp_path):
     shard_db = tmp_path / "shard.db"
     target_db = tmp_path / "target.db"

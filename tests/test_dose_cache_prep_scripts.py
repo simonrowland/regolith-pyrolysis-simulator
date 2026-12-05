@@ -801,9 +801,54 @@ def test_reduced_real_prune_accepts_legacy_key_only_layout(
         ).fetchall() == [(key_hash, key_bytes)]
 
 
-def test_reduced_real_prune_refuses_generated_noncanonical_codec_column(
+@pytest.mark.parametrize(
+    ("columns", "message"),
+    (
+        (
+            "key_hash TEXT, payload_codec_version INTEGER "
+            "GENERATED ALWAYS AS (0) VIRTUAL",
+            "hidden or generated column",
+        ),
+        ("KEY_HASH TEXT", "non-canonical column spelling"),
+        ("PAYLOAD_BYTES BLOB", "non-canonical column spelling"),
+    ),
+    ids=("generated", "known-case-variant", "payload-bytes-without-artifact"),
+)
+def test_pt1_table_columns_rejects_hidden_and_noncanonical_columns(
+    tmp_path: Path,
+    columns: str,
+    message: str,
+) -> None:
+    db_path = tmp_path / "invalid-pt1-schema.sqlite"
+    with sqlite3.connect(db_path) as conn:
+        conn.row_factory = sqlite3.Row
+        conn.execute(
+            f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} ({columns})"
+        )
+
+        with pytest.raises(rrd.PT1PersistentStoreCorrupt, match=message):
+            rrd._pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE)
+
+
+def test_pt1_table_columns_accepts_unknown_extra_on_current_layout(
+    tmp_path: Path,
+) -> None:
+    db_path = tmp_path / "pt1-unknown-extra.sqlite"
+    store = PT1PersistentEquilibriumStore(db_path)
+    with store._connect() as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN custom_extension TEXT"
+        )
+        columns = rrd._pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE)
+
+    assert "custom_extension" in columns
+
+
+def test_reduced_real_prune_refuses_generated_codec_column_before_apply_mutations(
     tmp_path: Path,
     capsys,
+    monkeypatch: pytest.MonkeyPatch,
 ) -> None:
     db_path = tmp_path / "generated-codec-column.sqlite"
     key_hash = _put_cache_row(db_path, tag="generated-codec")
@@ -816,7 +861,7 @@ def test_reduced_real_prune_refuses_generated_noncanonical_codec_column(
         )
         conn.execute(
             f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
-            "ADD COLUMN PAYLOAD_CODEC_VERSION INTEGER "
+            "ADD COLUMN payload_codec_version INTEGER "
             f"GENERATED ALWAYS AS ({current_version}) VIRTUAL"
         )
         rows_before = conn.execute(
@@ -824,11 +869,17 @@ def test_reduced_real_prune_refuses_generated_noncanonical_codec_column(
             f"FROM {PT1_EQUILIBRIUM_TABLE}"
         ).fetchall()
     digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    vacuum_calls: list[sqlite3.Connection] = []
+    monkeypatch.setattr(
+        rrd,
+        "_vacuum_pt1_cache",
+        lambda connection: vacuum_calls.append(connection),
+    )
 
     for args in ((db_path,), (db_path, "--apply")):
         assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
         output = capsys.readouterr()
-        assert "non-canonical column spelling" in output.err
+        assert "hidden or generated column" in output.err
         with sqlite3.connect(db_path) as conn:
             assert conn.execute(
                 f"SELECT key_hash, artifact, payload_codec_version "
@@ -836,6 +887,7 @@ def test_reduced_real_prune_refuses_generated_noncanonical_codec_column(
             ).fetchall() == rows_before
         assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
         assert rows_before == [(key_hash, "freeze_gate_curve", current_version)]
+    assert vacuum_calls == []
 
 
 def test_pt1_merge_copy_refuses_case_variant_disclosure_column(
@@ -870,6 +922,44 @@ def test_pt1_merge_copy_refuses_case_variant_disclosure_column(
             key_hashes=[key_hash],
         )
 
+    assert payload_count(target) == 0
+
+
+def test_pt1_merge_refuses_generated_codec_column_without_mutation(
+    tmp_path: Path,
+) -> None:
+    source = tmp_path / "generated-codec-merge-source.sqlite"
+    target = tmp_path / "generated-codec-merge-target.sqlite"
+    key_hash = _put_cache_row(source, tag="generated-codec-merge")
+    codec_version = rrd._payload_codec_version("freeze_gate_curve")
+    assert codec_version is not None
+    with sqlite3.connect(source) as conn:
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "DROP COLUMN payload_codec_version"
+        )
+        conn.execute(
+            f"ALTER TABLE {PT1_EQUILIBRIUM_TABLE} "
+            "ADD COLUMN payload_codec_version INTEGER "
+            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+        )
+
+    PT1PersistentEquilibriumStore(target)
+    source_digest = hashlib.sha256(source.read_bytes()).hexdigest()
+    target_digest = hashlib.sha256(target.read_bytes()).hexdigest()
+    with pytest.raises(
+        rrd.PT1PersistentStoreCorrupt,
+        match="hidden or generated column",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            [source],
+            target,
+            require_capture_epoch_match=True,
+            key_hashes=[key_hash],
+        )
+
+    assert hashlib.sha256(source.read_bytes()).hexdigest() == source_digest
+    assert hashlib.sha256(target.read_bytes()).hexdigest() == target_digest
     assert payload_count(target) == 0
 
 
