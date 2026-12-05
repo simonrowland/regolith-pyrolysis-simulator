@@ -544,18 +544,17 @@ def _strict_vapor_pt1_store_summary(
 ) -> dict[str, int]:
     from simulator.reduced_real_determinism import (
         PT1PersistentStoreCorrupt,
-        _pt1_column_signature,
         _pt1_row_bytes,
         _pt1_row_payload_bytes,
         _sha256,
     )
 
-    table_columns = _pt1_column_signature(
+    table_columns = {
         str(column["name"])
         for column in conn.execute(
             f"PRAGMA table_info({_PT1_EQUILIBRIUM_TABLE})"
         ).fetchall()
-    )
+    }
     checksum_columns = {"key_sha256", "payload_sha256"}
     has_checksums = bool(checksum_columns & table_columns)
     selected_columns = [

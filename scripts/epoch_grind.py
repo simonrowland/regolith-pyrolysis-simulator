@@ -79,7 +79,6 @@ from simulator.reduced_real_determinism import (
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
-    _pt1_column_signature,
     _pt1_missing_columns,
     _pt1_sql_projection,
 )
@@ -1251,7 +1250,7 @@ def _pt1_payload_columns(conn: sqlite3.Connection, table: str) -> list[str]:
     columns = _sqlite_column_names(conn, table)
     if not columns:
         raise ValueError(f"PT-1 payload table missing: {table}")
-    return sorted(_pt1_column_signature(columns))
+    return columns
 
 
 def _sqlite_column_names(conn: sqlite3.Connection, table: str) -> list[str]:

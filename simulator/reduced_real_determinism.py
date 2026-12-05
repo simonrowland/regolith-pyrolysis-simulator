@@ -399,11 +399,7 @@ def _prune_pt1_payload_codec_rows(
         if table_exists is None:
             raise ValueError(f"not a PT-1 reduced-real cache: {path}")
 
-        columns = set(
-            _pt1_column_signature(
-                _pt1_table_columns(connection, PT1_EQUILIBRIUM_TABLE)
-            )
-        )
+        columns = set(_pt1_table_columns(connection, PT1_EQUILIBRIUM_TABLE))
         layout = _pt1_require_table_layout(columns)
         metadata_table_exists = connection.execute(
             "SELECT 1 FROM sqlite_master WHERE type='table' AND name=?",
@@ -3773,9 +3769,29 @@ _PT1_NAMED_TABLE_LAYOUTS = {
     "current": frozenset(_PT1_STORED_ROW_ADMISSION_COLUMNS["full"]),
 }
 
+_PT1_KNOWN_COLUMN_NAMES = frozenset(
+    column
+    for column_set in (
+        *_PT1_NAMED_TABLE_LAYOUTS.values(),
+        *_PT1_STORED_ROW_ADMISSION_COLUMNS.values(),
+    )
+    for column in column_set
+)
+
 
 def _pt1_classify_table_layout(columns: Iterable[str]) -> str | None:
-    signature = _pt1_column_signature(columns)
+    signature = frozenset(columns)
+    noncanonical_columns = sorted(
+        column
+        for column in signature
+        if column not in _PT1_KNOWN_COLUMN_NAMES
+        and column.casefold() in _PT1_KNOWN_COLUMN_NAMES
+    )
+    if noncanonical_columns:
+        raise PT1PersistentStoreCorrupt(
+            "PT-1 persistent store has non-canonical column spelling: "
+            f"{', '.join(noncanonical_columns)}"
+        )
     if (
         "artifact" not in signature
         and {
@@ -3889,15 +3905,11 @@ def _pt1_table_columns(conn: sqlite3.Connection, table: str) -> tuple[str, ...]:
     return tuple(str(info["name"]) for info in table_info)
 
 
-def _pt1_column_signature(columns: Iterable[str]) -> frozenset[str]:
-    return frozenset(column.casefold() for column in columns)
-
-
 def _pt1_missing_columns(
     available_columns: Iterable[str],
     required_columns: Iterable[str],
 ) -> tuple[str, ...]:
-    available = _pt1_column_signature(available_columns)
+    available = set(available_columns)
     return tuple(
         column for column in required_columns if column not in available
     )
@@ -3908,11 +3920,7 @@ def _pt1_sql_projection(
     *,
     available_columns: Iterable[str] | None = None,
 ) -> str:
-    available = (
-        None
-        if available_columns is None
-        else _pt1_column_signature(available_columns)
-    )
+    available = None if available_columns is None else set(available_columns)
     projected: list[str] = []
     for column in columns:
         if column == "law_disclosures_json":
@@ -4007,9 +4015,7 @@ def _validate_pt1_structural_integrity(
             row.get("law_disclosures_json"),
             row.pop(_PT1_LAW_DISCLOSURES_SQLITE_TYPE_COLUMN),
         )
-    columns = (
-        None if table_columns is None else _pt1_column_signature(table_columns)
-    )
+    columns = None if table_columns is None else set(table_columns)
     artifact_column_present = (
         "artifact" in columns if columns is not None else "artifact" in row
     )
@@ -5422,9 +5428,7 @@ class PT1PersistentEquilibriumStore:
             if read_only_table is not None:
                 tables.append(read_only_table)
             for table in tables:
-                table_columns = set(
-                    _pt1_column_signature(_pt1_table_columns(conn, table))
-                )
+                table_columns = set(_pt1_table_columns(conn, table))
                 missing_identity = _pt1_missing_columns(
                     table_columns,
                     ("artifact", "key_hash"),
@@ -5842,11 +5846,7 @@ class PT1PersistentEquilibriumStore:
             """
         )
         self._ensure_physics_bucket_columns(conn)
-        table_columns = set(
-            _pt1_column_signature(
-                _pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE)
-            )
-        )
+        table_columns = set(_pt1_table_columns(conn, PT1_EQUILIBRIUM_TABLE))
         if "artifact" in table_columns:
             conn.execute(
                 f"""
@@ -5924,14 +5924,10 @@ class PT1PersistentEquilibriumStore:
         )
 
     def _ensure_physics_bucket_columns(self, conn: sqlite3.Connection) -> None:
-        existing = set(
-            _pt1_column_signature(
-                str(row["name"])
-                for row in conn.execute(
-                    f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-                )
-            )
-        )
+        existing = {
+            str(row["name"])
+            for row in conn.execute(f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})")
+        }
         columns = {
             "corpus_version": "TEXT",
             "payload_codec_version": "INTEGER",
@@ -5960,14 +5956,12 @@ class PT1PersistentEquilibriumStore:
                 except sqlite3.OperationalError as exc:
                     if f"duplicate column name: {name}" not in str(exc).casefold():
                         raise
-                    existing = set(
-                        _pt1_column_signature(
-                            str(row["name"])
-                            for row in conn.execute(
-                                f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
-                            )
+                    existing = {
+                        str(row["name"])
+                        for row in conn.execute(
+                            f"PRAGMA table_info({PT1_EQUILIBRIUM_TABLE})"
                         )
-                    )
+                    }
                     if name not in existing:
                         raise
                 else:
@@ -6036,9 +6030,7 @@ class PT1PersistentEquilibriumStore:
         if read_only_table is not None:
             tables.append(read_only_table)
         for table in tables:
-            table_columns = set(
-                _pt1_column_signature(_pt1_table_columns(conn, table))
-            )
+            table_columns = set(_pt1_table_columns(conn, table))
             missing = _pt1_missing_columns(table_columns, ("key_hash",))
             if missing:
                 raise PT1PersistentStoreCorrupt(
@@ -6078,9 +6070,7 @@ class PT1PersistentEquilibriumStore:
         table: str,
         column: str,
     ) -> bool:
-        return column.casefold() in _pt1_column_signature(
-            _pt1_table_columns(conn, table)
-        )
+        return column in _pt1_table_columns(conn, table)
 
     def _entry_from_row(
         self,

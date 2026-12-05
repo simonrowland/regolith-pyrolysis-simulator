@@ -204,10 +204,15 @@ def test_payload_bearing_legacy_key_layout_without_artifact_is_refused(
         "_vacuum_pt1_cache",
         lambda connection: vacuum_calls.append(connection),
     )
+    expected_error = (
+        "non-canonical column spelling"
+        if any(column != column.casefold() for column in payload_columns)
+        else "unrecognized equilibrium table layout"
+    )
     for dry_run in (True, False):
         with pytest.raises(
             rrd.PT1PersistentStoreCorrupt,
-            match="unrecognized equilibrium table layout",
+            match=expected_error,
         ):
             rekey.rekey_cache(
                 db_path,
@@ -218,7 +223,7 @@ def test_payload_bearing_legacy_key_layout_without_artifact_is_refused(
     for apply in (False, True):
         with pytest.raises(
             rrd.PT1PersistentStoreCorrupt,
-            match="unrecognized equilibrium table layout",
+            match=expected_error,
         ):
             rrd._prune_pt1_payload_codec_rows(db_path, apply=apply)
         assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
@@ -226,16 +231,61 @@ def test_payload_bearing_legacy_key_layout_without_artifact_is_refused(
     assert not list(tmp_path.glob(f"{db_path.name}.backup-*"))
 
 
-def test_mixed_case_current_pt1_layout_is_accepted() -> None:
-    mixed_case_columns = {
-        "".join(
-            character.upper() if index % 2 else character.lower()
-            for index, character in enumerate(column)
+def test_noncanonical_current_layout_is_refused_by_rekey_and_prune(
+    tmp_path: Path,
+    target_corpus_version: str,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    db_path = tmp_path / "current-layout-noncanonical-column.db"
+    put_rekey_gate_row(
+        db_path,
+        {
+            "backend": {"backend_name": "alphamelts"},
+            "engine_version": "one",
+        },
+        engine_version="one",
+    )
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"ALTER TABLE {rekey.PT1_EQUILIBRIUM_TABLE} "
+            "RENAME COLUMN key_hash TO KEY_HASH"
         )
-        for column in rrd._PT1_STORED_ROW_ADMISSION_COLUMNS["full"]
-    }
+        columns = {
+            str(row[1])
+            for row in conn.execute(
+                f"PRAGMA table_info({rekey.PT1_EQUILIBRIUM_TABLE})"
+            )
+        }
+    assert "KEY_HASH" in columns
 
-    assert rrd._pt1_classify_table_layout(mixed_case_columns) == "current"
+    digest_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    vacuum_calls: list[sqlite3.Connection] = []
+    monkeypatch.setattr(
+        rrd,
+        "_vacuum_pt1_cache",
+        lambda connection: vacuum_calls.append(connection),
+    )
+    for dry_run in (True, False):
+        with pytest.raises(
+            rrd.PT1PersistentStoreCorrupt,
+            match="non-canonical column spelling",
+        ):
+            rekey.rekey_cache(
+                db_path,
+                target_corpus_version=target_corpus_version,
+                dry_run=dry_run,
+            )
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+    for apply in (False, True):
+        with pytest.raises(
+            rrd.PT1PersistentStoreCorrupt,
+            match="non-canonical column spelling",
+        ):
+            rrd._prune_pt1_payload_codec_rows(db_path, apply=apply)
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == digest_before
+
+    assert vacuum_calls == []
+    assert not list(tmp_path.glob(f"{db_path.name}.backup-*"))
 
 
 def test_rekey_scans_past_first_batch_for_corrupt_schema_stamp(
