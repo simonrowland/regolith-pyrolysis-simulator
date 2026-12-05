@@ -655,6 +655,48 @@ def test_reduced_real_prune_refuses_null_schema_metadata_without_changes(
         assert hashlib.sha256(db_path.read_bytes()).hexdigest() == sha_before
 
 
+def test_reduced_real_prune_refuses_unversioned_corrupt_stamp_without_changes(
+    tmp_path: Path,
+    capsys,
+) -> None:
+    db_path = tmp_path / "reduced-real-unversioned-corrupt-codec.sqlite"
+    freeze_hash = _put_cache_row(db_path, tag="stale-freeze")
+    _put_equilibrium_result_cache_row(db_path)
+    current_freeze_version = rrd._payload_codec_version("freeze_gate_curve")
+    assert current_freeze_version is not None
+    with sqlite3.connect(db_path) as conn:
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = ? WHERE artifact = ?",
+            (0, "equilibrium_result"),
+        )
+        conn.execute(
+            f"UPDATE {PT1_EQUILIBRIUM_TABLE} "
+            "SET payload_codec_version = ? WHERE key_hash = ?",
+            (current_freeze_version - 1, freeze_hash),
+        )
+        rows_before = conn.execute(
+            f"SELECT artifact, payload_codec_version FROM "
+            f"{PT1_EQUILIBRIUM_TABLE} ORDER BY artifact"
+        ).fetchall()
+    assert rows_before == [
+        ("equilibrium_result", 0),
+        ("freeze_gate_curve", current_freeze_version - 1),
+    ]
+
+    sha_before = hashlib.sha256(db_path.read_bytes()).hexdigest()
+    for args in ((db_path,), (db_path, "--apply")):
+        assert prune_reduced_real_cache_main([str(arg) for arg in args]) == 1
+        output = capsys.readouterr()
+        assert "payload codec stamp is unknown" in output.err
+        with sqlite3.connect(db_path) as conn:
+            assert conn.execute(
+                f"SELECT artifact, payload_codec_version FROM "
+                f"{PT1_EQUILIBRIUM_TABLE} ORDER BY artifact"
+            ).fetchall() == rows_before
+        assert hashlib.sha256(db_path.read_bytes()).hexdigest() == sha_before
+
+
 def test_reduced_real_prune_refuses_newer_codec_without_changes(
     tmp_path: Path,
     capsys,

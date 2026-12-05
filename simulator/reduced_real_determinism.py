@@ -358,19 +358,20 @@ def _pt1_store_schema_metadata_version(metadata: sqlite3.Row | None) -> Any:
 
 
 def _pt1_classify_payload_codec_stamp(
-    artifact: Any,
+    expected_version: int | None,
     payload_codec_version: Any,
+    *,
+    unversioned_matches_any: bool = False,
 ) -> tuple[str, str | None]:
     """Classify a PT-1 codec stamp as stale, current, or corrupt."""
 
+    if unversioned_matches_any and expected_version is None:
+        return "current", None
     if payload_codec_version is None:
         return "stale", None
     if type(payload_codec_version) is not int:
         return "corrupt", "type"
 
-    expected_version = (
-        _payload_codec_version(artifact) if isinstance(artifact, str) else None
-    )
     if expected_version is None or payload_codec_version < 0:
         return "corrupt", "unknown"
     if payload_codec_version > expected_version:
@@ -460,9 +461,7 @@ def _prune_pt1_payload_codec_rows(
         candidate_rows = connection.execute(
             f"SELECT rowid, artifact, store_schema_version, "
             f"{codec_version_column} "
-            f"FROM {PT1_EQUILIBRIUM_TABLE} "
-            f"WHERE artifact IN ({artifact_parameters})",
-            artifacts,
+            f"FROM {PT1_EQUILIBRIUM_TABLE}"
         ).fetchall()
         stale_rowids_by_artifact = {artifact: [] for artifact in artifacts}
         for (
@@ -471,17 +470,21 @@ def _prune_pt1_payload_codec_rows(
             schema_version,
             payload_codec_version,
         ) in candidate_rows:
-            if not _pt1_store_schema_version_is_supported(schema_version):
+            artifact = str(artifact_value)
+            if artifact in stale_rowids_by_artifact and not (
+                _pt1_store_schema_version_is_supported(schema_version)
+            ):
                 raise PT1PersistentStoreCorrupt(
                     "PT-1 row store schema version drift: "
                     f"{schema_version!r} != {PT1_STORE_SCHEMA_VERSION}"
                 )
-            artifact = str(artifact_value)
             codec_status, codec_error = _pt1_classify_payload_codec_stamp(
-                artifact,
+                _payload_codec_version(artifact_value)
+                if isinstance(artifact_value, str)
+                else None,
                 payload_codec_version,
             )
-            if codec_status == "stale":
+            if codec_status == "stale" and artifact in stale_rowids_by_artifact:
                 stale_rowids_by_artifact[artifact].append(int(rowid))
             elif codec_error == "type":
                 raise PT1PersistentStoreCorrupt(
@@ -546,9 +549,12 @@ def _payload_codec_stamp_matches(
     expected_version: int | None,
     stored_version: Any,
 ) -> bool:
-    return expected_version is None or (
-        type(stored_version) is int and stored_version == expected_version
+    status, _ = _pt1_classify_payload_codec_stamp(
+        expected_version,
+        stored_version,
+        unversioned_matches_any=True,
     )
+    return status == "current"
 
 
 def _is_finite_cache_number(value: Any) -> bool:
@@ -3865,7 +3871,7 @@ def _validate_pt1_structural_integrity(
         store_schema_version
     )
     payload_codec_status, payload_codec_error = _pt1_classify_payload_codec_stamp(
-        row_artifact,
+        _payload_codec_version(row_artifact),
         payload_codec_version,
     )
     payload_codec_is_current = payload_codec_status == "current"
