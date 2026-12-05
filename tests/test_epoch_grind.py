@@ -1505,35 +1505,58 @@ def test_epoch_seed_carries_codec_stamp_across_pt1_column_layouts(
     assert stored_version == expected_version
 
 
-def test_epoch_seed_refuses_generated_codec_column(
+@pytest.mark.parametrize(
+    "source_layout",
+    ("missing-table", "generated-codec"),
+    ids=("missing-pt1-table", "generated-codec-column"),
+)
+@pytest.mark.parametrize(
+    "shard_state",
+    ("absent", "existing"),
+    ids=("shard-absent", "shard-existing"),
+)
+def test_epoch_seed_refuses_invalid_source_before_mutating_shard(
     tmp_path: Path,
+    source_layout: str,
+    shard_state: str,
 ) -> None:
-    base = tmp_path / "generated-codec-base.sqlite"
-    shard = tmp_path / "generated-codec-shard.sqlite"
-    point_id = _put_pt1_cache_row(base, "generated-codec")
-    codec_version = rrd._payload_codec_version("freeze_gate_curve")
-    assert codec_version is not None
-    with sqlite3.connect(base) as conn:
-        conn.execute(
-            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
-            "DROP COLUMN payload_codec_version"
-        )
-        conn.execute(
-            f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
-            "ADD COLUMN payload_codec_version INTEGER "
-            f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
-        )
-        (stored_version,) = conn.execute(
-            f"SELECT payload_codec_version "
-            f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
-            "WHERE key_hash = ?",
-            (point_id,),
-        ).fetchone()
-    assert stored_version == codec_version
+    base = tmp_path / f"{source_layout}-base.sqlite"
+    shard = tmp_path / f"{source_layout}-{shard_state}-shard.sqlite"
+    if source_layout == "missing-table":
+        with sqlite3.connect(base) as conn:
+            conn.execute("CREATE TABLE unrelated (value TEXT)")
+        point_id = "missing-source-row"
+        error_match = "unrecognized equilibrium table layout"
+    else:
+        point_id = _put_pt1_cache_row(base, "generated-codec")
+        codec_version = rrd._payload_codec_version("freeze_gate_curve")
+        assert codec_version is not None
+        with sqlite3.connect(base) as conn:
+            conn.execute(
+                f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "DROP COLUMN payload_codec_version"
+            )
+            conn.execute(
+                f"ALTER TABLE {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "ADD COLUMN payload_codec_version INTEGER "
+                f"GENERATED ALWAYS AS ({codec_version}) VIRTUAL"
+            )
+            (stored_version,) = conn.execute(
+                f"SELECT payload_codec_version "
+                f"FROM {epoch_grind.PT1_EQUILIBRIUM_TABLE} "
+                "WHERE key_hash = ?",
+                (point_id,),
+            ).fetchone()
+        assert stored_version == codec_version
+        error_match = "hidden or generated column"
+
+    if shard_state == "existing":
+        shard.write_bytes(b"preserve this shard")
+    shard_before = shard.read_bytes() if shard.exists() else None
 
     with pytest.raises(
         rrd.PT1PersistentStoreCorrupt,
-        match="hidden or generated column",
+        match=error_match,
     ):
         epoch_grind.seed_job_cache(
             shard,
@@ -1542,7 +1565,10 @@ def test_epoch_seed_refuses_generated_codec_column(
             job_id="generated-codec",
         )
 
-    assert payload_count(shard) == 0
+    if shard_before is None:
+        assert not shard.exists()
+    else:
+        assert shard.read_bytes() == shard_before
 
 
 def test_epoch_seed_key_decode_uses_stored_row_admission(

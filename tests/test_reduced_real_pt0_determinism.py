@@ -6972,6 +6972,73 @@ def test_pt1_row_copy_rechecks_strict_source_validation_before_first_insert(
     assert target_rows == 0
 
 
+@pytest.mark.parametrize(
+    "key_hashes",
+    (None, []),
+    ids=("all-keys", "empty-selection"),
+)
+@pytest.mark.parametrize(
+    "target_exists",
+    (False, True),
+    ids=("target-absent", "target-existing"),
+)
+def test_pt1_merge_refuses_missing_source_table_before_target_touch(
+    tmp_path: Path,
+    key_hashes: list[str] | None,
+    target_exists: bool,
+) -> None:
+    source = tmp_path / "missing-pt1-source.sqlite"
+    target = tmp_path / "merge-target.sqlite"
+    with sqlite3.connect(source) as conn:
+        conn.execute("CREATE TABLE unrelated (value TEXT)")
+    if target_exists:
+        PT1PersistentEquilibriumStore(target)
+    target_before = target.read_bytes() if target_exists else None
+
+    with pytest.raises(
+        PT1PersistentStoreCorrupt,
+        match="unrecognized equilibrium table layout",
+    ):
+        rrd._copy_pt1_equilibrium_rows(
+            (source,),
+            target,
+            require_capture_epoch_match=False,
+            key_hashes=key_hashes,
+        )
+
+    if target_before is None:
+        assert not target.exists()
+    else:
+        assert target.read_bytes() == target_before
+
+
+def test_pt1_merge_reads_source_on_its_validated_connection(
+    tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    source = tmp_path / "single-connection-source.sqlite"
+    target = tmp_path / "single-connection-target.sqlite"
+    _capture_pt0_gate_curve(source, solidus_T_C=1100.0)
+    source_uri = f"{source.resolve().as_uri()}?mode=ro"
+    original_connect = rrd.sqlite3.connect
+    source_connections: list[str] = []
+
+    def counting_connect(database: Any, *args: Any, **kwargs: Any) -> sqlite3.Connection:
+        if database == source_uri:
+            source_connections.append(str(database))
+        return original_connect(database, *args, **kwargs)
+
+    monkeypatch.setattr(rrd.sqlite3, "connect", counting_connect)
+    result = rrd._copy_pt1_equilibrium_rows(
+        (source,),
+        target,
+        require_capture_epoch_match=False,
+    )
+
+    assert source_connections == [source_uri]
+    assert result["inserted_rows"] == 1
+
+
 def test_pt1_strict_shard_copy_skips_stale_codec_row(
     tmp_path: Path,
 ) -> None:
@@ -16428,11 +16495,17 @@ def test_attached_full_legacy_pt1_stamp_remains_corrupt_for_exact_reader(
         replay._lookup("freeze_gate_curve", json.loads(key_bytes))
 
 
-def test_attached_exact_reader_refuses_empty_artifactless_table(
+@pytest.mark.parametrize(
+    "columns",
+    (("key_hash", "artifact"), ("key_hash", "payload_bytes")),
+    ids=("key-hash-artifact", "key-hash-payload"),
+)
+def test_attached_exact_reader_refuses_empty_unrecognized_table(
     tmp_path: Path,
+    columns: tuple[str, str],
 ) -> None:
-    base_db = tmp_path / "attached-empty-artifactless.sqlite"
-    local_db = tmp_path / "attached-empty-artifactless-reader.sqlite"
+    base_db = tmp_path / "attached-empty-unrecognized.sqlite"
+    local_db = tmp_path / "attached-empty-unrecognized-reader.sqlite"
     capture, _sim, _fO2, _curve = _capture_pt0_gate_curve(
         base_db,
         solidus_T_C=1100.0,
@@ -16440,9 +16513,15 @@ def test_attached_exact_reader_refuses_empty_artifactless_table(
     key = copy.deepcopy(capture.capture_sequence[-1]["key"])
     with sqlite3.connect(base_db) as conn:
         conn.execute(f"DROP TABLE {PT1_EQUILIBRIUM_TABLE}")
+        definitions = {
+            "key_hash": "key_hash TEXT PRIMARY KEY",
+            "artifact": "artifact TEXT",
+            "payload_bytes": "payload_bytes BLOB",
+        }
         conn.execute(
             f"CREATE TABLE {PT1_EQUILIBRIUM_TABLE} ("
-            "key_hash TEXT PRIMARY KEY, payload_bytes BLOB)"
+            + ", ".join(definitions[column] for column in columns)
+            + ")"
         )
 
     replay = PT0DeterminismStore(

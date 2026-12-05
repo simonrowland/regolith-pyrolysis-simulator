@@ -3739,6 +3739,9 @@ _PT1_NAMED_TABLE_LAYOUTS = {
             "physics_bucket_h40_distance",
         }
     ),
+    "legacy_payload_minimal": frozenset(
+        {"key_hash", "artifact", "key_bytes", "payload_bytes"}
+    ),
     "legacy_payload_without_codec_and_indexes": frozenset(
         {
             "key_hash",
@@ -6039,7 +6042,7 @@ class PT1PersistentEquilibriumStore:
             is_attached = "." in table
             table_columns = set(_pt1_table_columns(conn, table))
             if is_attached:
-                _pt1_classify_table_layout(table_columns)
+                _pt1_require_table_layout(table_columns)
             missing = _pt1_missing_columns(table_columns, ("key_hash",))
             if missing:
                 raise PT1PersistentStoreCorrupt(
@@ -6202,7 +6205,7 @@ def _copy_pt1_equilibrium_rows(
     key_hashes: Iterable[str] | None = None,
     strict_source_validation: bool = False,
 ) -> dict[str, Any]:
-    """Migrate the target, then atomically merge source rows by column name."""
+    """Validate source layouts before creating the target and merging rows."""
 
     target_path = Path(target_path).expanduser()
     target_resolved = target_path.resolve()
@@ -6215,63 +6218,65 @@ def _copy_pt1_equilibrium_rows(
             raise FileNotFoundError(f"PT-1 cache source does not exist: {source_path}")
         sources.append(source_path)
 
-    source_columns_by_path: dict[Path, tuple[str, ...]] = {}
-    for source_path in sources:
-        source_uri = _sqlite_readonly_uri(source_path)
-        source_conn = sqlite3.connect(source_uri, uri=True)
-        source_conn.row_factory = sqlite3.Row
-        try:
+    source_connections_by_path: dict[Path, sqlite3.Connection] = {}
+    try:
+        for source_path in sources:
+            if source_path in source_connections_by_path:
+                continue
+            source_uri = _sqlite_readonly_uri(source_path)
+            source_conn = sqlite3.connect(source_uri, uri=True)
+            source_connections_by_path[source_path] = source_conn
+            source_conn.row_factory = sqlite3.Row
             source_columns = _pt1_table_columns(
                 source_conn,
                 PT1_EQUILIBRIUM_TABLE,
             )
-            _pt1_classify_table_layout(source_columns)
-            source_columns_by_path[source_path] = source_columns
-        finally:
-            source_conn.close()
+            _pt1_require_table_layout(source_columns)
 
-    selected_hashes = None if key_hashes is None else {str(item) for item in key_hashes}
-    target_store = PT1PersistentEquilibriumStore(target_path)
-    with target_store._connect() as target_conn:
-        target_conn.execute("BEGIN IMMEDIATE")
-        target_columns = _pt1_table_columns(target_conn, PT1_EQUILIBRIUM_TABLE)
-        original_target_rows: dict[str, dict[str, Any]] = {}
-        original_target_admission: dict[str, _AdmittedStoredRow] = {}
-        for row in target_conn.execute(
-            f"SELECT {_pt1_reader_projection(target_conn, PT1_EQUILIBRIUM_TABLE)} "
-            f"FROM {PT1_EQUILIBRIUM_TABLE}"
-        ):
-            admitted = _pt1_row_admission(
-                _PT1RowAdmissionRequest(
-                    row,
-                    admission_options={
-                        "validate_interpolation_domain": True,
-                        "scope": "full",
-                    },
-                    return_admission=True,
+        selected_hashes = (
+            None if key_hashes is None else {str(item) for item in key_hashes}
+        )
+        target_store = PT1PersistentEquilibriumStore(target_path)
+        with target_store._connect() as target_conn:
+            target_conn.execute("BEGIN IMMEDIATE")
+            target_columns = _pt1_table_columns(target_conn, PT1_EQUILIBRIUM_TABLE)
+            original_target_rows: dict[str, dict[str, Any]] = {}
+            original_target_admission: dict[str, _AdmittedStoredRow] = {}
+            for row in target_conn.execute(
+                f"SELECT {_pt1_reader_projection(target_conn, PT1_EQUILIBRIUM_TABLE)} "
+                f"FROM {PT1_EQUILIBRIUM_TABLE}"
+            ):
+                admitted = _pt1_row_admission(
+                    _PT1RowAdmissionRequest(
+                        row,
+                        admission_options={
+                            "validate_interpolation_domain": True,
+                            "scope": "full",
+                        },
+                        return_admission=True,
+                    )
                 )
-            )
-            assert (
-                isinstance(admitted, _AdmittedStoredRow)
-                and admitted.stored_columns is not None
-            )
-            key_hash = str(admitted.entry["key_hash"])
-            original_target_rows[key_hash] = admitted.stored_columns
-            original_target_admission[key_hash] = admitted
-        planned_rows = dict(original_target_rows)
-        planned_admission = {
-            key_hash: admitted.decoded_payload is not None
-            for key_hash, admitted in original_target_admission.items()
-        }
-        changed_rows: dict[str, dict[str, Any]] = {}
-        source_summaries: list[dict[str, Any]] = []
+                assert (
+                    isinstance(admitted, _AdmittedStoredRow)
+                    and admitted.stored_columns is not None
+                )
+                key_hash = str(admitted.entry["key_hash"])
+                original_target_rows[key_hash] = admitted.stored_columns
+                original_target_admission[key_hash] = admitted
+            planned_rows = dict(original_target_rows)
+            planned_admission = {
+                key_hash: admitted.decoded_payload is not None
+                for key_hash, admitted in original_target_admission.items()
+            }
+            changed_rows: dict[str, dict[str, Any]] = {}
+            source_summaries: list[dict[str, Any]] = []
 
-        for source_path in sources:
-            source_uri = _sqlite_readonly_uri(source_path)
-            source_conn = sqlite3.connect(source_uri, uri=True)
-            source_conn.row_factory = sqlite3.Row
-            try:
-                source_columns = source_columns_by_path[source_path]
+            for source_path in sources:
+                source_conn = source_connections_by_path[source_path]
+                source_columns = _pt1_table_columns(
+                    source_conn,
+                    PT1_EQUILIBRIUM_TABLE,
+                )
                 source_projection = _pt1_sql_projection(source_columns)
                 if selected_hashes is None:
                     source_rows = source_conn.execute(
@@ -6294,191 +6299,192 @@ def _copy_pt1_equilibrium_rows(
                                 tuple(batch),
                             ).fetchall()
                         )
-            finally:
-                source_conn.close()
 
-            inserted = 0
-            replaced = 0
-            for source_row in source_rows:
-                source_row_for_copy = dict(source_row)
-                source_store_stamp = source_row_for_copy.get(
-                    "store_schema_version"
-                )
-                if source_store_stamp == "pt1":
-                    source_row_for_copy["store_schema_version"] = (
-                        PT1_STORE_SCHEMA_VERSION
+                inserted = 0
+                replaced = 0
+                for source_row in source_rows:
+                    source_row_for_copy = dict(source_row)
+                    source_store_stamp = source_row_for_copy.get(
+                        "store_schema_version"
                     )
-                incoming_admission = _pt1_row_admission(
-                    _PT1RowAdmissionRequest(
-                        source_row_for_copy,
-                        admission_options={
-                            "output_columns": target_columns,
-                            "strict_source_validation": strict_source_validation,
-                            "strict_vapor_gate": strict_source_validation,
-                            "validate_interpolation_domain": True,
-                            "scope": "full",
-                            "validate_store_schema_version": (
-                                source_store_stamp is not None
-                            ),
-                        },
-                        return_admission=True,
-                    )
-                )
-                assert (
-                    isinstance(incoming_admission, _AdmittedStoredRow)
-                    and incoming_admission.stored_columns is not None
-                )
-                incoming_row = incoming_admission.stored_columns
-                key_hash = str(incoming_admission.entry["key_hash"])
-                incoming_admitted = incoming_admission.decoded_payload is not None
-                existing_row = planned_rows.get(key_hash)
-                if existing_row is None:
-                    inserted_row = dict(incoming_row)
-                    if "law_disclosures_json" in incoming_row:
-                        inserted_row["law_disclosures_json"] = (
-                            _law_disclosures_for_write(
-                                None,
-                                incoming_row.get("law_disclosures_json"),
-                                purpose="merge",
-                            )
+                    if source_store_stamp == "pt1":
+                        source_row_for_copy["store_schema_version"] = (
+                            PT1_STORE_SCHEMA_VERSION
                         )
-                    planned_rows[key_hash] = inserted_row
-                    planned_admission[key_hash] = incoming_admitted
-                    changed_rows[key_hash] = inserted_row
-                    inserted += 1
-                    continue
-
-                existing_admitted = planned_admission[key_hash]
-                merged_law_disclosures = _law_disclosures_for_write(
-                    existing_row.get("law_disclosures_json"),
-                    incoming_row.get("law_disclosures_json"),
-                    purpose="merge",
-                )
-                has_law_disclosures = (
-                    "law_disclosures_json" in existing_row
-                    or "law_disclosures_json" in incoming_row
-                )
-
-                if existing_admitted and incoming_admitted:
-                    existing_identity = _pt1_cache_merge_identity(
-                        existing_row,
-                        require_capture_epoch_match=require_capture_epoch_match,
-                    )
-                    incoming_identity = _pt1_cache_merge_identity(
-                        incoming_row,
-                        require_capture_epoch_match=require_capture_epoch_match,
-                    )
-                    if existing_identity != incoming_identity:
-                        raise _PT1CacheMergeCollision(
-                            f"PT-1 cache collision while merging {key_hash}"
+                    incoming_admission = _pt1_row_admission(
+                        _PT1RowAdmissionRequest(
+                            source_row_for_copy,
+                            admission_options={
+                                "output_columns": target_columns,
+                                "strict_source_validation": strict_source_validation,
+                                "strict_vapor_gate": strict_source_validation,
+                                "validate_interpolation_domain": True,
+                                "scope": "full",
+                                "validate_store_schema_version": (
+                                    source_store_stamp is not None
+                                ),
+                            },
+                            return_admission=True,
                         )
-
-                    merged_sidecars = dict(incoming_row)
-                    if has_law_disclosures:
-                        merged_sidecars["law_disclosures_json"] = (
-                            merged_law_disclosures
-                        )
-                    merged_sidecars["repair_notices_json"] = (
-                        monotonic_repair_notices_json(
-                            existing_row.get("repair_notices_json"),
-                            incoming_row.get("repair_notices_json"),
-                        )
-                    )
-                    merged_admission = _admit_stored_row(
-                        merged_sidecars,
-                        store_kind="pt1",
-                        validate_interpolation_domain=True,
-                        scope="full",
                     )
                     assert (
-                        merged_admission is not None
-                        and merged_admission.stored_columns is not None
+                        isinstance(incoming_admission, _AdmittedStoredRow)
+                        and incoming_admission.stored_columns is not None
                     )
-                    merged_row = merged_admission.stored_columns
-                    planned_rows[key_hash] = merged_row
-                    planned_admission[key_hash] = True
-                    if merged_row != existing_row:
-                        changed_rows[key_hash] = merged_row
-                elif existing_admitted:
-                    merged_row = dict(existing_row)
-                    if has_law_disclosures:
-                        merged_row["law_disclosures_json"] = (
-                            merged_law_disclosures
+                    incoming_row = incoming_admission.stored_columns
+                    key_hash = str(incoming_admission.entry["key_hash"])
+                    incoming_admitted = incoming_admission.decoded_payload is not None
+                    existing_row = planned_rows.get(key_hash)
+                    if existing_row is None:
+                        inserted_row = dict(incoming_row)
+                        if "law_disclosures_json" in incoming_row:
+                            inserted_row["law_disclosures_json"] = (
+                                _law_disclosures_for_write(
+                                    None,
+                                    incoming_row.get("law_disclosures_json"),
+                                    purpose="merge",
+                                )
+                            )
+                        planned_rows[key_hash] = inserted_row
+                        planned_admission[key_hash] = incoming_admitted
+                        changed_rows[key_hash] = inserted_row
+                        inserted += 1
+                        continue
+
+                    existing_admitted = planned_admission[key_hash]
+                    merged_law_disclosures = _law_disclosures_for_write(
+                        existing_row.get("law_disclosures_json"),
+                        incoming_row.get("law_disclosures_json"),
+                        purpose="merge",
+                    )
+                    has_law_disclosures = (
+                        "law_disclosures_json" in existing_row
+                        or "law_disclosures_json" in incoming_row
+                    )
+
+                    if existing_admitted and incoming_admitted:
+                        existing_identity = _pt1_cache_merge_identity(
+                            existing_row,
+                            require_capture_epoch_match=require_capture_epoch_match,
                         )
-                    planned_rows[key_hash] = merged_row
-                    if merged_row != existing_row:
-                        changed_rows[key_hash] = merged_row
-                else:
-                    merged_row = dict(incoming_row)
-                    if has_law_disclosures:
-                        merged_row["law_disclosures_json"] = (
-                            merged_law_disclosures
+                        incoming_identity = _pt1_cache_merge_identity(
+                            incoming_row,
+                            require_capture_epoch_match=require_capture_epoch_match,
                         )
-                    planned_rows[key_hash] = merged_row
-                    planned_admission[key_hash] = incoming_admitted
-                    changed_rows[key_hash] = merged_row
+                        if existing_identity != incoming_identity:
+                            raise _PT1CacheMergeCollision(
+                                f"PT-1 cache collision while merging {key_hash}"
+                            )
+
+                        merged_sidecars = dict(incoming_row)
+                        if has_law_disclosures:
+                            merged_sidecars["law_disclosures_json"] = (
+                                merged_law_disclosures
+                            )
+                        merged_sidecars["repair_notices_json"] = (
+                            monotonic_repair_notices_json(
+                                existing_row.get("repair_notices_json"),
+                                incoming_row.get("repair_notices_json"),
+                            )
+                        )
+                        merged_admission = _admit_stored_row(
+                            merged_sidecars,
+                            store_kind="pt1",
+                            validate_interpolation_domain=True,
+                            scope="full",
+                        )
+                        assert (
+                            merged_admission is not None
+                            and merged_admission.stored_columns is not None
+                        )
+                        merged_row = merged_admission.stored_columns
+                        planned_rows[key_hash] = merged_row
+                        planned_admission[key_hash] = True
+                        if merged_row != existing_row:
+                            changed_rows[key_hash] = merged_row
+                    elif existing_admitted:
+                        merged_row = dict(existing_row)
+                        if has_law_disclosures:
+                            merged_row["law_disclosures_json"] = (
+                                merged_law_disclosures
+                            )
+                        planned_rows[key_hash] = merged_row
+                        if merged_row != existing_row:
+                            changed_rows[key_hash] = merged_row
+                    else:
+                        merged_row = dict(incoming_row)
+                        if has_law_disclosures:
+                            merged_row["law_disclosures_json"] = (
+                                merged_law_disclosures
+                            )
+                        planned_rows[key_hash] = merged_row
+                        planned_admission[key_hash] = incoming_admitted
+                        changed_rows[key_hash] = merged_row
+                        if key_hash in original_target_rows:
+                            replaced += 1
+
+                source_summaries.append(
+                    {
+                        "source": str(source_path),
+                        "rows": len(source_rows),
+                        "inserted_rows": inserted,
+                        "replaced_rows": replaced,
+                    }
+                )
+
+            if changed_rows:
+                quoted_columns = ", ".join(
+                    f'"{column}"' for column in target_columns
+                )
+                for key_hash, row in changed_rows.items():
+                    try:
+                        writable_row = _gate_row_for_write(row)
+                    except (UncacheableKey, UncacheablePayload) as exc:
+                        raise PT1PersistentStoreCorrupt(
+                            "PT-1 stored source row is not copyable after migration: "
+                            f"{key_hash}"
+                        ) from exc
+                    expressions: list[str] = []
+                    values: list[Any] = []
+                    for column in target_columns:
+                        expression, value = _pt1_sql_value(
+                            column,
+                            writable_row[column],
+                        )
+                        expressions.append(expression)
+                        values.append(value)
                     if key_hash in original_target_rows:
-                        replaced += 1
-
-            source_summaries.append(
-                {
-                    "source": str(source_path),
-                    "rows": len(source_rows),
-                    "inserted_rows": inserted,
-                    "replaced_rows": replaced,
-                }
-            )
-
-        if changed_rows:
-            quoted_columns = ", ".join(
-                f'"{column}"' for column in target_columns
-            )
-            for key_hash, row in changed_rows.items():
-                try:
-                    writable_row = _gate_row_for_write(row)
-                except (UncacheableKey, UncacheablePayload) as exc:
-                    raise PT1PersistentStoreCorrupt(
-                        "PT-1 stored source row is not copyable after migration: "
-                        f"{key_hash}"
-                    ) from exc
-                expressions: list[str] = []
-                values: list[Any] = []
-                for column in target_columns:
-                    expression, value = _pt1_sql_value(
-                        column,
-                        writable_row[column],
-                    )
-                    expressions.append(expression)
-                    values.append(value)
-                if key_hash in original_target_rows:
-                    assignments = ", ".join(
-                        f'"{column}" = {expression}'
-                        for column, expression in zip(
-                            target_columns,
-                            expressions,
+                        assignments = ", ".join(
+                            f'"{column}" = {expression}'
+                            for column, expression in zip(
+                                target_columns,
+                                expressions,
+                            )
                         )
-                    )
-                    target_conn.execute(
-                        f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET {assignments} "
-                        'WHERE "key_hash" = ?',
-                        (*values, key_hash),
-                    )
-                else:
-                    target_conn.execute(
-                        f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} "
-                        f"({quoted_columns}) VALUES ({', '.join(expressions)})",
-                        tuple(values),
-                    )
+                        target_conn.execute(
+                            f"UPDATE {PT1_EQUILIBRIUM_TABLE} SET {assignments} "
+                            'WHERE "key_hash" = ?',
+                            (*values, key_hash),
+                        )
+                    else:
+                        target_conn.execute(
+                            f"INSERT INTO {PT1_EQUILIBRIUM_TABLE} "
+                            f"({quoted_columns}) VALUES ({', '.join(expressions)})",
+                            tuple(values),
+                        )
 
-    return {
-        "sources": source_summaries,
-        "inserted_rows": sum(
-            int(summary["inserted_rows"]) for summary in source_summaries
-        ),
-        "replaced_rows": sum(
-            int(summary["replaced_rows"]) for summary in source_summaries
-        ),
-    }
+        return {
+            "sources": source_summaries,
+            "inserted_rows": sum(
+                int(summary["inserted_rows"]) for summary in source_summaries
+            ),
+            "replaced_rows": sum(
+                int(summary["replaced_rows"]) for summary in source_summaries
+            ),
+        }
+    finally:
+        for source_conn in source_connections_by_path.values():
+            source_conn.close()
 
 
 def _engine_result_namespace_id(

@@ -79,8 +79,8 @@ from simulator.reduced_real_determinism import (
     _PT1_STORED_ROW_ADMISSION_COLUMNS,
     _admit_stored_row,
     _copy_pt1_equilibrium_rows,
-    _pt1_classify_table_layout,
     _pt1_missing_columns,
+    _pt1_require_table_layout,
     _pt1_sql_projection,
     _pt1_table_columns,
 )
@@ -1018,6 +1018,20 @@ def seed_job_cache(
     strict_vapor_gate: bool = False,
 ) -> Mapping[str, Any]:
     del seed_fn
+    if point_sources and not base_cache.exists():
+        raise FileNotFoundError(
+            f"acquisition seed requested but base cache does not exist: {base_cache}"
+        )
+    if base_cache.exists():
+        source_conn = sqlite3.connect(
+            f"{base_cache.resolve().as_uri()}?mode=ro",
+            uri=True,
+        )
+        source_conn.row_factory = sqlite3.Row
+        try:
+            _pt1_payload_columns(source_conn, PT1_EQUILIBRIUM_TABLE)
+        finally:
+            source_conn.close()
     _remove_sqlite_file_set(shard_db)
     shard_db.parent.mkdir(parents=True, exist_ok=True)
     PT1PersistentEquilibriumStore(
@@ -1250,9 +1264,7 @@ def _seed_epoch_rejection(
 
 def _pt1_payload_columns(conn: sqlite3.Connection, table: str) -> list[str]:
     columns = list(_pt1_table_columns(conn, table))
-    if not columns:
-        raise ValueError(f"PT-1 payload table missing: {table}")
-    _pt1_classify_table_layout(columns)
+    _pt1_require_table_layout(columns)
     return columns
 
 

@@ -546,7 +546,7 @@ def _strict_vapor_pt1_store_summary(
         PT1PersistentStoreCorrupt,
         _pt1_row_bytes,
         _pt1_row_payload_bytes,
-        _pt1_classify_table_layout,
+        _pt1_require_table_layout,
         _pt1_table_columns,
         _sha256,
     )
@@ -558,7 +558,7 @@ def _strict_vapor_pt1_store_summary(
                 _PT1_EQUILIBRIUM_TABLE,
             )
         )
-        _pt1_classify_table_layout(table_columns)
+        _pt1_require_table_layout(table_columns)
     except PT1PersistentStoreCorrupt as exc:
         raise GrindSourceGateError(
             f"{context}: PT-1 stored schema is corrupt: {exc}"
