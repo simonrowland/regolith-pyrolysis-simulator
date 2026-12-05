@@ -1397,6 +1397,15 @@ class HourSnapshot:
     crown_uncaptured_vented: List[Dict[str, Any]] = field(
         default_factory=list
     )
+    # Species whose duct P_eq was missing. Each row is the species and
+    # the stage key that was published: pumped_exhaust when the caller
+    # supplied a map and left this species out, or the designated stage
+    # when the caller supplied no map and the old sink was kept. Empty
+    # when every flowing condenser species had a finite P_eq. Not a
+    # degraded-path key.
+    sink_peq_unavailable: List[Dict[str, Any]] = field(
+        default_factory=list
+    )
 
 
 @dataclass

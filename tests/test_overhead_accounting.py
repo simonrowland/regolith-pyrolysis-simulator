@@ -2173,7 +2173,15 @@ def test_c3_na_backpressure_keeps_defaulted_duct():
     assert low_rate["flags"] == [
         "transitional_flow", "defaulted_duct_geometry",
         "sink_pressure_extrapolation",
+        "sink_peq_unavailable",
     ]
+    assert low_rate["sink_peq_unavailable"] == [{
+        "species": "Na",
+        "chosen_stage_key": "stage_4_alkali_mg_cyclone",
+    }]
+    assert high_rate["sink_peq_unavailable"] == (
+        low_rate["sink_peq_unavailable"]
+    )
     for state in (low_rate, high_rate):
         na_sink_flag = state["sink_extrapolations_by_species"]["Na"]
         assert na_sink_flag["flag"] == "sink_pressure_extrapolation"
@@ -2357,6 +2365,8 @@ def test_duct_sink_uses_first_stage_that_can_capture_na():
     assert "sink_stage_differs_from_designated" not in (
         DEGRADED_PATH_ENGAGEMENT_KEYS
     )
+    assert state["sink_peq_unavailable"] == []
+    assert "sink_peq_unavailable" not in state["flags"]
     flow, _partial, _term, expected = _series_flux_mol_s(
         sim, "Na", state["sink_pressures_Pa"]["Na"], equilibrium_Pa,
     )
@@ -2401,6 +2411,8 @@ def test_duct_sink_keeps_fe_on_its_designated_condenser():
     )
     assert state["sink_stage_differs_from_designated"] == []
     assert "sink_stage_differs_from_designated" not in state["flags"]
+    assert state["sink_peq_unavailable"] == []
+    assert "sink_peq_unavailable" not in state["flags"]
     flow, _partial, _term, expected = _series_flux_mol_s(
         sim, "Fe", state["sink_pressures_Pa"]["Fe"], equilibrium_Pa,
     )
@@ -2409,6 +2421,63 @@ def test_duct_sink_keeps_fe_on_its_designated_condenser():
     legacy, _legacy_cover = _duct_backpressure(sim, "Fe")
     assert legacy["sink_pressures_Pa"]["Fe"] == 0.0
     assert legacy["sink_stage_differs_from_designated"] == []
+    assert legacy["sink_peq_unavailable"] == [{
+        "species": "Fe",
+        "chosen_stage_key": "pumped_exhaust",
+    }]
+    assert "sink_peq_unavailable" in legacy["flags"]
+
+
+def test_duct_sink_absent_from_supplied_peq_map_is_pumped_exhaust():
+    """A flowing species left out of a supplied P_eq map is not given
+    the designated collector. A value that does not parse is the same
+    miss. Both publish sink 0, the pumped-exhaust key, and the hour
+    flag. q stays positive.
+    """
+
+    from simulator.core import DEGRADED_PATH_ENGAGEMENT_KEYS
+    from simulator.overhead import PUMPED_EXHAUST_STAGE_KEY
+
+    sim = _prepare_c3_duct_hour(_c4_crown_simulator())
+    cover = sim.overhead_model.surface_cover_partials_Pa(sim.melt)
+    collector = _stage_for_key(sim, "stage_4_alkali_mg_cyclone")
+    _collector_T, collector_psat = _cold_end_saturation_pa(
+        sim, collector, "Na", cover.get("O2"),
+    )
+    assert collector_psat > 0.03
+
+    def _na_state(equilibrium):
+        flux = EvaporationFlux(
+            species_kg_hr={"Na": 1.0e-3},
+            total_kg_hr=1.0e-3,
+        )
+        return sim.overhead_model.surface_backpressure_partials(
+            flux,
+            sim.melt,
+            sim.train,
+            cover_partials_Pa=cover,
+            vapor_pressure_data=sim.vapor_pressures,
+            species_formula_registry=sim.species_formula_registry,
+            species_ids=("Na",),
+            carrier_gas=sim._resolve_condensation_carrier_gas(),
+            equilibrium_pressures_Pa=equilibrium,
+        )
+
+    for equilibrium in ({"K": 0.03}, {"Na": "not-a-pressure"}):
+        state = _na_state(equilibrium)
+        assert state["sink_pressures_Pa"]["Na"] == 0.0
+        assert state["sink_peq_unavailable"] == [{
+            "species": "Na",
+            "chosen_stage_key": PUMPED_EXHAUST_STAGE_KEY,
+        }]
+        assert "sink_peq_unavailable" in state["flags"]
+        assert "sink_peq_unavailable" not in DEGRADED_PATH_ENGAGEMENT_KEYS
+        assert state["sink_stage_differs_from_designated"] == []
+        flow, _partial, _term, expected = _series_flux_mol_s(
+            sim, "Na", 0.0, 0.03,
+        )
+        assert expected > 0.0
+        assert flow == pytest.approx(expected, rel=1.0e-12)
 
 
 def test_duct_sink_is_pumped_exhaust_when_no_stage_captures():
@@ -2437,6 +2506,7 @@ def test_duct_sink_is_pumped_exhaust_when_no_stage_captures():
         "chosen_stage_key": "pumped_exhaust",
     }]
     assert "sink_stage_differs_from_designated" in state["flags"]
+    assert state["sink_peq_unavailable"] == []
     flow, _partial, _term, expected = _series_flux_mol_s(
         sim, "Na", 0.0, equilibrium_Pa,
     )

@@ -4388,6 +4388,9 @@ class OverheadGasModel:
         sink_extrapolations_by_species: dict[str, Any] = {}
         sink_extrapolation_warnings: list[str] = []
         sink_stage_rows: list[dict[str, str]] = []
+        # Species whose P_eq was not a usable number. The row names the
+        # species and the stage key that was actually published.
+        sink_peq_unavailable_rows: list[dict[str, str]] = []
         supplied_sinks = dict(sink_pressures_Pa or {})
         declared_conductances = dict(
             declared_escape_conductance_mol_s_Pa or {}
@@ -4405,33 +4408,40 @@ class OverheadGasModel:
         if equilibrium_pressures_Pa is None:
             equilibrium_by_species = None
         else:
+            # A value that does not parse is absent. Publishing the
+            # designated-stage Psat for that species clips q at 0 when
+            # the collector is warmer than the melt partial, and the
+            # stage-change flag stays empty. Non-finite and negative
+            # values are still refused: they are numbers, not a missing
+            # price.
             equilibrium_by_species = {}
             for name, raw_equilibrium in equilibrium_pressures_Pa.items():
+                species_name = str(name)
                 try:
                     equilibrium_value = float(raw_equilibrium)
-                except (TypeError, ValueError) as exc:
-                    raise OverheadConfigurationError(
-                        "equilibrium partial for "
-                        f"{name!r} must be finite and nonnegative"
-                    ) from exc
+                except (TypeError, ValueError):
+                    continue
                 if (
                     not math.isfinite(equilibrium_value)
                     or equilibrium_value < 0.0
                 ):
                     raise OverheadConfigurationError(
                         "equilibrium partial for "
-                        f"{name!r} must be finite and nonnegative"
+                        f"{species_name!r} must be finite and nonnegative"
                     )
-                equilibrium_by_species[str(name)] = equilibrium_value
+                equilibrium_by_species[species_name] = equilibrium_value
         for species in sorted(set(molar_flow_mol_s).union(
             str(species) for species in (species_ids or ())
         )):
             if species in supplied_sinks:
                 sinks[species] = max(0.0, float(supplied_sinks[species]))
                 continue
-            # Callers that omit P_eq keep the designated-stage sink.
-            # O2 is the vent, not a condenser species. A species absent
-            # from a supplied map keeps that same designated sink.
+            # O2 is the vent, not a condenser species. It keeps the
+            # designated lookup (vacuum when O2 has no stage) on every
+            # path, including a map that does not price it. The
+            # production oxide hour adds O2 to the conductance set
+            # without a condenser P_eq; flagging it would mark every
+            # such hour.
             if (
                 equilibrium_by_species is not None
                 and species in equilibrium_by_species
@@ -4464,10 +4474,27 @@ class OverheadGasModel:
                         "chosen_stage_key": chosen_key,
                     })
                 continue
+            if equilibrium_by_species is not None and species != "O2":
+                # The caller priced a map and this flowing species is
+                # not on it (or its value did not parse). The designated
+                # Psat is not a stand-in. Sink 0 is the pumped-exhaust
+                # sink, and the hour names the species.
+                sinks[species] = 0.0
+                sink_peq_unavailable_rows.append({
+                    "species": species,
+                    "chosen_stage_key": PUMPED_EXHAUST_STAGE_KEY,
+                })
+                continue
             stage_key = DESIGNATED_STAGE.get(species)
             stage = stages_by_key.get(str(stage_key or ''))
             if stage is None:
                 sinks[species] = 0.0  # pumped exhaust has vacuum sink
+                if species != "O2":
+                    # No map at all. Keep this vacuum sink and say so.
+                    sink_peq_unavailable_rows.append({
+                        "species": species,
+                        "chosen_stage_key": PUMPED_EXHAUST_STAGE_KEY,
+                    })
                 continue
             T_sink_K = _stage_cold_end_temperature_K(stage)
             extrapolations: dict[str, Any] = {}
@@ -4493,6 +4520,15 @@ class OverheadGasModel:
             if extrapolations:
                 sink_extrapolations_by_species.update(extrapolations)
             sink_extrapolation_warnings.extend(extrapolation_warnings)
+            if species != "O2":
+                # No map at all. The designated cold-end Psat is what
+                # this caller has always published. Name it. A silent
+                # designated Psat is the q = 0 clip when that stage is
+                # warmer than the melt partial.
+                sink_peq_unavailable_rows.append({
+                    "species": species,
+                    "chosen_stage_key": str(stage_key),
+                })
 
         temperature_K = float(melt.temperature_C) + CELSIUS_TO_KELVIN_OFFSET
         if not math.isfinite(temperature_K) or temperature_K <= 0.0:
@@ -4512,12 +4548,15 @@ class OverheadGasModel:
                 flags.append('defaulted_duct_geometry')
             if sink_stage_rows:
                 flags.append('sink_stage_differs_from_designated')
+            if sink_peq_unavailable_rows:
+                flags.append('sink_peq_unavailable')
             return {
                 'partial_pressures_Pa': {},
                 'sink_pressures_Pa': sinks,
                 'sink_extrapolations_by_species': sink_extrapolations_by_species,
                 'sink_extrapolation_warnings': sink_extrapolation_warnings,
                 'sink_stage_differs_from_designated': sink_stage_rows,
+                'sink_peq_unavailable': sink_peq_unavailable_rows,
                 'conductance_mol_s_Pa': {},
                 'regime': 'unavailable',
                 'knudsen_number': None,
@@ -4564,6 +4603,8 @@ class OverheadGasModel:
             flags.append('sink_pressure_extrapolation')
         if sink_stage_rows:
             flags.append('sink_stage_differs_from_designated')
+        if sink_peq_unavailable_rows:
+            flags.append('sink_peq_unavailable')
         mean_pressure_Pa = max(
             1.0e-12,
             upstream_total_guess_Pa,
@@ -4659,6 +4700,7 @@ class OverheadGasModel:
                     'sink_extrapolations_by_species': sink_extrapolations_by_species,
                     'sink_extrapolation_warnings': sink_extrapolation_warnings,
                     'sink_stage_differs_from_designated': sink_stage_rows,
+                    'sink_peq_unavailable': sink_peq_unavailable_rows,
                     'conductance_mol_s_Pa': conductances,
                     'regime': regime.value,
                     'knudsen_number': knudsen_number,
@@ -4676,6 +4718,7 @@ class OverheadGasModel:
             'sink_extrapolations_by_species': sink_extrapolations_by_species,
             'sink_extrapolation_warnings': sink_extrapolation_warnings,
             'sink_stage_differs_from_designated': sink_stage_rows,
+            'sink_peq_unavailable': sink_peq_unavailable_rows,
             'conductance_mol_s_Pa': conductances,
             'regime': regime.value,
             'knudsen_number': knudsen_number,

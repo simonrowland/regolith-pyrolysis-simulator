@@ -17800,6 +17800,22 @@ class PyrolysisSimulator(EquilibriumMixin, EvaporationMixin, ExtractionMixin):
                 'chosen_stage_key': chosen_key,
             })
         snapshot.sink_stage_differs_from_designated = sink_stage_rows
+        peq_rows: list[dict[str, str]] = []
+        for row in list(diagnostic.get('sink_peq_unavailable') or []):
+            if not isinstance(row, Mapping):
+                continue
+            species_name = row.get('species')
+            chosen_key = row.get('chosen_stage_key')
+            if not all(
+                isinstance(item, str) and item
+                for item in (species_name, chosen_key)
+            ):
+                continue
+            peq_rows.append({
+                'species': species_name,
+                'chosen_stage_key': chosen_key,
+            })
+        snapshot.sink_peq_unavailable = peq_rows
         vent_rows: list[dict[str, Any]] = []
         for row in list(diagnostic.get('crown_uncaptured_vented') or []):
             if not isinstance(row, Mapping):

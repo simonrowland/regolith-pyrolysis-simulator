@@ -1539,6 +1539,7 @@ class EvaporationMixin:
             str(row['species']) for row in vented_rows
         )
         fresh_sink_rows: list[dict[str, Any]] = []
+        fresh_peq_rows: list[dict[str, Any]] = []
 
         duct_sinks: dict[str, float] = {}
 
@@ -1593,6 +1594,9 @@ class EvaporationMixin:
                 ):
                     if isinstance(row, Mapping):
                         fresh_sink_rows.append(dict(row))
+                for row in list(state.get('sink_peq_unavailable') or []):
+                    if isinstance(row, Mapping):
+                        fresh_peq_rows.append(dict(row))
             return state
 
         try:
@@ -1695,6 +1699,28 @@ class EvaporationMixin:
                     published_flags.append(
                         'sink_stage_differs_from_designated'
                     )
+        if fresh_peq_rows:
+            diagnostic['sink_peq_unavailable'] = fresh_peq_rows
+            if 'sink_peq_unavailable' not in published_flags:
+                published_flags.append('sink_peq_unavailable')
+        elif str(state.get('regime') or '') not in (
+            'crown_capture',
+            'carrier_balance',
+        ):
+            # Same survival as the stage-change rows. A later sample
+            # that already holds the sinks does not rebuild this list.
+            stamped_peq_rows = [
+                dict(row)
+                for row in list(
+                    prior_mapping.get('sink_peq_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+                and str(row.get('species')) in species_ids
+            ]
+            if stamped_peq_rows:
+                diagnostic['sink_peq_unavailable'] = stamped_peq_rows
+                if 'sink_peq_unavailable' not in published_flags:
+                    published_flags.append('sink_peq_unavailable')
         # The fixed-flux samples do not rerun the radiosity clip.
         # A crown republish keeps the vent rows and the clip flag
         # for species still in this flux. A duct hour does not.
@@ -1948,8 +1974,10 @@ class EvaporationMixin:
 
         empty = EvaporationFlux()
         # The batch P_eq, not an oxygen-iterated one. The duct walk
-        # compares cold-end Psat with this value once. Species the
-        # seed did not price stay on the designated-stage sink.
+        # compares cold-end Psat with this value once. A species the
+        # seed did not price is absent from this map. The duct call
+        # then uses the pumped-exhaust sink and flags
+        # sink_peq_unavailable. It does not publish the designated Psat.
         seed_series = dict(
             (
                 getattr(self, '_last_evaporation_flux_diagnostic', {}) or {}
@@ -2373,6 +2401,17 @@ class EvaporationMixin:
                 stamped['sink_stage_differs_from_designated'] = sink_rows
                 if 'sink_stage_differs_from_designated' not in stamped_flags:
                     stamped_flags.append('sink_stage_differs_from_designated')
+            peq_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_peq_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if peq_rows:
+                stamped['sink_peq_unavailable'] = peq_rows
+                if 'sink_peq_unavailable' not in stamped_flags:
+                    stamped_flags.append('sink_peq_unavailable')
             stamped['flags'] = stamped_flags
             self._surface_backpressure_diagnostic = stamped
             self._surface_backpressure_vector_for_flux(
@@ -2525,6 +2564,22 @@ class EvaporationMixin:
                         'sink_stage_differs_from_designated',
                     ])),
                     'sink_stage_differs_from_designated': sink_rows,
+                }
+            peq_rows = [
+                dict(row)
+                for row in list(
+                    initial_state.get('sink_peq_unavailable') or []
+                )
+                if isinstance(row, Mapping)
+            ]
+            if peq_rows:
+                conductance_state = {
+                    **conductance_state,
+                    'flags': list(dict.fromkeys([
+                        *list(conductance_state.get('flags') or []),
+                        'sink_peq_unavailable',
+                    ])),
+                    'sink_peq_unavailable': peq_rows,
                 }
         self._surface_backpressure_partials_Pa = full_partials
         self._stamp_surface_equilibrium_on_flux_diagnostic(

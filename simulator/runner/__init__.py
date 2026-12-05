@@ -2845,6 +2845,9 @@ def build_per_hour_summary(
     * ``crown_uncaptured_vented``: species the crown clipped and vented.
       Each row is the species, the moles of the hour, and the bleed
       account. Not a degraded-path key.
+    * ``sink_peq_unavailable``: species whose duct P_eq was missing.
+      Each row names the species and the stage key that was published.
+      Not a degraded-path key.
     """
 
     # 0.5.3 Phase C milestone review P1 (codex 2026-05-28): the per-hour
@@ -3018,6 +3021,9 @@ def build_per_hour_summary(
         ),
         "crown_uncaptured_vented": _json_safe(
             list(getattr(snapshot, "crown_uncaptured_vented", ()) or ())
+        ),
+        "sink_peq_unavailable": _json_safe(
+            list(getattr(snapshot, "sink_peq_unavailable", ()) or ())
         ),
         **_evap_plane_selectivity_observables(snapshot),
         **_redox_source_breakdown_observables(snapshot),
