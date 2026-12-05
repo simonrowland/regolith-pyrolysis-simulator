@@ -108,70 +108,222 @@ experiments:
       test_slag_composition_locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0115]'}
       mg_in_tin_analysis: ICP-AES
 fidelity_samples:
-  - path: species.MgO.observations[zheng_2021_example_1_table1_activity].values
-    value:
-      quantity: activity
-      method_class: model_derived
-      activity: '0.425'
-      X_Mg_test_as_published: '0.00128'
-      X_Mg_reference_as_published: '0.00301'
-      X_Mg_basis: mole_fraction_of_Mg_in_Sn
+  - path: species.MgO.observations[zheng_2021_example_1_table1_activity].values.activity
+    value: '0.425'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
     note: Table 1 row 实施例1, activity and measured Sn mole fractions.
-    locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 1', patent_number: CN113189086A}
-  - path: species.MgO.observations[zheng_2021_example_2_table1_activity].values
-    value:
-      quantity: activity
-      method_class: model_derived
-      activity: '0.473'
-      X_Mg_test_as_published: '0.00143'
-      X_Mg_reference_as_published: '0.00302'
-      X_Mg_basis: mole_fraction_of_Mg_in_Sn
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 1
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 2
+      table_column: 4
+      example_number: '1'
+  - path: species.MgO.observations[zheng_2021_example_1_table1_activity].values.X_Mg_test_as_published
+    value: '0.00128'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例1, activity and measured Sn mole fractions.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 1
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 2
+      table_column: 2
+      example_number: '1'
+  - path: species.MgO.observations[zheng_2021_example_1_table1_activity].values.X_Mg_reference_as_published
+    value: '0.00301'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例1, activity and measured Sn mole fractions.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 1
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 2
+      table_column: 3
+      example_number: '1'
+  - path: species.MgO.observations[zheng_2021_example_2_table1_activity].values.activity
+    value: '0.473'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
     note: Table 1 row 实施例2, activity and measured Sn mole fractions.
-    locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 2', patent_number: CN113189086A}
-  - path: species.MgO.observations[zheng_2021_example_3_table1_activity].values
-    value:
-      quantity: activity
-      method_class: model_derived
-      activity: '0.504'
-      X_Mg_test_as_published: '0.00172'
-      X_Mg_reference_as_published: '0.00341'
-      X_Mg_basis: mole_fraction_of_Mg_in_Sn
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 2
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 3
+      table_column: 4
+      example_number: '2'
+  - path: species.MgO.observations[zheng_2021_example_2_table1_activity].values.X_Mg_test_as_published
+    value: '0.00143'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例2, activity and measured Sn mole fractions.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 2
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 3
+      table_column: 2
+      example_number: '2'
+  - path: species.MgO.observations[zheng_2021_example_2_table1_activity].values.X_Mg_reference_as_published
+    value: '0.00302'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例2, activity and measured Sn mole fractions.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 2
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 3
+      table_column: 3
+      example_number: '2'
+  - path: species.MgO.observations[zheng_2021_example_3_table1_activity].values.activity
+    value: '0.504'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
     note: Table 1 row 实施例3, activity and measured Sn mole fractions.
-    locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 3', patent_number: CN113189086A}
-  - path: species.MgO.observations[zheng_2021_example_4_table1_activity].values
-    value:
-      quantity: activity
-      method_class: model_derived
-      activity: '0.502'
-      X_Mg_test_as_published: '0.00195'
-      X_Mg_reference_as_published: '0.00388'
-      X_Mg_basis: mole_fraction_of_Mg_in_Sn
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 3
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 4
+      table_column: 4
+      example_number: '3'
+  - path: species.MgO.observations[zheng_2021_example_3_table1_activity].values.X_Mg_test_as_published
+    value: '0.00172'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例3, activity and measured Sn mole fractions.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 3
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 4
+      table_column: 2
+      example_number: '3'
+  - path: species.MgO.observations[zheng_2021_example_3_table1_activity].values.X_Mg_reference_as_published
+    value: '0.00341'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
+    note: Table 1 row 实施例3, activity and measured Sn mole fractions.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 3
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 4
+      table_column: 3
+      example_number: '3'
+  - path: species.MgO.observations[zheng_2021_example_4_table1_activity].values.activity
+    value: '0.502'
+    reviewed_by: w1205t2028e
+    reviewed_on: '2026-12-05'
     note: Table 1 row 实施例4, activity and measured Sn mole fractions.
-    locator: {page: 11, published_page: 8, pdf_page_index: 10, table: '1', row: 'Example 4', patent_number: CN113189086A}
-  - path: species.MgO.observations[zheng_2021_example_1_table1_activity].T_C
-    value: 1600
-    note: Printed central Celsius temperature; the ±2 °C interval remains in the observation.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 4
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 5
+      table_column: 4
+      example_number: '4'
+  - path: species.MgO.observations[zheng_2021_example_4_table1_activity].values.X_Mg_test_as_published
+    value: '0.00195'
     reviewed_by: w1205t2028e
     reviewed_on: '2026-12-05'
-    locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0088]', source_path: text/zheng-2021-magnesia-activity-cn113189086a/pdftotext-layout.txt, source_sha256: 9ad0faadb929ad07fe351f51ba640df097970dbe7f780fc9f54844319dbb8aed}
-  - path: species.MgO.observations[zheng_2021_example_2_table1_activity].T_C
-    value: 1600
-    note: Printed central Celsius temperature; the ±2 °C interval remains in the observation.
+    note: Table 1 row 实施例4, activity and measured Sn mole fractions.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 4
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 5
+      table_column: 2
+      example_number: '4'
+  - path: species.MgO.observations[zheng_2021_example_4_table1_activity].values.X_Mg_reference_as_published
+    value: '0.00388'
     reviewed_by: w1205t2028e
     reviewed_on: '2026-12-05'
-    locator: {page: 9, published_page: 6, pdf_page_index: 8, patent_number: CN113189086A, paragraph: '[0098]', source_path: text/zheng-2021-magnesia-activity-cn113189086a/pdftotext-layout.txt, source_sha256: 9ad0faadb929ad07fe351f51ba640df097970dbe7f780fc9f54844319dbb8aed}
-  - path: species.MgO.observations[zheng_2021_example_3_table1_activity].T_C
-    value: 1600
-    note: Printed central Celsius temperature; the ±2 °C interval remains in the observation.
-    reviewed_by: w1205t2028e
-    reviewed_on: '2026-12-05'
-    locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0108]', source_path: text/zheng-2021-magnesia-activity-cn113189086a/pdftotext-layout.txt, source_sha256: 9ad0faadb929ad07fe351f51ba640df097970dbe7f780fc9f54844319dbb8aed}
-  - path: species.MgO.observations[zheng_2021_example_4_table1_activity].T_C
-    value: 1600
-    note: Printed central Celsius temperature; the ±2 °C interval remains in the observation.
-    reviewed_by: w1205t2028e
-    reviewed_on: '2026-12-05'
-    locator: {page: 10, published_page: 7, pdf_page_index: 9, patent_number: CN113189086A, paragraph: '[0118]', source_path: text/zheng-2021-magnesia-activity-cn113189086a/pdftotext-layout.txt, source_sha256: 9ad0faadb929ad07fe351f51ba640df097970dbe7f780fc9f54844319dbb8aed}
+    note: Table 1 row 实施例4, activity and measured Sn mole fractions.
+    locator:
+      page: 11
+      published_page: 8
+      pdf_page_index: 10
+      table: '1'
+      row: 实施例 4
+      patent_number: CN113189086A
+      source_path: text/zheng-2021-magnesia-activity-cn113189086a/mineru/p011-p011/out/zheng-2021-magnesia-activity-cn113189086a-p011-p011/vlm/zheng-2021-magnesia-activity-cn113189086a-p011-p011.md
+      source_sha256: 31fdc849b628fc42d6f4257e8a0ac381537aef6d92cfcf2b5cc363c9cf61e9c3
+      line_range: '3'
+      table_row: 5
+      table_column: 3
+      example_number: '4'
 species:
   MgO:
     observations:
